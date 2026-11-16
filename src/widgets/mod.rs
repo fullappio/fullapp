@@ -995,6 +995,132 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// Checkboxes, switches and their list tiles in their main states: On Toggled On / Off actions; a circular,
+    /// standard check disabled by a variable with its colour; a check with its value, colours and radius from
+    /// variables and Disable Options without a condition; a focus border with an On Changed action; a switch with
+    /// both actions; an Android switch disabled by a variable with its state colours; a switch from variables;
+    /// Disable Options without colours; list tiles new, styled (title look, no subtitle, dense, leading, a corner from
+    /// a variable, circular, disabled by a variable), from variables (title, subtitle, their looks, the colours), with
+    /// state colours. The whole page file the generator wrote before they moved to the registry (its state lines).
+    #[test]
+    fn form_toggles_export_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let flow = |trigger: Trigger, actions: Vec<Action>| ActionFlow { trigger, actions };
+        let node = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
+        let mut p = Project::blank("Toggles");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let mut plain = node(Kind::Checkbox, 9101);
+        plain.flows.push(flow(Trigger::OnToggledOn, vec![Action::ShowSnackBar { message: "On".into(), millis: 4000 }]));
+        plain.flows.push(flow(Trigger::OnToggledOff, vec![Action::NavigateBack]));
+        let mut circular = node(Kind::Checkbox, 9102);
+        circular.props.form.circular_check = true;
+        circular.props.form.density = "Standard".into();
+        circular.props.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        circular.props.form.check_border_color = ColorRef::theme("Secondary");
+        circular.props.form.check_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        circular.props.form.disable_options = true;
+        bind(&mut circular.props, "disabled", "flag", "Boolean");
+        circular.props.form.disabled_colors[0] = ColorRef::theme("Alternate");
+        let mut bound_check = node(Kind::Checkbox, 9103);
+        bound_check.props.form.check_radius = 6.0;
+        for (key, name, ty) in [("checked", "flag", "Boolean"), ("color", "tint", "Color"), ("check_border", "tint", "Color"), ("check_color", "tint", "Color"), ("radius", "value", "Double")] {
+            bind(&mut bound_check.props, key, name, ty);
+        }
+        bound_check.props.form.disable_options = true;
+        bound_check.props.form.disabled_colors[0] = ColorRef::theme("Secondary Text");
+        let mut focused = node(Kind::Checkbox, 9104);
+        focused.props.checked = false;
+        focused.flows.push(flow(Trigger::OnChanged, vec![Action::NavigateBack]));
+        focused.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
+        let mut switch = node(Kind::Switch, 9105);
+        switch.flows.push(flow(Trigger::OnToggledOn, vec![Action::ShowSnackBar { message: "On".into(), millis: 4000 }]));
+        switch.flows.push(flow(Trigger::OnToggledOff, vec![Action::ShowSnackBar { message: "Off".into(), millis: 2000 }]));
+        let mut android = node(Kind::Switch, 9106);
+        android.props.form.platform_android = true;
+        android.props.form.disable_options = true;
+        bind(&mut android.props, "disabled", "flag", "Boolean");
+        android.props.form.disabled_colors = [ColorRef::theme("Alternate"), ColorRef::theme("Secondary Text"), ColorRef::None, ColorRef::Custom([0x44, 0x55, 0x66, 0xFF])];
+        android.props.form.inactive_thumb_color = ColorRef::None;
+        let mut bound_switch = node(Kind::Switch, 9107);
+        for (key, name, ty) in [("checked", "flag", "Boolean"), ("color", "tint", "Color"), ("active_track", "tint", "Color"), ("inactive_track", "tint", "Color"), ("inactive_thumb", "tint", "Color")] {
+            bind(&mut bound_switch.props, key, name, ty);
+        }
+        let mut colorless = node(Kind::Switch, 9108);
+        colorless.props.checked = false;
+        colorless.props.form.disable_options = true;
+        let mut tile = node(Kind::CheckboxListTile, 9109);
+        tile.flows.push(flow(Trigger::OnToggledOn, vec![Action::NavigateBack]));
+        let mut styled_tile = node(Kind::CheckboxListTile, 9110);
+        styled_tile.props.text = "It's done".into();
+        styled_tile.props.label.clear();
+        styled_tile.props.fill = ColorRef::None;
+        let t = &mut styled_tile.props.list_tile.title;
+        t.style = "Headline Small".into();
+        t.family = "Inter".into();
+        t.weight = 700;
+        t.italic = true;
+        t.underline = true;
+        t.strike = true;
+        t.size = 22.0;
+        t.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        t.line_height = 1.4;
+        t.letter_spacing = 0.5;
+        t.align = TextAlignment::Center;
+        t.shadows = vec![[2.0, 2.0, 4.0]];
+        t.overflow = Some(TextOverflowMode::Ellipsis);
+        styled_tile.props.list_tile.dense = true;
+        styled_tile.props.list_tile.leading = true;
+        styled_tile.props.list_tile.content_padding = None;
+        styled_tile.props.list_tile.radius = None;
+        bind(&mut styled_tile.props, "radius_tl", "value", "Double");
+        styled_tile.props.form.circular_check = true;
+        styled_tile.props.form.density = "Standard".into();
+        styled_tile.props.form.check_radius = 9.0;
+        styled_tile.props.form.disable_options = true;
+        bind(&mut styled_tile.props, "disabled", "flag", "Boolean");
+        styled_tile.props.form.disabled_colors[0] = ColorRef::theme("Alternate");
+        let mut bound_tile = node(Kind::CheckboxListTile, 9111);
+        for (key, name, ty) in [("checked", "flag", "Boolean"), ("fill", "tint", "Color"), ("text", "name", "String"), ("label", "name", "String"), ("title_font_size", "value", "Double"),
+            ("title_text_color", "tint", "Color"), ("subtitle_line_height", "value", "Double"), ("subtitle_letter_spacing", "value", "Double"), ("color", "tint", "Color"),
+            ("check_border", "tint", "Color"), ("check_color", "tint", "Color")] {
+            bind(&mut bound_tile.props, key, name, ty);
+        }
+        bound_tile.props.list_tile.subtitle.size = 12.0;
+        bound_tile.props.list_tile.content_padding = Some([16.0, 4.0, 8.0, 2.0]);
+        let mut switch_tile = node(Kind::SwitchListTile, 9112);
+        switch_tile.props.checked = false;
+        switch_tile.flows.push(flow(Trigger::OnToggledOff, vec![Action::NavigateBack]));
+        let mut state_tile = node(Kind::SwitchListTile, 9113);
+        state_tile.props.form.platform_android = true;
+        state_tile.props.form.inactive_thumb_color = ColorRef::theme("Accent 1");
+        state_tile.props.form.inactive_track_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        state_tile.props.form.disable_options = true;
+        bind(&mut state_tile.props, "disabled", "flag", "Boolean");
+        state_tile.props.form.disabled_colors = [ColorRef::theme("Alternate"), ColorRef::None, ColorRef::Custom([0x44, 0x55, 0x66, 0xFF]), ColorRef::None];
+        state_tile.props.label.clear();
+        bind(&mut state_tile.props, "label", "name", "String");
+        state_tile.props.list_tile.radius = Some([4.0, 8.0, 12.0, 16.0]);
+        state_tile.props.list_tile.leading = true;
+        let mut bound_switch_tile = node(Kind::SwitchListTile, 9114);
+        bound_switch_tile.props.fill = ColorRef::None;
+        for (key, name, ty) in [("fill", "tint", "Color"), ("active_track", "tint", "Color"), ("inactive_thumb", "tint", "Color"), ("inactive_track", "tint", "Color"), ("radius_br", "value", "Double"),
+            ("subtitle_font_size", "value", "Double"), ("subtitle_text_color", "tint", "Color"), ("title_line_height", "value", "Double"), ("title_letter_spacing", "value", "Double")] {
+            bind(&mut bound_switch_tile.props, key, name, ty);
+        }
+        bound_switch_tile.props.list_tile.title.size = 18.0;
+        bound_switch_tile.props.form.disable_options = true;
+        p.pages[0].root.children = vec![plain, circular, bound_check, focused, switch, android, bound_switch, colorless, tile, styled_tile, bound_tile, switch_tile, state_tile, bound_switch_tile];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let expected = include_str!("../../golden/widgets/form_toggles.dart");
+        assert_eq!(got, expected, "\n{got}");
+    }
+
     /// A registry name that is also a stored field must be that same field: the agent's project.json carries stored
     /// fields, and the registry would read a field of another meaning as the prop (`width` on VerticalDivider).
     #[test]

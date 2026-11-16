@@ -833,6 +833,180 @@ mod tests {
         configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
     }
 
+    /// The Checkbox panel: new; unchecked; its colours and radius; a circular, standard-density check; Disable
+    /// Options on (its colour, Preview in UI Builder), then with its condition from a variable; every ⚙ from a
+    /// variable; a focus border with an action.
+    fn checkbox_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Checkbox, |_| {})),
+            ("unchecked", node(Kind::Checkbox, |p| p.checked = false)),
+            ("colors", node(Kind::Checkbox, |p| {
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.form.check_border_color = ColorRef::theme("Secondary");
+                p.form.check_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+                p.form.check_radius = 8.5;
+            })),
+            ("circular", node(Kind::Checkbox, |p| { p.form.circular_check = true; p.form.density = "Standard".into(); })),
+            ("disabled", node(Kind::Checkbox, |p| {
+                p.form.disable_options = true;
+                p.form.disable_preview = true;
+                p.form.disabled_colors[0] = ColorRef::theme("Alternate");
+            })),
+            ("disabled_bound", node(Kind::Checkbox, |p| { p.form.disable_options = true; bind(p, "disabled", "Boolean"); })),
+            ("bound", node(Kind::Checkbox, |p| {
+                for (key, ty) in [("checked", "Boolean"), ("color", "Color"), ("check_border", "Color"), ("check_color", "Color"), ("radius", "Double")] {
+                    bind(p, key, ty);
+                }
+            })),
+            ("focus_border", {
+                let mut n = node(Kind::Checkbox, |_| {});
+                n.flows.push(ActionFlow { trigger: Trigger::OnToggledOn, actions: vec![Action::NavigateBack] });
+                n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
+                n
+            }),
+        ]
+    }
+
+    /// The Switch panel: new; off; its colours; Android; Disable Options on with its four colours, then with its
+    /// condition from a variable; every ⚙ from a variable.
+    fn switch_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Switch, |_| {})),
+            ("off", node(Kind::Switch, |p| p.checked = false)),
+            ("colors", node(Kind::Switch, |p| {
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.form.active_track_color = ColorRef::theme("Secondary");
+                p.form.inactive_track_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+                p.form.inactive_thumb_color = ColorRef::None;
+            })),
+            ("android", node(Kind::Switch, |p| p.form.platform_android = true)),
+            ("disabled", node(Kind::Switch, |p| {
+                p.form.disable_options = true;
+                p.form.disable_preview = true;
+                p.form.disabled_colors = [ColorRef::theme("Alternate"), ColorRef::theme("Secondary Text"), ColorRef::None, ColorRef::Custom([0x44, 0x55, 0x66, 0xFF])];
+            })),
+            ("disabled_bound", node(Kind::Switch, |p| { p.form.disable_options = true; bind(p, "disabled", "Boolean"); })),
+            ("bound", node(Kind::Switch, |p| {
+                for (key, ty) in [("checked", "Boolean"), ("color", "Color"), ("active_track", "Color"), ("inactive_track", "Color"), ("inactive_thumb", "Color")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// A list tile's Title and Subtitle with every text setting changed.
+    fn styled_looks(p: &mut Props) {
+        let t = &mut p.list_tile.title;
+        t.style = "Headline Small".into();
+        t.family = "Inter".into();
+        t.weight = 700;
+        t.italic = true;
+        t.underline = true;
+        t.strike = true;
+        t.size = 22.0;
+        t.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        t.line_height = 1.4;
+        t.letter_spacing = 0.5;
+        t.align = TextAlignment::Center;
+        t.shadows = vec![[2.0, 2.0, 4.0]];
+        t.overflow = Some(TextOverflowMode::Ellipsis);
+        let s = &mut p.list_tile.subtitle;
+        s.style = "Body Small".into();
+        s.family = "Secondary Family".into();
+        s.weight = 300;
+        s.size = 12.0;
+        s.color = ColorRef::theme("Primary");
+        s.align = TextAlignment::End;
+    }
+
+    /// The tile settings both list tiles share: Tile Color, Content Padding, corners, Dense, Leading.
+    fn styled_tile(p: &mut Props) {
+        p.checked = false;
+        p.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        p.list_tile.content_padding = Some([16.0, 4.0, 8.0, 2.0]);
+        p.list_tile.radius = Some([4.0, 8.0, 12.0, 16.0]);
+        p.list_tile.dense = true;
+        p.list_tile.leading = true;
+    }
+
+    /// The variables both list tiles can take: the value, Tile Color, the title and subtitle, their looks, a corner.
+    fn bound_tile(p: &mut Props) {
+        for (key, ty) in [("checked", "Boolean"), ("fill", "Color"), ("text", "String"), ("label", "String"), ("title_font_size", "Double"), ("title_text_color", "Color"),
+            ("title_line_height", "Double"), ("title_letter_spacing", "Double"), ("subtitle_font_size", "Double"), ("subtitle_text_color", "Color"), ("subtitle_line_height", "Double"),
+            ("subtitle_letter_spacing", "Double"), ("radius_tl", "Double"), ("color", "Color")] {
+            bind(p, key, ty);
+        }
+    }
+
+    /// The CheckboxListTile panel: new; its tile settings, circular, standard density; its colours; the Title and
+    /// Subtitle styled; no subtitle, no corners; Disable Options on (its colour, Preview), then from a variable;
+    /// every ⚙ from a variable.
+    fn checkbox_list_tile_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::CheckboxListTile, |_| {})),
+            ("styled", node(Kind::CheckboxListTile, |p| { styled_tile(p); p.form.circular_check = true; p.form.density = "Standard".into(); })),
+            ("colors", node(Kind::CheckboxListTile, |p| {
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.form.check_border_color = ColorRef::theme("Secondary");
+                p.form.check_color = ColorRef::None;
+                p.form.check_radius = 9.0;
+            })),
+            ("looks", node(Kind::CheckboxListTile, styled_looks)),
+            ("bare", node(Kind::CheckboxListTile, |p| { p.label.clear(); p.fill = ColorRef::None; p.list_tile.radius = None; p.list_tile.content_padding = None; })),
+            ("disabled", node(Kind::CheckboxListTile, |p| {
+                p.form.disable_options = true;
+                p.form.disable_preview = true;
+                p.form.disabled_colors[0] = ColorRef::theme("Alternate");
+            })),
+            ("disabled_bound", node(Kind::CheckboxListTile, |p| { p.form.disable_options = true; bind(p, "disabled", "Boolean"); })),
+            ("bound", node(Kind::CheckboxListTile, |p| { bound_tile(p); bind(p, "check_border", "Color"); bind(p, "check_color", "Color"); })),
+        ]
+    }
+
+    /// The SwitchListTile panel: new; its tile settings and Android; its colours; the Title and Subtitle styled;
+    /// no subtitle; Disable Options on with its four colours, then from a variable; every ⚙ from a variable.
+    fn switch_list_tile_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::SwitchListTile, |_| {})),
+            ("styled", node(Kind::SwitchListTile, |p| { styled_tile(p); p.form.platform_android = true; })),
+            ("colors", node(Kind::SwitchListTile, |p| {
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.form.active_track_color = ColorRef::theme("Secondary");
+                p.form.inactive_thumb_color = ColorRef::theme("Accent 1");
+                p.form.inactive_track_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+            })),
+            ("looks", node(Kind::SwitchListTile, styled_looks)),
+            ("bare", node(Kind::SwitchListTile, |p| { p.label.clear(); p.fill = ColorRef::None; })),
+            ("disabled", node(Kind::SwitchListTile, |p| {
+                p.form.disable_options = true;
+                p.form.disable_preview = true;
+                p.form.disabled_colors = [ColorRef::theme("Alternate"), ColorRef::theme("Secondary Text"), ColorRef::Custom([0x44, 0x55, 0x66, 0xFF]), ColorRef::None];
+            })),
+            ("disabled_bound", node(Kind::SwitchListTile, |p| { p.form.disable_options = true; bind(p, "disabled", "Boolean"); })),
+            ("bound", node(Kind::SwitchListTile, |p| { bound_tile(p); bind(p, "active_track", "Color"); bind(p, "inactive_thumb", "Color"); bind(p, "inactive_track", "Color"); })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_checkbox() {
+        compare("checkbox", checkbox_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_switch() {
+        compare("switch", switch_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_checkbox_list_tile() {
+        compare("checkbox_list_tile", checkbox_list_tile_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_switch_list_tile() {
+        compare("switch_list_tile", switch_list_tile_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_card() {
         compare("card", card_configurations());
