@@ -204,6 +204,57 @@ pub fn schema(kind: Kind) -> Option<Value> {
 mod tests {
     use super::*;
 
+    /// A Wrap holding a Text and a Stack (a Text and a Switch whose action body the generator writes at the margin),
+    /// then a Wrap of generated children: the code the generator wrote before Wrap and Stack moved to the registry.
+    #[test]
+    fn wrap_and_stack_with_children_export_as_before() {
+        use crate::model::{ActionFlow, Align9, Trigger, VarType};
+        let mut p = Project::blank("Children");
+        let mut wrap = Node::new(Kind::Wrap);
+        wrap.props.spacing = 12.0;
+        wrap.props.form.run_spacing = 4.0;
+        wrap.props.form.wrap_vertical = true;
+        wrap.props.form.wrap_alignment = "Space Between".into();
+        wrap.props.form.run_alignment = "Center".into();
+        wrap.props.form.wrap_cross = "End".into();
+        wrap.props.form.vertical_up = true;
+        wrap.props.form.clip = "Hard Edge".into();
+        let mut hello = Node::new(Kind::Text);
+        hello.props.text = "Hello".into();
+        wrap.children.push(hello);
+        let mut stack = Node::new(Kind::Stack);
+        stack.props.align = Align9 { x: 1, y: 1 };
+        let mut top = Node::new(Kind::Text);
+        top.props.text = "Top".into();
+        top.props.padding = [4.0; 4];
+        top.props.auto_size = true;
+        stack.children.push(top);
+        let mut switch = Node::new(Kind::Switch);
+        switch.id = 7001;
+        switch.flows.push(ActionFlow { trigger: Trigger::OnToggledOn, actions: vec![crate::model::Action::ShowSnackBar { message: "On".into(), millis: 4000 }] });
+        stack.children.push(switch);
+        wrap.children.push(stack);
+        p.pages[0].root.children.push(wrap);
+        let mut names = crate::model::Variable::new("names", VarType::String, "[\"A\",\"B\"]");
+        names.is_list = true;
+        p.app_state.push(names);
+        let mut generated = Node::new(Kind::Wrap);
+        generated.id = 7002;
+        generated.children.push(Node::new(Kind::Text));
+        let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "names");
+        value.ty = Some(VarType::String);
+        generated.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "name".into(), value: Some(value), max_items: 0 });
+        p.pages[0].root.children.push(generated);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let start = code.find("Wrap(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
+        let end = start + code[start..].find("\n          ],").unwrap();
+        let got = &code[start..end];
+        let expected = "            Wrap(spacing: 12.0, runSpacing: 4.0, direction: Axis.vertical, alignment: WrapAlignment.spaceBetween, runAlignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.end, verticalDirection: VerticalDirection.up, clipBehavior: Clip.hardEdge,\n              children: <Widget>[\n                Text('Hello',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n                Stack(\n                  alignment: AlignmentDirectional(1.0, 1.0),\n                  children: <Widget>[\n                    Padding(padding: EdgeInsets.all(4.0), child:\n                      AutoSizeText('Top',\n                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                      ),\n                    ),\n                    Switch.adaptive(value: (_ffValues['7001'] as bool? ?? true), onChanged: (v) async {\nsafeSetState(() { _ffValues['7001'] = v; });\nif (v == true) {\n  ScaffoldMessenger.of(context).hideCurrentSnackBar();\n  ScaffoldMessenger.of(context).showSnackBar(\n    SnackBar(content: Text('On'), duration: Duration(milliseconds: 4000)),\n  );\n}\n}, activeColor: FlutterFlowTheme.of(context).primary, activeTrackColor: FlutterFlowTheme.of(context).primary, inactiveTrackColor: FlutterFlowTheme.of(context).alternate, inactiveThumbColor: FlutterFlowTheme.of(context).secondaryBackground),\n                  ],\n                ),\n              ],\n            ),\n            Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,\n              children: (() {\n                final items7002 = ((FFAppState().names) as List? ?? const []);\n                return List<Widget>.generate(items7002.length, (nameIndex) {\n                  final name = items7002[nameIndex];\n                  return [\n                    Text('Hello World',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                    ),\n                  ].first;\n                });\n              })(),\n            ),";
+        assert_eq!(got, expected, "\n{got}");
+        // The import of the AutoSizeText in the Stack reaches the page.
+        assert!(code.contains(&format!("import '{}';", crate::widgets::text::AUTO_SIZE_IMPORT)));
+    }
+
     /// A registry name that is also a stored field must be that same field: the agent's project.json carries stored
     /// fields, and the registry would read a field of another meaning as the prop (`width` on VerticalDivider).
     #[test]

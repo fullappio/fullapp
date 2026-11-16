@@ -207,6 +207,57 @@ mod tests {
         ]
     }
 
+    /// The Wrap panel: new, every setting changed, an imported value its dropdown doesn't list, Spacing from a
+    /// variable.
+    fn wrap_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Wrap, |_| {})),
+            ("styled", node(Kind::Wrap, |p| {
+                p.spacing = 12.5;
+                p.form.run_spacing = 4.0;
+                p.form.wrap_vertical = true;
+                p.form.wrap_alignment = "Space Between".into();
+                p.form.run_alignment = "Center".into();
+                p.form.wrap_cross = "End".into();
+                p.form.vertical_up = true;
+                p.form.clip = "Anti Alias With Save Layer".into();
+            })),
+            ("zero_spacing", node(Kind::Wrap, |p| { p.spacing = 0.0; p.form.wrap_alignment = "Space Evenly".into(); p.form.clip = "Hard Edge".into(); })),
+            ("bound", node(Kind::Wrap, |p| bind(p, "spacing", "Double"))),
+        ]
+    }
+
+    /// The Stack panel: new, a fixed and an infinite size with the children at the bottom end, a % width with the
+    /// children centred (empty X / Y), Width and Height from variables.
+    fn stack_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Stack, |_| {})),
+            ("styled", node(Kind::Stack, |p| {
+                p.width_mode = SizeMode::Fixed;
+                p.width = 200.0;
+                p.height_mode = SizeMode::Fill;
+                p.align = Align9 { x: 1, y: 1 };
+            })),
+            ("centered_percent", node(Kind::Stack, |p| {
+                p.width_mode = SizeMode::Fixed;
+                p.width = 50.0;
+                p.spec.insert("width_unit".into(), "%".into());
+                p.align = Align9::CENTER;
+            })),
+            ("bound", node(Kind::Stack, |p| { bind(p, "width", "Double"); bind(p, "height", "Double"); })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_wrap() {
+        compare("wrap", wrap_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_stack() {
+        compare("stack", stack_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_divider() {
         compare("divider", divider_configurations());
