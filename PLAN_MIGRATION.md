@@ -188,6 +188,45 @@ But : les trois briques que tout le reste utilise.
   phase 6 le remplace par les fichiers Dart. Les instantanés de `versions.rs` se lisent sans
   `project_from_json` : à brancher avant le premier changement de format (phase 3).
 
+## Phase 3 · avancement (16/11/2026)
+
+Fait (commit `d0cf04c`, 382 tests, T5 identique) :
+- ☑ `src/dart.rs` : arbre de code (`Call` : nom, arguments en ligne, arguments nommés, enfant) imprimé dans la
+  mise en page du générateur ; chaque appel déclare ses imports, que `Gen` récolte (`Gen::imports`).
+- ☑ `src/widgets/` : registre (`WidgetSpec`, `PropSpec` : nom Flutter, libellé du panneau, type, variable ⚙,
+  champs de stockage, lecture / écriture). Text y est décrit une fois : 21 props, règle « selectable + actions »,
+  code (Text / AutoSizeText / GradientText / SelectionArea / AnimatedDefaultTextStyle), paquets.
+- ☑ Bug corrigé : un Text sélectionnable ou animé recevait ses enveloppes deux fois (marge, alignement, gestes,
+  visibilité, animations), par exemple `Padding(SelectionArea(Padding(Text)))` : 16 px au lieu de 8 dans l'app.
+- ☑ `insert_additional` visait le « Text » de `AnimatedDefaultTextStyle` : il vise le vrai constructeur.
+- ☑ L'agent lit (`get_page`) et écrit (`insert_widget`, `set_props`, `project.json`) les props de Text sous leurs
+  noms Flutter (`fontSize`, `textAlign`, `maxLines`…) ; outil `get_schema` ; aller-retour exact vérifié sur tous
+  les widgets des projets de test.
+- ☑ Bug corrigé : AGENTS.md indiquait les couleurs `{"Hex": "#FF5722"}`, une forme que le format refusait (tout le
+  projet de l'agent était rejeté). Acceptée maintenant, ainsi que `"#FF5722"` et `"Primary"` dans les props de Text.
+- ☑ Les instantanés de Versions passent par la conversion de format.
+
+Reste pour finir le pilote :
+- ☐ **Panneau de Text produit par le registre.** Le pilote montre qu'une liste de props ne suffit pas : le
+  panneau a des lignes doubles (Font Size | Text Color), une barre de style (italique, souligné, barré), des
+  lignes qui dépendent d'autres (Max Lines cachée avec un dégradé, Min Font Size avec Auto Size), des notes et
+  des éditeurs propres (ombres, dégradé, animation). Le registre doit donc décrire aussi la **mise en page du
+  panneau** (`panel: &[Row]`). Comparaison avec `evidence/original-screens20261114/right/strips/text.png` (T4).
+- ☐ Dessin du canevas de Text : avec la phase 5 (moteur de mise en page exact), pas avant.
+
+Décisions prises par le pilote (changent le plan) :
+- **Stockage** : les props restent dans `model::Props` jusqu'à ce que tous les widgets soient dans le registre.
+  Text range sa police et ses ombres dans la structure du Button (`Props.button`) : changer le stockage d'un seul
+  type mélangerait deux formats dans les mêmes structures. Comme chaque prop du registre dit déjà où elle est
+  rangée (`fields`), le passage au format 2 (props par type) se fera d'un coup en fin de phase 4, par une
+  conversion automatique.
+- **Frontière du générateur** : le registre produit le widget lui-même ; les enveloppes communes (marge,
+  alignement, gestes, focus, visibilité, requêtes, animations) restent dans `Gen::node_inner` et deviendront des
+  appels de l'arbre de code en phase 7, avec la suppression des retouches de texte (`apply_advanced`,
+  `insert_additional`).
+- **Disque** : `target/debug` avait rempli le disque (50 Go). Les fichiers objets laissés par d'anciennes
+  compilations (11 Go) et le cache incrémental (12 Go) ont été supprimés le 16/11 ; à surveiller.
+
 ## Phase 3 · Registre et arbre de code, pilote sur Text (≈ 2 semaines)
 
 But : valider la conception complète sur un seul widget avant de l'étendre.
