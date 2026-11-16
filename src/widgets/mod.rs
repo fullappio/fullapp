@@ -1624,6 +1624,122 @@ mod tests {
         assert_eq!(got, expected, "\n{got}");
     }
 
+    /// PinCodes, Signatures and CreditCardForms in their main states, on a whole page (its `_ffValues`, `_ffFocus` and
+    /// `_ffSignatures` lines), with the shared widgets file (FFCreditCardForm) and the pubspec (pin_code_fields,
+    /// signature): new with On Changed and On Completed actions; every Pin Code Properties row changed, its text style
+    /// too; every ⚙ from a variable, On Completed only; On Focus Change and Additional Flutter Properties; Signatures
+    /// new, styled, with a pen width of 0 and bound, a button clearing one and uploading another; CreditCardForms new,
+    /// styled and bound.
+    #[test]
+    fn form_specialised_widgets_export_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, SizeMode, TextAlignment, TextOverflowMode, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let spec = |p: &mut Props, entries: &[(&str, &str)]| for (key, value) in entries { p.spec.insert((*key).into(), (*value).into()); };
+        let flow = |n: &mut Node, trigger: Trigger, actions: Vec<Action>| n.flows.push(ActionFlow { trigger, actions });
+        let snack = |m: &str| vec![Action::ShowSnackBar { message: m.into(), millis: 4000 }];
+        let node = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
+        let styled_text = |p: &mut Props| {
+            p.style = "Title Medium".into();
+            p.button.font_family = "Inter".into();
+            p.button.font_weight = 700;
+            p.italic = true;
+            p.underline = true;
+            p.button.strikethrough = true;
+            p.font_size = 18.0;
+            p.color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+            p.button.line_height = 1.4;
+            p.button.letter_spacing = 0.5;
+            p.text_align = TextAlignment::Center;
+            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+            p.text_overflow = Some(TextOverflowMode::Ellipsis);
+        };
+        let mut p = Project::blank("Specialised");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "3"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "add"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+
+        let mut pin = node(Kind::PinCode, 9601);
+        flow(&mut pin, Trigger::OnChanged, snack("Typed"));
+        flow(&mut pin, Trigger::OnCompleted, vec![Action::NavigateBack]);
+        let mut styled_pin = node(Kind::PinCode, 9602);
+        styled_pin.props.columns = 4;
+        spec(&mut styled_pin.props, &[("keyboard", "Phone"), ("animation", "Fade"), ("curve", "Ease In"), ("duration", "300"), ("obscure", "true"), ("obscuring", "•"), ("blink", "true"),
+            ("blink_ms", "700"), ("hint", "true"), ("hint_char", "*"), ("autofocus", "false"), ("autofill", "true"), ("align", "Center"), ("shape", "Circle"), ("field_h", "56"),
+            ("field_w", "48.5"), ("radius", "8"), ("border_w", "1.5"), ("active", "#e53935ff"), ("inactive", "Secondary"), ("selected", ""), ("background", "Accent 1"),
+            ("error_h", "20"), ("error_w", "3"), ("error_color", "Error"), ("read_only", "true"), ("haptic", "true"), ("active_fill", "true"), ("cursor", "true"), ("cursor_color", "Primary")]);
+        styled_text(&mut styled_pin.props);
+        let mut plain_pin = node(Kind::PinCode, 9603);
+        spec(&mut plain_pin.props, &[("keyboard", "Email"), ("animation", "None"), ("hint", "false"), ("cursor", "false"), ("cursor_color", "Primary"), ("align", "Space Between"), ("shape", "Underline"), ("duration", "")]);
+        let mut bound_pin = node(Kind::PinCode, 9604);
+        for (key, name, ty) in [("columns", "count", "Integer"), ("duration", "value", "Double"), ("obscure", "flag", "Boolean"), ("blink", "flag", "Boolean"), ("blink_ms", "count", "Integer"),
+            ("field_h", "value", "Double"), ("field_w", "value", "Double"), ("radius", "value", "Double"), ("border_w", "value", "Double"), ("active", "tint", "Color"), ("inactive", "tint", "Color"),
+            ("selected", "tint", "Color"), ("background", "tint", "Color"), ("error_h", "value", "Double"), ("error_w", "value", "Double"), ("error_color", "tint", "Color"),
+            ("read_only", "flag", "Boolean"), ("haptic", "flag", "Boolean"), ("active_fill", "flag", "Boolean"), ("cursor_color", "tint", "Color"), ("autofocus", "flag", "Boolean"),
+            ("font_size", "value", "Double"), ("color", "tint", "Color")] {
+            bind(&mut bound_pin.props, key, name, ty);
+        }
+        flow(&mut bound_pin, Trigger::OnCompleted, snack("Done"));
+        let mut focused_pin = node(Kind::PinCode, 9605);
+        flow(&mut focused_pin, Trigger::OnFocusChange, snack("Focus"));
+        focused_pin.inspector.additional_properties = "beforeTextPaste: (text) => true,".into();
+        focused_pin.props.padding = [8.0, 0.0, 8.0, 0.0];
+
+        let mut signature = node(Kind::Signature, 9611);
+        let mut styled_signature = node(Kind::Signature, 9612);
+        let s = &mut styled_signature.props;
+        s.width_mode = SizeMode::Fixed;
+        s.width = 300.0;
+        s.height = 200.0;
+        s.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        s.pen_stroke_width = 3.5;
+        s.fill = ColorRef::None;
+        s.export_background = ColorRef::theme("Primary");
+        styled_signature.inspector.additional_properties = "dynamicPressureSupported: true,".into();
+        let mut zero_signature = node(Kind::Signature, 9613);
+        zero_signature.props.pen_stroke_width = 0.0;
+        zero_signature.props.color = ColorRef::None;
+        zero_signature.props.export_background = ColorRef::None;
+        let mut bound_signature = node(Kind::Signature, 9614);
+        for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("color", "tint", "Color"), ("fill", "tint", "Color")] {
+            bind(&mut bound_signature.props, key, name, ty);
+        }
+        flow(&mut signature, Trigger::OnLongPress, snack("Signed"));
+        let mut button = node(Kind::Button, 9615);
+        let call = |id: &str, widget: &str| {
+            let mut c = crate::actions::new_call(crate::actions::def(id).unwrap());
+            c.params.insert("widget".into(), widget.into());
+            Action::Do(c)
+        };
+        flow(&mut button, Trigger::OnTap, vec![call("clear_signatures", "9611"), call("upload_signature", "9612")]);
+
+        let card = node(Kind::CreditCardForm, 9621);
+        let mut styled_card = node(Kind::CreditCardForm, 9622);
+        spec(&mut styled_card.props, &[("obscure_number", "false"), ("obscure_cvv", "true"), ("spacing", "16"), ("border_type", "Underline"), ("filled", "false"), ("border", "#e53935ff"),
+            ("fill", ""), ("border_w", "2"), ("radius", "12.5"), ("content_pad", "8,4,8,4"), ("dense", "true")]);
+        styled_text(&mut styled_card.props);
+        let mut bound_card = node(Kind::CreditCardForm, 9623);
+        for (key, name, ty) in [("obscure_number", "flag", "Boolean"), ("obscure_cvv", "flag", "Boolean"), ("spacing", "value", "Double"), ("border_type", "name", "String"),
+            ("filled", "flag", "Boolean"), ("dense", "flag", "Boolean"), ("border", "tint", "Color"), ("fill", "tint", "Color"), ("border_w", "value", "Double"), ("radius", "value", "Double"),
+            ("font_size", "value", "Double"), ("color", "tint", "Color"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double")] {
+            bind(&mut bound_card.props, key, name, ty);
+        }
+        bound_card.props.style.clear();
+        let mut tapped_card = node(Kind::CreditCardForm, 9624);
+        flow(&mut tapped_card, Trigger::OnTap, snack("Card"));
+
+        p.pages[0].root.children = vec![pin, styled_pin, plain_pin, bound_pin, focused_pin, signature, styled_signature, zero_signature, bound_signature, button, card, styled_card, bound_card, tapped_card];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/form_specialised.dart"), "\n{got}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/form_specialised_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/form_specialised_pubspec.yaml"), "\n{pubspec}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

@@ -1392,6 +1392,110 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
     }
 
+    /// The PinCode panel before it moved to the registry (phase 4): new; every Pin Code Properties row changed (Pin
+    /// Length, keyboard, animation, its curve and duration, obscuring, blink, hint character, focus, autofill,
+    /// alignment, shape, field and border sizes, colours, error rows, Read Only, haptic, active fill, cursor and its
+    /// colour); hint and cursor off (their rows hidden) and the duration emptied; the Pin Code Text Style changed;
+    /// every ⚙ from a variable; Pin Code Text Style folded.
+    fn pin_code_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let pin = |f: fn(&mut Props)| node(Kind::PinCode, f);
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", pin(|_| {}), &[]),
+            ("styled", pin(|p| {
+                p.columns = 4;
+                spec(p, &[("keyboard", "Phone"), ("animation", "Fade"), ("curve", "Ease In"), ("duration", "300"), ("obscure", "true"), ("obscuring", "•"), ("blink", "true"),
+                    ("blink_ms", "700"), ("hint", "true"), ("hint_char", "*"), ("autofocus", "false"), ("autofill", "true"), ("align", "Center"), ("shape", "Circle"), ("field_h", "56"),
+                    ("field_w", "48.5"), ("radius", "8"), ("border_w", "1.5"), ("active", "#e53935ff"), ("inactive", "Secondary"), ("selected", ""), ("background", "Accent 1"),
+                    ("error_h", "20"), ("error_w", "3"), ("error_color", "Error"), ("read_only", "true"), ("haptic", "true"), ("active_fill", "true"), ("cursor", "true"),
+                    ("cursor_color", "Primary")]);
+            }), &[]),
+            ("hidden_rows", pin(|p| spec(p, &[("hint", "false"), ("cursor", "false"), ("duration", ""), ("error_w", "")])), &[]),
+            ("text_style", pin(|p| { styled_text_block(p); p.button.strikethrough = true; }), &[]),
+            ("bound", pin(|p| {
+                for (key, ty) in [("columns", "Integer"), ("duration", "Double"), ("obscure", "Boolean"), ("blink", "Boolean"), ("blink_ms", "Integer"), ("field_h", "Double"),
+                    ("field_w", "Double"), ("radius", "Double"), ("border_w", "Double"), ("active", "Color"), ("inactive", "Color"), ("selected", "Color"), ("background", "Color"),
+                    ("error_h", "Double"), ("error_w", "Double"), ("error_color", "Color"), ("read_only", "Boolean"), ("haptic", "Boolean"), ("active_fill", "Boolean"),
+                    ("cursor_color", "Color"), ("font_size", "Double"), ("color", "Color"), ("line_height", "Double"), ("letter_spacing", "Double")] {
+                    bind(p, key, ty);
+                }
+            }), &[]),
+            ("folded", pin(|_| {}), &["Pin Code Text Style"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
+    }
+
+    /// The CreditCardForm panel before it moved to the registry: new; every row changed (obscuring, line spacing,
+    /// border type, filled, colours, one unset, border width and radius, content padding, dense); the Text Style
+    /// changed; every ⚙ from a variable; Text Style and Input Decoration Properties folded.
+    fn credit_card_form_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let card = |f: fn(&mut Props)| node(Kind::CreditCardForm, f);
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", card(|_| {}), &[]),
+            ("styled", card(|p| {
+                spec(p, &[("obscure_number", "false"), ("obscure_cvv", "true"), ("spacing", "16"), ("border_type", "Underline"), ("filled", "false"), ("border", "#e53935ff"),
+                    ("fill", ""), ("border_w", "2"), ("radius", "12.5"), ("content_pad", "8,4,8,4"), ("dense", "true")]);
+            }), &[]),
+            ("text_style", card(|p| { styled_text_block(p); p.button.strikethrough = true; }), &[]),
+            ("bound", card(|p| {
+                for (key, ty) in [("obscure_number", "Boolean"), ("spacing", "Double"), ("border", "Color"), ("fill", "Color"), ("border_w", "Double"), ("radius", "Double"),
+                    ("font_size", "Double"), ("color", "Color"), ("line_height", "Double"), ("letter_spacing", "Double")] {
+                    bind(p, key, ty);
+                }
+            }), &[]),
+            ("folded", card(|_| {}), &["Text Style", "Input Decoration Properties"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
+    }
+
+    /// The Signature panel before it moved to the registry: new; every setting changed (a fixed size, pen colour and
+    /// width, no background, a theme export background); automatic sizes and a pen width of 0 (drawn at 2); a width
+    /// in %; every ⚙ from a variable.
+    fn signature_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Signature, |_| {})),
+            ("styled", node(Kind::Signature, |p| {
+                p.width_mode = SizeMode::Fixed;
+                p.width = 300.0;
+                p.height = 200.0;
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.pen_stroke_width = 3.5;
+                p.fill = ColorRef::None;
+                p.export_background = ColorRef::theme("Primary");
+            })),
+            ("auto", node(Kind::Signature, |p| {
+                p.width_mode = SizeMode::Auto;
+                p.height_mode = SizeMode::Auto;
+                p.pen_stroke_width = 0.0;
+                p.export_background = ColorRef::None;
+            })),
+            ("percent", node(Kind::Signature, |p| {
+                p.width_mode = SizeMode::Fixed;
+                p.width = 50.0;
+                p.spec.insert("width_unit".into(), "%".into());
+            })),
+            ("bound", node(Kind::Signature, |p| {
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("color", "Color"), ("fill", "Color")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_pin_code() {
+        compare_clicked("pin_code", pin_code_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_credit_card_form() {
+        compare_clicked("credit_card_form", credit_card_form_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_signature() {
+        compare("signature", signature_configurations());
+    }
+
     /// Clicking in the registry's Slider and RatingBar panels changes them: Show Value, Round Value and Disable (switches
     /// through the props), Interactive (its inverse, ignoreGestures).
     #[test]
