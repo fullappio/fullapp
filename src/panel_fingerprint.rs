@@ -154,6 +154,74 @@ mod tests {
         compare("text", text_configurations());
     }
 
+    fn node(kind: Kind, f: impl FnOnce(&mut Props)) -> Node {
+        let mut n = Node::new(kind);
+        n.id = 4244;
+        f(&mut n.props);
+        n
+    }
+
+    fn bind(p: &mut Props, key: &str, ty: &str) {
+        p.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap());
+    }
+
+    /// The Divider panel: new, every setting changed, Height and Color from variables.
+    fn divider_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Divider, |_| {})),
+            ("styled", node(Kind::Divider, |p| {
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.border_width = 4.0;
+                p.height = 12.0;
+                p.form.line_width = Some(200.0);
+                p.form.indent = Some(8.0);
+                p.form.end_indent = Some(16.5);
+            })),
+            ("bound", node(Kind::Divider, |p| { bind(p, "height", "Double"); bind(p, "color", "Color"); })),
+        ]
+    }
+
+    /// The VerticalDivider panel: new, every setting changed, Height and Thickness from variables.
+    fn vertical_divider_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::VerticalDivider, |_| {})),
+            ("styled", node(Kind::VerticalDivider, |p| {
+                p.color = ColorRef::theme("Primary");
+                p.border_width = 3.0;
+                p.height = 60.0;
+                p.form.line_width = Some(20.0);
+                p.form.indent = Some(4.0);
+                p.form.end_indent = Some(6.0);
+            })),
+            ("bound", node(Kind::VerticalDivider, |p| { bind(p, "height", "Double"); bind(p, "border_width", "Double"); })),
+        ]
+    }
+
+    /// The Spacer panel: new, an imported flex 0 (shown as 1), flex 3, Flex from a variable.
+    fn spacer_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Spacer, |_| {})),
+            ("flex_zero", node(Kind::Spacer, |p| p.flex = 0)),
+            ("flex_three", node(Kind::Spacer, |p| p.flex = 3)),
+            ("bound", node(Kind::Spacer, |p| bind(p, "flex", "Integer"))),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_divider() {
+        compare("divider", divider_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_vertical_divider() {
+        compare("vertical_divider", vertical_divider_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_spacer() {
+        compare("spacer", spacer_configurations());
+    }
+
     fn compare(widget: &str, configurations: Vec<(&'static str, Node)>) {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/panels").join(widget);
         let update = std::env::var("UPDATE_PANELS").is_ok();
