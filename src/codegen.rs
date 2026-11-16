@@ -263,26 +263,6 @@ fn dim(mode: SizeMode, v: f32) -> Option<String> {
     }
 }
 
-fn main_axis(m: MainAxis) -> &'static str {
-    match m {
-        MainAxis::Start => "MainAxisAlignment.start",
-        MainAxis::Center => "MainAxisAlignment.center",
-        MainAxis::End => "MainAxisAlignment.end",
-        MainAxis::SpaceBetween => "MainAxisAlignment.spaceBetween",
-        MainAxis::SpaceAround => "MainAxisAlignment.spaceAround",
-        MainAxis::SpaceEvenly => "MainAxisAlignment.spaceEvenly",
-    }
-}
-
-fn cross_axis(c: CrossAxis) -> &'static str {
-    match c {
-        CrossAxis::Start => "CrossAxisAlignment.start",
-        CrossAxis::Center => "CrossAxisAlignment.center",
-        CrossAxis::End => "CrossAxisAlignment.end",
-        CrossAxis::Stretch => "CrossAxisAlignment.stretch",
-    }
-}
-
 pub(crate) struct Gen<'a> {
     pub(crate) project: &'a Project,
     pub(crate) out: String,
@@ -868,6 +848,16 @@ impl<'a> Gen<'a> {
         self.block(ind + 1, |g, at| g.children_sep(n, at, sep))
     }
 
+    /// The children of a Row or Column with Start / End Spacing, for a call written at `ind`: the list written out
+    /// (never generated), then `].divide(sep)` and `ends` (`.addToStart(…)`, `.addToEnd(…)`).
+    pub(crate) fn children_block_ends(&mut self, n: &Node, ind: usize, sep: Option<String>, ends: &str) -> crate::dart::Block {
+        self.block(ind + 1, |g, at| {
+            g.line(at, "children: <Widget>[");
+            for c in &n.children { g.collection_node(c, at + 1); }
+            g.line(at, &format!("]{}{ends},", sep.map(|s| format!(".divide({s})")).unwrap_or_default()));
+        })
+    }
+
     /// `child:` then the first child of `n`, for a call written at `ind` (crate::dart::Child::Lines); None without
     /// children.
     pub(crate) fn child_block(&mut self, n: &Node, ind: usize) -> Option<crate::dart::Block> {
@@ -1416,6 +1406,10 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::stack::code(self, n, ind);
                 self.call(&c, ind);
             }
+            Kind::Row | Kind::Column | Kind::Flex => {
+                let c = crate::widgets::flex::code(self, n, ind);
+                self.call(&c, ind);
+            }
             Kind::Timer => {
                 let f = &p.form;
                 self.line(ind, &format!("FlutterFlowTimer(initialTime: {}, style: {}, countUp: {}, format: {}, updateInterval: {}),", (p.value * 1000.0) as i64,
@@ -1474,84 +1468,6 @@ impl<'a> Gen<'a> {
                 }
                 self.line(ind, "),");
                 if on_focus { self.line(ind, "),"); }
-            }
-            // FlexCodeGen.internalGenerateCode 0x44485c: `direction: <cond> ? Axis.horizontal : Axis.vertical`
-            // when bound, else the literal axis, then the same body as Row/Column.
-            Kind::Flex | Kind::Row | Kind::Column if n.props.scroll.scrollable || (n.props.scroll.intrinsic && n.kind != Kind::Flex) => {
-                // generateInternalCodeFlex (0x4449f8): the flex in IntrinsicWidth (Column) or
-                // IntrinsicHeight (Row), then in a SingleChildScrollView when scrollable.
-                let sc = n.props.scroll.clone();
-                let mut inner = n.clone();
-                inner.props.scroll = ScrollSettings { scrollable: false, intrinsic: false, ..sc.clone() };
-                let mut at = ind;
-                if sc.scrollable {
-                    self.line(at, "SingleChildScrollView(");
-                    if crate::model::lays_out_horizontally(n) {
-                        self.line(at + 1, "scrollDirection: Axis.horizontal,");
-                    }
-                    if n.kind == Kind::Column && !sc.primary {
-                        self.line(at + 1, "primary: false,");
-                    }
-                    if let Some(physics) = sc.physics.dart() {
-                        self.line(at + 1, &format!("physics: const {physics}(),"));
-                    }
-                    if crate::actions::scroll_targets(self.project).contains(&n.id.to_string()) {
-                        self.line(at + 1, &format!("controller: {},", scroll_controller(n.id)));
-                    }
-                    self.line(at + 1, "child:");
-                    at += 2;
-                }
-                let intrinsic = sc.intrinsic && n.kind != Kind::Flex;
-                if intrinsic {
-                    self.line(at, &format!("{}(child:", if n.kind == Kind::Row { "IntrinsicHeight" } else { "IntrinsicWidth" }));
-                }
-                // The bare widget: the node's own wrappers (padding, visibility...) stay outside.
-                self.widget(&inner, at + usize::from(intrinsic));
-                if intrinsic {
-                    self.line(at, "),");
-                }
-                if sc.scrollable {
-                    self.line(ind, "),");
-                }
-            }
-            Kind::Flex => {
-                let horizontal = crate::model::lays_out_horizontally(n);
-                let direction = match crate::bindings::dart_value(self.project, p, "flex_horizontal") {
-                    Some(condition) => format!("({condition}) ? Axis.horizontal : Axis.vertical"),
-                    None => if horizontal { "Axis.horizontal".into() } else { "Axis.vertical".into() },
-                };
-                self.line(ind, "Flex(");
-                self.line(ind + 1, &format!("direction: {direction},"));
-                self.line(ind + 1, &format!("mainAxisSize: {},", crate::bindings::dart_value(self.project, p, "main_axis_size").unwrap_or_else(|| if n.inspector.widget_fields.get("mainAxisSize").is_some_and(|i| i.value == "min") { "MainAxisSize.min".into() } else { "MainAxisSize.max".into() })));
-                self.line(ind + 1, &format!("mainAxisAlignment: {},", crate::bindings::dart_value(self.project, p, "main_axis").unwrap_or_else(|| main_axis(p.main_axis).to_string())));
-                self.line(ind + 1, &format!("crossAxisAlignment: {},", crate::bindings::dart_value(self.project, p, "cross_axis").unwrap_or_else(|| cross_axis(p.cross_axis).to_string())));
-                let sep = (p.spacing > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox({}: {:.1})", if horizontal { "width" } else { "height" }, self.number(p, "spacing", p.spacing)));
-                self.children_sep(n, ind + 1, sep);
-                self.line(ind, "),");
-            }
-            Kind::Row | Kind::Column => {
-                self.line(ind, &format!("{}(", if n.kind == Kind::Row { "Row" } else { "Column" }));
-                self.line(ind + 1, &format!("mainAxisSize: {},", crate::bindings::dart_value(self.project, p, "main_axis_size").unwrap_or_else(|| if n.inspector.widget_fields.get("mainAxisSize").is_some_and(|i| i.value == "min") { "MainAxisSize.min".into() } else { "MainAxisSize.max".into() })));
-                self.line(ind + 1, &format!("mainAxisAlignment: {},", crate::bindings::dart_value(self.project, p, "main_axis").unwrap_or_else(|| main_axis(p.main_axis).to_string())));
-                self.line(ind + 1, &format!("crossAxisAlignment: {},", crate::bindings::dart_value(self.project, p, "cross_axis").unwrap_or_else(|| cross_axis(p.cross_axis).to_string())));
-                let axis = if n.kind == Kind::Row { "width" } else { "height" };
-                let sep = (p.spacing > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox({axis}: {:.1})", self.number(p, "spacing", p.spacing)));
-                // Apply to Start & End / Start Spacing / End Spacing.
-                let (lead, trail) = crate::model::list_padding(self.project, n);
-                let mut edges = String::new();
-                // Start / End Spacing can come from variables (their ⚙: right/strips/row).
-                let lead_var = crate::bindings::dart_value(self.project, p, "start_spacing").filter(|_| !p.list_view.apply_to_start_end);
-                let trail_var = crate::bindings::dart_value(self.project, p, "end_spacing").filter(|_| !p.list_view.apply_to_start_end);
-                if let Some(v) = lead_var { edges.push_str(&format!(".addToStart(SizedBox({axis}: {v}))")); } else if lead > 0.0 { edges.push_str(&format!(".addToStart(SizedBox({axis}: {lead:.1}))")); }
-                if let Some(v) = trail_var { edges.push_str(&format!(".addToEnd(SizedBox({axis}: {v}))")); } else if trail > 0.0 { edges.push_str(&format!(".addToEnd(SizedBox({axis}: {trail:.1}))")); }
-                if edges.is_empty() || n.inspector.dynamic.is_some() {
-                    self.children_sep(n, ind + 1, sep);
-                } else {
-                    self.line(ind + 1, "children: <Widget>[");
-                    for c in &n.children { self.collection_node(c, ind + 2); }
-                    self.line(ind + 1, &format!("]{}{edges},", sep.map(|s| format!(".divide({s})")).unwrap_or_default()));
-                }
-                self.line(ind, "),");
             }
             Kind::ListView if crate::actions::uses_positioned_list(self.project, n) && self.dynamic_items(n).is_some() => {
                 self.scroll_listener(n, ind, Self::positioned_with_positions);
@@ -3548,7 +3464,7 @@ fn uses_page_indicator(root: &Node) -> bool {
 /// A scrollable's controller kept in the page state: its own ScrollController, disposed
 /// with the page (scrollableInitStateCode 0x496a74 / scrollableDisposeCode 0x496990; the
 /// page's PrimaryScrollController is only used when an app bar needs it, not modelled).
-fn scroll_controller(id: u64) -> String {
+pub(crate) fn scroll_controller(id: u64) -> String {
     format!("_ffScrollControllers['{id}'] ??= ScrollController()")
 }
 
@@ -5460,7 +5376,7 @@ mod tests {
             n
         };
         let three = level(Kind::Flex, Some(level(Kind::Column, Some(level(Kind::Row, None)))));
-        assert_eq!(crate::inspector::nested_dynamic_levels(&three), 3);
+        assert_eq!(crate::widgets::rules::nested_dynamic_levels(&three), 3);
         let four = level(Kind::Flex, Some(three.clone()));
         let mut project = Project::blank("Nested");
         project.pages[0].root.children.push(three);

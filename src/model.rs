@@ -1082,16 +1082,6 @@ impl Default for ScrollSettings {
     }
 }
 
-/// Whether a widget is a primary scroll view (multi_child_util.hasPrimaryScroll 0x4ad9fc): a
-/// scrollable primary Column, or a list or grid whose Additional Properties set Primary.
-pub fn is_primary_scroll(n: &Node) -> bool {
-    match n.kind {
-        Kind::Column => n.props.scroll.scrollable && n.props.scroll.primary,
-        Kind::ListView | Kind::GridView => n.inspector.widget_fields.get("primary").is_some_and(|input| input.value == "true"),
-        _ => false,
-    }
-}
-
 /// FFCarousel fields (FFCarouselClass.internalPropertyEditors 0xccb064) with the defaults
 /// of its default proto (0xee1010): initial index 1, loop on, items not centred, auto play
 /// off with an 800 ms transition and a 4000 ms delay, no replay, horizontal. The viewport

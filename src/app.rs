@@ -1368,15 +1368,9 @@ impl FlowApp {
                 if n.kind == Kind::SlidableListTile && !n.children.iter().any(|c| c.kind == Kind::SlidableActionWidget) {
                     v.push((2, "ListTile is slidable but has no Slidable Actions".into(), Some((pg.id, n.id))));
                 }
-                // hasPrimaryScroll / hasPrimaryScrollDescendant (0x4ad9fc / 0x4ad5e0, FlexCodeGen 0x4b2a10).
-                if crate::model::is_primary_scroll(n) {
-                    let mut nested = false;
-                    for c in &n.children {
-                        c.walk(&mut |d| nested |= crate::model::is_primary_scroll(d));
-                    }
-                    if nested {
-                        v.push((1, "Multiple primary scrollable widgets nested within each other. Typically only one should be set as primary.".into(), Some((pg.id, n.id))));
-                    }
+                // Nested primary scrollables (Column, ListView, GridView), before the widget's own checks.
+                if let Some((severity, message)) = crate::widgets::rules::nested_primary_scroll(n) {
+                    v.push((severity, message, Some((pg.id, n.id))));
                 }
                 // ListViewCodeGen.projectErrorsInternal (0x4df278), in the original's order.
                 if n.kind == Kind::ListView {
@@ -1450,21 +1444,22 @@ impl FlowApp {
                 if let Some(warning) = crate::inspector::missing_semantic_label_warning(p, n) {
                     v.push((1, warning, Some((pg.id, n.id))));
                 }
+                // RichTextSpanCodeGen.projectErrorsInternal (0x4e1204). Before the registry's rules, whose
+                // nested dynamic children warning (crate::widgets::rules) came after it.
+                for c in n.children.iter().filter(|c| c.kind == Kind::RichTextSpan && n.kind != Kind::RichText) {
+                    v.push((2, "RichTextSpan can only be used as a child of RichText.".into(), Some((pg.id, c.id))));
+                }
                 // The rules of the widget's kind in the registry (crate::widgets).
                 if let Some(spec) = crate::widgets::spec(n.kind) {
                     for (severity, message) in (spec.rules)(p, n) {
                         v.push((severity, message, Some((pg.id, n.id))));
                     }
                 }
-                // RichTextSpanCodeGen.projectErrorsInternal (0x4e1204).
-                for c in n.children.iter().filter(|c| c.kind == Kind::RichTextSpan && n.kind != Kind::RichText) {
-                    v.push((2, "RichTextSpan can only be used as a child of RichText.".into(), Some((pg.id, c.id))));
-                }
-                // multi_child_util.hasOverlyNestedDynamicChildren 0x4adb58: more than 3 nested
-                // levels of dynamic children below a multi-child widget (message per widget).
-                if let Some(name) = crate::inspector::nested_dynamic_label(n.kind) {
-                    if crate::inspector::nested_dynamic_levels(n) > crate::inspector::NESTED_DYNAMIC_LIMIT {
-                        v.push((1, format!("{name} has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues."), Some((pg.id, n.id))));
+                // Too many nested levels of dynamic children, for the multi-child widgets still outside the
+                // registry (ListView, GridView); the others' rules give it.
+                if crate::widgets::spec(n.kind).is_none() {
+                    if let Some((severity, message)) = crate::widgets::rules::nested_dynamic(n) {
+                        v.push((severity, message, Some((pg.id, n.id))));
                     }
                 }
                 if n.kind == Kind::Image && n.props.width_mode == SizeMode::Fixed && n.props.width > 1000.0 {

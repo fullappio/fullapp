@@ -17,6 +17,12 @@ pub struct PanelCtx<'a> {
     pub choices: &'a [Choice],
     /// The project's image assets (a background image, an asset image).
     pub assets: &'a [String],
+    /// The widget's Additional Properties fields (`inspector.widget_fields`: Main Axis Size of Row / Column / Flex).
+    pub fields: &'a mut std::collections::BTreeMap<String, crate::bindings::Input>,
+    /// The widget's children (Scrollable refuses an Expanded / Flexible child or a Spacer).
+    pub children: &'a [crate::model::Node],
+    /// Set when the panel undid a change that would have crashed the layout (the panel then says so).
+    pub undone: bool,
 }
 
 pub enum Row {

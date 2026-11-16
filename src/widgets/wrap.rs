@@ -12,7 +12,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Wrap,
     description: "Children side by side (direction), starting a new run when the line is full.",
     props: &PROPS,
-    rules: super::no_rules,
+    rules: super::rules::multi_child,
     panel: &PANEL,
 };
 

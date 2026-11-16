@@ -1233,7 +1233,7 @@ fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindin
 
 /// A full-width segmented control (Main Axis Size, the alignments, Scrollable on the captures):
 /// 32 high, filled #1C2026 with an edge, the chosen segment darker (#111215) with its own edge.
-fn seg_bar(ui: &mut Ui, id: impl std::hash::Hash, options: &[(char, &str)], selected: usize) -> Option<usize> {
+pub(crate) fn seg_bar(ui: &mut Ui, id: impl std::hash::Hash, options: &[(char, &str)], selected: usize) -> Option<usize> {
     let id = ui.make_persistent_id(id);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
     ui.painter().rect(rect, 8, Color32::from_rgb(0x1C, 0x20, 0x26), Stroke::new(1.0, Color32::from_rgb(0x26, 0x2C, 0x32)), StrokeKind::Inside);
@@ -2329,8 +2329,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     crate::theme_widgets::selector(ui, &theme.widgets, n);
     let id = n.id;
     let k = n.kind;
-    // A flex child (Flexible, Expanded, Spacer) can't sit in a scrolling Row or Column.
-    let crashes_when_scrolled = n.children.iter().any(|c| c.props.flex > 0 || c.kind == Kind::Spacer);
+    // A change the panel undid because it would crash the layout (crate::widgets::flex: Scrollable).
     let mut layout_undone = false;
     // _startAtEndLockedTooltip (0xd64e7c) and "Cannot enable reordering when infinite scrolling is enabled."
     let paginated = n.inspector.backend.as_ref().is_some_and(|q| q.infinite_scroll);
@@ -2595,10 +2594,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
-        Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container => {
+        Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex => {
             if let Some(spec) = crate::widgets::spec(k) {
-                let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets };
+                let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+                    fields: &mut n.inspector.widget_fields, children: &n.children, undone: false };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
+                layout_undone |= ctx.undone;
             }
         }
         Kind::TextField => {
@@ -3000,156 +3001,74 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             });
             radius_rows(ui, ("card-radius", id), id, p, b, ch);
         }
-        Kind::Row | Kind::Column | Kind::Flex | Kind::ListView => {
-            // FFFlexClass.internalPropertyEditors 0xd39f5c: "Is Horizontal" with its help text.
-            if k == Kind::Flex {
-                // "Is Horizontal ⚙ …… ●", its help in the tooltip; then Main Axis Size (right/strips/flex).
-                crate::bindings::row_inline(ui, "Is Horizontal", id, "flex_horizontal", VarType::Boolean, &mut bindings, &binding_choices, |ui| {
-                    toggle(ui, &mut p.flex_horizontal).on_hover_text("Indicates whether the flex widget is horizontal (true) or vertical (false).");
-                });
-            }
-            if k != Kind::ListView {
-                // Lucide glyphs (lucide_icons_flutter 3.1.14 codepoints.json) and the tooltips
-                // of the App strings, in the captures' order.
-                let horizontal = k == Kind::Row || (k == Kind::Flex && p.flex_horizontal);
-                if matches!(k, Kind::Row | Kind::Column | Kind::Flex) {
-                    let fields = &mut n.inspector.widget_fields;
-                    let min = fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
-                    // Main Axis Size, Main / Cross Axis Alignment carry ⚙ (right/strips/row).
-                    crate::bindings::row_keyed(ui, "Main Axis Size", id, "main_axis_size", VarType::String, &mut bindings, &binding_choices, |ui| {
-                        if let Some(i) = seg_bar(ui, ("main-axis-size", id), &[('\u{e43b}', "Use minimum amount of size on the main axis."), ('\u{e1c6}', "Use maximum amount of size on the main axis. Expands to fill available space.")], if min { 0 } else { 1 }) {
-                            fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, if i == 0 { "min" } else { "max" }));
-                        }
-                    });
-                    ui.add_space(12.0);
-                }
-                let main_glyphs = if horizontal { ['\u{e274}', '\u{e272}', '\u{e273}', '\u{e03c}', '\u{e275}', '\u{e276}'] } else { ['\u{e279}', '\u{e277}', '\u{e278}', '\u{e27e}', '\u{e27a}', '\u{e27b}'] };
-                let main_values = [MainAxis::Start, MainAxis::Center, MainAxis::End, MainAxis::SpaceEvenly, MainAxis::SpaceAround, MainAxis::SpaceBetween];
-                let main_tips = ["Start. Place child elements as close to the beginning as possible.", "Center. Place child elements as close to the middle as possible.", "End. Place child elements as close to the end as possible.", "Space Evenly. Evenly space child elements.", "Space Around. Place the free space evenly between the child elements with some extra space at the beginning and end.", "Space Between. Place the free space evenly between the child elements."];
-                crate::bindings::row_keyed(ui, "Main Axis Alignment", id, "main_axis", VarType::String, &mut bindings, &binding_choices, |ui| {
-                    let options: Vec<(char, &str)> = main_glyphs.iter().copied().zip(main_tips.iter().copied()).collect();
-                    let at = main_values.iter().position(|m| *m == p.main_axis).unwrap_or(0);
-                    if let Some(i) = seg_bar(ui, ("main-axis", id), &options, at) { p.main_axis = main_values[i]; }
-                });
-                ui.add_space(12.0);
-                let cross_glyphs = if horizontal { ['\u{e279}', '\u{e277}', '\u{e278}', '\u{e27c}'] } else { ['\u{e274}', '\u{e272}', '\u{e273}', '\u{e27d}'] };
-                let cross_values = [CrossAxis::Start, CrossAxis::Center, CrossAxis::End, CrossAxis::Stretch];
-                let stretch_tip = if horizontal { "Stretch. Makes children fill the cross axis (vertically)." } else { "Stretch. Makes children fill the cross axis (horizontally)." };
-                let cross_tips = ["Start. Place children elements as close to the beginning as possible.", "Center. Place children elements as close to the middle as possible.", "End. Place children elements as close to the end as possible.", stretch_tip];
-                crate::bindings::row_keyed(ui, "Cross Axis Alignment", id, "cross_axis", VarType::String, &mut bindings, &binding_choices, |ui| {
-                    let options: Vec<(char, &str)> = cross_glyphs.iter().copied().zip(cross_tips.iter().copied()).collect();
-                    let at = cross_values.iter().position(|c| *c == p.cross_axis).unwrap_or(0);
-                    if let Some(i) = seg_bar(ui, ("cross-axis", id), &options, at) { p.cross_axis = cross_values[i]; }
-                });
-                ui.add_space(12.0);
-                let what = match k { Kind::Row => "row", Kind::Column => "column", _ => "flex widget" };
-                let sc = &mut p.scroll;
-                ui.label(RichText::new("Scrollable").color(MUTED).size(12.5));
-                if let Some(i) = seg_bar(ui, ("scrollable", id), &[('\u{e175}', "Do not allow scrolling."), (if horizontal { '\u{e1c6}' } else { '\u{e1c7}' }, "Allow scrolling.")], if sc.scrollable { 1 } else { 0 }) {
-                    if i == 1 && crashes_when_scrolled { layout_undone = true; } else { sc.scrollable = i == 1; }
-                }
-                ui.add_space(12.0);
-                if sc.scrollable {
-                    if k == Kind::Column {
-                        property_row!(ui, "Primary", |ui| { toggle(ui, &mut sc.primary).on_hover_text("When this is true, the scroll view remains scrollable regardless of its content size and is used for default scroll actions, such as responding to key events or scrolling to the top on iOS."); });
+        // FFListViewClass.internalPropertyEditors (0xd62f48): Start at End, Reorderable, Drag Handle.
+        Kind::ListView => {
+            let fields = &mut n.inspector.widget_fields;
+            field_choice(ui, ("list-axis", id), fields, "scrollDirection", "Axis", "vertical", &[("vertical", "Vertical"), ("horizontal", "Horizontal")]);
+            let lv = &mut p.list_view;
+            // "List Separator Type", its component and size, "Apply to Start & End", "Start / End Spacing".
+            ui.label(RichText::new("List Separator Type").color(MUTED).size(12.5));
+            let tip = if lv.reorderable { "Not supported for reorderable lists." } else { "Whether to separate items with fixed spacing or with a custom component." };
+            ui.add_enabled_ui(!lv.reorderable, |ui| {
+                dropdown(ui, lv.separator.label(), |ui| {
+                    for kind in crate::model::SeparatorType::ALL {
+                        if ui.selectable_value(&mut lv.separator, kind, kind.label()).clicked() { ui.close(); }
                     }
-                    property_row!(ui, "Scroll Physics", |ui| {
-                        egui::ComboBox::from_id_salt(("scroll-physics", id)).selected_text(sc.physics.label()).show_ui(ui, |ui| {
-                            for physics in crate::model::ScrollPhysics::ALL {
-                                ui.selectable_value(&mut sc.physics, physics, physics.label());
-                            }
-                        });
-                    });
-                    ui.label(RichText::new(format!("Controls how the {what} responds to user drag input.")).color(MUTED).size(11.0));
-                }
-                property_row!(ui, "Items Spacing", |ui| { number_box(ui, ("items-spacing", id), &mut p.spacing); });
-                let lv = &mut p.list_view;
-                switch_line(ui, "Apply to Start & End", false, &mut lv.apply_to_start_end);
-                if !lv.apply_to_start_end {
-                    // Both with ⚙ (right/strips/row).
-                    let (b, ch) = (&mut bindings, &binding_choices);
-                    let (start, end) = (&mut lv.start_spacing, &mut lv.end_spacing);
-                    ui.columns(2, |cols| {
-                        crate::bindings::row_keyed(&mut cols[0], "Start Spacing", id, "start_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("start-spacing", id), start));
-                        crate::bindings::row_keyed(&mut cols[1], "End Spacing", id, "end_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("end-spacing", id), end));
-                    });
-                }
-                let sc = &mut p.scroll;
-                if k == Kind::Column {
-                    switch_line(ui, "Use Intrinsic Width", false, &mut sc.intrinsic).on_hover_text("Wraps the column in an IntrinsicWidth widget, making all children match the width of the widest child. This can be expensive performance-wise.");
-                } else if k == Kind::Row {
-                    switch_line(ui, "Use Intrinsic Height", false, &mut sc.intrinsic).on_hover_text("Wraps the row in an IntrinsicHeight widget, making all children match the height of the tallest child. This can be expensive performance-wise.");
-                }
-            }
-            // FFListViewClass.internalPropertyEditors (0xd62f48): Start at End, Reorderable, Drag Handle.
-            if k == Kind::ListView {
-                let fields = &mut n.inspector.widget_fields;
-                field_choice(ui, ("list-axis", id), fields, "scrollDirection", "Axis", "vertical", &[("vertical", "Vertical"), ("horizontal", "Horizontal")]);
-                let lv = &mut p.list_view;
-                // "List Separator Type", its component and size, "Apply to Start & End", "Start / End Spacing".
-                ui.label(RichText::new("List Separator Type").color(MUTED).size(12.5));
-                let tip = if lv.reorderable { "Not supported for reorderable lists." } else { "Whether to separate items with fixed spacing or with a custom component." };
-                ui.add_enabled_ui(!lv.reorderable, |ui| {
-                    dropdown(ui, lv.separator.label(), |ui| {
-                        for kind in crate::model::SeparatorType::ALL {
-                            if ui.selectable_value(&mut lv.separator, kind, kind.label()).clicked() { ui.close(); }
+                });
+            }).response.on_hover_text(tip).on_disabled_hover_text(tip);
+            if lv.separator == crate::model::SeparatorType::Component && !lv.reorderable {
+                let current = comps.iter().find(|(cid, _)| *cid == lv.separator_component).map(|(_, name)| name.clone()).unwrap_or_default();
+                property_row!(ui, "Component Name", |ui| {
+                    egui::ComboBox::from_id_salt(("separator-component", id)).selected_text(current).show_ui(ui, |ui| {
+                        for (cid, name) in &comps {
+                            ui.selectable_value(&mut lv.separator_component, *cid, name);
                         }
-                    });
-                }).response.on_hover_text(tip).on_disabled_hover_text(tip);
-                if lv.separator == crate::model::SeparatorType::Component && !lv.reorderable {
-                    let current = comps.iter().find(|(cid, _)| *cid == lv.separator_component).map(|(_, name)| name.clone()).unwrap_or_default();
+                    }).response.on_hover_text("The component that will render as a separator between list items.");
+                });
+                property_row!(ui, "Width", |ui| optional_number(ui, &mut lv.separator_width, 0.0));
+                property_row!(ui, "Height", |ui| optional_number(ui, &mut lv.separator_height, 0.0));
+            }
+            property_row!(ui, "Items Spacing", |ui| { number_box(ui, ("list-spacing", id), &mut p.spacing); });
+            let lv = &mut p.list_view;
+            switch_line(ui, "Apply to Start & End", false, &mut lv.apply_to_start_end).on_hover_text("Applies the same spacing to the start and end of the ListView.");
+            if !lv.apply_to_start_end {
+                // Both with ⚙ (right/strips/row).
+                let (b, ch) = (&mut bindings, &binding_choices);
+                let (start, end) = (&mut lv.start_spacing, &mut lv.end_spacing);
+                ui.columns(2, |cols| {
+                    crate::bindings::row_keyed(&mut cols[0], "Start Spacing", id, "start_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("start-spacing", id), start));
+                    crate::bindings::row_keyed(&mut cols[1], "End Spacing", id, "end_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("end-spacing", id), end));
+                });
+            }
+            field_switch(ui, fields, "shrinkWrap", "Shrink Wrap", true);
+            field_switch(ui, fields, "primary", "Primary", false);
+            field_switch(ui, fields, "reverse", "Reverse", false);
+            let start_help = "Opens the list already scrolled to the bottom, keeping the normal item order (first item at the top). Good for a log, a transaction history, or a leaderboard you want to land at the end of.\n\nIt moves the scroll position once, on load — later items do not scroll the list. For a chat, where new messages should push older ones up, use Reverse instead: it flips the order so the newest item sits at the bottom.";
+            let start_tip = match &index_host {
+                Some(host) => format!("Unavailable: {list_name} is scrolled by index, because of a Scroll To Index action on {host}. Aligning the last item exactly with the bottom of the screen needs the other kind of scrolling, and a list can only use one. Remove that to turn this on.\n\n{start_help}"),
+                None => start_help.to_string(),
+            };
+            ui.add_enabled_ui(index_host.is_none(), |ui| switch_line(ui, "Start at End", false, &mut lv.start_at_end)).inner.on_hover_text(&start_tip).on_disabled_hover_text(&start_tip);
+            field_choice(ui, ("list-physics", id), fields, "physics", "Scroll Physics", "Default", &[("Default", "Default"), ("ClampingScrollPhysics", "Clamping"), ("BouncingScrollPhysics", "Bouncing"), ("NeverScrollableScrollPhysics", "Never Scrollable"), ("AlwaysScrollableScrollPhysics", "Always Scrollable")]);
+            let reorder_tip = if paginated { "Cannot enable reordering when infinite scrolling is enabled." } else { "Whether to allow reordering of items in the list.\n\nNote: This will not automatically persist the order of items in the list, but instead lets you define an \"On Reorder\" action to make any necessary changes yourself.\n\nOn Web or Desktop this will add drag handles, but on mobile the reorder is triggered by long pressing an item." };
+            ui.add_enabled_ui(!paginated || lv.reorderable, |ui| switch_line(ui, "Reorderable", false, &mut lv.reorderable)).inner.on_hover_text(reorder_tip).on_disabled_hover_text(reorder_tip);
+            if lv.reorderable {
+                property_row!(ui, "Drag Handle", |ui| {
+                    egui::ComboBox::from_id_salt(("drag-handle", id)).selected_text(lv.drag_handle.label()).show_ui(ui, |ui| {
+                        for handle in crate::model::DragHandle::ALL {
+                            ui.selectable_value(&mut lv.drag_handle, handle, handle.label());
+                        }
+                    }).response.on_hover_text("Controls how items are grabbed for reordering.\n\nDefault: shows a drag handle icon on each item.\nEntire Item: dragging anywhere on the item starts a reorder.\nCustom: use a component as the drag handle.");
+                });
+                if lv.drag_handle == crate::model::DragHandle::Custom {
+                    let current = comps.iter().find(|(cid, _)| *cid == lv.drag_component).map(|(_, name)| name.clone()).unwrap_or_default();
                     property_row!(ui, "Component Name", |ui| {
-                        egui::ComboBox::from_id_salt(("separator-component", id)).selected_text(current).show_ui(ui, |ui| {
+                        egui::ComboBox::from_id_salt(("drag-component", id)).selected_text(current).show_ui(ui, |ui| {
                             for (cid, name) in &comps {
-                                ui.selectable_value(&mut lv.separator_component, *cid, name);
+                                ui.selectable_value(&mut lv.drag_component, *cid, name);
                             }
-                        }).response.on_hover_text("The component that will render as a separator between list items.");
+                        }).response.on_hover_text("The component to use as the drag handle for reordering.");
                     });
-                    property_row!(ui, "Width", |ui| optional_number(ui, &mut lv.separator_width, 0.0));
-                    property_row!(ui, "Height", |ui| optional_number(ui, &mut lv.separator_height, 0.0));
-                }
-                property_row!(ui, "Items Spacing", |ui| { number_box(ui, ("list-spacing", id), &mut p.spacing); });
-                let lv = &mut p.list_view;
-                switch_line(ui, "Apply to Start & End", false, &mut lv.apply_to_start_end).on_hover_text("Applies the same spacing to the start and end of the ListView.");
-                if !lv.apply_to_start_end {
-                    // Both with ⚙ (right/strips/row).
-                    let (b, ch) = (&mut bindings, &binding_choices);
-                    let (start, end) = (&mut lv.start_spacing, &mut lv.end_spacing);
-                    ui.columns(2, |cols| {
-                        crate::bindings::row_keyed(&mut cols[0], "Start Spacing", id, "start_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("start-spacing", id), start));
-                        crate::bindings::row_keyed(&mut cols[1], "End Spacing", id, "end_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("end-spacing", id), end));
-                    });
-                }
-                field_switch(ui, fields, "shrinkWrap", "Shrink Wrap", true);
-                field_switch(ui, fields, "primary", "Primary", false);
-                field_switch(ui, fields, "reverse", "Reverse", false);
-                let start_help = "Opens the list already scrolled to the bottom, keeping the normal item order (first item at the top). Good for a log, a transaction history, or a leaderboard you want to land at the end of.\n\nIt moves the scroll position once, on load — later items do not scroll the list. For a chat, where new messages should push older ones up, use Reverse instead: it flips the order so the newest item sits at the bottom.";
-                let start_tip = match &index_host {
-                    Some(host) => format!("Unavailable: {list_name} is scrolled by index, because of a Scroll To Index action on {host}. Aligning the last item exactly with the bottom of the screen needs the other kind of scrolling, and a list can only use one. Remove that to turn this on.\n\n{start_help}"),
-                    None => start_help.to_string(),
-                };
-                ui.add_enabled_ui(index_host.is_none(), |ui| switch_line(ui, "Start at End", false, &mut lv.start_at_end)).inner.on_hover_text(&start_tip).on_disabled_hover_text(&start_tip);
-                field_choice(ui, ("list-physics", id), fields, "physics", "Scroll Physics", "Default", &[("Default", "Default"), ("ClampingScrollPhysics", "Clamping"), ("BouncingScrollPhysics", "Bouncing"), ("NeverScrollableScrollPhysics", "Never Scrollable"), ("AlwaysScrollableScrollPhysics", "Always Scrollable")]);
-                let reorder_tip = if paginated { "Cannot enable reordering when infinite scrolling is enabled." } else { "Whether to allow reordering of items in the list.\n\nNote: This will not automatically persist the order of items in the list, but instead lets you define an \"On Reorder\" action to make any necessary changes yourself.\n\nOn Web or Desktop this will add drag handles, but on mobile the reorder is triggered by long pressing an item." };
-                ui.add_enabled_ui(!paginated || lv.reorderable, |ui| switch_line(ui, "Reorderable", false, &mut lv.reorderable)).inner.on_hover_text(reorder_tip).on_disabled_hover_text(reorder_tip);
-                if lv.reorderable {
-                    property_row!(ui, "Drag Handle", |ui| {
-                        egui::ComboBox::from_id_salt(("drag-handle", id)).selected_text(lv.drag_handle.label()).show_ui(ui, |ui| {
-                            for handle in crate::model::DragHandle::ALL {
-                                ui.selectable_value(&mut lv.drag_handle, handle, handle.label());
-                            }
-                        }).response.on_hover_text("Controls how items are grabbed for reordering.\n\nDefault: shows a drag handle icon on each item.\nEntire Item: dragging anywhere on the item starts a reorder.\nCustom: use a component as the drag handle.");
-                    });
-                    if lv.drag_handle == crate::model::DragHandle::Custom {
-                        let current = comps.iter().find(|(cid, _)| *cid == lv.drag_component).map(|(_, name)| name.clone()).unwrap_or_default();
-                        property_row!(ui, "Component Name", |ui| {
-                            egui::ComboBox::from_id_salt(("drag-component", id)).selected_text(current).show_ui(ui, |ui| {
-                                for (cid, name) in &comps {
-                                    ui.selectable_value(&mut lv.drag_component, *cid, name);
-                                }
-                            }).response.on_hover_text("The component to use as the drag handle for reordering.");
-                        });
-                    }
                 }
             }
         }

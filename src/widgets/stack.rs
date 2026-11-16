@@ -12,7 +12,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Stack,
     description: "Children laid over each other, the first at the back. Its size is the common width / height.",
     props: &PROPS,
-    rules: super::no_rules,
+    rules: super::rules::multi_child,
     panel: &PANEL,
 };
 

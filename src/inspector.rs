@@ -1566,26 +1566,6 @@ pub fn missing_semantic_label_warning(project: &crate::model::Project, n: &Node)
         .then(|| format!("{} has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget.", n.display_name()))
 }
 
-/// Limit of `hasOverlyNestedDynamicChildren` (0x4adb58: `cmp x0, #3`, warn when greater).
-pub const NESTED_DYNAMIC_LIMIT: usize = 3;
-
-/// Widgets whose generators warn about nested dynamic children, with the name their
-/// message uses (App strings "<Name> has a lot of nested widgets with dynamic children…").
-pub fn nested_dynamic_label(kind: Kind) -> Option<&'static str> {
-    Some(match kind {
-        Kind::Column => "Column", Kind::Row => "Row", Kind::Flex => "Flex", Kind::Stack => "Stack",
-        Kind::Wrap => "Wrap", Kind::ListView => "List View", Kind::GridView => "Grid View",
-        _ => return None,
-    })
-}
-
-/// `_numLevelsNestedDynamicChildren` (0x4adb9c): one level for the node when it generates
-/// dynamic children, plus the deepest such count among its children.
-pub fn nested_dynamic_levels(n: &Node) -> usize {
-    let own = usize::from(n.inspector.dynamic.is_some());
-    own + n.children.iter().map(nested_dynamic_levels).max().unwrap_or(0)
-}
-
 pub fn additional_supported(kind: Kind) -> bool {
     // The original shows the section on these too (right/strips: AspectRatio, Badge, Barcode, Blur,
     // Carousel, Checkbox, ConditionalBuilder, Draggable, Expandable, Flex, FlippableCard,

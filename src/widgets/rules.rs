@@ -1,0 +1,61 @@
+//! Rules several kinds share (PLAN_MIGRATION.md, phase 4): a migrated widget's `rules` call them, and
+//! `FlowApp::project_issues` calls them for the kinds still outside the registry, at the place their message had.
+
+use crate::model::{Kind, Node, Project};
+
+/// Limit of `hasOverlyNestedDynamicChildren` (0x4adb58: `cmp x0, #3`, warn when greater).
+pub const NESTED_DYNAMIC_LIMIT: usize = 3;
+
+/// Widgets whose generators warn about nested dynamic children, with the name their
+/// message uses (App strings "<Name> has a lot of nested widgets with dynamic children…").
+pub fn nested_dynamic_label(kind: Kind) -> Option<&'static str> {
+    Some(match kind {
+        Kind::Column => "Column", Kind::Row => "Row", Kind::Flex => "Flex", Kind::Stack => "Stack",
+        Kind::Wrap => "Wrap", Kind::ListView => "List View", Kind::GridView => "Grid View",
+        _ => return None,
+    })
+}
+
+/// `_numLevelsNestedDynamicChildren` (0x4adb9c): one level for the node when it generates
+/// dynamic children, plus the deepest such count among its children.
+pub fn nested_dynamic_levels(n: &Node) -> usize {
+    let own = usize::from(n.inspector.dynamic.is_some());
+    own + n.children.iter().map(nested_dynamic_levels).max().unwrap_or(0)
+}
+
+/// multi_child_util.hasOverlyNestedDynamicChildren 0x4adb58: more than 3 nested levels of dynamic children below a
+/// multi-child widget (a warning naming the widget).
+pub fn nested_dynamic(n: &Node) -> Option<(u8, String)> {
+    let name = nested_dynamic_label(n.kind)?;
+    (nested_dynamic_levels(n) > NESTED_DYNAMIC_LIMIT)
+        .then(|| (1, format!("{name} has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.")))
+}
+
+/// The rules of a multi-child layout (Row, Column, Flex, Stack, Wrap).
+pub fn multi_child(_: &Project, n: &Node) -> Vec<(u8, String)> {
+    nested_dynamic(n).into_iter().collect()
+}
+
+/// Whether a widget is a primary scroll view (multi_child_util.hasPrimaryScroll 0x4ad9fc): a
+/// scrollable primary Column, or a list or grid whose Additional Properties set Primary.
+pub fn is_primary_scroll(n: &Node) -> bool {
+    match n.kind {
+        Kind::Column => n.props.scroll.scrollable && n.props.scroll.primary,
+        Kind::ListView | Kind::GridView => n.inspector.widget_fields.get("primary").is_some_and(|input| input.value == "true"),
+        _ => false,
+    }
+}
+
+/// hasPrimaryScroll / hasPrimaryScrollDescendant (0x4ad9fc / 0x4ad5e0, FlexCodeGen 0x4b2a10): a primary scroll view
+/// holding another one. `project_issues` checks it on every widget before the widget's own checks (actions, focus
+/// border, semantic label, the registry's rules), so it stays there rather than in Column's rules.
+pub fn nested_primary_scroll(n: &Node) -> Option<(u8, String)> {
+    if !is_primary_scroll(n) {
+        return None;
+    }
+    let mut nested = false;
+    for c in &n.children {
+        c.walk(&mut |d| nested |= is_primary_scroll(d));
+    }
+    nested.then(|| (1, "Multiple primary scrollable widgets nested within each other. Typically only one should be set as primary.".to_string()))
+}

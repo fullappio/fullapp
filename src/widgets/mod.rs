@@ -1,6 +1,6 @@
 //! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
-//! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack and Container followed (phase 4); the other widgets still go through codegen.rs,
+//! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4); the other widgets still go through codegen.rs,
 //! right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
@@ -8,7 +8,9 @@
 
 pub mod container;
 pub mod divider;
+pub mod flex;
 pub mod panel;
+pub mod rules;
 pub mod spacer;
 pub mod stack;
 pub mod text;
@@ -68,6 +70,9 @@ pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
         Kind::Wrap => Some(&wrap::SPEC),
         Kind::Stack => Some(&stack::SPEC),
         Kind::Container => Some(&container::SPEC),
+        Kind::Row => Some(&flex::ROW),
+        Kind::Column => Some(&flex::COLUMN),
+        Kind::Flex => Some(&flex::FLEX),
         _ => None,
     }
 }
