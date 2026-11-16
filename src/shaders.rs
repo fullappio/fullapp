@@ -185,35 +185,6 @@ pub struct TapAnimation {
     pub range_end: Option<f32>,
 }
 
-/// generateShaderTapConfigProp (0x471d68): only the fields that are set, nothing when none is.
-pub fn tap_config_line(t: &TapAnimation) -> Option<String> {
-    let ms = |v: f32| format!("Duration(milliseconds: ({}).round())", dart_double(v as f64));
-    let mut parts = Vec::new();
-    if let Some(v) = t.duration_ms { parts.push(format!("duration: {}", ms(v))); }
-    if let Some(c) = &t.curve { parts.push(format!("curve: Curves.{}", crate::actions::curve_name(c))); }
-    if let Some(v) = t.delay_ms { parts.push(format!("delay: {}", ms(v))); }
-    if let Some(v) = t.reverse { parts.push(format!("reverse: {v}")); }
-    if let Some(v) = t.invert { parts.push(format!("invert: {v}")); }
-    if let Some(v) = t.range_start { parts.push(format!("rangeStart: {}", dart_double(v as f64))); }
-    if let Some(v) = t.range_end { parts.push(format!("rangeEnd: {}", dart_double(v as f64))); }
-    (!parts.is_empty()).then(|| format!("tapConfig: ShaderAnimationConfig({}),", parts.join(", ")))
-}
-
-/// generateCustomUniformsCode (0x47034c): one line per uniform; the wrapper chains them onto
-/// `uniforms` (0x4704ec), the fill sets them by index (0x470468).
-pub fn custom_uniform_lines(s: &ShaderSettings, fill: bool) -> Vec<String> {
-    s.uniforms.iter().map(|v| {
-        let v = dart_double(*v as f64);
-        if fill { format!("shader.setFloat(idx++, {v});") } else { format!("..setFloat({v})") }
-    }).collect()
-}
-
-/// The properties a custom shader gets (0x473f74 / 0x46ffd8): no preset parameters, no taps.
-pub fn custom_property_lines(s: &ShaderSettings, color: &dyn Fn(&ColorRef) -> String, running: Option<&str>) -> Vec<String> {
-    let plain = ShaderSettings { values: Vec::new(), colors: Vec::new(), ..s.clone() };
-    property_lines(&plain, &PRESETS[2], color, running)
-}
-
 /// FFShaderFillClass.defaultProto (0xedfbdc): Gritty Gradient, Continuous, cache on.
 pub fn fill_defaults() -> ShaderSettings {
     let mut s = ShaderSettings { cache: Some(true), ..ShaderSettings::default() };
@@ -259,86 +230,6 @@ pub fn dart_double(v: f64) -> String {
     if v.fract() == 0.0 && v.abs() < 1e15 { format!("{v:.1}") } else { format!("{v}") }
 }
 
-/// generateShaderParamsCode (0x472a30): `'<name>': <value>` for the numbers and the colours,
-/// joined with ", ", in `params: ShaderParams(values: {…}, colors: {…}),`; nothing when empty.
-pub fn params_line(s: &ShaderSettings, color: &dyn Fn(&ColorRef) -> String) -> Option<String> {
-    let values: Vec<String> = s.values.iter().map(|(k, v)| format!("'{k}': {}", dart_double(*v))).collect();
-    let colors: Vec<String> = s.colors.iter().map(|(k, c)| format!("'{k}': {}", color(c))).collect();
-    let mut parts = Vec::new();
-    if !values.is_empty() {
-        parts.push(format!("values: {{{}}}", values.join(", ")));
-    }
-    if !colors.is_empty() {
-        parts.push(format!("colors: {{{}}}", colors.join(", ")));
-    }
-    (!parts.is_empty()).then(|| format!("params: ShaderParams({}),", parts.join(", ")))
-}
-
-/// generateAllShaderPropertyCode (0x471ae0): the parameters, animation mode, explicit config,
-/// time, cache, then the tap settings.
-pub fn property_lines(s: &ShaderSettings, preset: &Preset, color: &dyn Fn(&ColorRef) -> String, running: Option<&str>) -> Vec<String> {
-    let mut out: Vec<String> = params_line(s, color).into_iter().collect();
-    // generateShaderAnimModeProp (0x470f4c): with a Shader Animation action, the mode only runs
-    // while the shader's flag is on.
-    match running {
-        Some(flag) => out.push(format!("animationMode: {flag} ? {} : ShaderAnimationMode.implicit,", s.animation_mode.dart())),
-        None => out.push(format!("animationMode: {},", s.animation_mode.dart())),
-    }
-    // generateShaderAnimConfigProp (0x47073c): duration and delay fall back to 2000.0 and 0.0.
-    if s.animation_mode == AnimationMode::Explicit {
-        let mut parts = vec![format!("duration: Duration(milliseconds: ({:.1}).round())", s.duration_ms.unwrap_or(2000.0))];
-        if let Some(curve) = &s.curve {
-            parts.push(format!("curve: Curves.{}", crate::actions::curve_name(curve)));
-        }
-        parts.push(format!("delay: Duration(milliseconds: ({:.1}).round())", s.delay_ms.unwrap_or(0.0)));
-        if s.looping {
-            parts.push("loop: true".into());
-        }
-        if s.reverse {
-            parts.push("reverse: true".into());
-        }
-        if s.invert {
-            parts.push("invert: true".into());
-        }
-        if let Some(v) = s.range_start {
-            parts.push(format!("rangeStart: {v:.2}"));
-        }
-        if let Some(v) = s.range_end {
-            parts.push(format!("rangeEnd: {v:.2}"));
-        }
-        out.push(format!("animationConfig: ShaderAnimationConfig({}),", parts.join(", ")));
-    }
-    // generateShaderTimeProp (0x4705fc).
-    if s.animation_mode == AnimationMode::Implicit {
-        out.push(format!("time: {:.2},", s.time));
-    }
-    // generateShaderCacheProp (0x47056c): only when set.
-    if let Some(cache) = s.cache {
-        out.push(format!("cache: {cache},"));
-    }
-    // generateShaderInteractiveProp / generateShaderPersistTapsProp (0x4729a0 / 0x472910).
-    if preset.taps {
-        if let Some(v) = s.interactive {
-            out.push(format!("interactive: {v},"));
-        }
-        if let Some(v) = s.persist_taps {
-            out.push(format!("persistTaps: {v},"));
-        }
-        out.extend(tap_config_line(&s.tap));
-    }
-    out
-}
-
-/// _shaderDimensionsCode (0x471434): a fixed size, or the space the parent gives (200.0 when
-/// unbounded), read inside a LayoutBuilder.
-pub fn fill_dimension(fixed: Option<f32>, width: bool) -> String {
-    match fixed {
-        Some(v) => format!("{v:.1}"),
-        None if width => "constraints.maxWidth.isFinite ? constraints.maxWidth : 200.0".into(),
-        None => "constraints.maxHeight.isFinite ? constraints.maxHeight : 200.0".into(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -352,33 +243,10 @@ mod tests {
         assert_eq!((ripple.class, ripple.frag, ripple.background, ripple.taps), ("RippleShaderWrap", "ripple.frag", true, false));
         assert_eq!(preset(&fill_defaults().preset).unwrap().class, "GrittyGradientShaderFill");
         assert!(preset("TAPPABLE_BURN").unwrap().taps);
-        let mut s = ShaderSettings::default();
-        let hex = |c: &ColorRef| match c { ColorRef::Custom([r, g, b, a]) => format!("Color(0x{a:02X}{r:02X}{g:02X}{b:02X})"), _ => String::new() };
-        // buildDefaultShaderParams 0xca3b2c / generateShaderParamsCode 0x472a30.
-        let lines = property_lines(&s, ripple, &hex, None);
-        assert!(lines[0].starts_with("params: ShaderParams(values: {'frequency': 1.5, 'numWaves': 5.0, "), "{}", lines[0]);
-        assert!(lines[0].ends_with("colors: {'bgColor': Color(0xFF202329)}),"));
-        assert_eq!(lines[1], "animationMode: ShaderAnimationMode.continuous,");
         assert_eq!(params("RIPPLE").unwrap().ranges["frequency"], ("Frequency".to_string(), 0.5, 5.0));
         let fill = fill_defaults();
         assert_eq!(fill.values.iter().find(|(k, _)| k == "gradientAngle").map(|v| v.1), Some(110.41));
         assert_eq!(fill.colors.len(), 10);
         assert!(PRESETS.iter().all(|p| params(p.id).is_some()));
-        s.values.clear();
-        s.colors.clear();
-        assert_eq!(property_lines(&s, ripple, &hex, None), ["animationMode: ShaderAnimationMode.continuous,"]);
-        s.animation_mode = AnimationMode::Explicit;
-        s.looping = true;
-        assert_eq!(property_lines(&s, ripple, &hex, None)[1], "animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (2000.0).round()), delay: Duration(milliseconds: (0.0).round()), loop: true),");
-        assert_eq!(fill_dimension(None, true), "constraints.maxWidth.isFinite ? constraints.maxWidth : 200.0");
-        // generateShaderTapConfigProp 0x471d68: nothing until a tap field is set, and only for tap presets.
-        let tappable = preset("TAPPABLE_BURN").unwrap();
-        let mut t = ShaderSettings { values: vec![], colors: vec![], ..ShaderSettings::default() };
-        assert!(!property_lines(&t, tappable, &hex, None).iter().any(|l| l.starts_with("tapConfig")));
-        t.tap.duration_ms = Some(800.0);
-        t.tap.invert = Some(true);
-        let lines = property_lines(&t, tappable, &hex, None);
-        assert_eq!(lines.last().unwrap(), "tapConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (800.0).round()), invert: true),");
-        assert!(!property_lines(&t, ripple, &hex, None).iter().any(|l| l.starts_with("tapConfig")));
     }
 }

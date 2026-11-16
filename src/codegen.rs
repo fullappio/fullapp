@@ -1020,101 +1020,10 @@ impl<'a> Gen<'a> {
     fn extra_widget(&mut self, n: &Node, ind: usize) {
         let p = &n.props;
         match n.kind {
-            // ShaderWrapperCodeGen._generatePresetCode (0x47421c): the preset's class with the
-            // shader settings and the child (`Container()` when empty).
-            // ShaderWrapperCodeGen._generateCustomCode (0x473f74).
-            Kind::ShaderWrapper if p.shader.custom && !p.shader.asset.trim().is_empty() => {
-                let s = &p.shader;
-                let running = crate::actions::shader_animation_targets(self.project).contains(&n.id.to_string()).then(|| format!("(_ffShaderAnimRunning['{}'] ?? false)", n.id));
-                self.line(ind, "ShaderWrap(");
-                self.line(ind + 1, &format!("shaderPath: '{}',", esc(&crate::media::export_path(s.asset.trim()))));
-                self.line(ind + 1, "uniformsCallback: (uniforms, size, time) {");
-                self.line(ind + 2, "uniforms");
-                self.line(ind + 3, "..setSize(size)");
-                let uniforms = crate::shaders::custom_uniform_lines(s, false);
-                if uniforms.is_empty() {
-                    self.line(ind + 3, "..setFloat(time);");
-                } else {
-                    self.line(ind + 3, "..setFloat(time)");
-                    for (i, line) in uniforms.iter().enumerate() {
-                        self.line(ind + 3, &if i + 1 == uniforms.len() { format!("{line};") } else { line.clone() });
-                    }
-                }
-                self.line(ind + 1, "},");
-                for line in crate::shaders::custom_property_lines(s, &color, running.as_deref()) {
-                    self.line(ind + 1, &line);
-                }
-                match n.children.first() {
-                    Some(child) => {
-                        self.line(ind + 1, "child:");
-                        self.node(child, ind + 2);
-                    }
-                    None => self.line(ind + 1, "child: Container(),"),
-                }
-                self.line(ind, "),");
-            }
-            Kind::ShaderWrapper => {
-                let s = &p.shader;
-                let preset = crate::shaders::preset(&s.preset).filter(|p| !p.fill).unwrap_or(&crate::shaders::PRESETS[0]);
-                self.line(ind, &format!("{}(", preset.class));
-                let running = crate::actions::shader_animation_targets(self.project).contains(&n.id.to_string()).then(|| format!("(_ffShaderAnimRunning['{}'] ?? false)", n.id));
-                for line in crate::shaders::property_lines(s, preset, &color, running.as_deref()) {
-                    self.line(ind + 1, &line);
-                }
-                match n.children.first() {
-                    Some(child) => {
-                        self.line(ind + 1, "child:");
-                        self.node(child, ind + 2);
-                    }
-                    None => self.line(ind + 1, "child: Container(),"),
-                }
-                self.line(ind, "),");
-            }
-            // ShaderFillCodeGen._generatePresetCode (0x47175c) in a LayoutBuilder for its size
-            // (_shaderDimensionsCode 0x471434).
-            // ShaderFillCodeGen._generateCustomCode (0x46ffd8).
-            Kind::ShaderFill if p.shader.custom && !p.shader.asset.trim().is_empty() => {
-                let s = &p.shader;
-                let running = crate::actions::shader_animation_targets(self.project).contains(&n.id.to_string()).then(|| format!("(_ffShaderAnimRunning['{}'] ?? false)", n.id));
-                let fixed = |mode: SizeMode, v: f32| (mode == SizeMode::Fixed).then_some(v);
-                self.line(ind, "LayoutBuilder(");
-                self.line(ind + 1, "builder: (context, constraints) {");
-                self.line(ind + 2, "return ShaderFill(");
-                self.line(ind + 3, &format!("width: {},", crate::shaders::fill_dimension(fixed(p.width_mode, p.width), true)));
-                self.line(ind + 3, &format!("height: {},", crate::shaders::fill_dimension(fixed(p.height_mode, p.height), false)));
-                self.line(ind + 3, &format!("shaderPath: '{}',", esc(&crate::media::export_path(s.asset.trim()))));
-                self.line(ind + 3, "uniformsCallback: (shader, size, time) {");
-                self.line(ind + 4, "var idx = 0;");
-                self.line(ind + 4, "shader.setFloat(idx++, size.width);");
-                self.line(ind + 4, "shader.setFloat(idx++, size.height);");
-                self.line(ind + 4, "shader.setFloat(idx++, time);");
-                for line in crate::shaders::custom_uniform_lines(s, true) {
-                    self.line(ind + 4, &line);
-                }
-                self.line(ind + 3, "},");
-                for line in crate::shaders::custom_property_lines(s, &color, running.as_deref()) {
-                    self.line(ind + 3, &line);
-                }
-                self.line(ind + 2, ");");
-                self.line(ind + 1, "},");
-                self.line(ind, "),");
-            }
-            Kind::ShaderFill => {
-                let s = &p.shader;
-                let preset = crate::shaders::preset(&s.preset).filter(|p| p.fill).unwrap_or(&crate::shaders::PRESETS[2]);
-                let fixed = |mode: SizeMode, v: f32| (mode == SizeMode::Fixed).then_some(v);
-                self.line(ind, "LayoutBuilder(");
-                self.line(ind + 1, "builder: (context, constraints) {");
-                self.line(ind + 2, &format!("return {}(", preset.class));
-                self.line(ind + 3, &format!("width: {},", crate::shaders::fill_dimension(fixed(p.width_mode, p.width), true)));
-                self.line(ind + 3, &format!("height: {},", crate::shaders::fill_dimension(fixed(p.height_mode, p.height), false)));
-                let running = crate::actions::shader_animation_targets(self.project).contains(&n.id.to_string()).then(|| format!("(_ffShaderAnimRunning['{}'] ?? false)", n.id));
-                for line in crate::shaders::property_lines(s, preset, &color, running.as_deref()) {
-                    self.line(ind + 3, &line);
-                }
-                self.line(ind + 2, ");");
-                self.line(ind + 1, "},");
-                self.line(ind, "),");
+            // ShaderWrapper and ShaderFill: crate::widgets::shader.
+            Kind::ShaderWrapper | Kind::ShaderFill => {
+                let c = crate::widgets::shader::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::AspectRatio => {
                 let c = crate::widgets::aspect_ratio::code(self, n, ind);
@@ -1353,9 +1262,9 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
             t.push_str(&format!("import '{import}';\n"));
         }
     }
-    // ShaderWrapperCodeGen.requiredImportsInternal (0x40a0dc).
-    if uses_kind(&page.root, Kind::ShaderWrapper) || uses_kind(&page.root, Kind::ShaderFill) {
-        t.push_str("import 'package:material_palette/material_palette.dart';\n");
+    // ShaderWrapperCodeGen.requiredImportsInternal (0x40a0dc): crate::widgets::shader.
+    if crate::widgets::shader::uses_shaders(&page.root) {
+        t.push_str(&format!("import '{}';\n", crate::widgets::shader::IMPORT));
     }
     // PaginatedDataTableCodeGen.requiredImportsInternal (0x409aa8).
     if uses_kind(&page.root, Kind::PaginatedDataTable) {
@@ -1566,8 +1475,8 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
             text = text.replacen("import 'package:flutter/material.dart';", &format!("import '{import}';\nimport 'package:flutter/material.dart';"), 1);
         }
     }
-    let text = if uses_kind(&c.root, Kind::ShaderWrapper) || uses_kind(&c.root, Kind::ShaderFill) {
-        text.replacen("import 'package:flutter/material.dart';", "import 'package:material_palette/material_palette.dart';\nimport 'package:flutter/material.dart';", 1)
+    let text = if crate::widgets::shader::uses_shaders(&c.root) {
+        text.replacen("import 'package:flutter/material.dart';", &format!("import '{}';\nimport 'package:flutter/material.dart';", crate::widgets::shader::IMPORT), 1)
     } else {
         text
     };

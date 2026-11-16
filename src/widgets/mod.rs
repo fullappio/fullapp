@@ -10,7 +10,8 @@
 //! ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack and FlippableCard (group B), Markdown, HtmlView,
 //! Barcode, LottieAnimation and RiveAnimation (group C), VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView
 //! and PdfViewer (group D), GoogleMap, StaticMap, PlacePicker, LanguageSelector and Calendar (group E), Chart (group F),
-//! MuxBroadcast, AdBanner, ChatPage, GenUIChat and ChatPreview (group G); the other widgets still go through codegen.rs, right.rs and render.rs until their turn.
+//! MuxBroadcast, AdBanner, ChatPage, GenUIChat and ChatPreview (group G), then ShaderWrapper and ShaderFill (family 7, group
+//! A); the other widgets still go through codegen.rs, right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
@@ -65,6 +66,7 @@ pub mod radio_button;
 pub mod rating_bar;
 pub mod rich_text;
 pub mod rules;
+pub mod shader;
 pub mod signature;
 pub mod slidable_list_tile;
 pub mod slider;
@@ -137,7 +139,7 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 85] = [
+pub static ALL: [&WidgetSpec; 87] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
     &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC, &pin_code::SPEC, &credit_card_form::SPEC, &signature::SPEC,
     &list_tile::SPEC, &slidable_list_tile::SPEC, &slidable_list_tile::ACTION, &list_view::SPEC, &grid_view::SPEC, &staggered_view::SPEC,
@@ -150,6 +152,7 @@ pub static ALL: [&WidgetSpec; 85] = [
     &google_map::SPEC, &static_map::SPEC, &place_picker::SPEC, &language_selector::SPEC, &calendar::SPEC,
     &chart::SPEC,
     &embed::MUX, &embed::AD_BANNER, &chat::CHAT_PAGE, &chat::GEN_UI_CHAT, &chat::PREVIEW,
+    &shader::WRAPPER, &shader::FILL,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {

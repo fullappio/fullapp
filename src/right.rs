@@ -1848,7 +1848,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::Markdown | Kind::HtmlView | Kind::Barcode | Kind::LottieAnimation | Kind::RiveAnimation
         | Kind::VideoPlayer | Kind::AudioPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::WebView | Kind::PdfViewer
         | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::LanguageSelector | Kind::Calendar | Kind::Chart
-        | Kind::MuxBroadcast | Kind::AdBanner | Kind::ChatPage | Kind::GenUIChat | Kind::ChatPreview => {
+        | Kind::MuxBroadcast | Kind::AdBanner | Kind::ChatPage | Kind::GenUIChat | Kind::ChatPreview | Kind::ShaderWrapper | Kind::ShaderFill => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2443,179 +2443,6 @@ pub(crate) fn custom_class_menus(ui: &mut Ui, class: &mut String, classes: &[(St
 }
 
 /// An on/off switch styled like the original's.
-/// FFShaderWrapperClass / FFShaderFillClass.internalPropertyEditors (0xcb36a4 / 0xc9bec0).
-/// "Shader Asset" (custom shaders) isn't rebuilt yet, so only Preset is offered.
-fn shader_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme) {
-    use crate::shaders::{presets_for, preset, AnimationMode};
-    let fill = k == Kind::ShaderFill;
-    let s = &mut p.shader;
-    row(ui, "Shader Mode", |ui| {
-        egui::ComboBox::from_id_salt(("shader-mode", id)).selected_text(if s.custom { "Shader Asset" } else { "Preset" }).show_ui(ui, |ui| {
-            ui.selectable_value(&mut s.custom, true, "Shader Asset");
-            ui.selectable_value(&mut s.custom, false, "Preset");
-        });
-    });
-    if s.custom {
-        // The project's .frag file and buildCustomUniformEditors (0xca03e0): "Uniform <n>", 0-10.
-        row(ui, "Shader Asset", |ui| {
-            let name = std::path::Path::new(&s.asset).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Unset".into());
-            ui.label(name);
-            if ui.button("…").on_hover_text(&s.asset).clicked() {
-                if let Some(file) = rfd::FileDialog::new().add_filter("Fragment shader", &["frag"]).pick_file() {
-                    s.asset = file.to_string_lossy().to_string();
-                }
-            }
-        });
-        let mut remove = None;
-        for (i, value) in s.uniforms.iter_mut().enumerate() {
-            row(ui, &format!("Uniform {}", i + 1), |ui| {
-                ui.add(egui::Slider::new(value, 0.0..=10.0));
-                if ui.small_button("×").clicked() { remove = Some(i); }
-            });
-        }
-        if let Some(i) = remove { s.uniforms.remove(i); }
-        if ui.small_button("+").clicked() { s.uniforms.push(0.0); }
-    }
-    if !s.custom {
-    row(ui, "Preset", |ui| {
-        let current = preset(&s.preset).map(|p| p.label).unwrap_or("Unset");
-        egui::ComboBox::from_id_salt(("shader-preset", id)).selected_text(current).show_ui(ui, |ui| {
-            for option in presets_for(fill) {
-                // ShaderPresetCodegenInfo: the package's shader file for this preset.
-                if ui.selectable_label(s.preset == option.id, option.label).on_hover_text(format!("packages/material_palette/shaders/{}", option.frag)).clicked() && s.preset != option.id {
-                    crate::shaders::set_preset(s, option.id);
-                }
-            }
-        });
-    });
-    // The preset's parameters (FFShaderParam): a slider over the definition's range, or the
-    // value as a number when it has none; colours with the colour picker.
-    if let Some(defs) = crate::shaders::params(&s.preset) {
-        for (key, value) in s.values.iter_mut() {
-            let (label, range) = match defs.ranges.get(key.as_str()) {
-                Some((label, min, max)) => (label.clone(), Some(*min..=*max)),
-                None => (key.clone(), None),
-            };
-            row(ui, &label, |ui| {
-                match &range {
-                    Some(range) => { ui.add(egui::Slider::new(value, range.clone())); }
-                    None => { ui.add(egui::DragValue::new(value).speed(0.01)); }
-                }
-            });
-            if let Some(text) = defs.descriptions.get(key.as_str()) {
-                ui.label(RichText::new(text).color(MUTED).size(11.0));
-            }
-        }
-        for (key, color) in s.colors.iter_mut() {
-            row(ui, key, |ui| color_field(ui, ("shader-color", id, key.as_str()), color, theme, false));
-            if let Some(text) = defs.descriptions.get(key.as_str()) {
-                ui.label(RichText::new(text).color(MUTED).size(11.0));
-            }
-        }
-    }
-    }
-    let taps = !s.custom && preset(&s.preset).is_some_and(|p| p.taps);
-    if taps {
-        row(ui, "Interactive", |ui| {
-            let mut on = s.interactive.unwrap_or(true);
-            if toggle(ui, &mut on).on_hover_text("Enable touch interaction").changed() {
-                s.interactive = Some(on);
-            }
-        });
-    }
-    row(ui, "Time Animation Behavior", |ui| {
-        egui::ComboBox::from_id_salt(("shader-anim", id)).selected_text(s.animation_mode.label()).show_ui(ui, |ui| {
-            for mode in AnimationMode::ALL {
-                ui.selectable_value(&mut s.animation_mode, mode, mode.label());
-            }
-        });
-    });
-    ui.label(RichText::new("Implicit to set animation time like another widget parameter, Continuous to run the default animation constantly, Explicit to set the exact animation curve and duration.").color(MUTED).size(11.0));
-    match s.animation_mode {
-        // SliderOptions from the editors (0xcb36a4): Time 0-10, Duration 0-10000 ms, Delay 0-5000 ms,
-        // Range 0-1.
-        AnimationMode::Implicit => row(ui, "Time", |ui| {
-            ui.add(egui::Slider::new(&mut s.time, 0.0..=10.0));
-        }),
-        AnimationMode::Explicit => {
-            row(ui, "Animation Curve", |ui| {
-                let shown = s.curve.clone().unwrap_or_else(|| "Unset".into());
-                egui::ComboBox::from_id_salt(("shader-curve", id)).selected_text(shown).show_ui(ui, |ui| {
-                    for curve in crate::actions::CURVE_CHOICES {
-                        let value = (*curve != "Unset").then(|| curve.to_string());
-                        ui.selectable_value(&mut s.curve, value, *curve);
-                    }
-                });
-            });
-            for (label, value, default, max) in [("Duration (ms)", &mut s.duration_ms, 2000.0, 10000.0), ("Delay (ms)", &mut s.delay_ms, 0.0, 5000.0)] {
-                row(ui, label, |ui| {
-                    let mut v = value.unwrap_or(default);
-                    if ui.add(egui::Slider::new(&mut v, 0.0..=max)).changed() {
-                        *value = Some(v);
-                    }
-                });
-            }
-            row(ui, "Loop", |ui| { toggle(ui, &mut s.looping); });
-            row(ui, "Reverse", |ui| { toggle(ui, &mut s.reverse); });
-            row(ui, "Invert", |ui| { toggle(ui, &mut s.invert); });
-            for (label, value, default) in [("Range Start", &mut s.range_start, 0.0), ("Range End", &mut s.range_end, 1.0)] {
-                row(ui, label, |ui| {
-                    let mut v = value.unwrap_or(default);
-                    if ui.add(egui::Slider::new(&mut v, 0.0..=1.0)).changed() {
-                        *value = Some(v);
-                    }
-                });
-            }
-        }
-        AnimationMode::Continuous => {}
-    }
-    if taps {
-        row(ui, "Persist Taps", |ui| {
-            let mut on = s.persist_taps.unwrap_or(false);
-            if toggle(ui, &mut on).on_hover_text("Keep tap effects visible after touch ends").changed() {
-                s.persist_taps = Some(on);
-            }
-        });
-        // buildTapAnimationEditors (0xc9da9c): every row starts unset.
-        ui.label(RichText::new("Tap Animation").strong());
-        ui.label(RichText::new("Configure the animation played for each tap on interactive shaders.").color(MUTED).size(11.0));
-        let tap = &mut s.tap;
-        row(ui, "Curve", |ui| {
-            let shown = tap.curve.clone().unwrap_or_else(|| "Unset".into());
-            egui::ComboBox::from_id_salt(("shader-tap-curve", id)).selected_text(shown).show_ui(ui, |ui| {
-                for curve in crate::actions::CURVE_CHOICES {
-                    let value = (*curve != "Unset").then(|| curve.to_string());
-                    ui.selectable_value(&mut tap.curve, value, *curve);
-                }
-            });
-        });
-        for (label, value, max) in [("Duration (ms)", &mut tap.duration_ms, 10000.0), ("Delay (ms)", &mut tap.delay_ms, 5000.0)] {
-            row(ui, label, |ui| {
-                let mut v = value.unwrap_or(0.0);
-                if ui.add(egui::Slider::new(&mut v, 0.0..=max)).changed() { *value = Some(v); }
-            });
-        }
-        for (label, value) in [("Reverse", &mut tap.reverse), ("Invert", &mut tap.invert)] {
-            row(ui, label, |ui| {
-                let mut on = value.unwrap_or(false);
-                if toggle(ui, &mut on).changed() { *value = Some(on); }
-            });
-        }
-        for (label, value, default) in [("Range Start", &mut tap.range_start, 0.0), ("Range End", &mut tap.range_end, 1.0)] {
-            row(ui, label, |ui| {
-                let mut v = value.unwrap_or(default);
-                if ui.add(egui::Slider::new(&mut v, 0.0..=1.0)).changed() { *value = Some(v); }
-            });
-        }
-    }
-    row(ui, "Cache", |ui| {
-        let mut on = s.cache.unwrap_or(false);
-        if toggle(ui, &mut on).on_hover_text("Cache the shader output to improve performance").changed() {
-            s.cache = Some(on);
-        }
-    });
-}
-
 pub fn toggle(ui: &mut Ui, on: &mut bool) -> egui::Response {
     let (r, mut resp) = ui.allocate_exact_size(vec2(34.0, 20.0), Sense::click());
     if resp.clicked() {
@@ -2946,7 +2773,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bind
         };
     }
     match k {
-        Kind::ShaderWrapper | Kind::ShaderFill => shader_props(ui, k, id, p, theme),
         Kind::PlaceholderWidget => property_row!(ui, "Color", |ui| color_field(ui, ("ph", id), &mut p.color, theme, false)),
         _ => {}
     }
