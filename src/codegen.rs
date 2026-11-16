@@ -98,7 +98,7 @@ pub(crate) fn color(c: &ColorRef) -> String {
 }
 
 /// Dart Curves for a curve label of the specs (None for "Unset").
-fn curve_dart(label: &str) -> Option<&'static str> {
+pub(crate) fn curve_dart(label: &str) -> Option<&'static str> {
     Some(match label {
         "Linear" => "Curves.linear", "Ease" => "Curves.ease", "Ease In" => "Curves.easeIn", "Ease Out" => "Curves.easeOut",
         "Ease In Out" => "Curves.easeInOut", "Fast Out Slow In" => "Curves.fastOutSlowIn", "Bounce In" => "Curves.bounceIn",
@@ -108,7 +108,7 @@ fn curve_dart(label: &str) -> Option<&'static str> {
 }
 
 /// MainAxisAlignment names for the six alignment labels.
-fn main_axis_name(label: &str) -> &'static str {
+pub(crate) fn main_axis_name(label: &str) -> &'static str {
     match label { "Center" => "center", "End" => "end", "Space Evenly" => "spaceEvenly", "Space Around" => "spaceAround", "Space Between" => "spaceBetween", _ => "start" }
 }
 
@@ -734,10 +734,6 @@ impl<'a> Gen<'a> {
                 code=code.replace(&old,&format!("({variable}) async {{\n{body}}}"));
             }
         }
-        if n.kind==Kind::PinCode && n.flows.iter().any(|f|f.trigger==Trigger::OnCompleted) {
-            let body=self.callback_body(n,&[Trigger::OnCompleted],"value");
-            code=code.replacen("PinCodeTextField(",&format!("PinCodeTextField(onCompleted: (value) async {{\n{body}}},"),1);
-        }
         if n.kind==Kind::PageView && n.flows.iter().any(|f|f.trigger==Trigger::OnPageSwipe) {
             let body=self.callback_body(n,&[Trigger::OnPageSwipe],"value");
             code=code.replacen("PageView(",&format!("PageView(onPageChanged: (value) async {{\n{body}}},"),1);
@@ -1286,7 +1282,6 @@ impl<'a> Gen<'a> {
 
     fn widget(&mut self, n: &Node, ind: usize) {
         let p = &n.props;
-        let widget_id = n.id;
         match n.kind {
             // The registry's widgets (crate::widgets): the widget itself, without the wrappers above.
             Kind::Text => {
@@ -1697,45 +1692,8 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::PinCode => {
-                // right/pincode: every Pin Code Properties row.
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let s = |key: &str| ws::text(p, k, key);
-                let keyboard = match s("keyboard").as_str() { "Text" => "TextInputType.text", "Phone" => "TextInputType.phone", "Email" => "TextInputType.emailAddress", _ => "TextInputType.number" };
-                let animation = match s("animation").as_str() { "Fade" => "fade", "Scale" => "scale", "None" => "none", _ => "slide" };
-                let shape = match s("shape").as_str() { "Underline" => "underline", "Circle" => "circle", _ => "box" };
-                self.line(ind, "PinCodeTextField(");
-                self.line(ind + 1, "appContext: context,");
-                self.line(ind + 1, &format!("focusNode: _ffFocus['{widget_id}'],"));
-                self.line(ind + 1, &format!("length: {},", self.number(p, "columns", p.columns)));
-                self.line(ind + 1, &format!("keyboardType: {keyboard},"));
-                self.line(ind + 1, &format!("animationType: AnimationType.{animation},"));
-                if let Some(curve) = curve_dart(&s("curve")) { self.line(ind + 1, &format!("animationCurve: {curve},")); }
-                if let Some(ms) = ws::opt(p, k, "duration") { self.line(ind + 1, &format!("animationDuration: const Duration(milliseconds: {}),", ms as i64)); }
-                self.line(ind + 1, &format!("obscureText: {},", self.spec_on(p, k, "obscure")));
-                self.line(ind + 1, &format!("obscuringCharacter: {},", dart_str(&s("obscuring"))));
-                self.line(ind + 1, &format!("blinkWhenObscuring: {},", self.spec_on(p, k, "blink")));
-                self.line(ind + 1, &format!("blinkDuration: const Duration(milliseconds: {}),", ws::num(p, k, "blink_ms") as i64));
-                if ws::on(p, k, "hint") { self.line(ind + 1, &format!("hintCharacter: {},", dart_str(&s("hint_char")))); }
-                self.line(ind + 1, &format!("autoFocus: {},", self.spec_on(p, k, "autofocus")));
-                self.line(ind + 1, &format!("enablePinAutofill: {},", self.spec_on(p, k, "autofill")));
-                self.line(ind + 1, &format!("mainAxisAlignment: MainAxisAlignment.{},", main_axis_name(&s("align"))));
-                self.line(ind + 1, &format!("readOnly: {},", self.spec_on(p, k, "read_only")));
-                self.line(ind + 1, &format!("useHapticFeedback: {},", self.spec_on(p, k, "haptic")));
-                self.line(ind + 1, &format!("enableActiveFill: {},", self.spec_on(p, k, "active_fill")));
-                self.line(ind + 1, &format!("showCursor: {},", self.spec_on(p, k, "cursor")));
-                if let Some(c) = self.spec_color(p, k, "cursor_color") { self.line(ind + 1, &format!("cursorColor: {c},")); }
-                self.line(ind + 1, &format!("errorTextSpace: {:.1},", self.number(p, "error_h", ws::num(p, k, "error_h"))));
-                let mut theme = format!("shape: PinCodeFieldShape.{shape}, fieldHeight: {:.1}, fieldWidth: {:.1}, borderRadius: BorderRadius.circular({:.1}), borderWidth: {:.1}",
-                    self.number(p, "field_h", ws::num(p, k, "field_h")), self.number(p, "field_w", ws::num(p, k, "field_w")), self.number(p, "radius", ws::num(p, k, "radius")), self.number(p, "border_w", ws::num(p, k, "border_w")));
-                for (key, arg) in [("active", "activeColor"), ("inactive", "inactiveColor"), ("selected", "selectedColor"), ("error_color", "errorBorderColor")] {
-                    if let Some(c) = self.spec_color(p, k, key) { theme.push_str(&format!(", {arg}: {c}")); }
-                }
-                if let Some(bg) = self.spec_color(p, k, "background") { theme.push_str(&format!(", activeFillColor: {bg}, inactiveFillColor: {bg}, selectedFillColor: {bg}")); }
-                if let Some(w) = ws::opt(p, k, "error_w") { theme.push_str(&format!(", errorBorderWidth: {w:.1}")); }
-                self.line(ind + 1, &format!("pinTheme: PinTheme({theme}),"));
-                self.line(ind + 1, &format!("onChanged: (v) => safeSetState(() {{ _ffValues['{widget_id}'] = v; }}),"));
-                self.line(ind, "),");
+                let c = crate::widgets::pin_code::code(self, n);
+                self.call(&c, ind);
             }
             Kind::CustomWidget => {
                 // A widget left out of compilation can't be called: it keeps its place, empty.
@@ -2475,23 +2433,13 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::checkbox_group::code(self, n);
                 self.call(&c, ind);
             }
-            // SignatureCodeGen.internalGenerateCode 0x4744ec: ClipRect(child: Signature(controller:
-            // <controller> ??= SignatureController(penStrokeWidth, penColor, exportBackgroundColor),
-            // backgroundColor, dimensions)); the controller is a state field (0x49ef68).
-            Kind::Signature => self.line(ind, &format!("ClipRect(child: Signature(controller: _ffSignatures['{}'] ??= SignatureController(penStrokeWidth: {:.1}, penColor: {}, exportBackgroundColor: {},), backgroundColor: {}, height: {:.1},),),", n.id, crate::model::signature_pen_width(p), self.bound_color(p, "color", &p.color), color(&p.export_background), self.bound_color(p, "fill", &p.fill), self.number(p, "height", p.height))),
+            Kind::Signature => {
+                let c = crate::widgets::signature::code(self, n);
+                self.call(&c, ind);
+            }
             Kind::CreditCardForm => {
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let mut args = vec![format!("obscureNumber: {}", self.spec_on(p, k, "obscure_number")), format!("obscureCvv: {}", self.spec_on(p, k, "obscure_cvv")),
-                    format!("spacing: {:.1}", self.number(p, "spacing", ws::num(p, k, "spacing"))), format!("textStyle: {}", self.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style })),
-                    format!("borderType: {}", self.spec_text(p, k, "border_type")), format!("filled: {}", self.spec_on(p, k, "filled"))];
-                if let Some(c) = self.spec_color(p, k, "border") { args.push(format!("borderColor: {c}")); }
-                if let Some(c) = self.spec_color(p, k, "fill") { args.push(format!("fillColor: {c}")); }
-                args.push(format!("borderWidth: {:.1}", self.number(p, "border_w", ws::num(p, k, "border_w"))));
-                args.push(format!("borderRadius: {:.1}", self.number(p, "radius", ws::num(p, k, "radius"))));
-                args.push(format!("contentPadding: {}", edge(&ws::pad(p, k, "content_pad"))));
-                args.push(format!("dense: {}", self.spec_on(p, k, "dense")));
-                self.line(ind, &format!("FFCreditCardForm({}),", args.join(", ")));
+                let c = crate::widgets::credit_card_form::code(self, n);
+                self.call(&c, ind);
             }
             Kind::LanguageSelector => {
                 // right/languageselector: size, colours, radius, border, text style; with Hide

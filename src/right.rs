@@ -2382,15 +2382,11 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         tab_bar_sections(ui, &q, id, p, &theme, &mut bindings, &binding_choices);
     }
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, "text style color icon value options", |ui| match k {
-        Kind::PinCode | Kind::CreditCardForm | Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
+        Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
         | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::PdfViewer | Kind::WebView | Kind::GoogleMap | Kind::StaticMap
         | Kind::PlacePicker | Kind::Barcode | Kind::Chart | Kind::Expandable | Kind::RiveAnimation | Kind::LottieAnimation
         | Kind::SwipeableStack | Kind::Draggable | Kind::MouseRegion | Kind::FlippableCard | Kind::Transform | Kind::StickyHeader => {
             // Specialised widgets (widget_specs.rs, captures of the test page).
-            if k == Kind::PinCode {
-                // "Pin Length ⚙" (right/strips/pincode): its variable is exported through "columns".
-                crate::bindings::row_keyed(ui, "Pin Length", id, "columns", VarType::Integer, &mut bindings, &binding_choices, |ui| { number_box(ui, ("pin-length", id), &mut p.columns); });
-            }
             if k == Kind::Expandable {
                 property_row!(ui, "Header", |ui| {
                     ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).vertical_align(egui::Align::Center));
@@ -2406,7 +2402,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
-        | Kind::Slider | Kind::RatingBar | Kind::CountController => {
+        | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2635,9 +2631,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             p.radius = lt.radius.map(|r| r[0]).unwrap_or(p.radius);
             crate::bindings::row_inline(ui, "Dense", id, "dense", VarType::Boolean, &mut bindings, &binding_choices, |ui| { toggle(ui, &mut p.list_tile.dense); });
         }
-        Kind::PinCode => property_row!(ui, "Length", |ui| {
-            ui.add(egui::Slider::new(&mut p.columns, 3..=8));
-        }),
         Kind::Tooltip => {
             // right/tooltip: Tooltip Type, Message (text and its block), Trigger Mode, Preferred
             // Direction.
@@ -4178,28 +4171,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, vars
             if k == Kind::CheckboxGroup {
                 property_row!(ui, "Color", |ui| color_field(ui, ("cg", id), &mut p.color, theme, false));
             }
-        }
-        // FFSignatureClass.internalPropertyEditors 0xe17f88: labels and help texts.
-        Kind::Signature => {
-            const STATIC: &str = "Colors in the signature widget are static. This means they will not change once the widget has initialized.";
-            // The help texts show on hover, as in the original (nothing printed under the rows).
-            // right/strips/signature: the pair, Pen Color | Pen Stroke Width, Background Color,
-            // Export Background Color (chips as the other colours).
-            size_pair(ui, k, id, p, bindings, binding_choices);
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Pen Color", |ui| { ui.scope(|ui| color_chip(ui, ("sg", id), &mut p.color, theme, ColorRef::None)).response.on_hover_text(STATIC); });
-                property_row!(&mut cols[1], "Pen Stroke Width", |ui| { value_box(ui, ("sg-w", id), &mut p.pen_stroke_width); });
-            });
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Background Color", |ui| { ui.scope(|ui| color_chip(ui, ("sgb", id), &mut p.fill, theme, ColorRef::None)).response.on_hover_text(STATIC); });
-            });
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Export Background Color", |ui| { ui.scope(|ui| color_chip(ui, ("sge", id), &mut p.export_background, theme, ColorRef::None)).response.on_hover_text("Change the color of the signature PNG that is saved.  ".to_string() + STATIC); });
-            });
-        }
-        Kind::CreditCardForm => {
-            property_row!(ui, "Card color", |ui| color_field(ui, ("cc1", id), &mut p.fill, theme, false));
-            property_row!(ui, "Gradient To", |ui| color_field(ui, ("cc2", id), &mut p.gradient_to, theme, false));
         }
         Kind::PlacePicker => {
             property_row!(ui, "Button Text", |ui| {

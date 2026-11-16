@@ -1481,6 +1481,42 @@ mod tests {
         ]
     }
 
+    /// Clicking in the registry's PinCode and CreditCardForm panels changes their spec rows: Auto Fill and Read Only
+    /// (a switch with ⚙), Dense and Obscure CVV.
+    #[test]
+    fn panel_edits_reach_the_pin_code_and_the_credit_card_form() {
+        let size = [1500.0, 9000.0];
+        fn find(shape: &egui::Shape, label: &str) -> Option<f32> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos.y + t.galley.size().y / 2.0),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        for (kind, labels, keys) in [(Kind::PinCode, &["Auto Fill", "Read Only"][..], &["autofill", "read_only"][..]), (Kind::CreditCardForm, &["Obscure CVV", "Dense"][..], &["obscure_cvv", "dense"][..])] {
+            let ctx = egui::Context::default();
+            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+            app.screenshot = None;
+            let mut project = Project::blank("Panels");
+            let node = Node::new(kind);
+            let id = node.id;
+            project.pages[0].root.children.push(node);
+            app.open_project(project, None);
+            app.left = LeftTab::Pages;
+            app.selected = Some(id);
+            app.right = RightTab::Properties;
+            for label in labels {
+                let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+                let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
+                crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, y));
+            }
+            let spec = props(&app, id).spec;
+            for key in keys {
+                assert_eq!(spec.get(*key).map(String::as_str), Some("true"), "{kind:?} {key}");
+            }
+        }
+    }
+
     #[test]
     fn panel_fingerprint_pin_code() {
         compare_clicked("pin_code", pin_code_configurations());

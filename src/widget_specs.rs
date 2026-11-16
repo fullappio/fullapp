@@ -84,7 +84,7 @@ impl R {
 /// Lucide glyphs of the six main-axis alignments (lucide_icons_flutter codepoints.json).
 pub const MAIN6: &[(char, &str)] = &[('\u{e274}', "Start"), ('\u{e272}', "Center"), ('\u{e273}', "End"),
     ('\u{e03c}', "Space Evenly"), ('\u{e275}', "Space Around"), ('\u{e276}', "Space Between")];
-const CURVES: &[&str] = &["Unset", "Linear", "Ease", "Ease In", "Ease Out", "Ease In Out", "Fast Out Slow In", "Bounce In", "Bounce Out", "Elastic In", "Elastic Out"];
+pub(crate) const CURVES: &[&str] = &["Unset", "Linear", "Ease", "Ease In", "Ease Out", "Ease In Out", "Fast Out Slow In", "Bounce In", "Bounce Out", "Elastic In", "Elastic Out"];
 // The text look rows of the chart axes (right/live/chart-xaxis-open).
 const WEIGHTS: &[&str] = &["100 - Thin", "200 - Extra Light", "300 - Light", "400 - Normal", "500 - Medium", "600 - Semi Bold", "700 - Bold", "800 - Extra Bold", "900 - Black"];
 const OVERFLOW: &[&str] = &["Unspecified", "Clip", "Ellipsis", "Fade", "Visible"];
@@ -95,50 +95,6 @@ const ALIGN4: &[(char, &str)] = &[('\u{e185}', "Left"), ('\u{e182}', "Center"), 
 pub const FIT_ICONS: &[(char, &str)] = &[('\u{e121}', "Fill"), ('\u{e167}', "Contain"), ('\u{e257}', "Cover"), ('\u{e1c6}', "Fit Width"),
     ('\u{e1c7}', "Fit Height"), ('\u{e1b2}', "None"), ('\u{e220}', "Scale Down")];
 const SOURCE: &[&str] = &["Network", "Asset"];
-
-static PIN_CODE: &[R] = &[
-    r("Keyboard Type", "keyboard", F::Choice(&["Number", "Text", "Phone", "Email"], "Number")),
-    r("Animation", "animation", F::Choice(&["Slide", "Fade", "Scale", "None"], "Slide")),
-    r("Animation Curve", "curve", F::Choice(CURVES, "Unset")),
-    r("Animation Duration (ms)", "duration", F::Opt),
-    r("Obscure Text", "obscure", F::Switch(false)),
-    r("Obscuring Character", "obscuring", F::Choice(&["*", "●", "•", "#"], "*")),
-    r("Blink When Obscuring", "blink", F::Switch(false)),
-    r("Blink Duration", "blink_ms", F::Int(500)),
-    r("Hint Text", "hint", F::Switch(true)),
-    r("Hint Character", "hint_char", F::Choice(&["●", "*", "-", "_"], "●")).when("hint"),
-    r("Auto Focus", "autofocus", F::Switch(true)),
-    r("Auto Fill", "autofill", F::Switch(false)),
-    r("Pin Code Alignment", "align", F::Seg(MAIN6, "Space Evenly")),
-    r("Pin Field Shape", "shape", F::Choice(&["Box", "Underline", "Circle"], "Box")),
-    h("Field Height", "field_h", F::Num(44.0)), h("Field Width", "field_w", F::Num(44.0)),
-    h("Border Radius", "radius", F::Num(12.0)), h("Border Width", "border_w", F::Num(2.0)),
-    h("Active Color", "active", F::Color("Primary Text")), h("Inactive Color", "inactive", F::Color("Alternate")),
-    h("Selected Color", "selected", F::Color("Primary")), h("Background Color", "background", F::Color("")),
-    h("Error Text Height", "error_h", F::Num(16.0)), h("Error Border Width", "error_w", F::Opt),
-    h("Error Border Color", "error_color", F::Color("")),
-    r("Read Only", "read_only", F::Switch(false)),
-    r("Haptic Feedback", "haptic", F::Switch(false)),
-    r("Enable Active Fill", "active_fill", F::Switch(false)),
-    r("Show Cursor", "cursor", F::Switch(true)),
-    h("Cursor Color", "cursor_color", F::Color("")).when("cursor"),
-    // right/strips/pincode: its own text style section.
-    r("Pin Code Text Style", "", F::TextBlock),
-];
-
-static CREDIT_CARD: &[R] = &[
-    r("Obscure Card Number", "obscure_number", F::Switch(true)),
-    r("Obscure CVV", "obscure_cvv", F::Switch(false)),
-    r("Line Spacing", "spacing", F::Num(12.0)),
-    r("Text Style", "", F::TextBlock),
-    head("Input Decoration Properties"),
-    r("Input Border Type", "border_type", F::Choice(&["Outline", "Underline", "None"], "Outline")),
-    r("Filled", "filled", F::Switch(true)),
-    h("Border Color", "border", F::Color("")), h("Fill Color", "fill", F::Color("Secondary Background")),
-    h("Border Width", "border_w", F::Num(1.0)), h("Border Radius", "radius", F::Num(8.0)),
-    r("Content Padding", "content_pad", F::Pad(12.0, 12.0, 12.0, 12.0)),
-    r("Dense", "dense", F::Switch(false)),
-];
 
 static CALENDAR: &[R] = &[
     r("Style", "style", F::Choice(&["Modern", "Classic"], "Modern")),
@@ -498,10 +454,10 @@ static TOOLTIP: &[R] = &[
 /// The rows of a widget kind (empty for widgets drawn by their own code).
 pub fn rows(kind: Kind) -> &'static [R] {
     match kind {
-        Kind::PinCode => PIN_CODE,
         // The registry's widgets keep their rows (crate::widgets).
+        Kind::PinCode => crate::widgets::pin_code::ROWS,
         Kind::CheckboxGroup => crate::widgets::checkbox_group::ROWS,
-        Kind::CreditCardForm => CREDIT_CARD,
+        Kind::CreditCardForm => crate::widgets::credit_card_form::ROWS,
         Kind::TextField => crate::widgets::text_field::ROWS,
         Kind::DropDown => crate::widgets::drop_down::ROWS,
         Kind::Calendar => CALENDAR,

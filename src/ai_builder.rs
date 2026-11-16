@@ -2987,6 +2987,45 @@ mod compact_tests {
         }
     }
 
+    /// PinCode, CreditCardForm and Signature with their registry props changed (spec rows as the panel stores them, an
+    /// explicit "Unset" curve, an emptied duration, a hand-written colour, the text block, unset colours, a pen width of
+    /// 0) and other stored fields and spec entries come back the same.
+    #[test]
+    fn form_specialised_widgets_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, TextOverflowMode};
+        let spec = |n: &mut Node, entries: &[(&str, &str)]| for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); };
+        let mut pin = Node::new(Kind::PinCode);
+        pin.props.columns = 4;
+        spec(&mut pin, &[("keyboard", "Email"), ("curve", "Unset"), ("duration", ""), ("obscuring", "•"), ("hint", "false"), ("align", "Space Between"), ("shape", "Circle"),
+            ("field_h", "56.0"), ("radius", "8"), ("active", "#e53935ff"), ("selected", ""), ("error_w", "3"), ("cursor_color", "Primary"), ("other", "kept")]);
+        pin.props.font_size = 18.0;
+        pin.props.text_overflow = Some(TextOverflowMode::Fade);
+        pin.props.border_color = ColorRef::None;
+        let mut card = Node::new(Kind::CreditCardForm);
+        spec(&mut card, &[("obscure_number", "false"), ("spacing", "16"), ("border_type", "None"), ("fill", ""), ("content_pad", "8,4,8,4"), ("dense", "true")]);
+        card.props.style.clear();
+        card.props.italic = true;
+        card.props.spacing = 3.0;
+        card.props.gradient_to = ColorRef::None;
+        let mut signature = Node::new(Kind::Signature);
+        signature.props.color = ColorRef::Custom([1, 2, 3, 4]);
+        signature.props.fill = ColorRef::None;
+        signature.props.pen_stroke_width = 0.0;
+        signature.props.export_background = ColorRef::theme("Primary");
+        signature.props.width = 50.0;
+        signature.props.spec.insert("width_unit".into(), "%".into());
+        let (pv, cv, sv) = (compact_node(&pin), compact_node(&card), compact_node(&signature));
+        assert_eq!((&pv["props"]["length"], &pv["props"]["animationCurve"], &pv["props"]["animationDuration"], &pv["props"]["mainAxisAlignment"]), (&serde_json::json!(4), &serde_json::json!("unset"), &serde_json::json!(""), &serde_json::json!("spaceBetween")));
+        assert_eq!((&cv["props"]["borderType"], &cv["props"]["lineSpacing"], &cv["props"]["spacing"]), (&serde_json::json!("none"), &serde_json::json!(16), &serde_json::json!(3.0)));
+        assert_eq!((&sv["props"]["penColor"], &sv["props"]["penStrokeWidth"]), (&serde_json::json!("#04010203"), &serde_json::json!(0.0)));
+        for n in [pin, card, signature, Node::new(Kind::PinCode), Node::new(Kind::CreditCardForm), Node::new(Kind::Signature)] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:?}\n{:?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// TextFields with every registry prop changed (decoration, custom styles in each form the panel stores, password,
     /// text block, each border type as stored), Additional Properties fields and another spec entry, come back the same.
     #[test]
