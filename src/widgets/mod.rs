@@ -2648,6 +2648,263 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// A widget of `kind` as new, every node numbered from `id` (its children from `id * 10`).
+    fn numbered(kind: Kind, id: u64) -> Node {
+        let mut n = Node::new(kind);
+        n.id = id;
+        let mut next = id * 10;
+        n.walk_mut(&mut |c| if c.id != id { c.id = next; next += 1; });
+        // A new photo's seed is random (model::default_photo).
+        n.walk_mut(&mut |c| if c.kind == Kind::Image { c.props.image_path = format!("https://picsum.photos/seed/{}/600", c.id % 1000); });
+        n
+    }
+
+    /// The project of `navigation_widgets_export_as_before`: PageViews, Carousels, Expandables and StickyHeaders in
+    /// their main states, and a component holding a PageView and a Carousel.
+    fn navigation_project() -> Project {
+        use crate::model::{Action, ActionFlow, ColorRef, Component, SizeMode, Trigger, VarType};
+        let mut p = Project::blank("Navigation");
+        let mut items = crate::model::Variable::new("items", VarType::String, "[\"A\",\"B\"]");
+        items.is_list = true;
+        p.app_state.push(items);
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "1"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let snack = |m: &str| vec![Action::ShowSnackBar { message: m.into(), millis: 4000 }];
+        let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; n.props.text = t.into(); n };
+        let generated = |n: &mut Node| {
+            n.children.truncate(1);
+            let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "items");
+            value.ty = Some(VarType::String);
+            n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+        };
+
+        // PageView: new, a Text in its first page.
+        let mut plain = numbered(Kind::PageView, 7001);
+        plain.children[0].children[0].children.push(text(70019, "First"));
+        // Every option: vertical, no swiping, Keep Page State Alive, Update Page on Swipe, a margin, an Initial Page
+        // Index beyond the pages, no indicator; Additional Flutter Properties.
+        let mut options = numbered(Kind::PageView, 7002);
+        {
+            let v = &mut options.props.page_view;
+            v.vertical = true;
+            v.allow_swipe = false;
+            v.keep_alive = true;
+            v.update_on_swipe = true;
+            v.margin = [4.0, 8.0, 12.0, 16.0];
+            v.initial_index = 7;
+            v.show_indicator = false;
+        }
+        options.inspector.additional_properties = "padEnds: false,".into();
+        // The indicator styled (ExpandingDotsEffect), no margin, On Page Swipe actions (Update Page on Swipe left out).
+        let mut styled = numbered(Kind::PageView, 7003);
+        {
+            let v = &mut styled.props.page_view;
+            v.margin = [0.0; 4];
+            v.update_on_swipe = true;
+            v.indicator_x = -1.0;
+            v.indicator_y = -1.0;
+            v.indicator_padding = [2.0, 4.0, 6.0, 8.0];
+            v.active_color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+            v.inactive_color = ColorRef::theme("Secondary");
+            v.dot_width = 12.0;
+            v.dot_height = 6.0;
+            v.spacing = 4.5;
+            v.expansion_factor = 3.0;
+            v.radius = 2.0;
+            v.outline = true;
+        }
+        styled.flows.push(ActionFlow { trigger: Trigger::OnPageSwipe, actions: snack("Swiped") });
+        // On Page Swipe without actions; a vertical indicator.
+        let mut empty_swipe = numbered(Kind::PageView, 7004);
+        empty_swipe.props.page_view.vertical = true;
+        empty_swipe.flows.push(ActionFlow { trigger: Trigger::OnPageSwipe, actions: vec![] });
+        // Every ⚙ of the panel (size, Initial Page Index, the indicator's colours and dots).
+        let mut bound = numbered(Kind::PageView, 7005);
+        for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("initial_page_index", "count", "Integer"), ("indicator_inactive", "tint", "Color"),
+            ("indicator_active", "tint", "Color"), ("dot_width", "value", "Double"), ("dot_height", "value", "Double"), ("dot_spacing", "value", "Double"),
+            ("expansion_factor", "value", "Double"), ("dot_radius", "value", "Double")] {
+            bind_var(&mut bound.props, key, name, ty);
+        }
+        // A width in %, a fixed height; a second PageView in a page (its own controller).
+        let mut sized = numbered(Kind::PageView, 7006);
+        sized.props.width_mode = SizeMode::Fixed;
+        sized.props.width = 80.0;
+        sized.props.spec.insert("width_unit".into(), "%".into());
+        sized.props.height = 300.0;
+        sized.props.spec.insert("active_page".into(), "1".into());
+        let mut inner = numbered(Kind::PageView, 7007);
+        inner.props.width_mode = SizeMode::Auto;
+        inner.props.height_mode = SizeMode::Auto;
+        inner.props.flex = 0;
+        sized.children[1].children[0].children.push(inner);
+        // No page at all; generated pages (the template page).
+        let mut no_pages = numbered(Kind::PageView, 7008);
+        no_pages.children.clear();
+        let mut generated_pages = numbered(Kind::PageView, 7009);
+        generated(&mut generated_pages);
+
+        // Carousel: new (three photos).
+        let carousel = numbered(Kind::Carousel, 7101);
+        // Every option: vertical, an Initial index beyond the pages, no loop, centred items, viewport fraction, no
+        // shrink factor; Additional Flutter Properties.
+        let mut carousel_options = numbered(Kind::Carousel, 7102);
+        {
+            let c = &mut carousel_options.props.carousel;
+            c.vertical = true;
+            c.initial_index = 9;
+            c.loop_items = false;
+            c.center_items = true;
+            c.viewport_fraction = 0.8;
+            c.shrink_factor = 0.0;
+        }
+        carousel_options.inspector.additional_properties = "disableGesture: true,".into();
+        // Auto play, with and without Replay.
+        let mut auto_play = numbered(Kind::Carousel, 7103);
+        auto_play.props.carousel.auto_play = true;
+        auto_play.props.carousel.auto_play_duration_ms = 1200;
+        auto_play.props.carousel.auto_play_delay_ms = 3000;
+        let mut replay = numbered(Kind::Carousel, 7104);
+        replay.props.carousel.auto_play = true;
+        replay.props.carousel.replay = true;
+        // Every ⚙ of the panel; generated items; no item.
+        let mut carousel_bound = numbered(Kind::Carousel, 7105);
+        for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("center_items", "flag", "Boolean"), ("viewport_fraction", "value", "Double"),
+            ("shrink_factor", "value", "Double"), ("auto_play", "flag", "Boolean"), ("auto_play_duration", "count", "Integer"), ("auto_play_delay", "count", "Integer")] {
+            bind_var(&mut carousel_bound.props, key, name, ty);
+        }
+        let mut carousel_generated = numbered(Kind::Carousel, 7106);
+        generated(&mut carousel_generated);
+        let mut carousel_empty = numbered(Kind::Carousel, 7107);
+        carousel_empty.children.clear();
+        carousel_empty.props.width_mode = SizeMode::Auto;
+        carousel_empty.props.height_mode = SizeMode::Auto;
+
+        // Expandable: new (no child).
+        let expandable = numbered(Kind::Expandable, 7201);
+        // Every row changed, two children, a fixed size (not exported), Additional Flutter Properties.
+        let mut expandable_options = numbered(Kind::Expandable, 7202);
+        expandable_options.props.text = "It's here".into();
+        for (key, value) in [("view", "Expanded"), ("initial", "true"), ("tap_header", "false"), ("tap_expand", "true"), ("tap_collapse", "true"), ("background", "Primary"),
+            ("header_align", "Start"), ("has_icon", "false"), ("collapsed_icon", "add"), ("expanded_icon", "remove"), ("icon_size", "20"), ("icon_color", "#e53935ff")] {
+            expandable_options.props.spec.insert(key.into(), value.into());
+        }
+        expandable_options.props.width_mode = SizeMode::Fixed;
+        expandable_options.props.width = 240.0;
+        expandable_options.props.height_mode = SizeMode::Fixed;
+        expandable_options.props.height = 120.0;
+        expandable_options.children = vec![text(72021, "Body"), numbered(Kind::Column, 72022)];
+        expandable_options.inspector.additional_properties = "maintainState: true,".into();
+        let mut expandable_end = numbered(Kind::Expandable, 7203);
+        expandable_end.props.spec.insert("header_align".into(), "End".into());
+        expandable_end.children = vec![text(72031, "Body")];
+        // Every ⚙ (the header, the switches, the colours, the icons and their size, the size).
+        let mut expandable_bound = numbered(Kind::Expandable, 7204);
+        for (key, name, ty) in [("text", "name", "String"), ("initial", "flag", "Boolean"), ("has_icon", "flag", "Boolean"), ("background", "tint", "Color"), ("icon_color", "tint", "Color"),
+            ("collapsed_icon", "name", "String"), ("expanded_icon", "name", "String"), ("icon_size", "value", "Double"), ("tap_expand", "flag", "Boolean"), ("width", "value", "Double")] {
+            bind_var(&mut expandable_bound.props, key, name, ty);
+        }
+
+        // StickyHeader: new (a header and three tiles).
+        let sticky = numbered(Kind::StickyHeader, 7301);
+        // Header Overlap, a hidden child, Additional Flutter Properties.
+        let mut overlap = numbered(Kind::StickyHeader, 7302);
+        overlap.props.spec.insert("overlap".into(), "true".into());
+        overlap.children[2].props.visible_if = "flag".into();
+        overlap.inspector.additional_properties = "reverse: true,".into();
+        // No child; only a header; Allow Header Overlap from a variable.
+        let mut no_child = numbered(Kind::StickyHeader, 7303);
+        no_child.children.clear();
+        let mut header_only = numbered(Kind::StickyHeader, 7304);
+        header_only.children.truncate(1);
+        let mut sticky_bound = numbered(Kind::StickyHeader, 7305);
+        bind_var(&mut sticky_bound.props, "overlap", "flag", "Boolean");
+
+        p.pages[0].root.children = vec![plain, options, styled, empty_swipe, bound, sized, no_pages, generated_pages, carousel, carousel_options, auto_play, replay,
+            carousel_bound, carousel_generated, carousel_empty, expandable, expandable_options, expandable_end, expandable_bound, sticky, overlap, no_child, header_only, sticky_bound];
+        let mut root = Node::new(Kind::Column);
+        root.id = 7401;
+        root.children = vec![numbered(Kind::PageView, 7402), numbered(Kind::Carousel, 7403)];
+        p.components.push(Component { id: 7400, name: "PagesCard".into(), root });
+        p
+    }
+
+    /// PageViews, Carousels, Expandables and StickyHeaders in their main states, the whole page file, a component,
+    /// flutter_flow_widgets.dart and pubspec.yaml, as the generator wrote them before the four moved to the registry.
+    #[test]
+    fn navigation_widgets_export_as_before() {
+        let p = navigation_project();
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/navigation.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/navigation_component.dart"), "\n{component}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/navigation_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/navigation_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// `FlowApp::issues()` for PageViews, Carousels, Expandables and StickyHeaders, as they came before the four moved
+    /// to the registry (none of them has a rule of its own): the checks around them (an unknown Visibility variable,
+    /// an action without a page, the semantic label warning, nested dynamic children below a Column) on each kind.
+    #[test]
+    fn navigation_widget_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = navigation_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut kids = vec![];
+        for (i, kind) in [Kind::PageView, Kind::Carousel, Kind::Expandable, Kind::StickyHeader].into_iter().enumerate() {
+            let mut n = numbered(kind, 7501 + i as u64);
+            n.name = format!("{kind:?}One");
+            n.props.visible_if = "missing".into();
+            n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+            kids.push(n);
+        }
+        // Nested generated children: a Column of PageView pages of Carousels…
+        let mut column = numbered(Kind::Column, 7510);
+        column.inspector.dynamic = Some(Default::default());
+        let mut pages = numbered(Kind::PageView, 7511);
+        pages.inspector.dynamic = Some(Default::default());
+        let mut carousel = numbered(Kind::Carousel, 7512);
+        carousel.inspector.dynamic = Some(Default::default());
+        let mut inner = numbered(Kind::Column, 7513);
+        inner.inspector.dynamic = Some(Default::default());
+        carousel.children[0].children.push(inner);
+        pages.children[0].children.push(carousel);
+        column.children.push(pages);
+        kids.push(column);
+        p.pages[0].root.id = 7500;
+        p.pages[0].root.children = kids;
+        p.components.clear();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 PageView: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Carousel: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "1 Column has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues. Some(7500)",
+            "2 Navigate To has no page selected Some(7501)",
+            "1 Visibility uses an unknown variable \"missing\" Some(7501)",
+            "1 PageViewOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(7501)",
+            "2 Navigate To has no page selected Some(7502)",
+            "1 Visibility uses an unknown variable \"missing\" Some(7502)",
+            "1 CarouselOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(7502)",
+            "2 Navigate To has no page selected Some(7503)",
+            "1 Visibility uses an unknown variable \"missing\" Some(7503)",
+            "1 ExpandableOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(7503)",
+            "2 Navigate To has no page selected Some(7504)",
+            "1 Visibility uses an unknown variable \"missing\" Some(7504)",
+            "1 StickyHeaderOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(7504)",
+            "1 Column has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues. Some(7510)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

@@ -1852,6 +1852,163 @@ mod tests {
         assert_eq!(app.selected, Some(4249));
     }
 
+    /// A widget of `kind` (id 4244) changed by `f`, its children and their descendants numbered from 4701, so that
+    /// nothing in the panel depends on the ids a new widget draws.
+    fn paged(kind: Kind, f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(kind);
+        n.id = 4244;
+        f(&mut n);
+        let mut next = 4701;
+        fn number(n: &mut Node, next: &mut u64) {
+            for c in &mut n.children {
+                c.id = *next;
+                *next += 1;
+                number(c, next);
+            }
+        }
+        number(&mut n, &mut next);
+        n
+    }
+
+    /// The PageView panel before it moved to the registry (phase 4): new; every option changed (vertical, swiping off,
+    /// Keep Page State Alive, Update Page on Swipe, a margin, Initial Page Index); the indicator hidden; the indicator
+    /// styled (alignment, padding, colours, dots, spacing, expansion factor, radius, outline); a width in % and an
+    /// infinite height; every ⚙; the second page active; five pages, the last active; a single page; Indicator
+    /// Properties folded.
+    fn page_view_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::PageView, |_| {}), &[]),
+            ("options", paged(Kind::PageView, |n| {
+                let v = &mut n.props.page_view;
+                v.vertical = true;
+                v.allow_swipe = false;
+                v.keep_alive = true;
+                v.update_on_swipe = true;
+                v.margin = [4.0, 8.0, 12.0, 16.0];
+                v.initial_index = 2;
+            }), &[]),
+            ("no_indicator", paged(Kind::PageView, |n| n.props.page_view.show_indicator = false), &[]),
+            ("indicator_styled", paged(Kind::PageView, |n| {
+                let v = &mut n.props.page_view;
+                v.indicator_x = -1.0;
+                v.indicator_y = -1.0;
+                v.indicator_padding = [2.0, 4.0, 6.0, 8.0];
+                v.active_color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+                v.inactive_color = ColorRef::theme("Secondary");
+                v.dot_width = 12.0;
+                v.dot_height = 6.0;
+                v.spacing = 4.5;
+                v.expansion_factor = 3.0;
+                v.radius = 2.0;
+                v.outline = true;
+            }), &[]),
+            ("sized", paged(Kind::PageView, |n| {
+                n.props.width_mode = SizeMode::Fixed;
+                n.props.width = 80.0;
+                n.props.spec.insert("width_unit".into(), "%".into());
+                n.props.height_mode = SizeMode::Fill;
+            }), &[]),
+            ("bound", paged(Kind::PageView, |n| {
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("initial_page_index", "Integer"), ("indicator_inactive", "Color"), ("indicator_active", "Color"),
+                    ("dot_width", "Double"), ("dot_height", "Double"), ("dot_spacing", "Double"), ("expansion_factor", "Double"), ("dot_radius", "Double")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("active_page_2", paged(Kind::PageView, |n| { n.props.spec.insert("active_page".into(), "1".into()); }), &[]),
+            ("five_pages", paged(Kind::PageView, |n| {
+                n.children.push(crate::extra::default_tab_page());
+                n.children.push(crate::extra::default_tab_page());
+                n.props.spec.insert("active_page".into(), "4".into());
+            }), &[]),
+            ("one_page", paged(Kind::PageView, |n| n.children.truncate(1)), &[]),
+            ("indicator_folded", paged(Kind::PageView, |_| {}), &["Indicator Properties"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The Carousel panel before it moved to the registry: new; every option changed (vertical, Initial index, loop
+    /// off, centred items, viewport fraction, shrink factor 0); auto play on with its duration and delay (and Replay,
+    /// which has no row); a width in % and an infinite height; every ⚙; the second page active; a single page; Auto
+    /// Play Properties folded.
+    fn carousel_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::Carousel, |_| {}), &[]),
+            ("options", paged(Kind::Carousel, |n| {
+                let c = &mut n.props.carousel;
+                c.vertical = true;
+                c.initial_index = 2;
+                c.loop_items = false;
+                c.center_items = true;
+                c.viewport_fraction = 0.8;
+                c.shrink_factor = 0.0;
+            }), &[]),
+            ("auto_play", paged(Kind::Carousel, |n| {
+                let c = &mut n.props.carousel;
+                c.auto_play = true;
+                c.auto_play_duration_ms = 1200;
+                c.auto_play_delay_ms = 3000;
+                c.replay = true;
+            }), &[]),
+            ("sized", paged(Kind::Carousel, |n| {
+                n.props.width_mode = SizeMode::Fixed;
+                n.props.width = 90.0;
+                n.props.spec.insert("width_unit".into(), "%".into());
+                n.props.height_mode = SizeMode::Fill;
+            }), &[]),
+            ("bound", paged(Kind::Carousel, |n| {
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("center_items", "Boolean"), ("viewport_fraction", "Double"), ("shrink_factor", "Double"),
+                    ("auto_play", "Boolean"), ("auto_play_duration", "Integer"), ("auto_play_delay", "Integer")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("active_page_2", paged(Kind::Carousel, |n| { n.props.spec.insert("active_page".into(), "1".into()); }), &[]),
+            ("one_page", paged(Kind::Carousel, |n| n.children.truncate(1)), &[]),
+            ("auto_play_folded", paged(Kind::Carousel, |_| {}), &["Auto Play Properties"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The Expandable panel before it moved to the registry: new; every option changed (expanded view, initially
+    /// expanded, the tap switches, a background, the header at the start, a fixed size); no icon; its icons, size and
+    /// colour; an empty header; every ⚙ (the header's text, the background, the icons, their size and colour, Tap Body
+    /// to Expand, the size); Icon Properties folded.
+    fn expandable_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::Expandable, |_| {}), &[]),
+            ("options", paged(Kind::Expandable, |n| {
+                spec(&mut n.props, &[("view", "Expanded"), ("initial", "true"), ("tap_header", "false"), ("tap_expand", "true"), ("tap_collapse", "true"),
+                    ("background", "Primary"), ("header_align", "Start")]);
+                n.props.width_mode = SizeMode::Fixed;
+                n.props.width = 240.0;
+                n.props.height_mode = SizeMode::Fixed;
+                n.props.height = 120.0;
+                n.props.text = "Details".into();
+            }), &[]),
+            ("no_icon", paged(Kind::Expandable, |n| spec(&mut n.props, &[("has_icon", "false")])), &[]),
+            ("icons", paged(Kind::Expandable, |n| {
+                spec(&mut n.props, &[("collapsed_icon", "add"), ("expanded_icon", "remove"), ("icon_size", "20"), ("icon_color", "#e53935ff"), ("header_align", "End")]);
+            }), &[]),
+            ("empty_header", paged(Kind::Expandable, |n| n.props.text.clear()), &[]),
+            ("bound", paged(Kind::Expandable, |n| {
+                for (key, ty) in [("text", "String"), ("background", "Color"), ("collapsed_icon", "String"), ("expanded_icon", "String"), ("icon_size", "Double"),
+                    ("icon_color", "Color"), ("tap_expand", "Boolean"), ("width", "Double"), ("height", "Double")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("icons_folded", paged(Kind::Expandable, |_| {}), &["Icon Properties"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The StickyHeader panel before it moved to the registry: new; Allow Header Overlap on; its ⚙.
+    fn sticky_header_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::StickyHeader, |_| {})),
+            ("overlap", paged(Kind::StickyHeader, |n| spec(&mut n.props, &[("overlap", "true")]))),
+            ("bound", paged(Kind::StickyHeader, |n| bind(&mut n.props, "overlap", "Boolean"))),
+        ]
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -2382,6 +2539,26 @@ mod tests {
     #[test]
     fn panel_fingerprint_tab() {
         compare_selected("tab", tab_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_page_view() {
+        compare_clicked("page_view", page_view_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_carousel() {
+        compare_clicked("carousel", carousel_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_expandable() {
+        compare_clicked("expandable", expandable_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_sticky_header() {
+        compare("sticky_header", sticky_header_configurations());
     }
 
     #[test]
