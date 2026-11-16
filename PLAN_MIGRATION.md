@@ -361,7 +361,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    par `project_issues` à sa place (sur le parent, avant ses règles). Signatures T4 : Card 8 états, RichText 7,
    RichTextSpan 5 (le span choisi dans sa RichText) ; export : `cards_and_rich_texts_export_as_before`.
 3. ☐ **Formulaires** : ☑ TextField, ☑ Checkbox, ☑ CheckboxListTile, ☑ CheckboxGroup, ☑ Switch, ☑ SwitchListTile,
-   ☑ RadioButton, ☑ DropDown, ☑ ChoiceChips (registre, 16/11), Slider, RatingBar, CountController, PinCode,
+   ☑ RadioButton, ☑ DropDown, ☑ ChoiceChips, ☑ Slider, ☑ RatingBar, ☑ CountController (registre, 16/11), PinCode,
    CreditCardForm, Signature.
    Checkbox, CheckboxListTile, Switch, SwitchListTile (16/11) : `widgets/checkbox.rs` et `widgets/switch.rs` (deux
    SPEC chacun), avec ce qu'ils partagent dans `widgets/toggle.rs` (valeur, onChanged, Disable Options) et
@@ -425,6 +425,25 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    avant la section est `text_field::LEAD`, dessiné par right.rs. Aucune règle propre ; `variable_sources` inchangé
    (valeur et nœud de focus de la page). Signature T4 : 21 états (le harnais clique une section repliée par défaut,
    Icon Properties) ; export : `text_fields_export_as_before` (page entière, `golden/widgets/text_fields.dart`).
+   Slider, RatingBar, CountController (16/11) : `widgets/slider.rs`, `rating_bar.rs`, `count_controller.rs` et ce
+   qu'ils partagent dans `widgets/value.rs` (la valeur en double, `_ffValues` ou la variable ⚙ « value » ; la fonction
+   de rappel en `Arg::Callback` avec les actions On Changed / On Selected ; un nombre entier rangé dans un flottant lu
+   comme un entier). Slider : `initialValue`, `min` / `max` (les mêmes champs stockés), `stepSize` (form.step ; pas
+   `step`, champ stocké d'un CountController), `activeColor`, `inactiveColor`, `showValue` (le `label` de Flutter),
+   `roundValue`, `decimals`, `disabled`, `platformType` (celui de Switch, Android pour un Slider neuf) ; RatingBar :
+   `initialRating`, `ignoreGestures` (Interactive inversé), `itemCount` (champ stocké `max`), `itemSize`, `icon` (vide :
+   star_rounded), `ratedColor`, `unratedColor`, `itemPadding`, `direction` ; CountController : `count`, `stepSize`
+   (champ stocké `step`), `minimum` / `maximum` (les limites des anciens projets, `limit` avec `min` / `max`, restent
+   des champs stockés), `decrementIcon`, `incrementIcon`, `iconSize`, `decrementColor`, `incrementColor`,
+   `disabledColor`, le bloc de texte de Text (`themeStyle` vide : Title Large), `contentPadding`, et la boîte :
+   `fillColor`, `borderColor`, `borderWidth`, `borderRadius`, `elevation`. `widget_callbacks` ne réécrit plus ces types ;
+   avec Round Value, onChanged reste `(v) => safeSetState(…)` sans actions (bug ci-dessous). RatingBar.builder garde sa
+   virgule finale (`trailing_comma`), le CountController son Container (`Child::Inline`). Le panneau reprend les mêmes
+   appels de dessin ; la section Platform reste dans `right.rs` ; `PanelCtx::query` (la recherche du panneau) garde
+   ouvertes les sous-sections Style Properties et Container Properties du CountController, comme `sub_section(ui, &q,
+   …)` avant. Aucune règle propre ; `variable_sources` inchangé (la valeur `value` de la page). Signatures T4 : Slider
+   10 états (la section Platform ouverte), RatingBar 4, CountController 8 (sous-sections repliées) ; export :
+   `form_values_export_as_before` (page entière, `golden/widgets/form_values.dart`).
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
    ListTile, SlidableListTile.
 5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
@@ -519,6 +538,13 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | TextField | Avec des actions On Focus Change, les Additional Properties (Max Length…) vont dans le premier `Text(` du code, celui d'une action (une SnackBar) : `SnackBar(content: TextFormField('Focus', maxLength: 10,)…`, et le champ devient `Text(onFieldSubmitted: …` (vu dans le test) | Le Dart ne compile pas |
 | TextField | Les Additional Flutter Properties ne sont jamais écrites : `insert_additional` cherche « TextField », absent du code (`TextFormField(`) (vu dans le test) | Réglage sans effet, sans avertissement |
 | TextField | Un label vide écrit `labelText: ''` (vu dans le test) | Cosmétique |
+| Slider | Avec Round Value (allumé sur un Slider neuf), onChanged arrondit la valeur mais ne lance aucune action On Selected / On Changed : seule la forme `(v) => safeSetState(() { _ffValues[…] = v; })` était réécrite avec les actions (vu dans `form_values_export_as_before`) | Actions perdues sans avertissement |
+| Slider | Lié à une variable (⚙ d'Initial Value), `value:` lit la variable et onChanged écrit `_ffValues[…]` que rien ne lit (vu dans le test) | Le curseur ne bouge pas sans une action qui met la variable à jour, comme ToggleIcon |
+| Slider | Avec Step Size, les divisions sont calculées avec Minimum et Maximum du panneau même quand ils viennent de variables (lu dans le code) | Pas faux quand les limites liées diffèrent |
+| Slider, CountController | Une largeur (ou hauteur) liée à une variable ajoute un `SizedBox(width: …, height: …)` extérieur en plus de la sienne (vu dans le test) | Double boîte inutile dans le Dart, comme Container |
+| CountController | Les ⚙ de Border Color et d'Elevation sont affichées et enregistrées, jamais exportées (vu dans le test) | Réglages sans effet |
+| CountController | Une variable sur Decrement / Increment Icon (type String) est écrite telle quelle : `decrementIcon: FFAppState().name` (vu dans le test) | Le Dart ne compile pas |
+| CountController | Text Align et Text Overflow Replacement de Count Text Style sont affichés et enregistrés, jamais exportés (lu dans le code) | Réglages sans effet |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
