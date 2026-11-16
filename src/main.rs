@@ -313,6 +313,17 @@ fn main() -> eframe::Result<()> {
         if !ok { std::process::exit(1); }
         return Ok(());
     }
+    // --check-dart <file or folder>: the agent's Dart pages (flowcraft/dsl/) read against the project.json next to
+    // them, and the diagnostics of the project they make; nothing written. --apply-dart: the same, then written into
+    // project.json, where FlowCraft picks it up (dsl::workspace::check).
+    for (flag, apply) in [("--check-dart", false), ("--apply-dart", true)] {
+        if let Some(f) = args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)) {
+            let (ok, report) = dsl::workspace::check(std::path::Path::new(f), apply);
+            println!("{report}");
+            if !ok { std::process::exit(1); }
+            return Ok(());
+        }
+    }
     // --export <folder>: write the sample project's Flutter code and quit (no window).
     // --generate <folder>: only what the code generator writes (codegen::all_files), without the export's checks,
     // media or platform files, so a project with errors still shows its code (golden/export.sh, gate T5).

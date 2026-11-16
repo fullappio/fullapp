@@ -254,7 +254,7 @@ fn inline(v: &Value) -> String {
 }
 
 /// A Dart string literal in single quotes: `\`, `'`, `$` and control characters escaped.
-fn string(s: &str) -> String {
+pub(crate) fn string(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('\'');
     for c in s.chars() {
@@ -291,6 +291,16 @@ pub fn component_from_dart(text: &str, project: &Project, current: Option<u64>) 
     let mut r = Reader::new(project, current);
     let component = r.component(&call);
     r.finish(component, |r, item| r.complete_component(item, &call))
+}
+
+/// What a Dart file declares, before it is read: its constructor (`Page`, `Component`…) and the `id` and `name` it
+/// gives as plain values. None when it doesn't parse (reading it says why, where).
+pub fn peek(text: &str) -> Option<(String, Option<u64>, Option<String>)> {
+    let call = Parser::new(text).ok()?.file("Page").ok()?;
+    let arg = |name: &str| call.args.iter().find(|a| a.name == name).map(|a| &a.value.kind);
+    let id = match arg("id") { Some(ExprKind::Num(n)) => n.parse().ok(), _ => None };
+    let name = match arg("name") { Some(ExprKind::Str(s)) => Some(s.clone()), _ => None };
+    Some((call.name.clone(), id, name))
 }
 
 fn parse_file(text: &str, expected: &str) -> Result<Call, Vec<DslError>> {

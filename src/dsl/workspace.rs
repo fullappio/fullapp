@@ -3,7 +3,8 @@
 //! `flowcraft/dsl/README.md` (`dsl::README`). They are written at the start of each turn, the same bytes for the same
 //! project, and the files of pages that no longer exist are removed.
 
-use super::{component_to_dart, page_to_dart};
+use super::{component_from_dart, component_to_dart, page_from_dart, page_to_dart, DslError};
+use crate::commands::Command;
 use crate::model::Project;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -142,6 +143,211 @@ pub fn refresh(dir: &Path, before: &Project, after: &Project, force: &[PathBuf])
     Ok(())
 }
 
+// ---------------------------------------------------------------- reading the files back
+
+/// A Dart text read against a project: the command that puts it in.
+pub struct Read {
+    pub command: Command,
+    /// `page HomePage (id 12)`.
+    pub what: String,
+    /// The id of the page or component it puts in.
+    pub id: u64,
+    pub warnings: Vec<String>,
+    /// Whether it changes the project: a file as FlowCraft wrote it reads back as the page it was written from.
+    pub changed: bool,
+}
+
+/// A page or component of the project by name (any case) or id: whether it is a page, and its id.
+pub fn find(p: &Project, key: &str) -> Option<(bool, u64)> {
+    let id: Option<u64> = key.trim().parse().ok();
+    let key = key.trim();
+    p.pages.iter().find(|x| x.name.eq_ignore_ascii_case(key) || Some(x.id) == id).map(|x| (true, x.id))
+        .or_else(|| p.components.iter().find(|x| x.name.eq_ignore_ascii_case(key) || Some(x.id) == id).map(|x| (false, x.id)))
+}
+
+/// The Dart text of a page or component (by name or id).
+pub fn text_of(p: &Project, key: &str) -> Option<String> {
+    match find(p, key)? {
+        (true, id) => p.pages.iter().find(|x| x.id == id).map(|pg| page_to_dart(p, pg)),
+        (false, id) => p.components.iter().find(|x| x.id == id).map(|c| component_to_dart(p, c)),
+    }
+}
+
+/// Read a Dart text against `p`. What it replaces: `target` (a page or component by name or id, as the MCP tool is
+/// told) when given; else the page (or component, for `Component(…)`) with the id it declares, else the one with its
+/// name; else it is new. The page replaced keeps its id.
+pub fn read(p: &Project, text: &str, target: Option<&str>) -> Result<Read, Vec<DslError>> {
+    let (constructor, id, name) = super::peek(text).unwrap_or_default();
+    let (is_page, current) = match target.and_then(|t| find(p, t)) {
+        Some((is_page, id)) => (is_page, Some(id)),
+        None => {
+            let is_page = constructor != "Component";
+            let items: Vec<(u64, &str)> = match is_page {
+                true => p.pages.iter().map(|x| (x.id, x.name.as_str())).collect(),
+                false => p.components.iter().map(|x| (x.id, x.name.as_str())).collect(),
+            };
+            let by_id = id.filter(|id| *id != 0 && items.iter().any(|(x, _)| x == id));
+            let by_name = || name.as_deref().and_then(|n| items.iter().find(|(_, x)| x.eq_ignore_ascii_case(n.trim())).map(|(x, _)| *x));
+            (is_page, by_id.or_else(by_name))
+        }
+    };
+    if is_page {
+        let (mut page, mut warnings) = page_from_dart(text, p, current)?;
+        if let Some(cur) = current.filter(|cur| *cur != page.id) {
+            warnings.push(format!("Page: it replaces the page with id {cur} and keeps that id (the file says {})", page.id));
+            page.id = cur;
+        }
+        let changed = p.pages.iter().find(|x| Some(x.id) == current).is_none_or(|x| *x != page);
+        Ok(Read { what: format!("page {} (id {})", page.name, page.id), id: page.id, command: Command::PutPage { replaces: current, page }, warnings, changed })
+    } else {
+        let (mut component, mut warnings) = component_from_dart(text, p, current)?;
+        if let Some(cur) = current.filter(|cur| *cur != component.id) {
+            warnings.push(format!("Component: it replaces the component with id {cur} and keeps that id (the file says {})", component.id));
+            component.id = cur;
+        }
+        let changed = p.components.iter().find(|x| Some(x.id) == current).is_none_or(|x| *x != component);
+        Ok(Read { what: format!("component {} (id {})", component.name, component.id), id: component.id, command: Command::PutComponent { replaces: current, component }, warnings, changed })
+    }
+}
+
+/// The folder holding the project.json the Dart files of `target` belong to: the nearest one up from it.
+fn project_folder(target: &Path) -> Option<PathBuf> {
+    let start = if target.is_dir() { target } else { target.parent()? };
+    start.ancestors().find(|a| a.join("project.json").is_file()).map(Path::to_path_buf)
+}
+
+/// The `.dart` files of `target`: itself, or those in the folder and below it, in order.
+fn dart_files(target: &Path) -> Vec<PathBuf> {
+    fn walk(d: &Path, out: &mut Vec<PathBuf>) {
+        for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "dart") {
+                out.push(p);
+            }
+        }
+    }
+    let mut out = vec![];
+    match target.is_dir() {
+        true => walk(target, &mut out),
+        false => out.push(target.to_path_buf()),
+    }
+    out.sort();
+    out
+}
+
+/// A line of a message about `file`: `file:8:7: …` for a place in it, else `file: …`.
+fn at(file: &str, message: &str) -> String {
+    match message.starts_with(|c: char| c.is_ascii_digit()) {
+        true => format!("{file}:{message}"),
+        false => format!("{file}: {message}"),
+    }
+}
+
+/// `--check-dart` (`apply` false) and `--apply-dart`: the Dart files of `target` (a file, or a folder such as
+/// flowcraft/dsl) read against the project.json next to them, in order, each as one command; then the diagnostics of
+/// the project they make (`ai_builder::project_report`, known issues apart). Whether all is well, and the report.
+///
+/// Checking writes nothing. Applying writes the project into project.json (format 2), where FlowCraft picks it up and
+/// merges it into the builder like any change of the agent's, and rewrites the files applied as FlowCraft writes
+/// them (new widgets have their ids); on any problem, in a file or in the project, nothing is written.
+pub fn check(target: &Path, apply: bool) -> (bool, String) {
+    let Some(folder) = project_folder(target) else {
+        return (false, format!("ERROR: no project.json found next to {} (the Dart files are in flowcraft/dsl/, next to flowcraft/project.json)", target.display()));
+    };
+    let project_file = folder.join("project.json");
+    let files = dart_files(target);
+    if files.is_empty() {
+        return (false, format!("ERROR: no .dart file in {}", target.display()));
+    }
+    let text = std::fs::read_to_string(&project_file).unwrap_or_default();
+    let base = match crate::model::project_from_json(&text) {
+        Ok(p) => p,
+        Err(e) => return (false, format!("ERROR: {} can't be read: {e}", project_file.display())),
+    };
+    let (start, unknown) = match crate::ai_builder::load_agent_project_checked(&text, &base) {
+        Ok(loaded) => loaded,
+        Err(e) => return (false, format!("ERROR: {e}")),
+    };
+    let mut p = start.clone();
+    let (mut errors, mut warnings, mut lines) = (vec![], vec![], vec![]);
+    // Each page or component put in, with the file it came from.
+    let mut put: Vec<(u64, PathBuf, bool)> = vec![];
+    for f in &files {
+        let shown = f.display().to_string();
+        let dart = match std::fs::read_to_string(f) {
+            Ok(t) => t,
+            Err(e) => {
+                errors.push(format!("{shown}: can't be read: {e}"));
+                continue;
+            }
+        };
+        match read(&p, &dart, None) {
+            Err(es) => errors.extend(es.iter().map(|e| at(&shown, &e.to_string()))),
+            Ok(r) => {
+                if let Some((_, other, _)) = put.iter().find(|(id, _, _)| *id == r.id) {
+                    errors.push(format!("{shown}: {} is also in {}: keep one file for it", r.what, other.display()));
+                    continue;
+                }
+                warnings.extend(r.warnings.iter().map(|w| at(&shown, w)));
+                lines.push(format!("{shown}: {}, {}", r.what, if r.changed { "changed" } else { "unchanged" }));
+                put.push((r.id, f.clone(), r.changed));
+                if r.changed {
+                    if let Err(e) = crate::commands::apply(&mut p, r.command) {
+                        errors.push(format!("{shown}: {e}"));
+                    }
+                }
+            }
+        }
+    }
+    if !errors.is_empty() {
+        let n = errors.len();
+        return (false, format!("ERROR: {n} problem{} in the Dart file{}, nothing was {}:\n{}", if n == 1 { "" } else { "s" }, if files.len() == 1 { "" } else { "s" }, if apply { "applied" } else { "checked further" }, errors.join("\n")));
+    }
+    let mut out = lines.join("\n");
+    if !warnings.is_empty() {
+        out.push_str(&format!("\nWarnings (Dart, not blocking):\n{}", warnings.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")));
+    }
+    let (ok, report) = crate::ai_builder::project_report(&p, unknown, &folder.join(crate::ai_builder::KNOWN_ISSUES_FILE));
+    out.push('\n');
+    out.push_str(&report);
+    let changed: Vec<&(u64, PathBuf, bool)> = put.iter().filter(|(_, _, c)| *c).collect();
+    match (ok, apply) {
+        (false, true) => out.push_str("\nNothing was written: fix the errors above, then apply again."),
+        (false, false) => {}
+        (true, false) => out.push_str(&format!("\nChecked only, nothing was written. Apply it with --apply-dart {}", target.display())),
+        (true, true) if changed.is_empty() => out.push_str("\nNothing to apply: the files are the project as it is."),
+        (true, true) => {
+            if let Err(e) = std::fs::write(&project_file, crate::model::project_to_json(&p)) {
+                return (false, format!("{out}\nERROR: {} can't be written: {e}", project_file.display()));
+            }
+            out.push_str(&format!("\nApplied to {}: FlowCraft brings it into the builder (merged with the person's changes).", project_file.display()));
+            // The files applied, as FlowCraft writes them (at their page's file: a new or renamed page's file
+            // takes its name); the others follow when the agent hasn't touched them.
+            let agent_dir = folder.parent().unwrap_or(Path::new("."));
+            if agent_dir.join(DIR).is_dir() {
+                let dsl = std::fs::canonicalize(agent_dir.join(DIR)).ok();
+                let mut force = vec![];
+                for (id, f, _) in &changed {
+                    let Some(rel) = file_of(&p, *id) else { continue };
+                    let (here, there) = (std::fs::canonicalize(f).ok(), std::fs::canonicalize(agent_dir.join(&rel)).ok());
+                    // Applied from another file of the folder (a new page's file named otherwise, a renamed page):
+                    // its page's file takes over.
+                    if here != there && here.as_ref().zip(dsl.as_ref()).is_some_and(|(h, d)| h.starts_with(d)) {
+                        let _ = std::fs::remove_file(f);
+                        out.push_str(&format!("\n{} is now {}", f.display(), agent_dir.join(&rel).display()));
+                    }
+                    force.push(rel);
+                }
+                let _ = refresh(agent_dir, &start, &p, &force);
+                out.push_str("\nThe files applied are rewritten as FlowCraft reads them: new widgets have their ids.");
+            }
+        }
+    }
+    (ok, out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,6 +433,95 @@ mod tests {
         // Forced: the file just applied is written as FlowCraft writes it.
         refresh(&dir, &before, &after, &[file_of(&after, after.pages[1].id).unwrap()]).unwrap();
         assert_eq!(std::fs::read_to_string(&second).unwrap(), page_to_dart(&after, &after.pages[1]));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn first_text(n: &Node) -> Option<&Node> {
+        if n.kind == Kind::Text && !n.props.text.is_empty() {
+            return Some(n);
+        }
+        n.children.iter().find_map(first_text)
+    }
+
+    /// The agent's way without MCP, end to end: the workspace of a test project; the agent changes a Text and adds a
+    /// widget with a typo; the check says where, and nothing is written; fixed, it is applied into project.json, and
+    /// FlowCraft merges that with what the person changed meanwhile.
+    #[test]
+    fn an_edited_dart_page_is_checked_applied_and_merged() {
+        let dir = scratch("e2e");
+        let p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tasks.json").unwrap()).unwrap();
+        crate::ai_builder::write_project_file(&dir, &p).unwrap();
+        let project_file = dir.join(crate::ai_builder::PROJECT_FILE);
+        let saved = std::fs::read(&project_file).unwrap();
+        let file = dir.join(DIR).join("pages/tasks_page.dart");
+        let shown = file.display().to_string();
+        let original = std::fs::read_to_string(&file).unwrap();
+        let page = p.pages.iter().find(|pg| pg.name == "TasksPage").unwrap();
+        let old = first_text(&page.root).expect("a Text on TasksPage");
+        let old_arg = format!("text: {}", super::super::string(&old.props.text));
+        assert_eq!(original.matches(&old_arg).count(), 1, "{old_arg}");
+        let changed = original.replacen(&old_arg, "text: 'Changed by the agent'", 1);
+        // A widget added at the top of the page's children, misspelt.
+        let open = changed.find("    children: [\n").unwrap() + "    children: [\n".len();
+        let line = changed[..open].lines().count() + 1;
+        let typo = format!("{}      Txt(text: 'Added by the agent'),\n{}", &changed[..open], &changed[open..]);
+        std::fs::write(&file, &typo).unwrap();
+        for apply in [false, true] {
+            let (ok, report) = check(&file, apply);
+            assert!(!ok, "{report}");
+            assert_eq!(report, format!("ERROR: 1 problem in the Dart file, nothing was {}:\n{shown}:{line}:7: unknown widget Txt; did you mean Text?", if apply { "applied" } else { "checked further" }));
+            assert!(std::fs::read(&project_file).unwrap() == saved && std::fs::read_to_string(&file).unwrap() == typo, "something was written");
+        }
+        let fixed = typo.replace("Txt(", "Text(");
+        std::fs::write(&file, &fixed).unwrap();
+        let (ok, report) = check(&file, false);
+        assert!(ok && report.starts_with(&format!("{shown}: page TasksPage (id {}), changed\nOK: 2 pages,", page.id)) && report.ends_with(&format!("Checked only, nothing was written. Apply it with --apply-dart {shown}")), "{report}");
+        assert!(std::fs::read(&project_file).unwrap() == saved, "the check wrote project.json");
+        let (ok, report) = check(&file, true);
+        assert!(ok && report.contains("Applied to "), "{report}");
+        let text = std::fs::read_to_string(&project_file).unwrap();
+        assert!(text.contains("\"format_version\": 2") && text.as_bytes() != saved.as_slice());
+        // What the watcher hands to apply_pending: the agent's project, merged with the person's change.
+        let incoming = crate::ai_builder::load_agent_project(&text, &p).unwrap();
+        let tasks = incoming.pages.iter().find(|pg| pg.id == page.id).unwrap();
+        assert_eq!(tasks.root.find(old.id).unwrap().props.text, "Changed by the agent");
+        let added = &tasks.root.children[0];
+        assert!(added.kind == Kind::Text && added.props.text == "Added by the agent" && added.id != 0);
+        assert!(incoming.pages.iter().filter(|pg| pg.id != page.id).eq(p.pages.iter().filter(|pg| pg.id != page.id)), "another page changed");
+        // The file applied is now as FlowCraft writes it, with the new widget's id.
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), page_to_dart(&incoming, tasks));
+        assert!(std::fs::read_to_string(&file).unwrap().contains(&format!("Text(id: {}, text: 'Added by the agent')", added.id)));
+        let mut person = p.clone();
+        person.pages.iter_mut().find(|pg| pg.name == "Page2").unwrap().name = "Renamed by the person".into();
+        let (merged, was_merged) = crate::ai_builder::merge_agent(Some(&p), &person, &incoming).unwrap();
+        assert!(was_merged);
+        assert!(merged.pages.iter().any(|pg| pg.name == "Renamed by the person"));
+        assert_eq!(merged.pages.iter().find(|pg| pg.id == page.id).unwrap(), tasks);
+        // Applied again, unchanged: nothing to apply, nothing written.
+        let (ok, report) = check(&file, true);
+        assert!(ok && report.ends_with("Nothing to apply: the files are the project as it is."), "{report}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A new page written in a new file of the folder: applied with the folder, it is added, and its file takes the
+    /// page's name. Two files for one page are refused.
+    #[test]
+    fn a_new_page_file_is_added_with_the_folder() {
+        let dir = scratch("new-page");
+        let p = Project::blank("New page");
+        crate::ai_builder::write_project_file(&dir, &p).unwrap();
+        let dsl = dir.join(DIR);
+        std::fs::write(dsl.join("pages/login.dart"), "final loginPage = Page(name: 'LoginPage', root: Column(children: [Text(text: 'Sign in')]));\n").unwrap();
+        let (ok, report) = check(&dsl, true);
+        assert!(ok, "{report}");
+        let q = crate::ai_builder::load_agent_project(&std::fs::read_to_string(dir.join(crate::ai_builder::PROJECT_FILE)).unwrap(), &p).unwrap();
+        let login = q.pages.iter().find(|pg| pg.name == "LoginPage").expect("the page is added");
+        assert_eq!(login.root.children[0].props.text, "Sign in");
+        assert!(!dsl.join("pages/login.dart").exists() && dsl.join("pages/login_page.dart").exists(), "{report}");
+        assert!(report.contains("login.dart is now ") && report.contains("login_page.dart"), "{report}");
+        std::fs::copy(dsl.join("pages/login_page.dart"), dsl.join("pages/copy.dart")).unwrap();
+        let (ok, report) = check(&dsl, false);
+        assert!(!ok && report.contains("login_page.dart: page LoginPage (id ") && report.ends_with("copy.dart: keep one file for it"), "{report}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

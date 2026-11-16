@@ -2,7 +2,7 @@
 //! editor's panels will as their widgets move to the registry (phase 4). Each command checks what it is given and
 //! changes nothing when it refuses.
 
-use crate::model::{DataType, Node, Page, Project, Props, Variable};
+use crate::model::{Component, DataType, Node, Page, Project, Props, Variable};
 use serde_json::Value;
 
 pub enum Command {
@@ -16,6 +16,11 @@ pub enum Command {
     SetProps { page: String, widget_id: u64, props: Value },
     SetAppState(Variable),
     SetDataType(DataType),
+    /// A whole page (read from Dart, crate::dsl): it replaces the page `replaces` (keeping its place in the list), or
+    /// is added when that is None.
+    PutPage { replaces: Option<u64>, page: Page },
+    /// A whole component, as PutPage.
+    PutComponent { replaces: Option<u64>, component: Component },
 }
 
 /// Apply a command; the result says what changed.
@@ -110,6 +115,45 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
                 None => p.app_state.push(v),
             }
             Ok(format!("App state {name} saved"))
+        }
+        Command::PutPage { replaces, page } => {
+            let (name, id) = (page.name.clone(), page.id);
+            if name.trim().is_empty() {
+                return Err("a page needs a name".into());
+            }
+            match replaces {
+                Some(old) => {
+                    let slot = p.pages.iter_mut().find(|x| x.id == old).ok_or(format!("no page with id {old}"))?;
+                    *slot = page;
+                    if p.initial_page == old {
+                        p.initial_page = id;
+                    }
+                    Ok(format!("Replaced page {name} (id {id})"))
+                }
+                None if p.pages.iter().any(|x| x.id == id) => Err(format!("a page already has the id {id}")),
+                None => {
+                    p.pages.push(page);
+                    Ok(format!("Added page {name} (id {id})"))
+                }
+            }
+        }
+        Command::PutComponent { replaces, component } => {
+            let (name, id) = (component.name.clone(), component.id);
+            if name.trim().is_empty() {
+                return Err("a component needs a name".into());
+            }
+            match replaces {
+                Some(old) => {
+                    let slot = p.components.iter_mut().find(|x| x.id == old).ok_or(format!("no component with id {old}"))?;
+                    *slot = component;
+                    Ok(format!("Replaced component {name} (id {id})"))
+                }
+                None if p.components.iter().any(|x| x.id == id) => Err(format!("a component already has the id {id}")),
+                None => {
+                    p.components.push(component);
+                    Ok(format!("Added component {name} (id {id})"))
+                }
+            }
         }
         Command::SetDataType(d) => {
             let name = d.name.clone();

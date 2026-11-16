@@ -1090,13 +1090,19 @@ pub fn check_report(file: &Path) -> (bool, String) {
         Ok(loaded) => loaded,
         Err(e) => return (false, format!("ERROR: {e}")),
     };
-    let known: std::collections::HashSet<String> = std::fs::read_to_string(file.with_file_name(KNOWN_ISSUES_FILE)).unwrap_or_default().lines().map(str::to_string).collect();
-    let (errors, warnings) = check_problems(&p);
+    project_report(&p, unknown, &file.with_file_name(KNOWN_ISSUES_FILE))
+}
+
+/// The report of `check_report` for a project read (`unknown`: the fields it had that don't exist), the problems
+/// listed in `known_issues` set apart (also what `--check-dart` says of the project the Dart files make).
+pub fn project_report(p: &crate::model::Project, unknown: Vec<String>, known_issues: &Path) -> (bool, String) {
+    let known: std::collections::HashSet<String> = std::fs::read_to_string(known_issues).unwrap_or_default().lines().map(str::to_string).collect();
+    let (errors, warnings) = check_problems(p);
     let (before, errors): (Vec<String>, Vec<String>) = errors.into_iter().partition(|e| known.contains(e));
     let errors: Vec<String> = unknown.into_iter().chain(errors).collect();
     let widgets: usize = p.pages.iter().map(|pg| { let mut n = 0; pg.root.walk(&mut |_| n += 1); n }).sum();
     let mut out = if errors.is_empty() {
-        format!("OK: {} pages, {} widgets, {} generated files", p.pages.len(), widgets, crate::codegen::all_files(&p).len())
+        format!("OK: {} pages, {} widgets, {} generated files", p.pages.len(), widgets, crate::codegen::all_files(p).len())
     } else {
         format!("ERROR: {} problem{} to fix:\n{}", errors.len(), if errors.len() == 1 { "" } else { "s" }, errors.iter().map(|e| format!("- {e}")).collect::<Vec<_>>().join("\n"))
     };
