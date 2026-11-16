@@ -457,7 +457,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg("onSelectChanged", if t.rebuild_on_select { "onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null" } else { "onSelectChanged" })
         .arg_block(cells_block);
     let size = |key: &str, axis: &str, v: f32| {
-        if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).{axis} * {:.4}", v / 100.0) } else if v.is_infinite() { "double.infinity".into() } else { format!("{v:.1}") }
+        // ∞ fills whatever the unit (the PX | % switch stays on % with ∞).
+        if v.is_infinite() { "double.infinity".into() } else if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).{axis} * {:.4}", v / 100.0) } else { format!("{v:.1}") }
     };
     let sortable = headers.iter().any(|h| h.props.sortable);
     Call::new("FlutterFlowDataTable<dynamic>")
@@ -609,16 +610,19 @@ mod tests {
         assert!(e.contains("\"numRows\" can't be \"many\""), "{e}");
     }
 
-    /// Kept as it is (PLAN_MIGRATION.md, bugs): ∞ with the % unit is written `* inf`, which Dart doesn't know.
+    /// ∞ with the % unit fills, as without it: `double.infinity` (it was written `* inf`, which Dart doesn't know).
     #[test]
-    fn an_infinite_size_in_percent_is_written_as_before() {
+    fn an_infinite_size_in_percent_is_double_infinity() {
         let mut p = Project::blank("Tables");
         let table = Node::new(Kind::PaginatedDataTable);
         let id = table.id;
         p.pages[0].root.children.push(table);
-        set(&mut p, id, json!({ "minWidth": "infinity%" })).unwrap();
+        set(&mut p, id, json!({ "tableWidth": "infinity%", "tableHeight": "infinity%", "minWidth": "infinity%" })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("minWidth: MediaQuery.sizeOf(context).width * inf,"), "{code}");
+        for arg in ["width: double.infinity,", "height: double.infinity,", "minWidth: double.infinity,"] {
+            assert!(code.contains(arg), "{arg}\n{code}");
+        }
+        assert!(!code.contains("* inf"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["minWidth"], json!("infinity%"));
     }
