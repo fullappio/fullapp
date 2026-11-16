@@ -387,8 +387,65 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                                                                                                       Text(FFLocalizations.of(context).getText('txt_5842d8fe7282a548', fallback: 'Shown when the condition is true', variables: {}),
                                                                                                         style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                                                                                                       ),
-                                                                                                      Text(FFLocalizations.of(context).getText('txt_1d9e74f0e4c1879a', fallback: 'Shown when it is false', variables: {}),
-                                                                                                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                                                                                                      Form(
+                                                                                                        autovalidateMode: AutovalidateMode.disabled,
+                                                                                                        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                                                                          children: <Widget>[
+                                                                                                            TextFormField(
+                                                                                                              initialValue: (_ffValues['330'] ?? '').toString(),
+                                                                                                              focusNode: _ffFocus['330'],
+                                                                                                              onChanged: (v) async {
+safeSetState(() { _ffValues['330'] = v; });
+},
+                                                                                                              obscureText: false,
+                                                                                                              decoration: InputDecoration(
+                                                                                                                labelText: FFLocalizations.of(context).getText('txt_ef49aec68fd1dc66', fallback: 'Name', variables: {}),
+                                                                                                                labelStyle: FlutterFlowTheme.of(context).labelMedium,
+                                                                                                                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                filled: true,
+                                                                                                                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                                                                                                              ),
+                                                                                                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                                                                                                            ),
+                                                                                                            TextFormField(
+                                                                                                              initialValue: (_ffValues['331'] ?? '').toString(),
+                                                                                                              focusNode: _ffFocus['331'],
+                                                                                                              onChanged: (v) async {
+safeSetState(() { _ffValues['331'] = v; });
+},
+                                                                                                              obscureText: false,
+                                                                                                              decoration: InputDecoration(
+                                                                                                                labelText: FFLocalizations.of(context).getText('txt_d1f44f1a8bc20e67', fallback: 'Email', variables: {}),
+                                                                                                                labelStyle: FlutterFlowTheme.of(context).labelMedium,
+                                                                                                                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                filled: true,
+                                                                                                                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                                                                                                              ),
+                                                                                                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                                                                                                            ),
+                                                                                                            FFButtonWidget(
+                                                                                                              onPressed: () async {
+                                                                                                              },
+                                                                                                              text: FFLocalizations.of(context).getText('txt_b3d4f79d9d8b71e5', fallback: 'Submit', variables: {}),
+                                                                                                              options: FFButtonOptions(
+                                                                                                                iconPadding: EdgeInsets.all(0.0),
+                                                                                                                width: double.infinity,
+                                                                                                                height: 40.0,
+                                                                                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                                                                                color: FlutterFlowTheme.of(context).primary,
+                                                                                                                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                                                                                elevation: 0.0,
+                                                                                                                borderRadius: BorderRadius.circular(8.0),
+                                                                                                              ),
+                                                                                                            ),
+                                                                                                            ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
+                                                                                                              child:
+                                                                                                                const SizedBox(),
+                                                                                                            ),
+                                                                                                          ].divide(SizedBox(height: 12.0)),
+                                                                                                        ),
                                                                                                       ),
                                                                                                     ][true ? 0 : 1],
                                                                                                   ],

@@ -149,7 +149,7 @@ class _CardMediaListWidgetState extends State<CardMediaListWidget> {
                                           ),
                                           alignment: AlignmentDirectional(-1.0, 0.0),
                                           child:
-                                            Icon(Icons.microphone, color: FlutterFlowTheme.of(context).primaryText, size: 16.0),
+                                            Icon(Icons.text_snippet_rounded, color: FlutterFlowTheme.of(context).primaryText, size: 16.0),
                                         ),
                                       ][true ? 0 : 1],
                                       Text((widget.createdAt ?? DateTime.now()),

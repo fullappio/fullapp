@@ -837,7 +837,7 @@ fn branch(r: &Renderer, n: &Node) -> usize {
     if !r.preview { return p.spec.get("cb_show").and_then(|v| v.parse().ok()).unwrap_or(0); }
     let conditions: Vec<String> = std::iter::once(p.label.clone()).chain(p.spec.get("else_if").into_iter().flat_map(|s| s.split('\n').map(str::to_string))).collect();
     let holds = |name: &str| { let v = r.rt.app_state.get(name).map(|s| s.as_str()).unwrap_or("false"); !(v == "false" || v == "0" || v.is_empty()) };
-    conditions.iter().position(|c| c.is_empty() || holds(c)).unwrap_or(conditions.len())
+    conditions.iter().position(|c| c.is_empty() || holds(c)).unwrap_or_else(|| crate::widgets::conditional_builder::else_branch(conditions.len(), n.children.len()))
 }
 
 #[allow(dead_code)]

@@ -2,7 +2,9 @@
 //! first branch, Else If … the next ones, ELSE the last: one child per condition, then the ELSE child (two empty slots
 //! on a new one, extra::default_children). Exported as a list of the branches with the one picked: `[…][flag ? 0 : 1]`
 //! (`dart::Call::picked`). The panel keeps one child per branch (`fit_branches`, called by right.rs once the panel is
-//! drawn): a new Else If gets an empty branch before ELSE, a deleted one takes its branch with it.
+//! drawn): a new Else If gets an empty branch before ELSE, a deleted one takes its branch with it. ELSE is the last
+//! child (`else_branch`); children beyond the branches (agent, import) sit before it, kept but neither shown nor
+//! exported (drawing the panel deleted one, the child after the conditions' branches, before).
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): an empty condition is `true`. Each condition is read where its
 //! variable lives (`condition_dart`; every one was written `FFAppState().<name>`, a page state variable or an
@@ -40,6 +42,13 @@ static PROPS: [PropSpec; 3] = [
 
 /// The Conditional Builder Properties section (right/strips/conditionalbuilder).
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+
+/// The child of the ELSE branch: the last child (one after the conditions' branches while a branch is missing).
+/// Children beyond the branches (agent, import) sit between the last Else If's branch and ELSE: never shown nor
+/// exported, kept.
+pub(crate) fn else_branch(conditions: usize, children: usize) -> usize {
+    conditions.max(children.saturating_sub(1))
+}
 
 /// The conditions: the first (IF), then the Else If ones.
 fn conditions(p: &Props) -> Vec<String> {
@@ -99,10 +108,10 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     let mut add = false;
     ui.vertical_centered(|ui| { add = ui.add(egui::Button::new(lucide_text('\u{e13d}', 14.0).color(TEXT)).frame(false)).on_hover_text("Add Condition").clicked(); });
-    let else_index = conditions.len();
+    let else_index = else_branch(conditions.len(), child_names.len());
     branch_row(ui, "ELSE", Color32::from_rgb(0x2B, 0x2E, 0x36), else_index, &mut show);
     if let Some(i) = remove { conditions.remove(i); p.spec.insert("cb_remove".into(), i.to_string()); if show >= i && show > 0 { show -= 1; } }
-    if add { conditions.push(String::new()); }
+    if add { conditions.push(String::new()); p.spec.insert("cb_add".into(), "1".into()); }
     p.label = conditions.first().cloned().unwrap_or_default();
     let extra: Vec<String> = conditions.iter().skip(1).cloned().collect();
     if extra.is_empty() { p.spec.remove("else_if"); } else { p.spec.insert("else_if".into(), extra.join("\n")); }
@@ -112,12 +121,15 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 /// The children fitted to the branches the panel asked for (spec "cb_branches"), once the panel is drawn: a new Else
-/// If gets an empty branch before ELSE; a deleted one (spec "cb_remove") takes its branch with it.
+/// If (spec "cb_add") gets an empty branch after the other Else If ones; a deleted one (spec "cb_remove") takes its
+/// branch with it; missing branches are added before ELSE. Children beyond the branches (agent, import) are kept
+/// where they are, before ELSE (`else_branch`): drawing the panel never deletes a child.
 pub fn fit_branches(n: &mut Node) {
     let want: usize = n.props.spec.get("cb_branches").and_then(|v| v.parse().ok()).unwrap_or(2);
     if let Some(i) = n.props.spec.remove("cb_remove").and_then(|v| v.parse::<usize>().ok()) { if i < n.children.len() && n.children.len() > want { n.children.remove(i); } }
+    // With extra children the count doesn't show the new Else If: its branch goes after the other Else If ones.
+    if n.props.spec.remove("cb_add").is_some() && want >= 2 && n.children.len() >= want { n.children.insert(want - 2, Node::new(Kind::PlaceholderWidget)); }
     while n.children.len() < want { let at = if n.children.len() >= 2 { n.children.len() - 1 } else { n.children.len() }; n.children.insert(at, Node::new(Kind::PlaceholderWidget)); }
-    while n.children.len() > want { n.children.remove(want - 1); }
 }
 
 /// A condition, the name of a variable the panel offers (PanelCtx::vars: the app state, the constants, the page state,
@@ -141,8 +153,9 @@ fn condition_dart(project: &crate::model::Project, name: &str) -> String {
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     // IF … THEN, Else If …, ELSE: one branch per condition, the last child for ELSE.
     let conditions = conditions(&n.props);
+    let else_index = else_branch(conditions.len(), n.children.len());
     let branches = g.block(ind + 1, |g, at| {
-        for i in 0..conditions.len() + 1 {
+        for i in (0..conditions.len()).chain([else_index]) {
             match n.children.get(i) {
                 Some(c) => g.node(c, at),
                 None => g.line(at, "const SizedBox(),"),
@@ -192,6 +205,55 @@ mod tests {
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("][true ? 0 : 1],\n"));
         let e = set(&mut p, json!({ "elseIfConditions": "ready" })).unwrap_err();
         assert!(e.contains("\"elseIfConditions\" can't be \"ready\""), "{e}");
+    }
+
+    /// Selecting a builder with more children than branches (agent, import) and drawing its panel deletes none of
+    /// them: the panel adds missing branches only. ELSE is the last child, as the panel shows it.
+    #[test]
+    fn selecting_a_builder_keeps_its_extra_children() {
+        use crate::app::{FlowApp, LeftTab, RightTab};
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut p = Project::blank("Builder");
+        let mut builder = Node::new(Kind::ConditionalBuilder);
+        builder.props.label = "flag".into();
+        builder.children = ["Then", "Extra", "Else"].iter().map(|t| { let mut c = Node::new(Kind::Text); c.props.text = (*t).into(); c }).collect();
+        let id = builder.id;
+        p.pages[0].root.children.push(builder);
+        app.open_project(p, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        for _ in 0..3 { crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 2000.0], vec![]); }
+        let node = app.project.pages[0].root.find(id).unwrap();
+        let texts: Vec<&str> = node.children.iter().map(|c| c.props.text.as_str()).collect();
+        assert_eq!(texts, ["Then", "Extra", "Else"]);
+        // The export: the IF branch and ELSE, the last child.
+        let code = crate::codegen::page_file(&app.project, &app.project.pages[0]).text;
+        assert!(code.contains("Text('Then',") && code.contains("Text('Else',") && !code.contains("Text('Extra',"), "{code}");
+    }
+
+    /// Extra children stay where they are, before ELSE (the last child): a new Else If's empty branch goes after the
+    /// other Else If ones, a deleted one takes its own branch with it.
+    #[test]
+    fn extra_children_stay_before_else() {
+        let mut n = Node::new(Kind::ConditionalBuilder);
+        n.children = ["If", "Extra", "Else"].iter().map(|t| { let mut c = Node::new(Kind::Text); c.props.text = (*t).into(); c }).collect();
+        n.props.spec.insert("cb_branches".into(), "2".into());
+        super::fit_branches(&mut n);
+        let texts = |n: &Node| n.children.iter().map(|c| if c.kind == Kind::PlaceholderWidget { "_".to_string() } else { c.props.text.clone() }).collect::<Vec<_>>();
+        assert_eq!(texts(&n), ["If", "Extra", "Else"]);
+        n.props.spec.insert("cb_branches".into(), "3".into());
+        n.props.spec.insert("cb_add".into(), "1".into());
+        super::fit_branches(&mut n);
+        assert_eq!(texts(&n), ["If", "_", "Extra", "Else"]);
+        assert!(!n.props.spec.contains_key("cb_add"));
+        n.props.spec.insert("cb_branches".into(), "2".into());
+        n.props.spec.insert("cb_remove".into(), "1".into());
+        super::fit_branches(&mut n);
+        assert_eq!(texts(&n), ["If", "Extra", "Else"]);
+        assert_eq!((super::else_branch(1, 3), super::else_branch(1, 2), super::else_branch(2, 2)), (2, 1, 2));
     }
 
     /// A new Else If gets an empty branch before ELSE; a deleted one takes its branch with it.

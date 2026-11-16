@@ -128,7 +128,7 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
               Text('AI Architecture',
                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
               ),
-              Text('Model Training',
+              Text('AI Voice Ready To Use',
                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
               ),
             ][true ? 0 : 1],
