@@ -3,7 +3,8 @@
 //! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4, family 1),
 //! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button, Card, RichText and its RichTextSpan children (family 2),
 //! then Checkbox, CheckboxListTile, Switch, SwitchListTile, DropDown, RadioButton, ChoiceChips, CheckboxGroup,
-//! TextField, Slider, RatingBar, CountController, PinCode, CreditCardForm and Signature (family 3); the other widgets still go through codegen.rs,
+//! TextField, Slider, RatingBar, CountController, PinCode, CreditCardForm and Signature (family 3), then ListTile,
+//! SlidableListTile and its SlidableActionWidget children (family 4); the other widgets still go through codegen.rs,
 //! right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
@@ -33,6 +34,7 @@ pub mod rating_bar;
 pub mod rich_text;
 pub mod rules;
 pub mod signature;
+pub mod slidable_list_tile;
 pub mod slider;
 pub mod spacer;
 pub mod stack;
@@ -92,9 +94,10 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 35] = [
+pub static ALL: [&WidgetSpec; 38] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
     &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC, &pin_code::SPEC, &credit_card_form::SPEC, &signature::SPEC,
+    &list_tile::SPEC, &slidable_list_tile::SPEC, &slidable_list_tile::ACTION,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
@@ -2102,7 +2105,7 @@ mod tests {
     #[test]
     fn a_prop_name_never_shadows_another_stored_field() {
         let stored: Vec<String> = serde_json::to_value(Props::default()).unwrap().as_object().unwrap().keys().cloned().collect();
-        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer, Kind::RichTextSpan]).collect();
+        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer, Kind::RichTextSpan, Kind::SlidableActionWidget]).collect();
         for kind in kinds {
             let Some(spec) = spec(kind) else { continue };
             for prop in spec.props {

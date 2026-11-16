@@ -1652,37 +1652,15 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::ListTile => {
-                // round19/code/ListTile.dart: in Material, dense, 12 / 0 / 12 / 0 padding.
-                let lt = &p.list_tile;
-                self.line(ind, "Material(color: Colors.transparent, child: ListTile(");
-                self.line(ind + 1, &format!("title: {},", self.bound_look(p, &self.bound_text(p, "text", &p.text), &lt.title, "text")));
-                if !p.label.is_empty() || p.bindings.contains_key("label") {
-                    self.line(ind + 1, &format!("subtitle: {},", self.bound_look(p, &self.bound_text(p, "label", &p.label), &lt.subtitle, "label")));
-                }
-                if let Some(leading) = crate::bindings::dart_value(self.project, p, "leading_icon") {
-                    self.line(ind + 1, &format!("leading: Icon({leading}),"));
-                } else if let Some(leading) = p.spec.get("leading_icon").filter(|i| !i.is_empty()) {
-                    self.line(ind + 1, &format!("leading: Icon({}),", icon(leading)));
-                }
-                if !p.icon.is_empty() {
-                    let size = if p.icon_size > 0.0 { p.icon_size } else { 24.0 };
-                    let colour = if p.color == ColorRef::None { color(&ColorRef::theme("Secondary Text")) } else { self.bound_color(p, "color", &p.color) };
-                    self.line(ind + 1, &format!("trailing: Icon({}, color: {colour}, size: {size:.1}),", icon(&p.icon)));
-                }
-                self.line(ind + 1, &format!("tileColor: {},", self.bound_color(p, "fill", &p.fill)));
-                self.line(ind + 1, &format!("dense: {},", lt.dense));
-                self.line(ind + 1, &format!("contentPadding: {},", edge(&lt.content_padding.unwrap_or([12.0, 0.0, 12.0, 0.0]))));
-                let corner_bound = crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
-                match lt.radius {
-                    Some(r) if r.iter().any(|v| *v != r[0]) || corner_bound => {
-                        let k = crate::right::RADIUS_KEYS;
-                        self.line(ind + 1, &format!("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1}))),",
-                            self.number(p, k[0], r[0]), self.number(p, k[1], r[1]), self.number(p, k[2], r[2]), self.number(p, k[3], r[3])));
-                    }
-                    _ => self.line(ind + 1, &format!("shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1})),", self.number(p, "radius", p.radius))),
-                }
-                self.line(ind, ")),");
+                let c = crate::widgets::list_tile::list_tile_code(self, n);
+                self.call(&c, ind);
             }
+            Kind::SlidableListTile => {
+                let c = crate::widgets::slidable_list_tile::code(self, n, ind);
+                self.call(&c, ind);
+            }
+            // An action has no code outside its SlidableListTile.
+            Kind::SlidableActionWidget => {}
             Kind::Slider => {
                 let c = crate::widgets::slider::code(self, n);
                 self.call(&c, ind);
@@ -2396,52 +2374,6 @@ impl<'a> Gen<'a> {
                         self.number(p, "radius", ws::num(p, k, "radius")), self.number(p, "width", p.width), self.number(p, "height", p.height), fit_dart(&ws::text(p, k, "fit"))));
                 }
             }
-            // ListTileCodeGen.internalGenerateCode (0x45ab84) with Slidable on, and
-            // SlidableActionWidgetCodeGen (0x474864) for each action.
-            Kind::SlidableListTile => {
-                let actions: Vec<&Node> = n.children.iter().filter(|c| c.kind == Kind::SlidableActionWidget).collect();
-                self.line(ind, "Slidable(");
-                self.line(ind + 1, "endActionPane: ActionPane(");
-                self.line(ind + 2, "motion: const ScrollMotion(),");
-                self.line(ind + 2, &format!("extentRatio: {},", actions.len() as f64 * 0.25));
-                self.line(ind + 2, "children: [");
-                for action in &actions {
-                    let ap = &action.props;
-                    self.line(ind + 3, "SlidableAction(");
-                    self.line(ind + 4, &format!("label: {},", self.bound_text(ap, "text", &ap.text)));
-                    self.line(ind + 4, &format!("backgroundColor: {},", self.bound_color(ap, "color", &ap.color)));
-                    if !ap.icon.is_empty() {
-                        self.line(ind + 4, &format!("icon: {},", icon(&ap.icon)));
-                    }
-                    let acts: Vec<Action> = action.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
-                    if acts.is_empty() {
-                        self.line(ind + 4, &format!("onPressed: (_) {{ print('{} pressed ...'); }},", esc(&action.display_name())));
-                    } else {
-                        self.line(ind + 4, "onPressed: (_) async {");
-                        self.actions(ind + 5, &acts);
-                        self.line(ind + 4, "},");
-                    }
-                    self.line(ind + 3, "),");
-                }
-                self.line(ind + 2, "],");
-                self.line(ind + 1, "),");
-                self.line(ind + 1, "child: Material(");
-                self.line(ind + 2, "color: Colors.transparent,");
-                self.line(ind + 2, "child: ListTile(");
-                self.line(ind + 3, &format!("title: Text({}, style: {}),", self.bound_text(p, "text", &p.text), style(&p.style)));
-                if !p.label.is_empty() || p.bindings.contains_key("label") {
-                    self.line(ind + 3, &format!("subtitle: Text({}, style: {}),", self.bound_text(p, "label", &p.label), style(&p.subtitle_style)));
-                }
-                if !p.icon.is_empty() {
-                    self.line(ind + 3, &format!("trailing: Icon({}),", icon(&p.icon)));
-                }
-                self.line(ind + 3, &format!("tileColor: {},", self.bound_color(p, "fill", &p.fill)));
-                self.line(ind + 3, &format!("shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1})),", self.number(p, "radius", p.radius)));
-                self.line(ind + 2, "),");
-                self.line(ind + 1, "),");
-                self.line(ind, "),");
-            }
-            Kind::SlidableActionWidget => {}
             // ChildSlotCodeGen.internalGenerateCode (0x430ae4): a nullable parameter without a
             // default child is `widget.<name> ?? const SizedBox.shrink()`.
             Kind::ChildSlot => self.line(ind, &format!("widget.{} ?? const SizedBox.shrink(),", camel(&p.label))),

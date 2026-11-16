@@ -2871,6 +2871,54 @@ mod compact_tests {
         }
     }
 
+    /// ListTile, SlidableListTile and SlidableActionWidget with their registry props changed (Border Radius apart from
+    /// the corners, corners never set or all the same, no padding, an empty leading icon, no trailing icon or colour,
+    /// a ListTile made slidable keeping its own props, an action without icon or colour) come back the same.
+    #[test]
+    fn list_tiles_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, TextAlignment};
+        let bind = |n: &mut Node, key: &str, ty: &str| {
+            n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap());
+        };
+        let mut tile = Node::new(Kind::ListTile);
+        tile.props.radius = 5.0;
+        tile.props.list_tile.radius = Some([4.0, 8.0, 12.0, 16.0]);
+        tile.props.list_tile.content_padding = Some([16.0, 4.0, 8.0, 2.0]);
+        tile.props.list_tile.dense = true;
+        tile.props.list_tile.leading = true;
+        tile.props.list_tile.title.align = TextAlignment::End;
+        tile.props.spec.insert("leading_icon".into(), "home".into());
+        tile.props.icon_size = 0.0;
+        tile.props.color = ColorRef::None;
+        tile.props.fill = ColorRef::Custom([1, 2, 3, 4]);
+        bind(&mut tile, "leading_icon", "String");
+        bind(&mut tile, "radius_tl", "Double");
+        let mut same = Node::new(Kind::ListTile);
+        same.props.list_tile.radius = Some([8.0; 4]);
+        same.props.icon.clear();
+        same.props.label.clear();
+        same.props.spec.insert("leading_icon".into(), String::new());
+        let mut slidable = Node::new(Kind::SlidableListTile);
+        slidable.props.style = "Headline Small".into();
+        slidable.props.subtitle_style = "Body Small".into();
+        slidable.props.icon = "arrow_forward_ios".into();
+        slidable.props.fill = ColorRef::None;
+        slidable.props.radius = 12.0;
+        slidable.children[0].props.icon.clear();
+        slidable.children[0].props.color = ColorRef::None;
+        slidable.children[0].props.text = "Archive".into();
+        let mut made = Node::new(Kind::ListTile);
+        made.kind = Kind::SlidableListTile;
+        made.children = vec![Node::new(Kind::SlidableActionWidget)];
+        made.props.list_tile.content_padding = Some([1.0; 4]);
+        for n in [tile, same, slidable, made] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed", n.kind);
+        }
+    }
+
     /// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
     /// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
     /// and another spec entry, come back the same.

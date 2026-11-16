@@ -1365,9 +1365,9 @@ impl FlowApp {
                         }
                     }
                 }
-                // ListTileCodeGen.projectErrorsInternal (0x4df14c).
-                if n.kind == Kind::SlidableListTile && !n.children.iter().any(|c| c.kind == Kind::SlidableActionWidget) {
-                    v.push((2, "ListTile is slidable but has no Slidable Actions".into(), Some((pg.id, n.id))));
+                // A SlidableListTile without actions (crate::widgets::slidable_list_tile), before the checks below.
+                if let Some((severity, message)) = crate::widgets::slidable_list_tile::missing_actions(n) {
+                    v.push((severity, message, Some((pg.id, n.id))));
                 }
                 // Nested primary scrollables (Column, ListView, GridView), before the widget's own checks.
                 if let Some((severity, message)) = crate::widgets::rules::nested_primary_scroll(n) {

@@ -2064,63 +2064,6 @@ fn table_sections(ui: &mut Ui, q: &str, theme: &Theme, choices: &[crate::binding
     }); }
 }
 
-/// FFListTileClass.internalPropertyEditors (0xd60b04), "Slidable Properties": the Slidable
-/// switch turns a ListTile into a Slidable List Tile with one default action and back;
-/// "Add Action" adds a default SlidableActionWidget (createDefaultSlidableActionWidget 0xd62af0).
-fn slidable_properties(ui: &mut Ui, q: &str, n: &mut Node) {
-    let q = q.to_string();
-    let mut slidable = n.kind == Kind::SlidableListTile;
-    let mut add = false;
-    let id = n.id;
-    // round14/slidable: the Slidable switch, then "Open Slidable" and "Add Action" side by side.
-    section(ui, &q, "Slidable Properties", "slidable action add open", |ui| {
-        switch_line(ui, "Slidable", false, &mut slidable).on_hover_text("Toggle whether this ListTile is slidable and add slidable actions.");
-        if slidable {
-            let open_id = egui::Id::new(("slidable-open", id));
-            let open = ui.ctx().data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
-            ui.columns(2, |cols| {
-                let button = |ui: &mut Ui, text: &str| ui.add_sized([ui.available_width(), 34.0], egui::Button::new(RichText::new(text).color(Color32::WHITE).strong()).fill(ACCENT).corner_radius(8));
-                if button(&mut cols[0], "Open Slidable").clicked() { cols[0].ctx().data_mut(|d| d.insert_temp(open_id, !open)); }
-                add = button(&mut cols[1], "Add Action").clicked();
-            });
-        }
-    });
-    if slidable != (n.kind == Kind::SlidableListTile) {
-        if slidable {
-            n.kind = Kind::SlidableListTile;
-            n.children = vec![Node::new(Kind::SlidableActionWidget)];
-        } else {
-            n.kind = Kind::ListTile;
-            n.children.clear();
-        }
-    } else if add {
-        n.children.push(Node::new(Kind::SlidableActionWidget));
-    }
-}
-
-/// FFSlidableActionWidgetClass.internalPropertyEditors (0xe18a8c).
-fn slidable_action_props(app: &mut FlowApp, ui: &mut Ui) {
-    let q = app.prop_query.clone();
-    let theme = app.project.theme.clone();
-    let Some(n) = app.selected_node_mut() else { return };
-    let id = n.id;
-    let p = &mut n.props;
-    section(ui, &q, "Slidable Action Widget Properties", "text color icon", |ui| {
-        ui.label(RichText::new("Appearance properties for this Slidable Action Widget.").color(MUTED).size(12.0));
-        row(ui, "Text", |ui| { ui.text_edit_singleline(&mut p.text); });
-        row(ui, "Color", |ui| color_field(ui, ("sa-color", id), &mut p.color, &theme, false));
-        row(ui, "Icon", |ui| {
-            let mut has = !p.icon.is_empty();
-            if ui.checkbox(&mut has, "").changed() {
-                p.icon = if has { "delete_outline_rounded".into() } else { String::new() };
-            }
-            if has {
-                icon_combo(ui, &format!("sa-icon{id}"), &mut p.icon);
-            }
-        });
-    });
-}
-
 /// FFChildSlotClass.internalPropertyEditors (0xce0940): "Preview Dimensions".
 fn child_slot_props(app: &mut FlowApp, ui: &mut Ui) {
     let q = app.prop_query.clone();
@@ -2136,7 +2079,7 @@ fn child_slot_props(app: &mut FlowApp, ui: &mut Ui) {
 fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     match app.selected_node().map(|n| n.kind) {
         Some(Kind::ChildSlot) => return child_slot_props(app, ui),
-        Some(Kind::SlidableActionWidget) => return slidable_action_props(app, ui),
+        Some(Kind::SlidableActionWidget) => return crate::widgets::slidable_list_tile::action_panel(app, ui),
         Some(Kind::RichTextSpan) => return crate::widgets::rich_text::span_panel(app, ui),
         Some(Kind::Tab) => return tab_props(app, ui),
         Some(Kind::DataTableHeader) => return table_header_props(app, ui),
@@ -2325,7 +2268,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // List tiles: "Slidable Properties" follows Value Key (right/strips/listtile).
     if matches!(k, Kind::ListTile | Kind::SlidableListTile) {
         p.bindings = bindings.clone();
-        slidable_properties(ui, &q, n);
+        crate::widgets::slidable_list_tile::slidable_properties(ui, &q, n);
         bindings = n.props.bindings.clone();
     }
     if k == Kind::PaginatedDataTable {
@@ -2402,7 +2345,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
-        | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature => {
+        | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2617,20 +2560,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 text_block(ui, k, id, p, &theme, &mut bindings, &binding_choices, None);
             }
         }
-        Kind::ListTile => {
-            // right/strips/listtile: Color, Content Padding, Border Radius, Dense; Title, Subtitle,
-            // Leading and Trailing Icon Properties follow as their own sections.
-            property_row!(ui, "Color", |ui| color_chip(ui, ("ltc", id), &mut p.fill, &theme, ColorRef::None));
-            let lt = &mut p.list_tile;
-            let mut pad = lt.content_padding.unwrap_or([12.0, 0.0, 12.0, 0.0]);
-            padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, &spacing_tokens);
-            if pad != lt.content_padding.unwrap_or([12.0, 0.0, 12.0, 0.0]) { lt.content_padding = Some(pad); }
-            if lt.radius.is_none() { lt.radius = Some([p.radius; 4]); }
-            // ⚙ in each corner (right/strips/listtile).
-            corner_radius_editor_bound(ui, ("lt-radius", id), &mut lt.radius, Some((id, &mut bindings, &binding_choices)));
-            p.radius = lt.radius.map(|r| r[0]).unwrap_or(p.radius);
-            crate::bindings::row_inline(ui, "Dense", id, "dense", VarType::Boolean, &mut bindings, &binding_choices, |ui| { toggle(ui, &mut p.list_tile.dense); });
-        }
         Kind::Tooltip => {
             // right/tooltip: Tooltip Type, Message (text and its block), Trigger Mode, Preferred
             // Direction.
@@ -2727,43 +2656,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             ui.checkbox(&mut p.enforce_custom_widget_dimensions, "Enforce Width and Height")
                 .on_hover_text("Wrap this custom widget in a Container with the specified width and height. Disable this when the widget handles its own dimensions.");
         });
-    }
-    if k == Kind::ListTile {
-        // right/strips/listtile: "Title ⌄" and "Subtitle ⌄" with Text ⚙ 文A and a full text style whose size, colour
-        // and spacing carry ⚙ (the registry's list tiles have the same: crate::widgets::list_tile::SECTIONS).
-        for (title, text_key) in [("Title", "text"), ("Subtitle", "label")] {
-            section(ui, &q, title, "text style font", |ui| list_tile_text(ui, id, text_key, p, &theme, &mut bindings, &binding_choices));
-        }
-    }
-    if k == Kind::ListTile {
-        // "Leading / Trailing Icon Properties ⚙": the icon can come from a variable (right/strips/listtile).
-        let title_button = |ui: &mut Ui, title: &str| {
-            let w = ui.painter().layout_no_wrap(title.to_string(), FontId::new(13.5, crate::render::bold_family()), TEXT).size().x;
-            let top = ui.cursor().min + vec2(0.0, 6.0);
-            egui::Rect::from_min_size(egui::pos2(top.x + w + 2.0, top.y + 2.5), vec2(23.0, 21.0))
-        };
-        let leading_at = title_button(ui, "Leading Icon Properties");
-        section(ui, &q, "Leading Icon Properties", "leading icon", |ui| {
-            ui.label(RichText::new("Icon").color(MUTED).size(12.5));
-            let mut icon = p.spec.get("leading_icon").cloned().unwrap_or_default();
-            if crate::icon_picker::button_clearable(ui, ("lt-leading", id), &mut icon, &custom_icons) {
-                if icon.is_empty() { p.spec.remove("leading_icon"); } else { p.spec.insert("leading_icon".into(), icon); }
-            }
-        });
-        crate::bindings::variable_button_at(ui, leading_at, "Leading Icon", id, "leading_icon", VarType::String, &mut bindings, &binding_choices);
-        let trailing_at = title_button(ui, "Trailing Icon Properties");
-        section(ui, &q, "Trailing Icon Properties", "trailing icon color size", |ui| {
-            ui.label(RichText::new("Icon").color(MUTED).size(12.5));
-            crate::icon_picker::button_clearable(ui, ("lt-icon", id), &mut p.icon, &custom_icons);
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Icon Size", |ui| {
-                    let mut size = if p.icon_size > 0.0 { p.icon_size } else { 24.0 };
-                    if value_box(ui, ("lt-icon-size", id), &mut size) { p.icon_size = size; }
-                });
-                property_row!(&mut cols[1], "Icon Color", |ui| color_chip(ui, ("lt-icon-color", id), &mut p.color, &theme, ColorRef::None));
-            });
-        });
-        crate::bindings::variable_button_at(ui, trailing_at, "Trailing Icon", id, "trailing_icon", VarType::String, &mut bindings, &binding_choices);
     }
     let _ = editing_component;
     p.bindings = bindings;
@@ -4145,26 +4037,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, vars
             });
         }
         Kind::PlaceholderWidget => property_row!(ui, "Color", |ui| color_field(ui, ("ph", id), &mut p.color, theme, false)),
-        Kind::SlidableListTile => {
-            property_row!(ui, "Title", |ui| {
-                ui.text_edit_singleline(&mut p.text);
-            });
-            property_row!(ui, "Title Style", |ui| style_combo(ui, ("slts", id), &mut p.style, theme));
-            property_row!(ui, "Subtitle", |ui| {
-                ui.text_edit_singleline(&mut p.label);
-            });
-            property_row!(ui, "Subtitle Style", |ui| style_combo(ui, ("slss", id), &mut p.subtitle_style, theme));
-            property_row!(ui, "Trailing Icon", |ui| {
-                let mut has = !p.icon.is_empty();
-                if ui.checkbox(&mut has, "").changed() {
-                    p.icon = if has { "arrow_forward_ios".into() } else { String::new() };
-                }
-                if has {
-                    crate::left::icon_combo(ui, &format!("sl{id}"), &mut p.icon);
-                }
-            });
-            property_row!(ui, "Color", |ui| color_field(ui, ("slt", id), &mut p.fill, theme, true));
-        }
         Kind::CheckboxGroup | Kind::LanguageSelector => {
             ui.label(RichText::new(if k == Kind::LanguageSelector { "Languages" } else { "Options" }).color(MUTED).size(12.0));
             options_editor(ui, &mut p.options);
