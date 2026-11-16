@@ -308,6 +308,131 @@ mod tests {
         ]
     }
 
+    /// A Row, Column or Flex with two Text children, changed by `f` (props, Additional Properties fields, generated
+    /// children).
+    fn layout(kind: Kind, f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(kind);
+        n.id = 4245;
+        n.children = vec![Node::new(Kind::Text), Node::new(Kind::Text)];
+        f(&mut n);
+        n
+    }
+
+    fn min_size(n: &mut Node) {
+        n.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
+    }
+
+    /// Children generated from a list (Generate Dynamic Children).
+    fn generated(n: &mut Node) {
+        let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "names");
+        value.ty = Some(VarType::String);
+        n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "name".into(), value: Some(value), max_items: 0 });
+    }
+
+    /// Variables on Main Axis Size, Main / Cross Axis Alignment, Items Spacing, Start / End Spacing.
+    fn bind_layout(p: &mut Props) {
+        bind(p, "main_axis_size", "String");
+        bind(p, "main_axis", "String");
+        bind(p, "cross_axis", "String");
+        bind(p, "spacing", "Double");
+        bind(p, "start_spacing", "Double");
+        bind(p, "end_spacing", "Double");
+    }
+
+    /// The Row panel: new; minimum size, space between, stretch, spacing and intrinsic height; scrollable with
+    /// physics and Apply to Start & End; Start / End Spacing; variables; generated children; a flex child.
+    fn row_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", layout(Kind::Row, |_| {})),
+            ("aligned", layout(Kind::Row, |n| {
+                min_size(n);
+                n.props.main_axis = MainAxis::SpaceBetween;
+                n.props.cross_axis = CrossAxis::Stretch;
+                n.props.spacing = 12.0;
+                n.props.scroll.intrinsic = true;
+            })),
+            ("scrollable", layout(Kind::Row, |n| {
+                n.props.scroll.scrollable = true;
+                n.props.scroll.physics = ScrollPhysics::Bouncing;
+                n.props.list_view.apply_to_start_end = true;
+                n.props.spacing = 4.5;
+            })),
+            ("edges", layout(Kind::Row, |n| { n.props.list_view.start_spacing = Some(8.0); n.props.list_view.end_spacing = Some(4.5); })),
+            ("bound", layout(Kind::Row, |n| bind_layout(&mut n.props))),
+            ("generated", layout(Kind::Row, generated)),
+            ("flex_child", layout(Kind::Row, |n| n.children[0].props.flex = 1)),
+        ]
+    }
+
+    /// The Column panel: new; minimum size, end, centre and intrinsic width; scrollable and primary with physics;
+    /// scrollable not primary; Start / End Spacing; variables; generated children.
+    fn column_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", layout(Kind::Column, |_| {})),
+            ("aligned", layout(Kind::Column, |n| {
+                min_size(n);
+                n.props.main_axis = MainAxis::End;
+                n.props.cross_axis = CrossAxis::Center;
+                n.props.spacing = 6.0;
+                n.props.scroll.intrinsic = true;
+            })),
+            ("scrollable_primary", layout(Kind::Column, |n| {
+                n.props.scroll.scrollable = true;
+                n.props.scroll.physics = ScrollPhysics::Clamping;
+            })),
+            ("scrollable_not_primary", layout(Kind::Column, |n| {
+                n.props.scroll.scrollable = true;
+                n.props.scroll.primary = false;
+                n.props.scroll.physics = ScrollPhysics::Never;
+                n.props.list_view.apply_to_start_end = true;
+            })),
+            ("edges", layout(Kind::Column, |n| { n.props.list_view.start_spacing = Some(16.0); n.props.main_axis = MainAxis::SpaceEvenly; })),
+            ("bound", layout(Kind::Column, |n| bind_layout(&mut n.props))),
+            ("generated", layout(Kind::Column, generated)),
+        ]
+    }
+
+    /// The Flex panel: new (vertical); horizontal with minimum size, space evenly, end and spacing; scrollable
+    /// horizontal with physics and Apply to Start & End; Start / End Spacing; Is Horizontal and the others from
+    /// variables; intrinsic size set (the panel doesn't show it); generated children.
+    fn flex_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", layout(Kind::Flex, |_| {})),
+            ("horizontal", layout(Kind::Flex, |n| {
+                n.props.flex_horizontal = true;
+                min_size(n);
+                n.props.main_axis = MainAxis::SpaceEvenly;
+                n.props.cross_axis = CrossAxis::End;
+                n.props.spacing = 6.0;
+            })),
+            ("scrollable", layout(Kind::Flex, |n| {
+                n.props.flex_horizontal = true;
+                n.props.scroll.scrollable = true;
+                n.props.scroll.physics = ScrollPhysics::Always;
+                n.props.list_view.apply_to_start_end = true;
+            })),
+            ("edges", layout(Kind::Flex, |n| { n.props.list_view.start_spacing = Some(2.0); n.props.list_view.end_spacing = Some(3.0); })),
+            ("bound", layout(Kind::Flex, |n| { bind(&mut n.props, "flex_horizontal", "Boolean"); bind_layout(&mut n.props); })),
+            ("intrinsic", layout(Kind::Flex, |n| n.props.scroll.intrinsic = true)),
+            ("generated", layout(Kind::Flex, generated)),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_row() {
+        compare("row", row_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_column() {
+        compare("column", column_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_flex() {
+        compare("flex", flex_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_container() {
         compare("container", container_configurations());

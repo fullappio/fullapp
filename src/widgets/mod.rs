@@ -352,6 +352,183 @@ mod tests {
         assert_eq!(got, expected, "\n{got}");
     }
 
+    /// Rows, Columns and Flex in their main states: a Row with spacing, minimum size and Start / End Spacing; a
+    /// scrollable Column, not primary, with physics, intrinsic width and a Scroll To controller; a Column of
+    /// generated children; a scrollable primary Column with an On Scrolled To End action; a vertical Flex with
+    /// intrinsic size set; a horizontal scrollable Flex from a variable; a Column holding a scrollable Row with
+    /// intrinsic height and a Text; variables on the axes, the spacing and Start / End Spacing; Apply to Start & End.
+    /// The code the generator wrote before Row, Column and Flex moved to the registry.
+    #[test]
+    fn rows_columns_and_flex_export_as_before() {
+        use crate::model::{Action, ActionFlow, CrossAxis, MainAxis, ScrollPhysics, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let text = |s: &str| { let mut t = Node::new(Kind::Text); t.props.text = s.into(); t };
+        let mut p = Project::blank("Flex");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("axis", VarType::String, "start"));
+        p.app_state.push(crate::model::Variable::new("wide", VarType::Boolean, "true"));
+        let mut names = crate::model::Variable::new("names", VarType::String, "[\"A\",\"B\"]");
+        names.is_list = true;
+        p.app_state.push(names);
+        let mut row = Node::new(Kind::Row);
+        row.id = 8001;
+        row.props.spacing = 12.0;
+        row.props.main_axis = MainAxis::SpaceBetween;
+        row.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
+        row.props.list_view.start_spacing = Some(8.0);
+        row.props.list_view.end_spacing = Some(4.5);
+        row.children = vec![text("A"), text("B")];
+        let mut scrolled = Node::new(Kind::Column);
+        scrolled.id = 8002;
+        scrolled.props.scroll.scrollable = true;
+        scrolled.props.scroll.primary = false;
+        scrolled.props.scroll.physics = ScrollPhysics::Bouncing;
+        scrolled.props.scroll.intrinsic = true;
+        scrolled.props.cross_axis = CrossAxis::Stretch;
+        scrolled.children = vec![text("C")];
+        let mut generated = Node::new(Kind::Column);
+        generated.id = 8003;
+        generated.props.spacing = 8.0;
+        generated.props.list_view.start_spacing = Some(10.0);
+        generated.children = vec![text("D")];
+        let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "names");
+        value.ty = Some(VarType::String);
+        generated.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "name".into(), value: Some(value), max_items: 0 });
+        let mut at_end = Node::new(Kind::Column);
+        at_end.id = 8004;
+        at_end.props.scroll.scrollable = true;
+        at_end.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: vec![Action::ShowSnackBar { message: "End".into(), millis: 4000 }] });
+        at_end.children = vec![text("E")];
+        let mut flex = Node::new(Kind::Flex);
+        flex.id = 8005;
+        flex.props.scroll.intrinsic = true;
+        flex.props.cross_axis = CrossAxis::End;
+        flex.props.spacing = 3.0;
+        flex.children = vec![text("F")];
+        let mut flex_scrolled = Node::new(Kind::Flex);
+        flex_scrolled.id = 8006;
+        flex_scrolled.props.flex_horizontal = true;
+        bind(&mut flex_scrolled.props, "flex_horizontal", "wide", "Boolean");
+        flex_scrolled.props.scroll.scrollable = true;
+        flex_scrolled.props.scroll.physics = ScrollPhysics::Always;
+        flex_scrolled.props.list_view.start_spacing = Some(6.0);
+        flex_scrolled.children = vec![text("G")];
+        let mut outer = Node::new(Kind::Column);
+        outer.id = 8007;
+        let mut inner = Node::new(Kind::Row);
+        inner.id = 8008;
+        inner.props.scroll.scrollable = true;
+        inner.props.scroll.intrinsic = true;
+        inner.children = vec![text("H")];
+        outer.children = vec![inner];
+        let mut bound = Node::new(Kind::Column);
+        bound.id = 8009;
+        for (key, name, ty) in [("main_axis_size", "axis", "String"), ("main_axis", "axis", "String"), ("cross_axis", "axis", "String"), ("spacing", "value", "Double"), ("start_spacing", "value", "Double"), ("end_spacing", "value", "Double")] {
+            bind(&mut bound.props, key, name, ty);
+        }
+        bound.children = vec![text("I"), text("J")];
+        let mut both_ends = Node::new(Kind::Row);
+        both_ends.id = 8010;
+        both_ends.props.spacing = 5.0;
+        both_ends.props.list_view.apply_to_start_end = true;
+        both_ends.children = vec![text("K")];
+        let mut scroll = crate::actions::new_call(crate::actions::def("scroll_to").unwrap());
+        scroll.params.insert("widget".into(), "8002".into());
+        let button = Node::new(Kind::Button).on_tap(Action::Do(scroll));
+        p.pages[0].root.children = vec![row, scrolled, generated, at_end, flex, flex_scrolled, outer, bound, both_ends, button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let start = code.find("Row(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
+        let end = start + code[start..].find("FFButtonWidget(").unwrap();
+        let got = &code[start..end];
+        // Main Axis Size "min" is written twice (the Additional Properties field added again by apply_advanced).
+        let expected = "            Row(\n              mainAxisSize: MainAxisSize.min,\n              mainAxisAlignment: MainAxisAlignment.spaceBetween,\n              crossAxisAlignment: CrossAxisAlignment.center,\n              children: <Widget>[\n                Text('A',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n                Text('B',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n              ].divide(SizedBox(width: 12.0)).addToStart(SizedBox(width: 8.0)).addToEnd(SizedBox(width: 4.5)),\n            \nmainAxisSize: MainAxisSize.min,\n),\n            SingleChildScrollView(\n              primary: false,\n              physics: const BouncingScrollPhysics(),\n              controller: _ffScrollControllers['8002'] ??= ScrollController(),\n              child:\n                IntrinsicWidth(child:\n                  Column(\n                    mainAxisSize: MainAxisSize.max,\n                    mainAxisAlignment: MainAxisAlignment.start,\n                    crossAxisAlignment: CrossAxisAlignment.stretch,\n                    children: <Widget>[\n                      Text('C',\n                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                      ),\n                    ],\n                  ),\n                ),\n            ),\n            Column(\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: (() {\n                final items8003 = ((FFAppState().names) as List? ?? const []);\n                return List<Widget>.generate(items8003.length, (nameIndex) {\n                  final name = items8003[nameIndex];\n                  return [\n                    Text('D',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                    ),\n                  ].first;\n                });\n              })().divide(SizedBox(height: 8.0)),\n            ),\n            SingleChildScrollView(\n              child:\n                Column(\n                  mainAxisSize: MainAxisSize.max,\n                  mainAxisAlignment: MainAxisAlignment.start,\n                  crossAxisAlignment: CrossAxisAlignment.start,\n                  children: <Widget>[\n                    Text('E',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                    ),\n                  ],\n                ),\n            ),\n            Flex(\n              direction: Axis.vertical,\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.end,\n              children: <Widget>[\n                Text('F',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n              ].divide(SizedBox(height: 3.0)),\n            ),\n            SingleChildScrollView(\n              scrollDirection: Axis.horizontal,\n              physics: const AlwaysScrollableScrollPhysics(),\n              child:\n                Flex(\n                  direction: (FFAppState().wide) ? Axis.horizontal : Axis.vertical,\n                  mainAxisSize: MainAxisSize.max,\n                  mainAxisAlignment: MainAxisAlignment.start,\n                  crossAxisAlignment: CrossAxisAlignment.start,\n                  children: <Widget>[\n                    Text('G',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                    ),\n                  ],\n                ),\n            ),\n            Column(\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: <Widget>[\n                SingleChildScrollView(\n                  scrollDirection: Axis.horizontal,\n                  child:\n                    IntrinsicHeight(child:\n                      Row(\n                        mainAxisSize: MainAxisSize.max,\n                        mainAxisAlignment: MainAxisAlignment.start,\n                        crossAxisAlignment: CrossAxisAlignment.center,\n                        children: <Widget>[\n                          Text('H',\n                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                          ),\n                        ],\n                      ),\n                    ),\n                ),\n              ],\n            ),\n            Column(\n              mainAxisSize: FFAppState().axis,\n              mainAxisAlignment: FFAppState().axis,\n              crossAxisAlignment: FFAppState().axis,\n              children: <Widget>[\n                Text('I',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n                Text('J',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n              ].divide(SizedBox(height: (FFAppState().value).toDouble())).addToStart(SizedBox(height: FFAppState().value)).addToEnd(SizedBox(height: FFAppState().value)),\n            ),\n            Row(\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.center,\n              children: <Widget>[\n                Text('K',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n              ].divide(SizedBox(width: 5.0)).addToStart(SizedBox(width: 5.0)).addToEnd(SizedBox(width: 5.0)),\n            ),\n            ";
+        assert_eq!(got, expected, "\n{got}");
+    }
+
+    /// The layout widgets' problems, in the order the issues list gives them: nested dynamic children below a
+    /// Column, Row, Flex, Stack, Wrap, ListView and GridView, nested primary scrollables, a Row whose children hold
+    /// a RichTextSpan. The list FlowApp::issues gave before Row, Column and Flex moved to the registry.
+    #[test]
+    fn layout_issues_come_as_before() {
+        let level = |kind: Kind, child: Option<Node>| {
+            let mut n = Node::new(kind);
+            n.inspector.dynamic = Some(Default::default());
+            if let Some(c) = child { n.children.push(c); }
+            n
+        };
+        let deep = |kind: Kind| level(kind, Some(level(Kind::Column, Some(level(Kind::Row, Some(level(Kind::Flex, None)))))));
+        let mut p = Project::blank("Issues");
+        for kind in [Kind::Column, Kind::Row, Kind::Flex, Kind::Stack, Kind::Wrap, Kind::ListView, Kind::GridView] {
+            p.pages[0].root.children.push(deep(kind));
+        }
+        let mut outer = Node::new(Kind::Column);
+        outer.props.scroll.scrollable = true;
+        let mut inner = Node::new(Kind::Column);
+        inner.props.scroll.scrollable = true;
+        let mut list = Node::new(Kind::ListView);
+        list.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(crate::model::VarType::Boolean, "true"));
+        inner.children.push(list);
+        outer.children.push(inner);
+        p.pages[0].root.children.push(outer);
+        let mut row = deep(Kind::Row);
+        row.children.push(Node::new(Kind::RichTextSpan));
+        p.pages[0].root.children.push(row);
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, _)| format!("{severity} {message}")).collect();
+        // The page's root Column warns too (its children hold the nested levels).
+        let expected = [
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Stack: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Wrap: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 ListView: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 GridView: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
+            "1 Column has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.",
+            "1 Column has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.",
+            "1 Row has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.",
+            "1 Flex has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.",
+            "1 Stack has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.",
+            "1 Wrap has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.",
+            "1 List View has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.",
+            "1 Grid View has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.",
+            "1 Multiple primary scrollable widgets nested within each other. Typically only one should be set as primary.",
+            "1 Multiple primary scrollable widgets nested within each other. Typically only one should be set as primary.",
+            "2 RichTextSpan can only be used as a child of RichText.",
+            "1 Row has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues.",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// A registry name that is also a stored field must be that same field: the agent's project.json carries stored
     /// fields, and the registry would read a field of another meaning as the prop (`width` on VerticalDivider).
     #[test]
