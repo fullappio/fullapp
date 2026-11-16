@@ -6,14 +6,18 @@
 //! TextField, Slider, RatingBar, CountController, PinCode, CreditCardForm and Signature (family 3), then ListTile,
 //! SlidableListTile and its SlidableActionWidget children, ListView, GridView, StaggeredView, PaginatedDataTable and its
 //! DataTableHeader children and DataTable (family 4), then TabBar and its Tab children, PageView, Carousel, Expandable and
-//! StickyHeader (family 5), then ProgressBar, Timer, Tooltip, AspectRatio, Blur and Transform (family 6, group A); the
-//! other widgets still go through codegen.rs, right.rs and render.rs until their turn.
+//! StickyHeader (family 5), then ProgressBar, Timer, Tooltip, AspectRatio, Blur and Transform (family 6, group A), Form,
+//! ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack and FlippableCard (group B), Markdown, HtmlView,
+//! Barcode, LottieAnimation and RiveAnimation (group C); the other widgets still go through codegen.rs, right.rs and
+//! render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
 
+pub mod animation;
 pub mod aspect_ratio;
 pub mod badge;
+pub mod barcode;
 pub mod blur;
 pub mod button;
 pub mod card;
@@ -40,6 +44,7 @@ pub mod icon_button;
 pub mod image;
 pub mod list_tile;
 pub mod list_view;
+pub mod markdown;
 pub mod mouse_region;
 pub mod options;
 pub mod page_view;
@@ -118,7 +123,7 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 63] = [
+pub static ALL: [&WidgetSpec; 68] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
     &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC, &pin_code::SPEC, &credit_card_form::SPEC, &signature::SPEC,
     &list_tile::SPEC, &slidable_list_tile::SPEC, &slidable_list_tile::ACTION, &list_view::SPEC, &grid_view::SPEC, &staggered_view::SPEC,
@@ -126,6 +131,7 @@ pub static ALL: [&WidgetSpec; 63] = [
     &tab_bar::SPEC, &tab_bar::TAB, &page_view::SPEC, &carousel::SPEC, &expandable::SPEC, &sticky_header::SPEC,
     &progress_bar::SPEC, &timer::SPEC, &tooltip::SPEC, &aspect_ratio::SPEC, &blur::SPEC, &transform::SPEC,
     &form::SPEC, &conditional_builder::SPEC, &mouse_region::SPEC, &draggable::SPEC, &drag_target::SPEC, &swipeable_stack::SPEC, &flippable_card::SPEC,
+    &markdown::SPEC, &markdown::HTML, &barcode::SPEC, &animation::LOTTIE, &animation::RIVE,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
@@ -307,6 +313,45 @@ macro_rules! spec_prop {
     };
 }
 pub(crate) use spec_prop;
+
+/// A size of a widget's spec rows (Width / Height: spec "<key>", its unit in "<key>_unit", as right::spec_ui's size
+/// cell writes them), as the agent reads it: "<n>%" of the screen while the unit is %, else as `spec_value` reads a
+/// number (null while unset, the row's default then holding; "inf" for ∞; "" emptied).
+pub fn spec_size_value(p: &Props, key: &str) -> Value {
+    if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {
+        return json!(format!("{}%", p.spec.get(key).map_or("", String::as_str)));
+    }
+    spec_value(p, key, SpecValue::Number)
+}
+
+/// A spec size from the agent: "<n>%" (or "%" emptied) keeps the unit %, anything else is a number as
+/// `set_spec_value` takes it, without the unit (null: the row's default).
+pub fn set_spec_size_value(p: &mut Props, key: &str, name: &str, v: Value) -> Result<(), String> {
+    let unit = format!("{key}_unit");
+    if let Value::String(s) = &v {
+        if let Some(n) = s.strip_suffix('%') {
+            if !n.trim().is_empty() && n.trim().parse::<f32>().is_err() {
+                return Err(format!("\"{name}\" can't be {v}"));
+            }
+            p.spec.insert(key.into(), n.to_string());
+            p.spec.insert(unit, "%".into());
+            return Ok(());
+        }
+    }
+    set_spec_value(p, key, SpecValue::Number, name, v)?;
+    p.spec.remove(&unit);
+    Ok(())
+}
+
+/// A size kept in a widget's spec rows (`spec_size_value`), its ⚙ the row's key.
+macro_rules! spec_size_prop {
+    ($name:literal, $label:literal, $key:literal, $help:literal) => {
+        $crate::widgets::PropSpec { name: $name, label: $label, ty: $crate::widgets::PropType::Number, optional: true, help: $help, binding: Some($key),
+            fields: &[concat!("spec.", $key), concat!("spec.", $key, "_unit")], get: |p| $crate::widgets::spec_size_value(p, $key),
+            set: |p, v| $crate::widgets::set_spec_size_value(p, $key, $name, v) }
+    };
+}
+pub(crate) use spec_size_prop;
 
 /// A spec entry holding one text per line (DropDown's option labels, ChoiceChips' option icons, CheckboxGroup's
 /// options initially selected), as the agent reads it: a list of texts, or null while it isn't stored.
@@ -4010,7 +4055,7 @@ mod tests {
     #[test]
     fn a_prop_name_never_shadows_another_stored_field() {
         let stored: Vec<String> = serde_json::to_value(Props::default()).unwrap().as_object().unwrap().keys().cloned().collect();
-        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer, Kind::RichTextSpan, Kind::SlidableActionWidget, Kind::DataTableHeader, Kind::DataTable, Kind::Tab]).collect();
+        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer, Kind::RichTextSpan, Kind::SlidableActionWidget, Kind::DataTableHeader, Kind::DataTable, Kind::Tab, Kind::HtmlView]).collect();
         for kind in kinds {
             let Some(spec) = spec(kind) else { continue };
             for prop in spec.props {

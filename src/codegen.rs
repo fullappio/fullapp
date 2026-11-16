@@ -113,7 +113,7 @@ pub(crate) fn main_axis_name(label: &str) -> &'static str {
 }
 
 /// BoxFit names for the specs' fit labels.
-fn fit_dart(label: &str) -> &'static str {
+pub(crate) fn fit_dart(label: &str) -> &'static str {
     match label { "Contain" => "contain", "Fill" => "fill", "Fit Width" => "fitWidth", "Fit Height" => "fitHeight", "None" => "none", "Scale Down" => "scaleDown", _ => "cover" }
 }
 
@@ -1195,8 +1195,14 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::rich_text::code(self, n, ind);
                 self.call(&c, ind);
             }
-            Kind::Markdown => self.line(ind, &format!("MarkdownBody(data: {}, selectable: {}),", self.bound_text(p, "text", &p.text), p.form.selectable)),
-            Kind::HtmlView => self.line(ind, &format!("HtmlWidget({}),", self.bound_text(p, "text", &p.text))),
+            Kind::Markdown => {
+                let c = crate::widgets::markdown::code(self, n);
+                self.call(&c, ind);
+            }
+            Kind::HtmlView => {
+                let c = crate::widgets::markdown::html_code(self, n);
+                self.call(&c, ind);
+            }
             Kind::Chart => {
                 // right/chart: fl_chart line, bar or pie chart with the Line / Chart properties.
                 use crate::widget_specs as ws;
@@ -1329,40 +1335,16 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::Barcode => {
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let kind = if ws::text(p, k, "dims") == "1D Barcode" { ws::text(p, k, "type1") } else { ws::text(p, k, "type") };
-                let barcode = match kind.as_str() { "Data Matrix" => "dataMatrix", "PDF417" => "pdf417", "Aztec" => "aztec", "Code 128" => "code128", "Code 39" => "code39",
-                    "Code 93" => "code93", "EAN-13" => "ean13", "EAN-8" => "ean8", "UPC-A" => "upcA", "ITF" => "itf", _ => "qrCode" };
-                let value = if !p.spec.contains_key("value") && !p.text.is_empty() { self.bound_text(p, "text", &p.text) } else { self.spec_text(p, k, "value") };
-                self.line(ind, &format!("BarcodeWidget(barcode: Barcode.{barcode}(), data: {value}, width: {}, height: {}, color: {}, backgroundColor: {}, drawText: {}),",
-                    ws::dim(p, k, "w"), ws::dim(p, k, "h"), self.spec_color(p, k, "fg").unwrap_or_else(|| "Colors.black".into()),
-                    self.spec_color(p, k, "bg").unwrap_or_else(|| "Colors.transparent".into()), self.spec_on(p, k, "show_text")));
+                let c = crate::widgets::barcode::code(self, n);
+                self.call(&c, ind);
             }
             Kind::LottieAnimation => {
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let path = if !p.spec.contains_key("path") && !p.label.is_empty() { p.label.clone() } else { ws::text(p, k, "path") };
-                let ctor = if ws::text(p, k, "source") == "Asset" { "asset" } else { "network" };
-                let frame = ws::opt(p, k, "frame_rate").map(|f| format!(", frameRate: FrameRate({f:.1})")).unwrap_or_default();
-                // round19/code/LottieAnimation.dart: repeat left to the package (true) while looping.
-                let repeat = if ws::text(p, k, "type") == "Loop" { String::new() } else { ", repeat: false".into() };
-                self.line(ind, &format!("Lottie.{ctor}({}, width: {}, height: {}, fit: BoxFit.{}, animate: {}{repeat}{frame}),",
-                    dart_str(&path), ws::dim(p, k, "w"), ws::dim(p, k, "h"), fit_dart(&ws::text(p, k, "fit")), self.spec_on(p, k, "auto")));
+                let c = crate::widgets::animation::lottie_code(self, n);
+                self.call(&c, ind);
             }
             Kind::RiveAnimation => {
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let path = if !p.spec.contains_key("path") && !p.label.is_empty() { p.label.clone() } else { ws::text(p, k, "path") };
-                let ctor = if ws::text(p, k, "source") == "Asset" { "asset" } else { "network" };
-                let animations: Vec<String> = ws::text(p, k, "animations").split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).map(dart_str).collect();
-                let artboard = ws::text(p, k, "artboard");
-                // round19/code/RiveAnimation.dart: Container(width, height, RiveAnimation(path, artboard, fit)).
-                let mut args = dart_str(&path);
-                if !artboard.trim().is_empty() { args.push_str(&format!(", artboard: {}", dart_str(artboard.trim()))); }
-                args.push_str(&format!(", fit: BoxFit.{}", fit_dart(&ws::text(p, k, "fit"))));
-                if !animations.is_empty() { args.push_str(&format!(", animations: [{}]", animations.join(", "))); }
-                self.line(ind, &format!("Container(width: {}, height: {}, child: RiveAnimation.{ctor}({args})),", ws::dim(p, k, "w"), ws::dim(p, k, "h")));
+                let c = crate::widgets::animation::rive_code(n);
+                self.call(&c, ind);
             }
             Kind::MediaDisplay => {
                 // right/mediadisplay: a video player for video paths, else an image.

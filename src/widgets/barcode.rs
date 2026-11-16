@@ -1,0 +1,133 @@
+//! Barcode in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): barcode_widget's BarcodeWidget, a 2D code
+//! (QR code, Data Matrix, PDF417, Aztec) or a 1D one (Code 128 … ITF) of a text, its size and colours. The package
+//! (barcode_widget, exported by flutter_flow_widgets.dart) stays in codegen::PACKAGES. Its rows are spec rows
+//! (`ROWS`); the stored `text` (Data in old projects, "123456789012" on a new one) stays a stored field, still read by
+//! the export while no Barcode Value is typed.
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): a new Barcode exports the stored text "123456789012" while the panel
+//! and the canvas show the row's https://flutterflow.io/; the ⚙ of Barcode Value is exported only once a value is
+//! typed; the ⚙ of Width and Height are shown and saved, never exported.
+
+use super::panel::{spec_rows, Editor, Row};
+use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node};
+use crate::widget_specs::{h, r, F, R};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::Barcode,
+    description: "A barcode of a text (barcode_widget's BarcodeWidget): a 2D code (QR code, Data Matrix, PDF417, Aztec) or a 1D one (Code 128, Code 39, Code 93, EAN-13, EAN-8, UPC-A, ITF), its size and colours.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+/// Barcode Dimensions (label, the agent's name).
+const DIMENSIONS: &[(&str, &str)] = &[("2D Barcode", "2D"), ("1D Barcode", "1D")];
+/// The 2D Barcode Types (label, Barcode's constructor).
+const TWO_D: &[(&str, &str)] = &[("QR-Code", "qrCode"), ("Data Matrix", "dataMatrix"), ("PDF417", "pdf417"), ("Aztec", "aztec")];
+/// The 1D Barcode Types (label, Barcode's constructor).
+const ONE_D: &[(&str, &str)] = &[("Code 128", "code128"), ("Code 39", "code39"), ("Code 93", "code93"), ("EAN-13", "ean13"), ("EAN-8", "ean8"), ("UPC-A", "upcA"), ("ITF", "itf")];
+
+/// Its rows (right/strips/barcode), drawn by right::spec_ui.
+pub(crate) static ROWS: &[R] = &[
+    r("Barcode Dimensions", "dims", F::Choice(&["2D Barcode", "1D Barcode"], "2D Barcode")),
+    r("Barcode Type", "type", F::Choice(&["QR-Code", "Data Matrix", "PDF417", "Aztec"], "QR-Code")).when("dims=2D Barcode"),
+    r("Barcode Type", "type1", F::Choice(&["Code 128", "Code 39", "Code 93", "EAN-13", "EAN-8", "UPC-A", "ITF"], "Code 128")).when("dims=1D Barcode"),
+    r("Barcode Value", "value", F::Text("https://flutterflow.io/")),
+    h("Width", "w", F::Num(200.0)), h("Height", "h", F::Num(200.0)),
+    h("Foreground Color", "fg", F::Color("Primary Text")), h("Background Color", "bg", F::Color("#00000000")),
+    // round19/code/Barcode.dart: drawText true; right/strips/barcode: on, greyed for a 2D code.
+    r("Show Text", "show_text", F::Switch(true)),
+];
+
+static PROPS: [PropSpec; 9] = [
+    spec_prop!("dimensions", "Barcode Dimensions", PropType::Choice(&["2D", "1D"]), SpecValue::Choice(DIMENSIONS), "dims", None,
+        "a 2D code (barcode2D) or a 1D one (barcode1D); null: 2D"),
+    spec_prop!("barcode2D", "Barcode Type", PropType::Choice(&["qrCode", "dataMatrix", "pdf417", "aztec"]), SpecValue::Choice(TWO_D), "type", None,
+        "Barcode's constructor while dimensions is 2D (Barcode.qrCode()…); null: qrCode"),
+    spec_prop!("barcode1D", "Barcode Type", PropType::Choice(&["code128", "code39", "code93", "ean13", "ean8", "upcA", "itf"]), SpecValue::Choice(ONE_D), "type1", None,
+        "Barcode's constructor while dimensions is 1D (Barcode.code128()…); null: code128"),
+    spec_prop!("data", "Barcode Value", PropType::Text, SpecValue::Text, "value", Some("value"),
+        "the text encoded; null: the stored text when there is one (123456789012 on a new Barcode, exported though the panel shows https://flutterflow.io/), else https://flutterflow.io/; its ⚙ is exported only once a value is set"),
+    // Not `width` / `height`: the stored ones are the widget's own (not exported).
+    spec_size_prop!("barcodeWidth", "Width", "w", "BarcodeWidget's width: a number, \"<n>%\" of the screen width, or \"inf\"; null: 200; its ⚙ isn't exported"),
+    spec_size_prop!("barcodeHeight", "Height", "h", "BarcodeWidget's height: a number, \"<n>%\" of the screen height, or \"inf\"; null: 200; its ⚙ isn't exported"),
+    // Not `color`: the stored `color` isn't exported.
+    spec_prop!("foregroundColor", "Foreground Color", PropType::Color, SpecValue::Color, "fg", Some("fg"),
+        "BarcodeWidget's color (the bars); null: Primary Text; \"\" (Unset): black"),
+    spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "bg", Some("bg"),
+        "BarcodeWidget's backgroundColor; null: transparent; \"\" (Unset): transparent"),
+    spec_prop!("drawText", "Show Text", PropType::Bool, SpecValue::Bool, "show_text", Some("show_text"),
+        "the text under a 1D code (the panel shows it on and greyed for a 2D code); null: true"),
+];
+
+/// The Barcode section: its rows.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+
+/// `BarcodeWidget(barcode: Barcode.…(), data: …, width: …, height: …, color: …, backgroundColor: …, drawText: …)` on
+/// one line.
+pub fn code(g: &Gen, n: &Node) -> Call {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let label = if ws::text(p, k, "dims") == "1D Barcode" { ws::text(p, k, "type1") } else { ws::text(p, k, "type") };
+    let barcode = TWO_D.iter().chain(ONE_D).find(|(l, _)| *l == label).map_or("qrCode", |(_, name)| name);
+    let data = if !p.spec.contains_key("value") && !p.text.is_empty() { g.bound_text(p, "text", &p.text) } else { g.spec_text(p, k, "value") };
+    Call::new("BarcodeWidget")
+        .one_line()
+        .arg("barcode", format!("Barcode.{barcode}()"))
+        .arg("data", data)
+        .arg("width", ws::dim(p, k, "w"))
+        .arg("height", ws::dim(p, k, "h"))
+        .arg("color", g.spec_color(p, k, "fg").unwrap_or_else(|| "Colors.black".into()))
+        .arg("backgroundColor", g.spec_color(p, k, "bg").unwrap_or_else(|| "Colors.transparent".into()))
+        .arg("drawText", g.spec_on(p, k, "show_text"))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::Barcode).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!(props["barcode1D"]["choices"].as_array().unwrap().len(), 7);
+        assert_eq!((&props["data"]["default"], &props["data"]["bindable"]), (&Value::Null, &json!("value")));
+        assert_eq!((&props["barcodeWidth"]["type"], &props["barcodeWidth"]["bindable"]), (&json!("number"), &json!("w")));
+    }
+
+    /// The agent's type, data, size and colours reach the BarcodeWidget; null gives the rows' defaults back.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Barcode");
+        let barcode = Node::new(Kind::Barcode);
+        let id = barcode.id;
+        p.pages[0].root.children.push(barcode);
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "dimensions": "1D", "barcode1D": "ean13", "data": "4006381333931", "barcodeWidth": "50%", "barcodeHeight": 80,
+            "foregroundColor": "#123456", "backgroundColor": "Primary", "drawText": false })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("BarcodeWidget(barcode: Barcode.ean13(), data: '4006381333931', width: MediaQuery.sizeOf(context).width * 0.50, height: 80.0, \
+            color: Color(0xFF123456), backgroundColor: FlutterFlowTheme.of(context).primary, drawText: false),"), "{code}");
+        let stored = &p.pages[0].root.find(id).unwrap().props;
+        assert_eq!((stored.spec.get("type1").map(String::as_str), stored.spec.get("w_unit").map(String::as_str)), (Some("EAN-13"), Some("%")));
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["barcode1D"], &view["props"]["barcodeWidth"], &view["props"]["barcodeHeight"]), (&json!("ean13"), &json!("50%"), &json!(80)));
+        assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
+        set(&mut p, json!({ "dimensions": null, "barcode2D": "aztec", "barcodeWidth": "inf", "barcodeHeight": null, "foregroundColor": "", "backgroundColor": null, "drawText": null })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("BarcodeWidget(barcode: Barcode.aztec(), data: '4006381333931', width: double.infinity, height: 200.0, color: Colors.black, \
+            backgroundColor: Color(0x00000000), drawText: true),"), "{code}");
+        assert!(!p.pages[0].root.find(id).unwrap().props.spec.contains_key("w_unit"));
+        let e = set(&mut p, json!({ "barcode2D": "code128" })).unwrap_err();
+        assert!(e.contains("\"barcode2D\" is one of qrCode, dataMatrix, pdf417, aztec"), "{e}");
+        let e = set(&mut p, json!({ "barcodeWidth": "wide%" })).unwrap_err();
+        assert!(e.contains("\"barcodeWidth\" can't be"), "{e}");
+    }
+}

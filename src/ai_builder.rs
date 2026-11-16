@@ -3378,6 +3378,70 @@ mod compact_tests {
         }
     }
 
+    /// Markdown, HtmlView, Barcode, LottieAnimation and RiveAnimation with their registry props changed (spec entries in
+    /// every form the panel writes: switched off, emptied, typed "40.0", sizes in % and ∞, "Unset" colours, animations
+    /// without the panel's spaces, an Animation Type of another form), the stored fields the export still reads (an old
+    /// project's path, a Barcode's text) and another spec entry, come back the same.
+    #[test]
+    fn specialised_c_widgets_with_their_props_read_back_the_same() {
+        use crate::model::{Kind, Node};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let with = |kind: Kind, entries: &[(&str, &str)]| {
+            let mut n = Node::new(kind);
+            for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); }
+            n
+        };
+        let mut nodes = vec![];
+        let mut md = Node::new(Kind::Markdown);
+        md.props.text = "It's *here*\n- one".into();
+        md.props.form.selectable = false;
+        bind(&mut md, "text", "String");
+        bind(&mut md, "selectable", "Boolean");
+        nodes.push(md);
+        let mut md = Node::new(Kind::Markdown);
+        md.props.text.clear();
+        nodes.push(md);
+        let mut html = Node::new(Kind::HtmlView);
+        html.props.text = "<p>Hi</p>".into();
+        bind(&mut html, "text", "String");
+        nodes.push(html);
+        nodes.push(with(Kind::Barcode, &[("dims", "1D Barcode"), ("type", "Aztec"), ("type1", "UPC-A"), ("value", ""), ("w", "40.0"), ("h", "inf"), ("fg", ""), ("bg", "#123456ff"),
+            ("show_text", "false"), ("other", "kept")]));
+        let mut bc = with(Kind::Barcode, &[("dims", "2D Barcode"), ("type", "PDF417"), ("w", "50"), ("w_unit", "%"), ("h", ""), ("h_unit", "%"), ("fg", "Primary"), ("bg", "")]);
+        bc.props.text.clear();
+        bind(&mut bc, "value", "String");
+        bind(&mut bc, "w", "Double");
+        bind(&mut bc, "fg", "Color");
+        bind(&mut bc, "show_text", "Boolean");
+        nodes.push(bc);
+        let mut bc = with(Kind::Barcode, &[("w", "")]);
+        bc.props.text = "legacy".into();
+        bind(&mut bc, "text", "String");
+        nodes.push(bc);
+        nodes.push(with(Kind::LottieAnimation, &[("source", "Asset"), ("path", "assets/a.json"), ("auto", "false"), ("type", "Once"), ("frame_rate", "30.0"), ("w", "25"), ("w_unit", "%"),
+            ("h", "inf"), ("fit", "Fit Height"), ("other", "kept")]));
+        nodes.push(with(Kind::LottieAnimation, &[("type", "Sometimes"), ("frame_rate", ""), ("path", ""), ("fit", "Fill")]));
+        let mut lottie = with(Kind::LottieAnimation, &[("type", "Loop"), ("source", "Network")]);
+        lottie.props.label = "https://example.com/old.json".into();
+        bind(&mut lottie, "auto", "Boolean");
+        bind(&mut lottie, "path", "String");
+        nodes.push(lottie);
+        nodes.push(with(Kind::RiveAnimation, &[("source", "Asset"), ("path", "assets/a.riv"), ("artboard", "  Board 2 "), ("animations", "Intro,Idle"), ("type", "Loop"), ("auto", "false"),
+            ("preview", "true"), ("w", "300.0"), ("h", "60"), ("h_unit", "%"), ("fit", "None"), ("other", "kept")]));
+        nodes.push(with(Kind::RiveAnimation, &[("animations", ""), ("artboard", ""), ("preview", "false"), ("type", "Once")]));
+        nodes.push(with(Kind::RiveAnimation, &[("animations", "Intro, Main Loop")]));
+        let mut rive = Node::new(Kind::RiveAnimation);
+        rive.props.label = "https://example.com/old.riv".into();
+        bind(&mut rive, "h", "Double");
+        nodes.push(rive);
+        for n in nodes {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack and FlippableCard with their registry
     /// props changed (spec entries in every form the panel writes: switched off, emptied, typed "40.0", a padding, the
     /// panel's bookkeeping of a builder's branches) and another spec entry, come back the same.

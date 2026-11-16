@@ -1867,7 +1867,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, "text style color icon value options", |ui| match k {
         Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
         | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::PdfViewer | Kind::WebView | Kind::GoogleMap | Kind::StaticMap
-        | Kind::PlacePicker | Kind::Barcode | Kind::Chart | Kind::RiveAnimation | Kind::LottieAnimation => {
+        | Kind::PlacePicker | Kind::Chart => {
             // Specialised widgets (widget_specs.rs, captures of the test page).
             if k == Kind::Chart {
                 chart_series_ui(ui, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens);
@@ -1882,7 +1882,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile | Kind::ListView
         | Kind::GridView | Kind::StaggeredView | Kind::DataTable | Kind::PageView | Kind::Carousel | Kind::Expandable | Kind::StickyHeader
         | Kind::ProgressBar | Kind::Timer | Kind::Tooltip | Kind::AspectRatio | Kind::Blur | Kind::Transform
-        | Kind::Form | Kind::ConditionalBuilder | Kind::MouseRegion | Kind::Draggable | Kind::DragTarget | Kind::SwipeableStack | Kind::FlippableCard => {
+        | Kind::Form | Kind::ConditionalBuilder | Kind::MouseRegion | Kind::Draggable | Kind::DragTarget | Kind::SwipeableStack | Kind::FlippableCard
+        | Kind::Markdown | Kind::HtmlView | Kind::Barcode | Kind::LottieAnimation | Kind::RiveAnimation => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -3100,18 +3101,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bind
     };
     match k {
         Kind::ShaderWrapper | Kind::ShaderFill => shader_props(ui, k, id, p, theme),
-        Kind::Markdown | Kind::HtmlView => {
-            // right/strips/markdown: Data ⚙ and Selectable ⚙, without a title.
-            if k == Kind::Markdown {
-                crate::bindings::row_keyed(ui, "Data", id, "text", VarType::String, bindings, binding_choices, |ui| {
-                    ui.add(egui::TextEdit::multiline(&mut p.text).desired_rows(5).desired_width(f32::INFINITY));
-                });
-                crate::bindings::row_inline(ui, "Selectable", id, "selectable", VarType::Boolean, bindings, binding_choices, |ui| { toggle(ui, &mut p.form.selectable); });
-            } else {
-                ui.label(RichText::new("HTML").color(MUTED).size(12.5));
-                ui.add(egui::TextEdit::multiline(&mut p.text).desired_rows(5).desired_width(f32::INFINITY).code_editor());
-            }
-        }
         Kind::Chart => {
             property_row!(ui, "Chart Type", |ui| {
                 for t in ["Bar", "Line", "Pie"] {
@@ -3126,16 +3115,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bind
         Kind::Calendar => {
             property_row!(ui, "Selected Color", |ui| color_field(ui, ("cal", id), &mut p.color, theme, false));
             property_row!(ui, "Background Color", |ui| color_field(ui, ("calb", id), &mut p.fill, theme, true));
-        }
-        Kind::Barcode => {
-            property_row!(ui, "Data", |ui| {
-                ui.text_edit_singleline(&mut p.text);
-            });
-            property_row!(ui, "Color", |ui| color_field(ui, ("bc", id), &mut p.color, theme, false));
-        }
-        Kind::LottieAnimation | Kind::RiveAnimation => {
-            url(ui, p, "Animation URL", bindings);
-            property_row!(ui, "Color", |ui| color_field(ui, ("an", id), &mut p.color, theme, false));
         }
         Kind::MediaDisplay => {
             url(ui, p, "Media path", bindings);

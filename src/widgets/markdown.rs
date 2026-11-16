@@ -1,0 +1,121 @@
+//! Markdown and HtmlView in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a text shown formatted,
+//! flutter_markdown's MarkdownBody (Markdown) or flutter_widget_from_html_core's HtmlWidget (HtmlView), the text from
+//! the stored `text` or a variable. The packages (exported by flutter_flow_widgets.dart) stay in codegen::PACKAGES. A
+//! new Markdown is exported in Expanded (its stored flex, model::Node::new).
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Markdown's Selectable is shown and saved, never exported.
+
+use super::panel::{Editor, PanelCtx, Row};
+use super::{from, PropSpec, PropType, WidgetSpec};
+use crate::app::MUTED;
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node, VarType};
+use egui::{RichText, Ui};
+use serde_json::json;
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::Markdown,
+    description: "Markdown text shown formatted (flutter_markdown's MarkdownBody), from the data or a variable; selectable or not.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+pub static HTML: WidgetSpec = WidgetSpec {
+    kind: Kind::HtmlView,
+    description: "HTML shown as widgets (flutter_widget_from_html_core's HtmlWidget), from the html or a variable.",
+    props: &HTML_PROPS,
+    rules: super::no_rules,
+    panel: &HTML_PANEL,
+    sections: &[],
+};
+
+static PROPS: [PropSpec; 2] = [
+    PropSpec { name: "data", label: "Data", ty: PropType::Text, optional: false, help: "the Markdown text", binding: Some("text"), fields: &["text"],
+        get: |p| json!(p.text), set: |p, v| { p.text = from("data", v)?; Ok(()) } },
+    // Not `selectable`: the stored `selectable` is a Text's (SelectionArea).
+    PropSpec { name: "selectableText", label: "Selectable", ty: PropType::Bool, optional: false, help: "MarkdownBody's selectable: the text can be selected; its ⚙ isn't exported",
+        binding: Some("selectable"), fields: &["form.selectable"], get: |p| json!(p.form.selectable), set: |p, v| { p.form.selectable = from("selectableText", v)?; Ok(()) } },
+];
+
+static HTML_PROPS: [PropSpec; 1] = [
+    // The panel has no ⚙ for it; the export reads the variable.
+    PropSpec { name: "html", label: "HTML", ty: PropType::Text, optional: false, help: "the HTML shown (HtmlWidget's html)", binding: Some("text"), fields: &["text"],
+        get: |p| json!(p.text), set: |p, v| { p.text = from("html", v)?; Ok(()) } },
+];
+
+/// Its rows after Value Key, without a title (right/strips/markdown): Data ⚙ and Selectable ⚙.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+
+/// The HtmlView Properties section: the HTML in a code editor.
+static HTML_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(html_panel))];
+
+fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (id, choices) = (ctx.id, ctx.choices);
+    let p = &mut *ctx.props;
+    crate::bindings::row_keyed(ui, "Data", id, "text", VarType::String, ctx.bindings, choices, |ui| {
+        ui.add(egui::TextEdit::multiline(&mut p.text).desired_rows(5).desired_width(f32::INFINITY));
+    });
+    crate::bindings::row_inline(ui, "Selectable", id, "selectable", VarType::Boolean, ctx.bindings, choices, |ui| {
+        crate::right::toggle(ui, &mut p.form.selectable);
+    });
+}
+
+fn html_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    ui.label(RichText::new("HTML").color(MUTED).size(12.5));
+    ui.add(egui::TextEdit::multiline(&mut ctx.props.text).desired_rows(5).desired_width(f32::INFINITY).code_editor());
+}
+
+/// `MarkdownBody(data: …, selectable: …)` on one line.
+pub fn code(g: &Gen, n: &Node) -> Call {
+    let p = &n.props;
+    Call::new("MarkdownBody").one_line().arg("data", g.bound_text(p, "text", &p.text)).arg("selectable", p.form.selectable.to_string())
+}
+
+/// `HtmlWidget(…)` on one line.
+pub fn html_code(g: &Gen, n: &Node) -> Call {
+    let p = &n.props;
+    Call::new("HtmlWidget").one_line().inline(g.bound_text(p, "text", &p.text))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::Markdown).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!((&props["selectableText"]["default"], &props["data"]["bindable"]), (&json!(true), &json!("text")));
+        assert!(props["data"]["default"].as_str().unwrap().starts_with("# Header 1"));
+        let schema = crate::widgets::schema(Kind::HtmlView).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::HTML.props.len());
+        assert_eq!((&props["html"]["type"], &props["html"]["bindable"]), (&json!("string"), &json!("text")));
+    }
+
+    /// The agent's data, Selectable and HTML reach MarkdownBody and HtmlWidget.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Markdown");
+        let (md, html) = (Node::new(Kind::Markdown), Node::new(Kind::HtmlView));
+        let (md_id, html_id) = (md.id, html.id);
+        p.pages[0].root.children.extend([md, html]);
+        let set = |p: &mut Project, id: u64, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, md_id, json!({ "data": "**Hi**", "selectableText": false })).unwrap();
+        set(&mut p, html_id, json!({ "html": "<b>Hi</b>" })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("MarkdownBody(data: '**Hi**', selectable: false),") && code.contains("HtmlWidget('<b>Hi</b>'),"), "{code}");
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(md_id).unwrap());
+        assert_eq!((&view["props"]["data"], &view["props"]["selectableText"]), (&json!("**Hi**"), &json!(false)));
+        assert!(!view["props"].as_object().unwrap().contains_key("text"), "{view}");
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(html_id).unwrap());
+        assert_eq!(view["props"]["html"], json!("<b>Hi</b>"));
+        let e = set(&mut p, md_id, json!({ "selectableText": "yes" })).unwrap_err();
+        assert!(e.contains("\"selectableText\" can't be"), "{e}");
+    }
+}

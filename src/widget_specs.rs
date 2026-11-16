@@ -94,7 +94,7 @@ const ALIGN4: &[(char, &str)] = &[('\u{e185}', "Left"), ('\u{e182}', "Center"), 
 /// the Image panel (right/strips/riveanimation zoomed: four-way arrows, four inward arrows).
 pub const FIT_ICONS: &[(char, &str)] = &[('\u{e121}', "Fill"), ('\u{e167}', "Contain"), ('\u{e257}', "Cover"), ('\u{e1c6}', "Fit Width"),
     ('\u{e1c7}', "Fit Height"), ('\u{e1b2}', "None"), ('\u{e220}', "Scale Down")];
-const SOURCE: &[&str] = &["Network", "Asset"];
+pub(crate) const SOURCE: &[&str] = &["Network", "Asset"];
 
 static CALENDAR: &[R] = &[
     r("Style", "style", F::Choice(&["Modern", "Classic"], "Modern")),
@@ -272,17 +272,6 @@ static PLACE_PICKER: &[R] = &[
     r("Icon Padding", "btn_pad", F::Pad(0.0, 0.0, 0.0, 0.0)),
 ];
 
-static BARCODE: &[R] = &[
-    r("Barcode Dimensions", "dims", F::Choice(&["2D Barcode", "1D Barcode"], "2D Barcode")),
-    r("Barcode Type", "type", F::Choice(&["QR-Code", "Data Matrix", "PDF417", "Aztec"], "QR-Code")).when("dims=2D Barcode"),
-    r("Barcode Type", "type1", F::Choice(&["Code 128", "Code 39", "Code 93", "EAN-13", "EAN-8", "UPC-A", "ITF"], "Code 128")).when("dims=1D Barcode"),
-    r("Barcode Value", "value", F::Text("https://flutterflow.io/")),
-    h("Width", "w", F::Num(200.0)), h("Height", "h", F::Num(200.0)),
-    h("Foreground Color", "fg", F::Color("Primary Text")), h("Background Color", "bg", F::Color("#00000000")),
-    // round19/code/Barcode.dart: drawText true; right/strips/barcode: on, greyed for a 2D code.
-    r("Show Text", "show_text", F::Switch(true)),
-];
-
 static CHART: &[R] = &[
     r("Chart Type", "type", F::Choice(&["Line", "Bar", "Pie"], "Line")),
     head("Chart Data"),
@@ -354,30 +343,6 @@ static CHART: &[R] = &[
     r("Text Overflow Replacement", "y_label_overflow", F::Choice(OVERFLOW, "Unspecified")),
 ];
 
-static RIVE: &[R] = &[
-    r("Animation Source", "source", F::Choice(SOURCE, "Network")),
-    r("Path", "path", F::Path("https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv")),
-    // right/strips/riveanimation: the artboards and animations read from the file, Main Loop ticked.
-    r("Artboard", "artboard", F::RiveArtboard("New Artboard")),
-    r("Animations", "animations", F::RiveAnimations("Main Loop")),
-    r("Animation Type", "type", F::Choice(&["Once", "Loop"], "Once")),
-    r("Auto Animate", "auto", F::Check(true)),
-    h("Width", "w", F::Num(150.0)), h("Height", "h", F::Num(130.0)),
-    // round19/code/RiveAnimation.dart: fit cover.
-    r("Box Fit", "fit", F::Fit("Cover")),
-];
-
-static LOTTIE: &[R] = &[
-    r("Animation Source", "source", F::Choice(SOURCE, "Network")),
-    r("Path", "path", F::Path("https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json")),
-    // right/lottieanimation: Auto Animate ticked for a new Lottie, as a checkbox under its label.
-    r("Auto Animate", "auto", F::Check(true)),
-    r("Animation Type", "type", F::Choice(&["Loop", "Once"], "Loop")),
-    r("Frame Rate", "frame_rate", F::Opt),
-    h("Width", "w", F::Num(200.0)), h("Height", "h", F::Num(200.0)),
-    r("Box Fit", "fit", F::Fit("Contain")),
-];
-
 /// The rows of a widget kind (empty for widgets drawn by their own code).
 pub fn rows(kind: Kind) -> &'static [R] {
     match kind {
@@ -398,11 +363,11 @@ pub fn rows(kind: Kind) -> &'static [R] {
         Kind::GoogleMap => GOOGLE_MAP,
         Kind::StaticMap => STATIC_MAP,
         Kind::PlacePicker => PLACE_PICKER,
-        Kind::Barcode => BARCODE,
+        Kind::Barcode => crate::widgets::barcode::ROWS,
         Kind::Chart => CHART,
         Kind::Expandable => crate::widgets::expandable::ROWS,
-        Kind::RiveAnimation => RIVE,
-        Kind::LottieAnimation => LOTTIE,
+        Kind::RiveAnimation => crate::widgets::animation::RIVE_ROWS,
+        Kind::LottieAnimation => crate::widgets::animation::LOTTIE_ROWS,
         Kind::SwipeableStack => crate::widgets::swipeable_stack::ROWS,
         Kind::Draggable => crate::widgets::draggable::ROWS,
         Kind::MouseRegion => crate::widgets::mouse_region::ROWS,
