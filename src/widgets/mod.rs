@@ -5615,6 +5615,31 @@ mod tests {
         assert!(!got.contains("Icon(FFAppState().name"), "\n{got}");
     }
 
+    /// "inf", "infinity" and "NaN" typed in a chart's Data Source aren't numbers: skipped, as an unreadable entry.
+    #[test]
+    fn a_chart_skips_values_that_are_not_finite() {
+        let chart = |id: u64, ty: &str, values: &str| {
+            let mut n = Node::new(Kind::Chart);
+            n.id = id;
+            n.props.spec.insert("type".into(), ty.into());
+            n.props.spec.insert("values".into(), values.into());
+            n
+        };
+        let mut line = chart(9580, "Line", "1, inf, 2");
+        line.props.spec.insert("series".into(), "2".into());
+        line.props.spec.insert("values@1".into(), "NaN, 5, -infinity".into());
+        let got = bug_page(vec![line, chart(9581, "Bar", "NaN, 3"), chart(9582, "Pie", "Infinity, 4")]);
+        for bad in ["inf", "NaN", "Infinity"] {
+            for arg in ["FlSpot(1, ", "FlSpot(0, ", "FlSpot(2, ", "toY: ", "value: "] {
+                assert!(!got.contains(&format!("{arg}{bad}")) && !got.contains(&format!("{arg}-{bad}")), "{arg}{bad}\n{got}");
+            }
+        }
+        assert!(got.contains("spots: [FlSpot(0, 1.00), FlSpot(1, 2.00)]"), "\n{got}");
+        assert!(got.contains("spots: [FlSpot(0, 5.00)]"), "\n{got}");
+        assert!(got.contains("barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 3.00, "), "\n{got}");
+        assert!(got.contains("sections: [PieChartSectionData(value: 4.00, "), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

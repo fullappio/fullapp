@@ -476,6 +476,12 @@ fn axis_code(g: &Gen, p: &Props, a: &str) -> Call {
     }
 }
 
+/// The numbers of typed values (comma separated): an entry that isn't one is skipped, "inf", "infinity" and "NaN"
+/// included (Rust reads them as numbers, Dart has no such literal).
+fn points(raw: &str) -> Vec<f64> {
+    raw.split(',').filter_map(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite()).collect()
+}
+
 /// `Container(width: …, height: …, color: …, child: …)` on one line: the chart (LineChart, BarChart or PieChart), in a
 /// Stack with the legend's box while Show Legend is on; the Container takes a pie's Background Color.
 pub fn code(g: &Gen, n: &Node) -> Call {
@@ -485,7 +491,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // An old chart's type and points: its hint and options, while the rows are unset.
     let kind = if p.spec.contains_key("type") || p.hint.is_empty() { ws::text(p, k, "type") } else { p.hint.clone() };
     let raw_values = if p.spec.contains_key("values") || p.options.is_empty() { ws::text(p, k, "values") } else { p.options.join(",") };
-    let values: Vec<f64> = raw_values.split(',').filter_map(|v| v.trim().parse::<f64>().ok()).collect();
+    let values = points(&raw_values);
     let line_color = g.spec_color(p, k, "color").unwrap_or_else(|| "Colors.indigo".into());
     let grid = format!("FlGridData(show: {})", ws::on(p, k, "grid"));
     let border = format!("FlBorderData(show: {})", ws::on(p, k, "border"));
@@ -520,7 +526,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
             // Every series of "Chart Data" (Add Data): series i keeps its settings under "key@i".
             let bars: Vec<String> = (0..series_count(p)).map(|i| {
                 // A series whose Data Source is Unset reuses the first series' points.
-                let typed: Vec<f64> = if i == 0 { vec![] } else { ws::text(p, k, &skey("values", i)).split(',').filter_map(|v| v.trim().parse::<f64>().ok()).collect() };
+                let typed: Vec<f64> = if i == 0 { vec![] } else { points(&ws::text(p, k, &skey("values", i))) };
                 let vals: Vec<f64> = if i == 0 || typed.is_empty() { values.clone() } else { typed };
                 // A Data Source set to a list variable: one spot per item.
                 let spots = match crate::bindings::dart_value(g.project, p, &skey("values", i)) {
