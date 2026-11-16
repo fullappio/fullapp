@@ -315,7 +315,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 
 | widget | bug | effet dans l'app ou l'éditeur |
 |---|---|---|
-| Stack | La largeur et la hauteur ne sont jamais exportées, sauf si elles viennent d'une variable | Le panneau les modifie, l'app les ignore (vocostar : Stack de 100×100 exportés sans taille) |
+| Stack | La largeur et la hauteur ne sont jamais exportées, sauf si elles viennent d'une variable | **Corrigé le 16/11** (`0861951`) : le Stack est placé dans un `Container(width, height)`, comme l'original dimensionne ses Stack ; 8 Stack de la référence T5 concernés |
 | Stack | La grille « Default Child Alignment » réutilise les identifiants de la grille « Alignment » commune ; les deux modifient `align` | Avertissements egui « First use / Second use of widget ID » (9 paires) |
 | Wrap | L'import FlutterFlow ne lit que l'espacement | Run spacing, alignements, direction et clip perdus à l'import |
 | Divider, VerticalDivider | Une hauteur liée à une variable ajoute un `SizedBox(width: null, height: …)` extérieur en plus du sien (lu dans le code, non testé) | Double boîte inutile dans le Dart |
@@ -326,10 +326,10 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Container | ∞ dans Min / Max W et H était rangé comme `f32::INFINITY`, que serde_json écrit `null` et ne relit pas | **Corrigé le 16/11** (le projet ne se rouvrait plus) : enregistré `"infinity"`, un ancien `null` se relit comme ∞ ; test `an_infinite_container_size_saves_and_opens_again` |
 | Container | La grille « Child Alignment » réutilise les identifiants de la grille « Alignment » commune ; les deux modifient `align` | Avertissements egui « First use / Second use of widget ID » (9 paires), comme Stack |
 | Container | Une largeur ou une hauteur liée à une variable ajoute un `SizedBox(width: …, height: null)` extérieur en plus de la sienne | Double boîte inutile dans le Dart (vu dans `containers_export_as_before`) |
-| Row, Column, Flex | Main Axis Size « min » (choix du panneau) écrit `mainAxisSize: MainAxisSize.min` deux fois : l'argument du widget, puis la copie que `apply_advanced` ajoute à la marge avant `)` (vu dans `rows_columns_and_flex_export_as_before`) | Le Dart ne compile pas (argument nommé donné deux fois) |
-| Flex | Apply to Start & End, Start Spacing et End Spacing sont affichés et enregistrés, jamais exportés | Réglages sans effet |
-| Row, Column, Flex | Une variable sur Main Axis Size, Main ou Cross Axis Alignment (⚙, type String) est écrite telle quelle : `mainAxisSize: FFAppState().axis` (vu dans le test) | Une String là où Dart attend une énumération : erreur de type |
-| Row, Column | Une variable sur Start / End Spacing est écrite sans `.toDouble()` (`SizedBox(height: FFAppState().value)`), alors qu'Items Spacing l'a (lu dans le code, non testé avec un Integer) | Erreur de type possible avec une variable Integer |
+| Row, Column, Flex | Main Axis Size « min » (choix du panneau) écrit `mainAxisSize: MainAxisSize.min` deux fois : l'argument du widget, puis la copie que `apply_advanced` ajoute à la marge avant `)` (vu dans `rows_columns_and_flex_export_as_before`) | **Corrigé le 16/11** (`2262e2d`) : le Dart ne compilait pas ; les propriétés avancées n'ajoutent plus mainAxisSize à Row / Column / Flex |
+| Flex | Apply to Start & End, Start Spacing et End Spacing sont affichés et enregistrés, jamais exportés | **Corrigé le 16/11** : Flex passe par la même étape que Row et Column (`.addToStart` / `.addToEnd`) |
+| Row, Column, Flex | Une variable sur Main Axis Size, Main ou Cross Axis Alignment (⚙, type String) est écrite telle quelle : `mainAxisSize: FFAppState().axis` (vu dans le test) | **Corrigé le 16/11** : la variable texte est lue comme la valeur qu'elle nomme (`spaceBetween` ou « Space Between ») ; sinon la valeur du panneau |
+| Row, Column | Une variable sur Start / End Spacing est écrite sans `.toDouble()` (`SizedBox(height: FFAppState().value)`), alors qu'Items Spacing l'a (lu dans le code, non testé avec un Integer) | **Corrigé le 16/11** : `(…).toDouble()` comme Items Spacing |
 | Row, Column, Flex | Des actions On Scrolled To End / Start / Scroll Direction Changed (agent, ancien projet ; le panneau ne les propose qu'à ListView) sont ignorées à l'export | Actions perdues sans avertissement |
 | Text | « Min Font Size » affichait `10.100000381469727` pour 10.1 (f32 affiché en f64) ; le registre affiche `10.1` | Corrigé de fait par le passage au registre (affichage seulement) |
 

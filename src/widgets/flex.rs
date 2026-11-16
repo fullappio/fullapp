@@ -265,6 +265,13 @@ fn scrolling(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// The widget without its scroll view: `Row(`, `Column(` or `Flex(direction: …,` with Main Axis Size (the
 /// Additional Properties field or its variable), the alignments (or their variables) and the children, Items
+/// A text variable on an axis setting, as the value of `ty` it names: Flutter's name ("spaceBetween") or the panel's
+/// label ("Space Between"); any other text keeps the panel's value. It used to be written as is, and Dart refused a
+/// String there.
+fn enum_from_text(ty: &str, variable: &str, panel: &str) -> String {
+    format!("{ty}.values.firstWhere((e) => e.name.toLowerCase() == ({variable}).toString().replaceAll(' ', '').toLowerCase(), orElse: () => {panel})")
+}
+
 /// Spacing between them; Row and Column add Start / End Spacing (`.addToStart(…)` / `.addToEnd(…)`) to a list
 /// that isn't generated. `ind` is where the call is written.
 fn bare(g: &mut Gen, n: &Node, ind: usize) -> Call {
@@ -283,18 +290,21 @@ fn bare(g: &mut Gen, n: &Node, ind: usize) -> Call {
         _ => Call::new("Column"),
     };
     let min = n.inspector.widget_fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
-    c = c.arg("mainAxisSize", crate::bindings::dart_value(project, p, "main_axis_size").unwrap_or_else(|| if min { "MainAxisSize.min".into() } else { "MainAxisSize.max".into() }))
-        .arg("mainAxisAlignment", crate::bindings::dart_value(project, p, "main_axis").unwrap_or_else(|| format!("MainAxisAlignment.{}", main_axis_name(p.main_axis))))
-        .arg("crossAxisAlignment", crate::bindings::dart_value(project, p, "cross_axis").unwrap_or_else(|| format!("CrossAxisAlignment.{}", cross_axis_name(p.cross_axis))));
+    // Each setting can come from a text variable (⚙): read as the enum value it names.
+    let setting = |key: &str, ty: &str, panel: String| match crate::bindings::dart_value(project, p, key) {
+        Some(variable) => enum_from_text(ty, &variable, &panel),
+        None => panel,
+    };
+    c = c.arg("mainAxisSize", setting("main_axis_size", "MainAxisSize", if min { "MainAxisSize.min".into() } else { "MainAxisSize.max".into() }))
+        .arg("mainAxisAlignment", setting("main_axis", "MainAxisAlignment", format!("MainAxisAlignment.{}", main_axis_name(p.main_axis))))
+        .arg("crossAxisAlignment", setting("cross_axis", "CrossAxisAlignment", format!("CrossAxisAlignment.{}", cross_axis_name(p.cross_axis))));
     let sep = (p.spacing > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox({axis}: {:.1})", g.number(p, "spacing", p.spacing)));
-    if n.kind == Kind::Flex {
-        return c.children(g.children_block(n, ind, sep));
-    }
-    // Apply to Start & End / Start Spacing / End Spacing; Start / End Spacing can come from variables (⚙).
+    // Apply to Start & End / Start Spacing / End Spacing, for Flex too (it used to skip them); Start / End Spacing
+    // can come from variables (⚙), as doubles like Items Spacing.
     let (lead, trail) = crate::model::list_padding(project, n);
     let mut ends = String::new();
-    let lead_var = crate::bindings::dart_value(project, p, "start_spacing").filter(|_| !p.list_view.apply_to_start_end);
-    let trail_var = crate::bindings::dart_value(project, p, "end_spacing").filter(|_| !p.list_view.apply_to_start_end);
+    let lead_var = crate::bindings::dart_value(project, p, "start_spacing").filter(|_| !p.list_view.apply_to_start_end).map(|v| format!("({v}).toDouble()"));
+    let trail_var = crate::bindings::dart_value(project, p, "end_spacing").filter(|_| !p.list_view.apply_to_start_end).map(|v| format!("({v}).toDouble()"));
     if let Some(v) = lead_var { ends.push_str(&format!(".addToStart(SizedBox({axis}: {v}))")); } else if lead > 0.0 { ends.push_str(&format!(".addToStart(SizedBox({axis}: {lead:.1}))")); }
     if let Some(v) = trail_var { ends.push_str(&format!(".addToEnd(SizedBox({axis}: {v}))")); } else if trail > 0.0 { ends.push_str(&format!(".addToEnd(SizedBox({axis}: {trail:.1}))")); }
     let children = if ends.is_empty() || n.inspector.dynamic.is_some() { g.children_block(n, ind, sep) } else { g.children_block_ends(n, ind, sep, &ends) };
@@ -453,6 +463,43 @@ mod tests {
 #[cfg(test)]
 mod export_bug_tests {
     use crate::model::{Kind, Node, Project, VarType};
+
+    fn bound(kind: Kind, keys: &[&str]) -> Node {
+        let mut n = Node::new(kind);
+        n.children.push(Node::new(Kind::Text));
+        for key in keys {
+            n.props.bindings.insert(key.to_string(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "setting", "ty": "String" })).unwrap());
+        }
+        n
+    }
+
+    /// A text variable on Main Axis Size or an alignment was written as is: Dart refused a String for the enum.
+    #[test]
+    fn axis_settings_from_a_text_variable_are_read_as_their_enum() {
+        let n = bound(Kind::Column, &["main_axis_size", "main_axis", "cross_axis"]);
+        let code = crate::codegen::widget_code(&Project::blank("Axis"), &n);
+        for (ty, panel) in [("MainAxisSize", "MainAxisSize.max"), ("MainAxisAlignment", "MainAxisAlignment.start"), ("CrossAxisAlignment", "CrossAxisAlignment.start")] {
+            assert!(code.contains(&format!("{ty}.values.firstWhere((e) => e.name.toLowerCase() == (FFAppState().setting).toString().replaceAll(' ', '').toLowerCase(), orElse: () => {panel}),")), "{ty}:\n{code}");
+        }
+    }
+
+    /// Flex left out Apply to Start & End and Start / End Spacing; variables on them lacked `.toDouble()`.
+    #[test]
+    fn flex_spacing_at_the_ends_is_exported() {
+        let mut flex = Node::new(Kind::Flex);
+        flex.children.push(Node::new(Kind::Text));
+        flex.props.spacing = 6.0;
+        flex.props.list_view.start_spacing = Some(10.0);
+        flex.props.list_view.end_spacing = Some(2.5);
+        let code = crate::codegen::widget_code(&Project::blank("Flex"), &flex);
+        assert!(code.contains(".divide(SizedBox(height: 6.0)).addToStart(SizedBox(height: 10.0)).addToEnd(SizedBox(height: 2.5)),"), "{code}");
+        let mut row = bound(Kind::Row, &[]);
+        for key in ["start_spacing", "end_spacing"] {
+            row.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "gap", "ty": "Integer" })).unwrap());
+        }
+        let code = crate::codegen::widget_code(&Project::blank("Row"), &row);
+        assert!(code.contains(".addToStart(SizedBox(width: (FFAppState().gap).toDouble())).addToEnd(SizedBox(width: (FFAppState().gap).toDouble())),"), "{code}");
+    }
 
     /// Main Axis Size = min used to be written twice (`mainAxisSize: MainAxisSize.min,` by the widget, then again by
     /// the Additional Properties), and the exported Dart didn't compile.
