@@ -1,0 +1,101 @@
+//! WebView in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a web page, or HTML, in FFWebView (a helper
+//! class of flutter_flow_widgets.dart over webview_flutter). The helper class, its imports and the package stay in
+//! codegen.rs (`PACKAGES`, `widgets_file`), written only when the project has one. Its rows are spec rows (`ROWS`);
+//! Width and Height are the widget's own stored `width` / `height` (the size pair, without ∞), common stored fields.
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): Bypass Domain Restrictions (and its ⚙) isn't exported; the stored
+//! `label` of a new WebView has no row and is never exported.
+
+use super::panel::{spec_rows, Editor, Row};
+use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node};
+use crate::widget_specs::{r, F, R};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::WebView,
+    description: "A web page from its address, or HTML (FFWebView, over webview_flutter), scrolling forced or not. Width and Height are the widget's stored width / \
+        height (no height: 500).",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+/// The WebView rows (right/strips/webview), drawn by right::spec_ui.
+pub(crate) static ROWS: &[R] = &[
+    r("", "", F::Size),
+    r("Webview URL", "url", F::Path("https://flutter.dev")),
+    r("Load content from HTML", "html_on", F::Switch(false)),
+    r("HTML", "html", F::Long("")).when("html_on"),
+    r("Bypass Domain Restrictions", "bypass", F::Switch(false)),
+    r("Force Allow Vertical Scrolling", "vertical", F::Switch(false)),
+    r("Force Allow Horizontal Scrolling", "horizontal", F::Switch(false)),
+];
+
+static PROPS: [PropSpec; 6] = [
+    spec_prop!("url", "Webview URL", PropType::Text, SpecValue::Text, "url", Some("url"), "the page's address; null: https://flutter.dev"),
+    spec_prop!("loadFromHtml", "Load content from HTML", PropType::Bool, SpecValue::Bool, "html_on", None, "shows the html instead of the page; null: off"),
+    spec_prop!("html", "HTML", PropType::Text, SpecValue::Text, "html", Some("html"), "the HTML shown while loadFromHtml is on (FFWebView's html); null: none"),
+    spec_prop!("bypassDomainRestrictions", "Bypass Domain Restrictions", PropType::Bool, SpecValue::Bool, "bypass", Some("bypass"), "null: off; not exported (nor its ⚙)"),
+    spec_prop!("verticalScroll", "Force Allow Vertical Scrolling", PropType::Bool, SpecValue::Bool, "vertical", Some("vertical"), "null: off"),
+    spec_prop!("horizontalScroll", "Force Allow Horizontal Scrolling", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "null: off"),
+];
+
+/// The WebView section: its rows.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+
+/// `FFWebView(url: …, html: …, width: …, height: …, verticalScroll: …, horizontalScroll: …)` on one line: html null
+/// unless the content comes from HTML, a height of 500 when it has none.
+pub fn code(g: &Gen, n: &Node) -> Call {
+    let p = &n.props;
+    let k = n.kind;
+    let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
+    let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "500.0".into());
+    let html = if crate::widget_specs::on(p, k, "html_on") { g.spec_text(p, k, "html") } else { "null".into() };
+    Call::new("FFWebView")
+        .one_line()
+        .arg("url", g.spec_text(p, k, "url"))
+        .arg("html", html)
+        .arg("width", w)
+        .arg("height", h)
+        .arg("verticalScroll", g.spec_on(p, k, "vertical"))
+        .arg("horizontalScroll", g.spec_on(p, k, "horizontal"))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::WebView).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!((&props["html"]["bindable"], &props["loadFromHtml"]["type"]), (&json!("html"), &json!("boolean")));
+    }
+
+    /// The agent's address, HTML and scrolling reach FFWebView; null gives the rows' defaults back.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Web");
+        let web = Node::new(Kind::WebView);
+        let id = web.id;
+        p.pages[0].root.children.push(web);
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "url": "https://example.com", "loadFromHtml": true, "html": "<b>Hi</b>", "verticalScroll": true, "horizontalScroll": true,
+            "bypassDomainRestrictions": true })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FFWebView(url: 'https://example.com', html: '<b>Hi</b>', width: null, height: 500.0, verticalScroll: true, horizontalScroll: true),"), "{code}");
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["loadFromHtml"], &view["props"]["html"]), (&json!(true), &json!("<b>Hi</b>")));
+        assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
+        set(&mut p, json!({ "url": null, "loadFromHtml": null, "verticalScroll": null, "horizontalScroll": null })).unwrap();
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FFWebView(url: 'https://flutter.dev', html: null, width: null, height: 500.0, \
+            verticalScroll: false, horizontalScroll: false),"));
+        let e = set(&mut p, json!({ "html": 3 })).unwrap_err();
+        assert!(e.contains("\"html\" can't be 3"), "{e}");
+    }
+}

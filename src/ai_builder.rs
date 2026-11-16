@@ -3378,6 +3378,80 @@ mod compact_tests {
         }
     }
 
+    /// VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView and PdfViewer with their registry props changed
+    /// (spec entries in every form the panel writes: switched off, emptied, typed "40.0", "Unset" colours, a source of
+    /// another form), their stored size (fixed, ∞, in %), the text block, the stored fields no row shows (an old
+    /// player's label, a photo seed) and another spec entry, come back the same.
+    #[test]
+    fn specialised_d_widgets_with_their_props_read_back_the_same() {
+        use crate::model::{Kind, Node, SizeMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let with = |kind: Kind, entries: &[(&str, &str)]| {
+            let mut n = Node::new(kind);
+            for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); }
+            n
+        };
+        let mut nodes = vec![];
+        let mut video = with(Kind::VideoPlayer, &[("aspect", "1.78"), ("source", "Asset"), ("path", "assets/a.mp4"), ("autoplay", "true"), ("loop", "false"), ("controls", "false"),
+            ("fullscreen", "false"), ("speed", "true"), ("preload", "false"), ("pause_nav", "false"), ("other", "kept")]);
+        video.props.width_mode = SizeMode::Fixed;
+        video.props.width = 80.0;
+        video.props.height_mode = SizeMode::Fill;
+        video.props.spec.insert("width_unit".into(), "%".into());
+        nodes.push(video);
+        let mut video = with(Kind::VideoPlayer, &[("aspect", ""), ("source", "Somewhere"), ("path", ""), ("loop", "true")]);
+        video.props.label = "https://example.com/old.mp4".into();
+        for key in ["width", "height", "path", "autoplay", "loop"] { bind(&mut video, key, if key.len() > 6 { "Double" } else { "Boolean" }); }
+        nodes.push(video);
+        let mut audio = with(Kind::AudioPlayer, &[("title", "It's on"), ("source", "Asset"), ("path", "assets/a.mp3"), ("pause_nav", "false"), ("background", "Enabled"),
+            ("fill", "#123456ff"), ("button", ""), ("active", "Tertiary"), ("inactive", ""), ("elevation", "4.0"), ("duration.style", "Body Small"), ("duration.size", ""),
+            ("duration.color", "Primary"), ("other", "kept")]);
+        audio.props.style = "Title Medium".into();
+        audio.props.font_size = 18.0;
+        audio.props.button.font_weight = 700;
+        audio.props.italic = true;
+        audio.props.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+        audio.props.text = "Old title".into();
+        bind(&mut audio, "title", "String");
+        bind(&mut audio, "duration.color", "Color");
+        nodes.push(audio);
+        let mut audio = with(Kind::AudioPlayer, &[("background", "Disabled"), ("duration.size", "13")]);
+        audio.props.style.clear();
+        nodes.push(audio);
+        nodes.push(with(Kind::YoutubePlayer, &[("url", "https://youtu.be/x"), ("mute", "true"), ("controls", "false"), ("fullscreen", "false"), ("pause_nav", "false"),
+            ("strict", "false"), ("other", "kept")]));
+        let mut youtube = with(Kind::YoutubePlayer, &[("url", "")]);
+        bind(&mut youtube, "fullscreen", "Boolean");
+        nodes.push(youtube);
+        let mut media = with(Kind::MediaDisplay, &[("path", "https://example.com/a.mp4"), ("view", "Video"), ("radius", "12.0"), ("fit", "Fit Width"), ("cached", "true"),
+            ("aspect", "2"), ("autoplay", "true"), ("loop", "false"), ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("pause_nav", "false"), ("other", "kept")]);
+        media.props.image_seed = 42;
+        media.props.width = 120.0;
+        media.props.spec.insert("height_unit".into(), "%".into());
+        nodes.push(media);
+        let mut media = with(Kind::MediaDisplay, &[("radius", ""), ("fit", "Fill"), ("view", "Image")]);
+        media.props.label = "https://picsum.photos/seed/123/600".into();
+        bind(&mut media, "radius", "Double");
+        nodes.push(media);
+        nodes.push(with(Kind::WebView, &[("url", "https://example.com"), ("html_on", "true"), ("html", "<p>It's\nhere</p>"), ("bypass", "true"), ("vertical", "true"),
+            ("horizontal", "true"), ("other", "kept")]));
+        let mut web = with(Kind::WebView, &[("html_on", "false"), ("html", ""), ("url", "")]);
+        web.props.height_mode = SizeMode::Auto;
+        bind(&mut web, "html", "String");
+        nodes.push(web);
+        nodes.push(with(Kind::PdfViewer, &[("source", "Asset"), ("path", "assets/a.pdf"), ("horizontal", "true"), ("proxy", "false"), ("custom_proxy", "true"),
+            ("proxy_url", "  https://proxy.example/?url=  "), ("other", "kept")]));
+        let mut pdf = with(Kind::PdfViewer, &[("source", "Network"), ("path", ""), ("custom_proxy", "false"), ("proxy_url", "")]);
+        bind(&mut pdf, "proxy_url", "String");
+        nodes.push(pdf);
+        for n in nodes {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// Markdown, HtmlView, Barcode, LottieAnimation and RiveAnimation with their registry props changed (spec entries in
     /// every form the panel writes: switched off, emptied, typed "40.0", sizes in % and ∞, "Unset" colours, animations
     /// without the panel's spaces, an Animation Type of another form), the stored fields the export still reads (an old

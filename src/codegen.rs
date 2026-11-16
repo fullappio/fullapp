@@ -1021,19 +1021,6 @@ impl<'a> Gen<'a> {
         self.line(ind, "],");
     }
 
-    /// FFVideoPlayer (video_player + chewie) for Video Player and video Media Display.
-    fn video(&mut self, n: &Node, ind: usize) {
-        use crate::widget_specs as ws;
-        let p = &n.props;
-        let k = n.kind;
-        let w = self.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
-        let h = self.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
-        let aspect = ws::opt(p, k, "aspect").map(|a| format!("{a:.3}")).unwrap_or_else(|| "null".into());
-        let source = if k == Kind::VideoPlayer { ws::text(p, k, "source") } else { "Network".into() };
-        self.line(ind, &format!("FFVideoPlayer(path: {}, isAsset: {}, width: {w}, height: {h}, aspectRatio: {aspect}, autoPlay: {}, looping: {}, showControls: {}, allowFullScreen: {}, allowPlaybackSpeedChanging: {}),",
-            self.spec_text(p, k, "path"), source == "Asset", self.spec_on(p, k, "autoplay"), self.spec_on(p, k, "loop"), self.spec_on(p, k, "controls"), self.spec_on(p, k, "fullscreen"), self.spec_on(p, k, "speed")));
-    }
-
     fn embed(&mut self, ind: usize, kind: &str, url: &str, height: f32) {
         self.line(ind, &format!("FFEmbed(kind: '{kind}', url: {}, height: {height:.1}),", self.text(url)));
     }
@@ -1347,19 +1334,8 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::MediaDisplay => {
-                // right/mediadisplay: a video player for video paths, else an image.
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let path = ws::text(p, k, "path");
-                let lower = path.to_lowercase();
-                let file = lower.split('?').next().unwrap_or("").to_string();
-                if [".mp4", ".mov", ".webm", ".m3u8"].iter().any(|e| file.ends_with(e)) {
-                    self.video(n, ind);
-                } else {
-                    let source = if path.trim().is_empty() { format!("'https://picsum.photos/seed/{}/600'", p.image_seed) } else { dart_str(path.trim()) };
-                    self.line(ind, &format!("ClipRRect(borderRadius: BorderRadius.circular({:.1}), child: Image.network({source}, width: {:.1}, height: {:.1}, fit: BoxFit.{})),",
-                        self.number(p, "radius", ws::num(p, k, "radius")), self.number(p, "width", p.width), self.number(p, "height", p.height), fit_dart(&ws::text(p, k, "fit"))));
-                }
+                let c = crate::widgets::video_player::media_code(self, n);
+                self.call(&c, ind);
             }
             // ChildSlotCodeGen.internalGenerateCode (0x430ae4): a nullable parameter without a
             // default child is `widget.<name> ?? const SizedBox.shrink()`.
@@ -1418,49 +1394,25 @@ impl<'a> Gen<'a> {
                     self.bound_text(p, "text", &p.text),
                     ws::dim(p, k, "w"), ws::dim(p, k, "h"), self.number(p, "elevation", ws::num(p, k, "elevation")), self.number(p, "border_w", ws::num(p, k, "border_w")), self.number(p, "radius", ws::num(p, k, "radius")), edge(&ws::pad(p, k, "btn_pad"))));
             }
-            Kind::VideoPlayer => self.video(n, ind),
+            Kind::VideoPlayer => {
+                let c = crate::widgets::video_player::video_code(self, n);
+                self.call(&c, ind);
+            }
             Kind::AudioPlayer => {
-                // right/audioplayer: FFAudioPlayer (assets_audio_player, FlutterFlow's fork).
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let mut args = vec![format!("url: {}", self.spec_text(p, k, "path")), format!("isAsset: {}", ws::text(p, k, "source") == "Asset"),
-                    format!("title: {}", self.spec_text(p, k, "title")), format!("titleStyle: {}", self.text_style_code(p, if p.style.is_empty() { "Title Large" } else { &p.style })),
-                    format!("elevation: {:.1}", self.number(p, "elevation", ws::num(p, k, "elevation"))),
-                    format!("durationTextStyle: {}", self.spec_style(p, k, "duration"))];
-                for (key, arg) in [("fill", "fillColor"), ("button", "playbackButtonColor"), ("active", "activeTrackColor"), ("inactive", "inactiveTrackColor")] {
-                    if let Some(c) = self.spec_color(p, k, key) { args.push(format!("{arg}: {c}")); }
-                }
-                self.line(ind, &format!("FFAudioPlayer({}),", args.join(", ")));
+                let c = crate::widgets::audio_player::code(self, n);
+                self.call(&c, ind);
             }
             Kind::YoutubePlayer => {
-                // right/youtubeplayer: FFYoutubePlayer (youtube_player_iframe).
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let w = self.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
-                let h = self.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
-                self.line(ind, &format!("FFYoutubePlayer(url: {}, width: {w}, height: {h}, mute: {}, showControls: {}, showFullScreen: {}, strictRelatedVideos: {}),",
-                    self.spec_text(p, k, "url"), self.spec_on(p, k, "mute"), self.spec_on(p, k, "controls"), self.spec_on(p, k, "fullscreen"), self.spec_on(p, k, "strict")));
+                let c = crate::widgets::youtube_player::code(self, n);
+                self.call(&c, ind);
             }
             Kind::WebView => {
-                // right/webview: FFWebView (webview_flutter).
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let w = self.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
-                let h = self.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "500.0".into());
-                let html = if ws::on(p, k, "html_on") { self.spec_text(p, k, "html") } else { "null".into() };
-                self.line(ind, &format!("FFWebView(url: {}, html: {html}, width: {w}, height: {h}, verticalScroll: {}, horizontalScroll: {}),",
-                    self.spec_text(p, k, "url"), self.spec_on(p, k, "vertical"), self.spec_on(p, k, "horizontal")));
+                let c = crate::widgets::web_view::code(self, n);
+                self.call(&c, ind);
             }
             Kind::PdfViewer => {
-                // right/pdfviewer: FFPdfViewer (pdfx, internet_file).
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let w = self.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
-                let h = self.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
-                // FlutterFlow's regional proxies (App strings); the region picker isn't found.
-                let proxy = if ws::on(p, k, "custom_proxy") && !ws::text(p, k, "proxy_url").trim().is_empty() { dart_str(ws::text(p, k, "proxy_url").trim()) } else { dart_str(FF_CORS_PROXIES[proxy_region(&local_time_zone())].1) };
-                self.line(ind, &format!("FFPdfViewer(path: {}, isAsset: {}, width: {w}, height: {h}, horizontal: {}, proxyUrl: {proxy}),",
-                    self.spec_text(p, k, "path"), ws::text(p, k, "source") == "Asset", self.spec_on(p, k, "horizontal")));
+                let c = crate::widgets::pdf_viewer::code(self, n);
+                self.call(&c, ind);
             }
             Kind::GoogleMap => {
                 // right/googlemap: FFGoogleMap (google_maps_flutter) with the panel's settings.
@@ -2261,7 +2213,7 @@ pub fn proxy_region(zone: &str) -> usize {
 }
 
 /// The computer's IANA time zone: TZ, else the target of /etc/localtime.
-fn local_time_zone() -> String {
+pub(crate) fn local_time_zone() -> String {
     if let Ok(tz) = std::env::var("TZ") { if tz.contains('/') { return tz.trim_start_matches(':').to_string(); } }
     std::fs::read_link("/etc/localtime").ok()
         .and_then(|p| p.to_str().and_then(|s| s.split("zoneinfo/").nth(1).map(str::to_string)))

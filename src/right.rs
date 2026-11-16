@@ -1865,9 +1865,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // The audio player's sections start right after Value Key (right/live/audioplayer-0: "Audio Options").
     let title = if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart | Kind::ToggleIcon | Kind::AudioPlayer) { format!("\0{} Properties", k.label()) } else if let Some(t) = crate::widget_specs::title(k) { t.to_string() } else if matches!(k, Kind::ChoiceChips | Kind::DropDown | Kind::RadioButton | Kind::CheckboxGroup) { "Define Options".to_string() } else if k == Kind::GridView { "GridView Properties".to_string() } else if k == Kind::Tooltip { "Tooltip Properties".to_string() } else if k == Kind::RatingBar { "Rating Bar Properties".to_string() } else if k == Kind::CountController { "Count Controller Properties".to_string() } else if k == Kind::CheckboxListTile { "Checkbox List Tile Properties".to_string() } else if k == Kind::SwitchListTile { "Switch List Tile Properties".to_string() } else if k == Kind::ListTile { "Style Properties".to_string() } else if k == Kind::IconButton { "Button Default Style".to_string() } else if k == Kind::ProgressBar { "Progress Bar Properties".to_string() } else if k == Kind::Image || k == Kind::CircleImage { "Image".to_string() } else if k == Kind::Signature { "Signature".to_string() } else if k == Kind::Button { "Button Text".to_string() } else if k == Kind::TextField { "Text Field Properties".to_string() } else if k == Kind::PageView { "Page View Properties".to_string() } else if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart) { format!("\0{} Properties", k.label()) } else if k == Kind::ConditionalBuilder { "Conditional Builder Properties".to_string() } else if k == Kind::AspectRatio { "Aspect Ratio".to_string() } else if k == Kind::Timer { "Timer".to_string() } else { format!("{} Properties", k.label()) };
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, "text style color icon value options", |ui| match k {
-        Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
-        | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::PdfViewer | Kind::WebView | Kind::GoogleMap | Kind::StaticMap
-        | Kind::PlacePicker | Kind::Chart => {
+        Kind::Calendar | Kind::LanguageSelector | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::Chart => {
             // Specialised widgets (widget_specs.rs, captures of the test page).
             if k == Kind::Chart {
                 chart_series_ui(ui, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens);
@@ -1883,7 +1881,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::GridView | Kind::StaggeredView | Kind::DataTable | Kind::PageView | Kind::Carousel | Kind::Expandable | Kind::StickyHeader
         | Kind::ProgressBar | Kind::Timer | Kind::Tooltip | Kind::AspectRatio | Kind::Blur | Kind::Transform
         | Kind::Form | Kind::ConditionalBuilder | Kind::MouseRegion | Kind::Draggable | Kind::DragTarget | Kind::SwipeableStack | Kind::FlippableCard
-        | Kind::Markdown | Kind::HtmlView | Kind::Barcode | Kind::LottieAnimation | Kind::RiveAnimation => {
+        | Kind::Markdown | Kind::HtmlView | Kind::Barcode | Kind::LottieAnimation | Kind::RiveAnimation
+        | Kind::VideoPlayer | Kind::AudioPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::WebView | Kind::PdfViewer => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -3094,11 +3093,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bind
             crate::bindings::row($ui, $label, k, id, bindings, binding_choices, $add)
         };
     }
-    let url = |ui: &mut Ui, p: &mut Props, label: &str, bindings: &mut crate::bindings::Bindings| {
-        crate::bindings::row(ui, label, k, id, bindings, binding_choices, |ui| {
-            ui.add(egui::TextEdit::singleline(&mut p.label).desired_width(f32::INFINITY));
-        });
-    };
     match k {
         Kind::ShaderWrapper | Kind::ShaderFill => shader_props(ui, k, id, p, theme),
         Kind::Chart => {
@@ -3116,12 +3110,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bind
             property_row!(ui, "Selected Color", |ui| color_field(ui, ("cal", id), &mut p.color, theme, false));
             property_row!(ui, "Background Color", |ui| color_field(ui, ("calb", id), &mut p.fill, theme, true));
         }
-        Kind::MediaDisplay => {
-            url(ui, p, "Media path", bindings);
-            property_row!(ui, "Corner radius", |ui| {
-                ui.add(egui::Slider::new(&mut p.radius, 0.0..=40.0));
-            });
-        }
         Kind::PlaceholderWidget => property_row!(ui, "Color", |ui| color_field(ui, ("ph", id), &mut p.color, theme, false)),
         Kind::CheckboxGroup | Kind::LanguageSelector => {
             ui.label(RichText::new(if k == Kind::LanguageSelector { "Languages" } else { "Options" }).color(MUTED).size(12.0));
@@ -3135,16 +3123,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bind
                 ui.text_edit_singleline(&mut p.text);
             });
             property_row!(ui, "Fill Color", |ui| color_field(ui, ("pp", id), &mut p.fill, theme, false));
-        }
-        Kind::VideoPlayer | Kind::YoutubePlayer | Kind::WebView | Kind::PdfViewer => {
-            url(ui, p, "URL", bindings);
-        }
-        Kind::AudioPlayer => {
-            property_row!(ui, "Title", |ui| {
-                ui.text_edit_singleline(&mut p.text);
-            });
-            url(ui, p, "Audio URL", bindings);
-            property_row!(ui, "Color", |ui| color_field(ui, ("au", id), &mut p.color, theme, false));
         }
         Kind::MuxBroadcast => {
             ui.label(RichText::new("Live streaming needs an online video account; Preview shows a stand-in.").color(MUTED).size(12.0));

@@ -8,14 +8,15 @@
 //! DataTableHeader children and DataTable (family 4), then TabBar and its Tab children, PageView, Carousel, Expandable and
 //! StickyHeader (family 5), then ProgressBar, Timer, Tooltip, AspectRatio, Blur and Transform (family 6, group A), Form,
 //! ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack and FlippableCard (group B), Markdown, HtmlView,
-//! Barcode, LottieAnimation and RiveAnimation (group C); the other widgets still go through codegen.rs, right.rs and
-//! render.rs until their turn.
+//! Barcode, LottieAnimation and RiveAnimation (group C), VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView
+//! and PdfViewer (group D); the other widgets still go through codegen.rs, right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
 
 pub mod animation;
 pub mod aspect_ratio;
+pub mod audio_player;
 pub mod badge;
 pub mod barcode;
 pub mod blur;
@@ -47,6 +48,7 @@ pub mod list_view;
 pub mod markdown;
 pub mod mouse_region;
 pub mod options;
+pub mod pdf_viewer;
 pub mod page_view;
 pub mod panel;
 pub mod pin_code;
@@ -74,7 +76,10 @@ pub mod tooltip;
 pub mod transform;
 pub mod value;
 pub mod vertical_divider;
+pub mod video_player;
+pub mod web_view;
 pub mod wrap;
+pub mod youtube_player;
 
 use crate::model::{ColorRef, Kind, Node, Project, Props};
 use serde_json::{json, Map, Value};
@@ -123,7 +128,7 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 68] = [
+pub static ALL: [&WidgetSpec; 74] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
     &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC, &pin_code::SPEC, &credit_card_form::SPEC, &signature::SPEC,
     &list_tile::SPEC, &slidable_list_tile::SPEC, &slidable_list_tile::ACTION, &list_view::SPEC, &grid_view::SPEC, &staggered_view::SPEC,
@@ -132,6 +137,7 @@ pub static ALL: [&WidgetSpec; 68] = [
     &progress_bar::SPEC, &timer::SPEC, &tooltip::SPEC, &aspect_ratio::SPEC, &blur::SPEC, &transform::SPEC,
     &form::SPEC, &conditional_builder::SPEC, &mouse_region::SPEC, &draggable::SPEC, &drag_target::SPEC, &swipeable_stack::SPEC, &flippable_card::SPEC,
     &markdown::SPEC, &markdown::HTML, &barcode::SPEC, &animation::LOTTIE, &animation::RIVE,
+    &video_player::SPEC, &audio_player::SPEC, &youtube_player::SPEC, &video_player::MEDIA, &web_view::SPEC, &pdf_viewer::SPEC,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {

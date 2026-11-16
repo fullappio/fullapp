@@ -130,87 +130,6 @@ static LANGUAGE: &[R] = &[
     r("Text Style", "", F::TextBlock),
 ];
 
-static AUDIO: &[R] = &[
-    head("Audio Options"),
-    r("Title", "title", F::Text("")),
-    r("Audio Type", "source", F::Choice(SOURCE, "Network")),
-    r("Path", "path", F::Path("https://filesamples.com/samples/audio/mp3/sample3.mp3")),
-    r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
-    r("Play in Background", "background", F::Choice(&["Disabled, restore on foreground", "Disabled", "Enabled"], "Disabled, restore on foreground")),
-    head("Audio Player Properties"),
-    h("Fill Color", "fill", F::Color("Secondary Background")), h("Playback Button Color", "button", F::Color("Primary")),
-    h("Active Track Color", "active", F::Color("Primary")), h("Inactive Track Color", "inactive", F::Color("Alternate")),
-    h("Elevation", "elevation", F::Num(0.0)),
-    r("Title Text Style", "", F::TextBlock),
-    // right/strips/audioplayer: the time under the track has its own style.
-    head("Playback Duration Text Style"),
-    r("Theme Text Style", "duration.style", F::Style("Label Medium")),
-    h("Font Size", "duration.size", F::Opt), h("Text Color", "duration.color", F::Color("")),
-];
-
-static VIDEO: &[R] = &[
-    r("", "", F::Size),
-    r("Aspect Ratio", "aspect", F::Opt),
-    r("Video Type", "source", F::Choice(SOURCE, "Network")),
-    r("Path", "path", F::Path("https://assets.mixkit.co/videos/529/529-720.mp4")),
-    r("Auto Play", "autoplay", F::Switch(false)),
-    r("Loop Video", "loop", F::Switch(true)),
-    r("Show Controls", "controls", F::Switch(true)),
-    r("Allow Full Screen", "fullscreen", F::Switch(true)),
-    r("Include Playback Speed Menu", "speed", F::Switch(false)),
-    r("Load on Page Load", "preload", F::Switch(true)),
-    r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
-];
-
-static YOUTUBE: &[R] = &[
-    r("", "", F::Size),
-    r("URL", "url", F::Path("https://www.youtube.com/watch?v=GpXjU-ieAKU")),
-    r("Mute Video", "mute", F::Switch(false)),
-    r("Show Controls", "controls", F::Switch(true)),
-    r("Show Full Screen Control", "fullscreen", F::Switch(true)),
-    r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
-    r("Strict related videos", "strict", F::Switch(true)),
-];
-
-static MEDIA: &[R] = &[
-    r("Media Path", "path", F::Text("")),
-    r("UI Builder View", "view", F::Choice(&["Image", "Video"], "Image")),
-    head("Image Properties"),
-    r("", "", F::Size),
-    r("Border Radius", "radius", F::Num(8.0)),
-    r("Box Fit", "fit", F::Fit("Cover")),
-    r("Cached", "cached", F::Switch(false)),
-    head("Video Player Properties"),
-    r("Aspect Ratio", "aspect", F::Opt),
-    r("Auto Play", "autoplay", F::Switch(false)),
-    r("Loop Video", "loop", F::Switch(true)),
-    r("Show Controls", "controls", F::Switch(true)),
-    r("Allow Full Screen", "fullscreen", F::Switch(true)),
-    r("Include Playback Speed Menu", "speed", F::Switch(false)),
-    r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
-];
-
-static PDF: &[R] = &[
-    r("PDF Source", "source", F::Choice(SOURCE, "Network")),
-    r("Network Path", "path", F::Path("http://www.pdf995.com/samples/pdf.pdf")),
-    r("", "", F::Size),
-    r("Horizontal Scroll", "horizontal", F::Switch(false)),
-    head("Proxy Settings"),
-    r("Use Proxy", "proxy", F::Switch(true)),
-    r("Use Custom Proxy URL", "custom_proxy", F::Switch(false)),
-    r("Proxy URL", "proxy_url", F::Text("")).when("custom_proxy"),
-];
-
-static WEB_VIEW: &[R] = &[
-    r("", "", F::Size),
-    r("Webview URL", "url", F::Path("https://flutter.dev")),
-    r("Load content from HTML", "html_on", F::Switch(false)),
-    r("HTML", "html", F::Long("")).when("html_on"),
-    r("Bypass Domain Restrictions", "bypass", F::Switch(false)),
-    r("Force Allow Vertical Scrolling", "vertical", F::Switch(false)),
-    r("Force Allow Horizontal Scrolling", "horizontal", F::Switch(false)),
-];
-
 static GOOGLE_MAP: &[R] = &[
     r("Num Markers", "markers", F::Choice(&["Multiple", "Single", "None"], "None")),
     r("Marker Type", "marker_type", F::Choice(&["Document", "LatLng", "Data Type"], "Document")).when("markers!=None"),
@@ -354,12 +273,12 @@ pub fn rows(kind: Kind) -> &'static [R] {
         Kind::DropDown => crate::widgets::drop_down::ROWS,
         Kind::Calendar => CALENDAR,
         Kind::LanguageSelector => LANGUAGE,
-        Kind::AudioPlayer => AUDIO,
-        Kind::VideoPlayer => VIDEO,
-        Kind::YoutubePlayer => YOUTUBE,
-        Kind::MediaDisplay => MEDIA,
-        Kind::PdfViewer => PDF,
-        Kind::WebView => WEB_VIEW,
+        Kind::AudioPlayer => crate::widgets::audio_player::ROWS,
+        Kind::VideoPlayer => crate::widgets::video_player::ROWS,
+        Kind::YoutubePlayer => crate::widgets::youtube_player::ROWS,
+        Kind::MediaDisplay => crate::widgets::video_player::MEDIA_ROWS,
+        Kind::PdfViewer => crate::widgets::pdf_viewer::ROWS,
+        Kind::WebView => crate::widgets::web_view::ROWS,
         Kind::GoogleMap => GOOGLE_MAP,
         Kind::StaticMap => STATIC_MAP,
         Kind::PlacePicker => PLACE_PICKER,

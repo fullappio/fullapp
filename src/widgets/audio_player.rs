@@ -1,0 +1,153 @@
+//! AudioPlayer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): an audio file from the network or the
+//! app's assets in FFAudioPlayer (a helper class of flutter_flow_widgets.dart over FlutterFlow's fork of
+//! assets_audio_player), with its title in the Title Text Style (the text block: props of crate::widgets::text, editor
+//! right::text_block, without Styling), its colours and elevation, and the playback duration's own style. The helper
+//! class, its import and the packages (assets_audio_player, assets_audio_player_web) stay in codegen.rs (`PACKAGES`,
+//! `widgets_file`), written only when the project has one; the Play Sound / Stop Sound actions (just_audio) are in
+//! actions.rs. Its rows are spec rows (`ROWS`).
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): Pause on Forward Navigation (and its ⚙) and Play in Background aren't
+//! exported, nor the Title Text Style's Text Align and Text Overflow Replacement; the stored `text`, `label`, `fill`
+//! and `radius` of a new player (Audio title, a sample address) have no row and are never exported.
+
+use super::panel::{spec_rows, Editor, Row};
+use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
+use super::video_player::{IS_ASSET, PAUSE_ON_NAVIGATION};
+use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node};
+use crate::widget_specs::{h, head, r, F, R, SOURCE};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::AudioPlayer,
+    description: "An audio player (FFAudioPlayer, over FlutterFlow's assets_audio_player) for a network address or an asset: a title in its text style, the player's \
+        colours and elevation, and the playback duration's style.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+/// The Audio Player rows (right/strips/audioplayer), drawn by right::spec_ui.
+pub(crate) static ROWS: &[R] = &[
+    head("Audio Options"),
+    r("Title", "title", F::Text("")),
+    r("Audio Type", "source", F::Choice(SOURCE, "Network")),
+    r("Path", "path", F::Path("https://filesamples.com/samples/audio/mp3/sample3.mp3")),
+    r("Pause on Forward Navigation", "pause_nav", F::Switch(true)),
+    r("Play in Background", "background", F::Choice(&["Disabled, restore on foreground", "Disabled", "Enabled"], "Disabled, restore on foreground")),
+    head("Audio Player Properties"),
+    h("Fill Color", "fill", F::Color("Secondary Background")), h("Playback Button Color", "button", F::Color("Primary")),
+    h("Active Track Color", "active", F::Color("Primary")), h("Inactive Track Color", "inactive", F::Color("Alternate")),
+    h("Elevation", "elevation", F::Num(0.0)),
+    r("Title Text Style", "", F::TextBlock),
+    // right/strips/audioplayer: the time under the track has its own style.
+    head("Playback Duration Text Style"),
+    r("Theme Text Style", "duration.style", F::Style("Label Medium")),
+    h("Font Size", "duration.size", F::Opt), h("Text Color", "duration.color", F::Color("")),
+];
+
+/// Play in Background (label, the agent's name).
+const BACKGROUND: &[(&str, &str)] = &[("Disabled, restore on foreground", "disabledRestoreOnForeground"), ("Disabled", "disabled"), ("Enabled", "enabled")];
+
+static PROPS: [PropSpec; 27] = [
+    spec_prop!("title", "Title", PropType::Text, SpecValue::Text, "title", Some("title"), "the title above the track; null: none"),
+    PropSpec { label: "Audio Type", help: "the url is an asset of the app (Audio Type Asset); false: a network address (Network); null: false", ..IS_ASSET },
+    spec_prop!("url", "Path", PropType::Text, SpecValue::Text, "path", Some("path"), "the audio file's address or asset path; null: a sample file"),
+    PAUSE_ON_NAVIGATION,
+    spec_prop!("playInBackground", "Play in Background", PropType::Choice(&["disabledRestoreOnForeground", "disabled", "enabled"]), SpecValue::Choice(BACKGROUND),
+        "background", None, "null: disabledRestoreOnForeground; not exported"),
+    spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "the player's background; null: Secondary Background; \"\": none"),
+    spec_prop!("playbackButtonColor", "Playback Button Color", PropType::Color, SpecValue::Color, "button", Some("button"), "null: Primary; \"\": the helper's own"),
+    spec_prop!("activeTrackColor", "Active Track Color", PropType::Color, SpecValue::Color, "active", Some("active"), "null: Primary; \"\": the helper's own"),
+    spec_prop!("inactiveTrackColor", "Inactive Track Color", PropType::Color, SpecValue::Color, "inactive", Some("inactive"), "null: Alternate; \"\": the helper's own"),
+    // Not `elevation`: the stored one is another field (not exported).
+    spec_prop!("playerElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "FFAudioPlayer's elevation; null: 0"),
+    PropSpec { label: "Title Text Style › Theme Text Style", help: "the title's theme text style; empty for Title Large", ..THEME_STYLE },
+    FONT_FAMILY,
+    FONT_WEIGHT,
+    BOLD,
+    FONT_SIZE,
+    COLOR,
+    LINE_HEIGHT,
+    LETTER_SPACING,
+    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..ITALIC },
+    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..UNDERLINE },
+    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..LINE_THROUGH },
+    PropSpec { help: "shown in the panel; not exported", ..TEXT_ALIGN },
+    PropSpec { help: "shown in the panel; not exported", ..OVERFLOW },
+    SHADOWS,
+    spec_prop!("durationThemeStyle", "Playback Duration Text Style › Theme Text Style", PropType::Text, SpecValue::Text, "duration.style", None,
+        "the playback duration's theme text style; null: Label Medium"),
+    spec_prop!("durationFontSize", "Playback Duration Text Style › Font Size", PropType::Number, SpecValue::Number, "duration.size", Some("duration.size"),
+        "null or \"\": the style's"),
+    spec_prop!("durationColor", "Playback Duration Text Style › Text Color", PropType::Color, SpecValue::Color, "duration.color", Some("duration.color"),
+        "null or \"\": the style's"),
+];
+
+/// The Audio Player section (its title hidden: Audio Options follows Value Key): its rows.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+
+/// `FFAudioPlayer(url: …, isAsset: …, title: …, titleStyle: …, elevation: …, durationTextStyle: …)` on one line, then
+/// the colours that aren't Unset.
+pub fn code(g: &Gen, n: &Node) -> Call {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let mut c = Call::new("FFAudioPlayer")
+        .one_line()
+        .arg("url", g.spec_text(p, k, "path"))
+        .arg("isAsset", (ws::text(p, k, "source") == "Asset").to_string())
+        .arg("title", g.spec_text(p, k, "title"))
+        .arg("titleStyle", g.text_style_code(p, if p.style.is_empty() { "Title Large" } else { &p.style }))
+        .arg("elevation", format!("{:.1}", g.number(p, "elevation", ws::num(p, k, "elevation"))))
+        .arg("durationTextStyle", g.spec_style(p, k, "duration"));
+    for (key, arg) in [("fill", "fillColor"), ("button", "playbackButtonColor"), ("active", "activeTrackColor"), ("inactive", "inactiveTrackColor")] {
+        if let Some(color) = g.spec_color(p, k, key) {
+            c = c.arg(arg, color);
+        }
+    }
+    c
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::AudioPlayer).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!((&props["isAsset"]["label"], &props["url"]["bindable"]), (&json!("Audio Type"), &json!("path")));
+        assert_eq!(props["playInBackground"]["choices"].as_array().unwrap().len(), 3);
+        assert_eq!((&props["themeStyle"]["default"], &props["durationColor"]["type"]), (&json!("Title Large"), &json!("color")));
+    }
+
+    /// The agent's title, source, colours, elevation and styles reach FFAudioPlayer; null gives the rows' defaults
+    /// back.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Audio");
+        let audio = Node::new(Kind::AudioPlayer);
+        let id = audio.id;
+        p.pages[0].root.children.push(audio);
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "title": "Hi", "isAsset": true, "url": "assets/audios/a.mp3", "fillColor": "#112233", "playbackButtonColor": "Secondary", "activeTrackColor": "",
+            "inactiveTrackColor": null, "playerElevation": 3, "themeStyle": "Body Large", "color": null, "durationThemeStyle": "Body Small", "durationFontSize": 12,
+            "durationColor": "Primary", "playInBackground": "enabled" })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FFAudioPlayer(url: 'assets/audios/a.mp3', isAsset: true, title: 'Hi', titleStyle: FlutterFlowTheme.of(context).bodyLarge, elevation: 3.0, \
+            durationTextStyle: FlutterFlowTheme.of(context).bodySmall.override(fontSize: 12.0, color: FlutterFlowTheme.of(context).primary), fillColor: Color(0xFF112233), \
+            playbackButtonColor: FlutterFlowTheme.of(context).secondary, inactiveTrackColor: FlutterFlowTheme.of(context).alternate),"), "{code}");
+        let stored = &p.pages[0].root.find(id).unwrap().props;
+        assert_eq!((stored.spec.get("background").map(String::as_str), stored.spec.get("duration.size").map(String::as_str)), (Some("Enabled"), Some("12")));
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["activeTrackColor"], &view["props"]["playerElevation"], &view["props"]["durationColor"]), (&json!(""), &json!(3), &json!("Primary")));
+        assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
+        let e = set(&mut p, json!({ "playInBackground": "always" })).unwrap_err();
+        assert!(e.contains("\"playInBackground\" is one of"), "{e}");
+    }
+}
