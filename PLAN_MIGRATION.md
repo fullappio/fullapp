@@ -564,8 +564,8 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    T4 : PaginatedDataTable 12 états, DataTableHeader 5, DataTable 3 ; export : `data_tables_export_as_before` (page
    entière, un composant, pubspec.yaml et le fichier de support, `golden/widgets/data_tables*`, 10 PaginatedDataTable
    et 3 DataTable) ; diagnostics : `data_table_issues_come_as_before`.
-5. ☐ **Navigation et pages** : ☑ TabBar et ses enfants Tab (registre, 16/11), ☐ PageView, ☐ Carousel, ☐ Expandable,
-   ☐ StickyHeader. AppBar et NavBar ne sont pas des types de widgets dans FlowCraft : ce sont des réglages de la page
+5. ☑ **Navigation et pages** (terminée le 16/11) : ☑ TabBar et ses enfants Tab (registre, 16/11), ☑ PageView, ☑ Carousel,
+   ☑ Expandable, ☑ StickyHeader (registre, 16/11). AppBar et NavBar ne sont pas des types de widgets dans FlowCraft : ce sont des réglages de la page
    (Scaffold, barre de navigation de l'app), traités avec les enveloppes communes en phase 7.
    TabBar, Tab (16/11) : `widgets/tab_bar.rs`, deux SPEC (`SPEC`, `TAB`). TabBar, 44 props aux noms de TabBar /
    FlutterFlowButtonTabBar : `tabBarStyle` (indicator / button / toggleButton), `labelColor` (champ stocké `color`, ⚙
@@ -597,6 +597,44 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    suppression d'un onglet avec sa page (app.rs), left.rs et le canevas inchangés. Signatures T4 : TabBar 12 états,
    Tab 6 ; export : `tab_bars_export_as_before` (page entière, un composant, pubspec.yaml et le fichier de support,
    `golden/widgets/tab_bars*`, 12 TabBar) ; diagnostics : `tab_bar_issues_come_as_before`.
+   PageView, Carousel, Expandable, StickyHeader (16/11) : `widgets/page_view.rs`, `carousel.rs`, `expandable.rs`,
+   `sticky_header.rs`. PageView, 18 props aux noms de PageView / SmoothPageIndicator : `scrollDirection` (horizontal /
+   vertical), `allowSwipe` (false : NeverScrollableScrollPhysics), `keepAlive`, `updateOnSwipe`, `margin`, `initialPage` (⚙
+   « initial_page_index »), `showIndicator`, `indicatorAlignment` (les noms d'AlignmentDirectional de Stack, ou {x, y} hors
+   de la grille), `indicatorPadding`, `dotColor` / `activeDotColor` (⚙ « indicator_inactive » / « indicator_active »),
+   `dotWidth`, `dotHeight`, `dotSpacing` et `dotRadius` (le `spacing` / `radius` de l'effet ; les champs stockés `spacing`
+   et `radius` sont d'un autre sens), `expansionFactor`, `paintStyle` (fill / stroke : l'interrupteur Outline),
+   `activePage` (spec « active_page », la page que montre le canevas, non exportée). Carousel, 11 props aux noms de
+   CarouselOptions : `scrollDirection`, `initialPage`, `enableInfiniteScroll`, `disableCenter` (Wrap items in Center
+   inversé, comme `ignoreGestures` de RatingBar), `viewportFraction`, `enlargeFactor` (0 : enlargeCenterPage false),
+   `autoPlay`, `autoPlayAnimationDuration` (ms), `autoPlayDelay` (ms, sans nom Flutter : autoPlayInterval en est la
+   somme), `pauseAutoPlayInFiniteScroll` (Replay inversé, sans ligne du panneau), `activePage`. Expandable, 13 props :
+   `title` (le texte de l'en-tête, champ stocké `text`, ⚙ « text ») et ses lignes de spec (la table EXPANDABLE de
+   widget_specs.rs devient `expandable::ROWS`) : `activeView`, `initiallyExpanded`, `tapHeaderToExpand`,
+   `tapBodyToExpand`, `tapBodyToCollapse`, `backgroundColor`, `expandedAlignment` (center / start / end),
+   `showTrailingIcon`, `expandIcon` / `collapseIcon` (Collapsed / Expanded Icon, noms du paquet expandable), `iconSize`,
+   `iconColor`. StickyHeader : `overlapHeaders` (spec « overlap » ; la table devient `sticky_header::ROWS`). width /
+   height restent des champs stockés communs. Le code est un arbre : PageView en `Container(` / `Stack(` (`Arg::List`),
+   la marge en `Padding(…, child:` (`Child::Inline`), les pages écrites par `Gen::block`, On Page Swipe en argument en
+   ligne de la première ligne (`PageView(onPageChanged: (value) async {`, comme la réécriture de `widget_callbacks` qu'il
+   remplace, supprimée), les points en `Align(…, child: Padding(…, child:` (`Child::Open` d'un Padding `Child::Inline`) ;
+   Carousel en `Container(` / `CarouselSlider(` / `CarouselOptions(`, les items par `Gen::block` ; Expandable en
+   `ExpansionTile(` et ses enfants (l'original écrit un ExpandablePanel du paquet expandable ; l'écart est gardé) (`Gen::children_block` ; `Gen::children` n'avait plus d'appelant, supprimé) ;
+   StickyHeader en appel dont `header:` / `content:` sont écrits par `Gen::block` (`Gen::one` devient pub(crate)). Aucune
+   extension de `dart.rs`. `uses_page_indicator` et l'import préfixé de smooth_page_indicator sont dans `page_view.rs` ;
+   les paquets (smooth_page_indicator, carousel_slider, sticky_headers) restent dans codegen.rs. Panneau : les mêmes
+   appels ; PageView et Carousel sont un `Editor::Custom` chacun (Indicator Properties et Auto Play Properties restent
+   leurs repliables internes) ; Expandable est Header (`Row::Property`, `Editor::TextLine`) puis `spec_ui` ; StickyHeader
+   `spec_ui`. Le sélecteur « Active Page » au-dessus de Visibility est `page_view::active_page`, appelé par right.rs pour
+   PageView, Carousel et SwipeableStack. Supprimés de right.rs : la branche PageView, la branche Carousel
+   d'`extra_props`, le Header d'Expandable dans la branche des lignes de spec, et deux branches mortes (Expandable
+   après la branche des lignes de spec, StickyHeader dans `extra_props` : une note et un curseur Spacing jamais
+   dessinés ; un avertissement de compilation de moins). Aucune règle propre (`project_issues` inchangé) ; `extra.rs`
+   (pages par défaut, dernière page non supprimable dans app.rs), `variable_sources` (`_ffPageControllers`,
+   `_ffCarouselControllers`), actions.rs, left.rs et le canevas inchangés. Signatures T4 : PageView 10 états, Carousel 8,
+   Expandable 7, StickyHeader 3 ; export : `navigation_widgets_export_as_before` (page entière, un composant,
+   flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/navigation*`, 9 PageView, 7 Carousel, 4 Expandable,
+   5 StickyHeader) ; diagnostics : `navigation_widget_issues_come_as_before`.
 6. ☐ **Spécialisés** : Calendar, Chart, GoogleMap, StaticMap, PlacePicker, lecteurs audio / vidéo / YouTube,
    WebView, PDF, Barcode, Rive, Lottie, SwipeableStack, Draggable, MouseRegion, FlippableCard, Transform,
    Tooltip, LanguageSelector, MediaDisplay.
@@ -730,6 +768,16 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | TabBar | Letter Spacing des deux styles de libellé est écrit avec une décimale : 0,25 devient `letterSpacing: 0.2` (vu dans le test ; même code que le style d'un Text) | Espacement arrondi dans l'app |
 | TabBar | Initial Tab Index lié à une variable n'est pas borné au dernier onglet (`initialIndex: (FFAppState().count).toInt()`), alors que la valeur du panneau l'est (lu dans le code, export vu dans le test) | Erreur d'assertion de DefaultTabController à l'exécution quand la variable dépasse le nombre d'onglets |
 | Tab | Un texte d'onglet lié à une variable (import FlutterFlow, agent) est exporté avec la variable, mais le panneau de l'onglet n'a aucune ⚙ : il montre et modifie le texte écrit, rien ne montre ni n'enlève la variable (vu dans le test et la signature T4 « bound_text »), comme RichTextSpan | Modifier le texte dans l'éditeur ne change pas l'app |
+| PageView | Les ⚙ d'Initial Page Index, d'Inactive / Active Color, de Dot Width / Height, de Spacing, d'Expansion Factor et de Border Radius sont affichées et enregistrées, jamais exportées : la valeur du panneau est écrite (vu dans `navigation_widgets_export_as_before`) | Réglages sans effet |
+| PageView | Generate Dynamic Children est proposé (`inspector::dynamic_supported`) mais ignoré à l'export : la page modèle est écrite une fois, sans liste (vu dans le test) | Une seule page au lieu d'une par élément |
+| PageView, Carousel | Une largeur ou une hauteur liée à une variable ajoute un `SizedBox(width: …, height: …)` extérieur en plus de celles du Container (vu dans le test) | Double boîte inutile dans le Dart, comme Container |
+| PageView, Carousel, Expandable | Les actions Control Page View, Control Carousel et Toggle Expandable (actions.rs) sont exportées comme un commentaire (`// Page View(action: Next, index: 0)  — needs its online service set up…`) (vu dans la référence T5) | Action sans effet dans l'app |
+| Carousel | Les ⚙ de Wrap items in Center widget, Viewport fraction, Shrink factor, Enable auto play, Duration et Delay sont affichées et enregistrées, jamais exportées (vu dans le test) | Réglages sans effet |
+| Carousel | Replay (`carousel.replay`, écrit `pauseAutoPlayInFiniteScroll` inversé) n'a aucune ligne dans le panneau (lu dans le code) | Réglable seulement par l'agent ou l'import |
+| Expandable | Active View (éditeur seulement), Tap Header to Toggle, Tap Body to Expand / Collapse, Collapsed / Expanded Icon, Icon Size et une largeur ou une hauteur fixe ou en % sont affichés et enregistrés, jamais exportés (ExpansionTile) ; les ⚙ de Tap Body to Expand, des icônes et d'Icon Size non plus (vu dans le test) | Réglages sans effet |
+| Expandable | Les Additional Flutter Properties sont affichées et enregistrées, jamais écrites : `insert_additional` cherche « Expandable », absent du code (`ExpansionTile(`) (vu dans le test) | Réglage sans effet |
+| Expandable | Une variable sur Initially Expanded (« initial ») ou Has Icon (« has_icon ») (import, agent) est exportée, mais ces lignes du panneau n'ont pas de ⚙ : rien ne montre ni n'enlève la variable (lu dans le code, export vu dans le test), comme RichTextSpan | Modifier l'interrupteur dans l'éditeur ne change pas l'app |
+| StickyHeader | La ⚙ d'Allow Header Overlap est affichée et enregistrée, jamais exportée (vu dans le test) | Réglage sans effet |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
