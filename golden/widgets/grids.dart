@@ -186,7 +186,7 @@ primary: false,
             ),
             Expanded(flex: 1, child:
               GridView(
-                padding: EdgeInsets.fromLTRB(0, FFAppState().value, 0, FFAppState().value),
+                padding: EdgeInsets.fromLTRB(0, (FFAppState().value).toDouble(), 0, (FFAppState().value).toDouble()),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: (FFAppState().count).toInt(), crossAxisSpacing: (FFAppState().value).toDouble(), mainAxisSpacing: (FFAppState().value).toDouble(), childAspectRatio: (FFAppState().value).toDouble()),
                 scrollDirection: (FFAppState().flag) ? Axis.horizontal : Axis.vertical,
                 shrinkWrap: FFAppState().flag,

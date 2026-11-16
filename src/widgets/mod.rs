@@ -2702,6 +2702,15 @@ mod tests {
         assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (FFAppState().count).toDouble(), 0, (FFAppState().count).toDouble()),"), "\n{got}");
     }
 
+    /// A GridView's Start / End Spacing from an Integer variable is a double in EdgeInsets, as ListView's.
+    #[test]
+    fn a_grid_view_integer_start_end_spacing_is_a_double() {
+        let mut n = Node::new(Kind::GridView);
+        n.id = 9535;
+        let got = integer_start_end_spacing(n);
+        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (FFAppState().count).toDouble(), 0, (FFAppState().count).toDouble()),"), "\n{got}");
+    }
+
     /// A font weight of 0 (the style's, from the agent or an import) writes no fontWeight, on every widget: a Button
     /// and a Text wrote `FontWeight.w0`.
     #[test]

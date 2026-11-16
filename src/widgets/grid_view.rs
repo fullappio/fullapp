@@ -131,9 +131,9 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let (lead_v, trail_v) = (p.list_view.start_spacing.unwrap_or(0.0), p.list_view.end_spacing.unwrap_or(0.0));
     let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
-    // Start / End Spacing or their variables (⚙: right/strips/gridview).
-    let lead = crate::bindings::dart_value(g.project, p, "start_spacing").unwrap_or_else(|| format!("{lead_v:.1}"));
-    let trail = crate::bindings::dart_value(g.project, p, "end_spacing").unwrap_or_else(|| format!("{trail_v:.1}"));
+    // Start / End Spacing or their variables (⚙: right/strips/gridview), a variable as a double (an Integer one too).
+    let lead = format!("{:.1}", g.number(p, "start_spacing", lead_v));
+    let trail = format!("{:.1}", g.number(p, "end_spacing", trail_v));
     let padding = if lead_v > 0.0 || trail_v > 0.0 || p.bindings.contains_key("start_spacing") || p.bindings.contains_key("end_spacing") {
         if horizontal { format!("EdgeInsets.fromLTRB({lead}, 0, {trail}, 0)") } else { format!("EdgeInsets.fromLTRB(0, {lead}, 0, {trail})") }
     } else {
