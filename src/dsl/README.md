@@ -1,0 +1,102 @@
+# Pages in Dart
+
+Each page of the FlowCraft project is a Dart file you can read and edit (`dsl/<Page>.dart`), and each component
+too. It is written like Flutter, but it is not compiled: FlowCraft reads it back into the builder exactly, then
+generates the real Flutter code from it. Edit the file, then check it; every problem comes back with its line and
+column.
+
+```dart
+// FlowCraft page "HomePage" — edit it, then check it (see dsl/README.md).
+final homePage = Page(
+  id: 12,
+  name: 'HomePage',
+  route: '/homePage',
+  root: Column(
+    id: 34,
+    mainAxisAlignment: 'spaceBetween',
+    height_mode: 'Fill',
+    width_mode: 'Fill',
+    children: [
+      Text(id: 56, text: 'Hello', color: '#FF5722', fontSize: 24.0),
+      Button(
+        id: 57,
+        text: 'Book now',
+        flows: [{'actions': [{'NavigateTo': {'page': 5}}], 'trigger': 'OnTap'}],
+      ),
+    ],
+  ),
+);
+```
+
+## The file
+
+- One page per file: `final <name> = Page(…);` (a component: `final <name> = Component(id: …, name: …, root: …);`).
+- `Page(…)` takes `id`, `name`, `route`, `root` (its widget tree) and the other page settings that differ from a
+  new page, under the names project.json uses (`app_bar`, `on_load`, `params`, `state`, `safe_area`, `background`…).
+- Only pages and components are written in Dart. App state, data types, the theme and the settings stay in
+  project.json / the MCP tools.
+
+## Widgets
+
+- A widget is `Kind(…)` with **named arguments only**. The kinds are the builder's (Column, Row, Container, Stack,
+  Text, Button, Image, Icon, TextField, ListView…): `get_schema` lists them and describes each one's props.
+- Its props use Flutter's names (`fontSize`, `textAlign`, `mainAxisAlignment`…) as `get_schema` gives them. The
+  settings every widget has (`padding`, `align`, `width`, `width_mode`, `visible`…) keep the names you see in the
+  file: copy them from a widget that has them.
+- A widget lists **only what differs from a new widget of its kind**: leave an argument out and it takes its
+  default.
+- Its other fields, when set: `name`, `inspector`, `animations` (its effects), `flows` (its actions), then
+  `children: […]`. `child: Text(…)` is read as a list of one. A kind with a prop of the same name keeps the prop's
+  name for the prop, and the field gets `widget` in front: a RiveAnimation's `animations` are the Rive animations it
+  plays, its effects are `widgetAnimations`.
+- **Ids**: keep the `id` of every widget you keep or change. A new widget has no `id` (or `id: 0`): FlowCraft gives
+  it one. Never copy an id: a repeated id is replaced by a new one, with a warning.
+
+## Values
+
+Values are written as Dart literals:
+
+- strings: `'Hello'` or `"Hello"`, escapes as in Dart (`\n`, `\'`, `\u{1F600}`); a dollar sign is `\$`
+  (string interpolation `$name` is refused);
+- numbers: `24`, `24.0`, `-1.5`, `0.5` (`24` is fine for a decimal prop);
+- `true`, `false`, `null`;
+- lists `[1, 2]` and maps with string keys `{'key': value}`.
+
+**Colours**: in the props `get_schema` describes, a theme colour's name (`'Primary'`, `'Primary Text'`), `'#RRGGBB'`
+or `'#AARRGGBB'`, or `null` for none. In the other fields, the stored form: `{'Theme': 'Primary'}`,
+`{'Custom': [255, 87, 34, 255]}` (r, g, b, a), or `{'Hex': '#FF5722'}`.
+
+**Choices** are strings: `mainAxisAlignment: 'spaceBetween'`, not `MainAxisAlignment.spaceBetween`.
+
+**Actions** (`flows`, a page's `on_load`) are maps for now, shaped as in project.json: copy an existing one and
+change it.
+
+## Accepted, as Flutter code often has it
+
+`const` or `new` before a widget or a value, `<Widget>[…]`, comments (`//`, `/* */`), a trailing comma or not,
+double quotes, raw strings (`r'…'`), adjacent strings (`'a' 'b'`), `final Page homePage = …` or just `Page(…)`.
+
+## Refused (with a message saying where and what to write instead)
+
+- variables and Flutter constants: `Colors.red`, `MainAxisAlignment.center`, `double.infinity`, `myText`;
+- calls other than a widget: `EdgeInsets.all(8)` (write `padding: [8.0, 8.0, 8.0, 8.0]`, start, top, end, bottom),
+  `Theme.of(context)`, functions;
+- Flutter widgets that are settings here: `Padding`, `Center` / `Align`, `Expanded` / `Flexible`, `SizedBox`,
+  `GestureDetector` / `InkWell`, `SingleChildScrollView`, `Scaffold`: set `padding`, `align`, `flex`, `flows`,
+  `scrollable` on the widget itself;
+- positional arguments (`Text('Hello')`: write `Text(text: 'Hello')`);
+- string interpolation, operators (`'a' + b`, `x ?? y`, `a ? b : c`), `if` / `for` / `...` in lists;
+- imports, classes, functions, and more than one page in a file.
+
+## Errors
+
+Each problem says where it is, in which widget, and what to do:
+
+```
+8:7: unknown widget Txt; did you mean Text?
+8:20: Text #56: unknown argument fontsize; did you mean fontSize?
+8:30: Text #56: fontSize can't be 'big': expected a number
+10:5: found `]` but Text( opened at 8:7 isn't closed: add ) before it
+```
+
+Fix them all, then check again.

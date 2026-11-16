@@ -1257,14 +1257,63 @@ But : le canevas dessine exactement comme Flutter, à froid, sans moteur Flutter
 
 But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
 
-- ☐ **Définir le sous-ensemble Dart** : une page = une classe avec un `build` composé d'appels de widgets aux
-  arguments Flutter ; actions écrites comme des appels de la bibliothèque (`actions.navigateTo(...)`) ;
-  variables par leur nom. Exemples écrits dans `dsl/README.md`.
-- ☐ **Écrivain** : modèle → `dsl/<page>.dart`, produit par le registre.
-- ☐ **Lecteur** : `dsl/<page>.dart` → modèle, avec tree-sitter-dart en Rust, chaque widget validé par le
-  registre ; ce qui n'entre pas dans le sous-ensemble donne un diagnostic précis (ligne, colonne, correction).
-- ☐ **Aller-retour garanti** : pour chaque projet de test, modèle → Dart → modèle donne exactement le même
-  projet (test automatique).
+- ☑ **Définir le sous-ensemble Dart** (17/11, étape 1 sur 2 : le format seul, rien de branché dans l'application).
+  Une page est une expression, pas une classe : `final homePage = Page(id:, name:, route:, …, root: Column(…));`, un
+  composant `Component(id:, name:, root:)`. Un widget est exactement la vue JSON de l'agent (`ai_builder::compact_node`)
+  sans le JSON : `Kind(id:, …)` avec les props du registre sous leurs noms Flutter (dans l'ordre du registre), puis les
+  autres champs stockés sous leur nom (`padding`, `width_mode`…), puis `name`, `inspector`, `animations`, `flows`, puis
+  `children: […]` ; seul ce qui diffère d'un widget neuf est écrit. Les valeurs sont le JSON écrit en littéraux Dart
+  (texte JSON exact des nombres, `'…'` avec `\`, `'`, `$` échappés, cartes `{'clé': valeur}`). La page ne garde que ce
+  qui diffère d'une page neuve (`app_bar`, `on_load`…, noms de project.json). Exemple et règles pour l'agent :
+  `src/dsl/README.md` (`dsl::README`, son exemple est vérifié par un test).
+  Décisions :
+  - **Actions en cartes pour l'instant** (`flows: [{'actions': [{'NavigateTo': {'page': 5}}], 'trigger': 'OnTap'}]`),
+    comme dans project.json ; les appels `actions.navigateTo(…)` viendront avec le banc T7 s'ils aident.
+  - **Seules les pages et les composants passent en Dart** ; état de l'app, types de données, thème et réglages restent
+    en JSON / MCP.
+  - Un type qui a un prop du nom d'un champ du widget garde le nom pour le prop : les effets d'un RiveAnimation (prop
+    `animations`) s'écrivent `widgetAnimations` (seul cas ; test `widget_arguments_never_collide`).
+- ☑ **Écrivain** : `dsl::page_to_dart` / `dsl::component_to_dart` (`src/dsl/mod.rs`), sur `compact_node` : la vue Dart
+  et la vue JSON sont les mêmes données. Mise en page fixe : 2 espaces, un argument par ligne au-delà de 100 colonnes,
+  virgules finales.
+- ☑ **Lecteur** : `dsl::page_from_dart(texte, &Project, page_remplacée) -> Result<(Page, avertissements), Vec<DslError>>`
+  (et `component_from_dart`). **Pas de tree-sitter** : lexeur et analyseur à descente récursive écrits à la main
+  (`src/dsl/parse.rs`, ≈ 600 lignes), pour des messages précis sur un petit sous-ensemble. Il reconstruit le JSON de
+  l'agent puis le complète par le même chemin que project.json (`ai_builder::fix_node`, `ai_builder::complete_page`
+  extrait de `load_agent_project_checked`) ; chaque widget est d'abord lu seul pour situer chaque problème sur son
+  argument. Messages : `8:20: Text #56: unknown argument fontsize; did you mean fontSize?`, `8:7: unknown widget Txt;
+  did you mean Text?`, `8:30: Text #56: fontSize can't be 'big': expected a number`, `10:5: found ] but Text( opened at
+  8:7 isn't closed: add ) before it`, `8:12: Text #56: positional argument: every argument is named (text: …)`.
+  Acceptés : guillemets doubles, `const` / `new`, `<Widget>[…]`, commentaires, virgule finale ou non, chaînes brutes et
+  accolées, `24` pour un décimal, `child:` pour un seul enfant, `{'Hex': …}`. Refusés avec un message : variables et
+  constantes Flutter (`Colors.red`, `MainAxisAlignment.center` → « maybe 'center' »), appels (`EdgeInsets.all(8)`),
+  enveloppes Flutter qui sont des réglages ici (`Padding`, `Center`, `Expanded`, `SizedBox`… avec le réglage à
+  écrire), interpolation, opérateurs, imports, positionnels. Un id répété (dans le fichier, ou pris par une autre page
+  ou un autre composant) est remplacé, avec un avertissement situé ; `id: 0` ou pas d'id pour un widget neuf.
+- ☑ **Aller-retour garanti** : `every_page_and_component_reads_back_the_same` — les 47 pages et 25 composants de
+  `golden/projects/*.json` et de `kitchen_sink()` écrits en Dart puis relus donnent la même `Page` / le même
+  `Component` (sans avertissement), et réécrits le même texte ; nombres f32 relus au bit près, chaînes avec tous les
+  échappements. Plus 15 erreurs types testées avec leur texte exact (`mistakes_are_said_where_they_are`).
+  **Tailles** (plus grande page de chaque projet, tokens ≈ caractères / 4,
+  `cargo test dart_view_sizes -- --ignored --nocapture`) :
+
+  | projet | page | widgets | get_page (JSON compact) | JSON indenté (project.json) | Dart | Dart sans indentation |
+  |---|---|---|---|---|---|---|
+  | kitchen_sink | HomePage | 151 | 6 284 | 16 605 | 12 187 | 5 585 |
+  | ai_small | HomePage | 5 | 723 | 1 328 | 1 231 | 888 |
+  | medica | DoctorsPage | 194 | 21 491 | 95 735 | 55 783 | 20 695 |
+  | rendez_vous | HomePage | 77 | 6 909 | 27 660 | 20 619 | 6 691 |
+  | tasks | TasksPage | 11 | 1 020 | 1 956 | 1 533 | 1 135 |
+  | tiny | HomePage | 2 | 204 | 441 | 564 | 386 |
+  | travel_app | SavedPage | 36 | 3 314 | 8 985 | 5 592 | 3 318 |
+  | vocostar | UserPlayerMedia | 29 | 1 005 | 3 012 | 1 879 | 1 053 |
+
+  Lecture : sans son indentation, le Dart a la taille du JSON compact de `get_page` sur les grandes pages (0,89 à
+  1,05 fois ; plus sur les petites, car `get_page` n'a pas les champs de la page : 1,9 fois sur tiny) ; l'indentation
+  le porte à 1,5 à 3 fois `get_page` (caractères / 4 compte chaque espace, un vrai tokeniseur regroupe les suites
+  d'espaces : à mesurer au banc T7). Il est plus court que le project.json indenté que l'agent édite sans MCP sur 7
+  projets sur 8 (de 7 à 42 % ; tiny, 2 widgets, est 28 % plus long à cause des champs de sa page). Le gain attendu du
+  Dart est dans la justesse (l'agent écrit du Flutter), à vérifier en T7.
 - ☐ **Commandes de l'agent** : `flowcraft check` (essai à blanc, diagnostics) et `flowcraft apply` (application
   comme une seule commande annulable, avec contrôle de révision et version enregistrée).
 - ☐ **MCP** : `get_schema`, `get_page_dart`, `apply_page_dart`, `validate`, `get_diagnostics`,

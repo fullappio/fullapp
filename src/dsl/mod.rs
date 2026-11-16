@@ -35,6 +35,9 @@ use crate::model::{Component, Kind, Node, Page, Project};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
+/// What the agent reads to write these files (dsl/README.md in its folder).
+pub const README: &str = include_str!("README.md");
+
 /// Lines are kept within this many characters where they can be (a long string stays on its line).
 const WIDTH: usize = 100;
 

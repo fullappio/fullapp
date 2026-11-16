@@ -129,6 +129,20 @@ fn a_small_page_is_written_like_flutter() {
     assert!(page_from_dart(&text, &p, Some(12)).unwrap().0 == p.pages[0]);
 }
 
+/// The example of README.md is a page as FlowCraft writes it: read, then written again, the same text.
+#[test]
+fn the_readme_example_is_a_page_as_written() {
+    let example = README.split("```dart\n").nth(1).and_then(|r| r.split("```").next()).unwrap();
+    let p = Project::blank("Readme");
+    let (page, warnings) = page_from_dart(example, &p, None).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(page_to_dart(&p, &page), example);
+    // A colour in a stored field may also be written {'Hex': …}.
+    let hex = example.replace("route: '/homePage',", "route: '/homePage',\n  background: {'Hex': '#FF5722'},");
+    let (page, _) = page_from_dart(&hex, &p, None).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    assert_eq!(page.background, crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 255]));
+}
+
 /// What an agent naturally writes that isn't the writer's own form reads as the same page.
 #[test]
 fn natural_dart_variations_read_the_same() {
@@ -229,4 +243,30 @@ fn repeated_ids_get_new_ones_with_a_warning() {
     ]);
     let ids: Vec<u64> = page.root.children.iter().map(|c| c.id).collect();
     assert!(ids[0] == 56 && ids[1] != 56 && ids[2] != 99, "{ids:?}");
+}
+
+/// Sizes of the Dart view and of the agent's JSON view (get_page) of the biggest page of each test project, for
+/// PLAN_MIGRATION.md: `cargo test dart_view_sizes -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn dart_view_sizes() {
+    println!("| projet | page | widgets | get_page (JSON compact) | arbre JSON seul | JSON indenté (project.json) | Dart | Dart sans indentation | Dart / get_page |");
+    println!("|---|---|---|---|---|---|---|---|---|");
+    for (name, p) in test_projects() {
+        let Some(page) = p.pages.iter().max_by_key(|pg| crate::ai_builder::compact_node(&pg.root).to_string().len()) else { continue };
+        let tree = crate::ai_builder::compact_node(&page.root).to_string();
+        let mut outline = String::new();
+        crate::mcp::outline(&page.root, 0, &mut outline);
+        let get_page = format!("{outline}\nFull tree:\n{tree}");
+        let dart = page_to_dart(&p, page);
+        let mut widgets = 0;
+        page.root.walk(&mut |_| widgets += 1);
+        let t = |s: &str| s.chars().count() / 4;
+        // The tree as the agent's project.json shows it (format 2, pretty), and the Dart without its indentation.
+        let mut saved = serde_json::to_value(&page.root).unwrap();
+        crate::storage::compact_tree(&mut saved);
+        let pretty = serde_json::to_string_pretty(&saved).unwrap();
+        let flat: String = dart.lines().map(str::trim_start).collect::<Vec<_>>().join("\n");
+        println!("| {name} | {} | {widgets} | {} | {} | {} | {} | {} | {:.0} % |", page.name, t(&get_page), t(&tree), t(&pretty), t(&dart), t(&flat), t(&dart) as f64 * 100.0 / t(&get_page) as f64);
+    }
 }
