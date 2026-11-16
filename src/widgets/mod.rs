@@ -199,3 +199,24 @@ pub fn schema(kind: Kind) -> Option<Value> {
         "colors": "a theme colour name (\"Primary\", \"Primary Text\"…), \"#RRGGBB\" or \"#AARRGGBB\", or null",
         "common": "padding, alignment, visibility and the other props every widget has keep their stored names (see get_page)" }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A registry name that is also a stored field must be that same field: the agent's project.json carries stored
+    /// fields, and the registry would read a field of another meaning as the prop (`width` on VerticalDivider).
+    #[test]
+    fn a_prop_name_never_shadows_another_stored_field() {
+        let stored: Vec<String> = serde_json::to_value(Props::default()).unwrap().as_object().unwrap().keys().cloned().collect();
+        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer]).collect();
+        for kind in kinds {
+            let Some(spec) = spec(kind) else { continue };
+            for prop in spec.props {
+                if stored.iter().any(|s| s == prop.name) {
+                    assert!(prop.fields.contains(&prop.name), "{kind:?}: \"{}\" is also the stored field \"{}\", which the prop doesn't store", prop.name, prop.name);
+                }
+            }
+        }
+    }
+}

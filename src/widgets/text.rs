@@ -185,15 +185,15 @@ static PROPS: [PropSpec; 21] = [
         get: |p| json!(p.min_font_size), set: |p, v| { p.min_font_size = from("minFontSize", v)?; Ok(()) } },
     PropSpec { name: "selectable", label: "Selectable", ty: PropType::Bool, optional: false, help: "the person can select the text; no actions then", binding: None, fields: &["selectable"],
         get: |p| json!(p.selectable), set: |p, v| { p.selectable = from("selectable", v)?; Ok(()) } },
-    PropSpec { name: "gradient", label: "Gradient", ty: PropType::Object, optional: true, help: "{\"colors\": [colour, …], \"direction\": \"Ltr\"|\"Rtl\"|\"Ttb\"|\"Btt\", \"radial\": bool, \"radius\": number}; turns autoSize off", binding: None, fields: &["text_gradient", "auto_size"],
+    PropSpec { name: "textGradient", label: "Gradient", ty: PropType::Object, optional: true, help: "{\"colors\": [colour, …], \"direction\": \"Ltr\"|\"Rtl\"|\"Ttb\"|\"Btt\", \"radial\": bool, \"radius\": number}; turns autoSize off", binding: None, fields: &["text_gradient", "auto_size"],
         get: |p| p.text_gradient.as_ref().map(|g| json!({ "colors": g.colors.iter().map(color_value).collect::<Vec<_>>(), "direction": g.direction, "radial": g.radial, "radius": g.radius })).unwrap_or(serde_json::Value::Null),
         set: |p, v| {
             let serde_json::Value::Object(mut o) = v else { crate::model::set_text_gradient(p, false); return Ok(()) };
             let colors = match o.remove("colors") {
-                Some(serde_json::Value::Array(a)) => a.into_iter().map(|c| color_from("gradient.colors", c)).collect::<Result<Vec<_>, _>>()?,
+                Some(serde_json::Value::Array(a)) => a.into_iter().map(|c| color_from("textGradient.colors", c)).collect::<Result<Vec<_>, _>>()?,
                 _ => crate::model::TextGradient::default().colors,
             };
-            let mut g: crate::model::TextGradient = from("gradient", serde_json::Value::Object(o))?;
+            let mut g: crate::model::TextGradient = from("textGradient", serde_json::Value::Object(o))?;
             g.colors = colors;
             crate::model::set_text_gradient(p, true);
             p.text_gradient = Some(g);
