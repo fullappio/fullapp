@@ -1354,6 +1354,132 @@ mod tests {
         assert_eq!(got, expected, "\n{got}");
     }
 
+    /// TextFields in each of their forms, on a whole page (its `_ffValues` and `_ffFocus` lines): new; label, hint and
+    /// initial value with On Change and On Submit actions; password fields (eye icon reachable by keyboard with a focus
+    /// border, not reachable, without the icon); mask, filter, clear icon and the other Additional Properties; multiline
+    /// with Min / Max Lines, Max Length and the counter hidden; custom label / hint / error styles with an underline,
+    /// the decoration rows and a prefix icon; no border; every ⚙ from variables; On Focus Change with an Additional
+    /// Property; Additional Flutter Properties; a fixed width and no label. The code the generator wrote before TextField
+    /// moved to the registry.
+    #[test]
+    fn text_fields_export_as_before() {
+        use crate::bindings::Input;
+        use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let fields = |n: &mut Node, entries: &[(&str, VarType, &str)]| {
+            for (key, ty, value) in entries { n.inspector.widget_fields.insert((*key).into(), Input::literal(*ty, *value)); }
+        };
+        let spec = |p: &mut Props, entries: &[(&str, &str)]| {
+            for (key, value) in entries { p.spec.insert((*key).into(), (*value).into()); }
+        };
+        let flow = |n: &mut Node, trigger: Trigger, actions: Vec<Action>| n.flows.push(ActionFlow { trigger, actions });
+        let snack = |m: &str| vec![Action::ShowSnackBar { message: m.into(), millis: 4000 }];
+        let node = |id: u64| { let mut n = Node::new(Kind::TextField); n.id = id; n };
+        let mut p = Project::blank("Fields");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+
+        let mut plain = node(9401);
+        flow(&mut plain, Trigger::OnChanged, snack("Typed"));
+        let mut submit = node(9402);
+        submit.props.label = "Email".into();
+        submit.props.hint = "you@example.com".into();
+        submit.props.text_field.initial_value = "It's me".into();
+        submit.props.text_align = TextAlignment::Center;
+        flow(&mut submit, Trigger::OnChanged, snack("Changed"));
+        flow(&mut submit, Trigger::OnSubmit, vec![Action::ShowSnackBar { message: "Sent".into(), millis: 2000 }, Action::NavigateBack]);
+        fields(&mut submit, &[("keyboardType", VarType::String, "emailAddress"), ("textInputAction", VarType::String, "next"), ("autocomplete", VarType::Boolean, "true"),
+            ("autofillHints", VarType::String, "AutofillHints.email"), ("maxLength", VarType::Integer, "0")]);
+        let mut password = node(9403);
+        password.props.label = "Password".into();
+        password.props.obscure = true;
+        password.props.password_toggle = true;
+        password.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, padding: 2.0, ..Default::default() });
+        fields(&mut password, &[("autocomplete", VarType::Boolean, "true"), ("autofillHints", VarType::String, "AutofillHints.password")]);
+        let mut unreachable_eye = node(9404);
+        unreachable_eye.props.obscure = true;
+        unreachable_eye.props.password_toggle = true;
+        unreachable_eye.props.password_icon_traversal = false;
+        let mut hidden = node(9405);
+        hidden.props.obscure = true;
+        let mut masked = node(9406);
+        fields(&mut masked, &[("mask", VarType::String, "(###) ###-####"), ("filter", VarType::String, "[0-9]"), ("showClearIcon", VarType::Boolean, "true"), ("readOnly", VarType::Boolean, "true"),
+            ("cursorColor", VarType::Color, "#FF5722"), ("enabled", VarType::Boolean, "false"), ("autofocus", VarType::Boolean, "true"), ("textCapitalization", VarType::String, "words"),
+            ("enableInteractiveSelection", VarType::Boolean, "false")]);
+        let mut custom_mask = node(9407);
+        fields(&mut custom_mask, &[("mask", VarType::String, "custom"), ("filter", VarType::String, "custom"), ("keyboardType", VarType::String, "numberWithOptions(decimal: true)")]);
+        let mut multiline = node(9408);
+        fields(&mut multiline, &[("keyboardType", VarType::String, "multiline"), ("minLines", VarType::Integer, "2"), ("maxLines", VarType::Integer, "5"), ("maxLength", VarType::Integer, "200"),
+            ("maxLengthEnforcement", VarType::String, "enforced"), ("hideCounter", VarType::Boolean, "true")]);
+        let mut styled = node(9409);
+        let s = &mut styled.props;
+        s.style = "Title Medium".into();
+        s.button.font_family = "Inter".into();
+        s.button.font_weight = 700;
+        s.italic = true;
+        s.underline = true;
+        s.button.strikethrough = true;
+        s.font_size = 18.0;
+        s.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        s.button.line_height = 1.4;
+        s.button.letter_spacing = 0.5;
+        s.text_align = TextAlignment::End;
+        s.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+        s.text_overflow = Some(TextOverflowMode::Ellipsis);
+        s.icon = "email".into();
+        spec(s, &[("label.custom", "true"), ("label.style", "Title Small"), ("label.size", "12"), ("label.color", "Primary"), ("hint.custom", "true"), ("hint.style", "Body Small"),
+            ("hint.size", "11.5"), ("hint.color", "#e53935ff"), ("error.custom", "true"), ("error.size", ""), ("error.color", "")]);
+        let tf = &mut s.text_field;
+        tf.border_type = "Underline".into();
+        tf.not_filled = true;
+        tf.align_label_with_hint = true;
+        tf.focus_border_color = ColorRef::theme("Secondary");
+        tf.error_border_color = ColorRef::theme("Error");
+        tf.hover_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        tf.content_padding = [8.0, 4.0, 8.0, 0.0];
+        tf.dense = true;
+        s.border_color = ColorRef::theme("Secondary");
+        s.fill = ColorRef::None;
+        s.border_width = 1.0;
+        s.radius = 0.0;
+        let mut no_border = node(9410);
+        no_border.props.text_field.border_type = "None".into();
+        no_border.props.text_field.error_border_color = ColorRef::Custom([0xE5, 0x39, 0x35, 0xFF]);
+        no_border.props.icon = "star".into();
+        no_border.props.style.clear();
+        let mut bound = node(9411);
+        bound.props.text_field.focus_border_color = ColorRef::theme("Primary");
+        bound.props.text_field.error_border_color = ColorRef::theme("Error");
+        bound.props.text_field.hover_color = ColorRef::theme("Accent 1");
+        spec(&mut bound.props, &[("label.custom", "true")]);
+        for (key, name, ty) in [("value", "value", "Double"), ("label", "name", "String"), ("hint", "value", "Double"), ("width", "value", "Double"), ("font_size", "value", "Double"),
+            ("color", "tint", "Color"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double"), ("label.size", "value", "Double"), ("label.color", "tint", "Color"),
+            ("border_color", "tint", "Color"), ("fill", "tint", "Color"), ("border_width", "value", "Double"), ("radius", "value", "Double"), ("focus_border_color", "tint", "Color"),
+            ("error_border_color", "tint", "Color"), ("hover_color", "tint", "Color")] {
+            bind(&mut bound.props, key, name, ty);
+        }
+        let mut focus_change = node(9412);
+        flow(&mut focus_change, Trigger::OnFocusChange, snack("Focus"));
+        flow(&mut focus_change, Trigger::OnSubmit, vec![Action::NavigateBack]);
+        fields(&mut focus_change, &[("maxLength", VarType::Integer, "10")]);
+        let mut additional = node(9413);
+        additional.inspector.additional_properties = "enableSuggestions: false,".into();
+        fields(&mut additional, &[("autofocus", VarType::Boolean, "true")]);
+
+        let mut fixed = node(9414);
+        fixed.props.width_mode = crate::model::SizeMode::Fixed;
+        fixed.props.width = 240.0;
+        fixed.props.label.clear();
+
+        p.pages[0].root.children = vec![plain, submit, password, unreachable_eye, hidden, masked, custom_mask, multiline, styled, no_border, bound, focus_change, additional, fixed];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let expected = include_str!("../../golden/widgets/text_fields.dart");
+        assert_eq!(got, expected, "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

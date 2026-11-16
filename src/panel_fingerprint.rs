@@ -12,7 +12,7 @@ mod tests {
 
     /// The panel's shapes, one a line, in drawing order: kind, rounded geometry, colour and text. The panel is the
     /// one of the widget `id` of `node`: `node` itself, or one of its children (a RichText's span).
-    fn fingerprint_selected(node: Node, id: u64) -> String {
+    fn fingerprint_selected(node: Node, id: u64, clicks: &[&str]) -> String {
         let ctx = egui::Context::default();
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
@@ -43,6 +43,12 @@ mod tests {
         app.selected = Some(id);
         app.right = RightTab::Properties;
         let size = [1500.0, 9000.0];
+        // Labels clicked first (a section folded by default opened), the pointer then gone so that nothing shows
+        // hovered.
+        for label in clicks {
+            crate::audit::ui_test::click(&ctx, &mut app, size, label);
+            crate::audit::ui_test::frame(&ctx, &mut app, size, vec![egui::Event::PointerGone]);
+        }
         let mut output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
         for _ in 0..3 {
             output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
@@ -192,9 +198,95 @@ mod tests {
         ]
     }
 
+    /// A TextField with its Additional Properties fields (`inspector.widget_fields`) set.
+    fn text_field_with(f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(Kind::TextField);
+        n.id = 4243;
+        f(&mut n);
+        n
+    }
+
+    fn field_input(n: &mut Node, entries: &[(&str, VarType, &str)]) {
+        for (key, ty, value) in entries {
+            n.inspector.widget_fields.insert((*key).into(), crate::bindings::Input::literal(*ty, *value));
+        }
+    }
+
+    /// The TextField panel before it moved to the registry (phase 4), in every state: label, hint and initial value;
+    /// the custom label / hint / error styles; each border type with the decoration rows changed; the text block
+    /// styled; a fixed width with Min / Max Lines; the Icon Properties section (folded by default) opened, empty and
+    /// with a prefix icon; the password field, its eye icon and keyboard traversal (with a focus border); the
+    /// Additional Properties (keyboard type, capitalization, submit type, autofill, max length and its counter, mask,
+    /// filter, clear icon, read only, disabled, autofocus, cursor colour); the ⚙ rows from variables.
+    fn text_field_more_configurations() -> Vec<(&'static str, Node, &'static [&'static str])> {
+        vec![
+            ("label_hint", text_field_with(|n| {
+                n.props.label = "Email".into();
+                n.props.hint = "you@example.com".into();
+                n.props.text_field.initial_value = "Marie".into();
+                n.props.text_field.align_label_with_hint = true;
+            }), &[]),
+            ("custom_styles", text_field_with(|n| {
+                spec(&mut n.props, &[("label.custom", "true"), ("label.style", "Title Small"), ("label.size", "12"), ("label.color", "Primary"),
+                    ("hint.custom", "true"), ("hint.style", "Body Small"), ("hint.size", "11.5"), ("hint.color", "#e53935ff"),
+                    ("error.custom", "true"), ("error.style", "Label Small"), ("error.size", ""), ("error.color", "")]);
+            }), &[]),
+            ("underline", text_field_with(|n| {
+                let tf = &mut n.props.text_field;
+                tf.border_type = "Underline".into();
+                tf.not_filled = true;
+                tf.focus_border_color = ColorRef::theme("Primary");
+                tf.error_border_color = ColorRef::theme("Error");
+                tf.hover_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+                tf.content_padding = [8.0, 4.0, 8.0, 4.0];
+                tf.dense = true;
+                n.props.border_color = ColorRef::theme("Secondary");
+                n.props.fill = ColorRef::None;
+                n.props.border_width = 1.0;
+                n.props.radius = 0.0;
+            }), &[]),
+            ("no_border", text_field_with(|n| { n.props.text_field.border_type = "None".into(); n.props.text_field.error_border_color = ColorRef::Custom([0xE5, 0x39, 0x35, 0xFF]); }), &[]),
+            ("outline_chosen", text_field_with(|n| n.props.text_field.border_type = "Outline".into()), &[]),
+            ("text_block", text_field_with(|n| { styled_text_block(&mut n.props); n.props.button.strikethrough = true; n.props.button.line_height = 0.0; }), &[]),
+            ("lines_width", text_field_with(|n| {
+                n.props.width_mode = SizeMode::Fixed;
+                n.props.width = 240.0;
+                field_input(n, &[("minLines", VarType::Integer, "2"), ("maxLines", VarType::Integer, "5")]);
+            }), &[]),
+            ("prefix_icon", text_field_with(|n| n.props.icon = "email".into()), &["Icon Properties"]),
+            // A new TextField's icon is "star", which the export reads as none.
+            ("default_icon", text_field_with(|n| n.props.icon = "star".into()), &["Icon Properties"]),
+            ("no_icon", text_field_with(|n| n.props.icon.clear()), &["Icon Properties"]),
+            ("password", text_field_with(|n| n.props.obscure = true), &[]),
+            ("password_toggle", text_field_with(|n| { n.props.obscure = true; n.props.password_toggle = true; }), &[]),
+            ("password_no_traversal", text_field_with(|n| { n.props.obscure = true; n.props.password_toggle = true; n.props.password_icon_traversal = false; }), &[]),
+            ("password_focus_border", text_field_with(|n| {
+                n.props.obscure = true;
+                n.props.password_toggle = true;
+                n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
+            }), &[]),
+            ("keyboard", text_field_with(|n| field_input(n, &[("keyboardType", VarType::String, "emailAddress"), ("textCapitalization", VarType::String, "words"),
+                ("textInputAction", VarType::String, "next"), ("autocomplete", VarType::Boolean, "true"), ("autofillHints", VarType::String, "AutofillHints.email")])), &[]),
+            ("max_length", text_field_with(|n| field_input(n, &[("maxLength", VarType::Integer, "20"), ("maxLengthEnforcement", VarType::String, "enforced"), ("hideCounter", VarType::Boolean, "true")])), &[]),
+            ("mask_filter", text_field_with(|n| field_input(n, &[("mask", VarType::String, "(###) ###-####"), ("filter", VarType::String, "[0-9]"), ("showClearIcon", VarType::Boolean, "true"),
+                ("readOnly", VarType::Boolean, "true"), ("cursorColor", VarType::Color, "Primary")])), &[]),
+            ("disabled_autofocus", text_field_with(|n| field_input(n, &[("enabled", VarType::Boolean, "false"), ("autofocus", VarType::Boolean, "true"), ("enableInteractiveSelection", VarType::Boolean, "false")])), &[]),
+            ("bound", text_field_with(|n| {
+                spec(&mut n.props, &[("label.custom", "true"), ("hint.custom", "true"), ("error.custom", "true")]);
+                for (key, ty) in [("value", "Double"), ("width", "Double"), ("font_size", "Double"), ("color", "Color"), ("line_height", "Double"), ("letter_spacing", "Double"),
+                    ("hint", "String"), ("label", "String"), ("label.size", "Double"), ("label.color", "Color"), ("hint.size", "Double"), ("hint.color", "Color"), ("error.size", "Double"),
+                    ("error.color", "Color"), ("border_color", "Color"), ("fill", "Color"), ("border_width", "Double"), ("radius", "Double"), ("focus_border_color", "Color")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &["Icon Properties"]),
+        ]
+    }
+
     #[test]
     fn panel_fingerprint_text_field() {
-        compare("textfield", text_field_configurations());
+        let mut all: Vec<(&'static str, Node, u64, &'static [&'static str])> = text_field_configurations().into_iter().map(|(name, node)| { let id = node.id; (name, node, id, &[] as &[&str]) }).collect();
+        all.extend(text_field_more_configurations().into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }));
+        compare_clicked("textfield", all);
     }
 
     #[test]
@@ -1307,11 +1399,16 @@ mod tests {
 
     /// `compare` with the widget selected in each configuration (a span of the RichText).
     fn compare_selected(widget: &str, configurations: Vec<(&'static str, Node, u64)>) {
+        compare_clicked(widget, configurations.into_iter().map(|(name, node, id)| (name, node, id, &[] as &[&str])).collect());
+    }
+
+    /// `compare_selected` with labels clicked before the panel is taken (a folded section opened).
+    fn compare_clicked(widget: &str, configurations: Vec<(&'static str, Node, u64, &'static [&'static str])>) {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/panels").join(widget);
         let update = std::env::var("UPDATE_PANELS").is_ok();
         let mut differ = vec![];
-        for (name, node, id) in configurations {
-            let now = fingerprint_selected(node, id);
+        for (name, node, id, clicks) in configurations {
+            let now = fingerprint_selected(node, id, clicks);
             let path = dir.join(format!("{name}.txt"));
             if update {
                 std::fs::create_dir_all(&dir).unwrap();
