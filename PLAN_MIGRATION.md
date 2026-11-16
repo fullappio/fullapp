@@ -635,10 +635,16 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    Expandable 7, StickyHeader 3 ; export : `navigation_widgets_export_as_before` (page entière, un composant,
    flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/navigation*`, 9 PageView, 7 Carousel, 4 Expandable,
    5 StickyHeader) ; diagnostics : `navigation_widget_issues_come_as_before`.
-6. ☐ **Spécialisés** : Calendar, Chart, GoogleMap, StaticMap, PlacePicker, lecteurs audio / vidéo / YouTube,
-   WebView, PDF, Barcode, Rive, Lottie, SwipeableStack, Draggable, MouseRegion, FlippableCard, Transform,
-   Tooltip, LanguageSelector, MediaDisplay.
-7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, emplacements Child Widget.
+6. ☐ **Spécialisés** (liste complète relevée le 16/11 dans `Kind` : le plan en oubliait 17), par groupes :
+   6A ProgressBar, Timer, Tooltip, AspectRatio, Blur, Transform ;
+   6B Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack, FlippableCard ;
+   6C Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation ;
+   6D VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView, PdfViewer ;
+   6E GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar ;
+   6F Chart ;
+   6G MuxBroadcast, AdBanner, ChatPage, ChatPreview, GenUIChat.
+7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, ComponentRef, ChildSlot
+   (emplacements Child Widget), PlaceholderWidget.
 
 À la fin de la phase :
 - ☐ `Gen::widget()`, `extra_widget()`, la table `spec` et l'ancien `Props` sont supprimés.
