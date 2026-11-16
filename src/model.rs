@@ -1208,8 +1208,12 @@ pub struct DataTableSettings {
     pub hide_paginator: bool,
     pub show_first_last: bool,
     /// Layout Properties: "Table Width", "Table Height", "Min Width" (unset by default).
+    /// ∞ (the panel's ∞ button) is saved as "infinity": written null it read back as unset, and the table lost it.
+    #[serde(with = "opt_f32_infinity")]
     pub table_width: Option<f32>,
+    #[serde(with = "opt_f32_infinity")]
     pub table_height: Option<f32>,
+    #[serde(with = "opt_f32_infinity")]
     pub min_width: Option<f32>,
     pub heading_row_height: f32,
     pub data_row_height: f32,
@@ -1355,6 +1359,32 @@ mod f32_infinity {
             Stored::Text(s) if s == "infinity" => f32::INFINITY,
             Stored::Text(s) => return Err(serde::de::Error::custom(format!("{s} isn't a size"))),
             Stored::Null(()) => f32::INFINITY,
+        })
+    }
+}
+
+/// An optional f32 that may be infinite: unset is null, ∞ is "infinity". A null from earlier builds stays unset (∞
+/// and unset were both written null then; the ∞ can't be told apart any more).
+mod opt_f32_infinity {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(v: &Option<f32>, s: S) -> Result<S::Ok, S::Error> {
+        match v {
+            Some(v) if v.is_infinite() => s.serialize_str("infinity"),
+            Some(v) => s.serialize_some(v),
+            None => s.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f32>, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Stored { Number(f32), Text(String), Null(()) }
+        Ok(match Stored::deserialize(d)? {
+            Stored::Number(v) => Some(v),
+            Stored::Text(s) if s == "infinity" => Some(f32::INFINITY),
+            Stored::Text(s) => return Err(serde::de::Error::custom(format!("{s} isn't a size"))),
+            Stored::Null(()) => None,
         })
     }
 }
@@ -3705,6 +3735,20 @@ mod format_tests {
 #[cfg(test)]
 mod infinity_tests {
     use super::*;
+
+    /// ∞ on a data table's Table Width / Height / Min Width used to be saved as null, and read back as unset.
+    #[test]
+    fn an_infinite_table_size_survives_saving() {
+        let mut p = Project::blank("Table");
+        let mut t = Node::new(Kind::PaginatedDataTable);
+        t.props.data_table.table_width = Some(f32::INFINITY);
+        t.props.data_table.min_width = Some(f32::INFINITY);
+        t.props.data_table.table_height = Some(300.0);
+        p.pages[0].root.children.push(t);
+        let saved = serde_json::to_string(&p).unwrap();
+        assert!(saved.contains("\"table_width\":\"infinity\""), "{saved}");
+        assert_eq!(project_from_json(&saved).unwrap(), p);
+    }
 
     /// ∞ on a Container's Max W used to be saved as null, and the project then failed to open.
     #[test]
