@@ -295,7 +295,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `project_issues` pour tous les widgets, à sa place (avant les vérifications propres au widget : la mettre dans
    les règles de Column changerait l'ordre). La vérification RichTextSpan passe avant les règles du registre pour
    garder l'ordre (`layout_issues_come_as_before`).
-2. ☐ **Base** : ☐ RichText, ☑ Icon, ☐ Image, ☐ CircleImage, ☐ Button, ☑ IconButton, ☐ Card, ☑ ToggleIcon, ☑ Badge
+2. ☐ **Base** : ☐ RichText, ☑ Icon, ☑ Image, ☑ CircleImage, ☐ Button, ☑ IconButton, ☐ Card, ☑ ToggleIcon, ☑ Badge
    (registre, 16/11).
    Icon, IconButton, ToggleIcon (16/11) : `widgets/icon.rs` donne `Icon(icon, color:, size:)` sur une ligne aux trois ;
    props `icon`, `size`, `color` (Icon), `iconSize` / `iconColor` / `buttonSize` (nombre ou « <n>% »), `fillColor`,
@@ -309,6 +309,20 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    Badge (16/11) : les props du bloc de texte sont celles de Text (consts de `widgets/text.rs`), l'éditeur
    `Editor::TextBlock` est `right::text_block` (servira aux autres widgets du bloc) ; `badgePadding` et non `padding`
    (le champ stocké est la marge du widget), `alignment` (`topStart` / `topEnd`), `isLabelVisible`, `backgroundColor`.
+   Image, CircleImage (16/11) : `widgets/image.rs`, deux SPEC. Props `path`, `fit`, `borderRadius` (la const de
+   Container), `cacheWidth` / `cacheHeight` (Mem Width / Height, spec `mem_w` / `mem_h`), `cached`, `showErrorImage`
+   (un interrupteur ; `errorBuilder` est le builder), `useBlurHash` / `blurHash` (null tant que le panneau n'a rien
+   écrit dans `spec` : relecture exacte de « false » comme de l'absence), `alignment` (Alignment, sur
+   `form.image_align`), `expandable`, `hero` ; CircleImage : `diameter` (largeur stockée et son unité, comme
+   `buttonSize` : `widgets::width_value` / `set_width_value`, éditeur partagé `panel::width_cell`), sans alignement,
+   Hero ni Blur Hash ; width / height restent des champs stockés communs. `dart::Child::Open` (`ClipRRect(…, child:
+   Image.network(…,` puis `)),`) et `Child::Continued` (l'InkWell de Make Expandable, dont la première ligne
+   s'ouvre sur `InteractiveViewer(child:`) ; OctoImage / CachedNetworkImage et les anciens remplacements de texte
+   (`memCacheWidth`, `errorWidget`) sont refaits sur les appels. Les imports octo_image / cached_network_image
+   restent posés par la passe de `all_files` (fichiers identiques). `PanelCtx` porte `media_directory` et
+   `imported` (image choisie sur le disque). Règles « wider than most screens » et « Image file is missing » dans
+   le registre, à la place de ses règles dans la liste. Signatures T4 : le panneau ne lit ni le disque ni le
+   réseau (`media::preset`, tests).
 3. ☐ **Formulaires** : TextField, Checkbox, CheckboxGroup, Switch, SwitchListTile, RadioButton, DropDown,
    ChoiceChips, Slider, RatingBar, CountController, PinCode, CreditCardForm, Signature.
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
@@ -350,6 +364,14 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | ToggleIcon | Une variable sur l'icône éteinte (⚙ de « Off Icon Properties », type String) est écrite telle quelle : `Icon(FFAppState().name, …)` ; l'icône allumée, elle, garde l'icône choisie (vu dans le test) | Le Dart ne compile pas |
 | ToggleIcon | Lié à une variable (Toggle Value), onPressed inverse `_ffValues[…]` que rien ne lit : `value:` lit la variable (vu dans le test) | L'icône ne change pas au toucher sans une action qui met la variable à jour |
 | Badge | Son enfant (agent, import) n'est jamais exporté ; Elevation (et sa ⚙), Animate, Text Align et Text Overflow Replacement sont affichés et enregistrés, jamais exportés (vu dans le test) | Réglages sans effet, enfant perdu dans le Dart |
+| Image | Cached avec Mem Width / Height : `CachedNetworkImage(…, cacheWidth: 300,` (CachedNetworkImage n'a que memCacheWidth / memCacheHeight) (vu dans `images_export_as_before`) | Le Dart ne compile pas |
+| Image | Cached, chemin d'une URL mais lié à une variable, et Show Error Image : `Image(image: …, errorWidget: …)` (le renommage pour CachedNetworkImage s'applique à Image) (vu dans le test) | Le Dart ne compile pas |
+| Image | Cached avec Show Error Image lié à une variable : `errorBuilder: (v) ? … : null` reste sur CachedNetworkImage, qui n'a que errorWidget (lu dans le code, non testé) | Le Dart ne compile pas |
+| Image | Les ⚙ de Mem Width et Mem Height sont affichées et enregistrées, jamais exportées (vu dans le test) | Réglage sans effet |
+| Image | La grille « Image Alignment » réutilise les identifiants de la grille « Alignment » commune | Avertissements egui « First use / Second use of widget ID » (9 paires, vus dans la signature T4) |
+| CircleImage | Cached et Make Expandable sont affichés et enregistrés, jamais exportés ; Show Error Image on Failure (et sa ⚙) est sans effet : l'icône d'erreur est toujours écrite (vu dans le test) ; un cercle Cached d'une URL ajoute quand même cached_network_image au pubspec (lu dans le code) | Réglages sans effet |
+| CircleImage | « Diameter » en % est affiché et enregistré, exporté comme un nombre : `Container(width: 30.0, height: 30.0` (vu dans le test), comme Button Size d'IconButton | Cercle de 30 px au lieu de 30 % de l'écran |
+| CircleImage | Le panneau recopie la largeur dans la hauteur à chaque dessin : sélectionner un cercle d'une autre hauteur (agent, import) modifie le projet | Changement sans action de la personne (sans effet sur l'export, qui n'écrit que la largeur) |
 | Text | « Min Font Size » affichait `10.100000381469727` pour 10.1 (f32 affiché en f64) ; le registre affiche `10.1` | Corrigé de fait par le passage au registre (affichage seulement) |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
