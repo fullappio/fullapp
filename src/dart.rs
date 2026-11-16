@@ -28,9 +28,8 @@ pub struct Call {
     /// export has always written it.
     pub trailing_comma: bool,
     /// The first line ends as its last inline code, which opens what follows, without the comma (`Child::Lines`) or
-    /// the `child:` (`Child::Same`) the child's layout adds: `Builder(builder: (context) => ` then `child:` and the
-    /// child (a Blur without Should Apply Blur), `FFTooltipOnFocus(builder: (tooltipController) =>` then the tooltip
-    /// at the call's level, as the export has always written them.
+    /// the `child:` (`Child::Same`) the child's layout adds: `FFTooltipOnFocus(builder: (tooltipController) =>` then
+    /// the tooltip at the call's level, as the export has always written it.
     pub open: bool,
     /// A list literal of its children, one of them picked: `[`, the children's lines (`Child::Lines`), then
     /// `][pick],` (a ConditionalBuilder's branches, as the export has always written them). The call has no name and

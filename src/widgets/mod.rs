@@ -5538,6 +5538,25 @@ mod tests {
         assert!(!got.contains("FontWeight.w0"), "\n{got}");
     }
 
+    /// A Blur without Should Apply Blur writes its child as it is (no `Builder(builder: (context) => child:`).
+    #[test]
+    fn a_blur_without_apply_blur_writes_its_child() {
+        let mut n = Node::new(Kind::Blur);
+        n.id = 9540;
+        n.props.form.apply_blur = false;
+        let mut text = Node::new(Kind::Text);
+        text.id = 9541;
+        text.props.text = "Clear".into();
+        n.children.push(text);
+        let mut empty = Node::new(Kind::Blur);
+        empty.id = 9542;
+        empty.props.form.apply_blur = false;
+        let got = bug_page(vec![n, empty]);
+        assert!(!got.contains("Builder(builder: (context) =>"), "\n{got}");
+        assert!(got.contains("            [\n              Text('Clear',\n"), "\n{got}");
+        assert!(got.contains("            [\n              const SizedBox(),\n            ][0],\n"), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

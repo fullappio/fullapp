@@ -2,9 +2,9 @@
 //! behind it (BackdropFilter in rounded corners, under a tinted Container) with Backdrop, or left as it is without
 //! Should Apply Blur. A single-child wrapper, as AspectRatio and Transform (`Gen::one_child_block`).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): without Should Apply Blur the export writes `Builder(builder: (context)
-//! => child: …)`, which isn't Dart; Sigma Y left unset follows Sigma X's number, not its variable; the corners and the
-//! colour have no row in the panel, and no value has a ⚙ there.
+//! Kept as they were (PLAN_MIGRATION.md, bugs): Sigma Y left unset follows Sigma X's number, not its variable; the
+//! corners and the colour have no row in the panel, and no value has a ⚙ there. Without Should Apply Blur the child is
+//! written as it is (it was `Builder(builder: (context) => child: …)`, which isn't Dart).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
@@ -59,13 +59,18 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     switch_line(ui, "Backdrop", false, &mut f.backdrop);
 }
 
-/// For a call written at `ind`: `Builder(builder: (context) => ` and the child without Should Apply Blur;
+/// For a call written at `ind`: the child as it is without Should Apply Blur (`[`, the child, `][0],`);
 /// `ImageFiltered(imageFilter: ImageFilter.blur(…),` and the child without Backdrop; else `ClipRRect(borderRadius: …,
 /// child: BackdropFilter(`, its filter and `child: Container(color: …,` around the child, then `)),`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     if !p.form.apply_blur {
-        return Call::new("Builder").inline("builder: (context) => ").open().children(g.one_child_block(n, ind));
+        // The child as it is, as one expression: `[child][0],` (`const SizedBox()` without one).
+        let child = g.block(ind + 1, |g, at| match n.children.first() {
+            Some(c) => g.node(c, at),
+            None => g.line(at, "const SizedBox(),"),
+        });
+        return Call::picked(child, "0".into());
     }
     let blur = format!("ImageFilter.blur(sigmaX: {:.1}, sigmaY: {:.1})", g.number(p, "value", p.value), p.form.sigma_y.unwrap_or(p.value));
     if !p.form.backdrop {

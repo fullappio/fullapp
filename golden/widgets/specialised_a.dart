@@ -288,14 +288,11 @@ safeSetState(() { _ffValues['82041'] = v; });
                   ),
                 ][0],
             ),
-            Builder(builder: (context) => 
-              child:
-                [
-                  Text('Clear',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                  ),
-                ][0],
-            ),
+            [
+              Text('Clear',
+                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              ),
+            ][0],
             ClipRRect(borderRadius: BorderRadius.circular(12.0), child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 2.5),
               child: Container(color: Color(0x3CFFFFFF),
