@@ -45,12 +45,43 @@ static PANEL: [Row; 2] = [Row::Editor(Editor::Size), Row::Labeled("Default Child
 
 /// `Stack(alignment: …, children: …)`. `ind` is where the call is written (crate::codegen::Gen::children_block).
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
-    Call::new("Stack").arg("alignment", n.props.align.dart()).children(g.children_block(n, ind, None))
+    let p = &n.props;
+    // Width and Height of Stack Properties (right/strips/stack): the Stack in a Container of that size, as the
+    // original sizes its own Stacks (PageView, round19/code/PageView.dart). A size set from a variable is already
+    // a SizedBox around the widget (Gen::node_inner). These used to be left out of the export.
+    let width = (!p.bindings.contains_key("width")).then(|| g.dimension(p, "width", p.width_mode, p.width)).flatten();
+    let height = (!p.bindings.contains_key("height")).then(|| g.dimension(p, "height", p.height_mode, p.height)).flatten();
+    if width.is_none() && height.is_none() {
+        return Call::new("Stack").arg("alignment", p.align.dart()).children(g.children_block(n, ind, None));
+    }
+    let stack = Call::new("Stack").arg("alignment", p.align.dart()).children(g.children_block(n, ind + 2, None));
+    let mut c = Call::new("Container");
+    if let Some(w) = width { c = c.arg("width", w); }
+    if let Some(h) = height { c = c.arg("height", h); }
+    c.child_line(stack)
 }
 
 #[cfg(test)]
 mod tests {
     use crate::model::{Align9, Kind, Node, Project};
+
+    /// A Stack's Width and Height used to be left out of the export.
+    #[test]
+    fn a_sized_stack_exports_its_size() {
+        let mut stack = Node::new(Kind::Stack);
+        stack.props.width_mode = crate::model::SizeMode::Fixed;
+        stack.props.width = 120.0;
+        stack.props.height_mode = crate::model::SizeMode::Fixed;
+        stack.props.height = 80.0;
+        stack.children.push(Node::new(Kind::Text));
+        let code = crate::codegen::widget_code(&Project::blank("Stack"), &stack);
+        assert!(code.starts_with("Container(\n  width: 120.0,\n  height: 80.0,\n  child:\n    Stack(\n"), "{code}");
+        assert!(code.contains("Text('Hello World',"), "{code}");
+        // Unsized (Auto), the Stack is written alone, as before.
+        stack.props.width_mode = crate::model::SizeMode::Auto;
+        stack.props.height_mode = crate::model::SizeMode::Auto;
+        assert!(crate::codegen::widget_code(&Project::blank("Stack"), &stack).starts_with("Stack(\n"));
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

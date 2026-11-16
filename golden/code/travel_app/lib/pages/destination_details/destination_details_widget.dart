@@ -86,44 +86,48 @@ class _DestinationDetailsWidgetState extends State<DestinationDetailsWidget> {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Stack(
-                alignment: AlignmentDirectional(-1.0, -1.0),
-                children: <Widget>[
-                  ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.network('https://picsum.photos/seed/4/600',
-                    width: double.infinity,
-                    height: 340.0,
-                    fit: BoxFit.cover,
-                  )),
-                  Padding(padding: EdgeInsetsDirectional.fromSTEB(16.0, 48.0, 16.0, 0.0), child:
-                    Row(
-                      mainAxisSize: MainAxisSize.max,
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: <Widget>[
-                        FlutterFlowIconButton(
-                          borderRadius: 20.0,
-                          buttonSize: 40.0,
-                          fillColor: Color(0x50000000),
-                          icon: Icon(Icons.arrow_back, color: Color(0xFFFFFFFF), size: 24.0),
-                          onPressed: () async {
-                            context.safePop();
-                          },
+              Container(
+                width: double.infinity,
+                child:
+                  Stack(
+                    alignment: AlignmentDirectional(-1.0, -1.0),
+                    children: <Widget>[
+                      ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.network('https://picsum.photos/seed/4/600',
+                        width: double.infinity,
+                        height: 340.0,
+                        fit: BoxFit.cover,
+                      )),
+                      Padding(padding: EdgeInsetsDirectional.fromSTEB(16.0, 48.0, 16.0, 0.0), child:
+                        Row(
+                          mainAxisSize: MainAxisSize.max,
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: <Widget>[
+                            FlutterFlowIconButton(
+                              borderRadius: 20.0,
+                              buttonSize: 40.0,
+                              fillColor: Color(0x50000000),
+                              icon: Icon(Icons.arrow_back, color: Color(0xFFFFFFFF), size: 24.0),
+                              onPressed: () async {
+                                context.safePop();
+                              },
+                            ),
+                            Spacer(flex: 1),
+                            FlutterFlowIconButton(
+                              borderRadius: 20.0,
+                              buttonSize: 40.0,
+                              fillColor: Color(0x50000000),
+                              icon: Icon(Icons.favorite_border, color: Color(0xFFFFFFFF), size: 24.0),
+                              onPressed: () async {
+                                FFAppState().favoriteCount = FFAppState().favoriteCount + 1;
+                                safeSetState(() {});
+                              },
+                            ),
+                          ],
                         ),
-                        Spacer(flex: 1),
-                        FlutterFlowIconButton(
-                          borderRadius: 20.0,
-                          buttonSize: 40.0,
-                          fillColor: Color(0x50000000),
-                          icon: Icon(Icons.favorite_border, color: Color(0xFFFFFFFF), size: 24.0),
-                          onPressed: () async {
-                            FFAppState().favoriteCount = FFAppState().favoriteCount + 1;
-                            safeSetState(() {});
-                          },
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
               ),
               Padding(padding: EdgeInsets.all(20.0), child:
                 Column(

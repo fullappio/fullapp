@@ -52,28 +52,33 @@ class _CardVocalMediaWidgetState extends State<CardVocalMediaWidget> {
       ),
       alignment: AlignmentDirectional(0.0, 0.0),
       child:
-        Stack(
-          alignment: AlignmentDirectional(0.0, 0.0),
-          children: <Widget>[
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(10.0),
-              ),
+        Container(
+          width: 100.0,
+          height: 100.0,
+          child:
+            Stack(
               alignment: AlignmentDirectional(0.0, 0.0),
-              child:
-                ClipRRect(borderRadius: BorderRadius.circular(24.0), child: Image.network('https://picsum.photos/seed/1/600',
-                  width: MediaQuery.sizeOf(context).width * 1.00,
-                  height: MediaQuery.sizeOf(context).height * 1.00,
-                  fit: BoxFit.cover,
-                )),
+              children: <Widget>[
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(10.0),
+                  ),
+                  alignment: AlignmentDirectional(0.0, 0.0),
+                  child:
+                    ClipRRect(borderRadius: BorderRadius.circular(24.0), child: Image.network('https://picsum.photos/seed/1/600',
+                      width: MediaQuery.sizeOf(context).width * 1.00,
+                      height: MediaQuery.sizeOf(context).height * 1.00,
+                      fit: BoxFit.cover,
+                    )),
+                ),
+                Padding(padding: EdgeInsetsDirectional.fromSTEB(7.0, 0.0, 0.0, 3.0), child:
+                  Text((widget.voiceName ?? ''),
+                    style: FlutterFlowTheme.of(context).bodyLarge.override(color: Color(0xFFFFFFFF), fontSize: 12.0, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ),
-            Padding(padding: EdgeInsetsDirectional.fromSTEB(7.0, 0.0, 0.0, 3.0), child:
-              Text((widget.voiceName ?? ''),
-                style: FlutterFlowTheme.of(context).bodyLarge.override(color: Color(0xFFFFFFFF), fontSize: 12.0, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
         ),
     );
   }

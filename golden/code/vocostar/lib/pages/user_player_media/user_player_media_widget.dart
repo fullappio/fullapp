@@ -144,15 +144,20 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                             controller: _ffPageControllers['1681'] ??= PageController(initialPage: 0),
                             scrollDirection: Axis.horizontal,
                             children: [
-                              Stack(
-                                alignment: AlignmentDirectional(-1.0, -1.0),
-                                children: <Widget>[
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: Colors.transparent,
-                                    ),
+                              Container(
+                                width: MediaQuery.sizeOf(context).width * 1.00,
+                                height: MediaQuery.sizeOf(context).height * 1.00,
+                                child:
+                                  Stack(
+                                    alignment: AlignmentDirectional(-1.0, -1.0),
+                                    children: <Widget>[
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: Colors.transparent,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
                               ),
                             ],
                           ),
@@ -213,26 +218,30 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                                 ),
                               ],
                             ),
-                            Stack(
-                              alignment: AlignmentDirectional(0.0, 1.0),
-                              children: <Widget>[
-                                Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
-                                  Container(width: 70.0, height: 70.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                    child: Image.network('https://picsum.photos/seed/1/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
-                                  ),
+                            Container(
+                              height: 80.0,
+                              child:
+                                Stack(
+                                  alignment: AlignmentDirectional(0.0, 1.0),
+                                  children: <Widget>[
+                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
+                                      Container(width: 70.0, height: 70.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
+                                        child: Image.network('https://picsum.photos/seed/1/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 20.0,
+                                      height: 20.0,
+                                      decoration: BoxDecoration(
+                                        color: Color(0xFF000000),
+                                        borderRadius: BorderRadius.circular(20.0),
+                                      ),
+                                    ),
+                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
+                                      Icon(Icons.plusCircle, color: FlutterFlowTheme.of(context).primary, size: 24.0),
+                                    ),
+                                  ],
                                 ),
-                                Container(
-                                  width: 20.0,
-                                  height: 20.0,
-                                  decoration: BoxDecoration(
-                                    color: Color(0xFF000000),
-                                    borderRadius: BorderRadius.circular(20.0),
-                                  ),
-                                ),
-                                Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                                  Icon(Icons.plusCircle, color: FlutterFlowTheme.of(context).primary, size: 24.0),
-                                ),
-                              ],
                             ),
                           ],
                         ),
