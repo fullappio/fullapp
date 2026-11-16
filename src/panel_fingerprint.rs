@@ -931,6 +931,150 @@ mod tests {
         }
     }
 
+    /// A Paginated Data Table (three headers, three cells as new) changed by `f`, its children numbered from 4291
+    /// (headers first, their labels from 4391).
+    fn table(f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(Kind::PaginatedDataTable);
+        n.id = 4248;
+        f(&mut n);
+        for (i, c) in n.children.iter_mut().enumerate() {
+            c.id = 4291 + i as u64;
+            for (j, label) in c.children.iter_mut().enumerate() { label.id = 4391 + 10 * i as u64 + j as u64; }
+        }
+        n
+    }
+
+    /// The PaginatedDataTable panel before it moved to the registry (phase 4): new; heights, spacing, colours (unset
+    /// alternate row colour), radius and dividers changed (vertical ones shown, horizontal ones off); every paginated
+    /// option on with Number of Rows and UI Builder Number of Rows; Selectable alone (its checkbox colours as new);
+    /// Selectable with every checkbox colour changed; Table Width in px, Table Height in % and Min Width ∞; rows
+    /// generated from a list; Number of Columns from a variable (⚙), with and without UI Builder Number of Columns;
+    /// five columns; no column at all.
+    fn paginated_data_table_configurations() -> Vec<(&'static str, Node)> {
+        let custom = |r: u8| ColorRef::Custom([r, 0x34, 0x56, 0xFF]);
+        vec![
+            ("plain", table(|_| {})),
+            ("styled", table(|n| {
+                let t = &mut n.props.data_table;
+                t.heading_row_height = 64.0;
+                t.data_row_height = 40.5;
+                t.column_spacing = 12.0;
+                t.heading_row_color = custom(0x10);
+                t.row_color = ColorRef::theme("Primary Background");
+                t.alternate_row_color = ColorRef::None;
+                t.sort_icon_color = custom(0x20);
+                t.border_radius = 12.0;
+                t.add_horizontal_dividers = false;
+                t.add_bottom_divider = true;
+                t.hide_default_dividers = false;
+                t.add_vertical_dividers = true;
+                t.vertical_divider_color = custom(0x30);
+                t.vertical_divider_thickness = 2.0;
+            })),
+            ("dividers", table(|n| {
+                let t = &mut n.props.data_table;
+                t.horizontal_divider_color = custom(0x40);
+                t.horizontal_divider_thickness = 0.5;
+                t.border_radius = 0.0;
+                t.heading_row_color = ColorRef::None;
+            })),
+            ("options", table(|n| {
+                let t = &mut n.props.data_table;
+                t.paginated = false;
+                t.selectable = true;
+                t.rebuild_on_select = true;
+                t.hide_paginator = true;
+                t.show_first_last = true;
+                t.num_rows = Some(120);
+                t.builder_rows = 10;
+            })),
+            ("selectable", table(|n| n.props.data_table.selectable = true)),
+            ("checkbox_colors", table(|n| {
+                let t = &mut n.props.data_table;
+                t.selectable = true;
+                t.checkbox_selected_fill = custom(0x50);
+                t.checkbox_unselected_fill = ColorRef::None;
+                t.checkbox_unselected_border = ColorRef::theme("Secondary Text");
+                t.checkbox_selected_border = custom(0x60);
+                t.checkbox_check = ColorRef::theme("Primary");
+            })),
+            ("sizes", table(|n| {
+                let t = &mut n.props.data_table;
+                t.table_width = Some(600.0);
+                t.table_height = Some(50.0);
+                t.min_width = Some(f32::INFINITY);
+                n.props.spec.insert("table_height_unit".into(), "%".into());
+            })),
+            ("generated", table(generated)),
+            ("columns_bound", table(|n| bind(&mut n.props, "num_columns", "Integer"))),
+            ("columns_bound_builder", table(|n| { bind(&mut n.props, "num_columns", "Integer"); n.props.data_table.builder_columns = Some(3); })),
+            ("five_columns", table(|n| crate::extra::resize_table_columns(n, 5))),
+            ("no_columns", table(|n| n.children.clear())),
+        ]
+    }
+
+    /// Clicking in the PaginatedDataTable and DataTableHeader panels changes them: Selectable and Add Vertical
+    /// Dividers on the table, Sortable on a header.
+    #[test]
+    fn data_table_panels_edit_the_table() {
+        let size = [1500.0, 9000.0];
+        fn find(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(egui::pos2(t.pos.x, t.pos.y + t.galley.size().y / 2.0)),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let node = table(|_| {});
+        project.pages[0].root.children.push(node);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(4248);
+        app.right = RightTab::Properties;
+        // The switches sit at the right end of their rows.
+        for label in ["Selectable", "Add Vertical Dividers"] {
+            let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+            let at = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
+            crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, at.y));
+        }
+        let t = &app.project.pages[0].root.find(4248).unwrap().props.data_table;
+        assert!(t.selectable && t.add_vertical_dividers);
+        // A header's Sortable switch sits under its label.
+        app.selected = Some(4292);
+        let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+        let at = output.shapes.iter().find_map(|s| find(&s.shape, "Sortable")).expect("the Sortable row");
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(at.x + 14.0, at.y + 22.0));
+        assert!(app.project.pages[0].root.find(4292).unwrap().props.sortable);
+    }
+
+    /// The DataTableHeader panel (a header selected in its table) before it moved to the registry: new (auto width,
+    /// not sortable); a fixed width; sortable; both; a fixed width of 0 (agent, import).
+    fn data_table_header_configurations() -> Vec<(&'static str, Node, u64)> {
+        let header = |f: fn(&mut Node)| (table(|n| f(&mut n.children[1])), 4292);
+        let configs = vec![
+            ("plain", header(|_| {})),
+            ("fixed", header(|h| { h.props.width_mode = SizeMode::Fixed; h.props.width = 120.0; })),
+            ("sortable", header(|h| h.props.sortable = true)),
+            ("fixed_sortable", header(|h| { h.props.width_mode = SizeMode::Fixed; h.props.width = 80.5; h.props.sortable = true; })),
+            ("fixed_zero", header(|h| { h.props.width_mode = SizeMode::Fixed; h.props.width = 0.0; })),
+        ];
+        configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
+    }
+
+    /// The DataTable panel (not in the palette: the agent, old projects) before it moved to the registry: new; its
+    /// columns and row count changed; no column.
+    fn data_table_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::DataTable, |_| {})),
+            ("edited", node(Kind::DataTable, |p| { p.options = vec!["Id".into(), "Name".into(), "Email".into(), "Plan".into()]; p.columns = 7; })),
+            ("empty", node(Kind::DataTable, |p| { p.options.clear(); p.columns = 1; })),
+        ]
+    }
+
     /// The Icon panel: new; another icon, size and colour; a Font Awesome icon; Icon, Icon Size and Icon Color from
     /// variables.
     fn icon_configurations() -> Vec<(&'static str, Node)> {
@@ -2036,6 +2180,21 @@ mod tests {
     #[test]
     fn panel_fingerprint_staggered_view() {
         compare("staggered_view", staggered_view_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_paginated_data_table() {
+        compare("paginated_data_table", paginated_data_table_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_data_table_header() {
+        compare_selected("data_table_header", data_table_header_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_data_table() {
+        compare("data_table", data_table_configurations());
     }
 
     #[test]

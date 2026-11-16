@@ -2251,6 +2251,209 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// A Paginated Data Table as new (three headers, three cells), every node numbered from `id` (the export writes
+    /// the table's id).
+    fn data_table(id: u64) -> Node {
+        let mut n = Node::new(Kind::PaginatedDataTable);
+        n.id = id;
+        let mut next = id * 10;
+        for c in n.children.iter_mut() {
+            c.id = next;
+            next += 1;
+            for label in c.children.iter_mut() { label.id = next; next += 1; }
+        }
+        n
+    }
+
+    /// Its rows generated from the app state list `items` (its headers and cells kept).
+    fn rows_from_items(n: &mut Node) {
+        let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "items");
+        value.ty = Some(crate::model::VarType::String);
+        n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+    }
+
+    /// Paginated Data Tables and DataTables in their main states, the whole page file, a component holding a table,
+    /// pubspec.yaml and the support file, as the generator wrote them before they moved to the registry. Paginated:
+    /// new (rows from the UI Builder count); rows from a list with Selectable, Rebuild Page on Select, a sortable
+    /// header and a fixed-width header, every option switched; Number of Rows; Table Width in px, Table Height in % and
+    /// Min Width ∞; every colour unset and vertical dividers; styled heights, spacing, colours and radius; columns from
+    /// a variable with the Dynamic Column Index in the first header and cell; columns from a variable without any cell
+    /// (written out); more cells than headers; a header without its label; Widget State values in a Text; the Data
+    /// Table action. DataTable: new, edited, without columns.
+    #[test]
+    fn data_tables_export_as_before() {
+        use crate::model::{Action, ColorRef, Component, SizeMode, VarType};
+        let mut p = Project::blank("Tables");
+        let mut items = crate::model::Variable::new("items", VarType::String, "[\"A\",\"B\"]");
+        items.is_list = true;
+        p.app_state.push(items);
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "3"));
+
+        let plain = data_table(9901);
+        let mut generated = data_table(9902);
+        rows_from_items(&mut generated);
+        {
+            let t = &mut generated.props.data_table;
+            t.selectable = true;
+            t.rebuild_on_select = true;
+            t.paginated = false;
+            t.hide_paginator = true;
+            t.show_first_last = true;
+        }
+        generated.children[0].props.sortable = true;
+        generated.children[1].props.width_mode = SizeMode::Fixed;
+        generated.children[1].props.width = 120.0;
+        let mut rows = data_table(9903);
+        rows.props.data_table.num_rows = Some(25);
+        rows.props.data_table.builder_rows = 9;
+        let mut sizes = data_table(9904);
+        rows_from_items(&mut sizes);
+        sizes.props.data_table.table_width = Some(600.0);
+        sizes.props.data_table.table_height = Some(50.0);
+        sizes.props.data_table.min_width = Some(f32::INFINITY);
+        sizes.props.spec.insert("table_height_unit".into(), "%".into());
+        let mut unset = data_table(9905);
+        rows_from_items(&mut unset);
+        {
+            let t = &mut unset.props.data_table;
+            t.selectable = true;
+            t.add_vertical_dividers = true;
+            for c in [&mut t.heading_row_color, &mut t.alternate_row_color, &mut t.sort_icon_color, &mut t.horizontal_divider_color, &mut t.vertical_divider_color,
+                &mut t.checkbox_selected_fill, &mut t.checkbox_unselected_fill, &mut t.checkbox_unselected_border, &mut t.checkbox_selected_border, &mut t.checkbox_check] {
+                *c = ColorRef::None;
+            }
+        }
+        unset.children[2].props.sortable = true;
+        let mut styled = data_table(9906);
+        rows_from_items(&mut styled);
+        {
+            let t = &mut styled.props.data_table;
+            t.heading_row_height = 64.0;
+            t.data_row_height = 40.5;
+            t.column_spacing = 12.0;
+            t.heading_row_color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+            t.row_color = ColorRef::theme("Primary Background");
+            t.alternate_row_color = ColorRef::None;
+            t.border_radius = 0.0;
+            t.add_horizontal_dividers = false;
+            t.add_bottom_divider = true;
+            t.hide_default_dividers = false;
+            t.horizontal_divider_thickness = 0.5;
+            t.add_vertical_dividers = true;
+            t.vertical_divider_color = ColorRef::theme("Alternate");
+            t.vertical_divider_thickness = 2.0;
+        }
+        let mut columns = data_table(9907);
+        rows_from_items(&mut columns);
+        bind_var(&mut columns.props, "num_columns", "count", "Integer");
+        let index = |table: u64| {
+            let mut b = crate::bindings::Binding::new(crate::bindings::Source::WidgetState, &format!("{table}:_DynamicColumnIndex_"));
+            b.ty = Some(VarType::String);
+            b.operation = "To String".into();
+            b
+        };
+        columns.children[0].children[0].props.bindings.insert("text".into(), index(9907));
+        columns.children[3].props.bindings.insert("text".into(), index(9907));
+        columns.children[0].props.sortable = true;
+        let mut columns_no_cells = data_table(9908);
+        rows_from_items(&mut columns_no_cells);
+        bind_var(&mut columns_no_cells.props, "num_columns", "count", "Integer");
+        columns_no_cells.children.retain(|c| c.kind == Kind::DataTableHeader);
+        let mut more_cells = data_table(9909);
+        rows_from_items(&mut more_cells);
+        more_cells.children.remove(2);
+        let mut no_label = data_table(9910);
+        rows_from_items(&mut no_label);
+        no_label.children[1].children.clear();
+        let mut values = Node::new(Kind::Text);
+        values.id = 9920;
+        for (key, state) in [("text", "_SelectedIndexes_"), ("label", "_SortColumnIndex_")] {
+            let mut b = crate::bindings::Binding::new(crate::bindings::Source::WidgetState, &format!("9902:{state}"));
+            b.ty = Some(VarType::String);
+            b.operation = "To String".into();
+            values.props.bindings.insert(key.into(), b);
+        }
+        let mut call = crate::actions::new_call(crate::actions::def("data_table").unwrap());
+        call.params.insert("widget".into(), "9902".into());
+        call.params.insert("type".into(), "Update Sorting".into());
+        call.params.insert("column".into(), "1".into());
+        let mut button = Node::new(Kind::Button).on_tap(Action::Do(call));
+        button.id = 9921;
+
+        let mut dt = Node::new(Kind::DataTable);
+        dt.id = 9931;
+        let mut dt_edited = Node::new(Kind::DataTable);
+        dt_edited.id = 9932;
+        dt_edited.props.options = vec!["Id".into(), "It's".into()];
+        dt_edited.props.columns = 7;
+        let mut dt_empty = Node::new(Kind::DataTable);
+        dt_empty.id = 9933;
+        dt_empty.props.options.clear();
+        dt_empty.props.columns = 0;
+
+        p.pages[0].root.children = vec![plain, generated, rows, sizes, unset, styled, columns, columns_no_cells, more_cells, no_label, values, button, dt, dt_edited, dt_empty];
+        let mut root = Node::new(Kind::Column);
+        root.id = 9941;
+        let mut held = data_table(9942);
+        rows_from_items(&mut held);
+        root.children.push(held);
+        p.components.push(Component { id: 9940, name: "TableCard".into(), root });
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/data_tables.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/data_tables_component.dart"), "\n{component}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/data_tables_pubspec.yaml"), "\n{pubspec}");
+        let files = crate::codegen::all_files(&p);
+        let support: Vec<_> = files.iter().filter(|f| f.path == "lib/flutter_flow/flutter_flow_data_table.dart").collect();
+        assert_eq!(support.len(), 1);
+        assert_eq!(support[0].text, include_str!("../flutter_flow_data_table.dart"));
+        // Without a Paginated Data Table (a DataTable alone): no support file, no data_table_2.
+        p.pages[0].root.children.retain(|n| n.kind == Kind::DataTable);
+        p.components.clear();
+        assert!(!crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_data_table.dart"));
+        assert!(!crate::codegen::pubspec(&p).text.contains("data_table_2"));
+    }
+
+    /// Every rule a Paginated Data Table meets, in `FlowApp::issues()` order, as they came before it moved to the
+    /// registry: no header, rows not generated, headers and cells not matching, each with the checks around it (a
+    /// Visibility variable before, the semantic label warning after); a well-formed table has none.
+    #[test]
+    fn data_table_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Table issues");
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut bare = data_table(9961);
+        bare.name = "Bare".into();
+        bare.props.visible_if = "missing".into();
+        bare.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
+        let mut uneven = data_table(9962);
+        uneven.name = "Uneven".into();
+        rows_from_items(&mut uneven);
+        uneven.children.remove(4);
+        let mut good = data_table(9963);
+        rows_from_items(&mut good);
+        let mut not_generated = data_table(9964);
+        not_generated.name = "Static".into();
+        p.pages[0].root.id = 9960;
+        p.pages[0].root.children = vec![bare, uneven, good, not_generated];
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        // Opening gives a table without headers one column (extra::upgrade_data_tables): its children go afterwards.
+        app.root_mut().unwrap().find_mut(9961).unwrap().children.clear();
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+            "1 Visibility uses an unknown variable \"missing\" Some(9961)",
+            "2 Data Table must have at least 1 header. Some(9961)",
+            "2 Data Table rows must be generated dynamically. Some(9961)",
+            "1 Bare has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9961)",
+            "2 Column headers and data are not properly set in Data Table. Some(9962)",
+            "2 Data Table rows must be generated dynamically. Some(9964)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.
