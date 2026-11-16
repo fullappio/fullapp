@@ -81,6 +81,14 @@ mod tests {
                 project.app_state.push(list);
             }
         }
+        // The components an instance may place (one with a parameter of each kind, one without) and the custom code
+        // widgets a Custom Widget may name, with the variables their values may name.
+        if matches!(node.kind, Kind::ComponentRef | Kind::CustomWidget) {
+            project.app_state.push(Variable::new("name", VarType::String, "Ada"));
+            project.app_state.push(Variable::new("count", VarType::Integer, "1"));
+            project.components.extend(panel_components());
+            project.custom_code.extend(panel_custom_widgets());
+        }
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -2836,6 +2844,149 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
+    /// The components the instances of the panels below place: ProductCard (4311) with a parameter of each kind the panel
+    /// edits (a text, numbers, a switch, a list, a colour, a callback, a Child Widget that the panel leaves out), and
+    /// EmptyBadge (4312) without any.
+    fn panel_components() -> Vec<Component> {
+        let mut card = Node::new(Kind::Column);
+        card.id = 4411;
+        let mut tags = Variable::new("tags", VarType::String, "[\"new\"]");
+        tags.is_list = true;
+        let mut on_buy = Variable::new("onBuy", VarType::Action, "");
+        on_buy.required = false;
+        card.inspector.component_parameters = vec![
+            Variable::new("title", VarType::String, "Product"), Variable::new("price", VarType::Double, "9.5"), Variable::new("count", VarType::Integer, "1"),
+            Variable::new("featured", VarType::Boolean, "false"), tags, Variable::new("tint", VarType::Color, "#FF5722"), Variable::new("content", VarType::ChildWidget, ""), on_buy,
+        ];
+        let mut badge = Node::new(Kind::Container);
+        badge.id = 4412;
+        vec![Component { id: 4311, name: "ProductCard".into(), root: card }, Component { id: 4312, name: "EmptyBadge".into(), root: badge }]
+    }
+
+    /// The custom code widgets of the panels below: RatingCard with a parameter of each kind the panel edits (a text,
+    /// numbers, a switch, a nullable value, a list, two callbacks), Blank without any, Hidden left out of compilation.
+    fn panel_custom_widgets() -> Vec<crate::sources::SourceFile> {
+        use crate::custom::Parameter;
+        let file = |name: &str, parameters: Vec<Parameter>, exclude: bool| {
+            let mut f = crate::sources::SourceFile { name: name.into(), category: "Widgets".into(), parameters, exclude, ..Default::default() };
+            f.source.clear();
+            crate::custom::update_signature(&mut f);
+            f
+        };
+        let param = |name: &str, ty: &str, is_list: bool, nullable: bool| Parameter { name: name.into(), ty: ty.into(), is_list, nullable };
+        vec![
+            file("RatingCard", vec![param("caption", "String", false, false), param("stars", "int", false, false), param("ratio", "double", false, false),
+                param("enabled", "bool", false, false), param("note", "String", false, true), param("labels", "String", true, false),
+                param("onRate", "Action", false, false), param("onClear", "Action", false, true)], false),
+            file("Blank", vec![], false),
+            file("Hidden", vec![param("caption", "String", false, false)], true),
+        ]
+    }
+
+    /// The ComponentRef panel before it moved to the registry: a deleted component (Missing); ProductCard with no
+    /// value given (its defaults), with a value of each kind given, with a value from a variable, with values an
+    /// import left in `custom_args` (not shown); EmptyBadge (no parameters); a ⚙ binding (none shown). The component
+    /// menu can't be opened by the harness (its label is also the component's in the page list).
+    fn component_ref_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        use crate::bindings::{Binding, Input, Source};
+        let instance = |component: u64, f: fn(&mut Node)| paged(Kind::ComponentRef, |n| { n.name = "Featured".into(); n.props.component = component; f(n); });
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("missing", instance(0, |_| {}), &[]),
+            ("plain", instance(4311, |_| {}), &[]),
+            ("given", instance(4311, |n| {
+                let args = &mut n.inspector.component_arguments;
+                args.insert("title".into(), Input::literal(VarType::String, "Lamp"));
+                args.insert("price".into(), Input::literal(VarType::Double, "24.9"));
+                args.insert("count".into(), Input::literal(VarType::Integer, "3"));
+                args.insert("featured".into(), Input::literal(VarType::Boolean, "true"));
+                args.insert("tags".into(), Input::literal(VarType::String, "[\"sale\",\"lamp\"]"));
+                args.insert("tint".into(), Input::literal(VarType::Color, "#123456"));
+            }), &[]),
+            ("empty_title", instance(4311, |n| { n.inspector.component_arguments.insert("title".into(), Input::literal(VarType::String, "")); }), &[]),
+            ("variable", instance(4311, |n| {
+                let mut input = Input::literal(VarType::String, "");
+                input.variable = Some(Box::new(Binding::new(Source::AppState, "name")));
+                n.inspector.component_arguments.insert("title".into(), input);
+            }), &[]),
+            ("imported", instance(4311, |n| { n.props.custom_args.insert("title".into(), "Imported".into()); }), &[]),
+            ("no_parameters", instance(4312, |_| {}), &[]),
+            ("bound", instance(4311, |n| bind(&mut n.props, "width", "Double")), &[]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The Custom Widget panel before it moved to the registry: no widget named (new), a name without a definition;
+    /// Blank (no parameters); RatingCard with no value, with every value given (a callback connected to On Tap, the
+    /// other not), with a variable; a definition left out of compilation; Enforce Width and Height off; a size in %
+    /// and from a variable; a callback's trigger menu open (the widget menu can't be: its label is also the code's).
+    fn custom_widget_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let widget = |name: &'static str, f: fn(&mut Props)| paged(Kind::CustomWidget, |n| {
+            n.name = "Rater".into();
+            n.props.custom_name = name.into();
+            n.props.width_mode = SizeMode::Fixed;
+            n.props.width = 220.0;
+            n.props.height_mode = SizeMode::Fixed;
+            n.props.height = 100.0;
+            f(&mut n.props);
+        });
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("new", paged(Kind::CustomWidget, |_| {}), &[]),
+            ("missing", widget("Gone", |_| {}), &[]),
+            ("blank", widget("Blank", |_| {}), &[]),
+            ("plain", widget("RatingCard", |_| {}), &[]),
+            ("given", widget("RatingCard", |p| {
+                for (k, v) in [("caption", "Rate us"), ("stars", "4"), ("ratio", "0.75"), ("enabled", "true"), ("note", ""), ("labels", "[\"a\",\"b\"]"), ("onRate", "On Tap"), ("onClear", "")] {
+                    p.custom_args.insert(k.into(), v.into());
+                }
+            }), &[]),
+            ("variable", widget("RatingCard", |p| { p.custom_args.insert("caption".into(), "{{name}}".into()); p.custom_args.insert("onClear".into(), "On Long Press".into()); }), &[]),
+            ("excluded", widget("Hidden", |p| { p.custom_args.insert("caption".into(), "Hi".into()); }), &[]),
+            ("not_enforced", widget("Blank", |p| p.enforce_custom_widget_dimensions = false), &[]),
+            ("sized", widget("Blank", |p| {
+                p.width = 50.0;
+                p.spec.insert("width_unit".into(), "%".into());
+                p.height_mode = SizeMode::Auto;
+                bind(p, "height", "Double");
+            }), &[]),
+            ("trigger_menu", widget("RatingCard", |_| {}), &["Not connected"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The ChildSlot panel before it moved to the registry (it replaces the whole panel): new (100 × 100), named;
+    /// another size; a ⚙ binding (the panel shows none).
+    fn child_slot_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::ChildSlot, |_| {}), &[]),
+            ("named", paged(Kind::ChildSlot, |n| n.props.label = "content".into()), &[]),
+            ("sized", paged(Kind::ChildSlot, |n| { n.props.label = "footer".into(); n.props.width = 240.0; n.props.height = 64.5; }), &[]),
+            ("bound", paged(Kind::ChildSlot, |n| bind(&mut n.props, "width", "Double")), &[]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The PlaceholderWidget panel before it moved to the registry: alone on the page, empty and holding a Text; its
+    /// colour changed, none, from a variable; a page of a PageView, of a TabBar, of a Carousel, a branch of a
+    /// ConditionalBuilder; in a Column (the Expansion row).
+    fn placeholder_widget_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let first_slot = |n: &Node| n.children.iter().find(|c| c.kind == Kind::PlaceholderWidget).map(|c| c.id).unwrap();
+        let mut configs: Vec<(&'static str, Node, u64, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::PlaceholderWidget, |_| {}), 4244, &[]),
+            ("filled", paged(Kind::PlaceholderWidget, |n| n.children.push(Node::new(Kind::Text))), 4244, &[]),
+            ("color", paged(Kind::PlaceholderWidget, |n| n.props.color = ColorRef::theme("Primary")), 4244, &[]),
+            ("no_color", paged(Kind::PlaceholderWidget, |n| n.props.color = ColorRef::None), 4244, &[]),
+            ("bound", paged(Kind::PlaceholderWidget, |n| bind(&mut n.props, "color", "Color")), 4244, &[]),
+        ];
+        for (name, kind) in [("page_view", Kind::PageView), ("tab_bar", Kind::TabBar), ("carousel", Kind::Carousel), ("conditional", Kind::ConditionalBuilder)] {
+            let n = paged(kind, |_| {});
+            let id = first_slot(&n);
+            configs.push((name, n, id, &[]));
+        }
+        let column = paged(Kind::Column, |n| n.children = vec![Node::new(Kind::PlaceholderWidget)]);
+        configs.push(("in_column", column, 4701, &[]));
+        configs
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -3571,6 +3722,26 @@ mod tests {
     #[test]
     fn panel_fingerprint_shader_fill() {
         compare_clicked("shader_fill", shader_fill_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_component_ref() {
+        compare_clicked("component_ref", component_ref_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_custom_widget() {
+        compare_clicked("custom_widget", custom_widget_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_child_slot() {
+        compare_clicked("child_slot", child_slot_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_placeholder_widget() {
+        compare_clicked("placeholder_widget", placeholder_widget_configurations());
     }
 
     #[test]

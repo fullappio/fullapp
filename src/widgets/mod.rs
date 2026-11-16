@@ -4955,6 +4955,276 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// The custom code widgets of `components_project`: RatingCard with parameters of each kind (a text, numbers, a
+    /// switch, a nullable text, a list, two callbacks), Blank without any, Hidden left out of compilation.
+    fn component_custom_widgets() -> Vec<crate::sources::SourceFile> {
+        use crate::custom::Parameter;
+        let file = |name: &str, parameters: Vec<Parameter>, exclude: bool| {
+            let mut f = crate::sources::SourceFile { name: name.into(), category: "Widgets".into(), parameters, exclude, ..Default::default() };
+            f.source.clear();
+            crate::custom::update_signature(&mut f);
+            f
+        };
+        let param = |name: &str, ty: &str, is_list: bool, nullable: bool| Parameter { name: name.into(), ty: ty.into(), is_list, nullable };
+        vec![
+            file("RatingCard", vec![param("caption", "String", false, false), param("stars", "int", false, false), param("ratio", "double", false, false),
+                param("enabled", "bool", false, false), param("note", "String", false, true), param("labels", "String", true, false),
+                param("onRate", "Action", false, false), param("onClear", "Action", false, true)], false),
+            file("Blank", vec![], false),
+            file("Hidden", vec![param("caption", "String", false, false)], true),
+        ]
+    }
+
+    /// The project of `components_export_as_before`: Custom Widgets (every kind of value, callbacks connected or not, an
+    /// On Tap callback and an On Tap flow, Enforce Width and Height on and off, sizes in % and from a variable, a
+    /// definition left out of compilation, a missing one), component instances (no value, a value of each kind, from
+    /// variables, from an import's `custom_args`, a Child Widget filled and empty, a deleted component, a component
+    /// without parameters, a slot whose parameter is gone), the page slots of a PageView, a TabBar, a Carousel and a
+    /// ConditionalBuilder, PlaceholderWidgets on their own, and components holding ChildSlots (one orphaned), an
+    /// instance and a custom widget.
+    fn components_project() -> Project {
+        use crate::bindings::Input;
+        use crate::model::{Action, ActionFlow, Component, SizeMode, Trigger, VarType, Variable};
+        let mut p = Project::blank("Components");
+        p.app_state.push(Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(Variable::new("count", VarType::Integer, "2"));
+        p.app_state.push(Variable::new("value", VarType::Double, "0.4"));
+        p.custom_code.extend(component_custom_widgets());
+        let text = |id: u64, s: &str| {
+            let mut t = numbered(Kind::Text, id);
+            t.props.text = s.into();
+            t
+        };
+        let snack = |trigger: Trigger, message: &str| ActionFlow { trigger, actions: vec![Action::ShowSnackBar { message: message.into(), millis: 4000 }] };
+        let custom = |id: u64, name: &str, args: &[(&str, &str)]| {
+            let mut w = numbered(Kind::CustomWidget, id);
+            w.props.custom_name = name.into();
+            w.props.width_mode = SizeMode::Fixed;
+            w.props.width = 220.0;
+            w.props.height_mode = SizeMode::Fixed;
+            w.props.height = 100.0;
+            for (k, v) in args {
+                w.props.custom_args.insert((*k).into(), (*v).into());
+            }
+            w
+        };
+        let mut kids = vec![];
+
+        // Custom Widgets: every value, onRate connected to On Tap (its flow is the callback, no gesture), onClear not.
+        let mut w = custom(9201, "RatingCard", &[("caption", "Rate us"), ("stars", "4"), ("ratio", "0.75"), ("enabled", "true"), ("note", ""), ("labels", "[\"a\",\"b\"]"),
+            ("onRate", "On Tap"), ("onClear", "")]);
+        w.flows.push(snack(Trigger::OnTap, "Rated"));
+        kids.push(w);
+        // onClear on Long Press with its flow; an On Tap flow while no callback takes it (a gesture around); a variable,
+        // values left empty (a nullable one is null).
+        let mut w = custom(9202, "RatingCard", &[("caption", "{{name}}"), ("stars", "{{count}}"), ("onClear", "On Long Press")]);
+        w.flows.push(snack(Trigger::OnLongPress, "Cleared"));
+        w.flows.push(snack(Trigger::OnTap, "Tapped"));
+        kids.push(w);
+        // No parameters: enforced (a Container around), not enforced, a width in % and a height from a variable, an
+        // automatic height; padding around.
+        kids.push(custom(9203, "Blank", &[]));
+        let mut w = custom(9204, "Blank", &[]);
+        w.props.enforce_custom_widget_dimensions = false;
+        kids.push(w);
+        let mut w = custom(9205, "Blank", &[]);
+        w.props.width = 50.0;
+        w.props.spec.insert("width_unit".into(), "%".into());
+        bind_var(&mut w.props, "height", "value", "Double");
+        w.props.padding = [8.0, 4.0, 8.0, 4.0];
+        kids.push(w);
+        let mut w = custom(9206, "Blank", &[]);
+        w.props.height_mode = SizeMode::Auto;
+        w.props.enforce_custom_widget_dimensions = false;
+        kids.push(w);
+        // Left out of compilation; no definition.
+        kids.push(custom(9207, "Hidden", &[("caption", "Hi")]));
+        kids.push(custom(9208, "Gone", &[]));
+        // No name, enforced without a size.
+        let mut w = numbered(Kind::CustomWidget, 9209);
+        w.name = "Unnamed".into();
+        kids.push(w);
+
+        // Component instances: no value (the defaults, the Child Widget empty).
+        let mut i = numbered(Kind::ComponentRef, 9301);
+        i.props.component = 9700;
+        kids.push(i);
+        // A value of each kind (literals, a variable, a list, a callback), one from an import's custom_args, the slot
+        // filled with a Text, a slot whose parameter is gone.
+        let mut i = numbered(Kind::ComponentRef, 9302);
+        i.props.component = 9700;
+        let args = &mut i.inspector.component_arguments;
+        args.insert("title".into(), Input::literal(VarType::String, "Lamp"));
+        args.insert("price".into(), Input::literal(VarType::Double, "24.9"));
+        let mut count = Input::literal(VarType::Integer, "");
+        count.variable = Some(Box::new(serde_json::from_value(json!({ "source": "AppState", "name": "count", "ty": "Integer" })).unwrap()));
+        args.insert("count".into(), count);
+        args.insert("tags".into(), Input::literal(VarType::String, "[\"sale\",\"lamp\"]"));
+        args.insert("tint".into(), Input::literal(VarType::Color, "#123456"));
+        args.insert("onBuy".into(), Input::literal(VarType::Action, ""));
+        i.props.custom_args.insert("featured".into(), "true".into());
+        i.props.custom_args.insert("title".into(), "Not this one".into());
+        let mut slot = numbered(Kind::PlaceholderWidget, 9311);
+        slot.name = "content".into();
+        slot.children.push(text(9312, "Inside"));
+        let mut gone = numbered(Kind::PlaceholderWidget, 9313);
+        gone.name = "gone".into();
+        gone.children.push(text(9314, "Orphan"));
+        i.children = vec![slot, gone];
+        i.props.padding = [4.0; 4];
+        kids.push(i);
+        // A deleted component; a component without parameters; an empty slot.
+        let mut i = numbered(Kind::ComponentRef, 9303);
+        i.props.component = 9999;
+        kids.push(i);
+        let mut i = numbered(Kind::ComponentRef, 9304);
+        i.props.component = 9710;
+        kids.push(i);
+        let mut i = numbered(Kind::ComponentRef, 9305);
+        i.props.component = 9700;
+        let mut slot = numbered(Kind::PlaceholderWidget, 9315);
+        slot.name = "content".into();
+        i.children = vec![slot];
+        kids.push(i);
+
+        // Page slots: a PageView's, a TabBar's, a Carousel's, a ConditionalBuilder's (empty), and PlaceholderWidgets on
+        // their own, empty and holding a Text.
+        kids.push(numbered(Kind::PageView, 9401));
+        kids.push(numbered(Kind::TabBar, 9402));
+        kids.push(numbered(Kind::Carousel, 9403));
+        kids.push(numbered(Kind::ConditionalBuilder, 9404));
+        kids.push(numbered(Kind::PlaceholderWidget, 9405));
+        let mut slot = numbered(Kind::PlaceholderWidget, 9406);
+        slot.children.push(text(9407, "In a slot"));
+        slot.props.padding = [2.0; 4];
+        kids.push(slot);
+        p.pages[0].root.children = kids;
+
+        // ProductCard: a parameter of each kind, its Child Widget shown by a ChildSlot, a ChildSlot whose parameter is
+        // gone, an EmptyBadge instance.
+        let mut card = Node::new(Kind::Column);
+        card.id = 9701;
+        let mut tags = Variable::new("tags", VarType::String, "[\"new\"]");
+        tags.is_list = true;
+        let mut on_buy = Variable::new("onBuy", VarType::Action, "");
+        on_buy.required = false;
+        card.inspector.component_parameters = vec![
+            Variable::new("title", VarType::String, "Product"), Variable::new("price", VarType::Double, "9.5"), Variable::new("count", VarType::Integer, "1"),
+            Variable::new("featured", VarType::Boolean, "false"), tags, Variable::new("tint", VarType::Color, "#FF5722"), Variable::new("content", VarType::ChildWidget, ""), on_buy,
+        ];
+        let mut slot = numbered(Kind::ChildSlot, 9702);
+        slot.props.label = "content".into();
+        let mut orphan = numbered(Kind::ChildSlot, 9703);
+        orphan.props.label = "old footer".into();
+        let mut badge = numbered(Kind::ComponentRef, 9704);
+        badge.props.component = 9710;
+        card.children = vec![text(9705, "Card"), slot, orphan, badge];
+        p.components.push(Component { id: 9700, name: "ProductCard".into(), root: card });
+        let mut badge = numbered(Kind::Container, 9711);
+        badge.props.width = 24.0;
+        p.components.push(Component { id: 9710, name: "EmptyBadge".into(), root: badge });
+        // Shell: a ProductCard with its slot filled and a custom widget.
+        let mut shell = Node::new(Kind::Column);
+        shell.id = 9721;
+        let mut i = numbered(Kind::ComponentRef, 9722);
+        i.props.component = 9700;
+        let mut slot = numbered(Kind::PlaceholderWidget, 9723);
+        slot.name = "content".into();
+        slot.children.push(numbered(Kind::Button, 9724));
+        i.children = vec![slot];
+        shell.children = vec![i, custom(9725, "RatingCard", &[("caption", "Shell"), ("onRate", "On Double Tap")])];
+        p.components.push(Component { id: 9720, name: "Shell".into(), root: shell });
+        p
+    }
+
+    /// Custom Widgets, component instances, ChildSlots and PlaceholderWidgets in their main states, the whole page file,
+    /// the three components, flutter_flow_widgets.dart and pubspec.yaml, as the generator wrote them before the four
+    /// moved to the registry.
+    #[test]
+    fn components_export_as_before() {
+        let p = components_project();
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let components: Vec<String> = p.components.iter().map(|c| crate::codegen::component_file(&p, c).text).collect();
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/components.dart"), "\n{got}");
+        assert_eq!(components[0], include_str!("../../golden/widgets/components_product_card.dart"), "\n{}", components[0]);
+        assert_eq!(components[1], include_str!("../../golden/widgets/components_empty_badge.dart"), "\n{}", components[1]);
+        assert_eq!(components[2], include_str!("../../golden/widgets/components_shell.dart"), "\n{}", components[2]);
+        assert_eq!(widgets, include_str!("../../golden/widgets/components_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/components_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// `FlowApp::issues()` for Custom Widgets, component instances, ChildSlots and PlaceholderWidgets, as they came before
+    /// the four moved to the registry: the project above (an orphaned ChildSlot, a deleted component, an instance slot
+    /// whose parameter is gone, custom widgets without a definition or a size), then the checks around them (an
+    /// unknown Visibility variable, an action without a page, the semantic label warning, a focus border without width
+    /// or colour) on each kind.
+    #[test]
+    fn component_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger};
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(components_project(), None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // A custom widget without a definition or a size (crate::custom's checks, sorted), the orphaned ChildSlot, the
+        // instance's slot whose parameter is gone, the deleted component.
+        let expected = [
+        "2 Custom widget '' has no definition None",
+        "2 Custom widget 'Gone' has no definition None",
+        "2 Unnamed: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",
+        "2 Child Widget \"old footer\" references a parameter that no longer exists. Delete this node or re-add the parameter. None",
+        "2 Component \"ProductCard\" on HomePage references child widget slot \"gone\" that no longer exists. Some(9313)",
+        "2 A component instance points to a deleted component Some(9303)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+        let mut p = components_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut kids = vec![];
+        for (i, kind) in [Kind::CustomWidget, Kind::ComponentRef, Kind::ChildSlot, Kind::PlaceholderWidget].into_iter().enumerate() {
+            let mut n = numbered(kind, 9901 + i as u64);
+            n.name = format!("{kind:?}One");
+            n.props.visible_if = "missing".into();
+            n.props.component = 9710;
+            n.props.custom_name = "Blank".into();
+            n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+            n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
+            kids.push(n);
+        }
+        p.pages[0].root.id = 9900;
+        p.pages[0].root.children = kids;
+        p.components.retain(|c| c.id == 9710);
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // A new custom widget has no size (crate::custom's check, first), then the same checks on each kind.
+        let expected = [
+        "2 CustomWidgetOne: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",
+        "2 Navigate To has no page selected Some(9901)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9901)",
+        "2 Focus border width is not set Some(9901)",
+        "2 Focus border color is not set Some(9901)",
+        "1 CustomWidgetOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        "2 Navigate To has no page selected Some(9902)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9902)",
+        "2 Focus border width is not set Some(9902)",
+        "2 Focus border color is not set Some(9902)",
+        "1 ComponentRefOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
+        "2 Navigate To has no page selected Some(9903)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9903)",
+        "2 Focus border width is not set Some(9903)",
+        "2 Focus border color is not set Some(9903)",
+        "1 ChildSlotOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9903)",
+        "2 Navigate To has no page selected Some(9904)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9904)",
+        "2 Focus border width is not set Some(9904)",
+        "2 Focus border color is not set Some(9904)",
+        "1 PlaceholderWidgetOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

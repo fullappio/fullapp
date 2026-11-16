@@ -3494,6 +3494,69 @@ mod compact_tests {
         }
     }
 
+    /// Custom Widgets (a name, parameter values of every form the panel writes: emptied, a variable, a list, a callback's
+    /// trigger; Enforce Width and Height off, sizes), component instances (a component, values from an import and from
+    /// the panel's inputs, filled and empty slots), ChildSlots (a name, a preview size) and PlaceholderWidgets (a colour,
+    /// none, from a variable, a child), with bindings and a spec entry, come back the same.
+    #[test]
+    fn components_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, SizeMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let mut nodes = vec![];
+        let mut w = Node::new(Kind::CustomWidget);
+        w.props.custom_name = "RatingCard".into();
+        for (k, v) in [("caption", "Rate \"us\""), ("stars", "{{count}}"), ("note", ""), ("labels", "[\"a\",\"b\"]"), ("onRate", "On Tap")] {
+            w.props.custom_args.insert(k.into(), v.into());
+        }
+        w.props.width_mode = SizeMode::Fixed;
+        w.props.width = 50.0;
+        w.props.spec.insert("width_unit".into(), "%".into());
+        bind(&mut w, "height", "Double");
+        nodes.push(w);
+        let mut w = Node::new(Kind::CustomWidget);
+        w.props.enforce_custom_widget_dimensions = false;
+        w.props.spec.insert("other".into(), "kept".into());
+        nodes.push(w);
+        let mut i = Node::new(Kind::ComponentRef);
+        i.props.component = 9700;
+        i.props.custom_args.insert("featured".into(), "true".into());
+        i.inspector.component_arguments.insert("title".into(), crate::bindings::Input::literal(crate::model::VarType::String, "Lamp"));
+        let mut slot = Node::new(Kind::PlaceholderWidget);
+        slot.name = "content".into();
+        slot.children.push(Node::new(Kind::Text));
+        i.children = vec![slot, Node::new(Kind::PlaceholderWidget)];
+        nodes.push(i);
+        let mut i = Node::new(Kind::ComponentRef);
+        i.props.component = 0;
+        i.props.custom_args.insert("".into(), "".into());
+        nodes.push(i);
+        let mut slot = Node::new(Kind::ChildSlot);
+        slot.props.label = "old footer".into();
+        slot.props.width = 240.5;
+        slot.props.height = 64.0;
+        nodes.push(slot);
+        let mut slot = Node::new(Kind::ChildSlot);
+        slot.props.width_mode = SizeMode::Auto;
+        bind(&mut slot, "width", "Double");
+        nodes.push(slot);
+        for color in [ColorRef::None, ColorRef::Custom([1, 2, 3, 4]), ColorRef::theme("Primary")] {
+            let mut slot = Node::new(Kind::PlaceholderWidget);
+            slot.props.color = color;
+            nodes.push(slot);
+        }
+        let mut slot = Node::new(Kind::PlaceholderWidget);
+        slot.children.push(Node::new(Kind::Column));
+        bind(&mut slot, "color", "Color");
+        slot.props.width_mode = SizeMode::Fixed;
+        nodes.push(slot);
+        for n in nodes {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// ShaderWrapper and ShaderFill with their settings changed (presets of each kind with their parameters, a preset set
     /// without its parameters, parameters and colours changed, emptied or added, colours none and translucent, Implicit and
     /// Explicit, every tap setting, Cache, custom shaders with uniforms, an unknown preset), the stored size, bindings and a
