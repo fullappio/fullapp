@@ -17,8 +17,8 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
 };
 
-/// AlignmentDirectional's constants, row by row (y = -1, 0, 1), each from start to end (x = -1, 0, 1).
-const ALIGNMENTS: &[&str] = &["topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd", "bottomStart", "bottomCenter", "bottomEnd"];
+/// AlignmentDirectional's constants (a PageView's indicatorAlignment too), row by row (y = -1, 0, 1), each from start to end (x = -1, 0, 1).
+pub(super) const ALIGNMENTS: &[&str] = &["topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd", "bottomStart", "bottomCenter", "bottomEnd"];
 
 static PROPS: [PropSpec; 1] = [ALIGNMENT];
 

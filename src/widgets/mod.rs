@@ -5,8 +5,8 @@
 //! then Checkbox, CheckboxListTile, Switch, SwitchListTile, DropDown, RadioButton, ChoiceChips, CheckboxGroup,
 //! TextField, Slider, RatingBar, CountController, PinCode, CreditCardForm and Signature (family 3), then ListTile,
 //! SlidableListTile and its SlidableActionWidget children, ListView, GridView, StaggeredView, PaginatedDataTable and its
-//! DataTableHeader children and DataTable (family 4), then TabBar and its Tab children (family 5); the other widgets
-//! still go through codegen.rs, right.rs and render.rs until their turn.
+//! DataTableHeader children and DataTable (family 4), then TabBar and its Tab children, PageView, Carousel, Expandable and
+//! StickyHeader (family 5); the other widgets still go through codegen.rs, right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
@@ -14,6 +14,7 @@
 pub mod badge;
 pub mod button;
 pub mod card;
+pub mod carousel;
 pub mod checkbox;
 pub mod checkbox_group;
 pub mod choice_chips;
@@ -23,6 +24,7 @@ pub mod credit_card_form;
 pub mod data_table;
 pub mod divider;
 pub mod drop_down;
+pub mod expandable;
 pub mod flex;
 pub mod grid_view;
 pub mod icon;
@@ -31,6 +33,7 @@ pub mod image;
 pub mod list_tile;
 pub mod list_view;
 pub mod options;
+pub mod page_view;
 pub mod panel;
 pub mod pin_code;
 pub mod radio_button;
@@ -43,6 +46,7 @@ pub mod slider;
 pub mod spacer;
 pub mod stack;
 pub mod staggered_view;
+pub mod sticky_header;
 pub mod switch;
 pub mod tab_bar;
 pub mod text;
@@ -100,12 +104,12 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 46] = [
+pub static ALL: [&WidgetSpec; 50] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
     &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC, &pin_code::SPEC, &credit_card_form::SPEC, &signature::SPEC,
     &list_tile::SPEC, &slidable_list_tile::SPEC, &slidable_list_tile::ACTION, &list_view::SPEC, &grid_view::SPEC, &staggered_view::SPEC,
     &data_table::SPEC, &data_table::HEADER, &data_table::DATA_TABLE,
-    &tab_bar::SPEC, &tab_bar::TAB,
+    &tab_bar::SPEC, &tab_bar::TAB, &page_view::SPEC, &carousel::SPEC, &expandable::SPEC, &sticky_header::SPEC,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {

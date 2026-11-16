@@ -354,23 +354,6 @@ static CHART: &[R] = &[
     r("Text Overflow Replacement", "y_label_overflow", F::Choice(OVERFLOW, "Unspecified")),
 ];
 
-static EXPANDABLE: &[R] = &[
-    r("Active View", "view", F::Choice(&["Collapsed", "Expanded"], "Collapsed")),
-    r("Initially Expanded", "initial", F::Switch(false)),
-    r("Tap Header to Toggle", "tap_header", F::Switch(true)),
-    r("Tap Body to Expand", "tap_expand", F::Switch(false)),
-    r("Tap Body to Collapse", "tap_collapse", F::Switch(false)),
-    head("Style Properties"),
-    r("", "", F::Size),
-    h("Background Color", "background", F::Color("")),
-    r("Header Alignment", "header_align", F::Choice(&["Center", "Start", "End"], "Center")),
-    head("Icon Properties"),
-    r("Has Icon", "has_icon", F::Switch(true)),
-    r("Collapsed Icon", "collapsed_icon", F::Icon("expand_more")).when("has_icon"),
-    r("Expanded Icon", "expanded_icon", F::Icon("expand_less")).when("has_icon"),
-    h("Icon Size", "icon_size", F::Opt).when("has_icon"), h("Icon Color", "icon_color", F::Color("")).when("has_icon"),
-];
-
 static RIVE: &[R] = &[
     r("Animation Source", "source", F::Choice(SOURCE, "Network")),
     r("Path", "path", F::Path("https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv")),
@@ -439,10 +422,6 @@ static TRANSFORM: &[R] = &[
     r("Implicit Animation", "animate", F::Switch(false)),
 ];
 
-static STICKY_HEADER: &[R] = &[
-    r("Allow Header Overlap", "overlap", F::Switch(false)),
-];
-
 static TOOLTIP: &[R] = &[
     r("Show Tooltip on Focus", "focus", F::Switch(false)),
     h("Tail Width", "tail_w", F::Num(24.0)), h("Tail Length", "tail_l", F::Num(12.0)),
@@ -473,7 +452,7 @@ pub fn rows(kind: Kind) -> &'static [R] {
         Kind::PlacePicker => PLACE_PICKER,
         Kind::Barcode => BARCODE,
         Kind::Chart => CHART,
-        Kind::Expandable => EXPANDABLE,
+        Kind::Expandable => crate::widgets::expandable::ROWS,
         Kind::RiveAnimation => RIVE,
         Kind::LottieAnimation => LOTTIE,
         Kind::SwipeableStack => SWIPEABLE,
@@ -483,7 +462,7 @@ pub fn rows(kind: Kind) -> &'static [R] {
         Kind::Transform => TRANSFORM,
         Kind::Tooltip => TOOLTIP,
         Kind::RadioButton => crate::widgets::radio_button::ROWS,
-        Kind::StickyHeader => STICKY_HEADER,
+        Kind::StickyHeader => crate::widgets::sticky_header::ROWS,
         _ => &[],
     }
 }

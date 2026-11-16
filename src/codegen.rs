@@ -626,20 +626,12 @@ impl<'a> Gen<'a> {
                 code=code.replace(&old,&format!("({variable}) async {{\n{body}}}"));
             }
         }
-        if n.kind==Kind::PageView && n.flows.iter().any(|f|f.trigger==Trigger::OnPageSwipe) {
-            let body=self.callback_body(n,&[Trigger::OnPageSwipe],"value");
-            code=code.replacen("PageView(",&format!("PageView(onPageChanged: (value) async {{\n{body}}},"),1);
-        }
         if n.flows.iter().any(|f|f.trigger==Trigger::OnFocusChange) {
             let body=self.callback_body(n,&[Trigger::OnFocusChange],"");
             let expression=code.trim_end().trim_end_matches(',');
             code=format!("Focus(onFocusChange: (focused) async {{\n{body}}}, child: {expression}),\n");
         }
         code
-    }
-
-    fn children(&mut self, n: &Node, ind: usize) {
-        self.children_sep(n, ind, None);
     }
 
     fn children_sep(&mut self, n: &Node, ind: usize, sep: Option<String>) {
@@ -872,85 +864,9 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::grid_view::code(self, n, ind);
                 self.call(&c, ind);
             }
-            // PageViewCodeGen.internalGenerateCode (0x463644): a Container sized like the
-            // widget holding a Stack of the PageView (in Padding for its margin) and the
-            // smooth_page_indicator dots in an Align.
             Kind::PageView => {
-                let v = &p.page_view;
-                let count = n.children.len().max(1);
-                let controller = format!("_ffPageControllers['{}']", n.id);
-                let initial = (v.initial_index as usize).min(count - 1);
-                self.line(ind, "Container(");
-                if let Some(w) = self.dimension(p, "width", p.width_mode, p.width) {
-                    self.line(ind + 1, &format!("width: {w},"));
-                }
-                if let Some(h) = self.dimension(p, "height", p.height_mode, p.height) {
-                    self.line(ind + 1, &format!("height: {h},"));
-                }
-                self.line(ind + 1, "child: Stack(");
-                self.line(ind + 2, "children: [");
-                let margin = v.margin != [0.0; 4];
-                if margin {
-                    self.line(ind + 3, &format!("Padding(padding: {}, child:", edge(&v.margin)));
-                }
-                let pv = ind + if margin { 4 } else { 3 };
-                self.line(pv, "PageView(");
-                self.line(pv + 1, &format!("controller: {controller} ??= PageController(initialPage: {initial}),"));
-                // With "On Page Swipe" actions the callback is added below (async, with them).
-                if v.update_on_swipe && !n.flows.iter().any(|f| f.trigger == Trigger::OnPageSwipe) {
-                    self.line(pv + 1, "onPageChanged: (_) => safeSetState(() {}),");
-                }
-                self.line(pv + 1, &format!("scrollDirection: {},", if v.vertical { "Axis.vertical" } else { "Axis.horizontal" }));
-                if !v.allow_swipe {
-                    self.line(pv + 1, "physics: const NeverScrollableScrollPhysics(),");
-                }
-                self.line(pv + 1, "children: [");
-                for page in &n.children {
-                    if v.keep_alive {
-                        // shouldWrapInKeepAliveWidget (0x18d9e8) covers PageView pages too.
-                        self.line(pv + 2, "KeepAliveWidgetWrapper(");
-                        self.line(pv + 3, "builder: (context) =>");
-                        self.node(page, pv + 4);
-                        self.line(pv + 2, "),");
-                    } else {
-                        self.node(page, pv + 2);
-                    }
-                }
-                self.line(pv + 1, "],");
-                self.line(pv, "),");
-                if margin {
-                    self.line(ind + 3, "),");
-                }
-                if v.show_indicator {
-                    self.line(ind + 3, &format!("Align(alignment: AlignmentDirectional({:.1}, {:.1}), child: Padding(padding: {}, child:", v.indicator_x, v.indicator_y, edge(&v.indicator_padding)));
-                    self.line(ind + 4, "smooth_page_indicator.SmoothPageIndicator(");
-                    self.line(ind + 5, &format!("controller: {controller} ??= PageController(initialPage: {initial}),"));
-                    self.line(ind + 5, &format!("count: {},", n.children.len()));
-                    self.line(ind + 5, &format!("axisDirection: {},", if v.vertical { "Axis.vertical" } else { "Axis.horizontal" }));
-                    self.line(ind + 5, "onDotClicked: (i) async {");
-                    self.line(ind + 6, &format!("await {controller}!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);"));
-                    self.line(ind + 6, "safeSetState(() {});");
-                    self.line(ind + 5, "},");
-                    // An expansion factor above 1.0 gives ExpandingDotsEffect, else SlideEffect.
-                    let expanding = v.expansion_factor > 1.0;
-                    self.line(ind + 5, if expanding { "effect: smooth_page_indicator.ExpandingDotsEffect(" } else { "effect: smooth_page_indicator.SlideEffect(" });
-                    if expanding {
-                        self.line(ind + 6, &format!("expansionFactor: {:.1},", v.expansion_factor));
-                    }
-                    self.line(ind + 6, &format!("spacing: {:.1},", v.spacing));
-                    self.line(ind + 6, &format!("radius: {:.1},", v.radius));
-                    self.line(ind + 6, &format!("dotWidth: {:.1},", v.dot_width));
-                    self.line(ind + 6, &format!("dotHeight: {:.1},", v.dot_height));
-                    self.line(ind + 6, &format!("dotColor: {},", color(&v.inactive_color)));
-                    self.line(ind + 6, &format!("activeDotColor: {},", color(&v.active_color)));
-                    self.line(ind + 6, &format!("paintStyle: {},", if v.outline { "PaintingStyle.stroke" } else { "PaintingStyle.fill" }));
-                    self.line(ind + 5, "),");
-                    self.line(ind + 4, "),");
-                    self.line(ind + 3, ")),");
-                }
-                self.line(ind + 2, "],");
-                self.line(ind + 1, "),");
-                self.line(ind, "),");
+                let c = crate::widgets::page_view::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::TabBar => {
                 let c = crate::widgets::tab_bar::code(self, n, ind);
@@ -962,18 +878,8 @@ impl<'a> Gen<'a> {
                 None => self.line(ind, "Container(),"),
             },
             Kind::Expandable => {
-                // right/expandable: ExpansionTile with the expandable's settings.
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                self.line(ind, "ExpansionTile(");
-                self.line(ind + 1, &format!("title: Text({}, style: {}),", self.bound_text(p, "text", &p.text), style("Title Medium")));
-                self.line(ind + 1, &format!("initiallyExpanded: {},", self.spec_on(p, k, "initial")));
-                self.line(ind + 1, &format!("showTrailingIcon: {},", self.spec_on(p, k, "has_icon")));
-                if let Some(c) = self.spec_color(p, k, "background") { self.line(ind + 1, &format!("backgroundColor: {c}, collapsedBackgroundColor: {c},")); }
-                if let Some(c) = self.spec_color(p, k, "icon_color") { self.line(ind + 1, &format!("iconColor: {c}, collapsedIconColor: {c},")); }
-                self.line(ind + 1, &format!("expandedAlignment: Alignment.{},", match ws::text(p, k, "header_align").as_str() { "Start" => "centerLeft", "End" => "centerRight", _ => "center" }));
-                self.children(n, ind + 1);
-                self.line(ind, "),");
+                let c = crate::widgets::expandable::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::Image => {
                 let c = crate::widgets::image::code(self, n);
@@ -1134,7 +1040,7 @@ impl<'a> Gen<'a> {
     }
 
     /// One child as a single expression: `[child][0]` keeps every generated widget ending in `,`.
-    fn one(&mut self, n: Option<&Node>, ind: usize, fallback: &str) {
+    pub(crate) fn one(&mut self, n: Option<&Node>, ind: usize, fallback: &str) {
         match n {
             Some(c) => {
                 self.line(ind, "[");
@@ -1407,47 +1313,12 @@ impl<'a> Gen<'a> {
                 self.line(ind, &format!("][{pick}],"));
             }
             Kind::StickyHeader => {
-                self.line(ind, &format!("StickyHeader(overlapHeaders: {},", crate::widget_specs::on(p, n.kind, "overlap")));
-                self.line(ind + 1, "header:");
-                self.one(n.children.first(), ind + 2, "const SizedBox()");
-                self.line(ind + 1, "content: Column(mainAxisSize: MainAxisSize.min, children:");
-                let rest: Vec<Node> = n.children.iter().skip(1).cloned().collect();
-                self.list(&rest, ind + 2);
-                self.line(ind + 1, "),");
-                self.line(ind, "),");
+                let c = crate::widgets::sticky_header::code(self, n, ind);
+                self.call(&c, ind);
             }
-            // CarouselCodeGen.internalGenerateCode (0x422410): a sized Container holding a
-            // CarouselSlider with its controller and CarouselOptions.
             Kind::Carousel => {
-                let c = &p.carousel;
-                let count = n.children.len().max(1);
-                self.line(ind, "Container(");
-                if let Some(w) = self.dimension(p, "width", p.width_mode, p.width) {
-                    self.line(ind + 1, &format!("width: {w},"));
-                }
-                if let Some(h) = self.dimension(p, "height", p.height_mode, p.height) {
-                    self.line(ind + 1, &format!("height: {h},"));
-                }
-                self.line(ind + 1, "child: CarouselSlider(");
-                self.line(ind + 2, "items:");
-                if !self.dynamic_list(n, ind + 3, "", None) { self.list(&n.children, ind + 3); }
-                self.line(ind + 2, &format!("carouselController: _ffCarouselControllers['{}'] ??= CarouselSliderController(),", n.id));
-                self.line(ind + 2, "options: CarouselOptions(");
-                self.line(ind + 3, &format!("initialPage: {},", (c.initial_index as usize).min(count - 1)));
-                self.line(ind + 3, &format!("viewportFraction: {},", c.viewport_fraction));
-                self.line(ind + 3, &format!("disableCenter: {},", !c.center_items));
-                self.line(ind + 3, &format!("enlargeCenterPage: {},", c.shrink_factor != 0.0));
-                self.line(ind + 3, &format!("enlargeFactor: {},", c.shrink_factor));
-                self.line(ind + 3, &format!("enableInfiniteScroll: {},", c.loop_items));
-                self.line(ind + 3, &format!("scrollDirection: {},", if c.vertical { "Axis.vertical" } else { "Axis.horizontal" }));
-                self.line(ind + 3, &format!("autoPlay: {},", c.auto_play));
-                // The replay switch is written negated (0x422c80: `^ 16` on the boolean).
-                if c.auto_play {
-                    self.line(ind + 3, &format!("autoPlayAnimationDuration: Duration(milliseconds: {}), autoPlayInterval: Duration(milliseconds: ({} + {})), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: {},", c.auto_play_duration_ms, c.auto_play_duration_ms, c.auto_play_delay_ms, !c.replay));
-                }
-                self.line(ind + 2, "),");
-                self.line(ind + 1, "),");
-                self.line(ind, "),");
+                let c = crate::widgets::carousel::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::StaggeredView => {
                 let c = crate::widgets::staggered_view::code(self, n, ind);
@@ -1921,8 +1792,9 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     if uses_kind(&page.root, Kind::PaginatedDataTable) {
         t.push_str("import '/flutter_flow/flutter_flow_data_table.dart';\n");
     }
-    if uses_page_indicator(&page.root) {
-        t.push_str("import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;\n");
+    if crate::widgets::page_view::uses_page_indicator(&page.root) {
+        t.push_str(crate::widgets::page_view::PAGE_INDICATOR_IMPORT);
+        t.push('\n');
     }
     t.push_str("import 'package:flutter/material.dart';\n");
     // ScrollDirection (On Scroll Direction Changed) comes from the rendering library.
@@ -2048,11 +1920,6 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     CodeFile { path: format!("lib/pages/{}/{}_widget.dart", snake(&page.name), snake(&page.name)), text: t }
 }
 
-/// Whether a tree holds a PageView showing its indicator (package smooth_page_indicator).
-fn uses_page_indicator(root: &Node) -> bool {
-    root.any(&|n| n.kind == Kind::PageView && n.props.page_view.show_indicator)
-}
-
 /// A scrollable's controller kept in the page state: its own ScrollController, disposed
 /// with the page (scrollableInitStateCode 0x496a74 / scrollableDisposeCode 0x496990; the
 /// page's PrimaryScrollController is only used when an app bar needs it, not modelled).
@@ -2109,8 +1976,8 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     } else {
         text
     };
-    let text = if uses_page_indicator(&c.root) {
-        text.replacen("import 'package:flutter/material.dart';", "import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;\nimport 'package:flutter/material.dart';", 1)
+    let text = if crate::widgets::page_view::uses_page_indicator(&c.root) {
+        text.replacen("import 'package:flutter/material.dart';", &format!("{}\nimport 'package:flutter/material.dart';", crate::widgets::page_view::PAGE_INDICATOR_IMPORT), 1)
     } else {
         text
     };

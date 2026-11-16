@@ -3174,6 +3174,89 @@ mod compact_tests {
         assert!(!compact_node(&active)["props"].as_object().is_some_and(|o| o.contains_key("tab_bar")));
     }
 
+    /// PageView, Carousel, Expandable and StickyHeader with their registry props changed (an indicator off the grid,
+    /// an active page, the negated switches), their spec entries in every form the panel writes (switched off, emptied,
+    /// "Unset" colours, typed "20.0") with another spec entry and their variables, come back the same.
+    #[test]
+    fn navigation_widgets_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, SizeMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let mut view = Node::new(Kind::PageView);
+        {
+            let v = &mut view.props.page_view;
+            v.vertical = true;
+            v.allow_swipe = false;
+            v.keep_alive = true;
+            v.update_on_swipe = true;
+            v.margin = [0.0; 4];
+            v.initial_index = 4;
+            v.show_indicator = false;
+            v.indicator_x = 0.5;
+            v.indicator_y = -0.25;
+            v.indicator_padding = [1.5, 0.0, 0.0, 2.0];
+            v.active_color = ColorRef::None;
+            v.inactive_color = ColorRef::Custom([1, 2, 3, 4]);
+            v.dot_width = 0.1;
+            v.dot_height = 16.0;
+            v.expansion_factor = 2.5;
+            v.spacing = 0.0;
+            v.radius = 99.0;
+            v.outline = true;
+        }
+        view.props.width_mode = SizeMode::Fixed;
+        view.props.spec.insert("width_unit".into(), "%".into());
+        view.props.spec.insert("active_page".into(), "2".into());
+        view.props.spec.insert("other".into(), "kept".into());
+        for (key, ty) in [("initial_page_index", "Integer"), ("indicator_active", "Color"), ("dot_radius", "Double"), ("width", "Double")] {
+            bind(&mut view, key, ty);
+        }
+        let mut grid_view = Node::new(Kind::PageView);
+        grid_view.props.page_view.indicator_x = 1.0;
+        grid_view.props.page_view.indicator_y = 0.0;
+        grid_view.props.spec.insert("active_page".into(), "".into());
+        let mut carousel = Node::new(Kind::Carousel);
+        {
+            let c = &mut carousel.props.carousel;
+            c.vertical = true;
+            c.initial_index = 0;
+            c.loop_items = false;
+            c.center_items = true;
+            c.viewport_fraction = 1.0;
+            c.shrink_factor = 0.0;
+            c.auto_play = true;
+            c.auto_play_duration_ms = 0;
+            c.auto_play_delay_ms = 12345;
+            c.replay = true;
+        }
+        carousel.props.spec.insert("active_page".into(), "1".into());
+        for (key, ty) in [("center_items", "Boolean"), ("auto_play_delay", "Integer")] {
+            bind(&mut carousel, key, ty);
+        }
+        let mut expandable = Node::new(Kind::Expandable);
+        expandable.props.text = String::new();
+        for (key, value) in [("view", "Expanded"), ("initial", "true"), ("tap_header", "false"), ("tap_expand", "true"), ("tap_collapse", "false"), ("background", ""),
+            ("header_align", "End"), ("has_icon", "false"), ("collapsed_icon", "add"), ("expanded_icon", ""), ("icon_size", "20.0"), ("icon_color", "Primary"), ("other", "kept")] {
+            expandable.props.spec.insert(key.into(), value.into());
+        }
+        for (key, ty) in [("text", "String"), ("initial", "Boolean"), ("icon_color", "Color")] {
+            bind(&mut expandable, key, ty);
+        }
+        let mut odd = Node::new(Kind::Expandable);
+        odd.props.spec.insert("header_align".into(), "Center".into());
+        odd.props.spec.insert("icon_color".into(), "#e53935ff".into());
+        let mut sticky = Node::new(Kind::StickyHeader);
+        sticky.props.spec.insert("overlap".into(), "true".into());
+        bind(&mut sticky, "overlap", "Boolean");
+        let mut off = Node::new(Kind::StickyHeader);
+        off.props.spec.insert("overlap".into(), "false".into());
+        for n in [view, grid_view, carousel, expandable, odd, sticky, off] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
     /// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
     /// and another spec entry, come back the same.

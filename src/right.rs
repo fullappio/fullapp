@@ -1732,18 +1732,9 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         ui.separator();
     }
 
-    // "Active Page [Page 1]" above Visibility (right/strips/carousel, pageview, swipeablestack): the
-    // page the canvas shows.
+    // "Active Page [Page 1]" above Visibility (crate::widgets::page_view, shared with SwipeableStack).
     if matches!(k, Kind::Carousel | Kind::PageView | Kind::SwipeableStack) && matches_query(&q, "Active Page") {
-        ui.label(RichText::new("Active Page").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-        let pages = n.children.len().max(1);
-        let mut active: usize = n.props.spec.get("active_page").and_then(|v| v.parse().ok()).unwrap_or(0).min(pages - 1);
-        dropdown(ui, &format!("Page {}", active + 1), |ui| {
-            for i in 0..pages { if ui.selectable_label(active == i, format!("Page {}", i + 1)).clicked() { active = i; ui.close(); } }
-        });
-        if active == 0 { n.props.spec.remove("active_page"); } else { n.props.spec.insert("active_page".into(), active.to_string()); }
-        ui.add_space(6.0);
-        ui.separator();
+        crate::widgets::page_view::active_page(ui, n);
     }
     let p = &mut n.props;
     section(ui, &q, "Visibility", "opacity animated hidden conditional responsive mobile tablet desktop", |ui| {
@@ -1878,14 +1869,9 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, "text style color icon value options", |ui| match k {
         Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
         | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::PdfViewer | Kind::WebView | Kind::GoogleMap | Kind::StaticMap
-        | Kind::PlacePicker | Kind::Barcode | Kind::Chart | Kind::Expandable | Kind::RiveAnimation | Kind::LottieAnimation
-        | Kind::SwipeableStack | Kind::Draggable | Kind::MouseRegion | Kind::FlippableCard | Kind::Transform | Kind::StickyHeader => {
+        | Kind::PlacePicker | Kind::Barcode | Kind::Chart | Kind::RiveAnimation | Kind::LottieAnimation
+        | Kind::SwipeableStack | Kind::Draggable | Kind::MouseRegion | Kind::FlippableCard | Kind::Transform => {
             // Specialised widgets (widget_specs.rs, captures of the test page).
-            if k == Kind::Expandable {
-                property_row!(ui, "Header", |ui| {
-                    ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).vertical_align(egui::Align::Center));
-                });
-            }
             if k == Kind::Chart {
                 chart_series_ui(ui, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens);
             } else {
@@ -1897,7 +1883,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
         | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile | Kind::ListView
-        | Kind::GridView | Kind::StaggeredView | Kind::DataTable => {
+        | Kind::GridView | Kind::StaggeredView | Kind::DataTable | Kind::PageView | Kind::Carousel | Kind::Expandable | Kind::StickyHeader => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -1912,56 +1898,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 }
             }
         }
-        // FFPageViewClass.internalPropertyEditors (0xd6c26c), laid out as right/strips/pageview:
-        // the pair, Axis, three switches, Margin, Initial Page Index, then "Indicator Properties".
-        Kind::PageView => {
-            size_pair(ui, k, id, p, &mut bindings, &binding_choices);
-            let v = &mut p.page_view;
-            ui.label(RichText::new("Axis").color(MUTED).size(12.5));
-            dropdown(ui, if v.vertical { "Vertical" } else { "Horizontal" }, |ui| {
-                for (vert, t) in [(false, "Horizontal"), (true, "Vertical")] { if ui.selectable_label(v.vertical == vert, t).clicked() { v.vertical = vert; ui.close(); } }
-            });
-            switch_line(ui, "Allow swipe scrolling", false, &mut v.allow_swipe).on_hover_text("Whether to allow the user to scroll the PageView by swiping.");
-            switch_line(ui, "Keep Page State Alive", false, &mut v.keep_alive).on_hover_text("Whether to keep each page's state alive when it is swiped off-screen, instead of rebuilding it when the user swipes back. This keeps things like form input and scroll position.");
-            switch_line(ui, "Update Page on Swipe", false, &mut v.update_on_swipe).on_hover_text("Whether to update the pageview on a swipe action, which may be useful if you are displaying or otherwise using the current page index. For more fine-grained control on swipe, use the \"On Page Swipe\" trigger.");
-            padding_editor_labeled(ui, Some("Margin"), &mut v.margin, &spacing_tokens);
-            ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-                crate::bindings::row_keyed(ui, "Initial Page Index", id, "initial_page_index", VarType::Integer, &mut bindings, &binding_choices, |ui| {
-                    let mut i = v.initial_index as f32;
-                    if value_box(ui, ("pv-index", id), &mut i) { v.initial_index = i.max(0.0) as u32; }
-                });
-            });
-            if sub_section(ui, &q, "Indicator Properties") {
-                switch_line(ui, "Show Indicator", false, &mut v.show_indicator);
-                if v.show_indicator {
-                    ui.label(RichText::new("Indicator Alignment").color(MUTED).size(12.5)).on_hover_text("Where to position the indicator within the page view.");
-                    let mut a = Align9 { x: v.indicator_x.round() as i8, y: v.indicator_y.round() as i8 };
-                    align_grid(ui, &mut a);
-                    v.indicator_x = a.x as f32; v.indicator_y = a.y as f32;
-                    padding_editor_labeled(ui, Some("Padding"), &mut v.indicator_padding, &spacing_tokens);
-                    ui.columns(2, |cols| {
-                        crate::bindings::row_keyed(&mut cols[0], "Inactive Color", id, "indicator_inactive", VarType::Color, &mut bindings, &binding_choices, |ui| color_chip(ui, ("pv-inactive", id), &mut v.inactive_color, &theme, ColorRef::None));
-                        crate::bindings::row_keyed(&mut cols[1], "Active Color", id, "indicator_active", VarType::Color, &mut bindings, &binding_choices, |ui| color_chip(ui, ("pv-active", id), &mut v.active_color, &theme, ColorRef::None));
-                    });
-                    ui.columns(2, |cols| {
-                        crate::bindings::row_keyed(&mut cols[0], "Dot Width", id, "dot_width", VarType::Double, &mut bindings, &binding_choices, |ui| { value_box(ui, ("pv-dw", id), &mut v.dot_width); });
-                        crate::bindings::row_keyed(&mut cols[1], "Dot Height", id, "dot_height", VarType::Double, &mut bindings, &binding_choices, |ui| { value_box(ui, ("pv-dh", id), &mut v.dot_height); });
-                    });
-                    ui.columns(2, |cols| {
-                        crate::bindings::row_keyed(&mut cols[0], "Spacing", id, "dot_spacing", VarType::Double, &mut bindings, &binding_choices, |ui| { value_box(ui, ("pv-sp", id), &mut v.spacing); });
-                        crate::bindings::row_keyed(&mut cols[1], "Expansion Factor", id, "expansion_factor", VarType::Double, &mut bindings, &binding_choices, |ui| { value_box(ui, ("pv-ef", id), &mut v.expansion_factor); });
-                    });
-                    ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-                        crate::bindings::row_keyed(ui, "Border Radius", id, "dot_radius", VarType::Double, &mut bindings, &binding_choices, |ui| { value_box(ui, ("pv-r", id), &mut v.radius); });
-                    });
-                    // "Outline" switch (right/strips/pageview), as before.
-                    switch_line(ui, "Outline", false, &mut v.outline);
-                }
-            }
-        }
-        Kind::Expandable => property_row!(ui, "Header", |ui| {
-            ui.text_edit_singleline(&mut p.text);
-        }),
         Kind::ProgressBar => {
             // right/progressbar: Progress Value, Progress Bar Shape, Diameter | Thickness, Start
             // Angle, Animate Progress, Progress Color | Background Color, then the Text block.
@@ -3315,61 +3251,9 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, vars
         });
     };
     match k {
-        // FFCarouselClass.internalPropertyEditors (0xccb064).
-        Kind::Carousel => {
-            // right/strips/carousel: the pair, Axis, Initial index, the two switches, the two
-            // fractions, then "Auto Play Properties" (its own fold) with Animation Settings.
-            size_pair(ui, k, id, p, bindings, binding_choices);
-            let c = &mut p.carousel;
-            ui.label(RichText::new("Axis").color(MUTED).size(12.5));
-            dropdown(ui, if c.vertical { "Vertical" } else { "Horizontal" }, |ui| {
-                for (v, t) in [(false, "Horizontal"), (true, "Vertical")] { if ui.selectable_label(c.vertical == v, t).clicked() { c.vertical = v; ui.close(); } }
-            });
-            ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-                property_row!(ui, "Initial index", |ui| { let mut v = c.initial_index as f32; if value_box(ui, ("car-index", id), &mut v) { c.initial_index = v.max(0.0) as u32; } });
-            });
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Loop carousel contents").color(MUTED).size(12.5)).on_hover_text("Have the contents of the carousel loop continuously.");
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { toggle(ui, &mut c.loop_items); });
-            });
-            crate::bindings::row_inline(ui, "Wrap items in Center widget", id, "center_items", VarType::Boolean, bindings, binding_choices, |ui| { toggle(ui, &mut c.center_items).on_hover_text("Wrap the items of this carousel with a Center widget."); });
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Viewport fraction", id, "viewport_fraction", VarType::Double, bindings, binding_choices, |ui| { value_box(ui, ("car-vf", id), &mut c.viewport_fraction); });
-                crate::bindings::row_keyed(&mut cols[1], "Shrink factor", id, "shrink_factor", VarType::Double, bindings, binding_choices, |ui| { value_box(ui, ("car-sf", id), &mut c.shrink_factor); });
-            });
-            let fold = ui.make_persistent_id(("carousel-autoplay", id));
-            let mut open = ui.data(|d| d.get_temp::<bool>(fold)).unwrap_or(true);
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
-            ui.painter().text(r.left_center(), Align2::LEFT_CENTER, "Auto Play Properties", FontId::new(13.0, crate::render::bold_family()), TEXT);
-            ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::CENTER_CENTER, (if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }).to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
-            title_info(ui, r, ui.rect_contains_pointer(r), ui.painter().layout_no_wrap("Auto Play Properties".into(), FontId::new(13.0, crate::render::bold_family()), TEXT).size().x, "Auto Play Options.");
-            if resp.clicked() { open = !open; ui.data_mut(|d| d.insert_temp(fold, open)); }
-            if open {
-                crate::bindings::row_keyed(ui, "Enable auto play", id, "auto_play", VarType::Boolean, bindings, binding_choices, |ui| {
-                    ui.checkbox(&mut c.auto_play, RichText::new("Enable auto play").color(TEXT).size(12.5)).on_hover_text("Enable the auto play feature of the carousel.");
-                });
-                ui.label(RichText::new("Animation Settings").font(FontId::new(12.5, crate::render::bold_family())).color(TEXT));
-                ui.columns(2, |cols| {
-                    crate::bindings::row_keyed(&mut cols[0], "Duration", id, "auto_play_duration", VarType::Integer, bindings, binding_choices, |ui| {
-                        let mut v = c.auto_play_duration_ms as f32;
-                        if value_box(ui, ("car-dur", id), &mut v) { c.auto_play_duration_ms = v.max(0.0) as u32; }
-                    });
-                    crate::bindings::row_keyed(&mut cols[1], "Delay", id, "auto_play_delay", VarType::Integer, bindings, binding_choices, |ui| {
-                        let mut v = c.auto_play_delay_ms as f32;
-                        if value_box(ui, ("car-delay", id), &mut v) { c.auto_play_delay_ms = v.max(0.0) as u32; }
-                    });
-                });
-            }
-        }
         Kind::SwipeableStack | Kind::FlippableCard => {
             let what = if k == Kind::FlippableCard { "First child is the front, second the back. Tap in Preview to flip." } else { "Each child is a card. Tap in Preview to swipe to the next one." };
             ui.label(RichText::new(what).color(MUTED).size(12.0));
-        }
-        Kind::StickyHeader => {
-            ui.label(RichText::new("The first child stays on top as the header.").color(MUTED).size(12.0));
-            property_row!(ui, "Spacing", |ui| {
-                ui.add(egui::Slider::new(&mut p.spacing, 0.0..=40.0));
-            });
         }
         Kind::Form => property_row!(ui, "Spacing", |ui| {
             ui.add(egui::Slider::new(&mut p.spacing, 0.0..=40.0));
