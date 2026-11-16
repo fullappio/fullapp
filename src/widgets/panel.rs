@@ -1,11 +1,11 @@
 //! The properties panel of a widget in the registry: the widget lists its rows (`WidgetSpec::panel`), this draws
-//! them. The editors here are shared by the text-like widgets (Text now, Button and TextField in phase 4); an
-//! editor only one widget has is a `Editor::Custom` in that widget's module.
+//! them. The editors here are shared: the text-like ones by Text (Button and TextField in phase 4), the number and
+//! colour boxes by every widget; an editor only one widget has is a `Editor::Custom` in that widget's module.
 
 use crate::app::{MUTED, PANEL2, TEXT};
 use crate::bindings::{Bindings, Choice};
 use crate::model::{ColorRef, Kind, Props, TextAlignment, TextOverflowMode, Theme, VarType};
-use crate::right::{color_chip, dropdown, font_weight_label, number_box, style_combo, switch_line};
+use crate::right::{color_chip, dropdown, font_weight_label, number_box, optional_box, style_combo, switch_line, value_box};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 
 pub struct PanelCtx<'a> {
@@ -73,7 +73,7 @@ pub enum Editor {
     Number(&'static str, &'static str),
     /// A whole-number field on a prop of the spec.
     Integer(&'static str, &'static str),
-    /// A colour chip on a prop of the spec: its name, the chip's id, the theme colour it shows unset.
+    /// A colour chip on a prop of the spec: its name, the chip's id, the theme colour it shows unset ("" for none).
     Color(&'static str, &'static str, &'static str),
     /// Start / center / end / justify as icons.
     TextAlign,
@@ -83,6 +83,12 @@ pub enum Editor {
     OptionalNumber(&'static str, &'static str),
     /// Text Overflow Replacement: Unspecified, Clip, Ellipsis, Fade, Visible.
     Overflow,
+    /// A number that may stay unset, in a box the cell's width, empty while unset (optional_box): the prop's name
+    /// and the field's id.
+    OptionalBox(&'static str, &'static str),
+    /// A number that always shows its value, 0 included, as Dart prints it (value_box): the prop's name and the
+    /// field's id.
+    Value(&'static str, &'static str),
     Custom(fn(&mut Ui, &mut PanelCtx)),
 }
 
@@ -230,7 +236,7 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
         Editor::Color(prop, salt, default) => {
             let before = super::color_from(prop, get(kind, p, prop)).unwrap_or(ColorRef::None);
             let mut color = before.clone();
-            color_chip(ui, (*salt, id), &mut color, theme, ColorRef::theme(default));
+            color_chip(ui, (*salt, id), &mut color, theme, if default.is_empty() { ColorRef::None } else { ColorRef::theme(default) });
             if color != before { set_if_changed(kind, p, prop, super::color_value(&color)); }
         }
         Editor::TextAlign => {
@@ -282,6 +288,15 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
                     if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); }
                 }
             });
+        }
+        Editor::OptionalBox(prop, salt) => {
+            let mut value = get(kind, p, prop).as_f64().map(|v| v as f32);
+            optional_box(ui, (*salt, id), &mut value);
+            set_if_changed(kind, p, prop, serde_json::json!(value));
+        }
+        Editor::Value(prop, salt) => {
+            let mut value = get(kind, p, prop).as_f64().unwrap_or_default() as f32;
+            if value_box(ui, (*salt, id), &mut value) { set_if_changed(kind, p, prop, serde_json::json!(value)); }
         }
         Editor::Custom(_) => {}
     }

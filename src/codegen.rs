@@ -1365,9 +1365,21 @@ impl<'a> Gen<'a> {
         let p = &n.props;
         let widget_id = n.id;
         match n.kind {
-            // The registry's Text (crate::widgets::text): the widget itself, without the wrappers above.
+            // The registry's widgets (crate::widgets): the widget itself, without the wrappers above.
             Kind::Text => {
                 let c = crate::widgets::text::code(self, n);
+                self.call(&c, ind);
+            }
+            Kind::Divider => {
+                let c = crate::widgets::divider::code(self, n);
+                self.call(&c, ind);
+            }
+            Kind::VerticalDivider => {
+                let c = crate::widgets::vertical_divider::code(self, n);
+                self.call(&c, ind);
+            }
+            Kind::Spacer => {
+                let c = crate::widgets::spacer::code(self, n);
                 self.call(&c, ind);
             }
             Kind::Timer => {
@@ -1798,7 +1810,6 @@ impl<'a> Gen<'a> {
                 self.children(n, ind + 1);
                 self.line(ind, "),");
             }
-            Kind::Spacer => self.line(ind, &format!("Spacer(flex: {}),", self.integer(p, "flex", p.flex.max(1)))),
             Kind::Image => {
                 // Hero and Make Expandable wrap the image (right/image).
                 let f = &p.form;
@@ -1953,27 +1964,6 @@ impl<'a> Gen<'a> {
                     self.line(ind + 1, "},");
                     self.line(ind, "),");
                 }
-            }
-            Kind::Divider => {
-                let f = &p.form;
-                let mut extra = String::new();
-                if let Some(v) = f.indent { extra.push_str(&format!(" indent: {v:.1},")); }
-                if let Some(v) = f.end_indent { extra.push_str(&format!(" endIndent: {v:.1},")); }
-                // round19/code/Divider.dart: no height while it equals the thickness.
-                let height = if p.bindings.contains_key("height") || p.height != p.border_width { format!("height: {:.1}, ", self.number(p, "height", p.height)) } else { String::new() };
-                let divider = format!("Divider({height}thickness: {:.1},{extra} color: {})", self.number(p, "border_width", p.border_width), self.bound_color(p, "color", &p.color));
-                match f.line_width {
-                    Some(w) => self.line(ind, &format!("SizedBox(width: {w:.1}, child: {divider}),")),
-                    None => self.line(ind, &format!("{divider},")),
-                }
-            }
-            Kind::VerticalDivider => {
-                let f = &p.form;
-                let mut extra = String::new();
-                if let Some(w) = f.line_width { extra.push_str(&format!(" width: {w:.1},")); }
-                if let Some(v) = f.indent { extra.push_str(&format!(" indent: {v:.1},")); }
-                if let Some(v) = f.end_indent { extra.push_str(&format!(" endIndent: {v:.1},")); }
-                self.line(ind, &format!("SizedBox(height: {:.1}, child: VerticalDivider({extra} thickness: {:.1}, color: {})),", self.number(p, "height", p.height), self.number(p, "border_width", p.border_width), self.bound_color(p, "color", &p.color)));
             }
             Kind::ProgressBar => {
                 // right/progressbar: diameter, thickness, start angle, animation and centre text.

@@ -1290,7 +1290,7 @@ fn field_choice(ui: &mut Ui, id: impl std::hash::Hash, fields: &mut std::collect
 }
 
 /// A number in a 30-high outlined box that shows 0 too ("0.0" on the captures).
-fn value_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut f32) -> bool {
+pub(crate) fn value_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut f32) -> bool {
     let key = ui.make_persistent_id(("value-box", id));
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| crate::shaders::dart_double(*value as f64));
     let response = ui.add_sized([ui.available_width().min(160.0), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center));
@@ -2070,7 +2070,7 @@ fn table_header_props(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 /// An optional number as the captures' fields: a 30-high box, empty while unset.
-fn optional_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut Option<f32>) {
+pub(crate) fn optional_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut Option<f32>) {
     let key = ui.make_persistent_id(("optional-box", id));
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| value.map(|v| crate::shaders::dart_double(v as f64)).unwrap_or_default());
     let response = ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center));
@@ -2594,8 +2594,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 spec_ui(ui, k, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens, 0..usize::MAX);
             }
         }
-        // The registry's Text panel (crate::widgets::text::SPEC.panel).
-        Kind::Text => {
+        // The registry's panels (crate::widgets::<kind>::SPEC.panel).
+        Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
@@ -3389,10 +3389,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             field_switch_bound(ui, id, fields, "primary", "Primary", false, &binding_choices);
             field_choice(ui, ("grid-physics", id), fields, "physics", "Scroll Physics", "Default", &[("Default", "Default"), ("ClampingScrollPhysics", "Clamping"), ("BouncingScrollPhysics", "Bouncing"), ("NeverScrollableScrollPhysics", "Never Scrollable"), ("AlwaysScrollableScrollPhysics", "Always Scrollable")]);
         }
-        Kind::Spacer => property_row!(ui, "Flex", |ui| {
-            let mut flex = p.flex.max(1) as f32;
-            ui.allocate_ui(vec2(ui.available_width() / 2.0, 30.0), |ui| { if number_box(ui, ("spacer-flex", id), &mut flex) { p.flex = (flex.round() as i64).clamp(1, 99) as _; } });
-        }),
         // FFPageViewClass.internalPropertyEditors (0xd6c26c), laid out as right/strips/pageview:
         // the pair, Axis, three switches, Margin, Initial Page Index, then "Indicator Properties".
         Kind::PageView => {
@@ -3443,34 +3439,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         Kind::Expandable => property_row!(ui, "Header", |ui| {
             ui.text_edit_singleline(&mut p.text);
         }),
-        Kind::Divider | Kind::VerticalDivider => {
-            // right/divider: Line Style, Color | Thickness, Height | Width (Optional), Indent |
-            // End-Indent.
-            ui.label(RichText::new("Line Style").color(MUTED).size(12.5));
-            dropdown(ui, "Solid", |ui| { if ui.selectable_label(true, "Solid").clicked() { ui.close(); } });
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Color", |ui| color_chip(ui, ("dc", id), &mut p.color, &theme, ColorRef::None));
-                property_row!(&mut cols[1], "Thickness", |ui| { number_box(ui, ("div-thickness", id), &mut p.border_width); });
-            });
-            let f = &mut p.form;
-            ui.columns(2, |cols| {
-                if k == Kind::Divider {
-                    property_row!(&mut cols[0], "Height", |ui| { number_box(ui, ("div-height", id), &mut p.height); });
-                    cols[1].label(RichText::new("Width (Optional)").color(MUTED).size(12.5));
-                    optional_box(&mut cols[1], ("div-width", id), &mut f.line_width);
-                } else {
-                    cols[0].label(RichText::new("Width").color(MUTED).size(12.5));
-                    optional_box(&mut cols[0], ("div-width", id), &mut f.line_width);
-                    property_row!(&mut cols[1], "Height", |ui| { value_box(ui, ("div-height", id), &mut p.height); });
-                }
-            });
-            ui.columns(2, |cols| {
-                cols[0].label(RichText::new("Indent").color(MUTED).size(12.5));
-                optional_box(&mut cols[0], ("div-indent", id), &mut f.indent);
-                cols[1].label(RichText::new("End-Indent").color(MUTED).size(12.5));
-                optional_box(&mut cols[1], ("div-end", id), &mut f.end_indent);
-            });
-        }
         Kind::ProgressBar => {
             // right/progressbar: Progress Value, Progress Bar Shape, Diameter | Thickness, Start
             // Angle, Animate Progress, Progress Color | Background Color, then the Text block.

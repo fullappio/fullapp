@@ -1,12 +1,16 @@
 //! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
-//! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text is the
-//! pilot; the other widgets still go through codegen.rs, right.rs and render.rs until their turn (phase 4).
+//! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
+//! pilot; Divider, VerticalDivider and Spacer followed (phase 4); the other widgets still go through codegen.rs,
+//! right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
 
+pub mod divider;
 pub mod panel;
+pub mod spacer;
 pub mod text;
+pub mod vertical_divider;
 
 use crate::model::{ColorRef, Kind, Node, Project, Props};
 use serde_json::{json, Map, Value};
@@ -55,8 +59,16 @@ pub struct WidgetSpec {
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
     match kind {
         Kind::Text => Some(&text::SPEC),
+        Kind::Divider => Some(&divider::SPEC),
+        Kind::VerticalDivider => Some(&vertical_divider::SPEC),
+        Kind::Spacer => Some(&spacer::SPEC),
         _ => None,
     }
+}
+
+/// The rules of a widget that has none.
+pub fn no_rules(_: &Project, _: &Node) -> Vec<(u8, String)> {
+    vec![]
 }
 
 /// A value of the agent's JSON as the field's type.

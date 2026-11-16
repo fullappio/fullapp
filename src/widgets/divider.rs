@@ -1,0 +1,117 @@
+//! Divider in the widget registry (PLAN_MIGRATION.md, phase 4, family 1), and what it shares with VerticalDivider
+//! (crate::widgets::vertical_divider): the props, the panel rows, the "Line Style" editor (right/divider).
+
+use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node, VarType};
+use serde_json::json;
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::Divider,
+    description: "A horizontal line. Its height is the space it takes (the line sits in the middle); lineWidth puts it in a SizedBox of that width.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+};
+
+pub(super) const COLOR: PropSpec = PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
+    get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("color", v)?; Ok(()) } };
+pub(super) const THICKNESS: PropSpec = PropSpec { name: "thickness", label: "Thickness", ty: PropType::Number, optional: false, help: "the line's thickness", binding: Some("border_width"), fields: &["border_width"],
+    get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("thickness", v)?; Ok(()) } };
+// Not Flutter's `width`: the agent's project.json may hold the stored props, whose `width` (unused by the dividers) is
+// another field. The stored format 2 (end of phase 4) can give it Flutter's name.
+pub(super) const WIDTH: PropSpec = PropSpec { name: "lineWidth", label: "Width", ty: PropType::Number, optional: true, help: "null for none", binding: None, fields: &["form.line_width"],
+    get: |p| json!(p.form.line_width), set: |p, v| { p.form.line_width = from("lineWidth", v)?; Ok(()) } };
+pub(super) const INDENT: PropSpec = PropSpec { name: "indent", label: "Indent", ty: PropType::Number, optional: true, help: "space before the line; null for none", binding: None, fields: &["form.indent"],
+    get: |p| json!(p.form.indent), set: |p, v| { p.form.indent = from("indent", v)?; Ok(()) } };
+pub(super) const END_INDENT: PropSpec = PropSpec { name: "endIndent", label: "End-Indent", ty: PropType::Number, optional: true, help: "space after the line; null for none", binding: None, fields: &["form.end_indent"],
+    get: |p| json!(p.form.end_indent), set: |p, v| { p.form.end_indent = from("endIndent", v)?; Ok(()) } };
+
+static PROPS: [PropSpec; 6] = [
+    THICKNESS,
+    COLOR,
+    PropSpec { name: "height", label: "Height", ty: PropType::Number, optional: false, help: "the space the divider takes; written only when it differs from thickness", binding: Some("height"), fields: &["height"],
+        get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) } },
+    PropSpec { help: "the SizedBox around the divider; null for the parent's width", ..WIDTH },
+    INDENT,
+    END_INDENT,
+];
+
+/// "Line Style" with its only choice, Solid (right/divider).
+pub(super) const LINE_STYLE: Row = Row::Labeled("Line Style", "", Editor::Custom(line_style));
+/// Color ⚙ | Thickness ⚙.
+pub(super) const COLOR_THICKNESS: Row = Row::Columns([
+    Cell::bound("Color", "color", VarType::Color, Editor::Color("color", "dc", "")),
+    Cell::bound("Thickness", "border_width", VarType::Double, Editor::Number("thickness", "div-thickness")),
+]);
+/// Indent | End-Indent, both optional.
+pub(super) const INDENTS: Row = Row::Columns([Cell::new("Indent", Editor::OptionalBox("indent", "div-indent")), Cell::new("End-Indent", Editor::OptionalBox("endIndent", "div-end"))]);
+
+/// The Divider Properties section (right/divider): Line Style, Color | Thickness, Height | Width (Optional),
+/// Indent | End-Indent.
+static PANEL: [Row; 4] = [
+    LINE_STYLE,
+    COLOR_THICKNESS,
+    Row::Columns([Cell::bound("Height", "height", VarType::Double, Editor::Number("height", "div-height")), Cell::new("Width (Optional)", Editor::OptionalBox("lineWidth", "div-width"))]),
+    INDENTS,
+];
+
+fn line_style(ui: &mut egui::Ui, _: &mut PanelCtx) {
+    crate::right::dropdown(ui, "Solid", |ui| { if ui.selectable_label(true, "Solid").clicked() { ui.close(); } });
+}
+
+/// The Divider itself, in a SizedBox when it has a width.
+pub fn code(g: &Gen, n: &Node) -> Call {
+    let p = &n.props;
+    let f = &p.form;
+    // round19/code/Divider.dart: no height while it equals the thickness.
+    let mut divider = Call::new("Divider").one_line()
+        .arg_if(p.bindings.contains_key("height") || p.height != p.border_width, "height", || format!("{:.1}", g.number(p, "height", p.height)))
+        .arg("thickness", format!("{:.1}", g.number(p, "border_width", p.border_width)));
+    if let Some(v) = f.indent { divider = divider.arg("indent", format!("{v:.1}")); }
+    if let Some(v) = f.end_indent { divider = divider.arg("endIndent", format!("{v:.1}")); }
+    divider = divider.arg("color", g.bound_color(p, "color", &p.color));
+    match f.line_width {
+        Some(w) => Call::new("SizedBox").one_line().arg("width", format!("{w:.1}")).child_inline(divider),
+        None => divider,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::Divider).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!(props["thickness"]["default"], serde_json::json!(2.0));
+        assert_eq!(props["color"]["default"], serde_json::json!("Alternate"));
+        assert_eq!(props["lineWidth"]["default"], serde_json::Value::Null);
+        assert_eq!(props["height"]["bindable"], serde_json::json!("height"));
+    }
+
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Divider");
+        let divider = Node::new(Kind::Divider);
+        let id = divider.id;
+        p.pages[0].root.children.push(divider);
+        let set = serde_json::json!({ "thickness": 3, "endIndent": 12.5, "lineWidth": 200, "color": "#FF5722" });
+        crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.border_width, n.props.form.end_indent, n.props.form.line_width, n.props.form.indent), (3.0, Some(12.5), Some(200.0), None));
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("SizedBox(width: 200.0, child: Divider(height: 2.0, thickness: 3.0, endIndent: 12.5, color: Color(0xFFFF5722))),"), "{code}");
+        let unset = serde_json::json!({ "lineWidth": null });
+        crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: unset }).unwrap();
+        assert_eq!(p.pages[0].root.find(id).unwrap().props.form.line_width, None);
+        // The stored `width` (a whole project.json from the agent holds it) stays that field.
+        crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "width": 50.0 }) }).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.width, n.props.form.line_width), (50.0, None));
+    }
+}

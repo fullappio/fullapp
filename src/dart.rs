@@ -12,6 +12,11 @@ pub struct Call {
     pub child: Option<Child>,
     /// Imports the code needs (`package:auto_size_text/auto_size_text.dart`).
     pub imports: Vec<&'static str>,
+    /// Written on one line: `Spacer(flex: 1),`, the child as its last argument (`child: Divider(…)`).
+    pub one_line: bool,
+    /// On one line, a space after the parenthesis: `VerticalDivider( thickness: 2.0, …)`, as the export has always
+    /// written it.
+    pub pad: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +56,16 @@ impl Call {
         self
     }
 
+    pub fn one_line(mut self) -> Call {
+        self.one_line = true;
+        self
+    }
+
+    pub fn pad(mut self) -> Call {
+        self.pad = true;
+        self
+    }
+
     pub fn import(mut self, path: &'static str) -> Call {
         self.imports.push(path);
         self
@@ -73,6 +88,10 @@ impl Call {
 
     /// The lines of the call, each with its indent level, as `Gen::line` writes them.
     pub fn lines(&self, ind: usize, out: &mut Vec<(usize, String)>) {
+        if self.one_line {
+            out.push((ind, format!("{},", self.flat())));
+            return;
+        }
         let mut head = format!("{}({}", self.name, self.inline.join(", "));
         match &self.child {
             Some(Child::Inline(c)) => {
@@ -95,6 +114,16 @@ impl Call {
             }
         }
         out.push((ind, "),".into()));
+    }
+
+    /// The call on one line, without the comma after it; a child is written on the same line, whatever its layout.
+    pub fn flat(&self) -> String {
+        let mut parts = self.inline.clone();
+        parts.extend(self.args.iter().map(|(name, value)| format!("{name}: {value}")));
+        if let Some(Child::Inline(c) | Child::Line(c)) = &self.child {
+            parts.push(format!("child: {}", c.flat()));
+        }
+        format!("{}({}{})", self.name, if self.pad { " " } else { "" }, parts.join(", "))
     }
 
     fn arg_lines(&self, ind: usize, out: &mut Vec<(usize, String)>) {
@@ -122,5 +151,17 @@ mod tests {
         assert_eq!(print(&area), "SelectionArea(child:\n  Text('Hi',\n  ),\n),\n");
         let animated = Call::new("AnimatedDefaultTextStyle").arg("duration", "Duration(milliseconds: 600)").child_line(Call::new("Text").inline("'Hi'"));
         assert_eq!(print(&animated), "AnimatedDefaultTextStyle(\n  duration: Duration(milliseconds: 600),\n  child:\n    Text('Hi',\n    ),\n),\n");
+    }
+
+    #[test]
+    fn one_line_calls() {
+        assert_eq!(print(&Call::new("Spacer").one_line().arg("flex", "1")), "Spacer(flex: 1),\n");
+        let divider = Call::new("Divider").one_line().arg("thickness", "2.0").arg("color", "c");
+        let boxed = Call::new("SizedBox").one_line().arg("width", "8.0").child_inline(divider);
+        assert_eq!(print(&boxed), "SizedBox(width: 8.0, child: Divider(thickness: 2.0, color: c)),\n");
+        // A child keeps the line even when it isn't one_line itself; `pad` puts a space after the parenthesis.
+        let padded = Call::new("SizedBox").one_line().inline("x").child_line(Call::new("VerticalDivider").pad().arg("thickness", "2.0"));
+        assert_eq!(print(&padded), "SizedBox(x, child: VerticalDivider( thickness: 2.0)),\n");
+        assert_eq!(Call::new("Row").pad().flat(), "Row( )");
     }
 }
