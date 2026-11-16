@@ -1377,19 +1377,9 @@ impl FlowApp {
                 for (severity, message) in crate::widgets::list_view::issues(p, n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // paginatedDataTableErrors (0x4e058c): at least one header, rows generated from a
-                // list, and as many cells as headers.
-                if n.kind == Kind::PaginatedDataTable {
-                    let (headers, cells) = crate::model::data_table_parts(n);
-                    if headers.is_empty() {
-                        v.push((2, "Data Table must have at least 1 header.".into(), Some((pg.id, n.id))));
-                    }
-                    if !n.inspector.dynamic.as_ref().is_some_and(|d| d.value.is_some()) {
-                        v.push((2, "Data Table rows must be generated dynamically.".into(), Some((pg.id, n.id))));
-                    }
-                    if headers.len() != cells.len() {
-                        v.push((2, "Column headers and data are not properly set in Data Table.".into(), Some((pg.id, n.id))));
-                    }
+                // paginatedDataTableErrors (0x4e058c), at its place (crate::widgets::data_table).
+                for (severity, message) in crate::widgets::data_table::issues(n) {
+                    v.push((severity, message, Some((pg.id, n.id))));
                 }
                 // ActionInputsModule.baseVariableErrorMessage (0x23f1868).
                 for error in crate::actions::action_input_errors(n) {

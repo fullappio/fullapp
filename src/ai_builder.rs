@@ -3014,6 +3014,78 @@ mod compact_tests {
         }
     }
 
+    /// PaginatedDataTable, DataTableHeader and DataTable with their registry props changed (every setting of the
+    /// table, each size form with its unit: px, %, ∞, ∞ in %, the PX | % switch on an unset size; a header with a
+    /// width kept while auto, fixed, fill; labels and a row count), their children and another spec entry, come back
+    /// the same.
+    #[test]
+    fn data_tables_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, SizeMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let mut table = Node::new(Kind::PaginatedDataTable);
+        {
+            let t = &mut table.props.data_table;
+            t.num_rows = Some(30);
+            t.builder_rows = 7;
+            t.builder_columns = Some(2);
+            t.paginated = false;
+            t.selectable = true;
+            t.rebuild_on_select = true;
+            t.hide_paginator = true;
+            t.show_first_last = true;
+            t.table_width = Some(640.5);
+            t.table_height = Some(40.0);
+            t.min_width = Some(f32::INFINITY);
+            t.heading_row_height = 0.1;
+            t.data_row_height = 52.0;
+            t.column_spacing = 0.0;
+            t.heading_row_color = ColorRef::None;
+            t.row_color = ColorRef::Custom([1, 2, 3, 4]);
+            t.alternate_row_color = ColorRef::Custom([10, 20, 30, 255]);
+            t.sort_icon_color = ColorRef::theme("Error");
+            t.border_radius = 3.5;
+            t.add_horizontal_dividers = false;
+            t.horizontal_divider_color = ColorRef::None;
+            t.horizontal_divider_thickness = 0.25;
+            t.add_bottom_divider = true;
+            t.hide_default_dividers = false;
+            t.add_vertical_dividers = true;
+            t.vertical_divider_color = ColorRef::theme("Alternate");
+            t.vertical_divider_thickness = 3.0;
+            t.checkbox_selected_fill = ColorRef::theme("Primary");
+            t.checkbox_unselected_fill = ColorRef::None;
+            t.checkbox_unselected_border = ColorRef::Custom([0, 0, 0, 0]);
+            t.checkbox_selected_border = ColorRef::Custom([255, 255, 255, 255]);
+            t.checkbox_check = ColorRef::theme("Info");
+        }
+        table.props.spec.insert("table_height_unit".into(), "%".into());
+        table.props.spec.insert("other".into(), "kept".into());
+        bind(&mut table, "num_columns", "Integer");
+        table.children[0].props.sortable = true;
+        table.children[1].props.width_mode = SizeMode::Fixed;
+        table.children[1].props.width = 88.5;
+        table.children[2].props.width = 140.0;
+        let mut odd_sizes = Node::new(Kind::PaginatedDataTable);
+        odd_sizes.props.data_table.table_width = Some(f32::INFINITY);
+        odd_sizes.props.spec.insert("table_width_unit".into(), "%".into());
+        odd_sizes.props.spec.insert("min_width_unit".into(), "%".into());
+        odd_sizes.props.data_table.table_height = Some(f32::INFINITY);
+        let mut fill_header = Node::new(Kind::DataTableHeader);
+        fill_header.props.width_mode = SizeMode::Fill;
+        let mut data_table = Node::new(Kind::DataTable);
+        data_table.props.options = vec!["A".into(), String::new()];
+        data_table.props.columns = 0;
+        bind(&mut data_table, "columns", "Integer");
+        let mut bare = Node::new(Kind::DataTable);
+        bare.props.options.clear();
+        for n in [table, odd_sizes, fill_header, data_table, bare] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
     /// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
     /// and another spec entry, come back the same.

@@ -45,6 +45,9 @@ pub struct PanelCtx<'a> {
     pub index_host: Option<&'a str>,
     /// The widget's name as the panel shows it.
     pub name: &'a str,
+    /// The number of columns the panel asked for (a PaginatedDataTable's Number of Columns), which the caller gives
+    /// the widget's children once the panel is drawn (extra::resize_table_columns).
+    pub columns: Option<usize>,
 }
 
 pub enum Row {
@@ -79,6 +82,8 @@ pub enum Section {
     Untitled(&'static str, &'static [Row]),
     /// Rows drawn whatever the search (Button's Disable Options and Hover Style rows, under their switches).
     Always(&'static [Row]),
+    /// Sections drawn only while the test holds (a PaginatedDataTable's checkbox colours while rows are selectable).
+    When(fn(&Props) -> bool, &'static [Section]),
 }
 
 pub struct Cell {
@@ -279,6 +284,11 @@ pub fn draw_sections(ui: &mut Ui, q: &str, sections: &[Section], ctx: &mut Panel
                 }
             }
             Section::Always(rows) => draw(ui, rows, ctx),
+            Section::When(test, sections) => {
+                if test(ctx.props) {
+                    draw_sections(ui, q, sections, ctx);
+                }
+            }
         }
     }
 }

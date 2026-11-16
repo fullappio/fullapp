@@ -1323,7 +1323,7 @@ pub(crate) fn font_weight_label(weight: u16) -> String {
     format!("{weight} - {name}")
 }
 
-fn options_editor(ui: &mut Ui, opts: &mut Vec<String>) {
+pub(crate) fn options_editor(ui: &mut Ui, opts: &mut Vec<String>) {
     let mut del = None;
     for (i, o) in opts.iter_mut().enumerate() {
         ui.horizontal(|ui| {
@@ -1900,30 +1900,6 @@ fn tab_props(app: &mut FlowApp, ui: &mut Ui) {
     }
 }
 
-/// FFDataTableHeaderClass.internalPropertyEditors (0xd07194).
-fn table_header_props(app: &mut FlowApp, ui: &mut Ui) {
-    let q = app.prop_query.clone();
-    let Some(n) = app.selected_node_mut() else { return };
-    let p = &mut n.props;
-    section(ui, &q, "Data Table Header Properties", "width sortable", |ui| {
-        let mut fixed = p.width_mode == SizeMode::Fixed;
-        row(ui, "Width", |ui| {
-            if ui.checkbox(&mut fixed, "").on_hover_text("Use this to set an explicit width for your Data Table Header.").changed() {
-                p.width_mode = if fixed { SizeMode::Fixed } else { SizeMode::Auto };
-                if fixed && p.width <= 0.0 {
-                    p.width = 100.0;
-                }
-            }
-            if fixed {
-                ui.add(egui::DragValue::new(&mut p.width).range(10.0..=2000.0));
-            }
-        });
-        row(ui, "Sortable", |ui| {
-            toggle(ui, &mut p.sortable).on_hover_text("Whether this column is sortable. If so, it will display a sort icon next to it.\nNOTE: You must handle sorting on your own by using the \"On Sort Changed\" action on the data table. This will not be taken care of automatically.");
-        });
-    });
-}
-
 /// An optional number as the captures' fields: a 30-high box, empty while unset.
 pub(crate) fn optional_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut Option<f32>) {
     let key = ui.make_persistent_id(("optional-box", id));
@@ -1945,125 +1921,6 @@ pub(crate) fn optional_number(ui: &mut Ui, value: &mut Option<f32>, default: f32
     }
 }
 
-/// FFPaginatedDataTableClass.internalPropertyEditors (0xd6eb40).
-/// The data table's own sections, after Value Key (right/strips/datatable).
-fn table_sections(ui: &mut Ui, q: &str, theme: &Theme, choices: &[crate::bindings::Choice], n: &mut Node) {
-    let q = q.to_string();
-    let theme = theme.clone();
-    let choices = choices.to_vec();
-    let id = n.id;
-    let mut columns = crate::model::data_table_parts(n).0.len();
-    section(ui, &q, "Paginated Data Table Properties", "columns rows paginated selectable paginator", |ui| {
-        let props = &mut n.props;
-        // right/live/datatable-0: three half-width boxes, the help texts as tooltips.
-        let half = |ui: &Ui| (ui.available_width() / 2.0 - 4.0).max(80.0);
-        crate::bindings::row(ui, "Number of Columns", Kind::PaginatedDataTable, id, &mut props.bindings, &choices, |ui| {
-            let w = half(ui);
-            ui.scope(|ui| { ui.set_max_width(w); number_box(ui, ("dt-columns", id), &mut columns); })
-                .response.on_hover_text("If the number of Columns is set from a variable, this Data Table will generate its columns dynamically. Simply edit the first column in this Data Table to set how each column will look.\n\nTip: Use the \"Dynamic Column Index\" variable to show the right information for the given column.");
-        });
-        let dynamic = props.bindings.contains_key("num_columns");
-        let t = &mut props.data_table;
-        ui.add_space(4.0);
-        ui.label(RichText::new("Number of Rows (Optional)").color(MUTED).size(12.5))
-            .on_hover_text("Specify the total number of rows in order to indicate that more should be loaded. Otherwise, the total number of rows will be assumed to be the generated list length.");
-        let mut total = t.num_rows.unwrap_or(0);
-        let w = half(ui);
-        ui.scope(|ui| {
-            ui.set_max_width(w);
-            let key = ui.make_persistent_id(("dt-rows", id));
-            let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| if total == 0 { String::new() } else { total.to_string() });
-            let r = ui.add_sized([w, 30.0], egui::TextEdit::singleline(&mut text).hint_text("Unset").vertical_align(egui::Align::Center));
-            if r.changed() { total = text.trim().parse().unwrap_or(0); t.num_rows = (total > 0).then_some(total); }
-            if r.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
-        });
-        ui.add_space(4.0);
-        ui.label(RichText::new("UI Builder Number of Rows (Optional)").color(MUTED).size(12.5))
-            .on_hover_text("In order to visualize, you can edit the number of rows to display in the builder (defaults to 4). This does not affect the actual application.");
-        // Empty while it's the default 4, as the original's capture.
-        let mut shown = if t.builder_rows == 4 { 0 } else { t.builder_rows };
-        ui.scope(|ui| { ui.set_max_width(w); if number_box(ui, ("dt-builder-rows", id), &mut shown) { t.builder_rows = if shown == 0 { 4 } else { shown.min(50) }; } });
-        // 0xd6f048: only when the columns come from a variable.
-        if dynamic {
-            let mut set = t.builder_columns.is_some();
-            row(ui, "UI Builder Number of Columns (Optional)", |ui| {
-                if ui.checkbox(&mut set, "").changed() {
-                    t.builder_columns = set.then_some(4);
-                }
-                if let Some(v) = t.builder_columns.as_mut() {
-                    ui.add(egui::DragValue::new(v).range(0..=50));
-                }
-            });
-        }
-        // Switches on their label's row; help in the tooltips (right/strips/datatable).
-        switch_line(ui, "Paginated", false, &mut t.paginated).on_hover_text("Whether this table is paginated. Despite the name, this table works for non-paginated use cases as well.");
-        switch_line(ui, "Selectable", false, &mut t.selectable).on_hover_text("Whether rows are selectable via a checkbox.");
-        if t.selectable { switch_line(ui, "Rebuild Page on Select", false, &mut t.rebuild_on_select).on_hover_text("Whether to rebuild the page when a row is selected."); }
-        switch_line(ui, "Hide Paginator", false, &mut t.hide_paginator).on_hover_text("Whether to hide the pagination widget at the bottom.");
-        switch_line(ui, "Show First And Last Buttons", false, &mut t.show_first_last).on_hover_text("Whether to also show first and last page buttons alongside the previous and next buttons.");
-    });
-    if columns != crate::model::data_table_parts(n).0.len() {
-        crate::extra::resize_table_columns(n, columns);
-    }
-    let (t, spec) = (&mut n.props.data_table, &mut n.props.spec);
-    section(ui, &q, "Layout Properties", "width height row spacing", |ui| {
-        // PX | % kept per size (spec "<key>_unit"), exported as a share of the screen.
-        let unit = |spec: &std::collections::BTreeMap<String, String>, key: &str| spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%");
-        let (mut pa, mut pb, mut pm) = (unit(spec, "table_width"), unit(spec, "table_height"), unit(spec, "min_width"));
-        ui.columns(2, |cols| {
-            size_cell(&mut cols[0], ("dt-w", id), "Table Width", &mut t.table_width, &mut pa, |_| {});
-            size_cell(&mut cols[1], ("dt-h", id), "Table Height", &mut t.table_height, &mut pb, |_| {});
-        });
-        ui.scope(|ui| size_cell(ui, ("dt-min", id), "Min Width", &mut t.min_width, &mut pm, |_| {})).response
-            .on_hover_text("The minimum width of the data table. If set and the contents exceed this width, the table will become horizontally scrollable.");
-        for (key, on) in [("table_width", pa), ("table_height", pb), ("min_width", pm)] {
-            if on { spec.insert(format!("{key}_unit"), "%".into()); } else { spec.remove(&format!("{key}_unit")); }
-        }
-        ui.columns(2, |cols| {
-            row(&mut cols[0], "Header Row Height", |ui| { value_box(ui, ("dt-hrh", id), &mut t.heading_row_height); });
-            row(&mut cols[1], "Data Row Height", |ui| { value_box(ui, ("dt-drh", id), &mut t.data_row_height); });
-        });
-        ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| { row(ui, "Column Spacing", |ui| { value_box(ui, ("dt-cs", id), &mut t.column_spacing); }); });
-    });
-    section(ui, &q, "Style Properties", "color row divider radius sort", |ui| {
-        ui.columns(2, |cols| {
-            row(&mut cols[0], "Header Row Color", |ui| color_chip(ui, ("dt-head", id), &mut t.heading_row_color, &theme, ColorRef::None));
-            row(&mut cols[1], "Row Color", |ui| color_chip(ui, ("dt-row", id), &mut t.row_color, &theme, ColorRef::None));
-        });
-        ui.columns(2, |cols| {
-            cols[0].scope(|ui| row(ui, "Alternate Row Color", |ui| color_chip(ui, ("dt-alt", id), &mut t.alternate_row_color, &theme, ColorRef::None))).response.on_hover_text("If set, the rows will alternate colors.");
-            cols[1].scope(|ui| row(ui, "Sort Icon Color", |ui| color_chip(ui, ("dt-sort", id), &mut t.sort_icon_color, &theme, ColorRef::None))).response.on_hover_text("The color of the sort icon for any columns that are sortable.");
-        });
-        let mut radius = Some([t.border_radius; 4]);
-        corner_radius_editor(ui, ("dt-radius", id), &mut radius);
-        t.border_radius = radius.map(|r| r[0]).unwrap_or(0.0);
-        switch_line(ui, "Add Horizontal Dividers", false, &mut t.add_horizontal_dividers);
-        if t.add_horizontal_dividers {
-            ui.columns(2, |cols| {
-                row(&mut cols[0], "Color", |ui| color_chip(ui, ("dt-hdiv", id), &mut t.horizontal_divider_color, &theme, ColorRef::None));
-                row(&mut cols[1], "Thickness", |ui| { value_box(ui, ("dt-hth", id), &mut t.horizontal_divider_thickness); });
-            });
-        }
-        switch_line(ui, "Add Bottom Horizontal Divider", false, &mut t.add_bottom_divider).on_hover_text("Whether to also add the horizontal divider below the last row.");
-        switch_line(ui, "Hide Default Dividers", false, &mut t.hide_default_dividers).on_hover_text("Whether to hide the default dividers typically present in the data table.");
-        switch_line(ui, "Add Vertical Dividers", false, &mut t.add_vertical_dividers);
-        if t.add_vertical_dividers {
-            ui.columns(2, |cols| {
-                row(&mut cols[0], "Color", |ui| color_chip(ui, ("dt-vdiv", id), &mut t.vertical_divider_color, &theme, ColorRef::None));
-                row(&mut cols[1], "Thickness", |ui| { value_box(ui, ("dt-vth", id), &mut t.vertical_divider_thickness); });
-            });
-        }
-    });
-    // Only with Selectable on (right/strips/datatable shows none while it's off).
-    if t.selectable { section(ui, &q, "Selectable Checkbox Properties", "checkbox fill border check", |ui| {
-        row(ui, "Selected Fill Color", |ui| color_field(ui, ("dt-cbsf", id), &mut t.checkbox_selected_fill, &theme, false));
-        row(ui, "Unselected Fill Color", |ui| color_field(ui, ("dt-cbuf", id), &mut t.checkbox_unselected_fill, &theme, false));
-        row(ui, "Unselected Border Color", |ui| color_field(ui, ("dt-cbub", id), &mut t.checkbox_unselected_border, &theme, false));
-        row(ui, "Selected Border Color", |ui| color_field(ui, ("dt-cbsb", id), &mut t.checkbox_selected_border, &theme, false));
-        row(ui, "Check Color", |ui| color_field(ui, ("dt-cbc", id), &mut t.checkbox_check, &theme, false));
-    }); }
-}
-
 /// FFChildSlotClass.internalPropertyEditors (0xce0940): "Preview Dimensions".
 fn child_slot_props(app: &mut FlowApp, ui: &mut Ui) {
     let q = app.prop_query.clone();
@@ -2082,7 +1939,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         Some(Kind::SlidableActionWidget) => return crate::widgets::slidable_list_tile::action_panel(app, ui),
         Some(Kind::RichTextSpan) => return crate::widgets::rich_text::span_panel(app, ui),
         Some(Kind::Tab) => return tab_props(app, ui),
-        Some(Kind::DataTableHeader) => return table_header_props(app, ui),
+        Some(Kind::DataTableHeader) => return crate::widgets::data_table::header_panel(app, ui),
         Some(Kind::RichText) => crate::widgets::rich_text::spans_editor(app, ui),
         Some(Kind::TabBar) => active_tab(app, ui),
         _ => {}
@@ -2271,11 +2128,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         crate::widgets::slidable_list_tile::slidable_properties(ui, &q, n);
         bindings = n.props.bindings.clone();
     }
-    if k == Kind::PaginatedDataTable {
-        n.props.bindings = bindings.clone();
-        table_sections(ui, &q, &theme, &binding_choices, n);
-        bindings = n.props.bindings.clone();
-    }
     let p = &mut n.props;
     let k = n.kind;
 
@@ -2284,7 +2136,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::list_view::EMPTY, &mut ctx);
     }
 
@@ -2293,7 +2145,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
@@ -2324,12 +2176,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
         | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile | Kind::ListView
-        | Kind::GridView | Kind::StaggeredView => {
+        | Kind::GridView | Kind::StaggeredView | Kind::DataTable => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
                     media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
@@ -2514,14 +2366,21 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     }); }
 
     // The sections the registry's widgets have after their own (crate::widgets::<kind>::SPEC.sections).
+    let mut table_columns = None;
     if let Some(spec) = crate::widgets::spec(k).filter(|s| !s.sections.is_empty()) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
+        table_columns = ctx.columns;
     }
+    // A PaginatedDataTable's new Number of Columns: a header and a cell per column (crate::widgets::data_table).
+    if let Some(count) = table_columns {
+        crate::extra::resize_table_columns(n, count);
+    }
+    let p = &mut n.props;
     // The original has no "Dimensions" section (right/strips): sizes sit in each widget's own
     // section as the Width | Height pair. Custom widgets keep theirs under "Custom Widget".
     if k == Kind::CustomWidget {
@@ -3857,13 +3716,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, vars
         Kind::Calendar => {
             property_row!(ui, "Selected Color", |ui| color_field(ui, ("cal", id), &mut p.color, theme, false));
             property_row!(ui, "Background Color", |ui| color_field(ui, ("calb", id), &mut p.fill, theme, true));
-        }
-        Kind::DataTable => {
-            ui.label(RichText::new("Columns").color(MUTED).size(12.0));
-            options_editor(ui, &mut p.options);
-            property_row!(ui, "Rows", |ui| {
-                ui.add(egui::Slider::new(&mut p.columns, 1..=12));
-            });
         }
         Kind::Barcode => {
             property_row!(ui, "Data", |ui| {

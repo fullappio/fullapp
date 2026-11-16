@@ -826,26 +826,6 @@ impl<'a> Gen<'a> {
     }
 
     /// A generated list's items expression and item variable name.
-    /// One table column (DataColumn2, 0x4672c4): the header's label, its fixed width and sort.
-    fn data_column(&mut self, header: &Node, ind: usize, prefix: &str) {
-        self.line(ind, &format!("{prefix}DataColumn2("));
-        self.line(ind + 1, "label: DefaultTextStyle.merge(");
-        self.line(ind + 2, "softWrap: true,");
-        self.line(ind + 2, "child:");
-        match header.children.first() {
-            Some(label) => self.node(label, ind + 3),
-            None => self.line(ind + 3, "const SizedBox(),"),
-        }
-        self.line(ind + 1, "),");
-        if header.props.width_mode == SizeMode::Fixed {
-            self.line(ind + 1, &format!("fixedWidth: {:.1},", header.props.width));
-        }
-        if header.props.sortable {
-            self.line(ind + 1, "onSort: onSortChanged,");
-        }
-        self.line(ind, "),");
-    }
-
     /// A spec colour (widget_specs.rs) as Dart, or None while Unset.
     pub(crate) fn spec_color(&self, p: &Props, kind: Kind, key: &str) -> Option<String> {
         // A colour row set from a variable (its ⚙ in the panel) exports the variable.
@@ -1797,107 +1777,12 @@ impl<'a> Gen<'a> {
                 self.line(ind, &format!("FFCalendar({}),", args.join(", ")));
             }
             Kind::DataTable => {
-                self.line(ind, "DataTable(");
-                let cols: Vec<String> = p.options.iter().map(|c| format!("DataColumn(label: Text({}))", self.text(c))).collect();
-                self.line(ind + 1, &format!("columns: [{}],", cols.join(", ")));
-                self.line(ind + 1, &format!("rows: List.generate({}, (i) => DataRow(cells: List.generate({}, (j) => DataCell(Text(j == 0 ? 'Row ${{i + 1}}' : 'Value $j'))))),", p.columns.max(1), p.options.len().max(1)));
-                self.line(ind, "),");
+                let c = crate::widgets::data_table::data_table_code(self, n);
+                self.call(&c, ind);
             }
-            // PaginatedDataTableCodeGen.internalGenerateCode (0x464bc0): FlutterFlowDataTable with
-            // its controller, the rows, `columnsBuilder` (DataColumn2 per header, 0x4672c4) and
-            // `dataRowBuilder` (the cell widgets, alternating row colours), then the settings.
             Kind::PaginatedDataTable => {
-                let t = p.data_table.clone();
-                let (headers, cells) = crate::model::data_table_parts(n);
-                let rows = t.num_rows.unwrap_or(t.builder_rows).max(1);
-                let optional = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(c) };
-                // Rows generated from a list: `data: <list>` and the item / index names
-                // (dynamicVariableName 0x18788c); otherwise the builder's row count.
-                let generated = self.dynamic_items(n);
-                let (item, index) = match &generated {
-                    Some((_, variable)) => (variable.clone(), format!("{variable}Index")),
-                    None => ("item".to_string(), "index".to_string()),
-                };
-                self.line(ind, "FlutterFlowDataTable<dynamic>(");
-                self.line(ind + 1, &format!("controller: _ffDataTableControllers['{}'] ??= FlutterFlowDataTableController<dynamic>(),", n.id));
-                match &generated {
-                    Some((list, _)) => self.line(ind + 1, &format!("data: {list},")),
-                    None => self.line(ind + 1, &format!("data: List.generate({rows}, (index) => index),")),
-                }
-                // 0x464bc0: with the column count from a variable and a header and a cell, the
-                // first of each is repeated with List.generate and `columnIndex`.
-                let dynamic_columns = crate::model::data_table_columns_dynamic(n) && !headers.is_empty() && !cells.is_empty();
-                let column_count = self.number(p, "num_columns", headers.len()).to_string();
-                if dynamic_columns {
-                    self.line(ind + 1, "columnsBuilder: (onSortChanged) => List.generate(");
-                    self.line(ind + 2, &format!("{column_count},"));
-                    self.data_column(headers[0], ind + 2, "(columnIndex) => ");
-                    self.line(ind + 1, "),");
-                } else {
-                    self.line(ind + 1, "columnsBuilder: (onSortChanged) => [");
-                    for header in &headers {
-                        self.data_column(header, ind + 2, "");
-                    }
-                    self.line(ind + 1, "],");
-                }
-                self.line(ind + 1, &format!("dataRowBuilder: ({item}, {index}, selected, onSelectChanged) => DataRow("));
-                let alternate = if t.alternate_row_color == ColorRef::None { color(&t.row_color) } else { color(&t.alternate_row_color) };
-                self.line(ind + 2, &format!("color: MaterialStateProperty.all({index} % 2 == 0 ? {} : {alternate},),", color(&t.row_color)));
-                self.line(ind + 2, "selected: selected,");
-                if t.rebuild_on_select {
-                    self.line(ind + 2, "onSelectChanged: onSelectChanged != null ? (val) { onSelectChanged(val); safeSetState(() {}); } : null,");
-                } else {
-                    self.line(ind + 2, "onSelectChanged: onSelectChanged,");
-                }
-                if dynamic_columns {
-                    self.line(ind + 2, "cells: List.generate(");
-                    self.line(ind + 3, &format!("{column_count},"));
-                    self.line(ind + 3, "(columnIndex) => DataCell(");
-                    self.node(cells[0], ind + 4);
-                    self.line(ind + 3, "),");
-                    self.line(ind + 2, "),");
-                } else {
-                    self.line(ind + 2, "cells: [");
-                    for cell in cells.iter().take(headers.len()) {
-                        self.node(cell, ind + 3);
-                    }
-                    self.line(ind + 2, "].map((c) => DataCell(c)).toList(),");
-                }
-                self.line(ind + 1, "),");
-                self.line(ind + 1, &format!("paginated: {},", t.paginated));
-                self.line(ind + 1, &format!("selectable: {},", t.selectable));
-                self.line(ind + 1, &format!("hidePaginator: {},", t.hide_paginator));
-                self.line(ind + 1, &format!("showFirstLastButtons: {},", t.show_first_last));
-                let size = |key: &str, axis: &str, v: f32| if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).{axis} * {:.4}", v / 100.0) } else if v.is_infinite() { "double.infinity".into() } else { format!("{v:.1}") };
-                if let Some(w) = t.table_width { self.line(ind + 1, &format!("width: {},", size("table_width", "width", w))); }
-                if let Some(h) = t.table_height { self.line(ind + 1, &format!("height: {},", size("table_height", "height", h))); }
-                if let Some(w) = t.min_width { self.line(ind + 1, &format!("minWidth: {},", size("min_width", "width", w))); }
-                self.line(ind + 1, &format!("headingRowHeight: {:.1},", t.heading_row_height));
-                self.line(ind + 1, &format!("dataRowHeight: {:.1},", t.data_row_height));
-                self.line(ind + 1, &format!("columnSpacing: {:.1},", t.column_spacing));
-                self.line(ind + 1, &format!("headingRowColor: {},", optional(&t.heading_row_color)));
-                // round20/code/DataTable.dart: the sort icon, vertical divider and checkbox colours are
-                // left out of a new table (no sortable column, no vertical divider, not selectable).
-                if headers.iter().any(|h| h.props.sortable) { self.line(ind + 1, &format!("sortIconColor: {},", optional(&t.sort_icon_color))); }
-                self.line(ind + 1, &format!("borderRadius: BorderRadius.circular({:.1}),", t.border_radius));
-                self.line(ind + 1, &format!("addHorizontalDivider: {},", t.add_horizontal_dividers));
-                self.line(ind + 1, &format!("addTopAndBottomDivider: {},", t.add_bottom_divider));
-                self.line(ind + 1, &format!("hideDefaultHorizontalDivider: {},", t.hide_default_dividers));
-                self.line(ind + 1, &format!("horizontalDividerColor: {},", optional(&t.horizontal_divider_color)));
-                self.line(ind + 1, &format!("horizontalDividerThickness: {:.1},", t.horizontal_divider_thickness));
-                self.line(ind + 1, &format!("addVerticalDivider: {},", t.add_vertical_dividers));
-                if t.add_vertical_dividers {
-                    self.line(ind + 1, &format!("verticalDividerColor: {},", optional(&t.vertical_divider_color)));
-                    self.line(ind + 1, &format!("verticalDividerThickness: {:.1},", t.vertical_divider_thickness));
-                }
-                if t.selectable {
-                    self.line(ind + 1, &format!("checkboxUnselectedFillColor: {},", optional(&t.checkbox_unselected_fill)));
-                    self.line(ind + 1, &format!("checkboxSelectedFillColor: {},", optional(&t.checkbox_selected_fill)));
-                    self.line(ind + 1, &format!("checkboxCheckColor: {},", optional(&t.checkbox_check)));
-                    self.line(ind + 1, &format!("checkboxUnselectedBorderColor: {},", optional(&t.checkbox_unselected_border)));
-                    self.line(ind + 1, &format!("checkboxSelectedBorderColor: {},", optional(&t.checkbox_selected_border)));
-                }
-                self.line(ind, "),");
+                let c = crate::widgets::data_table::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::Barcode => {
                 use crate::widget_specs as ws;
