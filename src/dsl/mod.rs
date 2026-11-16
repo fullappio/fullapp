@@ -82,7 +82,8 @@ pub fn page_to_dart(_project: &Project, page: &Page) -> String {
             args.push((k.clone(), Item::Value(x.clone())));
         }
     }
-    args.push(("root".into(), Item::Widget(crate::ai_builder::compact_node(&page.root))));
+    // Compared with a new page's root (no Fill / Fill on every page): read back from the same (fix_page_root).
+    args.push(("root".into(), Item::Widget(crate::ai_builder::compact_page_root(&page.root))));
     file("page", &page.name, "Page", args)
 }
 
@@ -282,7 +283,7 @@ pub fn page_from_dart(text: &str, project: &Project, current: Option<u64>) -> Re
     let call = parse_file(text, "Page")?;
     let mut r = Reader::new(project, current);
     let page = r.page(&call);
-    r.finish(page, |r, item| r.complete_page(item, &call))
+    r.finish(page, true, |r, item| r.complete_page(item, &call))
 }
 
 /// Read a component written in Dart (as `page_from_dart`, `current` being the component it replaces).
@@ -290,7 +291,7 @@ pub fn component_from_dart(text: &str, project: &Project, current: Option<u64>) 
     let call = parse_file(text, "Component")?;
     let mut r = Reader::new(project, current);
     let component = r.component(&call);
-    r.finish(component, |r, item| r.complete_component(item, &call))
+    r.finish(component, false, |r, item| r.complete_component(item, &call))
 }
 
 /// What a Dart file declares, before it is read: its constructor (`Page`, `Component`…) and the `id` and `name` it
@@ -354,13 +355,18 @@ impl<'a> Reader<'a> {
         Reader { project, current, errors: vec![], warnings: vec![], seen: elsewhere.clone(), elsewhere }
     }
 
-    /// The JSON read, completed (`complete`), as `T`; or the errors.
-    fn finish<T: serde::de::DeserializeOwned>(mut self, item: Option<Value>, complete: impl Fn(&mut Self, &mut Value)) -> Result<(T, Vec<String>), Vec<DslError>> {
+    /// The JSON read, completed (`complete`), as `T`; or the errors. A page's root is completed from a new page's
+    /// root, as the writer compared it (`page`).
+    fn finish<T: serde::de::DeserializeOwned>(mut self, item: Option<Value>, page: bool, complete: impl Fn(&mut Self, &mut Value)) -> Result<(T, Vec<String>), Vec<DslError>> {
         let Some(mut item) = item.filter(|_| self.errors.is_empty()) else { return Err(sorted(self.errors)) };
         complete(&mut self, &mut item);
         let mut seen = self.elsewhere.clone();
         if let Some(root) = item.get_mut("root") {
-            if let Err(e) = crate::ai_builder::fix_node(root, &mut seen) {
+            let fixed = match page {
+                true => crate::ai_builder::fix_page_root(root, &mut seen),
+                false => crate::ai_builder::fix_node(root, &mut seen),
+            };
+            if let Err(e) = fixed {
                 return Err(vec![DslError::at(Pos { line: 1, column: 1 }, None, e)]);
             }
         }
@@ -465,7 +471,14 @@ impl<'a> Reader<'a> {
             }
             _ => {}
         }
+        // The root is completed in `finish`, from a new page's root of its own kind (complete_page would give a new
+        // root a new page's Column).
+        let root = item.as_object_mut().and_then(|o| o.remove("root"));
         crate::ai_builder::complete_page(item, &name, &mut page_ids);
+        match root {
+            Some(root) => item["root"] = root,
+            None => { item.as_object_mut().map(|o| o.remove("root")); }
+        }
     }
 
     fn component(&mut self, call: &Call) -> Option<Value> {

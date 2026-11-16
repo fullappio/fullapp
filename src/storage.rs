@@ -27,6 +27,29 @@ pub fn template_value(kind: Kind) -> Value {
     cache.lock().unwrap().entry(kind).or_insert(v).clone()
 }
 
+/// A page's root as the agent's views compare it (`ai_builder::compact_page_root`, the Dart writer): a new widget of
+/// its kind with what a new page gives its root (`model::new_page_root`: Fill / Fill), so a page doesn't show what
+/// every page has. A field the kind's registry props are stored in keeps the kind's default (the registry shows those
+/// props against a new widget of the kind). Not how files are saved: there every widget, a root too, is compared with
+/// `template_value`.
+pub fn page_root_template(kind: Kind) -> Value {
+    // A new widget each time, as fix_node completes from: a template's children (StaggeredView's photos) never give
+    // their ids twice.
+    let fresh = crate::widgets::template(kind);
+    let mut props = fresh.props.clone();
+    let mut t = serde_json::to_value(fresh).unwrap_or_default();
+    crate::model::new_page_root(&mut props);
+    let page = serde_json::to_value(&props).unwrap_or_default();
+    let covered: Vec<&str> = crate::widgets::spec(kind).map(|s| s.props).unwrap_or_default().iter()
+        .flat_map(|p| p.fields.iter().map(|f| f.split('.').next().unwrap_or(f))).collect();
+    for (k, v) in page.as_object().into_iter().flatten() {
+        if t["props"].get(k) != Some(v) && !covered.contains(&k.as_str()) {
+            t["props"][k] = v.clone();
+        }
+    }
+    t
+}
+
 /// Fill what an object is missing from a template (recursively for objects); lists and values are kept.
 pub(crate) fn fill_missing(v: &mut Value, template: &Value) {
     if let (Some(o), Some(t)) = (v.as_object_mut(), template.as_object()) {
@@ -72,8 +95,13 @@ pub(crate) fn strip_defaults(v: &mut Value, template: &Value) {
 /// then its `id` and `kind` (always written).
 pub fn compact_own(v: &mut Value) {
     let Some(kind) = v.get("kind").and_then(|k| serde_json::from_value::<Kind>(k.clone()).ok()) else { return };
+    compact_own_with(v, &template_value(kind));
+}
+
+/// `compact_own` against another template (a page's root: `page_root_template`).
+pub fn compact_own_with(v: &mut Value, template: &Value) {
     let (id, kind_v) = (v["id"].clone(), v["kind"].clone());
-    strip_defaults(v, &template_value(kind));
+    strip_defaults(v, template);
     if let Some(o) = v.as_object_mut() {
         o.remove("children");
         o.insert("id".into(), id);

@@ -14,8 +14,6 @@ final homePage = Page(
   root: Column(
     id: 34,
     mainAxisAlignment: 'spaceBetween',
-    height_mode: 'Fill',
-    width_mode: 'Fill',
     children: [
       Text(id: 56, text: 'Hello', color: '#FF5722', fontSize: 24.0),
       Button(

@@ -2666,6 +2666,13 @@ pub fn default_photo() -> String {
     format!("https://picsum.photos/seed/{seed}/600")
 }
 
+/// What a new page's root has that a new widget of its kind hasn't: the page's whole size. The agent's views compare
+/// a page's root with it (storage::page_root_template).
+pub fn new_page_root(p: &mut Props) {
+    p.width_mode = SizeMode::Fill;
+    p.height_mode = SizeMode::Fill;
+}
+
 impl Page {
     pub fn new(name: &str) -> Page {
         Page {
@@ -2684,10 +2691,7 @@ impl Page {
             exclude_background_dismiss_from_accessibility: false,
             disable_android_back_button: false,
             disable_resize_to_avoid_bottom_inset: false,
-            root: Node::new(Kind::Column).with(|p| {
-                p.width_mode = SizeMode::Fill;
-                p.height_mode = SizeMode::Fill;
-            }),
+            root: Node::new(Kind::Column).with(new_page_root),
             on_load: vec![],
             params: vec![],
             state: vec![],

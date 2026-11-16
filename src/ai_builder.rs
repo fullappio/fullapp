@@ -966,8 +966,20 @@ use crate::storage::fill_missing;
 /// it (crate::storage), with the props of the registry under their names. Reading it back (`fix_node`) gives the
 /// same widgets: on travel_app, a widget goes from ≈ 10 KB to a few hundred bytes.
 pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
+    compact_node_with(n, &crate::storage::template_value(n.kind))
+}
+
+/// A page's root as the agent reads it: compared with a new page's root (`storage::page_root_template`), so that
+/// every page doesn't show `height_mode: 'Fill', width_mode: 'Fill'`. Read back by `fix_page_root`. Only the agent's
+/// views: project files compare the root with a new widget of its kind.
+pub fn compact_page_root(n: &crate::model::Node) -> serde_json::Value {
+    compact_node_with(n, &crate::storage::page_root_template(n.kind))
+}
+
+/// `compact_node`, the widget itself (not its children) compared with `template`.
+fn compact_node_with(n: &crate::model::Node, template: &serde_json::Value) -> serde_json::Value {
     let mut v = serde_json::to_value(n).unwrap_or_default();
-    crate::storage::compact_own(&mut v);
+    crate::storage::compact_own_with(&mut v, template);
     // A widget in the registry shows its props under their names (fontSize, textAlign…).
     if crate::widgets::spec(n.kind).is_some() {
         let mut props = v.get("props").and_then(|p| p.as_object()).cloned().unwrap_or_default();
@@ -990,9 +1002,19 @@ pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
 
 /// Complete a widget tree the agent wrote: defaults for missing fields, unique ids for 0, missing or repeated ones.
 pub(crate) fn fix_node(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
+    fix_node_with(v, seen, |kind| serde_json::to_value(crate::widgets::template(kind)).unwrap_or_default())
+}
+
+/// `fix_node` for a page's root as `compact_page_root` gives it: completed from a new page's root.
+pub(crate) fn fix_page_root(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
+    fix_node_with(v, seen, crate::storage::page_root_template)
+}
+
+/// `fix_node`, the widget itself (not its children) completed from `template(kind)`.
+fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>, template: impl Fn(crate::model::Kind) -> serde_json::Value) -> Result<(), String> {
     let kind_v = v.get("kind").cloned().ok_or("a widget has no \"kind\"")?;
     let kind: crate::model::Kind = serde_json::from_value(kind_v.clone()).map_err(|_| format!("unknown widget kind {kind_v}"))?;
-    let template = serde_json::to_value(crate::widgets::template(kind)).unwrap_or_default();
+    let template = template(kind);
     // Props under the registry's names (crate::widgets: fontSize, textAlign…) are set through it once the rest is
     // complete; stored names are read as they are.
     let names = crate::widgets::agent_names(kind);
@@ -2888,6 +2910,33 @@ mod compact_tests {
         let mut empty = Node::new(Kind::StaggeredView);
         empty.children.clear();
         assert!(read_back(&empty) == empty, "the emptied StaggeredView got children back");
+    }
+
+    /// A page's root as the agent's views show it, against a new page's root, reads back the same (fix_page_root) for
+    /// every page of every test project; a new page's root shows nothing but its id and kind.
+    #[test]
+    fn page_roots_read_back_the_same_against_a_new_pages_root() {
+        let mut projects = vec![crate::codegen::kitchen_sink()];
+        for f in std::fs::read_dir("golden/projects").unwrap().flatten() {
+            projects.push(crate::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
+        }
+        let (mut pages, mut quieter) = (0, 0);
+        for p in &projects {
+            for pg in &p.pages {
+                let mut v = compact_page_root(&pg.root);
+                if compact_node(&pg.root).pointer("/props/width_mode").is_some() && v.pointer("/props/width_mode").is_none() {
+                    quieter += 1;
+                }
+                fix_page_root(&mut v, &mut Default::default()).unwrap();
+                let back: crate::model::Node = serde_json::from_value(v).unwrap();
+                assert!(back == pg.root, "{} › {}: the root changed", p.name, pg.name);
+                pages += 1;
+            }
+        }
+        assert!(pages >= 47 && quieter >= 40, "{pages} pages, {quieter} without Fill / Fill");
+        let fresh = crate::model::Page::new("New");
+        let v = compact_page_root(&fresh.root);
+        assert_eq!(v.as_object().unwrap().keys().collect::<Vec<_>>(), ["id", "kind"], "{v}");
     }
 
     /// Every widget of every test project comes back the same after compact_node → fix_node.

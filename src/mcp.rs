@@ -122,7 +122,13 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             let r = root_mut(&mut p, s(a, "page"))?.clone();
             let mut o = String::new();
             outline(&r, 0, &mut o);
-            return Ok(format!("{o}\nFull tree:\n{}", crate::ai_builder::compact_node(&r)));
+            // A page's root is shown against a new page's root (no Fill / Fill on every page); a component's against
+            // a new widget of its kind.
+            let tree = match crate::dsl::workspace::find(&p, s(a, "page")) {
+                Some((true, _)) => crate::ai_builder::compact_page_root(&r),
+                _ => crate::ai_builder::compact_node(&r),
+            };
+            return Ok(format!("{o}\nFull tree:\n{tree}"));
         }
         "get_page_dart" => return crate::dsl::workspace::text_of(&p, s(a, "page")).ok_or(format!("no page or component named {}", s(a, "page"))),
         "apply_page_dart" => {
