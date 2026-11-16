@@ -4334,6 +4334,191 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// The project of `chart_widgets_export_as_before`: Charts in their main states (each type, series, data sources,
+    /// legend, axes, bounds, sizes, variables), and a component holding two.
+    fn chart_project() -> Project {
+        use crate::model::{Component, VarType, Variable};
+        let mut p = Project::blank("Charts");
+        p.app_state.push(Variable::new("value", VarType::Double, "0.4"));
+        p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(Variable::new("tint", VarType::Color, "#FF5722"));
+        let list = |mut v: Variable| { v.is_list = true; v };
+        p.app_state.push(list(Variable::new("points", VarType::Double, "")));
+        p.app_state.push(list(Variable::new("counts", VarType::Integer, "")));
+        let spec = |n: &mut Node, entries: &[(&str, &str)]| { for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); } };
+        let with = |id: u64, entries: &[(&str, &str)]| { let mut n = numbered(Kind::Chart, id); spec(&mut n, entries); n };
+        let axes_all: &[(&str, &str)] = &[("x_title", "Month's"), ("x_title_style", "Title Small"), ("x_title_family", "Primary Family"), ("x_title_weight", "700 - Bold"),
+            ("x_title_size", "16"), ("x_title_color", "Primary"), ("x_title_align", "Center"), ("x_title_shadows", "2,2,4;1,1,0"), ("x_title_overflow", "Ellipsis"),
+            ("x_labels", "true"), ("x_interval", "5"), ("x_reserved", "40"), ("x_label_style", "Label Small"), ("x_label_family", "Primary Family"),
+            ("x_label_weight", "300 - Light"), ("x_label_size", "10"), ("x_label_color", "#ff0000ff"), ("x_label_align", "Right"), ("x_label_shadows", "1,1,2"),
+            ("x_label_overflow", "Clip"), ("y_title", " Sales "), ("y_title_style", "Body Small"), ("y_title_weight", "900 - Black"), ("y_title_size", "12"),
+            ("y_title_color", "Secondary"), ("y_title_align", "Justify"), ("y_title_overflow", "Fade"), ("y_labels", "true"), ("y_interval", "20"), ("y_reserved", "44"),
+            ("y_label_size", "9"), ("y_label_color", "Tertiary"), ("y_label_align", "Center"), ("y_label_overflow", "Visible")];
+        let mut kids = vec![];
+
+        // Line: new (the sample points); an old chart whose type is its hint (Bar, Pie, an unknown one) and points its
+        // options; the type set over the hint; every line and chart setting changed (curved off, overshooting, dashed,
+        // dots, no fill, thickness, colours, grid, border, tooltip, the four bounds); emptied numbers and colours; bad
+        // bounds; typed values with junk; a Double and an Integer list variable; sizes ∞ and in %.
+        kids.push(numbered(Kind::Chart, 9401));
+        for (i, hint) in ["Bar", "Pie", "Area"].iter().enumerate() {
+            let mut old = numbered(Kind::Chart, 9402 + i as u64);
+            old.props.hint = (*hint).into();
+            old.props.options = vec!["1".into(), "2.5".into(), "x".into(), "4".into()];
+            kids.push(old);
+        }
+        let mut old = with(9405, &[("type", "Line")]);
+        old.props.hint = "Bar".into();
+        kids.push(old);
+        kids.push(with(9406, &[("color", "#123456ff"), ("thickness", "3"), ("curved", "false"), ("overshoot", "true"), ("dashed", "true"), ("dots", "true"),
+            ("fill_below", "false"), ("fill", "Tertiary"), ("background", "#ffffffff"), ("grid", "true"), ("border", "true"), ("tooltip", "true"), ("min_x", "0"),
+            ("min_y", "-1.5"), ("max_x", "10"), ("max_y", "100")]));
+        kids.push(with(9407, &[("overshoot", "true"), ("fill", "Tertiary"), ("legend", "Sales")]));
+        kids.push(with(9408, &[("color", ""), ("thickness", ""), ("fill", ""), ("background", ""), ("min_x", ""), ("max_y", "abc"), ("w", ""), ("h", "")]));
+        kids.push(with(9409, &[("values", " 3, 7,x, 4 ,, 1e1")]));
+        let mut line = numbered(Kind::Chart, 9410);
+        bind_var(&mut line.props, "values", "points", "Double");
+        kids.push(line);
+        let mut line = numbered(Kind::Chart, 9411);
+        bind_var(&mut line.props, "values", "counts", "Integer");
+        kids.push(line);
+        kids.push(with(9412, &[("w", "inf"), ("h", "50"), ("h_unit", "%")]));
+        kids.push(with(9413, &[("w", "80"), ("w_unit", "%"), ("h", "inf")]));
+
+        // Series: two (the second typed, its own settings); two, the second Unset (the first's points); three, the
+        // second from a variable, the third with its own colour and fill; a series count of 0 and one unreadable; a
+        // stale series beyond the count (not drawn).
+        kids.push(with(9421, &[("series", "2"), ("values", "1, 2, 3"), ("values@1", "3, 2, 1"), ("color@1", "Secondary"), ("thickness@1", "4"), ("curved@1", "false"),
+            ("overshoot@1", "true"), ("dashed@1", "true"), ("dots@1", "true"), ("fill_below@1", "false"), ("fill@1", "Alternate")]));
+        kids.push(with(9422, &[("series", "2"), ("values", "5, 6")]));
+        let mut three = with(9423, &[("series", "3"), ("color@2", "#00ff00ff"), ("thickness@2", "5"), ("fill@2", "Alternate"), ("values@2", "9, 8")]);
+        bind_var(&mut three.props, "values@1", "points", "Double");
+        kids.push(three);
+        kids.push(with(9424, &[("series", "0")]));
+        kids.push(with(9425, &[("series", "abc"), ("values@1", "1, 1")]));
+        kids.push(with(9426, &[("series", "1"), ("values@1", "2, 2"), ("color@1", "Primary")]));
+
+        // Legend: one series (a name with a quote and spaces), two series (the second's colour), Bar and Pie.
+        kids.push(with(9431, &[("legend_on", "true"), ("legend", " It's ")]));
+        kids.push(with(9432, &[("legend_on", "true"), ("series", "2"), ("legend", "A"), ("legend@1", "B"), ("color@1", "#00ff00ff")]));
+        kids.push(with(9433, &[("legend_on", "true"), ("type", "Bar"), ("legend", "Bars")]));
+        kids.push(with(9434, &[("legend_on", "true"), ("type", "Pie"), ("legend", "Slices"), ("background", "Primary")]));
+
+        // Bar: new; typed values, colour, thickness (×6, at least 4), background, grid, border, bounds (not written); a
+        // list variable; thin bars.
+        kids.push(with(9441, &[("type", "Bar")]));
+        kids.push(with(9442, &[("type", "Bar"), ("values", "2, 4, 6"), ("color", "Secondary"), ("thickness", "3"), ("background", "#eeeeeeff"), ("grid", "true"),
+            ("border", "true"), ("min_y", "0"), ("tooltip", "true")]));
+        let mut bar = with(9443, &[("type", "Bar")]);
+        bind_var(&mut bar.props, "values", "counts", "Integer");
+        kids.push(bar);
+        kids.push(with(9444, &[("type", "Bar"), ("thickness", "0.5")]));
+
+        // Pie: new (no box colour: Secondary Background); typed values (labels empty), more than eight slices (the
+        // alpha stops at 55); a list variable; an Unset background; axes set (not drawn).
+        kids.push(with(9451, &[("type", "Pie")]));
+        kids.push(with(9452, &[("type", "Pie"), ("values", "1,2,3,4,5,6,7,8,9,10"), ("color", "#ff0000ff")]));
+        let mut pie = with(9453, &[("type", "Pie")]);
+        bind_var(&mut pie.props, "values", "points", "Double");
+        kids.push(pie);
+        kids.push(with(9454, &[("type", "Pie"), ("background", ""), ("x_title", "Ignored"), ("x_labels", "true")]));
+
+        // Axes: every setting of both (line and bar); a title only (no size: the theme style's + 12); labels only; a
+        // blank title with labels; a weight of 400 and an odd one, bad shadows, unknown align and overflow.
+        let mut axes = numbered(Kind::Chart, 9461);
+        spec(&mut axes, axes_all);
+        kids.push(axes);
+        let mut axes = with(9462, &[("type", "Bar")]);
+        spec(&mut axes, axes_all);
+        kids.push(axes);
+        kids.push(with(9463, &[("x_title", "Days"), ("x_title_style", "Headline Small")]));
+        kids.push(with(9464, &[("y_labels", "true")]));
+        kids.push(with(9465, &[("x_title", "  "), ("x_labels", "true"), ("x_interval", ""), ("x_reserved", "")]));
+        kids.push(with(9466, &[("y_title", "Y"), ("y_title_weight", "400 - Normal"), ("y_title_shadows", "1,2;a,b,c;3,3,3"), ("y_title_align", "Middle"),
+            ("y_title_overflow", "Wrap"), ("y_labels", "true"), ("y_label_weight", "Bold")]));
+
+        // Variables: on the colours (exported), on the rest (Width, Height, thickness, switches, names, sizes:
+        // not exported); a Data Source variable that isn't a list.
+        let mut bound = with(9471, &[("series", "2"), ("legend_on", "true"), ("x_title", "X"), ("x_labels", "true"), ("y_title", "Y"), ("overshoot", "true")]);
+        for (key, name, ty) in [("color", "tint", "Color"), ("fill", "tint", "Color"), ("background", "tint", "Color"), ("x_title_color", "tint", "Color"),
+            ("x_label_color", "tint", "Color"), ("y_title_color", "tint", "Color"), ("color@1", "tint", "Color"), ("fill@1", "tint", "Color"), ("legend", "name", "String"),
+            ("thickness", "value", "Double"), ("overshoot", "flag", "Boolean"), ("grid", "flag", "Boolean"), ("w", "value", "Double"), ("h", "value", "Double"),
+            ("x_title", "name", "String"), ("x_title_size", "value", "Double"), ("x_interval", "value", "Double"), ("x_reserved", "value", "Double"),
+            ("legend@1", "name", "String"), ("thickness@1", "value", "Double")] {
+            bind_var(&mut bound.props, key, name, ty);
+        }
+        kids.push(bound);
+        let mut bound = with(9472, &[("type", "Pie")]);
+        bind_var(&mut bound.props, "values", "value", "Double");
+        bind_var(&mut bound.props, "background", "tint", "Color");
+        kids.push(bound);
+        let mut bound = with(9473, &[("type", "Bar")]);
+        bind_var(&mut bound.props, "values", "value", "Double");
+        bind_var(&mut bound.props, "color", "tint", "Color");
+        kids.push(bound);
+        p.pages[0].root.children = kids;
+
+        let mut root = Node::new(Kind::Column);
+        root.id = 9811;
+        let mut line = with(9812, &[("series", "2"), ("legend_on", "true"), ("legend", "Mine"), ("x_labels", "true")]);
+        bind_var(&mut line.props, "values@1", "points", "Double");
+        root.children = vec![line, with(9813, &[("type", "Pie"), ("values", "1, 2")])];
+        p.components.push(Component { id: 9810, name: "Charts".into(), root });
+        p
+    }
+
+    /// Charts in their main states, the whole page file, a component, flutter_flow_widgets.dart (FFChart, written
+    /// whatever the page) and pubspec.yaml (fl_chart), as the generator wrote them before Chart moved to the registry.
+    #[test]
+    fn chart_widgets_export_as_before() {
+        let p = chart_project();
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/chart.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/chart_component.dart"), "\n{component}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/chart_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/chart_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// `FlowApp::issues()` for Charts, as they came before Chart moved to the registry (it has no rule of its own): the
+    /// checks around it (an unknown Visibility variable, an action without a page, the semantic label warning, a focus
+    /// border without width or colour), and the project above.
+    #[test]
+    fn chart_widget_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger};
+        let full = chart_project();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(full, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        assert_eq!(got, [] as [String; 0], "\n{got:#?}");
+        let mut p = chart_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut n = numbered(Kind::Chart, 9901);
+        n.name = "ChartOne".into();
+        n.props.visible_if = "missing".into();
+        n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+        n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
+        p.pages[0].root.id = 9900;
+        p.pages[0].root.children = vec![n];
+        p.components.clear();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+        "2 Navigate To has no page selected Some(9901)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9901)",
+        "2 Focus border width is not set Some(9901)",
+        "2 Focus border color is not set Some(9901)",
+        "1 ChartOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

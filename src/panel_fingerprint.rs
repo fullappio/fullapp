@@ -73,6 +73,14 @@ mod tests {
             spots.is_list = true;
             project.app_state.push(spots);
         }
+        // The list variables a Chart's Data Source offers (numbers: a Double list and an Integer list).
+        if node.kind == Kind::Chart {
+            for (name, ty) in [("points", VarType::Double), ("counts", VarType::Integer)] {
+                let mut list = Variable::new(name, ty, "");
+                list.is_list = true;
+                project.app_state.push(list);
+            }
+        }
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -2624,6 +2632,70 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
+    /// A Data Source set to the list variable `name` (the harness gives this widget `points` and `counts`).
+    fn chart_source(p: &mut Props, key: &str, name: &str, ty: &str) {
+        p.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+    }
+
+    /// The Chart panel before it moved to the registry: new; Bar and Pie; an old chart (its type in `hint`, its points in
+    /// `options`); the line's settings changed (curved off, dashed, dots, no fill); overshooting prevented; a fill colour;
+    /// every chart setting changed (size, legend, background, grid, border, tooltip, the four bounds); a size in ∞ and %;
+    /// typed values; a list variable; the Data Source menu open; two series, three (one from a variable); the series' ⋮
+    /// menu; a series, its Line Properties and Chart Data folded; both axes open (new, every setting changed); emptied
+    /// numbers and colours; every ⚙.
+    fn chart_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        const AXES: &[&str] = &["X Axis Properties", "Y Axis Properties"];
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::Chart, |_| {}), &[]),
+            ("bar", paged(Kind::Chart, |n| spec(&mut n.props, &[("type", "Bar")])), &[]),
+            ("pie", paged(Kind::Chart, |n| spec(&mut n.props, &[("type", "Pie"), ("values", "30, 50, 20")])), &[]),
+            ("legacy", paged(Kind::Chart, |n| {
+                n.props.hint = "Pie".into();
+                n.props.options = vec!["1".into(), "2".into(), "5".into()];
+            }), &[]),
+            ("line_options", paged(Kind::Chart, |n| spec(&mut n.props, &[("legend", "Sales"), ("color", "#123456ff"), ("thickness", "3"), ("curved", "false"),
+                ("dashed", "true"), ("dots", "true"), ("fill_below", "false")])), &[]),
+            ("overshoot", paged(Kind::Chart, |n| spec(&mut n.props, &[("overshoot", "true"), ("fill", "Tertiary")])), &[]),
+            ("chart_options", paged(Kind::Chart, |n| spec(&mut n.props, &[("w", "300"), ("h", "180"), ("legend_on", "true"), ("background", "#ffffffff"), ("grid", "true"),
+                ("border", "true"), ("tooltip", "true"), ("min_x", "0"), ("min_y", "-1.5"), ("max_x", "10"), ("max_y", "100")])), &[]),
+            ("sized", paged(Kind::Chart, |n| spec(&mut n.props, &[("w", "inf"), ("h", "50"), ("h_unit", "%")])), &[]),
+            ("typed", paged(Kind::Chart, |n| spec(&mut n.props, &[("values", "3, 7, 4")])), &[]),
+            ("variable", paged(Kind::Chart, |n| chart_source(&mut n.props, "values", "points", "Double")), &[]),
+            ("source_menu", paged(Kind::Chart, |_| {}), &["Unset"]),
+            ("two_series", paged(Kind::Chart, |n| spec(&mut n.props, &[("series", "2"), ("values", "1, 2, 3"), ("values@1", "3, 2, 1"), ("legend", "A"), ("legend@1", "B"),
+                ("color@1", "Secondary"), ("curved@1", "false"), ("dashed@1", "true"), ("fill_below@1", "false")])), &[]),
+            ("three_series", paged(Kind::Chart, |n| {
+                spec(&mut n.props, &[("series", "3"), ("color@2", "#00ff00ff"), ("thickness@2", "5"), ("overshoot@2", "true"), ("fill@2", "Alternate")]);
+                chart_source(&mut n.props, "values@1", "counts", "Integer");
+            }), &[]),
+            ("series_menu", paged(Kind::Chart, |n| spec(&mut n.props, &[("series", "2")])), &["\u{e0b7}"]),
+            ("folded_series", paged(Kind::Chart, |n| spec(&mut n.props, &[("series", "2")])), &["[Line] Chart Data 1"]),
+            ("folded_line", paged(Kind::Chart, |_| {}), &["Line Properties"]),
+            ("folded_data", paged(Kind::Chart, |_| {}), &["Chart Data"]),
+            ("axes", paged(Kind::Chart, |_| {}), AXES),
+            ("axes_options", paged(Kind::Chart, |n| spec(&mut n.props, &[("x_title", "Month"), ("x_title_style", "Title Small"), ("x_title_family", "Primary Family"),
+                ("x_title_weight", "700 - Bold"), ("x_title_size", "16"), ("x_title_color", "Primary"), ("x_title_align", "Center"), ("x_title_shadows", "2,2,4;1,1,0"),
+                ("x_title_overflow", "Ellipsis"), ("x_labels", "true"), ("x_interval", "5"), ("x_reserved", "40"), ("x_label_style", "Label Small"),
+                ("x_label_family", "Primary Family"), ("x_label_weight", "300 - Light"), ("x_label_size", "10"), ("x_label_color", "#ff0000ff"), ("x_label_align", "Right"),
+                ("x_label_shadows", "1,1,2"), ("x_label_overflow", "Clip"), ("y_title", "Sales"), ("y_title_style", "Body Small"), ("y_title_weight", "900 - Black"),
+                ("y_title_size", "12"), ("y_title_color", "Secondary"), ("y_title_align", "Justify"), ("y_title_overflow", "Fade"), ("y_labels", "true"), ("y_interval", "20"),
+                ("y_reserved", "44"), ("y_label_size", "9"), ("y_label_color", "Tertiary"), ("y_label_align", "Center"), ("y_label_overflow", "Visible")])), AXES),
+            ("emptied", paged(Kind::Chart, |n| spec(&mut n.props, &[("color", ""), ("thickness", ""), ("fill", ""), ("w", ""), ("h", ""), ("background", ""), ("min_x", ""),
+                ("x_title_size", ""), ("x_interval", ""), ("y_label_color", "")])), AXES),
+            ("bound", paged(Kind::Chart, |n| {
+                spec(&mut n.props, &[("series", "2"), ("overshoot", "true")]);
+                for (key, ty) in [("legend", "String"), ("color", "Color"), ("thickness", "Double"), ("overshoot", "Boolean"), ("fill", "Color"), ("w", "Double"), ("h", "Double"),
+                    ("background", "Color"), ("grid", "Boolean"), ("x_title", "String"), ("x_title_size", "Double"), ("x_title_color", "Color"), ("x_interval", "Double"),
+                    ("x_reserved", "Double"), ("x_label_size", "Double"), ("x_label_color", "Color"), ("y_title", "String"), ("y_title_size", "Double"), ("y_title_color", "Color"),
+                    ("y_interval", "Double"), ("y_reserved", "Double"), ("y_label_size", "Double"), ("y_label_color", "Color"), ("legend@1", "String"), ("color@1", "Color"),
+                    ("thickness@1", "Double")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), AXES),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -3319,6 +3391,11 @@ mod tests {
     #[test]
     fn panel_fingerprint_place_picker() {
         compare_clicked("place_picker", place_picker_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_chart() {
+        compare_clicked("chart", chart_configurations());
     }
 
     #[test]
