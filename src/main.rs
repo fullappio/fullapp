@@ -32,6 +32,7 @@ mod palette_view;
 mod palette_search;
 mod localrun;
 mod model;
+mod storage;
 mod shaders;
 mod settings_header;
 mod settings_ui;

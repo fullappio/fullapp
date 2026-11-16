@@ -148,7 +148,7 @@ fn lay_over(v: &mut Value, patch: &Value) {
     let (Some(o), Some(patch)) = (v.as_object_mut(), patch.as_object()) else { return };
     for (k, pv) in patch {
         match o.get_mut(k) {
-            Some(cur) if cur.is_object() && pv.is_object() && !crate::ai_builder::WHOLE_FIELDS.contains(&k.as_str()) => lay_over(cur, pv),
+            Some(cur) if cur.is_object() && pv.is_object() && !crate::storage::WHOLE_FIELDS.contains(&k.as_str()) => lay_over(cur, pv),
             _ => { o.insert(k.clone(), pv.clone()); }
         }
     }

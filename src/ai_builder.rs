@@ -957,32 +957,14 @@ regenerates the Flutter code under lib/ from it.\n\n\
 - Keep what is there: change or add, don't rebuild the project from scratch.\n\
 - Check the file with the command in AGENTS.md before you finish.\n";
 
-/// Fill what an object is missing from a template (recursively for objects); lists and values are kept.
-fn fill_missing(v: &mut serde_json::Value, template: &serde_json::Value) {
-    if let (Some(o), Some(t)) = (v.as_object_mut(), template.as_object()) {
-        for (k, tv) in t {
-            match o.get_mut(k) {
-                None => {
-                    o.insert(k.clone(), tv.clone());
-                }
-                Some(cur) if cur.is_object() && tv.is_object() && !WHOLE_FIELDS.contains(&k.as_str()) => fill_missing(cur, tv),
-                _ => {}
-            }
-        }
-    }
-}
+use crate::storage::fill_missing;
 
-/// Fields `fill_missing` takes whole, never field by field.
-pub(crate) const WHOLE_FIELDS: [&str; 4] = ["color", "fill", "border_color", "background"];
-
-/// A widget tree as the agent reads it: only what differs from a new widget of the same kind. Reading it back
-/// (`fix_node`) gives the same widgets: on travel_app, a widget goes from ≈ 10 KB to a few hundred bytes.
+/// A widget tree as the agent reads it: only what differs from a new widget of the same kind (crate::storage), with
+/// the props of the registry under their names. Reading it back (`fix_node`) gives the same widgets: on travel_app,
+/// a widget goes from ≈ 10 KB to a few hundred bytes.
 pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
     let mut v = serde_json::to_value(n).unwrap_or_default();
-    let template = serde_json::to_value(crate::widgets::template(n.kind)).unwrap_or_default();
-    strip_defaults(&mut v, &template);
-    v["id"] = serde_json::json!(n.id);
-    v["kind"] = serde_json::to_value(n.kind).unwrap_or_default();
+    crate::storage::compact_own(&mut v);
     // A widget in the registry shows its props under their names (fontSize, textAlign…).
     if crate::widgets::spec(n.kind).is_some() {
         let mut props = v.get("props").and_then(|p| p.as_object()).cloned().unwrap_or_default();
@@ -994,37 +976,13 @@ pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
     }
     // No children left: said so when a new widget of the kind comes with some (StaggeredView's photos), or reading
     // it back gave them again.
-    let template_children = template.get("children").and_then(|c| c.as_array()).is_some_and(|c| !c.is_empty());
+    let template_children = crate::storage::template_value(n.kind).get("children").and_then(|c| c.as_array()).is_some_and(|c| !c.is_empty());
     match n.children.is_empty() {
         true if template_children => v["children"] = serde_json::json!([]),
-        true => { v.as_object_mut().map(|o| o.remove("children")); }
+        true => {}
         false => v["children"] = serde_json::Value::Array(n.children.iter().map(compact_node).collect()),
     }
     v
-}
-
-/// The inverse of `fill_missing`: leave out what the template already says, so that `fill_missing` gives `v` back.
-fn strip_defaults(v: &mut serde_json::Value, template: &serde_json::Value) {
-    let (Some(o), Some(t)) = (v.as_object_mut(), template.as_object()) else { return };
-    // A field the template has but `v` left out (saved as empty) must be said empty, or reading it back would
-    // take the template's value.
-    for (k, tv) in t {
-        if !o.contains_key(k) {
-            let empty = match tv {
-                serde_json::Value::Array(_) => serde_json::json!([]),
-                serde_json::Value::Object(_) => serde_json::json!({}),
-                serde_json::Value::String(_) => serde_json::json!(""),
-                _ => serde_json::Value::Null,
-            };
-            o.insert(k.clone(), empty);
-        }
-    }
-    o.retain(|k, cur| t.get(k) != Some(cur));
-    for (k, cur) in o.iter_mut() {
-        if let Some(tv) = t.get(k) {
-            if cur.is_object() && tv.is_object() && !WHOLE_FIELDS.contains(&k.as_str()) { strip_defaults(cur, tv) }
-        }
-    }
 }
 
 /// Complete a widget tree the agent wrote: defaults for missing fields, unique ids for 0, missing or repeated ones.
