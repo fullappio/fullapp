@@ -71,14 +71,14 @@ pub struct R {
     pub when: &'static str,
 }
 
-const fn r(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: false, cols: 1, when: "" } }
-const fn h(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 2, when: "" } }
+pub(crate) const fn r(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: false, cols: 1, when: "" } }
+pub(crate) const fn h(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 2, when: "" } }
 const fn q(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 4, when: "" } }
-const fn head(label: &'static str) -> R { R { label, key: "", f: F::Head, half: false, cols: 1, when: "" } }
+pub(crate) const fn head(label: &'static str) -> R { R { label, key: "", f: F::Head, half: false, cols: 1, when: "" } }
 /// A head whose title carries ⚙ for `key` ("Icon ⚙").
 const fn head_var(label: &'static str, key: &'static str) -> R { R { label, key, f: F::Head, half: false, cols: 1, when: "" } }
 impl R {
-    const fn when(self, when: &'static str) -> R { R { when, ..self } }
+    pub(crate) const fn when(self, when: &'static str) -> R { R { when, ..self } }
 }
 
 /// Lucide glyphs of the six main-axis alignments (lucide_icons_flutter codepoints.json).
@@ -126,21 +126,6 @@ static PIN_CODE: &[R] = &[
     r("Pin Code Text Style", "", F::TextBlock),
 ];
 
-static CHECKBOX_GROUP: &[R] = &[
-    r("Disable", "disabled", F::Switch(false)),
-    r("Item Padding", "item_pad", F::Pad(0.0, 0.0, 0.0, 0.0)),
-    head("Checkbox Style"),
-    h("Checked Color", "checked", F::Color("Primary")), h("Check Border Color", "border", F::Color("Secondary Text")),
-    h("Check Color", "check", F::Color("Info")),
-    r("Border Radius", "radius", F::Num(4.0)),
-    head("Label Style"),
-    r("Label Padding", "label_pad", F::Pad(0.0, 0.0, 0.0, 0.0)),
-    r("Checked Label Text Style", "", F::TextBlock),
-    head("Unchecked Label Text Style"),
-    r("Theme Text Style", "unchecked.style", F::Style("Body Medium")),
-    h("Font Size", "unchecked.size", F::Opt), h("Text Color", "unchecked.color", F::Color("")),
-];
-
 static CREDIT_CARD: &[R] = &[
     r("Obscure Card Number", "obscure_number", F::Switch(true)),
     r("Obscure CVV", "obscure_cvv", F::Switch(false)),
@@ -165,23 +150,6 @@ static TEXT_FIELD: &[R] = &[
     r("Custom Error Style", "error.custom", F::Switch(false)),
     r("Theme Text Style", "error.style", F::Style("Body Small")).when("error.custom"),
     h("Font Size", "error.size", F::Opt).when("error.custom"), h("Text Color", "error.color", F::Color("Error")).when("error.custom"),
-];
-
-static DROP_DOWN: &[R] = &[
-    head("DropDown Multi Select"),
-    r("Allow Multi Select", "multi", F::Switch(false)),
-    head("DropDown Search"),
-    r("Is Searchable", "search", F::Switch(false)),
-    r("Search Hint Text", "search_hint", F::Text("Search...")).when("search"),
-    // 3..: drawn by right.rs after the text style (right/strips/dropdown).
-    r("Max Height", "max_h", F::Opt),
-    h("Fill Color", "fill", F::Color("Secondary Background")), h("Menu Elevation", "elevation", F::Num(2.0)),
-    h("Border Width", "border_w", F::Num(0.0)), h("Focus Border Color", "focus_border", F::Color("")),
-    r("Hides Underline", "hides_underline", F::Switch(false)),
-    r("Fix Position", "fix_position", F::Switch(false)),
-    h("Horizontal", "offset_x", F::Opt), h("Vertical", "offset_y", F::Opt),
-    r("Icon", "icon", F::Icon("keyboard_arrow_down_rounded")),
-    h("Icon Size", "icon_size", F::Num(24.0)), h("Icon Color", "icon_color", F::Color("Secondary Text")),
 ];
 
 static CALENDAR: &[R] = &[
@@ -539,31 +507,15 @@ static TOOLTIP: &[R] = &[
     h("Wait Duration (ms)", "wait", F::Opt), h("Show Duration (ms)", "show", F::Opt),
 ];
 
-static RADIO: &[R] = &[
-    r("Change Selected Text Style", "selected.custom", F::Switch(true)),
-    head("Radio Button Selected Text Style"),
-    r("Theme Text Style", "selected.style", F::Style("Body Medium")).when("selected.custom"),
-    h("Font Size", "selected.size", F::Opt).when("selected.custom"), h("Text Color", "selected.color", F::Color("Primary Text")).when("selected.custom"),
-    head("Radio Button Properties"),
-    h("Option Height", "height", F::Num(32.0)), h("Option Width", "width", F::Opt),
-    r("Option Spacing", "spacing", F::Opt),
-    r("Margin", "margin", F::Pad(0.0, 0.0, 0.0, 0.0)),
-    r("Axis", "axis", F::Choice(&["Vertical", "Horizontal"], "Vertical")),
-    r("Alignment", "align", F::Choice(&["Start", "Center", "End"], "Start")),
-    r("Button Position", "position", F::Choice(&["Left", "Right"], "Left")),
-    h("Selected Color", "selected_color", F::Color("Primary")), h("Unselected Color", "unselected_color", F::Color("Secondary Text")),
-    r("Allow Unselected", "allow_unselected", F::Switch(false)),
-    r("Disable", "disable", F::Switch(false)),
-];
-
 /// The rows of a widget kind (empty for widgets drawn by their own code).
 pub fn rows(kind: Kind) -> &'static [R] {
     match kind {
         Kind::PinCode => PIN_CODE,
-        Kind::CheckboxGroup => CHECKBOX_GROUP,
+        // The registry's widgets keep their rows (crate::widgets).
+        Kind::CheckboxGroup => crate::widgets::checkbox_group::ROWS,
         Kind::CreditCardForm => CREDIT_CARD,
         Kind::TextField => TEXT_FIELD,
-        Kind::DropDown => DROP_DOWN,
+        Kind::DropDown => crate::widgets::drop_down::ROWS,
         Kind::Calendar => CALENDAR,
         Kind::LanguageSelector => LANGUAGE,
         Kind::AudioPlayer => AUDIO,
@@ -586,7 +538,7 @@ pub fn rows(kind: Kind) -> &'static [R] {
         Kind::FlippableCard => FLIPPABLE,
         Kind::Transform => TRANSFORM,
         Kind::Tooltip => TOOLTIP,
-        Kind::RadioButton => RADIO,
+        Kind::RadioButton => crate::widgets::radio_button::ROWS,
         Kind::StickyHeader => STICKY_HEADER,
         _ => &[],
     }

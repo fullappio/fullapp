@@ -1131,7 +1131,7 @@ mod tests {
                     bind(p, key, ty);
                 }
                 for selected in [true, false] {
-                    for (key, ty) in crate::right::chip_keys(selected).into_iter().zip(["Color", "Color", "Double", "Double", "Color", "Double"]) {
+                    for (key, ty) in crate::widgets::choice_chips::chip_keys(selected).into_iter().zip(["Color", "Color", "Double", "Double", "Color", "Double"]) {
                         bind(p, key, ty);
                     }
                 }

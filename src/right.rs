@@ -885,7 +885,7 @@ fn marker_variable_menu(ui: &mut Ui, k: Kind, key: &str, p: &mut Props, choices:
     });
 }
 
-fn spec_ui(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice],
+pub(crate) fn spec_ui(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice],
     custom_icons: &[String], tokens: &[(String, f32)], range: std::ops::Range<usize>) {
     let rows = crate::widget_specs::rows(k);
     let end = range.end.min(rows.len());
@@ -928,7 +928,7 @@ fn spec_ui(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings
 }
 
 #[allow(clippy::too_many_arguments)]
-fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice],
+pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice],
     custom_icons: &[String], tokens: &[(String, f32)], row: &crate::widget_specs::R) {
     use crate::widget_specs::{self as ws, F};
     let key = row.key;
@@ -1612,7 +1612,7 @@ pub(crate) fn list_tile_text(ui: &mut Ui, id: u64, text_key: &'static str, p: &m
     text_look_block_bound(ui, ("lt-look", id, text_key), look, theme, Some((bindings, choices)));
 }
 
-fn text_look_block(ui: &mut Ui, salt: (&str, u64, &str), look: &mut crate::model::TextLook, theme: &Theme) {
+pub(crate) fn text_look_block(ui: &mut Ui, salt: (&str, u64, &str), look: &mut crate::model::TextLook, theme: &Theme) {
     text_look_block_bound(ui, salt, look, theme, None);
 }
 
@@ -1712,7 +1712,7 @@ fn text_look_block_bound(ui: &mut Ui, salt: (&str, u64, &str), look: &mut crate:
 
 /// "Border Radius" as round13/swlt (unlocked: four corner boxes around a corner mark) and
 /// right/checkboxlisttile (locked: one slider and its value). None leaves Flutter's default.
-fn corner_radius_editor(ui: &mut Ui, salt: (&str, u64), radius: &mut Option<[f32; 4]>) {
+pub(crate) fn corner_radius_editor(ui: &mut Ui, salt: (&str, u64), radius: &mut Option<[f32; 4]>) {
     corner_radius_editor_bound(ui, salt, radius, None);
 }
 
@@ -2404,7 +2404,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         tab_bar_sections(ui, &q, id, p, &theme, &mut bindings, &binding_choices);
     }
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, "text style color icon value options", |ui| match k {
-        Kind::PinCode | Kind::CheckboxGroup | Kind::CreditCardForm | Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
+        Kind::PinCode | Kind::CreditCardForm | Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
         | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::PdfViewer | Kind::WebView | Kind::GoogleMap | Kind::StaticMap
         | Kind::PlacePicker | Kind::Barcode | Kind::Chart | Kind::Expandable | Kind::RiveAnimation | Kind::LottieAnimation
         | Kind::SwipeableStack | Kind::Draggable | Kind::MouseRegion | Kind::FlippableCard | Kind::Transform | Kind::StickyHeader => {
@@ -2418,41 +2418,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).vertical_align(egui::Align::Center));
                 });
             }
-            if k == Kind::CheckboxGroup {
-                // "Define Options" and "Initially Selected" (right/checkboxgroup).
-                // Options as "Option N ⚙ 文A" (right/strips/checkboxgroup), or a list variable (⚙ on the title).
-                let accent = Color32::from_rgb(0xF0, 0x9A, 0x6A);
-                if !options_from_variable(ui, id, &mut bindings, &binding_choices) {
-                    let mut remove = None;
-                    for i in 0..p.options.len() {
-                        if option_field(ui, id, i, &mut p.options[i], &mut bindings, &binding_choices) { remove = Some(i); }
-                    }
-                    if let Some(i) = remove { p.options.remove(i); }
-                    if ui.add(egui::Label::new(RichText::new("Add Option").font(FontId::new(13.5, crate::render::bold_family())).color(accent)).sense(Sense::click())).clicked() {
-                        p.options.push(format!("Option {}", p.options.len() + 1));
-                    }
-                }
-                ui.separator();
-                ui.label(RichText::new("Initially Selected").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-                let mut picked: Vec<String> = p.spec.get("initial").map(|s| s.split('\n').filter(|s| !s.is_empty()).map(String::from).collect()).unwrap_or_default();
-                let before = picked.clone();
-                let mut drop = None;
-                for (i, value) in picked.iter_mut().enumerate() {
-                    ui.horizontal(|ui| {
-                        ui.allocate_ui(vec2(ui.available_width() - 30.0, 32.0), |ui| {
-                            let current = value.clone();
-                            dropdown(ui, &current, |ui| { for o in &p.options { if ui.selectable_label(current == *o, o).clicked() { *value = o.clone(); ui.close(); } } });
-                        });
-                        if ui.add(egui::Button::new(lucide_text(LUCIDE_X, 13.0).color(MUTED)).frame(false)).clicked() { drop = Some(i); }
-                    });
-                }
-                if let Some(i) = drop { picked.remove(i); }
-                if ui.add(egui::Label::new(RichText::new("Add Selected").font(FontId::new(13.5, crate::render::bold_family())).color(accent)).sense(Sense::click())).clicked() {
-                    if let Some(first) = p.options.iter().find(|o| !picked.contains(o)) { picked.push(first.clone()); }
-                }
-                if picked != before { p.spec.insert("initial".into(), picked.join("\n")); }
-                ui.separator();
-            }
             if k == Kind::Chart {
                 chart_series_ui(ui, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens);
             } else {
@@ -2462,7 +2427,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
-        | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile => {
+        | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2829,63 +2794,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             ui.separator();
             switch_line(ui, "Disable", true, &mut f.disabled);
         }
-        Kind::ChoiceChips => {
-            // "Define Options" (right/strips/choicechips): each option as "Option N ⚙ 文A" over
-            // its field with ×, then its icon ("None"); Add Option; Initial Option ⚙ 文A; the rules.
-            let mut icons: Vec<String> = p.spec.get("option_icons").map(|s| s.split('\n').map(str::to_string).collect()).unwrap_or_default();
-            let before = icons.clone();
-            if !options_from_variable(ui, id, &mut bindings, &binding_choices) {
-                let mut remove = None;
-                for i in 0..p.options.len() {
-                    if option_field(ui, id, i, &mut p.options[i], &mut bindings, &binding_choices) { remove = Some(i); }
-                    while icons.len() <= i { icons.push(String::new()); }
-                    ui.add_space(4.0);
-                    crate::icon_picker::button_clearable_wide(ui, ("chip-option-icon", id, i), &mut icons[i], &custom_icons);
-                    ui.add_space(4.0);
-                }
-                if let Some(i) = remove { p.options.remove(i); if i < icons.len() { icons.remove(i); } }
-                if ui.add(egui::Label::new(RichText::new("Add Option").font(FontId::new(13.5, crate::render::bold_family())).color(Color32::from_rgb(0xF0, 0x9A, 0x6A))).sense(Sense::click())).clicked() {
-                    p.options.push(format!("Option {}", p.options.len() + 1));
-                }
-            }
-            icons.truncate(p.options.len());
-            if icons != before { p.spec.insert("option_icons".into(), icons.join("\n")); }
-            ui.separator();
-            let c = &mut p.chips;
-            text_with_translate_labeled(ui, id, "Initial Option", "initial_option", &mut bindings, &binding_choices, &mut c.initial_option);
-            switch_line(ui, "Allow Multiselect", false, &mut c.multiselect);
-            // Require Selection carries ⚙ (right/strips/choicechips).
-            crate::bindings::row_inline(ui, "Require Selection", id, "require_selection", VarType::Boolean, &mut bindings, &binding_choices, |ui| { toggle(ui, &mut c.require_selection); });
-        }
-        Kind::DropDown => dropdown_props(ui, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens),
-        Kind::RadioButton => {
-            // "Define Options" (right/dropdown, right/radiobutton): Option N with ×, Add Option,
-            // then Initial Option (Value) and the dropdown's Hint Text and Disable Dropdown.
-            if !options_from_variable(ui, id, &mut bindings, &binding_choices) {
-                let mut remove = None;
-                for i in 0..p.options.len() {
-                    if option_field(ui, id, i, &mut p.options[i], &mut bindings, &binding_choices) { remove = Some(i); }
-                }
-                if let Some(i) = remove { p.options.remove(i); }
-                if ui.add(egui::Label::new(RichText::new("Add Option").font(FontId::new(13.5, crate::render::bold_family())).color(Color32::from_rgb(0xF0, 0x9A, 0x6A))).sense(Sense::click())).clicked() {
-                    p.options.push(format!("Option {}", p.options.len() + 1));
-                }
-            }
-            ui.separator();
-            let f = &mut p.form;
-            ui.label(RichText::new(if k == Kind::DropDown { "Initial Option Value" } else { "Initial Option" }).color(MUTED).size(12.5));
-            ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut f.initial_option).vertical_align(egui::Align::Center));
-            if k == Kind::DropDown {
-                property_row!(ui, "Hint Text", |ui| {
-                    ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.hint).vertical_align(egui::Align::Center));
-                });
-                ui.separator();
-                switch_line(ui, "Disable Dropdown", true, &mut f.disabled);
-                spec_ui(ui, k, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens, 0..5);
-            }
-            text_block(ui, k, id, p, &theme, &mut bindings, &binding_choices, Some(if k == Kind::DropDown { "DropDown Text Style" } else { "Radio Button Text Style" }));
-            spec_ui(ui, k, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens, if k == Kind::DropDown { 5..usize::MAX } else { 0..usize::MAX });
-        }
         Kind::RatingBar => {
             // right/ratingbar: Initial Rating, Interactive, Icon Count | Icon Size, Icon Selector,
             // Rated | Unrated Color, Icon Padding, Axis.
@@ -3066,65 +2974,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
-    }
-    if k == Kind::ChoiceChips {
-        section(ui, &q, "Layout", "layout type chip spacing row spacing alignment", |ui| {
-            ui.label(RichText::new("Layout Type").color(MUTED).size(12.5));
-            dropdown(ui, "Wrap", |ui| { if ui.selectable_label(true, "Wrap").clicked() { ui.close(); } });
-            // Both with ⚙ (right/strips/choicechips).
-            let (spacing, row_spacing) = (&mut p.spacing, &mut p.chips.row_spacing);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Chip Spacing", id, "spacing", VarType::Double, &mut bindings, &binding_choices, |ui| { number_box(ui, ("chip-spacing", id), spacing); });
-                crate::bindings::row_keyed(&mut cols[1], "Row Spacing", id, "row_spacing", VarType::Double, &mut bindings, &binding_choices, |ui| { optional_box(ui, ("row-spacing", id), row_spacing); });
-            });
-            ui.label(RichText::new("Alignment").color(MUTED).size(12.5));
-            let current = p.chips.alignment.clone();
-            dropdown(ui, &current, |ui| {
-                for a in ["Start", "Center", "End", "Space Between", "Space Around", "Space Evenly"] {
-                    if ui.selectable_label(current == a, a).clicked() { p.chips.alignment = a.into(); ui.close(); }
-                }
-            });
-        });
-        if matches_query(&q, "Disable") {
-            ui.add_space(6.0);
-            switch_line(ui, "Disable", true, &mut p.chips.disabled);
-            ui.add_space(6.0);
-            ui.separator();
-        }
-        for selected in [true, false] {
-            let title = if selected { "Selected Chip Style" } else { "Unselected Chip Style" };
-            let fill = &mut p.fill;
-            let look = if selected { &mut p.chips.selected } else { &mut p.chips.unselected };
-            // Every row with ⚙ and the radius editor (right/strips/choicechips); the variables'
-            // keys are chip_keys(selected), read by the export.
-            let [kc, ki, ks, ke, kb, kw] = chip_keys(selected);
-            let (b, ch) = (&mut bindings, &binding_choices);
-            section(ui, &q, title, "color icon size elevation border radius label padding", |ui| {
-                ui.columns(2, |cols| {
-                    crate::bindings::row_keyed(&mut cols[0], "Color", id, kc, VarType::Color, b, ch, |ui| {
-                        if selected { color_chip(ui, ("chip-sel", id), fill, &theme, ColorRef::None); }
-                        else { color_chip(ui, ("chip-unsel", id), &mut look.color, &theme, ColorRef::None); }
-                    });
-                    crate::bindings::row_keyed(&mut cols[1], "Icon Color", id, ki, VarType::Color, b, ch, |ui| color_chip(ui, ("chip-icon", id, selected), &mut look.icon_color, &theme, ColorRef::None));
-                });
-                ui.columns(2, |cols| {
-                    crate::bindings::row_keyed(&mut cols[0], "Icon Size", id, ks, VarType::Double, b, ch, |ui| optional_box(ui, ("chip-icon-size", id, selected), &mut look.icon_size));
-                    crate::bindings::row_keyed(&mut cols[1], "Elevation", id, ke, VarType::Double, b, ch, |ui| { value_box(ui, ("chip-elevation", id, selected), &mut look.elevation); });
-                });
-                ui.columns(2, |cols| {
-                    crate::bindings::row_keyed(&mut cols[0], "Border Color", id, kb, VarType::Color, b, ch, |ui| color_chip(ui, ("chip-border", id, selected), &mut look.border_color, &theme, ColorRef::None));
-                    crate::bindings::row_keyed(&mut cols[1], "Border Width", id, kw, VarType::Double, b, ch, |ui| optional_box(ui, ("chip-border-width", id, selected), &mut look.border_width));
-                });
-                let mut radius = Some([look.radius; 4]);
-                corner_radius_editor(ui, (if selected { "chip-radius-sel" } else { "chip-radius-unsel" }, id), &mut radius);
-                if let Some(r) = radius { look.radius = r[0]; }
-                padding_editor_labeled(ui, Some("Label\nPadding"), &mut look.padding, &spacing_tokens);
-                // Its label's text style, a section of its own (right/strips/choicechips).
-                if sub_section(ui, "", if selected { "Selected Text Style" } else { "Unselected Text Style" }) {
-                    text_look_block(ui, ("chip-text", id, if selected { "sel" } else { "unsel" }), &mut look.text, &theme);
-                }
-            });
-        }
     }
     if k == Kind::TextField {
         section(ui, &q, "Label Properties", "label text align hint", |ui| {
@@ -4241,177 +4090,6 @@ fn code_snippet(app: &mut FlowApp, ui: &mut Ui) {
     });
 }
 
-
-/// The ⚙ beside the "Define Options" title (right/strips/choicechips, dropdown, radiobutton,
-/// checkboxgroup): the options from a list variable. True while they come from one; the
-/// written options are then hidden and the variable shows in their place.
-fn options_from_variable(ui: &mut Ui, id: u64, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) -> bool {
-    if let Some((r, w)) = ui.data(|d| d.get_temp::<(egui::Rect, f32)>(egui::Id::new("define_options_head"))) {
-        let at = egui::Rect::from_min_size(egui::pos2(r.left() + w + 4.0, r.top() + 1.0), vec2(22.0, r.height() - 2.0));
-        crate::bindings::variable_button_at(ui, at, "Define Options", id, "options", VarType::String, bindings, choices);
-    }
-    if bindings.contains_key("options") {
-        crate::bindings::row_keyed(ui, "Options", id, "options", VarType::String, bindings, choices, |_| {});
-        return true;
-    }
-    false
-}
-
-/// The variable keys of a chip style's Color, Icon Color, Icon Size, Elevation, Border Color and
-/// Border Width (the selected style keeps the keys the export always read: fill, chip_icon,
-/// chip_border).
-pub(crate) fn chip_keys(selected: bool) -> [&'static str; 6] {
-    if selected { ["fill", "chip_icon", "chip_icon_size", "chip_elevation", "chip_border", "chip_border_width"] }
-    else { ["chip_unselected", "chip_unsel_icon", "chip_unsel_icon_size", "chip_unsel_elevation", "chip_unsel_border", "chip_unsel_border_width"] }
-}
-
-/// One option of a "Define Options" list: "Option N ⚙ 文A" over a field with × inside it
-/// (right/strips/dropdown). Returns true when × was pressed.
-fn option_field(ui: &mut Ui, id: u64, i: usize, option: &mut String, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) -> bool {
-    let key: &'static str = ["option_0", "option_1", "option_2", "option_3", "option_4", "option_5", "option_6", "option_7", "option_8", "option_9"].get(i).copied().unwrap_or("option_n");
-    let top = ui.cursor().min;
-    let width = ui.available_width();
-    let mut remove = false;
-    crate::bindings::row_keyed(ui, &format!("Option {}", i + 1), id, key, VarType::String, bindings, choices, |ui| {
-        egui::Frame::new().stroke(Stroke::new(1.0, crate::settings_ui::FIELD_BORDER)).corner_radius(8).inner_margin(egui::Margin { left: 8, right: 4, top: 0, bottom: 0 }).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.add_sized([ui.available_width() - 26.0, 30.0], egui::TextEdit::singleline(option).frame(false).vertical_align(egui::Align::Center).id_salt(("dd-option", id, i)));
-                remove = ui.add(egui::Button::new(lucide_text(LUCIDE_X, 13.0).color(MUTED)).frame(false)).on_hover_text("Remove option").clicked();
-            });
-        });
-    });
-    let r = egui::Rect::from_min_size(egui::pos2(top.x + width - 22.0, top.y), vec2(22.0, 21.0));
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e67b}'.to_string(), FontId::new(15.0, egui::FontFamily::Name("material".into())), MUTED);
-    ui.interact(r, ui.make_persistent_id(("translate-option", id, i)), Sense::hover()).on_hover_text("Translate");
-    remove
-}
-
-/// The DropDown panel after Value Key (right/strips/dropdown).
-#[allow(clippy::too_many_arguments)]
-fn dropdown_props(ui: &mut Ui, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], custom_icons: &[String], tokens: &[(String, f32)]) {
-    let k = Kind::DropDown;
-    let from_variable = options_from_variable(ui, id, bindings, choices);
-    let mut remove = None;
-    let labels_on = p.spec.get("option_labels").is_some_and(|v| v == "true");
-    let mut option_labels: Vec<String> = p.spec.get("option_label_list").map(|s| s.split('\n').map(str::to_string).collect()).unwrap_or_default();
-    for i in 0..if from_variable { 0 } else { p.options.len() } {
-        if option_field(ui, id, i, &mut p.options[i], bindings, choices) { remove = Some(i); }
-        if labels_on {
-            while option_labels.len() <= i { option_labels.push(String::new()); }
-            ui.label(RichText::new(format!("Option {} Label", i + 1)).color(MUTED).size(12.5));
-            ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut option_labels[i]).vertical_align(egui::Align::Center).id_salt(("dd-label", id, i)));
-        }
-    }
-    if let Some(i) = remove { p.options.remove(i); if i < option_labels.len() { option_labels.remove(i); } }
-    if !from_variable && ui.add(egui::Label::new(RichText::new("Add Option").font(FontId::new(13.5, crate::render::bold_family())).color(Color32::from_rgb(0xF0, 0x9A, 0x6A))).sense(Sense::click())).clicked() {
-        p.options.push(format!("Option {}", p.options.len() + 1));
-    }
-    let mut on = labels_on;
-    if switch_line(ui, "Add Option Labels", false, &mut on).changed() { p.spec.insert("option_labels".into(), on.to_string()); }
-    if labels_on { p.spec.insert("option_label_list".into(), option_labels.join("\n")); }
-    if sub_section(ui, "", "Initial Configuration") {
-        let f = &mut p.form;
-        text_with_translate_labeled(ui, id, "Initial Option Value", "initial_option", bindings, choices, &mut f.initial_option);
-        text_with_translate_labeled(ui, id, "Hint Text", "hint", bindings, choices, &mut p.hint);
-    }
-    ui.add_space(2.0);
-    ui.separator();
-    switch_line(ui, "Disable Dropdown", true, &mut p.form.disabled);
-    spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 0..5);
-    if sub_section(ui, "", "DropDown Text Style") {
-        text_look_dropdown(ui, k, id, p, theme, bindings, choices);
-    }
-    if sub_section(ui, "", "DropDown Properties") {
-        size_pair(ui, k, id, p, bindings, choices);
-        let mut max = crate::widget_specs::opt(p, k, "max_h");
-        let mut pct = p.spec.get("max_h_unit").is_some_and(|u| u == "%");
-        if size_cell(ui, ("dd-max", id), "Max Height", &mut max, &mut pct, |ui| crate::bindings::variable_button(ui, "Max Height", id, "max_height", VarType::Double, bindings, choices)) {
-            p.spec.insert("max_h".into(), max.map(|v| v.to_string()).unwrap_or_default());
-            if pct { p.spec.insert("max_h_unit".into(), "%".into()); } else { p.spec.remove("max_h_unit"); }
-        }
-        let mut margin = crate::widget_specs::pad(p, k, "margin");
-        if p.spec.get("margin").is_none() { margin = [12.0, 0.0, 12.0, 0.0]; }
-        let before = margin;
-        padding_editor_labeled(ui, Some("Margin"), &mut margin, tokens);
-        if margin != before { p.spec.insert("margin".into(), format!("{},{},{},{}", margin[0], margin[1], margin[2], margin[3])); }
-    }
-    if sub_section(ui, "", "DropDown Style") {
-        spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 6..8);
-        ui.columns(2, |cols| {
-            crate::bindings::row_keyed(&mut cols[0], "Border Color", id, "border_color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("dd-border", id), &mut p.border_color, theme, ColorRef::None));
-            spec_cell(&mut cols[1], k, id, p, theme, bindings, choices, custom_icons, tokens, &crate::widget_specs::rows(k)[8]);
-        });
-        ui.columns(2, |cols| {
-            crate::bindings::row_keyed(&mut cols[0], "Border Radius", id, "radius", VarType::Double, bindings, choices, |ui| { value_box(ui, ("dd-radius", id), &mut p.radius); });
-            spec_cell(&mut cols[1], k, id, p, theme, bindings, choices, custom_icons, tokens, &crate::widget_specs::rows(k)[9]);
-        });
-        spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 10..12);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Menu Offset").color(MUTED).size(12.5));
-            if ui.add(egui::Button::new(lucide_text('\u{e148}', 13.0).color(MUTED)).frame(false)).on_hover_text("Reset Menu Offset").clicked() { p.spec.remove("offset_x"); p.spec.remove("offset_y"); }
-        });
-        spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 12..14);
-    }
-    if sub_section(ui, "", "Icon Properties") {
-        spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 14..usize::MAX);
-    }
-}
-
-/// The DropDown's text style (right/strips/dropdown): no Styling or Text Align, the weight full width.
-fn text_look_dropdown(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
-    if p.style.is_empty() { p.style = "Body Medium".into(); }
-    ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
-    style_combo(ui, ("dd-style", id), &mut p.style, theme);
-    let b = &mut p.button;
-    ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
-    let family = if b.font_family.is_empty() { "Secondary Family".to_string() } else { b.font_family.clone() };
-    dropdown(ui, &family, |ui| {
-        for name in ["Primary Family", "Secondary Family"] { if ui.selectable_label(family == name, name).clicked() { b.font_family = if name == "Secondary Family" { String::new() } else { name.into() }; ui.close(); } }
-        for name in crate::left::FONTS { if ui.selectable_label(b.font_family == *name, *name).clicked() { b.font_family = name.to_string(); ui.close(); } }
-    });
-    ui.label(RichText::new("Font Weight").color(MUTED).size(12.5));
-    let weight = if p.bold { 600 } else if p.button.font_weight == 0 { 400 } else { p.button.font_weight };
-    dropdown(ui, &font_weight_label(weight), |ui| {
-        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_label(weight == w, font_weight_label(w)).clicked() { p.bold = false; p.button.font_weight = w; ui.close(); } }
-    });
-    let def_size = theme.styles.iter().find(|s| s.name == p.style).map(|s| s.size).unwrap_or(14.0);
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Font Size", id, "font_size", VarType::Double, bindings, choices, |ui| {
-            let mut size = if p.font_size > 0.0 { p.font_size } else { def_size };
-            if value_box(ui, ("dd-size", id), &mut size) { p.font_size = size; }
-        });
-        crate::bindings::row_keyed(&mut cols[1], "Text Color", id, "text_color", VarType::Color, bindings, choices, |ui| {
-            ui.data_mut(|d| d.insert_temp(egui::Id::new("color_chip_inherit"), true));
-            let default = ColorRef::theme("Primary Text");
-            let mut colour = if p.color == ColorRef::None { default.clone() } else { p.color.clone() };
-            color_chip(ui, ("dd-color", id), &mut colour, theme, default.clone());
-            if colour != default || p.color != ColorRef::None { p.color = colour; }
-            ui.data_mut(|d| d.remove::<bool>(egui::Id::new("color_chip_inherit")));
-        });
-    });
-    ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Line Height", id, "line_height", VarType::Double, bindings, choices, |ui| { number_box(ui, ("dd-lh", id), &mut p.button.line_height); });
-        crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("dd-ls", id), &mut p.button.letter_spacing); });
-    });
-    let _ = k;
-    ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-    let _ = crate::settings_ui::add_animated(ui, "Add Shadow", true);
-    ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
-    dropdown(ui, "Unspecified", |ui| { let _ = ui.selectable_label(true, "Unspecified"); });
-}
-
-/// "Label ⚙ … 文A" over a field (right/strips/dropdown: Initial Option Value, Hint Text).
-fn text_with_translate_labeled(ui: &mut Ui, id: u64, label: &str, key: &'static str, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], text: &mut String) {
-    let top = ui.cursor().min;
-    let width = ui.available_width();
-    crate::bindings::row_keyed(ui, label, id, key, VarType::String, bindings, choices, |ui| {
-        ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(text).hint_text(if key == "hint" { "Select..." } else { "" }).vertical_align(egui::Align::Center).id_salt(("ttl", id, key)));
-    });
-    let r = egui::Rect::from_min_size(egui::pos2(top.x + width - 22.0, top.y), vec2(22.0, 21.0));
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e67b}'.to_string(), FontId::new(15.0, egui::FontFamily::Name("material".into())), MUTED);
-    ui.interact(r, ui.make_persistent_id(("translate", id, key)), Sense::hover()).on_hover_text("Translate");
-}
 
 /// A spec key for a chart's series i ("values", "values@1"...), kept for the program's life.
 fn series_key(base: &'static str, i: usize) -> &'static str {

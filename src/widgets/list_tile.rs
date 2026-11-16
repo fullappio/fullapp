@@ -63,14 +63,14 @@ const CORNERS: [&str; 4] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
 const LOOK_HELP: &str = "{\"themeStyle\": a theme text style, \"fontFamily\": \"\" for the style's, \"fontWeight\": 0 for the style's or 100–900, \"italic\", \"underline\", \"lineThrough\": bool, \"fontSize\": 0 for the style's, \"color\": colour or null, \"lineHeight\", \"letterSpacing\": number, \"textAlign\": start|center|end|justify, \"shadows\": [[x, y, blur]…], \"overflow\": clip|ellipsis|fade|visible or null}; keys left out stay as they are. Font size, colour, line height and letter spacing can come from variables (bindings \"title_font_size\", \"title_text_color\", \"title_line_height\", \"title_letter_spacing\", \"subtitle_…\")";
 
 /// A text look as the agent reads it: every key.
-fn look_value(l: &TextLook) -> Value {
+pub(super) fn look_value(l: &TextLook) -> Value {
     json!({ "themeStyle": l.style, "fontFamily": l.family, "fontWeight": l.weight, "italic": l.italic, "underline": l.underline, "lineThrough": l.strike,
         "fontSize": l.size, "color": color_value(&l.color), "lineHeight": l.line_height, "letterSpacing": l.letter_spacing,
         "textAlign": ALIGNS[l.align as usize], "shadows": l.shadows, "overflow": l.overflow.map(|m| OVERFLOWS[m as usize]) })
 }
 
 /// The keys the agent wrote over a text look.
-fn set_look(l: &mut TextLook, name: &str, v: Value) -> Result<(), String> {
+pub(super) fn set_look(l: &mut TextLook, name: &str, v: Value) -> Result<(), String> {
     let Value::Object(o) = v else { return Err(format!("\"{name}\" is an object of themeStyle, fontFamily, fontWeight, italic, underline, lineThrough, fontSize, color, lineHeight, letterSpacing, textAlign, shadows, overflow")) };
     for (key, v) in o {
         let at = format!("{name}.{key}");

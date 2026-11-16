@@ -1060,7 +1060,8 @@ fn set_named_props(kind: crate::model::Kind, v: &mut serde_json::Value, mut name
     crate::widgets::set_agent_props(kind, &mut props, &mut named).map_err(|e| format!("{kind:?}: {e}"))?;
     let stored = serde_json::to_value(&props).map_err(|e| e.to_string())?;
     for field in crate::widgets::spec(kind).map(|s| s.props).unwrap_or_default().iter().flat_map(|p| p.fields) {
-        let path: Vec<&str> = field.split('.').collect();
+        // A spec entry's key may hold dots itself (a RadioButton's "selected.size").
+        let path: Vec<&str> = match field.strip_prefix("spec.") { Some(key) => vec!["spec", key], None => field.split('.').collect() };
         let value = path.iter().try_fold(&stored, |at, k| at.get(k)).cloned();
         let (last, parents) = path.split_last().expect("a field has a name");
         match value {
@@ -2868,6 +2869,58 @@ mod compact_tests {
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
             assert!(back == n, "{:?} changed", n.kind);
         }
+    }
+
+    /// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
+    /// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
+    /// and another spec entry, come back the same.
+    #[test]
+    fn form_options_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, TextAlignment};
+        let spec = |n: &mut Node, entries: &[(&str, &str)]| {
+            for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); }
+        };
+        let mut drop = Node::new(Kind::DropDown);
+        drop.props.options = vec!["A".into(), "It's".into()];
+        drop.props.form.initial_option = "A".into();
+        drop.props.hint.clear();
+        drop.props.form.disabled = true;
+        drop.props.border_width = 3.0;
+        drop.props.bindings.insert("options".into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "names", "ty": "String" })).unwrap());
+        spec(&mut drop, &[("option_labels", "false"), ("option_label_list", ""), ("multi", "true"), ("search_hint", ""), ("max_h", ""), ("max_h_unit", "%"), ("fill", ""),
+            ("elevation", "6.50"), ("margin", "4,2,4,2"), ("focus_border", "#e53935ff"), ("offset_x", "4.0"), ("icon", ""), ("icon_color", "Primary"), ("other", "kept")]);
+        let mut wide = Node::new(Kind::DropDown);
+        spec(&mut wide, &[("max_h", "inf"), ("border_w", "1.5"), ("hides_underline", "false"), ("fill", "#ff5722ff")]);
+        let mut radio = Node::new(Kind::RadioButton);
+        radio.props.text_align = TextAlignment::End;
+        spec(&mut radio, &[("selected.custom", "false"), ("selected.size", "17"), ("selected.color", ""), ("height", "40.0"), ("width", "120"), ("axis", "Horizontal"), ("align", "End"),
+            ("position", "Right"), ("unselected_color", "#11223380"), ("margin", "8,4,8,4"), ("allow_unselected", "true")]);
+        let mut chips = Node::new(Kind::ChoiceChips);
+        spec(&mut chips, &[("option_icons", "star\n\nfavorite")]);
+        chips.props.chips.row_spacing = None;
+        chips.props.chips.alignment = "Space Evenly".into();
+        chips.props.chips.selected.text.weight = 600;
+        chips.props.chips.selected.color = ColorRef::theme("Accent 1");
+        chips.props.chips.unselected.color = ColorRef::None;
+        chips.props.chips.unselected.icon_size = Some(14.5);
+        chips.props.fill = ColorRef::Custom([1, 2, 3, 4]);
+        let mut group = Node::new(Kind::CheckboxGroup);
+        spec(&mut group, &[("initial", "Option 1\n\nIt's"), ("disabled", "true"), ("item_pad", "4,0,4,0"), ("check", ""), ("unchecked.style", "Label Large"), ("unchecked.size", "")]);
+        group.props.style = "Body Large".into();
+        for n in [drop, wide, radio, chips, group] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:?}\n{:?}", n.kind, back.props.spec, n.props.spec);
+        }
+        // A colour written by hand in another form than the panel's keeps its colour, in the panel's form.
+        let mut hand = Node::new(Kind::DropDown);
+        spec(&mut hand, &[("fill", "#FF5722"), ("icon_color", "#E53935FF")]);
+        let mut v = compact_node(&hand);
+        assert_eq!((&v["props"]["fillColor"], &v["props"]["iconColor"]), (&serde_json::json!("#FF5722"), &serde_json::json!("#E53935")));
+        fix_node(&mut v, &mut Default::default()).unwrap();
+        let back: crate::model::Node = serde_json::from_value(v).unwrap();
+        assert_eq!((back.props.spec["fill"].as_str(), back.props.spec["icon_color"].as_str()), ("#ff5722ff", "#e53935ff"));
     }
 }
 

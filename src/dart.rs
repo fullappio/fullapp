@@ -24,6 +24,9 @@ pub struct Call {
     /// Written as a statement of a function body: this before the call (`final richText = `, `return `), and `;`
     /// after it instead of `,` (not with `Child::Open`).
     pub statement: Option<&'static str>,
+    /// On one line, a comma after the last argument: `FlutterFlowRadioButton(…, buttonOnRight: false,),`, as the
+    /// export has always written it.
+    pub trailing_comma: bool,
 }
 
 /// A named argument's value.
@@ -197,6 +200,12 @@ impl Call {
         self
     }
 
+    /// On one line, a comma after the last argument (`trailing_comma`).
+    pub fn trailing_comma(mut self) -> Call {
+        self.trailing_comma = true;
+        self
+    }
+
     pub fn import(mut self, path: &'static str) -> Call {
         self.imports.push(path);
         self
@@ -349,7 +358,7 @@ impl Call {
             }
             None => {}
         }
-        format!("{}({}{})", self.name, if self.pad { " " } else { "" }, parts.join(", "))
+        format!("{}({}{}{})", self.name, if self.pad { " " } else { "" }, parts.join(", "), if self.trailing_comma && !parts.is_empty() { "," } else { "" })
     }
 
     fn arg_lines(&self, ind: usize, out: &mut Vec<(usize, String)>) {
@@ -441,6 +450,13 @@ mod tests {
         assert_eq!(print(&safe), format!("SafeArea(top: true, child:\n{}),\n", print(&boxed)));
         assert_eq!(Call::new("SafeArea").child_same(Call::new("Container")).flat(), "SafeArea(child: Container())");
         assert_eq!(safe.all_imports(), vec!["x.dart"]);
+    }
+
+    #[test]
+    fn a_comma_after_the_last_argument_on_one_line() {
+        let radio = Call::new("Radio").one_line().trailing_comma().arg("options", "o").arg_callback("onChanged", "(val) async {".into(), vec!["go();".into()]).arg("last", "true");
+        assert_eq!(print(&radio), "Radio(options: o, onChanged: (val) async {\ngo();\n}, last: true,),\n");
+        assert_eq!(Call::new("Radio").trailing_comma().flat(), "Radio()");
     }
 
     #[test]

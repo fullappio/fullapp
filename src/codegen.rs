@@ -123,7 +123,7 @@ fn percent_encode(s: &str) -> String {
 }
 
 /// A TextLook's style expression alone (chip labels).
-fn text_look_style(look: &crate::model::TextLook) -> String {
+pub(crate) fn text_look_style(look: &crate::model::TextLook) -> String {
     let full = text_look_widget("''", look);
     let inner = &full["Text('', style: ".len()..full.len() - 1];
     // Drop the Text's own arguments that follow the style.
@@ -194,7 +194,7 @@ pub(crate) fn esc(s: &str) -> String {
     s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n")
 }
 
-fn icon(name: &str) -> String {
+pub(crate) fn icon(name: &str) -> String {
     crate::icon_picker::dart(name)
 }
 
@@ -229,7 +229,7 @@ pub(crate) struct Gen<'a> {
 }
 
 impl<'a> Gen<'a> {
-    fn text(&self, value: &str) -> String { crate::localization::expression(self.project, value) }
+    pub(crate) fn text(&self, value: &str) -> String { crate::localization::expression(self.project, value) }
 
     /// An icon's IconData: its binding when that gives one, else the icon set. An icon passed to a
     /// component by name (an imported widget-property parameter, typed String) can't become
@@ -261,11 +261,6 @@ impl<'a> Gen<'a> {
         } else {
             format!("BorderRadius.circular({:.1})", self.number(p, "radius", p.radius))
         }
-    }
-
-    /// "Define Options" set from a list variable (its ⚙), else the written options.
-    fn options_code(&self, p: &Props, written: &[String]) -> String {
-        crate::bindings::dart_value(self.project, p, "options").unwrap_or_else(|| format!("[{}]", written.join(", ")))
     }
 
     pub(crate) fn bound_color(&self, p: &Props, key: &str, value: &ColorRef) -> String {
@@ -844,7 +839,7 @@ impl<'a> Gen<'a> {
     }
 
     /// A spec colour (widget_specs.rs) as Dart, or None while Unset.
-    fn spec_color(&self, p: &Props, kind: Kind, key: &str) -> Option<String> {
+    pub(crate) fn spec_color(&self, p: &Props, kind: Kind, key: &str) -> Option<String> {
         // A colour row set from a variable (its ⚙ in the panel) exports the variable.
         if let Some(v) = crate::bindings::dart_value(self.project, p, key) { return Some(v); }
         let c = crate::widget_specs::color(p, kind, key);
@@ -852,41 +847,23 @@ impl<'a> Gen<'a> {
     }
 
     /// A switch row of a widget's table, or the variable set on it.
-    fn spec_on(&self, p: &Props, kind: Kind, key: &str) -> String {
+    pub(crate) fn spec_on(&self, p: &Props, kind: Kind, key: &str) -> String {
         crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| crate::widget_specs::on(p, kind, key).to_string())
     }
 
     /// A text row of a widget's table as a Dart string, or the variable set on it.
-    fn spec_text(&self, p: &Props, kind: Kind, key: &str) -> String {
+    pub(crate) fn spec_text(&self, p: &Props, kind: Kind, key: &str) -> String {
         crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| dart_str(&crate::widget_specs::text(p, kind, key)))
     }
 
     /// A short custom style (Theme Text Style, Font Size, Text Color) kept under `prefix` in the spec.
-    fn spec_style(&self, p: &Props, kind: Kind, prefix: &str) -> String {
+    pub(crate) fn spec_style(&self, p: &Props, kind: Kind, prefix: &str) -> String {
         use crate::widget_specs as ws;
         let mut extra = vec![];
         if let Some(size) = ws::opt(p, kind, &format!("{prefix}.size")) { extra.push(format!("fontSize: {size:.1}")); }
         if let Some(c) = self.spec_color(p, kind, &format!("{prefix}.color")) { extra.push(format!("color: {c}")); }
         let base = style(&ws::text(p, kind, &format!("{prefix}.style")));
         if extra.is_empty() { base } else { format!("{base}.override({})", extra.join(", ")) }
-    }
-
-    /// The radio button's text styles, sizes, colours and layout (right/radiobutton).
-    fn radio_extras(&self, p: &Props, kind: Kind) -> String {
-        use crate::widget_specs as ws;
-        let mut out = format!(" textStyle: {},", self.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style }));
-        if ws::on(p, kind, "selected.custom") { out.push_str(&format!(" selectedTextStyle: {},", self.spec_style(p, kind, "selected"))); }
-        if let Some(c) = self.spec_color(p, kind, "unselected_color") { out.push_str(&format!(" inactiveRadioButtonColor: {c},")); }
-        out.push_str(&format!(" optionHeight: {:.1},", ws::num(p, kind, "height")));
-        if let Some(w) = ws::opt(p, kind, "width") { out.push_str(&format!(" optionWidth: {w:.1},")); }
-        if let Some(s) = ws::opt(p, kind, "spacing") { out.push_str(&format!(" spacing: {s:.1},")); }
-        out.push_str(&format!(" margin: {},", edge(&ws::pad(p, kind, "margin"))));
-        out.push_str(&format!(" alignment: WrapAlignment.{},", match ws::text(p, kind, "align").as_str() { "Center" => "center", "End" => "end", _ => "start" }));
-        out.push_str(&format!(" buttonOnRight: {},", ws::text(p, kind, "position") == "Right"));
-        // Allow Unselected and Disable (right/strips/radiobutton).
-        if ws::on(p, kind, "allow_unselected") { out.push_str(" toggleable: true,"); }
-        if ws::on(p, kind, "disable") { out.push_str(" isDisabled: true,"); }
-        out
     }
 
     /// A text style with the Text block's settings (colour, size, weight, family, styling, letter
@@ -1793,102 +1770,16 @@ impl<'a> Gen<'a> {
                 }
             }
             Kind::DropDown => {
-                let opts: Vec<String> = p.options.iter().map(|o| self.text(o)).collect();
-                self.line(ind, "FlutterFlowDropDown<String>(");
-                self.line(ind + 1, &format!("options: {},", self.options_code(p, &opts)));
-                self.line(ind + 1, &format!("onChanged: (val) => safeSetState(() {{ _ffValues['{}'] = val; }}),", n.id));
-                self.line(ind + 1, &format!("width: {:.1},", self.number(p, "width", p.width)));
-                self.line(ind + 1, &format!("hintText: {},", self.bound_text(p, "hint", &p.hint)));
-                let fill = if p.spec.contains_key("fill") { self.spec_color(p, n.kind, "fill").unwrap_or_else(|| "Colors.transparent".into()) } else { self.bound_color(p, "fill", &p.fill) };
-                self.line(ind + 1, &format!("fillColor: {fill},"));
-                self.line(ind + 1, &format!("borderColor: {},", self.bound_color(p, "border_color", &p.border_color)));
-                self.line(ind + 1, &format!("borderRadius: {:.1},", self.number(p, "radius", p.radius)));
-                if !p.form.initial_option.trim().is_empty() { self.line(ind + 1, &format!("initialOption: {},", dart_str(p.form.initial_option.trim()))); }
-                if p.form.disabled { self.line(ind + 1, "disabled: true,"); }
-                {
-                    use crate::widget_specs as ws;
-                    let k = n.kind;
-                    if ws::on(p, k, "multi") {
-                        self.line(ind + 1, "multiSelect: true,");
-                        self.line(ind + 1, &format!("onMultiChanged: (vals) => safeSetState(() {{ _ffValues['{}'] = vals; }}),", n.id));
-                    }
-                    if ws::on(p, k, "search") { self.line(ind + 1, &format!("searchable: true, searchHintText: {},", self.spec_text(p, k, "search_hint"))); }
-                    if let Some(h) = ws::opt(p, k, "max_h") { self.line(ind + 1, &format!("maxHeight: {h:.1},")); }
-                    self.line(ind + 1, &format!("elevation: {:.1},", self.number(p, "elevation", ws::num(p, k, "elevation"))));
-                    // right/strips/dropdown: Border Width, Margin, Hides Underline, Icon, option labels.
-                    self.line(ind + 1, &format!("borderWidth: {:.1},", self.number(p, "border_w", ws::num(p, k, "border_w"))));
-                    let margin = if p.spec.contains_key("margin") { ws::pad(p, k, "margin") } else { [12.0, 0.0, 12.0, 0.0] };
-                    self.line(ind + 1, &format!("margin: {},", edge(&margin)));
-                    if ws::on(p, k, "hides_underline") { self.line(ind + 1, "hidesUnderline: true,"); }
-                    if ws::on(p, k, "fix_position") { self.line(ind + 1, "isOverButton: false,"); }
-                    if let Some(c) = self.spec_color(p, k, "focus_border") { self.line(ind + 1, &format!("focusBorderColor: {c},")); }
-                    if ws::opt(p, k, "offset_x").is_some() || ws::opt(p, k, "offset_y").is_some() {
-                        self.line(ind + 1, &format!("menuOffset: const Offset({:.1}, {:.1}),", ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)));
-                    }
-                    let icon_name = ws::text(p, k, "icon");
-                    if !icon_name.is_empty() {
-                        self.line(ind + 1, &format!("icon: Icon({}, color: {}, size: {:.1}),", icon(&icon_name), self.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), self.number(p, "icon_size", ws::num(p, k, "icon_size"))));
-                    }
-                    if p.spec.get("option_labels").is_some_and(|v| v == "true") {
-                        let labels: Vec<String> = p.spec.get("option_label_list").map(|s| s.split('\n').map(|l| self.text(l)).collect()).unwrap_or_default();
-                        self.line(ind + 1, &format!("optionLabels: [{}],", labels.join(", ")));
-                    }
-                    self.line(ind + 1, &format!("textStyle: {},", self.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style })));
-                }
-                self.line(ind, "),");
+                let c = crate::widgets::drop_down::code(self, n);
+                self.call(&c, ind);
             }
             Kind::RadioButton => {
-                let opts: Vec<String> = p.options.iter().map(|o| self.text(o)).collect();
-                // 0x46ca64: the focus border goes to the radio button's own focus parameters.
-                let mut focus = String::new();
-                if let Some(f) = n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
-                    for line in focus_border_props_named(f, "focusBorder", "focusBorderRadius", "focusBorderPadding") { focus.push_str(&format!(" {line}")); }
-                    if !f.border_text { focus.push_str(" showBorderAroundRadioButtonAndText: false,"); }
-                }
-                self.line(ind, &format!("FlutterFlowRadioButton(options: {}.toList(), onChanged: (val) => safeSetState(() {{ _ffValues['{widget_id}'] = val; }}), radioButtonColor: {}, direction: Axis.{},{}{focus}{}),", self.options_code(p, &opts),
-                    self.spec_color(p, n.kind, "selected_color").unwrap_or_else(|| "null".into()),
-                    if crate::widget_specs::text(p, n.kind, "axis") == "Horizontal" { "horizontal" } else { "vertical" },
-                    if p.form.initial_option.trim().is_empty() { String::new() } else { format!(" initialValue: {},", dart_str(p.form.initial_option.trim())) },
-                    self.radio_extras(p, n.kind)));
+                let c = crate::widgets::radio_button::code(self, n);
+                self.call(&c, ind);
             }
             Kind::ChoiceChips => {
-                // Each option's text (or its variable) and icon (right/strips/choicechips).
-                let icons: Vec<String> = p.spec.get("option_icons").map(|s| s.split('\n').map(str::to_string).collect()).unwrap_or_default();
-                let opts: Vec<String> = p.options.iter().enumerate().map(|(i, o)| {
-                    let label = crate::bindings::dart_value(self.project, p, &format!("option_{i}")).unwrap_or_else(|| self.text(o));
-                    match icons.get(i).filter(|g| !g.is_empty()) { Some(g) => format!("ChipData({label}, {})", icon(g)), None => format!("ChipData({label})") }
-                }).collect();
-                let c = &p.chips;
-                let look = |g: &Self, l: &ChipLook, bg: String, selected: bool| {
-                    let [_, ki, ks, ke, kb, kw] = crate::right::chip_keys(selected);
-                    let bound = |key: &str| crate::bindings::dart_value(g.project, p, key);
-                    let mut parts = vec![format!("backgroundColor: {bg}")];
-                    if let Some(v) = bound(ki).or_else(|| (l.icon_color != ColorRef::None).then(|| color(&l.icon_color))) { parts.push(format!("iconColor: {v}")); }
-                    if let Some(v) = bound(ks).or_else(|| l.icon_size.map(|s| format!("{s:.1}"))) { parts.push(format!("iconSize: {v}")); }
-                    parts.push(format!("elevation: {}", bound(ke).unwrap_or_else(|| format!("{:.1}", l.elevation))));
-                    if let Some(v) = bound(kb).or_else(|| (l.border_color != ColorRef::None).then(|| color(&l.border_color))) { parts.push(format!("borderColor: {v}")); }
-                    if let Some(v) = bound(kw).or_else(|| l.border_width.map(|w| format!("{w:.1}"))) { parts.push(format!("borderWidth: {v}")); }
-                    parts.push(format!("borderRadius: BorderRadius.circular({:.1})", l.radius));
-                    parts.push(format!("labelPadding: {}", edge(&l.padding)));
-                    // The label's text look (Selected / Unselected Text Style).
-                    parts.push(format!("textStyle: {}", text_look_style(&l.text)));
-                    format!("ChipStyle({})", parts.join(", "))
-                };
-                let selected = look(self, &c.selected, self.bound_color(p, "fill", &p.fill), true);
-                let unselected_color = if c.unselected.color == ColorRef::None { "FlutterFlowTheme.of(context).secondaryBackground".to_string() } else { self.bound_color(p, "chip_unselected", &c.unselected.color) };
-                let unselected = look(self, &c.unselected, unselected_color, false);
-                let alignment = match c.alignment.as_str() { "Center" => "center", "End" => "end", "Space Between" => "spaceBetween", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "start" };
-                let initial = match crate::bindings::dart_value(self.project, p, "initial_option") {
-                    Some(v) => format!("[{v}]"),
-                    None if c.initial_option.trim().is_empty() => "null".to_string(),
-                    None => format!("[{}]", dart_str(c.initial_option.trim())),
-                };
-                // Options from a list variable become chips of its values.
-                let chip_options = crate::bindings::dart_value(self.project, p, "options").map(|v| format!("{v}.map((label) => ChipData(label)).toList()")).unwrap_or_else(|| format!("[{}]", opts.join(", ")));
-                self.line(ind, &format!("FlutterFlowChoiceChips(options: {}, onChanged: {}, chipSpacing: {:.1}, rowSpacing: {:.1}, multiselect: {}, requireSelection: {}, initiallySelected: {initial}, alignment: WrapAlignment.{alignment}, selectedChipStyle: {selected}, unselectedChipStyle: {unselected}),",
-                    chip_options, if c.disabled { "null".to_string() } else { format!("(val) => safeSetState(() {{ _ffValues['{widget_id}'] = val; }})") },
-                    self.number(p, "spacing", p.spacing), self.number(p, "row_spacing", c.row_spacing.unwrap_or(p.spacing)), c.multiselect,
-                    crate::bindings::dart_value(self.project, p, "require_selection").unwrap_or_else(|| c.require_selection.to_string())));
+                let c = crate::widgets::choice_chips::code(self, n);
+                self.call(&c, ind);
             }
             Kind::RatingBar => {
                 // right/ratingbar: icon, rated / unrated colours, size, count, padding, axis, interactive.
@@ -2700,20 +2591,8 @@ impl<'a> Gen<'a> {
             // default child is `widget.<name> ?? const SizedBox.shrink()`.
             Kind::ChildSlot => self.line(ind, &format!("widget.{} ?? const SizedBox.shrink(),", camel(&p.label))),
             Kind::CheckboxGroup => {
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let options: Vec<String> = p.options.iter().map(|s| self.text(s)).collect();
-                let initial: Vec<String> = ws::text(p, k, "initial").split('\n').filter(|s| !s.is_empty()).map(dart_str).collect();
-                let mut args = vec![format!("options: {}", self.options_code(p, &options)), format!("initiallySelected: [{}]", initial.join(", ")),
-                    format!("disabled: {}", self.spec_on(p, k, "disabled")), format!("itemPadding: {}", edge(&ws::pad(p, k, "item_pad"))),
-                    format!("labelPadding: {}", edge(&ws::pad(p, k, "label_pad"))), format!("borderRadius: {:.1}", self.number(p, "radius", ws::num(p, k, "radius"))),
-                    format!("textStyle: {}", self.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style })),
-                    format!("uncheckedTextStyle: {}", self.spec_style(p, k, "unchecked"))];
-                for (key, arg) in [("checked", "activeColor"), ("border", "checkboxBorderColor"), ("check", "checkColor")] {
-                    if let Some(c) = self.spec_color(p, k, key) { args.push(format!("{arg}: {c}")); }
-                }
-                args.push(format!("onChanged: (vals) => safeSetState(() {{ _ffValues['{widget_id}'] = vals; }})"));
-                self.line(ind, &format!("FFCheckboxGroup({}),", args.join(", ")));
+                let c = crate::widgets::checkbox_group::code(self, n);
+                self.call(&c, ind);
             }
             // SignatureCodeGen.internalGenerateCode 0x4744ec: ClipRect(child: Signature(controller:
             // <controller> ??= SignatureController(penStrokeWidth, penColor, exportBackgroundColor),

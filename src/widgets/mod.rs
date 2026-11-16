@@ -2,8 +2,8 @@
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
 //! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4, family 1),
 //! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button, Card, RichText and its RichTextSpan children (family 2),
-//! then Checkbox, CheckboxListTile, Switch and SwitchListTile (family 3); the other widgets still go through codegen.rs,
-//! right.rs and render.rs until their turn.
+//! then Checkbox, CheckboxListTile, Switch, SwitchListTile, DropDown, RadioButton, ChoiceChips and CheckboxGroup
+//! (family 3); the other widgets still go through codegen.rs, right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
@@ -12,14 +12,19 @@ pub mod badge;
 pub mod button;
 pub mod card;
 pub mod checkbox;
+pub mod checkbox_group;
+pub mod choice_chips;
 pub mod container;
 pub mod divider;
+pub mod drop_down;
 pub mod flex;
 pub mod icon;
 pub mod icon_button;
 pub mod image;
 pub mod list_tile;
+pub mod options;
 pub mod panel;
+pub mod radio_button;
 pub mod rich_text;
 pub mod rules;
 pub mod spacer;
@@ -78,8 +83,9 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 24] = [
+pub static ALL: [&WidgetSpec; 28] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
+    &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
@@ -164,6 +170,96 @@ fn hex(s: &str) -> Option<ColorRef> {
         8 => Some(ColorRef::Custom([(n >> 16) as u8, (n >> 8) as u8, n as u8, (n >> 24) as u8])),
         _ => None,
     }
+}
+
+/// How the agent reads an entry of a widget's spec rows (`Props.spec`, widget_specs.rs), which keeps every value as
+/// the text the panel wrote.
+#[derive(Clone, Copy)]
+pub enum SpecValue {
+    Bool,
+    Number,
+    /// A colour: a theme colour's name or "#rrggbbaa"; "" is "Unset" (none).
+    Color,
+    Text,
+    /// "start,top,end,bottom".
+    Padding,
+    /// A choice kept as the panel's label: (label, Flutter name).
+    Choice(&'static [(&'static str, &'static str)]),
+}
+
+/// A spec entry as the agent reads it: null while it isn't stored (the row's default holds); else its value typed
+/// (true / false, a number, a colour as `color_value` gives it, [start, top, end, bottom], the choice's Flutter name)
+/// when the stored text is that value's own form, or the text itself ("40.0" as typed in the panel, "" for an
+/// emptied number or an "Unset" colour), so that it reads back exactly (a colour written by hand in another form
+/// than the panel's comes back in the panel's).
+pub fn spec_value(p: &Props, key: &str, ty: SpecValue) -> Value {
+    let Some(s) = p.spec.get(key) else { return Value::Null };
+    let number = |s: &str| s.parse::<f32>().ok().filter(|v| v.is_finite() && v.to_string() == s).and_then(|_| serde_json::from_str::<Value>(s).ok());
+    let typed = match ty {
+        SpecValue::Bool => match s.as_str() { "true" => Some(json!(true)), "false" => Some(json!(false)), _ => None },
+        SpecValue::Number => number(s),
+        // Any colour reads as itself (a hand-written "#FF5722" comes back stored as "#ff5722ff", the same colour).
+        SpecValue::Color => (!s.is_empty()).then(|| color_value(&crate::widget_specs::decode_color(s))),
+        SpecValue::Text => Some(json!(s)),
+        SpecValue::Padding => {
+            let parts: Vec<&str> = s.split(',').collect();
+            (parts.len() == 4).then(|| parts.iter().map(|x| number(x)).collect::<Option<Vec<Value>>>()).flatten().map(Value::Array)
+        }
+        SpecValue::Choice(choices) => choices.iter().find(|(label, _)| label == s).map(|(_, name)| json!(name)),
+    };
+    typed.unwrap_or_else(|| json!(s))
+}
+
+/// A spec entry as the agent writes it (`name` is the prop's, for errors): null takes the entry out (the row's
+/// default), a typed value is stored in the panel's form, and a text as `spec_value` reads it back is kept as it is.
+pub fn set_spec_value(p: &mut Props, key: &str, ty: SpecValue, name: &str, v: Value) -> Result<(), String> {
+    let wrong = |v: &Value| format!("\"{name}\" can't be {v}");
+    let text = match (ty, v) {
+        (_, Value::Null) => {
+            p.spec.remove(key);
+            return Ok(());
+        }
+        (SpecValue::Bool, Value::Bool(b)) => b.to_string(),
+        (SpecValue::Bool, Value::String(s)) if s == "true" || s == "false" => s,
+        (SpecValue::Number, v @ Value::Number(_)) => from::<f32>(name, v)?.to_string(),
+        (SpecValue::Number, Value::String(s)) if s.trim().is_empty() || s.trim().parse::<f32>().is_ok() => s,
+        (SpecValue::Color, Value::String(s)) if s.is_empty() => s,
+        (SpecValue::Color, v) => crate::widget_specs::encode_color(&color_from(name, v)?),
+        (SpecValue::Text, Value::String(s)) => s,
+        (SpecValue::Padding, v @ Value::Array(_)) => {
+            let [a, b, c, d]: [f32; 4] = from(name, v)?;
+            format!("{a},{b},{c},{d}")
+        }
+        (SpecValue::Padding, Value::String(s)) if s.split(',').count() == 4 && s.split(',').all(|x| x.trim().parse::<f32>().is_ok()) => s,
+        (SpecValue::Choice(choices), v @ Value::String(_)) => choice_from(name, choices, v)?,
+        (_, v) => return Err(wrong(&v)),
+    };
+    p.spec.insert(key.into(), text);
+    Ok(())
+}
+
+/// A prop kept in an entry of the spec rows (`spec_value`): null while unset, the row's default then holding.
+macro_rules! spec_prop {
+    ($name:literal, $label:literal, $ty:expr, $value:expr, $key:literal, $binding:expr, $help:literal) => {
+        $crate::widgets::PropSpec { name: $name, label: $label, ty: $ty, optional: true, help: $help, binding: $binding, fields: &[concat!("spec.", $key)],
+            get: |p| $crate::widgets::spec_value(p, $key, $value), set: |p, v| $crate::widgets::set_spec_value(p, $key, $value, $name, v) }
+    };
+}
+pub(crate) use spec_prop;
+
+/// A spec entry holding one text per line (DropDown's option labels, ChoiceChips' option icons, CheckboxGroup's
+/// options initially selected), as the agent reads it: a list of texts, or null while it isn't stored.
+pub fn spec_lines(p: &Props, key: &str) -> Value {
+    p.spec.get(key).map_or(Value::Null, |s| json!(s.split('\n').collect::<Vec<_>>()))
+}
+
+/// The lines of a spec entry from the agent's list (null takes the entry out).
+pub fn set_spec_lines(p: &mut Props, key: &str, name: &str, v: Value) -> Result<(), String> {
+    match from::<Option<Vec<String>>>(name, v)? {
+        Some(lines) => { p.spec.insert(key.into(), lines.join("\n")); }
+        None => { p.spec.remove(key); }
+    }
+    Ok(())
 }
 
 /// `{"Hex": "#…"}` anywhere in the agent's JSON, stored as `{"Custom": [r, g, b, a]}`: the form AGENTS.md used to
@@ -1233,7 +1329,7 @@ mod tests {
         icon_chips.props.chips.unselected.border_width = None;
         let mut bound_looks = node(Kind::ChoiceChips, 9224);
         for selected in [true, false] {
-            for (key, (name, ty)) in crate::right::chip_keys(selected).into_iter().zip([("tint", "Color"), ("tint", "Color"), ("value", "Double"), ("value", "Double"), ("tint", "Color"), ("value", "Double")]) {
+            for (key, (name, ty)) in crate::widgets::choice_chips::chip_keys(selected).into_iter().zip([("tint", "Color"), ("tint", "Color"), ("value", "Double"), ("value", "Double"), ("tint", "Color"), ("value", "Double")]) {
                 bind(&mut bound_looks.props, key, name, ty);
             }
         }
