@@ -469,9 +469,10 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    Gradient To, jamais dessinée) sont supprimées. Aucune règle propre ; `variable_sources` inchangé. Signatures T4 :
    PinCode 6 états, CreditCardForm 5, Signature 5 ; export : `form_specialised_widgets_export_as_before` (page entière,
    flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/form_specialised*`).
-4. ☐ **Listes et collections** : ☑ ListView, ☑ GridView, ☑ StaggeredView (registre, 16/11), ☑ ReorderableList (pas un type
-   de widget : c'est l'option Reorderable de ListView, passée au registre avec elle), PaginatedDataTable, ☑ ListTile,
-   ☑ SlidableListTile et ses enfants SlidableActionWidget (registre, 16/11).
+4. ☑ **Listes et collections** (terminée le 16/11) : ☑ ListView, ☑ GridView, ☑ StaggeredView (registre, 16/11),
+   ☑ ReorderableList (pas un type de widget : c'est l'option Reorderable de ListView, passée au registre avec elle),
+   ☑ PaginatedDataTable et ses enfants DataTableHeader, ☑ DataTable (registre, 16/11), ☑ ListTile, ☑ SlidableListTile
+   et ses enfants SlidableActionWidget (registre, 16/11).
    ListTile, SlidableListTile, SlidableActionWidget (16/11) : ListTile dans `widgets/list_tile.rs` (avec ce que les
    tuiles de la famille 3 partageaient déjà : Title / Subtitle, `titleStyle` / `subtitleStyle`), SlidableListTile et
    son type enfant dans `widgets/slidable_list_tile.rs` (`SPEC`, `ACTION`). Props de ListTile : `title`, `subtitle`,
@@ -534,6 +535,35 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `variable_sources`, `inspector.rs` et `widget_specs.rs` inchangés. Signatures T4 : GridView 8 états, StaggeredView 7 ;
    export : `grids_export_as_before` (page entière et pubspec.yaml, `golden/widgets/grids*`, 13 GridView et 7
    StaggeredView) ; diagnostics : `grid_issues_come_as_before`.
+   PaginatedDataTable, DataTableHeader, DataTable (16/11) : `widgets/data_table.rs`, trois SPEC (`SPEC`, `HEADER`,
+   `DATA_TABLE`). PaginatedDataTable, 32 props aux noms de FlutterFlowDataTable : `numRows`, `builderRows`,
+   `builderColumns` (non exporté), `paginated`, `selectableRows` (pas `selectable` : champ stocké d'un Text),
+   `rebuildOnSelect`, `hidePaginator`, `showFirstLastButtons`, `tableWidth` / `tableHeight` / `minWidth` (pas `width` /
+   `height`, la taille du widget : null, un nombre, « <n>% », « infinity » ; le choix PX | % gardé sans taille se lit
+   « % », avec ∞ « infinity% », pour une relecture exacte), `headingRowHeight`, `dataRowHeight`, `columnSpacing`,
+   `headingRowColor`, `rowColor`, `alternateRowColor` (null : rowColor), `sortIconColor`, `borderRadius`,
+   `addHorizontalDivider`, `horizontalDividerColor`, `horizontalDividerThickness`, `addTopAndBottomDivider`,
+   `hideDefaultHorizontalDivider`, `addVerticalDivider`, `verticalDividerColor`, `verticalDividerThickness`,
+   `checkboxSelectedFillColor`, `checkboxUnselectedFillColor`, `checkboxUnselectedBorderColor`,
+   `checkboxSelectedBorderColor`, `checkboxCheckColor`. Number of Columns n'est pas un prop : c'est le nombre d'en-têtes
+   (un DataTableHeader et une cellule par colonne, `extra::resize_table_columns`), avec sa ⚙ « num_columns » (Dynamic
+   Column Index) ; la description le dit, comme les lignes d'une liste et les valeurs Widget State. DataTableHeader :
+   `widthMode` (auto / fixed / fill), `fixedWidth` (champ stocké `width`), `sortable`. DataTable (hors palette) :
+   `columnLabels` (champ stocké `options`), `rowCount` (champ stocké `columns`, ⚙ « columns »). Code en arbre :
+   `FlutterFlowDataTable<dynamic>(` ; columnsBuilder écrit par `Gen::block` (chaque DataColumn2 un appel, `label:
+   DefaultTextStyle.merge(` en `Arg::Call`, l'enfant en `Arg::Lines`), dataRowBuilder en `Arg::Call` nommé `(item,
+   index, selected, onSelectChanged) => DataRow`, les cellules en `Arg::Lines` ; `Gen::data_column` est supprimé. Le
+   paquet data_table_2, l'import et `flutter_flow_data_table.dart` restent dans codegen.rs ; `variable_sources`
+   (valeurs Widget State), `actions.rs` (action Data Table) et `extra.rs` (enfants, conversion des anciennes tables)
+   inchangés. Panneau : les mêmes appels ; les sections de la table sont ses `sections` (dessinées à la place de
+   l'ancien `table_sections` : rien ne s'intercale, la section commune est sautée), Selectable Checkbox Properties est
+   un `panel::Section::When` (nouveau) ; Number of Columns passe par `PanelCtx::columns` (nouveau), que right.rs applique
+   aux enfants après le dessin ; le panneau d'un en-tête remplace tout le panneau (`data_table::header_panel`) ; celui
+   de DataTable est son `panel` dans la section commune (`right::options_editor` devient pub(crate)). Règles : les
+   erreurs de paginatedDataTableErrors sont `data_table::issues`, appelée par `project_issues` à sa place. Signatures
+   T4 : PaginatedDataTable 12 états, DataTableHeader 5, DataTable 3 ; export : `data_tables_export_as_before` (page
+   entière, un composant, pubspec.yaml et le fichier de support, `golden/widgets/data_tables*`, 10 PaginatedDataTable
+   et 3 DataTable) ; diagnostics : `data_table_issues_come_as_before`.
 5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
 6. ☐ **Spécialisés** : Calendar, Chart, GoogleMap, StaticMap, PlacePicker, lecteurs audio / vidéo / YouTube,
    WebView, PDF, Barcode, Rive, Lottie, SwipeableStack, Draggable, MouseRegion, FlippableCard, Transform,
@@ -659,6 +689,11 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | GridView | Avec Is Horizontal lié à une variable (⚙), Start / End Spacing suivent l'axe de l'interrupteur du panneau, pas celui de la variable (lu dans le code) | Marges au début / à la fin sur le mauvais axe quand la variable change l'axe |
 | StaggeredView | Les ⚙ de Cross Axis Count, Cross Axis Spacing, Main Axis Spacing, Start Spacing et End Spacing sont affichées et enregistrées (`cross_axis_count`, `cross_axis_spacing`, `main_axis_spacing`, `start_spacing`, `end_spacing`), jamais exportées ; l'export lit une variable sous « spacing », que le panneau ne pose jamais (vu dans `grids_export_as_before`) | Réglages sans effet |
 | StaggeredView | Les Additional Flutter Properties sont affichées (éditeur `StaggeredView(`) et enregistrées, jamais écrites : `insert_additional` cherche « StaggeredView », absent du code (`MasonryGridView.count(`) (vu dans le test) | Réglage sans effet |
+| PaginatedDataTable | « Number of Rows (Optional) » n'est jamais écrit comme `numRows` (que FlutterFlowDataTable accepte) : il ne sert que de nombre de lignes de `List.generate` d'une table dont les lignes ne viennent pas d'une liste, cas déjà en erreur (lu dans le code, vu dans `data_tables_export_as_before`) | Le nombre total de lignes est ignoré : la pagination suit la longueur de la liste |
+| PaginatedDataTable | ∞ sur Table Width, Table Height ou Min Width avec l'unité % (le choix PX \| % reste sur %) est écrit `MediaQuery.sizeOf(context).width * inf` (vu dans `an_infinite_size_in_percent_is_written_as_before`) | **Le Dart ne compile pas** (`inf` inconnu) |
+| PaginatedDataTable | Number of Columns lié à une variable sans aucune cellule : les en-têtes sont écrits un à un et la ligne a `cells: []` (vu dans `data_tables_export_as_before`) ; `project_issues` signale déjà en-têtes et cellules différents | Erreur d'assertion à l'exécution (DataRow sans le nombre de cellules des colonnes) |
+| DataTable | La ⚙ de Rows (clé « columns ») est affichée et enregistrée, jamais exportée : `List.generate` écrit le nombre du panneau (lu dans le code) | Réglage sans effet |
+| DataTable | Sans aucune colonne (toutes supprimées dans le panneau) : `columns: []` et des lignes d'une cellule (vu dans `data_tables_export_as_before`) | Erreur d'assertion à l'exécution (DataTable exige des colonnes et autant de cellules) |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
