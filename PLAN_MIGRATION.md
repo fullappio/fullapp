@@ -265,9 +265,10 @@ Le stockage (format 2) change une seule fois, à la fin de la phase.
 
 Ordre (du plus utilisé et du plus structurant au plus rare) :
 
-1. ☐ **Mise en page** : ☑ Container (registre, 16/11), Padding, ☑ Row (registre, 16/11), ☑ Column (registre, 16/11),
-   ☑ Stack (registre, 16/11), Align, Expanded / Flexible, ☑ Spacer (registre, 16/11), ☑ Wrap (registre, 16/11),
-   ☑ Flex (registre, 16/11), SizedBox, ☑ Divider (registre, 16/11), ☑ VerticalDivider (registre, 16/11).
+1. ☑ **Mise en page** (terminée le 16/11) : ☑ Container, ☑ Row, ☑ Column, ☑ Flex, ☑ Stack, ☑ Wrap, ☑ Spacer,
+   ☑ Divider, ☑ VerticalDivider (registre, 16/11). Padding, Align, Expanded / Flexible et SizedBox ne sont pas des
+   types de widgets dans FlowCraft : ce sont des réglages communs à tous (enveloppes de `Gen::node_inner`), traités
+   en phase 7.
    Enfants (16/11) : `dart::Call` porte le code de ses enfants (`Child::Lines`, lignes à niveau relatif) que
    `Gen::children_block` / `Gen::block` écrit là où l'appel sera imprimé (imports dans `Gen::imports`, corps
    d'actions laissés à la marge) ; Row, Column, Flex et ListView s'en serviront.
