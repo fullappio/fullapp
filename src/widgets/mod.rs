@@ -3462,6 +3462,233 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// The project of `specialised_c_widgets_export_as_before`: Markdowns, HtmlViews, Barcodes, LottieAnimations and
+    /// RiveAnimations in their main states, buttons with their actions (Lottie Animation, Rive Animation), and a
+    /// component holding one of each.
+    fn specialised_c_project() -> Project {
+        use crate::model::{Action, ActionFlow, Component, Trigger, VarType};
+        let mut p = Project::blank("SpecialisedC");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "0.4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "1"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let spec = |n: &mut Node, entries: &[(&str, &str)]| { for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); } };
+        let with = |kind: Kind, id: u64, entries: &[(&str, &str)]| { let mut n = numbered(kind, id); spec(&mut n, entries); n };
+        let call = |kind: &str, params: &[(&str, &str)]| {
+            let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
+            for (key, value) in params { c.params.insert((*key).into(), (*value).into()); }
+            Action::Do(c)
+        };
+        let mut kids = vec![];
+
+        // Markdown: new; a text with a quote and lines, not selectable; the text from a String and from an Integer
+        // variable; Selectable from a variable (not exported); no text.
+        kids.push(numbered(Kind::Markdown, 9001));
+        let mut md = numbered(Kind::Markdown, 9002);
+        md.props.text = "It's *here*\n- one\n- two".into();
+        md.props.form.selectable = false;
+        kids.push(md);
+        let mut md = numbered(Kind::Markdown, 9003);
+        bind_var(&mut md.props, "text", "name", "String");
+        kids.push(md);
+        let mut md = numbered(Kind::Markdown, 9004);
+        bind_var(&mut md.props, "text", "count", "Integer");
+        kids.push(md);
+        let mut md = numbered(Kind::Markdown, 9005);
+        bind_var(&mut md.props, "selectable", "flag", "Boolean");
+        kids.push(md);
+        let mut md = numbered(Kind::Markdown, 9006);
+        md.props.text.clear();
+        kids.push(md);
+
+        // HtmlView: new; HTML with a quote; the HTML from a variable; none.
+        kids.push(numbered(Kind::HtmlView, 9011));
+        let mut html = numbered(Kind::HtmlView, 9012);
+        html.props.text = "<p class='x'>It's</p>".into();
+        kids.push(html);
+        let mut html = numbered(Kind::HtmlView, 9013);
+        bind_var(&mut html.props, "text", "name", "String");
+        kids.push(html);
+        let mut html = numbered(Kind::HtmlView, 9014);
+        html.props.text.clear();
+        kids.push(html);
+
+        // Barcode: new (its stored text, not the panel's value); each 2D and 1D type with a value; an unknown type;
+        // the value from a variable; a value ⚙ without a typed value (the stored text then); the stored text from a
+        // variable; no text nor value (the row's default); sizes in %, ∞ and emptied; sizes from variables (not
+        // exported); colours custom, Unset and from variables; Show Text off and from a variable.
+        kids.push(numbered(Kind::Barcode, 9021));
+        for (i, ty) in ["Data Matrix", "PDF417", "Aztec", "QR-Code"].iter().enumerate() {
+            kids.push(with(Kind::Barcode, 9022 + i as u64, &[("type", ty), ("value", "2D-42")]));
+        }
+        for (i, ty) in ["Code 128", "Code 39", "Code 93", "EAN-13", "EAN-8", "UPC-A", "ITF"].iter().enumerate() {
+            kids.push(with(Kind::Barcode, 9026 + i as u64, &[("dims", "1D Barcode"), ("type1", ty), ("value", "123456789012"), ("show_text", if i % 2 == 0 { "false" } else { "true" })]));
+        }
+        kids.push(with(Kind::Barcode, 9033, &[("type", "Bogus"), ("type1", "EAN-8")]));
+        let mut bc = with(Kind::Barcode, 9034, &[("value", "typed")]);
+        bind_var(&mut bc.props, "value", "name", "String");
+        kids.push(bc);
+        let mut bc = numbered(Kind::Barcode, 9035);
+        bind_var(&mut bc.props, "value", "name", "String");
+        kids.push(bc);
+        let mut bc = numbered(Kind::Barcode, 9036);
+        bind_var(&mut bc.props, "text", "count", "Integer");
+        kids.push(bc);
+        let mut bc = numbered(Kind::Barcode, 9037);
+        bc.props.text.clear();
+        kids.push(bc);
+        kids.push(with(Kind::Barcode, 9038, &[("w", "50"), ("w_unit", "%"), ("h", "inf")]));
+        kids.push(with(Kind::Barcode, 9039, &[("w", ""), ("h", "25"), ("h_unit", "%")]));
+        let mut bc = numbered(Kind::Barcode, 9040);
+        bind_var(&mut bc.props, "w", "value", "Double");
+        bind_var(&mut bc.props, "h", "value", "Double");
+        kids.push(bc);
+        kids.push(with(Kind::Barcode, 9041, &[("fg", "#123456ff"), ("bg", "Primary"), ("value", "it's")]));
+        kids.push(with(Kind::Barcode, 9042, &[("fg", ""), ("bg", "")]));
+        let mut bc = numbered(Kind::Barcode, 9043);
+        bind_var(&mut bc.props, "fg", "tint", "Color");
+        bind_var(&mut bc.props, "bg", "tint", "Color");
+        bind_var(&mut bc.props, "show_text", "flag", "Boolean");
+        kids.push(bc);
+
+        // LottieAnimation: new; an asset; Once, a frame rate and Cover; Auto Animate off and from a variable; the path
+        // from a variable (not exported); an old project's path (label); sizes in % and ∞; an emptied frame rate and
+        // path; the other fits.
+        kids.push(numbered(Kind::LottieAnimation, 9051));
+        kids.push(with(Kind::LottieAnimation, 9052, &[("source", "Asset"), ("path", "assets/lottie/hello.json")]));
+        kids.push(with(Kind::LottieAnimation, 9053, &[("type", "Once"), ("frame_rate", "30"), ("fit", "Cover")]));
+        kids.push(with(Kind::LottieAnimation, 9054, &[("auto", "false"), ("frame_rate", "24.5")]));
+        let mut lottie = numbered(Kind::LottieAnimation, 9055);
+        bind_var(&mut lottie.props, "auto", "flag", "Boolean");
+        bind_var(&mut lottie.props, "path", "name", "String");
+        kids.push(lottie);
+        let mut lottie = numbered(Kind::LottieAnimation, 9056);
+        lottie.props.label = "https://example.com/old.json".into();
+        kids.push(lottie);
+        kids.push(with(Kind::LottieAnimation, 9057, &[("w", "40"), ("w_unit", "%"), ("h", "inf")]));
+        kids.push(with(Kind::LottieAnimation, 9058, &[("frame_rate", ""), ("path", ""), ("w", "")]));
+        for (i, fit) in ["Fill", "Fit Width", "Fit Height", "None", "Scale Down"].iter().enumerate() {
+            kids.push(with(Kind::LottieAnimation, 9059 + i as u64, &[("fit", fit), ("type", "Loop")]));
+        }
+
+        // RiveAnimation: new; an asset with an artboard and animations; no artboard nor animations; an artboard with
+        // spaces and an animation with a quote; an old project's path (label); sizes in % and ∞; Animation Type, Auto
+        // Animate and the preview (not exported); the path, size and Auto Animate from variables; the other fits.
+        kids.push(numbered(Kind::RiveAnimation, 9071));
+        kids.push(with(Kind::RiveAnimation, 9072, &[("source", "Asset"), ("path", "assets/rive/hero.riv"), ("artboard", "Second"), ("animations", "Intro, Main Loop")]));
+        kids.push(with(Kind::RiveAnimation, 9073, &[("artboard", ""), ("animations", "")]));
+        kids.push(with(Kind::RiveAnimation, 9074, &[("artboard", "  Board 2 "), ("animations", "It's on,, ,Idle")]));
+        let mut rive = numbered(Kind::RiveAnimation, 9075);
+        rive.props.label = "https://example.com/old.riv".into();
+        kids.push(rive);
+        kids.push(with(Kind::RiveAnimation, 9076, &[("w", "60"), ("w_unit", "%"), ("h", "inf")]));
+        kids.push(with(Kind::RiveAnimation, 9077, &[("type", "Loop"), ("auto", "false"), ("preview", "true")]));
+        let mut rive = numbered(Kind::RiveAnimation, 9078);
+        for (key, name, ty) in [("path", "name", "String"), ("w", "value", "Double"), ("h", "value", "Double"), ("auto", "flag", "Boolean")] {
+            bind_var(&mut rive.props, key, name, ty);
+        }
+        kids.push(rive);
+        for (i, fit) in ["Fill", "Contain", "Fit Width", "Fit Height", "None", "Scale Down"].iter().enumerate() {
+            kids.push(with(Kind::RiveAnimation, 9079 + i as u64, &[("fit", fit)]));
+        }
+
+        // Buttons playing, pausing and stopping the animations.
+        let mut play = numbered(Kind::Button, 9091);
+        play.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![call("lottie_animation", &[("widget", "9051"), ("action", "Play")]),
+            call("lottie_animation", &[("widget", "9052"), ("action", "Pause")]), call("lottie_animation", &[("widget", "9053"), ("action", "Stop")])] });
+        kids.push(play);
+        let mut rive_play = numbered(Kind::Button, 9092);
+        rive_play.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![call("rive_animation", &[("widget", "9071"), ("action", "Play")]),
+            call("rive_animation", &[("widget", "9072"), ("action", "Pause")])] });
+        kids.push(rive_play);
+        p.pages[0].root.children = kids;
+
+        let mut root = Node::new(Kind::Column);
+        root.id = 9801;
+        let mut md = numbered(Kind::Markdown, 9802);
+        bind_var(&mut md.props, "text", "name", "String");
+        root.children = vec![md, numbered(Kind::HtmlView, 9803), with(Kind::Barcode, 9804, &[("value", "component")]), with(Kind::LottieAnimation, 9805, &[("type", "Once")]),
+            with(Kind::RiveAnimation, 9806, &[("animations", "Idle")])];
+        p.components.push(Component { id: 9800, name: "SpecialC".into(), root });
+        p
+    }
+
+    /// Markdowns, HtmlViews, Barcodes, LottieAnimations and RiveAnimations in their main states, the whole page file, a
+    /// component, flutter_flow_widgets.dart and pubspec.yaml, as the generator wrote them before the five moved to the
+    /// registry.
+    #[test]
+    fn specialised_c_widgets_export_as_before() {
+        let p = specialised_c_project();
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/specialised_c.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/specialised_c_component.dart"), "\n{component}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_c_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_c_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// `FlowApp::issues()` for Markdowns, HtmlViews, Barcodes, LottieAnimations and RiveAnimations, as they came before
+    /// the five moved to the registry (none of them has a rule of its own): the checks around them (an unknown
+    /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
+    /// colour, actions on them without their widget) on each kind.
+    #[test]
+    fn specialised_c_widget_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger};
+        let mut p = specialised_c_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut kids = vec![];
+        for (i, kind) in [Kind::Markdown, Kind::HtmlView, Kind::Barcode, Kind::LottieAnimation, Kind::RiveAnimation].into_iter().enumerate() {
+            let mut n = numbered(kind, 9901 + i as u64);
+            n.name = format!("{kind:?}One");
+            n.props.visible_if = "missing".into();
+            n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+            n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
+            kids.push(n);
+        }
+        let mut act = numbered(Kind::Button, 9910);
+        act.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: ["lottie_animation", "rive_animation"].iter()
+            .map(|kind| Action::Do(crate::actions::new_call(crate::actions::def(kind).unwrap()))).collect() });
+        kids.push(act);
+        p.pages[0].root.id = 9900;
+        p.pages[0].root.children = kids;
+        p.components.clear();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+        "2 Navigate To has no page selected Some(9901)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9901)",
+        "2 Focus border width is not set Some(9901)",
+        "2 Focus border color is not set Some(9901)",
+        "1 MarkdownOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        "2 Navigate To has no page selected Some(9902)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9902)",
+        "2 Focus border width is not set Some(9902)",
+        "2 Focus border color is not set Some(9902)",
+        "1 HtmlViewOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
+        "2 Navigate To has no page selected Some(9903)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9903)",
+        "2 Focus border width is not set Some(9903)",
+        "2 Focus border color is not set Some(9903)",
+        "1 BarcodeOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9903)",
+        "2 Navigate To has no page selected Some(9904)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9904)",
+        "2 Focus border width is not set Some(9904)",
+        "2 Focus border color is not set Some(9904)",
+        "1 LottieAnimationOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        "2 Navigate To has no page selected Some(9905)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9905)",
+        "2 Focus border width is not set Some(9905)",
+        "2 Focus border color is not set Some(9905)",
+        "1 RiveAnimationOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9905)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

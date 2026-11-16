@@ -201,6 +201,12 @@ pub fn load_now(source: &str) {
     cache().lock().unwrap().insert(source.into(), state);
 }
 
+/// The contents a test gives a path beforehand (the panel then reads neither the disk nor the network).
+#[cfg(test)]
+pub fn preset(source: &str, state: State) {
+    cache().lock().unwrap().insert(source.trim().into(), state);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

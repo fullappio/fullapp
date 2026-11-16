@@ -1,0 +1,28 @@
+name: specialisedc
+description: A new Flutter project.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  barcode_widget: 2.0.3
+  flutter_markdown: 0.7.3+1
+  flutter_widget_from_html_core: ^0.16.0
+  google_fonts: 6.3.3
+  intl: any
+  lottie: 3.1.2
+  provider: 6.1.5
+  rive: 0.13.20
+  shared_preferences: 2.5.3
+  url_launcher: 6.3.1
+
+flutter:
+  uses-material-design: true
+  config:
+    enable-swift-package-manager: true

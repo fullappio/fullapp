@@ -51,6 +51,21 @@ mod tests {
             project.app_state.push(Variable::new("ready", VarType::Boolean, "false"));
             project.app_state.push(Variable::new("count", VarType::Integer, "1"));
         }
+        // A Rive file's artboards and animations: given to the path beforehand ("…ready…": three artboards,
+        // "…missing…": not found, any other path: still loading), so that the panel never depends on the disk or the
+        // network.
+        if node.kind == Kind::RiveAnimation {
+            let path = crate::widget_specs::text(&node.props, Kind::RiveAnimation, "path");
+            let state = if path.contains("ready") {
+                let board = |name: &str, animations: &[&str]| crate::rive_file::Artboard { name: name.into(), animations: animations.iter().map(|a| a.to_string()).collect() };
+                crate::rive_file::State::Ready(std::sync::Arc::new(vec![board("New Artboard", &["Intro", "Main Loop", "Idle"]), board("Second", &["Spin"]), board("Still", &[])]))
+            } else if path.contains("missing") {
+                crate::rive_file::State::Error("Rive file not found.".into())
+            } else {
+                crate::rive_file::State::Loading
+            };
+            crate::rive_file::preset(&path, state);
+        }
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -2246,6 +2261,94 @@ mod tests {
         ]
     }
 
+    /// The Markdown panel before it moved to the registry: new; another text, not selectable; no text; Data and
+    /// Selectable from variables.
+    fn markdown_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::Markdown, |_| {})),
+            ("custom", paged(Kind::Markdown, |n| { n.props.text = "Plain *words*".into(); n.props.form.selectable = false; })),
+            ("empty", paged(Kind::Markdown, |n| n.props.text.clear())),
+            ("bound_data", paged(Kind::Markdown, |n| bind(&mut n.props, "text", "String"))),
+            ("bound_selectable", paged(Kind::Markdown, |n| bind(&mut n.props, "selectable", "Boolean"))),
+        ]
+    }
+
+    /// The HtmlView panel before it moved to the registry: new; other HTML; none; its text from a variable (the
+    /// panel has no ⚙, the export reads it).
+    fn html_view_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::HtmlView, |_| {})),
+            ("custom", paged(Kind::HtmlView, |n| n.props.text = "<p>One <i>line</i></p>".into())),
+            ("empty", paged(Kind::HtmlView, |n| n.props.text.clear())),
+            ("bound", paged(Kind::HtmlView, |n| bind(&mut n.props, "text", "String"))),
+        ]
+    }
+
+    /// The Barcode panel before it moved to the registry: new (QR code); another 2D type; a 1D code without its text;
+    /// a value, size and colours; a width in % and an infinite height; emptied sizes and Unset colours; every ⚙.
+    fn barcode_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::Barcode, |_| {})),
+            ("aztec", paged(Kind::Barcode, |n| spec(&mut n.props, &[("type", "Aztec"), ("show_text", "false")]))),
+            ("one_d", paged(Kind::Barcode, |n| spec(&mut n.props, &[("dims", "1D Barcode"), ("type1", "EAN-13"), ("show_text", "false")]))),
+            ("styled", paged(Kind::Barcode, |n| spec(&mut n.props, &[("value", "hello"), ("w", "250"), ("h", "120"), ("fg", "#123456ff"), ("bg", "Primary")]))),
+            ("percent", paged(Kind::Barcode, |n| spec(&mut n.props, &[("w", "50"), ("w_unit", "%"), ("h", "inf")]))),
+            ("emptied", paged(Kind::Barcode, |n| spec(&mut n.props, &[("w", ""), ("h", ""), ("fg", ""), ("bg", ""), ("value", "")]))),
+            ("bound", paged(Kind::Barcode, |n| {
+                bind(&mut n.props, "value", "String");
+                bind(&mut n.props, "w", "Double");
+                bind(&mut n.props, "h", "Double");
+                bind(&mut n.props, "fg", "Color");
+                bind(&mut n.props, "bg", "Color");
+                bind(&mut n.props, "show_text", "Boolean");
+            })),
+        ]
+    }
+
+    /// The LottieAnimation panel before it moved to the registry: new; an asset; every option changed (no Auto Animate,
+    /// Once, a frame rate, a size, Cover); sizes in %; an emptied path and frame rate; every ⚙.
+    fn lottie_animation_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::LottieAnimation, |_| {})),
+            ("asset", paged(Kind::LottieAnimation, |n| spec(&mut n.props, &[("source", "Asset"), ("path", "assets/lottie/hello.json")]))),
+            ("options", paged(Kind::LottieAnimation, |n| spec(&mut n.props, &[("auto", "false"), ("type", "Once"), ("frame_rate", "30"), ("w", "120"), ("h", "90"), ("fit", "Cover")]))),
+            ("percent", paged(Kind::LottieAnimation, |n| spec(&mut n.props, &[("w", "40"), ("w_unit", "%"), ("h", "25"), ("h_unit", "%")]))),
+            ("emptied", paged(Kind::LottieAnimation, |n| spec(&mut n.props, &[("path", ""), ("frame_rate", "")]))),
+            ("bound", paged(Kind::LottieAnimation, |n| {
+                bind(&mut n.props, "path", "String");
+                bind(&mut n.props, "auto", "Boolean");
+                bind(&mut n.props, "w", "Double");
+                bind(&mut n.props, "h", "Double");
+            })),
+        ]
+    }
+
+    /// The RiveAnimation panel before it moved to the registry: new (the file loading); the file read (Main Loop
+    /// ticked); another artboard and its animation; an artboard without animations; a file not found; no path; every
+    /// option changed and the preview playing; the Animations folded; every ⚙.
+    fn rive_animation_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        const READY: &str = "https://example.com/fingerprint-ready.riv";
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::RiveAnimation, |_| {}), &[]),
+            ("ready", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY)])), &[]),
+            ("second", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY), ("artboard", "Second"), ("animations", "Spin, Gone")])), &[]),
+            ("still", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY), ("artboard", "Still"), ("animations", "")])), &[]),
+            ("missing", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", "missing-fingerprint.riv")])), &[]),
+            ("no_path", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", "")])), &[]),
+            ("options", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY), ("source", "Asset"), ("type", "Loop"), ("auto", "false"), ("w", "300"),
+                ("h", "inf"), ("fit", "Contain"), ("preview", "true"), ("animations", "Intro, Idle")])), &[]),
+            ("folded", paged(Kind::RiveAnimation, |n| spec(&mut n.props, &[("path", READY)])), &["Animations"]),
+            ("bound", paged(Kind::RiveAnimation, |n| {
+                spec(&mut n.props, &[("path", READY)]);
+                bind(&mut n.props, "path", "String");
+                bind(&mut n.props, "auto", "Boolean");
+                bind(&mut n.props, "w", "Double");
+                bind(&mut n.props, "h", "Double");
+            }), &[]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -2861,6 +2964,31 @@ mod tests {
     #[test]
     fn panel_fingerprint_flippable_card() {
         compare("flippable_card", flippable_card_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_markdown() {
+        compare("markdown", markdown_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_html_view() {
+        compare("html_view", html_view_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_barcode() {
+        compare("barcode", barcode_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_lottie_animation() {
+        compare("lottie_animation", lottie_animation_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_rive_animation() {
+        compare_clicked("rive_animation", rive_animation_configurations());
     }
 
     #[test]
