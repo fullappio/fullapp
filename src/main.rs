@@ -33,6 +33,7 @@ mod palette_search;
 mod localrun;
 mod model;
 mod storage;
+mod dsl;
 mod shaders;
 mod settings_header;
 mod settings_ui;
