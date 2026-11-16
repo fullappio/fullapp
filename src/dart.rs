@@ -32,6 +32,10 @@ pub struct Call {
     /// child (a Blur without Should Apply Blur), `FFTooltipOnFocus(builder: (tooltipController) =>` then the tooltip
     /// at the call's level, as the export has always written them.
     pub open: bool,
+    /// A list literal of its children, one of them picked: `[`, the children's lines (`Child::Lines`), then
+    /// `][pick],` (a ConditionalBuilder's branches, as the export has always written them). The call has no name and
+    /// no arguments.
+    pub pick: Option<String>,
 }
 
 /// A named argument's value.
@@ -217,6 +221,11 @@ impl Call {
         self
     }
 
+    /// A list literal of the children, the one at `index` picked (`pick`).
+    pub fn picked(lines: Block, index: String) -> Call {
+        Call { pick: Some(index), child: Some(Child::Lines(lines)), ..Default::default() }
+    }
+
     pub fn import(mut self, path: &'static str) -> Call {
         self.imports.push(path);
         self
@@ -253,6 +262,14 @@ impl Call {
     /// The lines of the call, each with its indent level, as `Gen::line` writes them.
     pub fn lines(&self, ind: usize, out: &mut Vec<(usize, String)>) {
         let end = if self.statement.is_some() { ";" } else { "," };
+        if let (Some(pick), Some(Child::Lines(block))) = (&self.pick, &self.child) {
+            out.push((ind, format!("{}[", self.statement.unwrap_or_default())));
+            for (level, line) in block {
+                out.push((level.map_or(0, |l| ind + 1 + l), line.clone()));
+            }
+            out.push((ind, format!("][{pick}]{end}")));
+            return;
+        }
         if self.one_line {
             out.push((ind, format!("{}{}{end}", self.statement.unwrap_or_default(), self.flat())));
             return;
@@ -347,6 +364,9 @@ impl Call {
     /// The call on one line, without the comma after it; a child is written on the same line, whatever its layout,
     /// and the children's lines joined by a space.
     pub fn flat(&self) -> String {
+        if let (Some(pick), Some(Child::Lines(block))) = (&self.pick, &self.child) {
+            return format!("[{}][{pick}]", flat_block(block));
+        }
         let mut parts = self.inline.clone();
         parts.extend(self.args.iter().map(|(name, value)| match value {
             Arg::Code(code) => format!("{name}: {code}"),
@@ -470,6 +490,15 @@ mod tests {
         assert_eq!(print(&builder), "Builder(builder: (context) => \n  child:\n    c,\n),\n");
         let focus = Call::new("Focus").inline("builder: (c) =>").open().child_same(Call::new("Tip").arg("a", "1"));
         assert_eq!(print(&focus), "Focus(builder: (c) =>\nTip(\n  a: 1,\n),\n),\n");
+    }
+
+    /// A list of branches, one picked: `[`, the branches at the next level, `][…],`.
+    #[test]
+    fn a_list_with_one_picked() {
+        let branches = block("  A(),\n  const SizedBox(),\n", 1);
+        let pick = Call::picked(branches, "flag ? 0 : 1".into());
+        assert_eq!(print(&pick), "[\n  A(),\n  const SizedBox(),\n][flag ? 0 : 1],\n");
+        assert_eq!(pick.flat(), "[A(), const SizedBox()][flag ? 0 : 1]");
     }
 
     #[test]

@@ -378,40 +378,6 @@ static LOTTIE: &[R] = &[
     r("Box Fit", "fit", F::Fit("Contain")),
 ];
 
-static SWIPEABLE: &[R] = &[
-    r("Loop", "loop", F::Switch(false)),
-    r("Allowed Swipe Direction", "direction", F::Choice(&["All", "Horizontal", "Vertical"], "All")),
-    // right/strips/swipeablestack: Swipe Threshold | Max Angle and the offsets are empty until set.
-    h("Card Display Count", "count", F::Int(3)), h("Next Card Scale", "scale", F::Num(0.9)),
-    h("Swipe Threshold", "threshold", F::Opt), h("Max Angle", "max_angle", F::Opt),
-    r("Back Card Offset", "", F::Note),
-    h("Horizontal", "offset_x", F::Opt), h("Vertical", "offset_y", F::Opt),
-    r("Card Padding", "card_pad", F::Pad(0.0, 0.0, 0.0, 0.0)),
-];
-
-static DRAGGABLE: &[R] = &[
-    r("Type", "type", F::Choice(&["String", "Integer", "Double", "Boolean"], "String")),
-    r("Value", "value", F::Text("")),
-    // right/live/draggable-*-open: two folded sections, each a switch; when on, the second and
-    // third children are what shows in place and under the pointer.
-    head("Child When Dragging"),
-    r("Enable", "child_when_dragging", F::Switch(false)),
-    head("Feedback"),
-    r("Use Custom Feedback", "custom_feedback", F::Switch(false)),
-];
-
-static MOUSE_REGION: &[R] = &[
-    r("Opaque", "opaque", F::Switch(false)),
-    r("Mouse Cursor", "cursor", F::Choice(&["Automatic", "Basic", "Click", "Text", "Forbidden", "Grab", "Grabbing", "Move", "Help", "Wait", "Precise", "None"], "Automatic")),
-];
-
-static FLIPPABLE: &[R] = &[
-    r("Edit Back of Card", "back", F::Switch(false)),
-    r("Flip on Tap", "flip_tap", F::Switch(true)),
-    r("Flip Direction", "direction", F::Choice(&["Horizontal", "Vertical"], "Horizontal")),
-    r("Flip Animation Duration (ms)", "duration", F::Int(400)),
-];
-
 /// The rows of a widget kind (empty for widgets drawn by their own code).
 pub fn rows(kind: Kind) -> &'static [R] {
     match kind {
@@ -437,10 +403,10 @@ pub fn rows(kind: Kind) -> &'static [R] {
         Kind::Expandable => crate::widgets::expandable::ROWS,
         Kind::RiveAnimation => RIVE,
         Kind::LottieAnimation => LOTTIE,
-        Kind::SwipeableStack => SWIPEABLE,
-        Kind::Draggable => DRAGGABLE,
-        Kind::MouseRegion => MOUSE_REGION,
-        Kind::FlippableCard => FLIPPABLE,
+        Kind::SwipeableStack => crate::widgets::swipeable_stack::ROWS,
+        Kind::Draggable => crate::widgets::draggable::ROWS,
+        Kind::MouseRegion => crate::widgets::mouse_region::ROWS,
+        Kind::FlippableCard => crate::widgets::flippable_card::ROWS,
         Kind::Transform => crate::widgets::transform::ROWS,
         Kind::Tooltip => crate::widgets::tooltip::ROWS,
         Kind::RadioButton => crate::widgets::radio_button::ROWS,

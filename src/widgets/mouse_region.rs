@@ -1,0 +1,91 @@
+//! MouseRegion in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): Flutter's MouseRegion around one child,
+//! its pointer cursor and whether it is opaque to the pointer. A single-child wrapper, as AspectRatio, Blur and
+//! Transform (`Gen::one_child_block`). Its rows are spec rows (`ROWS`).
+//!
+//! Kept as it was (PLAN_MIGRATION.md, bugs): the ⚙ of Opaque is shown and saved, never exported.
+
+use super::panel::{spec_rows, Editor, Row};
+use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node};
+use crate::widget_specs::{r, F, R};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::MouseRegion,
+    description: "Sets the mouse pointer's cursor over its one child (Flutter's MouseRegion); opaque keeps the pointer from the widgets under it.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+/// Mouse Cursor (label, SystemMouseCursors' name; Automatic is MouseCursor.defer).
+const CURSORS: &[(&str, &str)] = &[("Automatic", "defer"), ("Basic", "basic"), ("Click", "click"), ("Text", "text"), ("Forbidden", "forbidden"), ("Grab", "grab"),
+    ("Grabbing", "grabbing"), ("Move", "move"), ("Help", "help"), ("Wait", "wait"), ("Precise", "precise"), ("None", "none")];
+
+/// Its rows (right/strips/mouseregion), drawn by right::spec_ui.
+pub(crate) static ROWS: &[R] = &[
+    r("Opaque", "opaque", F::Switch(false)),
+    r("Mouse Cursor", "cursor", F::Choice(&["Automatic", "Basic", "Click", "Text", "Forbidden", "Grab", "Grabbing", "Move", "Help", "Wait", "Precise", "None"], "Automatic")),
+];
+
+static PROPS: [PropSpec; 2] = [
+    spec_prop!("opaque", "Opaque", PropType::Bool, SpecValue::Bool, "opaque", Some("opaque"),
+        "the region keeps the pointer from the widgets under it; null: false; its ⚙ isn't exported"),
+    spec_prop!("cursor", "Mouse Cursor", PropType::Choice(&["defer", "basic", "click", "text", "forbidden", "grab", "grabbing", "move", "help", "wait", "precise", "none"]),
+        SpecValue::Choice(CURSORS), "cursor", None, "SystemMouseCursors' cursor over the child, defer (MouseCursor.defer: the child's own); null: defer"),
+];
+
+/// The Mouse Region Properties section: Opaque ⚙, Mouse Cursor.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+
+/// `MouseRegion(cursor: …, opaque: …,` then its child, for a call written at `ind`.
+pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let label = ws::text(p, n.kind, "cursor");
+    let cursor = match CURSORS.iter().find(|(l, name)| *l == label && *name != "defer") {
+        Some((_, name)) => format!("SystemMouseCursors.{name}"),
+        None => "MouseCursor.defer".to_string(),
+    };
+    Call::new("MouseRegion").inline(format!("cursor: {cursor}")).inline(format!("opaque: {}", ws::on(p, n.kind, "opaque"))).children(g.one_child_block(n, ind))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::MouseRegion).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!((&props["opaque"]["default"], &props["opaque"]["bindable"]), (&Value::Null, &json!("opaque")));
+        assert_eq!(props["cursor"]["choices"].as_array().unwrap().len(), 12);
+    }
+
+    /// The agent's Opaque and cursor reach the MouseRegion; null gives the rows' defaults back.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Mouse");
+        let mouse = Node::new(Kind::MouseRegion);
+        let id = mouse.id;
+        p.pages[0].root.children.push(mouse);
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "opaque": true, "cursor": "grab" })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("MouseRegion(cursor: SystemMouseCursors.grab, opaque: true,\n"), "{code}");
+        assert_eq!(p.pages[0].root.find(id).unwrap().props.spec.get("cursor").map(String::as_str), Some("Grab"));
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["opaque"], &view["props"]["cursor"]), (&json!(true), &json!("grab")));
+        assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
+        set(&mut p, json!({ "opaque": null, "cursor": "Precise" })).unwrap();
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("MouseRegion(cursor: SystemMouseCursors.precise, opaque: false,\n"));
+        set(&mut p, json!({ "cursor": "defer" })).unwrap();
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("MouseRegion(cursor: MouseCursor.defer, opaque: false,\n"));
+        let e = set(&mut p, json!({ "cursor": "pointer" })).unwrap_err();
+        assert!(e.contains("\"cursor\" is one of defer, basic"), "{e}");
+    }
+}

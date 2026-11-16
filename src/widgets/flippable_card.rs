@@ -1,0 +1,100 @@
+//! FlippableCard in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): flip_card's FlipCard, its first child
+//! the front and its second the back (two Containers reading "Front" and "Back" on a new one, extra::default_children).
+//! The package (flip_card, exported by flutter_flow_widgets.dart) stays in codegen::PACKAGES; the Flippable Card action
+//! is in actions.rs. Its rows are spec rows (`ROWS`).
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Flip on Tap and of the duration are shown and saved, never
+//! exported; the card's width and height (100 × 100 on a new one, drawn so on the canvas) aren't exported.
+
+use super::panel::{spec_rows, Editor, Row};
+use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node};
+use crate::widget_specs::{r, F, R};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::FlippableCard,
+    description: "A card that flips between two faces (flip_card's FlipCard): its first child is the front, its second the back.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+/// Flip Direction (label, FlipDirection's name in lower case).
+const DIRECTIONS: &[(&str, &str)] = &[("Horizontal", "horizontal"), ("Vertical", "vertical")];
+
+/// Its rows (right/strips/flippablecard), drawn by right::spec_ui.
+pub(crate) static ROWS: &[R] = &[
+    r("Edit Back of Card", "back", F::Switch(false)),
+    r("Flip on Tap", "flip_tap", F::Switch(true)),
+    r("Flip Direction", "direction", F::Choice(&["Horizontal", "Vertical"], "Horizontal")),
+    r("Flip Animation Duration (ms)", "duration", F::Int(400)),
+];
+
+static PROPS: [PropSpec; 4] = [
+    spec_prop!("editBack", "Edit Back of Card", PropType::Bool, SpecValue::Bool, "back", None, "the canvas shows the back (second child); null: false; not exported"),
+    spec_prop!("flipOnTouch", "Flip on Tap", PropType::Bool, SpecValue::Bool, "flip_tap", Some("flip_tap"), "a tap flips the card; null: true; its ⚙ isn't exported"),
+    spec_prop!("direction", "Flip Direction", PropType::Choice(&["horizontal", "vertical"]), SpecValue::Choice(DIRECTIONS), "direction", None,
+        "FlipDirection.HORIZONTAL or VERTICAL; null: horizontal"),
+    spec_prop!("speed", "Flip Animation Duration (ms)", PropType::Number, SpecValue::Number, "duration", Some("duration"),
+        "the flip's duration in milliseconds (whole); null: 400; its ⚙ isn't exported"),
+];
+
+/// The Flippable Card Properties section: its rows.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+
+/// `FlipCard(flipOnTouch: …, direction: …, speed: …,` then `front:` and `back:` (`[child][0]`, or `const SizedBox()`),
+/// for a call written at `ind`.
+pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let faces = g.block(ind + 1, |g, at| {
+        g.line(at, "front:");
+        g.one(n.children.first(), at + 1, "const SizedBox()");
+        g.line(at, "back:");
+        g.one(n.children.get(1), at + 1, "const SizedBox()");
+    });
+    Call::new("FlipCard")
+        .inline(format!("flipOnTouch: {}", ws::on(p, k, "flip_tap")))
+        .inline(format!("direction: FlipDirection.{}", if ws::text(p, k, "direction") == "Vertical" { "VERTICAL" } else { "HORIZONTAL" }))
+        .inline(format!("speed: {}", ws::num(p, k, "duration") as i64))
+        .children(faces)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::FlippableCard).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!(props["direction"]["choices"], json!(["horizontal", "vertical"]));
+        assert_eq!((&props["flipOnTouch"]["default"], &props["flipOnTouch"]["bindable"]), (&Value::Null, &json!("flip_tap")));
+    }
+
+    /// The agent's settings reach the FlipCard; null gives the rows' defaults back.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Flip");
+        let card = Node::new(Kind::FlippableCard);
+        let id = card.id;
+        p.pages[0].root.children.push(card);
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "flipOnTouch": false, "direction": "vertical", "speed": 750, "editBack": true })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FlipCard(flipOnTouch: false, direction: FlipDirection.VERTICAL, speed: 750,\n") && code.contains("back:\n"), "{code}");
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["direction"], &view["props"]["speed"], &view["props"]["editBack"]), (&json!("vertical"), &json!(750), &json!(true)));
+        assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
+        set(&mut p, json!({ "flipOnTouch": null, "direction": null, "speed": null })).unwrap();
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400,\n"));
+        let e = set(&mut p, json!({ "direction": "diagonal" })).unwrap_err();
+        assert!(e.contains("\"direction\" is one of horizontal, vertical"), "{e}");
+    }
+}

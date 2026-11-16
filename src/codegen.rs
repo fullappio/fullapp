@@ -1007,7 +1007,8 @@ impl<'a> Gen<'a> {
     }
 
     /// `child:` then the first child of `n` as one expression (`[child][0],`, or `const SizedBox(),` without one), for
-    /// a call written at `ind` (crate::dart::Child::Lines): the single-child wrappers (AspectRatio, Blur, Transform).
+    /// a call written at `ind` (crate::dart::Child::Lines): the single-child wrappers (AspectRatio, Blur, Transform,
+    /// MouseRegion).
     pub(crate) fn one_child_block(&mut self, n: &Node, ind: usize) -> crate::dart::Block {
         self.block(ind + 1, |g, at| g.child_of(n, at))
     }
@@ -1151,83 +1152,24 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::MouseRegion => {
-                {
-                    use crate::widget_specs as ws;
-                    let cursor = match ws::text(p, n.kind, "cursor").as_str() {
-                        "Basic" => "SystemMouseCursors.basic", "Click" => "SystemMouseCursors.click", "Text" => "SystemMouseCursors.text", "Forbidden" => "SystemMouseCursors.forbidden",
-                        "Grab" => "SystemMouseCursors.grab", "Grabbing" => "SystemMouseCursors.grabbing", "Move" => "SystemMouseCursors.move", "Help" => "SystemMouseCursors.help",
-                        "Wait" => "SystemMouseCursors.wait", "Precise" => "SystemMouseCursors.precise", "None" => "SystemMouseCursors.none", _ => "MouseCursor.defer",
-                    };
-                    self.line(ind, &format!("MouseRegion(cursor: {cursor}, opaque: {},", ws::on(p, n.kind, "opaque")));
-                }
-                self.child_of(n, ind + 1);
-                self.line(ind, "),");
+                let c = crate::widgets::mouse_region::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::Draggable => {
-                {
-                    use crate::widget_specs as ws;
-                    let value = ws::text(p, n.kind, "value");
-                    let (ty, data) = match ws::text(p, n.kind, "type").as_str() {
-                        "Integer" => ("int", value.trim().parse::<i64>().unwrap_or(0).to_string()),
-                        "Double" => ("double", format!("{:.2}", value.trim().parse::<f64>().unwrap_or(0.0))),
-                        "Boolean" => ("bool", (value.trim() == "true").to_string()),
-                        _ => ("String", dart_str(&value)),
-                    };
-                    // Feedback shows the child unless "Use Custom Feedback" picks the third child;
-                    // "Child When Dragging › Enable" puts the second child in place (right/live/draggable-*).
-                    let k = n.kind;
-                    let render = |this: &mut Self, c: &Node| { let start = this.out.len(); this.node(c, ind + 2); this.out.split_off(start) };
-                    let child = n.children.first().map(|c| render(self, c));
-                    let when = if ws::on(p, k, "child_when_dragging") { n.children.get(1).map(|c| render(self, c)) } else { None };
-                    let custom = if ws::on(p, k, "custom_feedback") { n.children.get(2).map(|c| render(self, c)) } else { None };
-                    let feedback = custom.or_else(|| child.clone());
-                    self.line(ind, &format!("Draggable<{ty}>(data: {data},"));
-                    match feedback {
-                        Some(code) => { self.line(ind + 1, "feedback: Material(color: Colors.transparent, child:"); self.out.push_str(&code); self.line(ind + 1, "),"); }
-                        None => self.line(ind + 1, "feedback: const SizedBox(),"),
-                    }
-                    if let Some(code) = when { self.line(ind + 1, "childWhenDragging:"); self.out.push_str(&code); }
-                    match child {
-                        Some(code) => { self.line(ind + 1, "child:"); self.out.push_str(&code); }
-                        None => self.line(ind + 1, "child: const SizedBox(),"),
-                    }
-                }
-                self.line(ind, "),");
+                let c = crate::widgets::draggable::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::DragTarget => {
-                self.line(ind, "DragTarget<String>(");
-                self.line(ind + 1, "onAcceptWithDetails: (details) {},");
-                self.line(ind + 1, "builder: (context, candidates, rejected) =>");
-                let fallback = format!("Container(height: {:.1}, decoration: BoxDecoration(border: Border.all(color: {}), borderRadius: BorderRadius.circular({:.1})))", self.number(p, "height", p.height), self.bound_color(p, "border_color", &p.border_color), self.number(p, "radius", p.radius));
-                self.one(n.children.first(), ind + 2, &fallback);
-                self.line(ind, "),");
+                let c = crate::widgets::drag_target::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::Form => {
-                self.line(ind, "Form(");
-                self.line(ind + 1, "autovalidateMode: AutovalidateMode.disabled,");
-                self.line(ind + 1, "child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,");
-                let sep = (p.spacing > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox(height: {:.1})", self.number(p, "spacing", p.spacing)));
-                self.children_sep(n, ind + 2, sep);
-                self.line(ind + 1, "),");
-                self.line(ind, "),");
+                let c = crate::widgets::form::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::ConditionalBuilder => {
-                // IF … THEN, Else If …, ELSE: one branch per condition, the last child for ELSE.
-                let conditions: Vec<String> = std::iter::once(p.label.clone()).chain(p.spec.get("else_if").into_iter().flat_map(|s| s.split('\n').map(str::to_string))).collect();
-                let branches = conditions.len() + 1;
-                self.line(ind, "[");
-                for i in 0..branches {
-                    match n.children.get(i) {
-                        Some(c) => self.node(c, ind + 1),
-                        None => self.line(ind + 1, "const SizedBox(),"),
-                    }
-                }
-                let mut pick = format!("{}", conditions.len());
-                for (i, c) in conditions.iter().enumerate().rev() {
-                    let test = if c.is_empty() { "true".to_string() } else { format!("FFAppState().{}", camel(c)) };
-                    pick = format!("{test} ? {i} : {pick}");
-                }
-                self.line(ind, &format!("][{pick}],"));
+                let c = crate::widgets::conditional_builder::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::StickyHeader => {
                 let c = crate::widgets::sticky_header::code(self, n, ind);
@@ -1242,24 +1184,12 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::SwipeableStack => {
-                {
-                    use crate::widget_specs as ws;
-                    let k = n.kind;
-                    self.line(ind, &format!("FFSwipeableStack(height: {:.1}, loop: {}, direction: {}, displayCount: {}, nextCardScale: {:.2}, maxAngle: {:.1}, threshold: {:.2}, backCardOffset: const Offset({:.1}, {:.1}), children:",
-                        self.number(p, "height", p.height), self.spec_on(p, k, "loop"), self.spec_text(p, k, "direction"), (ws::num(p, k, "count").round() as i64).max(1),
-                        self.number(p, "scale", ws::num(p, k, "scale")), ws::opt(p, k, "max_angle").unwrap_or(30.0), ws::opt(p, k, "threshold").unwrap_or(0.5), ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(40.0)));
-                }
-                if !self.dynamic_list(n, ind + 1, "", None) { self.list(&n.children, ind + 1); }
-                self.line(ind, "),");
+                let c = crate::widgets::swipeable_stack::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::FlippableCard => {
-                self.line(ind, &format!("FlipCard(flipOnTouch: {}, direction: FlipDirection.{}, speed: {},", crate::widget_specs::on(p, n.kind, "flip_tap"),
-                    if crate::widget_specs::text(p, n.kind, "direction") == "Vertical" { "VERTICAL" } else { "HORIZONTAL" }, crate::widget_specs::num(p, n.kind, "duration") as i64));
-                self.line(ind + 1, "front:");
-                self.one(n.children.first(), ind + 2, "const SizedBox()");
-                self.line(ind + 1, "back:");
-                self.one(n.children.get(1), ind + 2, "const SizedBox()");
-                self.line(ind, "),");
+                let c = crate::widgets::flippable_card::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::RichText => {
                 let c = crate::widgets::rich_text::code(self, n, ind);

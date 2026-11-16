@@ -1701,8 +1701,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     let index_host = app.selected.and_then(|list| crate::actions::index_scroll_host(&app.project, list));
     let list_name = app.selected_node().map(|n| n.display_name()).unwrap_or_default();
     let Some(n) = app.selected_node_mut() else { return };
-    // An empty page slot reads "Empty" (right/strips/conditionalbuilder).
-    let child_names: Vec<String> = n.children.iter().map(|c| if c.kind == Kind::PlaceholderWidget { c.children.first().map(|g| g.display_name()).unwrap_or_default() } else { c.display_name() }).collect();
     // Sections read the kind for their ⓘ descriptions (section_info).
     ui.data_mut(|d| d.insert_temp(egui::Id::new("right_panel_kind"), n.kind.label().to_string()));
     crate::theme_widgets::selector(ui, &theme.widgets, n);
@@ -1851,7 +1849,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::list_view::EMPTY, &mut ctx);
     }
 
@@ -1860,7 +1858,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
@@ -1869,8 +1867,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, "text style color icon value options", |ui| match k {
         Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
         | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::PdfViewer | Kind::WebView | Kind::GoogleMap | Kind::StaticMap
-        | Kind::PlacePicker | Kind::Barcode | Kind::Chart | Kind::RiveAnimation | Kind::LottieAnimation
-        | Kind::SwipeableStack | Kind::Draggable | Kind::MouseRegion | Kind::FlippableCard => {
+        | Kind::PlacePicker | Kind::Barcode | Kind::Chart | Kind::RiveAnimation | Kind::LottieAnimation => {
             // Specialised widgets (widget_specs.rs, captures of the test page).
             if k == Kind::Chart {
                 chart_series_ui(ui, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens);
@@ -1884,12 +1881,13 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
         | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile | Kind::ListView
         | Kind::GridView | Kind::StaggeredView | Kind::DataTable | Kind::PageView | Kind::Carousel | Kind::Expandable | Kind::StickyHeader
-        | Kind::ProgressBar | Kind::Timer | Kind::Tooltip | Kind::AspectRatio | Kind::Blur | Kind::Transform => {
+        | Kind::ProgressBar | Kind::Timer | Kind::Tooltip | Kind::AspectRatio | Kind::Blur | Kind::Transform
+        | Kind::Form | Kind::ConditionalBuilder | Kind::MouseRegion | Kind::Draggable | Kind::DragTarget | Kind::SwipeableStack | Kind::FlippableCard => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
                     media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
@@ -1933,7 +1931,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 }
             }
         }
-        _ => extra_props(ui, k, id, p, &theme, &vars, &mut bindings, &binding_choices, &child_names),
+        _ => extra_props(ui, k, id, p, &theme, &mut bindings, &binding_choices),
     }); }
 
     // The sections the registry's widgets have after their own (crate::widgets::<kind>::SPEC.sections).
@@ -1942,7 +1940,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
         table_columns = ctx.columns;
@@ -1963,12 +1961,9 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     }
     let _ = editing_component;
     p.bindings = bindings;
+    // The ConditionalBuilder's branches follow its conditions (crate::widgets::conditional_builder).
     if k == Kind::ConditionalBuilder {
-        let want: usize = n.props.spec.get("cb_branches").and_then(|v| v.parse().ok()).unwrap_or(2);
-        // A new Else If gets an empty branch before ELSE; a deleted one takes its branch with it.
-        if let Some(i) = n.props.spec.remove("cb_remove").and_then(|v| v.parse::<usize>().ok()) { if i < n.children.len() && n.children.len() > want { n.children.remove(i); } }
-        while n.children.len() < want { let at = if n.children.len() >= 2 { n.children.len() - 1 } else { n.children.len() }; n.children.insert(at, Node::new(Kind::PlaceholderWidget)); }
-        while n.children.len() > want { n.children.remove(want - 1); }
+        crate::widgets::conditional_builder::fit_branches(n);
     }
     // Row, Column, ListView and Text show no "Additional Properties" (captures): their
     // settings sit in their own sections.
@@ -3091,69 +3086,8 @@ fn chart_series_ui(ui: &mut Ui, id: u64, p: &mut Props, theme: &Theme, bindings:
     spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, props_at..usize::MAX);
 }
 
-/// "Conditional Builder Properties" (right/strips/conditionalbuilder): First Condition — IF
-/// [condition] ≡, THEN [branch ✎] and Show in UI Builder; "+" adds an Else If; ELSE [branch ✎] and
-/// Show in UI Builder. Branch i is child i; the ELSE branch is the last child.
-fn conditional_builder_ui(ui: &mut Ui, id: u64, p: &mut Props, vars: &[(String, VarType)], child_names: &[String]) {
-    let red = Color32::from_rgb(0xFF, 0x59, 0x63);
-    let mut conditions: Vec<String> = std::iter::once(p.label.clone()).chain(p.spec.get("else_if").into_iter().flat_map(|s| s.split('\n').map(str::to_string))).collect();
-    let shown_branch: usize = p.spec.get("cb_show").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let mut show = shown_branch;
-    let mut remove = None;
-    let chip = |ui: &mut Ui, text: &str, fill: Color32| {
-        let (r, _) = ui.allocate_exact_size(vec2(34.0, 28.0), Sense::hover());
-        ui.painter().rect_filled(r, 6, fill);
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::new(10.5, crate::render::bold_family()), TEXT);
-    };
-    let branch_row = |ui: &mut Ui, label: &str, fill: Color32, index: usize, show: &mut usize| {
-        ui.horizontal(|ui| {
-            chip(ui, label, fill);
-            let name = child_names.get(index).cloned().unwrap_or_default();
-            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width() - 30.0, 28.0), Sense::hover());
-            ui.painter().rect(r, 6, Color32::TRANSPARENT, Stroke::new(1.0, crate::settings_ui::FIELD_BORDER), StrokeKind::Inside);
-            ui.painter().text(r.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, if name.is_empty() { "Empty" } else { name.as_str() }, FontId::proportional(12.5), if name.is_empty() { red } else { TEXT });
-            ui.add(egui::Button::new(lucide_text('\u{e1f9}', 13.0).color(MUTED)).frame(false)).on_hover_text("Edit in the widget tree");
-        });
-        let mut on = *show == index;
-        if ui.checkbox(&mut on, RichText::new("Show in UI Builder").color(MUTED).size(12.5)).changed() && on { *show = index; }
-    };
-    for (i, condition) in conditions.iter_mut().enumerate() {
-        ui.label(RichText::new(if i == 0 { "First Condition" } else { "Else If" }).color(MUTED).size(12.5));
-        ui.horizontal(|ui| {
-            chip(ui, if i == 0 { "IF" } else { "ELSE IF" }, Color32::from_rgb(0x2B, 0x2E, 0x36));
-            let shown = if condition.is_empty() { "Unset".to_string() } else { condition.clone() };
-            let mut picked = None;
-            ui.allocate_ui(vec2(ui.available_width() - 30.0, 28.0), |ui| {
-                egui::ComboBox::from_id_salt(("cb-cond", id, i)).width(ui.available_width()).selected_text(RichText::new(shown).color(if condition.is_empty() { red } else { TEXT })).show_ui(ui, |ui| {
-                    for (v, t) in vars { if *t == VarType::Boolean && ui.selectable_label(*condition == *v, v).clicked() { picked = Some(v.clone()); } }
-                });
-            });
-            if let Some(v) = picked { *condition = v; }
-            let menu = ui.add(egui::Button::new(lucide_text('\u{e115}', 14.0).color(MUTED)).frame(false));
-            egui::Popup::menu(&menu).show(|ui| {
-                if ui.button("Clear condition").clicked() { condition.clear(); ui.close(); }
-                if i > 0 && ui.button("Delete condition").clicked() { remove = Some(i); ui.close(); }
-            });
-        });
-        branch_row(ui, "THEN", Color32::from_rgb(0x24, 0x2F, 0x5C), i, &mut show);
-        ui.add_space(4.0);
-    }
-    let mut add = false;
-    ui.vertical_centered(|ui| { add = ui.add(egui::Button::new(lucide_text('\u{e13d}', 14.0).color(TEXT)).frame(false)).on_hover_text("Add Condition").clicked(); });
-    let else_index = conditions.len();
-    branch_row(ui, "ELSE", Color32::from_rgb(0x2B, 0x2E, 0x36), else_index, &mut show);
-    if let Some(i) = remove { conditions.remove(i); p.spec.insert("cb_remove".into(), i.to_string()); if show >= i && show > 0 { show -= 1; } }
-    if add { conditions.push(String::new()); }
-    p.label = conditions.first().cloned().unwrap_or_default();
-    let extra: Vec<String> = conditions.iter().skip(1).cloned().collect();
-    if extra.is_empty() { p.spec.remove("else_if"); } else { p.spec.insert("else_if".into(), extra.join("\n")); }
-    if show == 0 { p.spec.remove("cb_show"); } else { p.spec.insert("cb_show".into(), show.to_string()); }
-    // The structure follows: one child per condition, then the ELSE child.
-    p.spec.insert("cb_branches".into(), (conditions.len() + 1).to_string());
-}
-
 /// Settings of the widgets added from the rest of the original's palette.
-fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, vars: &[(String, VarType)], bindings: &mut crate::bindings::Bindings, binding_choices: &[crate::bindings::Choice], child_names: &[String]) {
+fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, binding_choices: &[crate::bindings::Choice]) {
     macro_rules! property_row {
         ($ui:expr, $label:expr, $add:expr) => {
             crate::bindings::row($ui, $label, k, id, bindings, binding_choices, $add)
@@ -3165,19 +3099,7 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, vars
         });
     };
     match k {
-        Kind::SwipeableStack | Kind::FlippableCard => {
-            let what = if k == Kind::FlippableCard { "First child is the front, second the back. Tap in Preview to flip." } else { "Each child is a card. Tap in Preview to swipe to the next one." };
-            ui.label(RichText::new(what).color(MUTED).size(12.0));
-        }
-        Kind::Form => property_row!(ui, "Spacing", |ui| {
-            ui.add(egui::Slider::new(&mut p.spacing, 0.0..=40.0));
-        }),
-        Kind::ConditionalBuilder => conditional_builder_ui(ui, id, p, vars, child_names),
-        Kind::MouseRegion | Kind::Draggable => {
-            ui.label(RichText::new("Wraps one child.").color(MUTED).size(12.0));
-        }
         Kind::ShaderWrapper | Kind::ShaderFill => shader_props(ui, k, id, p, theme),
-        Kind::DragTarget => property_row!(ui, "Border Color", |ui| color_field(ui, ("dt", id), &mut p.border_color, theme, false)),
         Kind::Markdown | Kind::HtmlView => {
             // right/strips/markdown: Data ⚙ and Selectable ⚙, without a title.
             if k == Kind::Markdown {

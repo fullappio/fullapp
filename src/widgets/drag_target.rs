@@ -1,0 +1,90 @@
+//! DragTarget in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): Flutter's DragTarget<String> where a
+//! Draggable (crate::widgets::draggable) is dropped; its builder shows its one child, or without one an outlined box
+//! (its height, border colour and corners).
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): onAcceptWithDetails is always empty (no trigger runs actions on a
+//! drop); the target only takes String data, so a Draggable of another type is never accepted; the box's corners have
+//! no row in the panel.
+
+use super::panel::{Editor, PanelCtx, Row};
+use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node};
+use crate::right::color_field;
+use egui::Ui;
+use serde_json::json;
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::DragTarget,
+    description: "Where a Draggable's String value is dropped (Flutter's DragTarget<String>): shows its one child, or without one an outlined box of its height, borderColor and borderRadius.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+static PROPS: [PropSpec; 2] = [
+    PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "the outline of the box shown without a child; null: transparent",
+        binding: Some("border_color"), fields: &["border_color"], get: |p| color_value(&p.border_color), set: |p, v| { p.border_color = color_from("borderColor", v)?; Ok(()) } },
+    PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "the corners of the box shown without a child; no row in the panel",
+        binding: Some("radius"), fields: &["radius"], get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
+];
+
+/// The DragTarget Properties section: Border Color ⚙.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
+
+fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (k, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
+    let p = &mut *ctx.props;
+    crate::bindings::row(ui, "Border Color", k, id, ctx.bindings, choices, |ui| color_field(ui, ("dt", id), &mut p.border_color, theme, false));
+}
+
+/// `DragTarget<String>(`, an empty `onAcceptWithDetails`, then `builder: (context, candidates, rejected) =>` its child
+/// (`[child][0]`) or the outlined box, for a call written at `ind`.
+pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+    let p = &n.props;
+    let fallback = format!("Container(height: {:.1}, decoration: BoxDecoration(border: Border.all(color: {}), borderRadius: BorderRadius.circular({:.1})))",
+        g.number(p, "height", p.height), g.bound_color(p, "border_color", &p.border_color), g.number(p, "radius", p.radius));
+    let builder = g.block(ind + 1, |g, at| {
+        g.line(at, "builder: (context, candidates, rejected) =>");
+        g.one(n.children.first(), at + 1, &fallback);
+    });
+    Call::new("DragTarget<String>").arg("onAcceptWithDetails", "(details) {}").children(builder)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::DragTarget).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!((&props["borderColor"]["default"], &props["borderColor"]["bindable"]), (&json!("Primary"), &json!("border_color")));
+        assert_eq!(props["borderRadius"]["default"], json!(12.0));
+    }
+
+    /// The agent's colour and corners reach the DragTarget's box.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Target");
+        let target = Node::new(Kind::DragTarget);
+        let id = target.id;
+        p.pages[0].root.children.push(target);
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "borderColor": "#123456", "borderRadius": 4 })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("DragTarget<String>(\n") && code.contains("onAcceptWithDetails: (details) {},\n"), "{code}");
+        assert!(code.contains("Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: Color(0xFF123456)), borderRadius: BorderRadius.circular(4.0))),\n"), "{code}");
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["borderColor"], &view["props"]["borderRadius"]), (&json!("#123456"), &json!(4.0)));
+        assert!(!view["props"].as_object().unwrap().contains_key("radius"), "{view}");
+        set(&mut p, json!({ "borderColor": null })).unwrap();
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("border: Border.all(color: Colors.transparent)"));
+        let e = set(&mut p, json!({ "borderRadius": "round" })).unwrap_err();
+        assert!(e.contains("\"borderRadius\" can't be \"round\""), "{e}");
+    }
+}

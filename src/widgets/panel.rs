@@ -51,6 +51,9 @@ pub struct PanelCtx<'a> {
     /// Set when the panel asks to select the widget's parent (a Tab's "Edit Label Style"), which the caller does once
     /// the panel is drawn.
     pub select_parent: bool,
+    /// The variables a condition can name (name, type: the app state, constants, the page's state and environment
+    /// values that aren't lists), offered by a ConditionalBuilder's conditions.
+    pub vars: &'a [(String, VarType)],
 }
 
 pub enum Row {
@@ -470,4 +473,10 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
         }
         Editor::Size | Editor::Radius(_) | Editor::TextBlock | Editor::Icon(..) | Editor::Custom(_) => {}
     }
+}
+
+/// A widget's spec rows (widget_specs.rs, `Props.spec`), all of them, as right::spec_ui draws them: the section of
+/// the widgets whose settings are only rows (MouseRegion, Draggable, SwipeableStack, FlippableCard).
+pub fn spec_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
+    crate::right::spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
 }

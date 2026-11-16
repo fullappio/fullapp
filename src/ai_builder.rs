@@ -3350,6 +3350,54 @@ mod compact_tests {
         }
     }
 
+    /// Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack and FlippableCard with their registry
+    /// props changed (spec entries in every form the panel writes: switched off, emptied, typed "40.0", a padding, the
+    /// panel's bookkeeping of a builder's branches) and another spec entry, come back the same.
+    #[test]
+    fn specialised_b_widgets_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let with = |kind: Kind, entries: &[(&str, &str)]| {
+            let mut n = Node::new(kind);
+            for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); }
+            n
+        };
+        let mut nodes = vec![];
+        let mut form = Node::new(Kind::Form);
+        form.props.spacing = 0.25;
+        bind(&mut form, "spacing", "Double");
+        nodes.push(form);
+        let mut builder = with(Kind::ConditionalBuilder, &[("else_if", "ready\n\nflag"), ("cb_branches", "4"), ("cb_show", "3"), ("other", "kept")]);
+        builder.props.label = "flag".into();
+        nodes.push(builder);
+        nodes.push(with(Kind::ConditionalBuilder, &[("else_if", ""), ("cb_show", "0")]));
+        nodes.push(with(Kind::MouseRegion, &[("opaque", "false"), ("cursor", "Grabbing"), ("other", "kept")]));
+        let mut mouse = with(Kind::MouseRegion, &[("cursor", "Automatic")]);
+        bind(&mut mouse, "opaque", "Boolean");
+        nodes.push(mouse);
+        nodes.push(with(Kind::Draggable, &[("type", "Double"), ("value", "2.50"), ("child_when_dragging", "false"), ("custom_feedback", "true"), ("other", "kept")]));
+        nodes.push(with(Kind::Draggable, &[("type", "Boolean"), ("value", "")]));
+        let mut target = Node::new(Kind::DragTarget);
+        target.props.border_color = ColorRef::None;
+        target.props.radius = 0.5;
+        nodes.push(target);
+        let mut tinted = Node::new(Kind::DragTarget);
+        tinted.props.border_color = ColorRef::Custom([1, 2, 3, 4]);
+        bind(&mut tinted, "border_color", "Color");
+        nodes.push(tinted);
+        nodes.push(with(Kind::SwipeableStack, &[("loop", "true"), ("direction", "Horizontal"), ("count", "4.0"), ("scale", "0.75"), ("threshold", ""), ("max_angle", "12.5"),
+            ("offset_x", "-3"), ("offset_y", ""), ("card_pad", "1,2,3,4"), ("active_page", "2"), ("other", "kept")]));
+        nodes.push(with(Kind::SwipeableStack, &[("loop", "false"), ("card_pad", "0,0,0,0"), ("count", "")]));
+        nodes.push(with(Kind::FlippableCard, &[("back", "true"), ("flip_tap", "false"), ("direction", "Vertical"), ("duration", "750"), ("other", "kept")]));
+        nodes.push(with(Kind::FlippableCard, &[("back", "false"), ("direction", "Horizontal"), ("duration", "400.0")]));
+        for n in nodes {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
     /// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
     /// and another spec entry, come back the same.
