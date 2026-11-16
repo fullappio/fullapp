@@ -1939,6 +1939,20 @@ mod tests {
         assert!(!got.contains("Icon(FFAppState().name"), "\n{got}");
     }
 
+    /// A CountController's Decrement / Increment Icon bound to a String variable keeps the icon set on it.
+    #[test]
+    fn a_count_controller_icon_from_a_string_keeps_the_chosen_icon() {
+        let mut n = Node::new(Kind::CountController);
+        n.id = 9531;
+        n.props.form.decrement_icon = "arrow_back".into();
+        n.props.form.increment_icon = "arrow_forward".into();
+        bind_var(&mut n.props, "decrement_icon", "name", "String");
+        bind_var(&mut n.props, "increment_icon", "name", "String");
+        let got = bug_page(vec![n]);
+        assert!(got.contains("decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, "), "\n{got}");
+        assert!(!got.contains("FFAppState().name"), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

@@ -5,14 +5,14 @@
 //!
 //! Older projects kept the limits in the stored `min` / `max` behind `limit`: they are exported while Minimum and
 //! Maximum are unset, and the panel moves them there when edited. As the export always wrote them, the variables of
-//! Border Color and Elevation (their ⚙) are not exported, nor the variables of the icons as icons (PLAN_MIGRATION.md,
-//! bugs).
+//! Border Color and Elevation (their ⚙) are not exported (PLAN_MIGRATION.md, bugs); an icon from a String variable
+//! keeps the icon set.
 
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{color_from, color_value, from, icon::ICON_HELP, value, PropSpec, PropType, WidgetSpec};
 use crate::app::MUTED;
-use crate::codegen::{color, edge, icon, Gen};
+use crate::codegen::{color, edge, Gen};
 use crate::dart::Call;
 use crate::model::{ColorRef, Kind, Node, VarType};
 use crate::right::{color_chip, number_box, optional_box, sub_section, switch_line};
@@ -207,8 +207,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     if let Some(v) = minimum { counter = counter.arg("minimum", v); }
     if let Some(v) = maximum { counter = counter.arg("maximum", v); }
     let counter = counter
-        .arg("decrementIcon", bound("decrement_icon").unwrap_or_else(|| icon(&f.decrement_icon)))
-        .arg("incrementIcon", bound("increment_icon").unwrap_or_else(|| icon(&f.increment_icon)))
+        // An icon from a String variable keeps the icon set (Gen::bound_icon).
+        .arg("decrementIcon", g.bound_icon(p, "decrement_icon", &f.decrement_icon))
+        .arg("incrementIcon", g.bound_icon(p, "increment_icon", &f.increment_icon))
         .arg("iconSize", format!("{:.1}", g.number(p, "control_icon_size", f.control_icon_size)))
         .arg("decrementColor", g.bound_color(p, "decrement_color", &f.decrement_color))
         .arg("incrementColor", g.bound_color(p, "increment_color", &f.increment_color))

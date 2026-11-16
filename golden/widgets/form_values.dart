@@ -143,7 +143,7 @@ safeSetState(() { _ffValues['9524'] = c; });
                 FlutterFlowCountController(count: (FFAppState().count).toInt(), updateCount: (c) async {
 safeSetState(() { _ffValues['9525'] = c; });
 context.safePop();
-}, stepSize: 1, minimum: FFAppState().count, maximum: FFAppState().count, decrementIcon: FFAppState().name, incrementIcon: FFAppState().name, iconSize: (FFAppState().value).toDouble(), decrementColor: FFAppState().tint, incrementColor: FFAppState().tint, disabledColor: FFAppState().tint, textStyle: FlutterFlowTheme.of(context).titleLarge.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble(), fontWeight: FontWeight.w600, letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble()), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
+}, stepSize: 1, minimum: FFAppState().count, maximum: FFAppState().count, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: (FFAppState().value).toDouble(), decrementColor: FFAppState().tint, incrementColor: FFAppState().tint, disabledColor: FFAppState().tint, textStyle: FlutterFlowTheme.of(context).titleLarge.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble(), fontWeight: FontWeight.w600, letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble()), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
               ),
             ),
           ],
