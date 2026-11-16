@@ -9,7 +9,8 @@
 //! StickyHeader (family 5), then ProgressBar, Timer, Tooltip, AspectRatio, Blur and Transform (family 6, group A), Form,
 //! ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack and FlippableCard (group B), Markdown, HtmlView,
 //! Barcode, LottieAnimation and RiveAnimation (group C), VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView
-//! and PdfViewer (group D); the other widgets still go through codegen.rs, right.rs and render.rs until their turn.
+//! and PdfViewer (group D), GoogleMap, StaticMap, PlacePicker, LanguageSelector and Calendar (group E); the other widgets
+//! still go through codegen.rs, right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
@@ -21,6 +22,7 @@ pub mod badge;
 pub mod barcode;
 pub mod blur;
 pub mod button;
+pub mod calendar;
 pub mod card;
 pub mod carousel;
 pub mod checkbox;
@@ -39,10 +41,12 @@ pub mod expandable;
 pub mod flex;
 pub mod flippable_card;
 pub mod form;
+pub mod google_map;
 pub mod grid_view;
 pub mod icon;
 pub mod icon_button;
 pub mod image;
+pub mod language_selector;
 pub mod list_tile;
 pub mod list_view;
 pub mod markdown;
@@ -52,6 +56,7 @@ pub mod pdf_viewer;
 pub mod page_view;
 pub mod panel;
 pub mod pin_code;
+pub mod place_picker;
 pub mod progress_bar;
 pub mod radio_button;
 pub mod rating_bar;
@@ -63,6 +68,7 @@ pub mod slider;
 pub mod spacer;
 pub mod stack;
 pub mod staggered_view;
+pub mod static_map;
 pub mod sticky_header;
 pub mod swipeable_stack;
 pub mod switch;
@@ -128,7 +134,7 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 74] = [
+pub static ALL: [&WidgetSpec; 79] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
     &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC, &pin_code::SPEC, &credit_card_form::SPEC, &signature::SPEC,
     &list_tile::SPEC, &slidable_list_tile::SPEC, &slidable_list_tile::ACTION, &list_view::SPEC, &grid_view::SPEC, &staggered_view::SPEC,
@@ -138,6 +144,7 @@ pub static ALL: [&WidgetSpec; 74] = [
     &form::SPEC, &conditional_builder::SPEC, &mouse_region::SPEC, &draggable::SPEC, &drag_target::SPEC, &swipeable_stack::SPEC, &flippable_card::SPEC,
     &markdown::SPEC, &markdown::HTML, &barcode::SPEC, &animation::LOTTIE, &animation::RIVE,
     &video_player::SPEC, &audio_player::SPEC, &youtube_player::SPEC, &video_player::MEDIA, &web_view::SPEC, &pdf_viewer::SPEC,
+    &google_map::SPEC, &static_map::SPEC, &place_picker::SPEC, &language_selector::SPEC, &calendar::SPEC,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
@@ -251,6 +258,8 @@ fn hex(s: &str) -> Option<ColorRef> {
 pub enum SpecValue {
     Bool,
     Number,
+    /// A decimal kept as written, read and written as a 64-bit number (map coordinates: an f32 would round them).
+    Decimal,
     /// A colour: a theme colour's name or "#rrggbbaa"; "" is "Unset" (none).
     Color,
     Text,
@@ -271,6 +280,7 @@ pub fn spec_value(p: &Props, key: &str, ty: SpecValue) -> Value {
     let typed = match ty {
         SpecValue::Bool => match s.as_str() { "true" => Some(json!(true)), "false" => Some(json!(false)), _ => None },
         SpecValue::Number => number(s),
+        SpecValue::Decimal => s.parse::<f64>().ok().filter(|v| v.is_finite() && v.to_string() == *s).and_then(|_| serde_json::from_str::<Value>(s).ok()),
         // Any colour reads as itself (a hand-written "#FF5722" comes back stored as "#ff5722ff", the same colour).
         SpecValue::Color => (!s.is_empty()).then(|| color_value(&crate::widget_specs::decode_color(s))),
         SpecValue::Text => Some(json!(s)),
@@ -296,6 +306,8 @@ pub fn set_spec_value(p: &mut Props, key: &str, ty: SpecValue, name: &str, v: Va
         (SpecValue::Bool, Value::String(s)) if s == "true" || s == "false" => s,
         (SpecValue::Number, v @ Value::Number(_)) => from::<f32>(name, v)?.to_string(),
         (SpecValue::Number, Value::String(s)) if s.trim().is_empty() || s.trim().parse::<f32>().is_ok() => s,
+        (SpecValue::Decimal, Value::Number(n)) => n.as_f64().filter(|v| v.is_finite()).map(|v| v.to_string()).ok_or_else(|| wrong(&Value::Number(n.clone())))?,
+        (SpecValue::Decimal, Value::String(s)) if s.trim().is_empty() || s.trim().parse::<f64>().is_ok() => s,
         (SpecValue::Color, Value::String(s)) if s.is_empty() => s,
         (SpecValue::Color, v) => crate::widget_specs::encode_color(&color_from(name, v)?),
         (SpecValue::Text, Value::String(s)) => s,

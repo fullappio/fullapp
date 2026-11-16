@@ -1,0 +1,214 @@
+//! Calendar in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FFCalendar, a home-made month grid (a helper
+//! class of flutter_flow_widgets.dart, no table_calendar package offline) with the panel's settings: Modern or Classic,
+//! one date or a range, week view, Monday first, week numbers, outside days, fixed weeks, navigation, booked (reserved)
+//! dates struck through, the months shown, the row height, the cells' radius, the colours and the seven text styles.
+//! The page keeps the dates picked (`_ffValues`, its Widget State value, crate::variable_sources). The helper class is
+//! always in flutter_flow_widgets.dart (codegen.rs, `widgets_file`). Its rows are spec rows (`ROWS`); the stored
+//! `color`, `fill` and `radius` of a new calendar have no row and are never exported. Today's date is the app's, at run
+//! time (the export doesn't depend on it).
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Initial Date, Booked Dates and Months Shown aren't exported;
+//! On Changed actions aren't exported (onChange only keeps the dates).
+
+use super::panel::{spec_rows, Editor, Row};
+use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
+use crate::codegen::{dart_str, style, Gen};
+use crate::dart::Call;
+use crate::model::{Kind, Node, Props};
+use crate::widget_specs::{h, r, F, R};
+use serde_json::{json, Value};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::Calendar,
+    description: "A month calendar (FFCalendar, a grid of its own) to pick a date or a range: its look (modern or classic), week view, first weekday, week numbers, \
+        outside days, booked dates, months shown, sizes, colours and text styles. The page keeps the dates picked.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+/// The Calendar rows (right/strips/calendar), drawn by right::spec_ui.
+pub(crate) static ROWS: &[R] = &[
+    r("Style", "style", F::Choice(&["Modern", "Classic"], "Modern")),
+    r("Selection", "selection", F::Choice(&["Single Date", "Date Range"], "Single Date")),
+    r("Initial Date", "initial", F::Text("")),
+    h("Color", "color", F::Color("Primary")), h("Icon Colors", "icon_color", F::Color("Secondary Text")),
+    r("Week View", "week", F::Switch(false)),
+    r("Start week on Monday", "monday", F::Switch(false)),
+    r("Row Height", "row_h", F::Num(40.0)),
+    r("Header", "header", F::Choice(&["Label", "Hidden"], "Label")),
+    h("Months Shown", "months", F::Int(1)), h("Cell Radius", "cell_radius", F::Num(8.0)),
+    r("Show Outside Days", "outside", F::Switch(true)),
+    r("Fixed Weeks", "fixed", F::Switch(false)),
+    r("Show Week Numbers", "week_numbers", F::Switch(false)),
+    r("Show Navigation", "nav", F::Switch(true)),
+    r("Booked Dates", "booked", F::Text("")),
+    r("Title Style", "title_style", F::Style("Title Medium")),
+    r("Day of Week Style", "dow_style", F::Style("Label Medium")),
+    r("Date Style", "date_style", F::Style("Body Medium")),
+    r("Selected Date Style", "selected_style", F::Style("Title Small")),
+    r("Today Date Style", "today_style", F::Style("Body Medium")),
+    r("Booked Date Style", "booked_style", F::Style("Body Medium")),
+    r("Inactive Date Style", "inactive_style", F::Style("Body Medium")),
+];
+
+/// Style (label, the agent's name).
+const STYLES: &[(&str, &str)] = &[("Modern", "modern"), ("Classic", "classic")];
+
+static PROPS: [PropSpec; 23] = [
+    // Not `style`: the stored one is a text style.
+    spec_prop!("calendarStyle", "Style", PropType::Choice(&["modern", "classic"]), SpecValue::Choice(STYLES), "style", None,
+        "classic: round marks and today filled (FFCalendar's classic); null: modern"),
+    PropSpec { name: "rangeSelection", label: "Selection", ty: PropType::Bool, optional: true, help: "picks a date range (Date Range); false: one date (Single Date); null: false",
+        binding: None, fields: &["spec.selection"], get: |p| choice_bool(p, "selection", "Date Range", "Single Date"),
+        set: |p, v| set_choice_bool(p, "selection", "Date Range", "Single Date", "rangeSelection", v) },
+    spec_prop!("initialDate", "Initial Date", PropType::Text, SpecValue::Text, "initial", Some("initial"),
+        "the month shown first, a date as DateTime.tryParse reads it (2026-11-13); null or empty: today; its ⚙ isn't exported"),
+    // Not `color`: the stored one is a text colour.
+    spec_prop!("calendarColor", "Color", PropType::Color, SpecValue::Color, "color", Some("color"),
+        "the picked days' fill and today's mark (FFCalendar's color); null: Primary; \"\": the helper's own"),
+    spec_prop!("iconColor", "Icon Colors", PropType::Color, SpecValue::Color, "icon_color", Some("icon_color"), "the arrows' colour; null: Secondary Text; \"\": Flutter's own"),
+    spec_prop!("weekView", "Week View", PropType::Bool, SpecValue::Bool, "week", Some("week"), "one week instead of the month; null: off"),
+    spec_prop!("startOnMonday", "Start week on Monday", PropType::Bool, SpecValue::Bool, "monday", Some("monday"), "null: off (Sunday first)"),
+    spec_prop!("rowHeight", "Row Height", PropType::Number, SpecValue::Number, "row_h", Some("row_h"), "null: 40; \"\": 0"),
+    PropSpec { name: "showHeader", label: "Header", ty: PropType::Bool, optional: true, help: "the month's title above the days (Label); false: Hidden; null: true",
+        binding: None, fields: &["spec.header"], get: |p| choice_bool(p, "header", "Label", "Hidden"), set: |p, v| set_choice_bool(p, "header", "Label", "Hidden", "showHeader", v) },
+    spec_prop!("monthsShown", "Months Shown", PropType::Integer, SpecValue::Number, "months", Some("months"),
+        "months one under the other, at least 1 (rounded); null: 1; its ⚙ isn't exported"),
+    spec_prop!("cellRadius", "Cell Radius", PropType::Number, SpecValue::Number, "cell_radius", Some("cell_radius"), "the day cells' corners (modern); null: 8; \"\": 0"),
+    spec_prop!("showOutsideDays", "Show Outside Days", PropType::Bool, SpecValue::Bool, "outside", Some("outside"), "the other months' days in the grid; null: on"),
+    spec_prop!("fixedWeeks", "Fixed Weeks", PropType::Bool, SpecValue::Bool, "fixed", Some("fixed"), "always six weeks; null: off"),
+    spec_prop!("showWeekNumbers", "Show Week Numbers", PropType::Bool, SpecValue::Bool, "week_numbers", Some("week_numbers"), "ISO week numbers before each week; null: off"),
+    spec_prop!("showNavigation", "Show Navigation", PropType::Bool, SpecValue::Bool, "nav", Some("nav"), "the previous / next month arrows; null: on"),
+    spec_prop!("bookedDates", "Booked Dates", PropType::Text, SpecValue::Text, "booked", Some("booked"),
+        "reserved dates, struck through and not pickable: dates (2026-11-20) separated by commas or lines; null: none; its ⚙ isn't exported"),
+    spec_prop!("titleStyle", "Title Style", PropType::Text, SpecValue::Text, "title_style", None, "the month title's theme text style; null: Title Medium"),
+    spec_prop!("dayOfWeekStyle", "Day of Week Style", PropType::Text, SpecValue::Text, "dow_style", None, "the weekdays' (and week numbers') theme text style; null: Label Medium"),
+    spec_prop!("dateStyle", "Date Style", PropType::Text, SpecValue::Text, "date_style", None, "the days' theme text style; null: Body Medium"),
+    spec_prop!("selectedDateStyle", "Selected Date Style", PropType::Text, SpecValue::Text, "selected_style", None,
+        "the picked days' theme text style, in white; null: Title Small"),
+    spec_prop!("todayDateStyle", "Today Date Style", PropType::Text, SpecValue::Text, "today_style", None, "today's theme text style; null: Body Medium"),
+    spec_prop!("bookedDateStyle", "Booked Date Style", PropType::Text, SpecValue::Text, "booked_style", None, "the booked days' theme text style; null: Body Medium"),
+    spec_prop!("inactiveDateStyle", "Inactive Date Style", PropType::Text, SpecValue::Text, "inactive_style", None, "the outside days' theme text style; null: Body Medium"),
+];
+
+/// The Calendar section: its rows.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+
+/// A two-choice row (Selection, Header: spec `key`) as FFCalendar's switch: true for `on`, false for `off`, null while
+/// unset, else the stored text.
+fn choice_bool(p: &Props, key: &str, on: &str, off: &str) -> Value {
+    match p.spec.get(key).map(String::as_str) {
+        None => Value::Null,
+        Some(s) if s == on => json!(true),
+        Some(s) if s == off => json!(false),
+        Some(other) => json!(other),
+    }
+}
+
+fn set_choice_bool(p: &mut Props, key: &str, on: &str, off: &str, name: &str, v: Value) -> Result<(), String> {
+    let text = match v {
+        Value::Null => {
+            p.spec.remove(key);
+            return Ok(());
+        }
+        Value::Bool(true) => on.to_string(),
+        Value::Bool(false) => off.to_string(),
+        Value::String(s) => s,
+        v => return Err(format!("\"{name}\" can't be {v}")),
+    };
+    p.spec.insert(key.into(), text);
+    Ok(())
+}
+
+/// `FFCalendar(rangeSelection: …, …, inactiveDateStyle: …, color: …, iconColor: …, initialDate: …, classic: true,
+/// onChange: …)` on one line: the colours while set, the initial date when typed, classic when Classic, onChange keeping
+/// the dates picked.
+pub fn code(g: &Gen, n: &Node) -> Call {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let initial = ws::text(p, k, "initial");
+    let booked: Vec<String> = ws::text(p, k, "booked").split(['\n', ',']).map(str::trim).filter(|d| !d.is_empty()).map(|d| format!("DateTime.parse({})", dart_str(d))).collect();
+    let mut c = Call::new("FFCalendar")
+        .one_line()
+        .arg("rangeSelection", (ws::text(p, k, "selection") == "Date Range").to_string())
+        .arg("weekView", g.spec_on(p, k, "week"))
+        .arg("startOnMonday", g.spec_on(p, k, "monday"))
+        .arg("rowHeight", format!("{:.1}", g.number(p, "row_h", ws::num(p, k, "row_h"))))
+        .arg("showHeader", (ws::text(p, k, "header") != "Hidden").to_string())
+        .arg("monthsShown", (ws::num(p, k, "months").round() as i64).max(1).to_string())
+        .arg("cellRadius", format!("{:.1}", g.number(p, "cell_radius", ws::num(p, k, "cell_radius"))))
+        .arg("showOutsideDays", g.spec_on(p, k, "outside"))
+        .arg("fixedWeeks", g.spec_on(p, k, "fixed"))
+        .arg("showNavigation", g.spec_on(p, k, "nav"))
+        .arg("showWeekNumbers", g.spec_on(p, k, "week_numbers"))
+        .arg("bookedDates", format!("[{}]", booked.join(", ")))
+        .arg("titleStyle", style(&ws::text(p, k, "title_style")))
+        .arg("dayOfWeekStyle", style(&ws::text(p, k, "dow_style")))
+        .arg("dateStyle", style(&ws::text(p, k, "date_style")))
+        .arg("selectedDateStyle", format!("{}.override(color: Colors.white)", style(&ws::text(p, k, "selected_style"))))
+        .arg("todayDateStyle", style(&ws::text(p, k, "today_style")))
+        .arg("bookedDateStyle", style(&ws::text(p, k, "booked_style")))
+        .arg("inactiveDateStyle", style(&ws::text(p, k, "inactive_style")));
+    if let Some(color) = g.spec_color(p, k, "color") { c = c.arg("color", color); }
+    if let Some(color) = g.spec_color(p, k, "icon_color") { c = c.arg("iconColor", color); }
+    if !initial.trim().is_empty() { c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(initial.trim()))); }
+    if ws::text(p, k, "style") == "Classic" { c = c.arg("classic", "true"); }
+    c.arg("onChange", format!("(range) => safeSetState(() {{ _ffValues['{}'] = range; }})", n.id))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::Calendar).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!((&props["rangeSelection"]["type"], &props["calendarStyle"]["choices"], &props["monthsShown"]["bindable"]),
+            (&json!("boolean"), &json!(["modern", "classic"]), &json!("months")));
+    }
+
+    /// The agent's look, selection, switches, sizes, dates, colours and styles reach FFCalendar; null gives the rows'
+    /// defaults back; a selection of another form reads back as its text.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Dates");
+        let calendar = Node::new(Kind::Calendar);
+        let id = calendar.id;
+        p.pages[0].root.children.push(calendar);
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "calendarStyle": "classic", "rangeSelection": true, "initialDate": "2026-11-13", "calendarColor": "#123456", "iconColor": "Tertiary",
+            "weekView": true, "startOnMonday": true, "rowHeight": 48, "showHeader": false, "monthsShown": 2, "cellRadius": 4.5, "showOutsideDays": false, "fixedWeeks": true,
+            "showWeekNumbers": true, "showNavigation": false, "bookedDates": "2026-11-20, 2026-11-21", "titleStyle": "Headline Small", "selectedDateStyle": "Title Large" })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("FFCalendar(rangeSelection: true, weekView: true, startOnMonday: true, rowHeight: 48.0, showHeader: false, monthsShown: 2, \
+            cellRadius: 4.5, showOutsideDays: false, fixedWeeks: true, showNavigation: false, showWeekNumbers: true, bookedDates: [DateTime.parse('2026-11-20'), \
+            DateTime.parse('2026-11-21')], titleStyle: FlutterFlowTheme.of(context).headlineSmall, dayOfWeekStyle: FlutterFlowTheme.of(context).labelMedium, \
+            dateStyle: FlutterFlowTheme.of(context).bodyMedium, selectedDateStyle: FlutterFlowTheme.of(context).titleLarge.override(color: Colors.white), \
+            todayDateStyle: FlutterFlowTheme.of(context).bodyMedium, bookedDateStyle: FlutterFlowTheme.of(context).bodyMedium, inactiveDateStyle: \
+            FlutterFlowTheme.of(context).bodyMedium, color: Color(0xFF123456), iconColor: FlutterFlowTheme.of(context).tertiary, initialDate: DateTime.tryParse('2026-11-13'), \
+            classic: true, onChange: (range) => safeSetState(() {{ _ffValues['{id}'] = range; }})),")), "{code}");
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["rangeSelection"], &view["props"]["showHeader"], &view["props"]["calendarColor"]), (&json!(true), &json!(false), &json!("#123456")));
+        assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
+        set(&mut p, json!({ "calendarStyle": null, "rangeSelection": null, "initialDate": null, "calendarColor": null, "iconColor": null, "weekView": null, "startOnMonday": null,
+            "rowHeight": null, "showHeader": null, "monthsShown": null, "cellRadius": null, "showOutsideDays": null, "fixedWeeks": null, "showWeekNumbers": null,
+            "showNavigation": null, "bookedDates": null, "titleStyle": null, "selectedDateStyle": null })).unwrap();
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains(&format!("FFCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, \
+            showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], \
+            titleStyle: FlutterFlowTheme.of(context).titleMedium, dayOfWeekStyle: FlutterFlowTheme.of(context).labelMedium, dateStyle: FlutterFlowTheme.of(context).bodyMedium, \
+            selectedDateStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: FlutterFlowTheme.of(context).bodyMedium, \
+            bookedDateStyle: FlutterFlowTheme.of(context).bodyMedium, inactiveDateStyle: FlutterFlowTheme.of(context).bodyMedium, color: FlutterFlowTheme.of(context).primary, \
+            iconColor: FlutterFlowTheme.of(context).secondaryText, onChange: (range) => safeSetState(() {{ _ffValues['{id}'] = range; }})),")));
+        set(&mut p, json!({ "rangeSelection": "Sometimes" })).unwrap();
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!(view["props"]["rangeSelection"], json!("Sometimes"));
+        let e = set(&mut p, json!({ "showHeader": 3 })).unwrap_err();
+        assert!(e.contains("\"showHeader\" can't be 3"), "{e}");
+    }
+}

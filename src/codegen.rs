@@ -117,11 +117,6 @@ pub(crate) fn fit_dart(label: &str) -> &'static str {
     match label { "Contain" => "contain", "Fill" => "fill", "Fit Width" => "fitWidth", "Fit Height" => "fitHeight", "None" => "none", "Scale Down" => "scaleDown", _ => "cover" }
 }
 
-/// A URL component, percent-encoded (Mapbox marker URLs).
-fn percent_encode(s: &str) -> String {
-    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
-}
-
 /// A TextLook's style expression alone (chip labels).
 pub(crate) fn text_look_style(look: &crate::model::TextLook) -> String {
     let full = text_look_widget("''", look);
@@ -1028,7 +1023,6 @@ impl<'a> Gen<'a> {
     /// The rest of the original's palette.
     fn extra_widget(&mut self, n: &Node, ind: usize) {
         let p = &n.props;
-        let widget_id = n.id;
         match n.kind {
             // ShaderWrapperCodeGen._generatePresetCode (0x47421c): the preset's class with the
             // shader settings and the child (`Container()` when empty).
@@ -1291,27 +1285,8 @@ impl<'a> Gen<'a> {
                 self.line(ind, &format!("Container(width: {}, height: {}, color: {box_colour}, child: {body}),", ws::dim(p, k, "w"), ws::dim(p, k, "h")));
             }
             Kind::Calendar => {
-                // right/calendar: FFCalendar (no table_calendar package offline).
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let initial = ws::text(p, k, "initial");
-                let mut args = vec![format!("rangeSelection: {}", ws::text(p, k, "selection") == "Date Range"), format!("weekView: {}", self.spec_on(p, k, "week")),
-                    format!("startOnMonday: {}", self.spec_on(p, k, "monday")), format!("rowHeight: {:.1}", self.number(p, "row_h", ws::num(p, k, "row_h"))),
-                    format!("showHeader: {}", ws::text(p, k, "header") != "Hidden"), format!("monthsShown: {}", (ws::num(p, k, "months").round() as i64).max(1)),
-                    format!("cellRadius: {:.1}", self.number(p, "cell_radius", ws::num(p, k, "cell_radius"))), format!("showOutsideDays: {}", self.spec_on(p, k, "outside")),
-                    format!("fixedWeeks: {}", self.spec_on(p, k, "fixed")), format!("showNavigation: {}", self.spec_on(p, k, "nav")),
-                    format!("showWeekNumbers: {}", self.spec_on(p, k, "week_numbers")),
-                    format!("bookedDates: [{}]", ws::text(p, k, "booked").split(['\n', ',']).map(str::trim).filter(|d| !d.is_empty()).map(|d| format!("DateTime.parse({})", dart_str(d))).collect::<Vec<_>>().join(", ")),
-                    format!("titleStyle: {}", style(&ws::text(p, k, "title_style"))), format!("dayOfWeekStyle: {}", style(&ws::text(p, k, "dow_style"))),
-                    format!("dateStyle: {}", style(&ws::text(p, k, "date_style"))), format!("selectedDateStyle: {}.override(color: Colors.white)", style(&ws::text(p, k, "selected_style"))),
-                    format!("todayDateStyle: {}", style(&ws::text(p, k, "today_style"))), format!("bookedDateStyle: {}", style(&ws::text(p, k, "booked_style"))),
-                    format!("inactiveDateStyle: {}", style(&ws::text(p, k, "inactive_style")))];
-                if let Some(c) = self.spec_color(p, k, "color") { args.push(format!("color: {c}")); }
-                if let Some(c) = self.spec_color(p, k, "icon_color") { args.push(format!("iconColor: {c}")); }
-                if !initial.trim().is_empty() { args.push(format!("initialDate: DateTime.tryParse({})", dart_str(initial.trim()))); }
-                if ws::text(p, k, "style") == "Classic" { args.push("classic: true".into()); }
-                args.push(format!("onChange: (range) => safeSetState(() {{ _ffValues['{widget_id}'] = range; }})"));
-                self.line(ind, &format!("FFCalendar({}),", args.join(", ")));
+                let c = crate::widgets::calendar::code(self, n);
+                self.call(&c, ind);
             }
             Kind::DataTable => {
                 let c = crate::widgets::data_table::data_table_code(self, n);
@@ -1353,46 +1328,12 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::LanguageSelector => {
-                // right/languageselector: size, colours, radius, border, text style; with Hide
-                // Flags off, each language shows its country's flag emoji (Flag Size, Flag & Text Gap).
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let w = self.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
-                let h = self.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
-                let bg = self.spec_color(p, k, "background").unwrap_or_else(|| "null".into());
-                let border = self.spec_color(p, k, "border").unwrap_or_else(|| "Colors.transparent".into());
-                let items = self.spec_color(p, k, "items").map(|c| format!(" dropdownColor: {c},")).unwrap_or_default();
-                let icon_color = self.spec_color(p, k, "icon").map(|c| format!(" iconEnabledColor: {c},")).unwrap_or_default();
-                let text_style = self.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style });
-                let item = if ws::on(p, k, "hide_flags") {
-                    "(locale) => DropdownMenuItem(value: locale.toString(), child: Text(locale.toString()))".to_string()
-                } else {
-                    // emoji_flag_converter's conversion: each letter of the country code to its
-                    // regional indicator symbol.
-                    format!("(locale) {{ final region = (locale.countryCode ?? '').toUpperCase(); final flag = region.length == 2 ? String.fromCharCodes(region.codeUnits.map((c) => c + 127397)) : ''; return DropdownMenuItem(value: locale.toString(), child: Row(mainAxisSize: MainAxisSize.min, children: [if (flag.isNotEmpty) ...[Text(flag, style: const TextStyle(fontSize: {:.1})), const SizedBox(width: {:.1})], Text(locale.toString())])); }}",
-                        self.number(p, "flag", ws::num(p, k, "flag")), ws::opt(p, k, "gap").unwrap_or(8.0))
-                };
-                self.line(ind, &format!("Container(width: {w}, height: {h}, padding: const EdgeInsets.symmetric(horizontal: 12.0), decoration: BoxDecoration(color: {bg}, borderRadius: BorderRadius.circular({:.1}), border: Border.all(color: {border})), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true,{items}{icon_color} style: {text_style}, value: FFLocalizations.resolveCode(Localizations.localeOf(context)), onChanged: (v) {{ if (v != null) setAppLanguage(context, v); }}, items: FFLocalizations.supportedLocales.map({item}).toList()))),", self.number(p, "radius", ws::num(p, k, "radius"))));
+                let c = crate::widgets::language_selector::code(self, n);
+                self.call(&c, ind);
             }
             Kind::PlacePicker => {
-                // right/placepicker: Button Default Style and Button Text.
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let fill = self.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into());
-                let border = self.spec_color(p, k, "border").unwrap_or_else(|| "Colors.transparent".into());
-                let text_style = self.text_style_code(p, if p.style.is_empty() { "Title Small" } else { &p.style });
-                // Max Lines beside Text Align (right/strips/placepicker), or its variable.
-                let max_lines = crate::bindings::dart_value(self.project, p, "max_lines").or_else(|| ws::opt(p, k, "max_lines").filter(|v| *v >= 1.0).map(|v| format!("{}", v as i64)))
-                    .map(|v| format!(", maxLines: {v}")).unwrap_or_default();
-                // The icon can be cleared (Place ×) or come from a variable.
-                let glyph = crate::bindings::dart_value(self.project, p, "icon").or_else(|| Some(ws::text(p, k, "icon")).filter(|g| !g.is_empty()).map(|g| icon(&g)));
-                let icon_arg = match glyph {
-                    Some(g) => format!("Icon({g}, color: {}, size: {:.1})", self.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Info"))), self.number(p, "icon_size", ws::num(p, k, "icon_size"))),
-                    None => "null".into(),
-                };
-                self.line(ind, &format!("FFButtonWidget(onPressed: () async {{}}, text: {}, icon: {icon_arg}, options: FFButtonOptions(width: {}, height: {}, color: {fill}, textStyle: {text_style}, elevation: {:.1}, borderSide: BorderSide(color: {border}, width: {:.1}), borderRadius: BorderRadius.circular({:.1}), iconPadding: {}{max_lines})),",
-                    self.bound_text(p, "text", &p.text),
-                    ws::dim(p, k, "w"), ws::dim(p, k, "h"), self.number(p, "elevation", ws::num(p, k, "elevation")), self.number(p, "border_w", ws::num(p, k, "border_w")), self.number(p, "radius", ws::num(p, k, "radius")), edge(&ws::pad(p, k, "btn_pad"))));
+                let c = crate::widgets::place_picker::code(self, n);
+                self.call(&c, ind);
             }
             Kind::VideoPlayer => {
                 let c = crate::widgets::video_player::video_code(self, n);
@@ -1415,48 +1356,12 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::GoogleMap => {
-                // right/googlemap: FFGoogleMap (google_maps_flutter) with the panel's settings.
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let num = |key: &str, d: f64| ws::text(p, k, key).trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(d);
-                let map_type = match ws::text(p, k, "map_type").as_str() { "Satellite" => "satellite", "Terrain" => "terrain", "Hybrid" => "hybrid", _ => "normal" };
-                let style = match ws::text(p, k, "map_style").as_str() { "Standard" | "" => "null".to_string(), s => dart_str(s) };
-                let w = self.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
-                let h = self.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
-                // Markers: the LatLng ones, coloured with the marker colour's hue.
-                let markers = map_markers_code(self.project, p, k);
-                let hue = match ws::text(p, k, "marker_color").as_str() {
-                    "Red" => "hueRed", "Orange" => "hueOrange", "Yellow" => "hueYellow", "Green" => "hueGreen", "Cyan" => "hueCyan",
-                    "Azure" => "hueAzure", "Blue" => "hueBlue", "Magenta" => "hueMagenta", "Rose" => "hueRose", _ => "hueViolet",
-                };
-                self.line(ind, &format!("FFGoogleMap(lat: {:?}, lng: {:?}, zoom: {:?}, mapType: MapType.{map_type}, style: {style}, width: {w}, height: {h}, interactive: {}, zooming: {}, zoomButtons: {}, gesturePreference: {}, myLocation: {}, compass: {}, toolbar: {}, traffic: {}, markers: {markers}, markerHue: BitmapDescriptor.{hue}, centerOnMarkerTap: {}),",
-                    num("lat", 13.106061), num("lng", -59.613158), ws::num(p, k, "zoom") as f64,
-                    ws::on(p, k, "interact"), self.spec_on(p, k, "zooming"), self.spec_on(p, k, "zoom_buttons"), self.spec_on(p, k, "gestures"), self.spec_on(p, k, "user_location"),
-                    ws::on(p, k, "compass"), self.spec_on(p, k, "toolbar"), self.spec_on(p, k, "traffic"), self.spec_on(p, k, "center_tap")));
+                let c = crate::widgets::google_map::code(self, n);
+                self.call(&c, ind);
             }
             Kind::StaticMap => {
-                // right/staticmap: the Mapbox Static Images URL for the settings.
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let style_id = match ws::text(p, k, "style").as_str() { "Dark" => "dark-v11", "Streets" => "streets-v12", "Outdoors" => "outdoors-v12", "Satellite" => "satellite-v9", _ => "light-v11" };
-                let (lat, lng) = (ws::text(p, k, "lat").trim().to_string(), ws::text(p, k, "lng").trim().to_string());
-                let marker_url = ws::text(p, k, "marker_url");
-                let marker = if !marker_url.trim().is_empty() {
-                    format!("url-{}({lng},{lat})/", percent_encode(marker_url.trim()))
-                } else {
-                    match ws::color(p, k, "marker_color") {
-                        ColorRef::None => String::new(),
-                        c => {
-                            let v = match &c { ColorRef::Custom(v) => *v, ColorRef::Theme(name) => self.project.theme.color(name, false), ColorRef::None => [0, 0, 0, 255] };
-                            format!("pin-s+{:02x}{:02x}{:02x}({lng},{lat})/", v[0], v[1], v[2])
-                        }
-                    }
-                };
-                let (w, h) = (p.width.clamp(1.0, 1280.0) as i64, p.height.clamp(1.0, 1280.0) as i64);
-                let url = format!("https://api.mapbox.com/styles/v1/mapbox/{style_id}/static/{marker}{lng},{lat},{},{},{}/{w}x{h}@2x?access_token={}",
-                    self.number(p, "zoom", ws::num(p, k, "zoom")), self.number(p, "rotation", ws::num(p, k, "rotation")), self.number(p, "tilt", ws::num(p, k, "tilt")), ws::text(p, k, "key").trim());
-                self.line(ind, &format!("ClipRRect(borderRadius: BorderRadius.circular({:.1}), child: Image.network({}, width: {:.1}, height: {:.1}, fit: BoxFit.{})),",
-                    self.number(p, "radius", ws::num(p, k, "radius")), dart_str(&url), p.width, p.height, fit_dart(&ws::text(p, k, "fit"))));
+                let c = crate::widgets::static_map::code(self, n);
+                self.call(&c, ind);
             }
             Kind::MuxBroadcast => self.embed(ind, "Live broadcast", "", p.height),
             Kind::AdBanner => self.embed(ind, "Ad banner", "", 50.0),
@@ -1489,35 +1394,6 @@ fn literal(ty: VarType, v: &str) -> String {
         VarType::VideoPath | VarType::AudioPath => format!("'{}'", esc(v)),
         VarType::TimestampRange | VarType::DocumentReference | VarType::Document | VarType::Json | VarType::GooglePlace
             | VarType::SqliteRow | VarType::UploadedFile | VarType::CustomEnum | VarType::BuiltInEnum => "null".into(),
-    }
-}
-
-/// The Google Map's markers as a List<LatLng> expression: typed coordinates, an app state LatLng
-/// variable, or an app state data type variable's first LatLng field.
-fn map_markers_code(project: &Project, p: &Props, k: Kind) -> String {
-    use crate::widget_specs as ws;
-    let literal = || format!("[{}]", ws::map_markers(p, k).iter().map(|(lat, lng)| format!("LatLng({lat:?}, {lng:?})")).collect::<Vec<_>>().join(", "));
-    let multiple = ws::text(p, k, "markers") == "Multiple";
-    let source = match (ws::text(p, k, "marker_type").as_str(), multiple) {
-        ("LatLng", false) => ws::text(p, k, "marker_latlng"),
-        ("LatLng", true) => ws::text(p, k, "marker_latlngs"),
-        ("Data Type", false) => ws::text(p, k, "marker_data"),
-        ("Data Type", true) => ws::text(p, k, "marker_datas"),
-        _ => return "<LatLng>[]".into(),
-    };
-    if ws::text(p, k, "markers") == "None" { return "<LatLng>[]".into(); }
-    let Some(var) = project.app_state.iter().find(|v| v.name == source.trim()) else { return literal() };
-    let name = camel(&var.name);
-    match var.ty {
-        VarType::LatLng if var.is_list => format!("FFAppState().{name}"),
-        VarType::LatLng => format!("[FFAppState().{name}]"),
-        VarType::DataType => {
-            let Some(field) = project.data_types.iter().find(|d| d.name == var.data_type).and_then(|d| d.fields.iter().find(|f| f.ty == VarType::LatLng && !f.is_list)) else { return "<LatLng>[]".into() };
-            let read = format!("ffLatLngOf(e is Map ? e[{}] : e.{})", crate::localization::dart_string(&field.name), camel(&field.name));
-            if var.is_list { format!("(FFAppState().{name} as List).map((e) => {read}).whereType<LatLng>().toList()") }
-            else { format!("[FFAppState().{name}].map((e) => {read}).whereType<LatLng>().toList()") }
-        }
-        _ => literal(),
     }
 }
 

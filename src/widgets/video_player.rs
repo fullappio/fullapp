@@ -73,9 +73,9 @@ pub(crate) static MEDIA_ROWS: &[R] = &[
 ];
 
 /// Box Fit (label, BoxFit's name), in the panel's order (widget_specs::FIT_ICONS).
-const FITS: &[(&str, &str)] = &[("Fill", "fill"), ("Contain", "contain"), ("Cover", "cover"), ("Fit Width", "fitWidth"), ("Fit Height", "fitHeight"), ("None", "none"),
+pub(super) const FITS: &[(&str, &str)] = &[("Fill", "fill"), ("Contain", "contain"), ("Cover", "cover"), ("Fit Width", "fitWidth"), ("Fit Height", "fitHeight"), ("None", "none"),
     ("Scale Down", "scaleDown")];
-const FIT_NAMES: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"];
+pub(super) const FIT_NAMES: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"];
 /// UI Builder View (label, the agent's name).
 const VIEWS: &[(&str, &str)] = &[("Image", "image"), ("Video", "video")];
 

@@ -76,7 +76,7 @@ pub(crate) const fn h(label: &'static str, key: &'static str, f: F) -> R { R { l
 const fn q(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 4, when: "" } }
 pub(crate) const fn head(label: &'static str) -> R { R { label, key: "", f: F::Head, half: false, cols: 1, when: "" } }
 /// A head whose title carries ⚙ for `key` ("Icon ⚙").
-const fn head_var(label: &'static str, key: &'static str) -> R { R { label, key, f: F::Head, half: false, cols: 1, when: "" } }
+pub(crate) const fn head_var(label: &'static str, key: &'static str) -> R { R { label, key, f: F::Head, half: false, cols: 1, when: "" } }
 impl R {
     pub(crate) const fn when(self, when: &'static str) -> R { R { when, ..self } }
 }
@@ -95,101 +95,6 @@ const ALIGN4: &[(char, &str)] = &[('\u{e185}', "Left"), ('\u{e182}', "Center"), 
 pub const FIT_ICONS: &[(char, &str)] = &[('\u{e121}', "Fill"), ('\u{e167}', "Contain"), ('\u{e257}', "Cover"), ('\u{e1c6}', "Fit Width"),
     ('\u{e1c7}', "Fit Height"), ('\u{e1b2}', "None"), ('\u{e220}', "Scale Down")];
 pub(crate) const SOURCE: &[&str] = &["Network", "Asset"];
-
-static CALENDAR: &[R] = &[
-    r("Style", "style", F::Choice(&["Modern", "Classic"], "Modern")),
-    r("Selection", "selection", F::Choice(&["Single Date", "Date Range"], "Single Date")),
-    r("Initial Date", "initial", F::Text("")),
-    h("Color", "color", F::Color("Primary")), h("Icon Colors", "icon_color", F::Color("Secondary Text")),
-    r("Week View", "week", F::Switch(false)),
-    r("Start week on Monday", "monday", F::Switch(false)),
-    r("Row Height", "row_h", F::Num(40.0)),
-    r("Header", "header", F::Choice(&["Label", "Hidden"], "Label")),
-    h("Months Shown", "months", F::Int(1)), h("Cell Radius", "cell_radius", F::Num(8.0)),
-    r("Show Outside Days", "outside", F::Switch(true)),
-    r("Fixed Weeks", "fixed", F::Switch(false)),
-    r("Show Week Numbers", "week_numbers", F::Switch(false)),
-    r("Show Navigation", "nav", F::Switch(true)),
-    r("Booked Dates", "booked", F::Text("")),
-    r("Title Style", "title_style", F::Style("Title Medium")),
-    r("Day of Week Style", "dow_style", F::Style("Label Medium")),
-    r("Date Style", "date_style", F::Style("Body Medium")),
-    r("Selected Date Style", "selected_style", F::Style("Title Small")),
-    r("Today Date Style", "today_style", F::Style("Body Medium")),
-    r("Booked Date Style", "booked_style", F::Style("Body Medium")),
-    r("Inactive Date Style", "inactive_style", F::Style("Body Medium")),
-];
-
-static LANGUAGE: &[R] = &[
-    r("", "", F::Size),
-    h("Background Color", "background", F::Color("Secondary Background")), h("Border Radius", "radius", F::Num(8.0)),
-    h("Border Color", "border", F::Color("#00000000")),
-    h("Dropdown Items Color", "items", F::Color("")), h("Dropdown Icon Color", "icon", F::Color("")),
-    h("Flag Size", "flag", F::Num(24.0)), h("Flag & Text Gap", "gap", F::Opt),
-    r("Hide Flags", "hide_flags", F::Switch(true)),
-    r("Text Style", "", F::TextBlock),
-];
-
-static GOOGLE_MAP: &[R] = &[
-    r("Num Markers", "markers", F::Choice(&["Multiple", "Single", "None"], "None")),
-    r("Marker Type", "marker_type", F::Choice(&["Document", "LatLng", "Data Type"], "Document")).when("markers!=None"),
-    r("Marker Document", "marker_document", F::Text("")).when("markers=Single&marker_type=Document"),
-    r("Marker LatLng", "marker_latlng", F::Text("")).when("markers=Single&marker_type=LatLng"),
-    r("Marker Data Type", "marker_data", F::Text("")).when("markers=Single&marker_type=Data Type"),
-    r("Marker Documents", "marker_documents", F::Long("")).when("markers=Multiple&marker_type=Document"),
-    r("Marker LatLngs", "marker_latlngs", F::Long("")).when("markers=Multiple&marker_type=LatLng"),
-    r("Marker Data Types", "marker_datas", F::Long("")).when("markers=Multiple&marker_type=Data Type"),
-    r("Marker Icon", "marker_icon", F::Choice(&["Default", "Asset"], "Default")),
-    r("Marker Color", "marker_color", F::Choice(&["Violet", "Red", "Orange", "Yellow", "Green", "Cyan", "Azure", "Blue", "Magenta", "Rose"], "Violet")),
-    r("Map Type", "map_type", F::Choice(&["Roadmap", "Satellite", "Terrain", "Hybrid"], "Roadmap")),
-    r("Map Style", "map_style", F::Choice(&["Standard", "Silver", "Retro", "Dark", "Night", "Aubergine"], "Standard")),
-    h("Initial Map Center (Lat, Lng)", "lat", F::Dec("13.106061")), h(" ", "lng", F::Dec("-59.613158")),
-    r("Initial Map Zoom", "zoom", F::Num(14.0)),
-    r("Allow Interacting with the Map", "interact", F::Switch(true)),
-    r("Allow Zooming the Map", "zooming", F::Switch(true)),
-    r("Show Zoom Buttons on the Map", "zoom_buttons", F::Switch(true)),
-    r("Map Takes Gesture Preference", "gestures", F::Switch(false)),
-    r("Show User Location", "user_location", F::Switch(false)),
-    r("Show Compass", "compass", F::Switch(false)),
-    r("Show Map Toolbar", "toolbar", F::Switch(false)),
-    r("Show Traffic on Map", "traffic", F::Switch(false)),
-    r("Center Map on Marker Tap", "center_tap", F::Switch(true)),
-    r("Update Page On Map Move", "update_move", F::Switch(false)),
-];
-
-static STATIC_MAP: &[R] = &[
-    r("Mapbox API Key", "key", F::Text("")),
-    r("Get it from mapbox.com", "", F::Note),
-    h("Location (Lat, Lng)", "lat", F::Dec("9.341465")), h(" ", "lng", F::Dec("-79.891704")),
-    r("Map Style", "style", F::Choice(&["Light", "Dark", "Streets", "Outdoors", "Satellite"], "Light")),
-    h("Map Zoom", "zoom", F::Int(12)), h("Map Tilt", "tilt", F::Num(0.0)),
-    h("Map Rotation", "rotation", F::Num(0.0)),
-    h("Map Marker Color", "marker_color", F::Color("")),
-    r("Map Marker URL", "marker_url", F::Text("")),
-    r("Marker will not be resized from URL", "", F::Note),
-    head("Static Map Image"),
-    r("", "", F::Size),
-    r("Border Radius", "radius", F::Num(0.0)),
-    r("Cached", "cached", F::Switch(false)),
-    r("Box Fit", "fit", F::Fit("Cover")),
-];
-
-// right/strips/placepicker: "Button Default Style" is the panel's own section (widget_specs::title).
-static PLACE_PICKER: &[R] = &[
-    h("Width", "w", F::Num(200.0)), h("Height", "h", F::Num(40.0)),
-    h("Fill Color", "fill", F::Color("Primary")), h("Elevation", "elevation", F::Num(0.0)),
-    h("Border Color", "border", F::Color("#00000000")), h("Border Width", "border_w", F::Num(1.0)),
-    r("Border Radius", "radius", F::Num(8.0)),
-    head("Button Text"),
-    r("Text", "", F::MainText),
-    r("", "", F::TextBlock),
-    // right/strips/placepicker: "Icon ⚙" with the icon (Place ×), its size and colour and its
-    // padding (Max Lines sits beside Text Align in the text block).
-    head_var("Icon", "icon"),
-    r("", "icon", F::Icon("place")),
-    h("Icon Size", "icon_size", F::Num(16.0)), h("Icon Color", "icon_color", F::Color("Info")),
-    r("Icon Padding", "btn_pad", F::Pad(0.0, 0.0, 0.0, 0.0)),
-];
 
 static CHART: &[R] = &[
     r("Chart Type", "type", F::Choice(&["Line", "Bar", "Pie"], "Line")),
@@ -271,17 +176,17 @@ pub fn rows(kind: Kind) -> &'static [R] {
         Kind::CreditCardForm => crate::widgets::credit_card_form::ROWS,
         Kind::TextField => crate::widgets::text_field::ROWS,
         Kind::DropDown => crate::widgets::drop_down::ROWS,
-        Kind::Calendar => CALENDAR,
-        Kind::LanguageSelector => LANGUAGE,
+        Kind::Calendar => crate::widgets::calendar::ROWS,
+        Kind::LanguageSelector => crate::widgets::language_selector::ROWS,
         Kind::AudioPlayer => crate::widgets::audio_player::ROWS,
         Kind::VideoPlayer => crate::widgets::video_player::ROWS,
         Kind::YoutubePlayer => crate::widgets::youtube_player::ROWS,
         Kind::MediaDisplay => crate::widgets::video_player::MEDIA_ROWS,
         Kind::PdfViewer => crate::widgets::pdf_viewer::ROWS,
         Kind::WebView => crate::widgets::web_view::ROWS,
-        Kind::GoogleMap => GOOGLE_MAP,
-        Kind::StaticMap => STATIC_MAP,
-        Kind::PlacePicker => PLACE_PICKER,
+        Kind::GoogleMap => crate::widgets::google_map::ROWS,
+        Kind::StaticMap => crate::widgets::static_map::ROWS,
+        Kind::PlacePicker => crate::widgets::place_picker::ROWS,
         Kind::Barcode => crate::widgets::barcode::ROWS,
         Kind::Chart => CHART,
         Kind::Expandable => crate::widgets::expandable::ROWS,
@@ -420,17 +325,6 @@ pub fn tip(kind: Kind, key: &str) -> Option<&'static str> {
         (Kind::GoogleMap, "marker_color") => Some("NOTE: Marker color does not work in Flutter web, but will render correctly on mobile."),
         _ => None,
     }
-}
-
-/// The Google Map's LatLng markers ("lat, lng" per line), by its Num Markers and Marker Type.
-pub fn map_markers(p: &Props, kind: Kind) -> Vec<(f64, f64)> {
-    if raw(p, kind, "marker_type") != "LatLng" { return vec![]; }
-    let source = match raw(p, kind, "markers").as_str() { "Single" => raw(p, kind, "marker_latlng"), "Multiple" => raw(p, kind, "marker_latlngs"), _ => return vec![] };
-    source.lines().filter_map(|line| {
-        let (lat, lng) = line.split_once(',')?;
-        let (lat, lng) = (lat.trim().parse::<f64>().ok()?, lng.trim().parse::<f64>().ok()?);
-        ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lng)).then_some((lat, lng))
-    }).take(if raw(p, kind, "markers") == "Single" { 1 } else { usize::MAX }).collect()
 }
 
 #[cfg(test)]

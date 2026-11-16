@@ -3378,6 +3378,84 @@ mod compact_tests {
         }
     }
 
+    /// GoogleMap, StaticMap, PlacePicker, LanguageSelector and Calendar with their registry props changed (spec entries in
+    /// every form the panel writes: switched off, emptied, typed "40.0", coordinates with all their digits or a trailing
+    /// zero, "Unset" colours, sizes in % and ∞, a selection of another form), the text block, the stored size and the stored
+    /// fields no row shows (a selector's languages, a calendar's colour), bindings and another spec entry, come back the
+    /// same.
+    #[test]
+    fn specialised_e_widgets_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, SizeMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let with = |kind: Kind, entries: &[(&str, &str)]| {
+            let mut n = Node::new(kind);
+            for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); }
+            n
+        };
+        let mut nodes = vec![];
+        nodes.push(with(Kind::GoogleMap, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6\nbad"), ("marker_icon", "Asset"),
+            ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"), ("lat", "48.856613"), ("lng", "2.35220"), ("zoom", "11.0"), ("interact", "false"),
+            ("zooming", "false"), ("zoom_buttons", "false"), ("gestures", "true"), ("user_location", "true"), ("compass", "true"), ("toolbar", "true"), ("traffic", "true"),
+            ("center_tap", "false"), ("update_move", "true"), ("other", "kept")]));
+        let mut map = with(Kind::GoogleMap, &[("markers", "Single"), ("marker_type", "Data Type"), ("marker_data", "place"), ("marker_document", "a"), ("lat", ""), ("lng", "-59.6131580"),
+            ("zoom", "")]);
+        map.props.width_mode = SizeMode::Fixed;
+        map.props.width = 320.0;
+        bind(&mut map, "compass", "Boolean");
+        bind(&mut map, "marker_data", "String");
+        nodes.push(map);
+        let mut map = with(Kind::StaticMap, &[("key", " pk.test "), ("lat", "48.8566"), ("lng", "-0.12"), ("style", "Dark"), ("zoom", "14"), ("tilt", "30.0"), ("rotation", "45"),
+            ("marker_color", "#ff0000ff"), ("marker_url", "https://example.com/pin.png"), ("radius", "12"), ("cached", "true"), ("fit", "Contain"), ("other", "kept")]);
+        map.props.height_mode = SizeMode::Fill;
+        map.props.spec.insert("width_unit".into(), "%".into());
+        nodes.push(map);
+        let mut map = with(Kind::StaticMap, &[("marker_color", ""), ("radius", ""), ("zoom", "")]);
+        bind(&mut map, "zoom", "Integer");
+        nodes.push(map);
+        let mut picker = with(Kind::PlacePicker, &[("w", "50"), ("w_unit", "%"), ("h", "inf"), ("fill", "Secondary"), ("elevation", "2.0"), ("border", ""), ("border_w", "2"),
+            ("radius", "12"), ("max_lines", "2"), ("icon", "map"), ("icon_size", "20"), ("icon_color", "#00ff0080"), ("btn_pad", "4,0,8,0"), ("other", "kept")]);
+        picker.props.text = "It's here".into();
+        picker.props.style = "Body Medium".into();
+        picker.props.italic = true;
+        picker.props.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+        picker.props.width = 120.0;
+        bind(&mut picker, "icon", "String");
+        bind(&mut picker, "max_lines", "Integer");
+        nodes.push(picker);
+        let mut picker = with(Kind::PlacePicker, &[("w", ""), ("h", "30"), ("h_unit", "%"), ("icon", ""), ("max_lines", "")]);
+        picker.props.style.clear();
+        nodes.push(picker);
+        let mut selector = with(Kind::LanguageSelector, &[("background", "#123456ff"), ("radius", "12"), ("border", "Primary"), ("items", ""), ("icon", "Tertiary"), ("flag", "28"),
+            ("gap", "6"), ("hide_flags", "false"), ("other", "kept")]);
+        selector.props.options = vec!["English".into(), "Kiswahili".into()];
+        selector.props.font_size = 13.0;
+        selector.props.button.font_weight = 700;
+        selector.props.spec.insert("height_unit".into(), "%".into());
+        bind(&mut selector, "gap", "Double");
+        nodes.push(selector);
+        let mut selector = with(Kind::LanguageSelector, &[("gap", ""), ("flag", ""), ("hide_flags", "true")]);
+        selector.props.width_mode = SizeMode::Auto;
+        selector.props.fill = ColorRef::None;
+        nodes.push(selector);
+        nodes.push(with(Kind::Calendar, &[("style", "Classic"), ("selection", "Date Range"), ("initial", "  2026-11-13  "), ("color", "#123456ff"), ("icon_color", "Tertiary"),
+            ("week", "true"), ("monday", "true"), ("row_h", "48.0"), ("header", "Hidden"), ("months", "2"), ("cell_radius", "4.5"), ("outside", "false"), ("fixed", "true"),
+            ("week_numbers", "true"), ("nav", "false"), ("booked", "2026-11-20, 2026-11-21"), ("title_style", "Headline Small"), ("dow_style", "Label Small"),
+            ("date_style", "Body Large"), ("selected_style", "Title Large"), ("today_style", "Body Small"), ("booked_style", "Label Large"), ("inactive_style", "Body Small"),
+            ("other", "kept")]));
+        let mut calendar = with(Kind::Calendar, &[("selection", "Sometimes"), ("header", "Label"), ("color", ""), ("months", ""), ("initial", "")]);
+        calendar.props.color = ColorRef::theme("Secondary");
+        calendar.props.radius = 4.0;
+        bind(&mut calendar, "booked", "String");
+        bind(&mut calendar, "week", "Boolean");
+        nodes.push(calendar);
+        for n in nodes {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView and PdfViewer with their registry props changed
     /// (spec entries in every form the panel writes: switched off, emptied, typed "40.0", "Unset" colours, a source of
     /// another form), their stored size (fixed, ∞, in %), the text block, the stored fields no row shows (an old

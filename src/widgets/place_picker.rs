@@ -1,0 +1,161 @@
+//! PlacePicker in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): its button, FFButtonWidget with
+//! FFButtonOptions (size, colours, elevation, border, radius, the icon's padding, Max Lines), its text in the text block
+//! (props of crate::widgets::text, editor right::text_block without Styling, Max Lines beside Text Align) and its icon
+//! (the Material icon's name, "" for none, its size and colour). No package or helper class: the button doesn't pick a
+//! place yet (onPressed is empty). Its rows are spec rows (`ROWS`); Width and Height are the rows' own "w" / "h"
+//! (`spec_size_prop!`), not the stored `width` / `height` of a new picker (200 × 40, no row, never exported).
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Width and Height aren't exported; an icon from a String
+//! variable is written as it is (`Icon(FFAppState().name, …)`, which Dart refuses); Text Align and Text Overflow
+//! Replacement aren't exported.
+
+use super::panel::{spec_rows, Editor, Row};
+use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
+use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
+use crate::codegen::{color, edge, icon, Gen};
+use crate::dart::Call;
+use crate::model::{ColorRef, Kind, Node};
+use crate::widget_specs::{h, head, head_var, r, F, R};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::PlacePicker,
+    description: "A place picker's button (FFButtonWidget): its size, colours, elevation, border and radius, its text and text style, and its icon (a Material icon \
+        name, its size, colour and padding). The button picks no place yet.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+// right/strips/placepicker: "Button Default Style" is the panel's own section (widget_specs::title).
+pub(crate) static ROWS: &[R] = &[
+    h("Width", "w", F::Num(200.0)), h("Height", "h", F::Num(40.0)),
+    h("Fill Color", "fill", F::Color("Primary")), h("Elevation", "elevation", F::Num(0.0)),
+    h("Border Color", "border", F::Color("#00000000")), h("Border Width", "border_w", F::Num(1.0)),
+    r("Border Radius", "radius", F::Num(8.0)),
+    head("Button Text"),
+    r("Text", "", F::MainText),
+    r("", "", F::TextBlock),
+    // right/strips/placepicker: "Icon ⚙" with the icon (Place ×), its size and colour and its
+    // padding (Max Lines sits beside Text Align in the text block).
+    head_var("Icon", "icon"),
+    r("", "icon", F::Icon("place")),
+    h("Icon Size", "icon_size", F::Num(16.0)), h("Icon Color", "icon_color", F::Color("Info")),
+    r("Icon Padding", "btn_pad", F::Pad(0.0, 0.0, 0.0, 0.0)),
+];
+
+static PROPS: [PropSpec; 27] = [
+    spec_size_prop!("buttonWidth", "Width", "w", "FFButtonOptions' width: a number, \"<n>%\" of the screen or \"inf\"; null: 200; \"\": 0; its ⚙ isn't exported"),
+    spec_size_prop!("buttonHeight", "Height", "h", "FFButtonOptions' height: a number, \"<n>%\" of the screen or \"inf\"; null: 40; \"\": 0; its ⚙ isn't exported"),
+    // Not `color` (the stored one is the text's) nor `elevation`, `radius` (other stored fields).
+    spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "the button's colour; null: Primary; \"\": transparent"),
+    spec_prop!("buttonElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "FFButtonOptions' elevation; null: 0"),
+    spec_prop!("borderColor", "Border Color", PropType::Color, SpecValue::Color, "border", Some("border"), "null: transparent (#00000000); \"\": transparent"),
+    spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null: 1"),
+    spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "the button's corners; null: 8"),
+    PropSpec { help: "the button's text (the panel has no ⚙ for it; the export reads one)", ..TEXT },
+    PropSpec { help: "the text's theme text style; empty for Title Small", ..THEME_STYLE },
+    FONT_FAMILY,
+    FONT_WEIGHT,
+    BOLD,
+    FONT_SIZE,
+    COLOR,
+    LINE_HEIGHT,
+    LETTER_SPACING,
+    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..ITALIC },
+    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..UNDERLINE },
+    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..LINE_THROUGH },
+    PropSpec { help: "shown in the panel; not exported", ..TEXT_ALIGN },
+    SHADOWS,
+    PropSpec { help: "shown in the panel; not exported", ..OVERFLOW },
+    spec_prop!("maxLines", "Max Lines", PropType::Integer, SpecValue::Number, "max_lines", Some("max_lines"), "the text's lines at most; null, \"\" or below 1: no limit"),
+    // Not `icon` nor `iconSize`'s stored field: the stored ones are a Button's.
+    spec_prop!("buttonIcon", "Icon", PropType::Text, SpecValue::Text, "icon", Some("icon"), "a Material icon's name; \"\": no icon; null: place"),
+    spec_prop!("iconSize", "Icon Size", PropType::Number, SpecValue::Number, "icon_size", Some("icon_size"), "null: 16"),
+    spec_prop!("iconColor", "Icon Color", PropType::Color, SpecValue::Color, "icon_color", Some("icon_color"), "null or \"\": Info"),
+    spec_prop!("iconPadding", "Icon Padding", PropType::Object, SpecValue::Padding, "btn_pad", None, "[start, top, end, bottom] around the icon; null: none"),
+];
+
+/// The Button Default Style section: its rows.
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+
+/// `FFButtonWidget(onPressed: () async {}, text: …, icon: …, options: FFButtonOptions(…))` on one line: Max Lines (or
+/// its variable) last in the options when set.
+pub fn code(g: &Gen, n: &Node) -> Call {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let fill = g.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into());
+    let border = g.spec_color(p, k, "border").unwrap_or_else(|| "Colors.transparent".into());
+    let text_style = g.text_style_code(p, if p.style.is_empty() { "Title Small" } else { &p.style });
+    // Max Lines beside Text Align (right/strips/placepicker), or its variable.
+    let max_lines = crate::bindings::dart_value(g.project, p, "max_lines").or_else(|| ws::opt(p, k, "max_lines").filter(|v| *v >= 1.0).map(|v| format!("{}", v as i64)));
+    // The icon can be cleared (Place ×) or come from a variable.
+    let glyph = crate::bindings::dart_value(g.project, p, "icon").or_else(|| Some(ws::text(p, k, "icon")).filter(|g| !g.is_empty()).map(|g| icon(&g)));
+    let icon_arg = match glyph {
+        Some(glyph) => format!("Icon({glyph}, color: {}, size: {:.1})", g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Info"))),
+            g.number(p, "icon_size", ws::num(p, k, "icon_size"))),
+        None => "null".into(),
+    };
+    let mut options = Call::new("FFButtonOptions")
+        .arg("width", ws::dim(p, k, "w"))
+        .arg("height", ws::dim(p, k, "h"))
+        .arg("color", fill)
+        .arg("textStyle", text_style)
+        .arg("elevation", format!("{:.1}", g.number(p, "elevation", ws::num(p, k, "elevation"))))
+        .arg("borderSide", format!("BorderSide(color: {border}, width: {:.1})", g.number(p, "border_w", ws::num(p, k, "border_w"))))
+        .arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius"))))
+        .arg("iconPadding", edge(&ws::pad(p, k, "btn_pad")));
+    if let Some(v) = max_lines { options = options.arg("maxLines", v); }
+    Call::new("FFButtonWidget")
+        .one_line()
+        .arg("onPressed", "() async {}")
+        .arg("text", g.bound_text(p, "text", &p.text))
+        .arg("icon", icon_arg)
+        .arg_call("options", options)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::PlacePicker).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!((&props["buttonWidth"]["bindable"], &props["text"]["default"], &props["maxLines"]["type"]), (&json!("w"), &json!("Select Location"), &json!("integer")));
+    }
+
+    /// The agent's size, colours, text, Max Lines and icon reach FFButtonWidget; null gives the rows' defaults back.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Picker");
+        let picker = Node::new(Kind::PlacePicker);
+        let id = picker.id;
+        p.pages[0].root.children.push(picker);
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "buttonWidth": "50%", "buttonHeight": 44, "fillColor": "Secondary", "buttonElevation": 2, "borderColor": "#FF5722", "borderWidth": 2,
+            "borderRadius": 12, "text": "Where?", "themeStyle": "Body Medium", "maxLines": 1, "buttonIcon": "map", "iconSize": 20, "iconColor": "Primary",
+            "iconPadding": [4, 0, 8, 0] })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FFButtonWidget(onPressed: () async {}, text: 'Where?', icon: Icon(Icons.map, color: FlutterFlowTheme.of(context).primary, size: 20.0), \
+            options: FFButtonOptions(width: MediaQuery.sizeOf(context).width * 0.50, height: 44.0, color: FlutterFlowTheme.of(context).secondary, \
+            textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).info), elevation: 2.0, borderSide: BorderSide(color: Color(0xFFFF5722), \
+            width: 2.0), borderRadius: BorderRadius.circular(12.0), iconPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 8.0, 0.0), maxLines: 1)),"), "{code}");
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["buttonWidth"], &view["props"]["buttonIcon"]), (&json!("50%"), &json!("map")));
+        assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
+        set(&mut p, json!({ "buttonIcon": "" })).unwrap();
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("text: 'Where?', icon: null, options:"));
+        set(&mut p, json!({ "buttonWidth": null, "buttonHeight": null, "fillColor": null, "buttonElevation": null, "borderColor": null, "borderWidth": null, "borderRadius": null,
+            "maxLines": null, "buttonIcon": null, "iconSize": null, "iconColor": null, "iconPadding": null })).unwrap();
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("icon: Icon(Icons.place, color: FlutterFlowTheme.of(context).info, size: 16.0), options: \
+            FFButtonOptions(width: 200.0, height: 40.0, color: FlutterFlowTheme.of(context).primary, textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: \
+            FlutterFlowTheme.of(context).info), elevation: 0.0, borderSide: BorderSide(color: Color(0x00000000), width: 1.0), borderRadius: BorderRadius.circular(8.0), \
+            iconPadding: EdgeInsets.all(0.0))),"));
+        let e = set(&mut p, json!({ "iconPadding": "wide" })).unwrap_err();
+        assert!(e.contains("\"iconPadding\" can't be \"wide\""), "{e}");
+    }
+}
