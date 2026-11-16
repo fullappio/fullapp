@@ -469,7 +469,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    Gradient To, jamais dessinée) sont supprimées. Aucune règle propre ; `variable_sources` inchangé. Signatures T4 :
    PinCode 6 états, CreditCardForm 5, Signature 5 ; export : `form_specialised_widgets_export_as_before` (page entière,
    flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/form_specialised*`).
-4. ☐ **Listes et collections** : ☑ ListView (registre, 16/11), GridView, StaggeredView, ☑ ReorderableList (pas un type
+4. ☐ **Listes et collections** : ☑ ListView, ☑ GridView, ☑ StaggeredView (registre, 16/11), ☑ ReorderableList (pas un type
    de widget : c'est l'option Reorderable de ListView, passée au registre avec elle), PaginatedDataTable, ☑ ListTile,
    ☑ SlidableListTile et ses enfants SlidableActionWidget (registre, 16/11).
    ListTile, SlidableListTile, SlidableActionWidget (16/11) : ListTile dans `widgets/list_tile.rs` (avec ce que les
@@ -515,6 +515,25 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `project_issues` à sa place ; `scroll_to_index_error` reste une règle de l'action. Signatures T4 : 21 états ; export :
    `list_views_export_as_before` (page entière et pubspec.yaml, `golden/widgets/list_views*`, 17 ListView) ; diagnostics :
    `list_view_issues_come_as_before` (la liste complète de `FlowApp::issues()`).
+   GridView, StaggeredView (16/11) : `widgets/grid_view.rs` et `widgets/staggered_view.rs`. GridView, 6 props :
+   `crossAxisCount` (champ stocké `columns`, ⚙ « columns » ; pas `columns`, le champ d'une longueur de PinCode),
+   `crossAxisSpacing` (`spacing`), `mainAxisSpacing` (`form.main_spacing`, null : crossAxisSpacing), `childAspectRatio`
+   (`aspect`), `startSpacing` / `endSpacing` (les consts de `flex.rs`) ; Axis (Is Horizontal, ⚙ « scroll_horizontal »),
+   Shrink Wrap ⚙, Primary ⚙ et Scroll Physics restent les champs des Additional Properties de ListView
+   (`list_view::ADVANCED`, `list_view::physics_choice`), nommés par la description du schéma. StaggeredView, 7 props :
+   les mêmes `crossAxisCount`, `crossAxisSpacing`, `mainAxisSpacing` (consts de `grid_view.rs`, avec les clés de ⚙ du
+   panneau `cross_axis_count`, `cross_axis_spacing`, `main_axis_spacing` et l'aide « isn't exported »), `startSpacing` /
+   `endSpacing`, `shrinkWrap` et `scrollable` (`spec_prop!` sur `spec.shrink_wrap` / `spec.scrollable`). Code en arbre :
+   `GridView(` et ses enfants (`Gen::children_block`) ; `Builder(builder: (context) {` (`Child::Function`), `final
+   children =` la liste, puis `return MasonryGridView.count(…);` sur une ligne (`Call::statement`) ; `Gen::dynamic_list`
+   et `Gen::list` deviennent pub(crate) ; le paquet flutter_staggered_grid_view reste dans codegen.rs ; `apply_advanced`
+   relit le texte comme avant (doublons compris). Panneau : les mêmes appels ; Start | End Spacing est `grid_view::ends`
+   (deux cellules `Cell::bound` sur `Editor::OptionalBox`), partagé par les deux ; `right::field_switch_bound` devient
+   pub(crate). Règles : `rules::multi_child` pour GridView (à sa place), aucune pour StaggeredView ; le repli de
+   `project_issues` (nested dynamic des types hors registre) est supprimé, plus aucun type n'en relevait.
+   `variable_sources`, `inspector.rs` et `widget_specs.rs` inchangés. Signatures T4 : GridView 8 états, StaggeredView 7 ;
+   export : `grids_export_as_before` (page entière et pubspec.yaml, `golden/widgets/grids*`, 13 GridView et 7
+   StaggeredView) ; diagnostics : `grid_issues_come_as_before`.
 5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
 6. ☐ **Spécialisés** : Calendar, Chart, GoogleMap, StaticMap, PlacePicker, lecteurs audio / vidéo / YouTube,
    WebView, PDF, Barcode, Rive, Lottie, SwipeableStack, Draggable, MouseRegion, FlippableCard, Transform,
@@ -634,6 +653,11 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | ListView | L'Empty List Widget est ignoré sur une liste réordonnable ou positionnée (Scroll To Index, index visibles lus) : seule la ListView simple a le Builder qui le montre (vu dans un test jetable) | Liste vide sans son widget dans l'app |
 | ListView | Primary allumé est laissé de côté quand le code de la liste contient une ScrollablePositionedList (un enfant positionné) : `primary: false,` n'est pas écrit et `primary: true,` non plus (`advanced_left_out` regarde tout le code) (lu dans le code) | Primary sans effet sur la liste extérieure |
 | GridView | Relevé en partageant les Additional Properties avec ListView : scrollDirection, shrinkWrap, primary et physics réglés sont écrits deux fois, par la branche GridView puis par `apply_advanced` (seule ListView déclare ses valeurs « déjà écrites ») : `scrollDirection: Axis.horizontal, shrinkWrap: false, primary: true, physics: …` en double (vu dans un test jetable) | **Le Dart ne compile pas** (argument nommé répété) ; à reprendre avec la migration de GridView |
+| GridView | Le même doublon avec une variable (⚙) sur Shrink Wrap ou Primary : `shrinkWrap: FFAppState().flag,` et `primary: FFAppState().flag,` dans GridView( puis à nouveau à la fin par `apply_advanced` (vu dans `grids_export_as_before`) | **Le Dart ne compile pas** (argument nommé répété) |
+| GridView | Une variable Integer sur Start Spacing ou End Spacing (⚙) est écrite telle quelle : `padding: EdgeInsets.fromLTRB(0, FFAppState().count, 0, 0)`, sans `.toDouble()`, comme ListView (lu dans le code ; la référence lie un Double) | **Le Dart ne compile pas** (EdgeInsets attend des double) |
+| GridView | Avec Is Horizontal lié à une variable (⚙), Start / End Spacing suivent l'axe de l'interrupteur du panneau, pas celui de la variable (lu dans le code) | Marges au début / à la fin sur le mauvais axe quand la variable change l'axe |
+| StaggeredView | Les ⚙ de Cross Axis Count, Cross Axis Spacing, Main Axis Spacing, Start Spacing et End Spacing sont affichées et enregistrées (`cross_axis_count`, `cross_axis_spacing`, `main_axis_spacing`, `start_spacing`, `end_spacing`), jamais exportées ; l'export lit une variable sous « spacing », que le panneau ne pose jamais (vu dans `grids_export_as_before`) | Réglages sans effet |
+| StaggeredView | Les Additional Flutter Properties sont affichées (éditeur `StaggeredView(`) et enregistrées, jamais écrites : `insert_additional` cherche « StaggeredView », absent du code (`MasonryGridView.count(`) (vu dans le test) | Réglage sans effet |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
