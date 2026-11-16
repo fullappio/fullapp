@@ -272,6 +272,7 @@ pub fn check(target: &Path, apply: bool) -> (bool, String) {
     };
     let mut p = start.clone();
     let (mut errors, mut warnings, mut lines) = (vec![], vec![], vec![]);
+    let mut unchanged = 0;
     // Each page or component put in, with the file it came from.
     let mut put: Vec<(u64, PathBuf, bool)> = vec![];
     for f in &files {
@@ -291,7 +292,10 @@ pub fn check(target: &Path, apply: bool) -> (bool, String) {
                     continue;
                 }
                 warnings.extend(r.warnings.iter().map(|w| at(&shown, w)));
-                lines.push(format!("{shown}: {}, {}", r.what, if r.changed { "changed" } else { "unchanged" }));
+                match r.changed {
+                    true => lines.push(format!("{shown}: {}, changed", r.what)),
+                    false => unchanged += 1,
+                }
                 put.push((r.id, f.clone(), r.changed));
                 if r.changed {
                     if let Err(e) = crate::commands::apply(&mut p, r.command) {
@@ -304,6 +308,9 @@ pub fn check(target: &Path, apply: bool) -> (bool, String) {
     if !errors.is_empty() {
         let n = errors.len();
         return (false, format!("ERROR: {n} problem{} in the Dart file{}, nothing was {}:\n{}", if n == 1 { "" } else { "s" }, if files.len() == 1 { "" } else { "s" }, if apply { "applied" } else { "checked further" }, errors.join("\n")));
+    }
+    if unchanged > 0 {
+        lines.push(format!("{unchanged} file{} unchanged", if unchanged == 1 { "" } else { "s" }));
     }
     let mut out = lines.join("\n");
     if !warnings.is_empty() {

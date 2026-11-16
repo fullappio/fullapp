@@ -1263,16 +1263,10 @@ pub fn write_agent_files(dir: &Path, project_name: &str) -> Vec<String> {
     write_agent_files_for(dir, project_name, None)
 }
 
-/// `flutter`: the SDK Local Run uses (root, version), named in the instructions so the agent never looks for another.
-pub fn write_agent_files_for(dir: &Path, project_name: &str, flutter: Option<(&Path, &str)>) -> Vec<String> {
-    let mut written = vec![];
-    let sdk = match flutter {
-        Some((root, v)) => format!("- Use Flutter {v}, the SDK FlowCraft's Local Run uses: {}/bin/flutter. It is first on PATH here, so plain\n  `flutter` and `dart` are that one. Don't look for or use another Flutter.\n", root.display()),
-        None => String::new(),
-    };
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "flowcraft-studio".into());
-    let described = crate::widgets::described_kinds();
-    let agents = format!(
+/// The instructions as written before pages and components were Dart files: a file still holding them (with the
+/// person's own lines after them, maybe) is ours to update.
+fn agents_before_dart(project_name: &str, exe: &str, sdk: &str, described: &str) -> String {
+    format!(
         "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
 the builder, so build what they ask *in the builder's project*:\n\n\
 - **Use the `flutterflow_ai` MCP tools**: get_project, get_page, add_page, insert_widget, replace_widget,\n\
@@ -1297,12 +1291,75 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - For builder-only edits, use the project check above. Flutter dependency installation, analysis and builds are\n  unnecessary. If you change custom Dart code or dependencies, run `flutter pub get` and `flutter analyze` once\n  at the end and fix errors. Editing files and running these finite checks in this folder is allowed.\n\
 - FlowCraft writes the files under lib/ and pubspec.yaml when the project is exported again. It keeps any file you\n  changed since it last wrote it (it remembers what it wrote in .flowcraft/generated.json), so your edits stay,\n  but that file then no longer follows changes made in the builder.\n\
 - Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FlowCraft when ready. Finish after applying and checking the project.\n"
+    )
+}
+
+/// The lines around FlowCraft's part of AGENTS.md / CLAUDE.md / GEMINI.md.
+const AGENTS_START: &str = "<!-- FlowCraft writes this part before each message; add your own notes after its end line -->";
+const AGENTS_END: &str = "<!-- end of FlowCraft's part -->";
+
+/// `old` with FlowCraft's part replaced by `block`, when it has one.
+fn replace_block(old: &str, block: &str) -> Option<String> {
+    let start = old.find(AGENTS_START)?;
+    let end = old[start..].find(AGENTS_END)? + start + AGENTS_END.len();
+    let end = if old[end..].starts_with('\n') { end + 1 } else { end };
+    Some(format!("{}{block}{}", &old[..start], &old[end..]))
+}
+
+/// `flutter`: the SDK Local Run uses (root, version), named in the instructions so the agent never looks for another.
+pub fn write_agent_files_for(dir: &Path, project_name: &str, flutter: Option<(&Path, &str)>) -> Vec<String> {
+    let mut written = vec![];
+    let sdk = match flutter {
+        Some((root, v)) => format!("- Use Flutter {v}, the SDK FlowCraft's Local Run uses: {}/bin/flutter. It is first on PATH here, so plain\n  `flutter` and `dart` are that one. Don't look for or use another Flutter.\n", root.display()),
+        None => String::new(),
+    };
+    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "flowcraft-studio".into());
+    let described = crate::widgets::described_kinds();
+    let agents = format!(
+        "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
+the builder, so build what they ask *in the builder's project*:\n\n\
+- **Pages and components are Dart files** in `flowcraft/dsl/`: `pages/<page>.dart` and `components/<component>.dart`\n\
+  (the format: flowcraft/dsl/README.md). They read like Flutter: `Page(id:, name:, route:, root: Column(children: [...]))`,\n\
+  each widget `Kind(id:, props..., children: [...])` with only what differs from a new widget of its kind. Use the\n\
+  props' Flutter names (fontSize, textAlign, mainAxisAlignment...): get_schema describes the props of {described}.\n\
+  Keep the `id` of every widget you keep; a new widget has none. A new page is a new file in pages/.\n\
+- **Check, then apply** what you edited: `\"{exe}\" --check-dart flowcraft/dsl` reads every file and prints each\n\
+  problem with its file:line:column, widget and fix, then the project's diagnostics; it writes nothing.\n\
+  `\"{exe}\" --apply-dart flowcraft/dsl` does the same checks and, when nothing is wrong, puts the pages into the\n\
+  builder (one file works too). Nothing is applied while a problem remains. The files applied are rewritten with\n\
+  the ids FlowCraft gave new widgets.\n\
+- With the `flutterflow_ai` MCP tools it is the same: get_page_dart gives a page or component as Dart,\n\
+  apply_page_dart replaces it with your edited text in one step (or refuses it, saying every problem).\n\
+- App state, data types, the theme and the settings are not Dart: use the MCP tools (get_project, update_app_state,\n\
+  create_data_type) or edit `{PROJECT_FILE}` (see flowcraft/README.md). The JSON tools for pages (get_page,\n\
+  add_page, insert_widget, replace_widget, set_props, delete_widget, move_widget, delete_page) still work, as do\n\
+  get_diagnostics, get_widget_code and get_schema.\n\
+- Deleting a file doesn't delete its page: use delete_page. The files are written again from the builder before each\n\
+  message: apply your edits before you finish.\n\
+- The person may keep editing while you work: their changes and yours are merged. If you both changed the same\n\
+  value, theirs is kept and yours is saved in Versions.\n\
+- Add to the existing project; never replace or remove what's there unless asked.\n\
+- Check it before you finish: `\"{exe}\" --check-project {PROJECT_FILE}` (or get_diagnostics). It prints OK or each\n\
+  problem with its page and widget; fix yours, and leave those listed as already there unless asked.\n\
+- Don't write screens as Flutter code under lib/ and don't edit generated files (lib/main.dart, lib/pages/,\n\
+  lib/app_state.dart, lib/flutter_flow/, pubspec.yaml): they're rewritten from the builder's project. Only logic the\n\
+  builder can't express goes in new files under lib/custom_code/; say so to the person.\n\n{sdk}\
+- The code is refreshed from the builder before each message, so it matches what the person sees there.\n\
+- Run commands directly in this folder (it is already the working directory): no `cd`, no absolute paths.\n\
+- Apply a first useful change to the builder early, then refine it; changes appear live while you work.\n\
+- For builder-only edits, use the checks above. Flutter dependency installation, analysis and builds are\n  unnecessary. If you change custom Dart code or dependencies, run `flutter pub get` and `flutter analyze` once\n  at the end and fix errors. Editing files and running these finite checks in this folder is allowed.\n\
+- FlowCraft writes the files under lib/ and pubspec.yaml when the project is exported again. It keeps any file you\n  changed since it last wrote it (it remembers what it wrote in .flowcraft/generated.json), so your edits stay,\n  but that file then no longer follows changes made in the builder.\n\
+- Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FlowCraft when ready. Finish after applying and checking the project.\n"
     );
+    // FlowCraft's part of the file, between two lines it finds again: rewritten before each message, the person's
+    // own lines around it kept.
+    let block = format!("{AGENTS_START}\n{agents}{AGENTS_END}\n");
+    let previous = agents_before_dart(project_name, &exe, &sdk, &described);
     let files = [
-        ("AGENTS.md", agents.clone()),
-        ("CLAUDE.md", format!("{agents}\nSee also AGENTS.md.\n")),
+        ("AGENTS.md", block.clone()),
+        ("CLAUDE.md", format!("{block}\nSee also AGENTS.md.\n")),
         // the original writes GEMINI.md too (0x3fe0000): Gemini CLI reads that file, not AGENTS.md
-        ("GEMINI.md", format!("{agents}\nSee also AGENTS.md.\n")),
+        ("GEMINI.md", format!("{block}\nSee also AGENTS.md.\n")),
         (".claude/settings.json", claude_settings()),
         // Gemini CLI reads MCP servers from the project's .gemini/settings.json; `trust` skips its confirmations
         (".gemini/settings.json", serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { crate::mcp::SERVER: {
@@ -1323,8 +1380,13 @@ the builder, so build what they ask *in the builder's project*:\n\n\
             old.replace("- Run `flutter pub get` once. When you have finished your changes, run `flutter analyze` once and fix what it\n  reports. Don't ask for permission: editing files and running flutter/dart commands in this folder is allowed.",
                 "- For builder-only edits, validate with --check-project above; skip Flutter installs and builds. Only run flutter pub get and flutter analyze once if custom Dart code or dependencies changed. Apply a first useful builder change early, then refine it.")
                 .replace("- Run the app with `flutter run`.", "- Never start flutter run, a server, a watcher or another persistent command in an AI turn. Use Preview or Local Run in FlowCraft after generation. Finish after applying and checking the project.")
+        } else if let Some(updated) = replace_block(&old, &block) {
+            updated
+        } else if let Some(rest) = old.strip_prefix(&previous) {
+            format!("{block}{rest}")
         } else { text };
-        if !p.exists() || stale || legacy || (ours && old != text) {
+        let current = old.contains(AGENTS_START) || old.starts_with(&previous);
+        if !p.exists() || stale || legacy || ((ours || current) && old != text) {
             if let Some(parent) = p.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
@@ -1480,7 +1542,7 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
     let contract = if mode == "plan" {
         "Inspect the editable builder project with read-only tools and explain your proposed changes. Keep the project unchanged during this planning turn."
     } else {
-        "Apply requested changes directly to the editable builder project with flutterflow_ai tools or flowcraft/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
+        "Apply requested changes directly to the editable builder project: edit the page and component Dart files of flowcraft/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the flutterflow_ai tools or flowcraft/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
     };
     let skill_context = match crate::skills::agent_context(&app.project) {
         Ok(context) => context,
@@ -2671,6 +2733,35 @@ mod tests {
         assert_eq!(load_agent_project(pending.lock().unwrap().as_ref().unwrap(), &project).unwrap().pages, generated.pages);
         assert!(!publish_project(&dir, &project, &mut observed, &pending, false));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// AGENTS.md / CLAUDE.md written before pages were Dart files get the new instructions, the person's notes kept;
+    /// FlowCraft's part, found again by its lines, follows FlowCraft and nothing else changes.
+    #[test]
+    fn instructions_follow_flowcraft_and_keep_the_persons_notes() {
+        let dir = std::env::temp_dir().join(format!("flowcraft-instructions-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = std::env::current_exe().unwrap().display().to_string();
+        let previous = agents_before_dart("Demo", &exe, "", &crate::widgets::described_kinds());
+        std::fs::write(dir.join("AGENTS.md"), format!("{previous}\nKeep French labels.\n")).unwrap();
+        std::fs::write(dir.join("CLAUDE.md"), format!("{previous}\nSee also AGENTS.md.\n")).unwrap();
+        let written = write_agent_files(&dir, "Demo");
+        assert!(written.contains(&"AGENTS.md".to_string()) && written.contains(&"CLAUDE.md".to_string()), "{written:?}");
+        let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
+        assert!(agents.starts_with(AGENTS_START) && agents.ends_with(&format!("{AGENTS_END}\n\nKeep French labels.\n")), "{agents}");
+        assert!(agents.contains("**Pages and components are Dart files** in `flowcraft/dsl/`") && agents.contains("--check-dart flowcraft/dsl") && agents.contains("--apply-dart flowcraft/dsl") && agents.contains("get_page_dart"));
+        assert!(!agents.contains("**Use the `flutterflow_ai` MCP tools**"));
+        let block = &agents[..agents.find("\nKeep French labels.").unwrap()];
+        for name in ["CLAUDE.md", "GEMINI.md"] {
+            assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), format!("{block}\nSee also AGENTS.md.\n"), "{name}");
+        }
+        assert!(write_agent_files(&dir, "Demo").is_empty());
+        // Notes before FlowCraft's part stay too when the part is rewritten.
+        std::fs::write(dir.join("AGENTS.md"), format!("My notes first.\n{}", agents.replace("apply your edits before you finish", "old words"))).unwrap();
+        assert_eq!(write_agent_files(&dir, "Demo"), ["AGENTS.md"]);
+        assert_eq!(std::fs::read_to_string(dir.join("AGENTS.md")).unwrap(), format!("My notes first.\n{agents}"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

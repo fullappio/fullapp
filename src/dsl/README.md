@@ -35,6 +35,10 @@ final homePage = Page(
   new page, under the names project.json uses (`app_bar`, `on_load`, `params`, `state`, `safe_area`, `background`…).
 - Only pages and components are written in Dart. App state, data types, the theme and the settings stay in
   project.json / the MCP tools.
+- A new page is a new file in `pages/` (no `id`); it takes its page's file name once applied. Deleting a file doesn't
+  delete its page (use delete_page).
+- Check your files, then apply them: `--check-dart flowcraft/dsl`, then `--apply-dart flowcraft/dsl` (the commands
+  are in AGENTS.md), or the MCP tools get_page_dart / apply_page_dart. Nothing is applied while a problem remains.
 
 ## Widgets
 
