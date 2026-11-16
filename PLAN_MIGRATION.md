@@ -295,7 +295,20 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `project_issues` pour tous les widgets, à sa place (avant les vérifications propres au widget : la mettre dans
    les règles de Column changerait l'ordre). La vérification RichTextSpan passe avant les règles du registre pour
    garder l'ordre (`layout_issues_come_as_before`).
-2. ☐ **Base** : RichText, Icon, Image, CircleImage, Button, IconButton, Card, ToggleIcon, Badge.
+2. ☐ **Base** : ☐ RichText, ☑ Icon, ☐ Image, ☐ CircleImage, ☐ Button, ☑ IconButton, ☐ Card, ☑ ToggleIcon, ☑ Badge
+   (registre, 16/11).
+   Icon, IconButton, ToggleIcon (16/11) : `widgets/icon.rs` donne `Icon(icon, color:, size:)` sur une ligne aux trois ;
+   props `icon`, `size`, `color` (Icon), `iconSize` / `iconColor` / `buttonSize` (nombre ou « <n>% »), `fillColor`,
+   `borderColor`, `borderWidth`, `borderRadius`, `showLoadingIndicator`, `disabled`, `disabledColor`,
+   `disabledIconColor`, `hoverStyle`, `hoverColor`, `hoverIconColor` (IconButton), `initialValue` (pas `value` : le
+   champ stocké `value` est un nombre), `onIcon…`, `offIcon…` (ToggleIcon ; un `offIcon` vide suit l'icône allumée).
+   `dart::Arg::Lines` : un argument écrit par le générateur au milieu des autres (`onPressed: () async {`, les actions,
+   `},`). Les panneaux ont des sections après la leur (`WidgetSpec::sections` : Icon Properties et les lignes
+   chargement / Disable / survol d'IconButton). La note « has no action » (Button, IconButton) est
+   `rules::missing_action`, appelée par `project_issues` à sa place.
+   Badge (16/11) : les props du bloc de texte sont celles de Text (consts de `widgets/text.rs`), l'éditeur
+   `Editor::TextBlock` est `right::text_block` (servira aux autres widgets du bloc) ; `badgePadding` et non `padding`
+   (le champ stocké est la marge du widget), `alignment` (`topStart` / `topEnd`), `isLabelVisible`, `backgroundColor`.
 3. ☐ **Formulaires** : TextField, Checkbox, CheckboxGroup, Switch, SwitchListTile, RadioButton, DropDown,
    ChoiceChips, Slider, RatingBar, CountController, PinCode, CreditCardForm, Signature.
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
@@ -331,6 +344,12 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Row, Column, Flex | Une variable sur Main Axis Size, Main ou Cross Axis Alignment (⚙, type String) est écrite telle quelle : `mainAxisSize: FFAppState().axis` (vu dans le test) | **Corrigé le 16/11** : la variable texte est lue comme la valeur qu'elle nomme (`spaceBetween` ou « Space Between ») ; sinon la valeur du panneau |
 | Row, Column | Une variable sur Start / End Spacing est écrite sans `.toDouble()` (`SizedBox(height: FFAppState().value)`), alors qu'Items Spacing l'a (lu dans le code, non testé avec un Integer) | **Corrigé le 16/11** : `(…).toDouble()` comme Items Spacing |
 | Row, Column, Flex | Des actions On Scrolled To End / Start / Scroll Direction Changed (agent, ancien projet ; le panneau ne les propose qu'à ListView) sont ignorées à l'export | Actions perdues sans avertissement |
+| Icon (canevas) | Une taille d'icône à 0 (champ Icon Size vidé dans le panneau, ou `size: 0` écrit par l'agent) fait paniquer egui au dessin du canevas (`Bad px_scale_factor: 0`, render.rs `Kind::Icon`) : l'éditeur se ferme ; un projet enregistré par l'agent avec cette valeur se referme à l'ouverture de la page (vu en préparant la porte T4) | **Plantage** ; à corriger avec le dessin (phase 5) ou en bornant la taille |
+| IconButton | « Button Size » en % est affiché et enregistré (`spec.width_unit`), exporté comme un nombre : `buttonSize: 20.0` (vu dans `icons_and_badges_export_as_before`) | Bouton de 20 px au lieu de 20 % de l'écran |
+| IconButton | Une variable sur Border Color ou Border Width est ignorée tant que la couleur n'est pas choisie ou que la largeur vaut 0 (le test porte sur la valeur du panneau) (vu dans le test) | Bordure absente dans l'app |
+| ToggleIcon | Une variable sur l'icône éteinte (⚙ de « Off Icon Properties », type String) est écrite telle quelle : `Icon(FFAppState().name, …)` ; l'icône allumée, elle, garde l'icône choisie (vu dans le test) | Le Dart ne compile pas |
+| ToggleIcon | Lié à une variable (Toggle Value), onPressed inverse `_ffValues[…]` que rien ne lit : `value:` lit la variable (vu dans le test) | L'icône ne change pas au toucher sans une action qui met la variable à jour |
+| Badge | Son enfant (agent, import) n'est jamais exporté ; Elevation (et sa ⚙), Animate, Text Align et Text Overflow Replacement sont affichés et enregistrés, jamais exportés (vu dans le test) | Réglages sans effet, enfant perdu dans le Dart |
 | Text | « Min Font Size » affichait `10.100000381469727` pour 10.1 (f32 affiché en f64) ; le registre affiche `10.1` | Corrigé de fait par le passage au registre (affichage seulement) |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
