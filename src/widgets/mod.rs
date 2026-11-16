@@ -770,6 +770,143 @@ mod tests {
         assert_eq!(got, expected, "\n{got}");
     }
 
+    /// Cards, tooltips and rich texts in their main states: a Card holding a Text; a Card with padding, its own
+    /// corners, colour and elevation; a Card from variables without a child; a Card with a corner from a variable;
+    /// tooltips (sharing Card's code before) with and without a child, shown on focus; a RichText of spans (plain,
+    /// styled, tappable, from variables, a focus border with and without an action, a number from a variable)
+    /// aligned with Max Lines; a tappable RichText with padding; a span outside a RichText; a component holding a
+    /// RichText; a RichText of a project with Enable Text Selection. The code the generator wrote before Card,
+    /// RichText and RichTextSpan moved to the registry, with the imports.
+    #[test]
+    fn cards_and_rich_texts_export_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let text = |s: &str| { let mut t = Node::new(Kind::Text); t.props.text = s.into(); t };
+        let span = |s: &str| { let mut n = Node::new(Kind::RichTextSpan); n.props.text = s.into(); n };
+        let mut p = Project::blank("Rich");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let mut plain_card = Node::new(Kind::Card);
+        plain_card.children.push(text("In card"));
+        let mut styled_card = Node::new(Kind::Card);
+        styled_card.props.padding = [8.0, 4.0, 8.0, 4.0];
+        styled_card.props.radius = 16.0;
+        styled_card.props.spec.insert("radii".into(), "4,8,12,16".into());
+        styled_card.props.fill = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+        styled_card.props.elevation = 3.0;
+        styled_card.children.push(text("Padded"));
+        let mut bound_card = Node::new(Kind::Card);
+        for (key, name, ty) in [("fill", "tint", "Color"), ("elevation", "value", "Double"), ("radius", "value", "Double")] {
+            bind(&mut bound_card.props, key, name, ty);
+        }
+        let mut corner_card = Node::new(Kind::Card);
+        bind(&mut corner_card.props, "radius_tl", "value", "Double");
+        corner_card.props.padding = [6.0; 4];
+        corner_card.children.push(text("Corner"));
+        corner_card.children.push(text("Second, not exported"));
+        let mut tooltip = Node::new(Kind::Tooltip);
+        tooltip.props.text = "Help".into();
+        tooltip.children.push(text("Hover me"));
+        let mut focus_tooltip = Node::new(Kind::Tooltip);
+        focus_tooltip.props.spec.insert("focus".into(), "true".into());
+        let mut rich = Node::new(Kind::RichText);
+        rich.id = 9301;
+        rich.props.style = "Title Large".into();
+        rich.props.text_align = TextAlignment::Center;
+        rich.props.max_lines = 2;
+        rich.props.font_size = 20.0;
+        rich.props.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        rich.props.button.font_family = "Inter".into();
+        rich.props.button.font_weight = 700;
+        rich.props.button.line_height = 1.4;
+        rich.props.button.letter_spacing = 0.5;
+        bind(&mut rich.props, "max_lines", "value", "Integer");
+        let mut styled = span("bold");
+        styled.props.color = ColorRef::theme("Primary");
+        styled.props.font_size = 18.0;
+        styled.props.bold = true;
+        styled.props.italic = true;
+        styled.props.underline = true;
+        let mut tappable = span(" tap me");
+        tappable.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Span".into(), millis: 4000 }, Action::NavigateBack] });
+        let mut bound = span("Name");
+        bind(&mut bound.props, "text", "name", "String");
+        bind(&mut bound.props, "color", "tint", "Color");
+        bind(&mut bound.props, "font_size", "value", "Double");
+        let focus = crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() };
+        let mut focused = span("focused");
+        focused.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
+        focused.inspector.focus_border = Some(focus.clone());
+        // Without an action a span shows no focus border; with one, a dashed border and its padding.
+        let mut focused_still = span("still");
+        focused_still.inspector.focus_border = Some(focus.clone());
+        let mut dashed = span("dashed");
+        dashed.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
+        dashed.inspector.focus_border = Some(crate::inspector::FocusBorder { padding: 2.0, style: crate::inspector::FocusBorderStyle::Dashed, dash_length: Some(4.0), ..focus.clone() });
+        let mut number = span("n");
+        bind(&mut number.props, "text", "value", "Double");
+        rich.children = vec![span("Hello "), styled, tappable, bound, focused, focused_still, dashed, number];
+        let mut tapped_rich = Node::new(Kind::RichText).on_tap(Action::NavigateBack);
+        tapped_rich.props.padding = [4.0; 4];
+        tapped_rich.children.truncate(2);
+        let mut column = Node::new(Kind::Column);
+        column.children.push(span("lost"));
+        p.pages[0].root.children = vec![plain_card, styled_card, bound_card, corner_card, tooltip, focus_tooltip, rich, tapped_rich, column];
+        let mut component = crate::model::Component { id: 9310, name: "RichCard".into(), root: Node::new(Kind::Column) };
+        let mut in_component = Node::new(Kind::RichText);
+        in_component.children.truncate(1);
+        component.root.children.push(in_component);
+        p.components.push(component);
+        let files = crate::codegen::all_files(&p);
+        let page = crate::codegen::page_file(&p, &p.pages[0]);
+        let code = files.iter().find(|f| f.path == page.path).unwrap().text.clone();
+        let imports: Vec<&str> = code.lines().filter(|l| l.starts_with("import ")).collect();
+        let start = code.find("Card(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
+        let end = start + code[start..].find("\n          ],").unwrap();
+        let got = &code[start..end];
+        let component_code = files.iter().find(|f| f.path.contains("rich_card")).unwrap().text.clone();
+        // Selectable: the RichText joins the app's SelectionArea.
+        p.settings.insert("app.text_selection".into(), "true".into());
+        p.pages[0].root.children.truncate(7);
+        p.pages[0].root.children.drain(..6);
+        p.components.clear();
+        let selectable = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let s_start = selectable.find("Builder(").map(|i| selectable[..i].rfind('\n').unwrap() + 1).unwrap();
+        let s_end = s_start + selectable[s_start..].find("\n          ],").unwrap();
+        let selectable_got = &selectable[s_start..s_end];
+        // A Card writes its first child only; a span outside a RichText is `const SizedBox()`; the RichText's own
+        // Font Size, Text Color, Font Family, Font Weight, Line Height and Letter Spacing aren't exported, nor
+        // the variable on its Max Lines.
+        let expected = "            Card(\n              clipBehavior: Clip.antiAliasWithSaveLayer,\n              color: FlutterFlowTheme.of(context).secondaryBackground,\n              elevation: 0.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),\n              child:\n                Text('In card',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n            ),\n            Card(\n              clipBehavior: Clip.antiAliasWithSaveLayer,\n              color: Color(0xFF112233),\n              elevation: 3.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0))),\n              child:\n                Padding(padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), child:\n                  Text('Padded',\n                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                  ),\n                ),\n            ),\n            Card(\n              clipBehavior: Clip.antiAliasWithSaveLayer,\n              color: FFAppState().tint,\n              elevation: (FFAppState().value).toDouble(),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),\n            ),\n            Card(\n              clipBehavior: Clip.antiAliasWithSaveLayer,\n              color: FlutterFlowTheme.of(context).secondaryBackground,\n              elevation: 0.0,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((FFAppState().value).toDouble()), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(8.0), bottomRight: Radius.circular(8.0))),\n              child:\n                Padding(padding: EdgeInsets.all(6.0), child:\n                  Text('Corner',\n                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                  ),\n                ),\n            ),\n            AlignedTooltip(\n              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Help', style: FlutterFlowTheme.of(context).bodyLarge)),\n              triggerMode: TooltipTriggerMode.tap,\n              preferredDirection: AxisDirection.down,\n              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,\n              elevation: 4.0,\n              borderRadius: BorderRadius.circular(8.0),\n              offset: 4.0,\n              tailBaseWidth: 24.0,\n              tailLength: 12.0,\n              waitDuration: const Duration(milliseconds: 100),\n              showDuration: const Duration(milliseconds: 1500),\n              child:\n                Text('Hover me',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n            ),\n            FFTooltipOnFocus(builder: (tooltipController) =>\n            AlignedTooltip(\n              controller: tooltipController,\n              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).bodyLarge)),\n              triggerMode: TooltipTriggerMode.tap,\n              preferredDirection: AxisDirection.down,\n              backgroundColor: FlutterFlowTheme.of(context).secondaryBackground,\n              elevation: 4.0,\n              borderRadius: BorderRadius.circular(8.0),\n              offset: 4.0,\n              tailBaseWidth: 24.0,\n              tailLength: 12.0,\n              waitDuration: const Duration(milliseconds: 100),\n              showDuration: const Duration(milliseconds: 1500),\n              child: const SizedBox(),\n            ),\n            ),\n            RichText(\n              textScaler: MediaQuery.of(context).textScaler,\n              text: TextSpan(\n                children: [\n                  TextSpan(\n                    text: 'Hello ',\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                  ),\n                  TextSpan(\n                    text: 'bold',\n                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),\n                  ),\n                  TextSpan(\n                    text: ' tap me',\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                    mouseCursor: SystemMouseCursors.click,\n                    recognizer: TapGestureRecognizer()..onTap = () async {\n                      ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                      ScaffoldMessenger.of(context).showSnackBar(\n                        SnackBar(content: Text('Span'), duration: Duration(milliseconds: 4000)),\n                      );\n                      context.safePop();\n                    },\n                  ),\n                  TextSpan(\n                    text: FFAppState().name,\n                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()),\n                  ),\n                  WidgetSpan(\n                    alignment: PlaceholderAlignment.baseline,\n                    baseline: TextBaseline.alphabetic,\n                    child: FFFocusIndicator(\n                      onTap: () async {\n                        context.safePop();\n                      },\n                      border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0),\n                      borderRadius: BorderRadius.circular(8.0),\n                      child: Text('focused', style: FlutterFlowTheme.of(context).bodyMedium,),\n                    ),\n                  ),\n                  TextSpan(\n                    text: 'still',\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                  ),\n                  WidgetSpan(\n                    alignment: PlaceholderAlignment.baseline,\n                    baseline: TextBaseline.alphabetic,\n                    child: FFFocusIndicator(\n                      onTap: () async {\n                        context.safePop();\n                      },\n                      border: FlutterFlowStyledBorder(side: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), style: FlutterFlowDashStyle.dashed, dashLength: 4.0),\n                      borderRadius: BorderRadius.circular(8.0),\n                      padding: EdgeInsets.all(2.0),\n                      child: Text('dashed', style: FlutterFlowTheme.of(context).bodyMedium,),\n                    ),\n                  ),\n                  TextSpan(\n                    text: (FFAppState().value).toString(),\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                  ),\n                ],\n                style: FlutterFlowTheme.of(context).titleLarge,\n              ),\n              textAlign: TextAlign.center,\n              maxLines: 2,\n            ),\n            InkWell(\n              onTap: () async {\n                context.safePop();\n              },\n              child:\n              Padding(padding: EdgeInsets.all(4.0), child:\n                RichText(\n                  textScaler: MediaQuery.of(context).textScaler,\n                  text: TextSpan(\n                    children: [\n                      TextSpan(\n                        text: 'RichText allows for various styles and features to be customized within one set of text, such as ',\n                        style: FlutterFlowTheme.of(context).bodyMedium,\n                      ),\n                      TextSpan(\n                        text: 'bold',\n                        style: FlutterFlowTheme.of(context).bodyMedium.override(fontWeight: FontWeight.w700),\n                      ),\n                    ],\n                    style: FlutterFlowTheme.of(context).bodyMedium,\n                  ),\n                ),\n              ),\n            ),\n            Column(\n              mainAxisSize: MainAxisSize.max,\n              mainAxisAlignment: MainAxisAlignment.start,\n              crossAxisAlignment: CrossAxisAlignment.start,\n              children: <Widget>[\n                const SizedBox(),\n              ],\n            ),";
+        assert_eq!(got, expected, "\n{got}");
+        assert_eq!(imports, [
+            "import '/flutter_flow/flutter_flow_theme.dart';",
+            "import '/flutter_flow/flutter_flow_util.dart';",
+            "import '/flutter_flow/flutter_flow_widgets.dart';",
+            "import '/app_state.dart';",
+            "import '/custom_code/actions/index.dart' as actions;",
+            "import '/custom_code/functions/index.dart' as functions;",
+            "import '/custom_code/widgets/index.dart' as custom_widgets;",
+            "import '/actions/action_blocks.dart' as action_blocks;",
+            "import '/components/rich_card_widget.dart';",
+            "import 'package:flutter/gestures.dart';",
+            "import '/flutter_flow/flutter_flow_focusable_action_detector.dart';",
+            "import '/flutter_flow/flutter_flow_styled_border.dart';",
+            "import 'package:flutter/material.dart';",
+            "import 'package:flutter/scheduler.dart';",
+            "import 'package:flutter/semantics.dart';",
+            "import 'package:flutter/services.dart';",
+            "import 'package:provider/provider.dart';",
+        ]);
+        let expected_component = "import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/custom_code/widgets/index.dart' as custom_widgets;\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/gestures.dart';\nimport 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n\nclass RichCardWidget extends StatefulWidget {\n  const RichCardWidget({super.key});\n\n\n  @override\n  State<RichCardWidget> createState() => _RichCardWidgetState();\n}\n\nclass _RichCardWidgetState extends State<RichCardWidget> {\n  final Map<String, dynamic> _ffValues = {};\n  final Map<String, FocusNode> _ffFocus = {};\n  final Map<String, dynamic> _ffSignatures = {};\n  final Map<String, dynamic> _ffEventSubscriptions = {};\n  final Map<String, PageController> _ffPageControllers = {};\n  final Map<String, ScrollController> _ffScrollControllers = {};\n  void _ffVariableChanged() { if (mounted) setState(() {}); }\n  @override\n  void dispose() {\n    ffVariableServices.removeListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) { node.dispose(); }\n    for (final signature in _ffSignatures.values) { signature.dispose(); }\n    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }\n    for (final controller in _ffPageControllers.values) { controller.dispose(); }\n    for (final controller in _ffScrollControllers.values) { controller.dispose(); }\n    super.dispose();\n  }\n  @override\n  void initState() { super.initState(); ffVariableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }\n  @override\n  Widget build(BuildContext context) {\n    return\n    Column(\n      mainAxisSize: MainAxisSize.max,\n      mainAxisAlignment: MainAxisAlignment.start,\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: <Widget>[\n        RichText(\n          textScaler: MediaQuery.of(context).textScaler,\n          text: TextSpan(\n            children: [\n              TextSpan(\n                text: 'RichText allows for various styles and features to be customized within one set of text, such as ',\n                style: FlutterFlowTheme.of(context).bodyMedium,\n              ),\n            ],\n            style: FlutterFlowTheme.of(context).bodyMedium,\n          ),\n        ),\n      ],\n    );\n  }\n}\n";
+        assert_eq!(component_code, expected_component, "\n{component_code}");
+        let expected_selectable = "            Builder(builder: (context) {\n              final selectionRegistrar = SelectionContainer.maybeOf(context);\n              final richText = RichText(\n                textScaler: MediaQuery.of(context).textScaler,\n                selectionRegistrar: selectionRegistrar,\n                selectionColor: DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor,\n                text: TextSpan(\n                  children: [\n                    TextSpan(\n                      text: 'Hello ',\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                    ),\n                    TextSpan(\n                      text: 'bold',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),\n                    ),\n                    TextSpan(\n                      text: ' tap me',\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                      mouseCursor: SystemMouseCursors.click,\n                      recognizer: TapGestureRecognizer()..onTap = () async {\n                        ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                        ScaffoldMessenger.of(context).showSnackBar(\n                          SnackBar(content: Text('Span'), duration: Duration(milliseconds: 4000)),\n                        );\n                        context.safePop();\n                      },\n                    ),\n                    TextSpan(\n                      text: FFAppState().name,\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()),\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FFFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        child: Text('focused', style: FlutterFlowTheme.of(context).bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: 'still',\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FFFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: FlutterFlowStyledBorder(side: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), style: FlutterFlowDashStyle.dashed, dashLength: 4.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        padding: EdgeInsets.all(2.0),\n                        child: Text('dashed', style: FlutterFlowTheme.of(context).bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: (FFAppState().value).toString(),\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                    ),\n                  ],\n                  style: FlutterFlowTheme.of(context).titleLarge,\n                ),\n                textAlign: TextAlign.center,\n                maxLines: 2,\n              );\n              if (selectionRegistrar == null) {\n                return richText;\n              }\n              return MouseRegion(\n                cursor: DefaultSelectionStyle.of(context).mouseCursor ?? SystemMouseCursors.text,\n                child: richText,\n              );\n            }),";
+        assert_eq!(selectable_got, expected_selectable, "\n{selectable_got}");
+    }
+
     /// The layout widgets' problems, in the order the issues list gives them: nested dynamic children below a
     /// Column, Row, Flex, Stack, Wrap, ListView and GridView, nested primary scrollables, a Row whose children hold
     /// a RichTextSpan. The list FlowApp::issues gave before Row, Column and Flex moved to the registry.

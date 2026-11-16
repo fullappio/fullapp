@@ -10,13 +10,13 @@ mod tests {
     use crate::app::*;
     use crate::model::*;
 
-    /// The panel's shapes, one a line, in drawing order: kind, rounded geometry, colour and text.
-    fn fingerprint(node: Node) -> String {
+    /// The panel's shapes, one a line, in drawing order: kind, rounded geometry, colour and text. The panel is the
+    /// one of the widget `id` of `node`: `node` itself, or one of its children (a RichText's span).
+    fn fingerprint_selected(node: Node, id: u64) -> String {
         let ctx = egui::Context::default();
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
         let mut project = Project::blank("Panels");
-        let id = node.id;
         // An image's picture: an asset of the project, or a network one that stays loading ("…/broken…": that
         // failed), so that the panel never depends on the disk or the network.
         if matches!(node.kind, Kind::Image | Kind::CircleImage) {
@@ -698,6 +698,128 @@ mod tests {
         ]
     }
 
+    /// The Card panel: new; colour, elevation and radius; each corner its own radius; padding; a theme widget style;
+    /// Color, Elevation, the radius and a corner from variables.
+    fn card_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Card, |_| {})),
+            ("styled", node(Kind::Card, |p| {
+                p.fill = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.elevation = 4.0;
+                p.radius = 16.0;
+            })),
+            ("theme_color", node(Kind::Card, |p| { p.fill = ColorRef::theme("Primary"); p.elevation = 2.5; p.radius = 0.0; })),
+            ("corners", node(Kind::Card, |p| {
+                p.radius = 16.0;
+                p.spec.insert("radii".into(), "4,8,12,16".into());
+            })),
+            ("padding", node(Kind::Card, |p| p.padding = [8.0, 4.0, 8.0, 4.0])),
+            ("theme_style", node(Kind::Card, |p| { p.widget_theme = 778; p.fill = ColorRef::theme("Secondary"); p.radius = 20.0; })),
+            ("bound", node(Kind::Card, |p| {
+                bind(p, "fill", "Color");
+                bind(p, "elevation", "Double");
+                bind(p, "radius", "Double");
+            })),
+            ("bound_corner", node(Kind::Card, |p| { bind(p, "radius_tl", "Double"); bind(p, "radius_br", "Double"); })),
+        ]
+    }
+
+    /// A span of a RichText, changed by `f`.
+    fn span(id: u64, text: &str, f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(Kind::RichTextSpan);
+        n.id = id;
+        n.props.text = text.into();
+        f(&mut n);
+        n
+    }
+
+    /// Three spans: plain, styled, tappable.
+    fn three_spans() -> Vec<Node> {
+        vec![
+            span(4261, "Hello ", |_| {}),
+            span(4262, "bold", |n| { n.props.bold = true; n.props.color = ColorRef::theme("Primary"); n.props.font_size = 18.0; }),
+            span(4263, " and tap me", |n| n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] })),
+        ]
+    }
+
+    fn rich_text(f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(Kind::RichText);
+        n.id = 4260;
+        for (i, c) in n.children.iter_mut().enumerate() { c.id = 4270 + i as u64; }
+        f(&mut n);
+        n
+    }
+
+    /// The RichText panel: new (seven spans); three spans, one tappable; no span; every text style row set; Primary
+    /// Family and bold; an empty theme style (the panel sets Body Medium); Font Size, Text Color, Line Height,
+    /// Letter Spacing and Max Lines from variables.
+    fn rich_text_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", rich_text(|_| {})),
+            ("three_spans", rich_text(|n| n.children = three_spans())),
+            ("no_spans", rich_text(|n| n.children.clear())),
+            ("styled", rich_text(|n| {
+                let p = &mut n.props;
+                p.style = "Title Large".into();
+                p.button.font_family = "Inter".into();
+                p.button.font_weight = 700;
+                p.font_size = 20.0;
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.button.line_height = 1.4;
+                p.button.letter_spacing = 0.5;
+                p.text_align = TextAlignment::Center;
+                p.max_lines = 2;
+            })),
+            ("primary_family", rich_text(|n| { n.props.button.font_family = "Primary Family".into(); n.props.bold = true; n.props.text_align = TextAlignment::Justify; })),
+            ("empty_style", rich_text(|n| n.props.style = String::new())),
+            ("bound", rich_text(|n| {
+                for (key, ty) in [("font_size", "Double"), ("text_color", "Color"), ("line_height", "Double"), ("letter_spacing", "Double"), ("max_lines", "Integer")] {
+                    bind(&mut n.props, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The RichTextSpan panel, its RichText around it: a new span; every style row set; a span with an action and
+    /// a focus border; a span whose text, colour and size come from variables; a Value Key.
+    fn rich_text_span_configurations() -> Vec<(&'static str, Node, u64)> {
+        let around = |s: Node| { let id = s.id; (rich_text(|n| n.children = vec![span(4264, "Before ", |_| {}), s]), id) };
+        let configs = vec![
+            ("plain", around(span(4265, "Hello World ", |_| {}))),
+            ("styled", around(span(4265, "Styled", |n| {
+                let p = &mut n.props;
+                p.style = "Title Medium".into();
+                p.color = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+                p.font_size = 18.0;
+                p.bold = true;
+                p.italic = true;
+                p.underline = true;
+            }))),
+            ("action", around(span(4265, "Tap", |n| {
+                n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Span".into(), millis: 4000 }] });
+                n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
+            }))),
+            ("bound", around(span(4265, "Name", |n| { bind(&mut n.props, "text", "String"); bind(&mut n.props, "color", "Color"); bind(&mut n.props, "font_size", "Double"); }))),
+            ("value_key", around(span(4265, "Keyed", |n| n.inspector.testing_key = "span-key".into()))),
+        ];
+        configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
+    }
+
+    #[test]
+    fn panel_fingerprint_card() {
+        compare("card", card_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_rich_text() {
+        compare("rich_text", rich_text_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_rich_text_span() {
+        compare_selected("rich_text_span", rich_text_span_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_button() {
         compare("button", button_configurations());
@@ -779,11 +901,16 @@ mod tests {
     }
 
     fn compare(widget: &str, configurations: Vec<(&'static str, Node)>) {
+        compare_selected(widget, configurations.into_iter().map(|(name, node)| { let id = node.id; (name, node, id) }).collect());
+    }
+
+    /// `compare` with the widget selected in each configuration (a span of the RichText).
+    fn compare_selected(widget: &str, configurations: Vec<(&'static str, Node, u64)>) {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/panels").join(widget);
         let update = std::env::var("UPDATE_PANELS").is_ok();
         let mut differ = vec![];
-        for (name, node) in configurations {
-            let now = fingerprint(node);
+        for (name, node, id) in configurations {
+            let now = fingerprint_selected(node, id);
             let path = dir.join(format!("{name}.txt"));
             if update {
                 std::fs::create_dir_all(&dir).unwrap();
