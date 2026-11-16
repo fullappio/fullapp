@@ -265,8 +265,12 @@ Le stockage (format 2) change une seule fois, à la fin de la phase.
 
 Ordre (du plus utilisé et du plus structurant au plus rare) :
 
-1. ☐ **Mise en page** : Container, Padding, Row, Column, Stack, Align, Expanded / Flexible, ☑ Spacer (registre, 16/11),
-   Wrap, Flex, SizedBox, ☑ Divider (registre, 16/11), ☑ VerticalDivider (registre, 16/11).
+1. ☐ **Mise en page** : Container, Padding, Row, Column, ☑ Stack (registre, 16/11), Align, Expanded / Flexible,
+   ☑ Spacer (registre, 16/11), ☑ Wrap (registre, 16/11), Flex, SizedBox, ☑ Divider (registre, 16/11),
+   ☑ VerticalDivider (registre, 16/11).
+   Enfants (16/11) : `dart::Call` porte le code de ses enfants (`Child::Lines`, lignes à niveau relatif) que
+   `Gen::children_block` / `Gen::block` écrit là où l'appel sera imprimé (imports dans `Gen::imports`, corps
+   d'actions laissés à la marge) ; Row, Column, Flex et ListView s'en serviront.
    Notes (16/11) : `dart::Call` a une mise en page sur une ligne (`Spacer(flex: 1),`) ; la largeur des
    séparateurs s'appelle `lineWidth` pour l'agent, pas `width` : son project.json peut porter le champ stocké
    `width` (un autre champ), le nom Flutter viendra avec le format 2.
