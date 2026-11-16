@@ -17,6 +17,17 @@ mod tests {
         app.screenshot = None;
         let mut project = Project::blank("Panels");
         let id = node.id;
+        // An image's picture: an asset of the project, or a network one that stays loading ("…/broken…": that
+        // failed), so that the panel never depends on the disk or the network.
+        if matches!(node.kind, Kind::Image | Kind::CircleImage) {
+            let source = node.props.image_path.trim().to_string();
+            if source.starts_with("assets/") {
+                project.assets.push(source);
+            } else if crate::media::is_remote(&source) {
+                let state = if source.contains("broken") { crate::media::ImageState::Error("Could not download image. Check the URL and try again.".into()) } else { crate::media::ImageState::Loading };
+                crate::media::preset(&ctx, &source, state);
+            }
+        }
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -530,6 +541,87 @@ mod tests {
                 }
             })),
         ]
+    }
+
+    /// An image with the sample photo (no path: the field shows the picsum.photos URL), changed by `f`.
+    fn image(kind: Kind, f: impl FnOnce(&mut Props)) -> Node {
+        node(kind, |p| { p.image_path = String::new(); f(p) })
+    }
+
+    /// The Image panel: the sample photo; a network picture (loading, then failed); an asset; the path from a
+    /// variable; Box Fit contain and scale down; Use Blur Hash with a short hash, with a hash and an infinite width,
+    /// and from variables; Cached; Show Error Image, an alignment, Make Expandable and Use Hero Animation; % and ∞
+    /// sizes; auto sizes; each corner its own radius with Mem Width / Height; every other ⚙ from a variable.
+    fn image_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", image(Kind::Image, |_| {})),
+            ("network", image(Kind::Image, |p| p.image_path = "https://example.com/photo.png".into())),
+            ("network_failed", image(Kind::Image, |p| p.image_path = "https://example.com/broken.png".into())),
+            ("asset", image(Kind::Image, |p| p.image_path = "assets/images/photo.png".into())),
+            ("bound_path", image(Kind::Image, |p| bind(p, "image_path", "ImagePath"))),
+            ("fit_contain", image(Kind::Image, |p| p.image_fit = ImageFit::Contain)),
+            ("fit_scale_down", image(Kind::Image, |p| p.image_fit = ImageFit::ScaleDown)),
+            ("blur_short", image(Kind::Image, |p| { p.spec.insert("blur_hash".into(), "true".into()); p.spec.insert("blur_hash_string".into(), "LEH".into()); })),
+            ("blur_fill", image(Kind::Image, |p| {
+                p.spec.insert("blur_hash".into(), "true".into());
+                p.spec.insert("blur_hash_string".into(), "LEHV6nWB2yk8".into());
+                p.width_mode = SizeMode::Fill;
+            })),
+            ("blur_off", image(Kind::Image, |p| { p.spec.insert("blur_hash".into(), "false".into()); p.spec.insert("blur_hash_string".into(), "LEHV6nWB2yk8".into()); })),
+            ("blur_bound", image(Kind::Image, |p| { bind(p, "use_blur_hash", "Boolean"); bind(p, "blur_hash_string", "String"); })),
+            ("cached", image(Kind::Image, |p| { p.form.cached = true; p.image_path = "https://example.com/photo.png".into(); })),
+            ("switches", image(Kind::Image, |p| {
+                p.form.error_image = true;
+                p.form.image_align = Align9 { x: 1, y: -1 };
+                p.form.expandable = true;
+                p.form.hero = true;
+            })),
+            ("sizes", image(Kind::Image, |p| {
+                p.width = 50.0;
+                p.spec.insert("width_unit".into(), "%".into());
+                p.height_mode = SizeMode::Fill;
+            })),
+            ("auto_size", image(Kind::Image, |p| { p.width_mode = SizeMode::Auto; p.height_mode = SizeMode::Auto; })),
+            ("corners_mem", image(Kind::Image, |p| {
+                p.radius = 16.0;
+                p.spec.insert("radii".into(), "4,8,12,16".into());
+                p.spec.insert("mem_w".into(), "300".into());
+                p.spec.insert("mem_h".into(), "150.5".into());
+            })),
+            ("bound", image(Kind::Image, |p| {
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("mem_width", "Integer"), ("mem_height", "Integer"), ("radius_tl", "Double"), ("error_image", "Boolean")] {
+                    bind(p, key, ty);
+                }
+            })),
+            ("bound_radius", image(Kind::Image, |p| bind(p, "radius", "Double"))),
+        ]
+    }
+
+    /// The CircleImage panel: the sample photo; a network picture (loading, then failed); an asset; the path from a
+    /// variable; a % diameter; Cached, Show Error Image and Make Expandable; Diameter and Show Error Image from
+    /// variables; a height other than the diameter (the panel sets it back).
+    fn circle_image_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", image(Kind::CircleImage, |_| {})),
+            ("network", image(Kind::CircleImage, |p| p.image_path = "https://example.com/photo.png".into())),
+            ("network_failed", image(Kind::CircleImage, |p| p.image_path = "https://example.com/broken.png".into())),
+            ("asset", image(Kind::CircleImage, |p| p.image_path = "assets/images/photo.png".into())),
+            ("bound_path", image(Kind::CircleImage, |p| bind(p, "image_path", "ImagePath"))),
+            ("percent", image(Kind::CircleImage, |p| { p.width = 30.0; p.spec.insert("width_unit".into(), "%".into()); })),
+            ("switches", image(Kind::CircleImage, |p| { p.form.cached = true; p.form.error_image = true; p.form.expandable = true; })),
+            ("bound", image(Kind::CircleImage, |p| { bind(p, "width", "Double"); bind(p, "error_image", "Boolean"); })),
+            ("other_height", image(Kind::CircleImage, |p| { p.width = 120.0; p.height = 80.0; p.image_fit = ImageFit::Contain; })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_image() {
+        compare("image", image_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_circle_image() {
+        compare("circle_image", circle_image_configurations());
     }
 
     #[test]

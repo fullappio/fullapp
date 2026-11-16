@@ -281,6 +281,13 @@ pub fn forget(ctx: &Context, source: &str) {
     cache(ctx).lock().unwrap().remove(source);
 }
 
+/// Tests: what `load` gives for `source` from now on, without reading or downloading it (a panel drawn headless
+/// must not depend on the network).
+#[cfg(test)]
+pub fn preset(ctx: &Context, source: &str, state: ImageState) {
+    cache(ctx).lock().unwrap().insert(source.into(), (Instant::now(), state));
+}
+
 pub fn load(ctx: &Context, source: &str) -> ImageState {
     let cache = cache(ctx);
     {

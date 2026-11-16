@@ -557,6 +557,107 @@ mod tests {
         assert_eq!(got, expected, "\n{got}");
     }
 
+    /// Images and circle images in their main states: a network picture with Blur Hash, Mem Width, an error image, an
+    /// alignment and the hero animation; a cached network picture with an error image, Mem Height, Box Fit contain
+    /// and its own corners; an asset, expandable, sized in % and ∞; a cached picture whose path comes from a
+    /// variable; Blur Hash and its string from variables over the sample photo, cached; the size, the radius and the
+    /// error image from variables, expandable with the hero; a circle of an asset in %, cached and expandable; a
+    /// circle with its diameter and path from variables and Mem Width. The code the generator wrote before they moved
+    /// to the registry, with the page's imports.
+    #[test]
+    fn images_export_as_before() {
+        use crate::model::{Align9, ImageFit, SizeMode, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let mut p = Project::blank("Images");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("hash", VarType::String, "LEHV6nWB2yk8"));
+        p.app_state.push(crate::model::Variable::new("photo", VarType::ImagePath, "https://example.com/v.png"));
+        let image = |id: u64, path: &str| { let mut n = Node::new(Kind::Image); n.id = id; n.props.image_path = path.into(); n.props.image_seed = 7; n };
+        let mut blur = image(9101, "https://example.com/a.png");
+        blur.props.spec.insert("blur_hash".into(), "true".into());
+        blur.props.spec.insert("blur_hash_string".into(), "LEHV6nWB2yk8".into());
+        blur.props.spec.insert("mem_w".into(), "300".into());
+        blur.props.form.error_image = true;
+        blur.props.form.image_align = Align9 { x: -1, y: 1 };
+        blur.props.form.hero = true;
+        let mut cached = image(9102, "https://example.com/b.png");
+        cached.props.form.cached = true;
+        cached.props.form.error_image = true;
+        cached.props.spec.insert("mem_h".into(), "200".into());
+        cached.props.image_fit = ImageFit::Contain;
+        cached.props.radius = 16.0;
+        cached.props.spec.insert("radii".into(), "4,8,12,16".into());
+        let mut asset = image(9103, "assets/images/photo.png");
+        asset.props.form.expandable = true;
+        asset.props.width = 50.0;
+        asset.props.spec.insert("width_unit".into(), "%".into());
+        asset.props.height_mode = SizeMode::Fill;
+        asset.props.image_fit = ImageFit::FitWidth;
+        let mut bound_path = image(9104, "https://example.com/c.png");
+        bound_path.props.form.cached = true;
+        bound_path.props.form.error_image = true;
+        bind(&mut bound_path.props, "image_path", "photo", "ImagePath");
+        let mut bound_blur = image(9105, "");
+        bound_blur.props.form.cached = true;
+        bind(&mut bound_blur.props, "use_blur_hash", "flag", "Boolean");
+        bind(&mut bound_blur.props, "blur_hash_string", "hash", "String");
+        bind(&mut bound_blur.props, "error_image", "flag", "Boolean");
+        let mut bound = image(9106, "https://example.com/d.png");
+        bound.props.form.expandable = true;
+        bound.props.form.hero = true;
+        for (key, name, ty) in [("width", "value", "Double"), ("radius", "value", "Double"), ("error_image", "flag", "Boolean"), ("mem_width", "value", "Integer")] {
+            bind(&mut bound.props, key, name, ty);
+        }
+        let mut circle = Node::new(Kind::CircleImage);
+        circle.id = 9107;
+        circle.props.image_path = "assets/images/photo.png".into();
+        circle.props.width = 30.0;
+        circle.props.spec.insert("width_unit".into(), "%".into());
+        circle.props.form.cached = true;
+        circle.props.form.expandable = true;
+        circle.props.spec.insert("mem_w".into(), "64".into());
+        let mut bound_circle = Node::new(Kind::CircleImage);
+        bound_circle.id = 9108;
+        bound_circle.props.spec.insert("mem_w".into(), "120".into());
+        bound_circle.props.image_fit = ImageFit::Contain;
+        bind(&mut bound_circle.props, "width", "value", "Double");
+        bind(&mut bound_circle.props, "image_path", "photo", "ImagePath");
+        p.pages[0].root.children = vec![blur, cached, asset, bound_path, bound_blur, bound, circle, bound_circle];
+        let file = crate::codegen::page_file(&p, &p.pages[0]);
+        let code = crate::codegen::all_files(&p).into_iter().find(|f| f.path == file.path).unwrap().text;
+        let imports: Vec<&str> = code.lines().filter(|l| l.starts_with("import ")).collect();
+        let start = code.find("Hero(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
+        let end = start + code[start..].find("\n          ],").unwrap();
+        let got = &code[start..end];
+        // Blur Hash gives OctoImage (memCacheWidth); Cached, CachedNetworkImage keeping cacheHeight and errorWidget,
+        // which also replaces errorBuilder on an Image whose path is a variable; a bound error image keeps
+        // errorBuilder; Mem Width from a variable isn't written; a circle writes neither Cached nor Make Expandable,
+        // and always its error image.
+        let expected = "            Hero(tag: 'image9101', transitionOnUserGestures: true, child:\n            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: OctoImage(placeholderBuilder: (context) => 'LEHV6nWB2yk8'.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage('LEHV6nWB2yk8'), fit: BoxFit.cover)), image: NetworkImage('https://example.com/a.png'), memCacheWidth: 300,\n              width: 200.0,\n              height: 200.0,\n              fit: BoxFit.cover,\n              alignment: Alignment(-1.0, 1.0),\n              errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),\n            )),\n            ),\n            ClipRRect(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)), child: CachedNetworkImage(fadeInDuration: Duration.zero, fadeOutDuration: Duration.zero, imageUrl: 'https://example.com/b.png', cacheHeight: 200,\n              width: 200.0,\n              height: 200.0,\n              fit: BoxFit.contain,\n              errorWidget: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),\n            )),\n            InkWell(splashColor: Colors.transparent, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => Scaffold(backgroundColor: Colors.black, body: GestureDetector(onTap: () => Navigator.pop(context), child: Center(child: InteractiveViewer(child:\n              Image.asset('assets/images/photo_4d6977d572e3f215.png', fit: BoxFit.contain))))))),\n              child:\n            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.asset('assets/images/photo_4d6977d572e3f215.png',\n              width: MediaQuery.sizeOf(context).width * 0.50,\n              height: double.infinity,\n              fit: BoxFit.fitWidth,\n            )),\n            ),\n            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image(image: (FFAppState().photo).startsWith('http') ? NetworkImage(FFAppState().photo) : AssetImage(FFAppState().photo) as ImageProvider,\n              width: 200.0,\n              height: 200.0,\n              fit: BoxFit.cover,\n              errorWidget: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),\n            )),\n            ClipRRect(borderRadius: BorderRadius.circular(8.0), child: OctoImage(placeholderBuilder: (context) => FFAppState().hash.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage(FFAppState().hash), fit: BoxFit.cover)), image: CachedNetworkImageProvider('https://picsum.photos/seed/7/600'),\n              width: 200.0,\n              height: 200.0,\n              fit: BoxFit.cover,\n              errorBuilder: (FFAppState().flag) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,\n            )),\n            SizedBox(width: (FFAppState().value).toDouble(), height: null, child:\n              InkWell(splashColor: Colors.transparent, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => Scaffold(backgroundColor: Colors.black, body: GestureDetector(onTap: () => Navigator.pop(context), child: Center(child: InteractiveViewer(child:\n                Image.network('https://example.com/d.png', fit: BoxFit.contain))))))),\n                child:\n              Hero(tag: 'image9106', transitionOnUserGestures: true, child:\n              ClipRRect(borderRadius: BorderRadius.circular((FFAppState().value).toDouble()), child: Image.network('https://example.com/d.png',\n                width: (FFAppState().value).toDouble(),\n                height: 200.0,\n                fit: BoxFit.cover,\n                errorBuilder: (FFAppState().flag) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,\n              )),\n              ),\n              ),\n            ),\n            Container(width: 30.0, height: 30.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),\n              child: Image.asset('assets/images/photo_4d6977d572e3f215.png', cacheWidth: 64, width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),\n            ),\n            SizedBox(width: (FFAppState().value).toDouble(), height: null, child:\n              Container(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),\n                child: Image(image: (FFAppState().photo).startsWith('http') ? NetworkImage(FFAppState().photo) : AssetImage(FFAppState().photo) as ImageProvider, width: double.infinity, height: double.infinity, fit: BoxFit.contain, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),\n              ),\n            ),";
+        assert_eq!(got, expected, "\n{got}");
+        assert_eq!(imports, [
+            "import '/flutter_flow/flutter_flow_theme.dart';",
+            "import '/flutter_flow/flutter_flow_util.dart';",
+            "import '/flutter_flow/flutter_flow_widgets.dart';",
+            "import '/app_state.dart';",
+            "import '/custom_code/actions/index.dart' as actions;",
+            "import '/custom_code/functions/index.dart' as functions;",
+            "import '/custom_code/widgets/index.dart' as custom_widgets;",
+            "import '/actions/action_blocks.dart' as action_blocks;",
+            "import 'package:flutter/material.dart';",
+            "import 'package:cached_network_image/cached_network_image.dart';",
+            "import 'package:octo_image/octo_image.dart';",
+            "import 'package:flutter_blurhash/flutter_blurhash.dart';",
+            "import 'package:flutter/scheduler.dart';",
+            "import 'package:flutter/semantics.dart';",
+            "import 'package:flutter/services.dart';",
+            "import 'package:provider/provider.dart';",
+        ]);
+    }
+
     /// The layout widgets' problems, in the order the issues list gives them: nested dynamic children below a
     /// Column, Row, Flex, Stack, Wrap, ListView and GridView, nested primary scrollables, a Row whose children hold
     /// a RichTextSpan. The list FlowApp::issues gave before Row, Column and Flex moved to the registry.
