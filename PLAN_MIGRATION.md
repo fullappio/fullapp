@@ -470,7 +470,28 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    PinCode 6 états, CreditCardForm 5, Signature 5 ; export : `form_specialised_widgets_export_as_before` (page entière,
    flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/form_specialised*`).
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
-   ListTile, SlidableListTile.
+   ☑ ListTile, ☑ SlidableListTile et ses enfants SlidableActionWidget (registre, 16/11).
+   ListTile, SlidableListTile, SlidableActionWidget (16/11) : ListTile dans `widgets/list_tile.rs` (avec ce que les
+   tuiles de la famille 3 partageaient déjà : Title / Subtitle, `titleStyle` / `subtitleStyle`), SlidableListTile et
+   son type enfant dans `widgets/slidable_list_tile.rs` (`SPEC`, `ACTION`). Props de ListTile : `title`, `subtitle`,
+   `titleStyle`, `subtitleStyle`, `tileColor` (champ stocké `fill`, ⚙ « fill » pour l'agent), `contentPadding` (null :
+   12, 0, 12, 0), `borderRadius` (champ stocké `radius`, ⚙ « radius » : BorderRadius.circular), `cornerRadii`
+   (`list_tile.radius`, null tant que le panneau ne l'a pas posé, ⚙ par coin ; le `borderRadius` des tuiles de la
+   famille 3 est ce champ-là, ici il est `radius`), `dense`, `leadingIcon` (spec `leading_icon`), `trailingIcon`,
+   `trailingIconSize`, `trailingIconColor` (champs stockés `icon`, `icon_size`, `color`) ; SlidableListTile : `title`,
+   `titleThemeStyle` (champ stocké `style`), `subtitle`, `subtitleThemeStyle`, `trailingIcon`, `tileColor`,
+   `borderRadius` (sans ligne du panneau, écrit dans `shape`) ; SlidableActionWidget : `actionLabel` (le `label` de
+   Flutter ; le champ stocké `label` est un autre champ), `backgroundColor`, `icon`. Code : `Child::Open` pour
+   `Material(color: Colors.transparent, child: ListTile(` … `)),` ; le Slidable en arbre (`endActionPane` en
+   `Arg::Call`, les SlidableAction en `Arg::List`, onPressed avec actions en `Arg::Lines` de `Gen::block`) ; le paquet
+   flutter_slidable reste dans codegen.rs. Panneau : les mêmes appels ; les ⚙ de Leading / Trailing Icon Properties,
+   placées d'après le curseur avant la section et dessinées après elle quelle que soit la recherche, sont des
+   `Section::Always` ; « Slidable Properties » (bascule ListTile ↔ SlidableListTile, Add Action), qui change le type
+   et les enfants, est `slidable_list_tile::slidable_properties`, appelée par right.rs à sa place ; le panneau de
+   l'action remplace tout le panneau (`action_panel`, comme celui d'un RichTextSpan). La règle « ListTile is slidable
+   but has no Slidable Actions » est `slidable_list_tile::missing_actions`, appelée par `project_issues` à sa place.
+   Signatures T4 : ListTile 8 états, SlidableListTile 7, SlidableActionWidget 6 ; export : `list_tiles_export_as_before`
+   (page entière, flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/list_tiles*`).
 5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
 6. ☐ **Spécialisés** : Calendar, Chart, GoogleMap, StaticMap, PlacePicker, lecteurs audio / vidéo / YouTube,
    WebView, PDF, Barcode, Rive, Lottie, SwipeableStack, Draggable, MouseRegion, FlippableCard, Transform,
@@ -575,6 +596,16 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Signature | Une largeur fixe ou en % est affichée et enregistrée, jamais exportée ; seule une largeur liée à une variable l'est (SizedBox de `node_inner`) (vu dans le test) | Signature de la largeur de son parent au lieu de la sienne |
 | Signature | Une hauteur (ou largeur) liée à une variable ajoute un `SizedBox(width: …, height: …)` extérieur en plus de sa `height` (vu dans le test) | Double boîte inutile dans le Dart, comme Container |
 | CreditCardForm | Text Align et Text Overflow Replacement de Text Style sont affichés et enregistrés, jamais exportés (lu dans le code) | Réglages sans effet |
+| ListTile | Une variable sur l'icône de tête (⚙ de « Leading Icon Properties », type String) est écrite telle quelle : `leading: Icon(FFAppState().name)` (vu dans `list_tiles_export_as_before`) | **Le Dart ne compile pas** (Icon attend un IconData) |
+| ListTile | La ⚙ de Color (la couleur de la tuile) est rangée sous « color », la clé de la ⚙ d'Icon Color : elle colore l'icône de fin, jamais `tileColor` (l'export lit « fill ») ; les deux ⚙ ont le même identifiant egui (vu dans le test et dans les signatures T4) | Couleur de tuile liée sans effet ; avertissements egui « First use / Second use of widget ID » |
+| ListTile | Avec Icon Color vide (« Unset »), sa ⚙ est ignorée : l'icône de fin reste Secondary Text (vu dans le test) | Couleur liée sans effet |
+| ListTile | Les ⚙ de Dense et de Trailing Icon Properties sont affichées et enregistrées, jamais exportées (vu dans le test) | Réglages sans effet |
+| ListTile | Une ⚙ de coin sur une tuile dont les coins n'ont jamais été posés (import, agent, panneau pas encore ouvert) est ignorée : `BorderRadius.circular(…)` (lu dans le code) | Coin lié sans effet |
+| ListTile | Le panneau pose les coins (Border Radius recopié) quand ils manquent et recopie le coin haut gauche dans Border Radius, à chaque dessin (lu dans le code) | Changement sans action de la personne (sans effet sur l'export tant que les coins sont égaux) |
+| SlidableListTile | La ⚙ de Color est rangée sous « color », l'export lit « fill » (vu dans le test) | Couleur liée sans effet |
+| SlidableListTile | Une ListTile rendue Slidable garde ses props, mais l'export ne lit que le style du thème `style` (Body Medium pour une ListTile : le titre passe de Title Large à bodyMedium) ; les looks du titre et du sous-titre, l'icône de tête, la taille et la couleur de l'icône de fin, Content Padding, les coins et Dense sont ignorés, et le panneau ne les montre plus (vu dans le test) | La tuile change d'apparence dans l'app en devenant Slidable |
+| SlidableListTile | `extentRatio` vaut 0,25 par action : au-delà de 4 actions il dépasse 1 (`extentRatio: 1.25`), et 0 sans action, ce que refuse `ActionPane` (`assert(extentRatio > 0 && extentRatio <= 1)`, flutter_slidable 3.1) (lu dans le code ; sans action, le projet a déjà une erreur) | Erreur d'assertion à l'exécution (debug) |
+| SlidableListTile | Border Radius (`radius`, écrit dans `shape`) n'a aucune ligne dans le panneau (lu dans le code) | Réglable seulement par l'agent |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
