@@ -208,6 +208,10 @@ pub fn glyph(value: &str) -> char {
 
 /// The font an icon value's glyph is drawn with.
 pub fn font(value: &str, size: f32) -> FontId {
+    // egui can't lay out a glyph at size 0 (or negative, or NaN) and panics: an Icon whose size was emptied in the
+    // panel, or set to 0 by the agent, crashed the editor each time its page was drawn. Drawn tiny instead; the
+    // export keeps the stored size.
+    let size = if size.is_finite() { size.max(0.1) } else { 0.1 };
     if brand_parts(value).is_some() { return FontId::new(size, FontFamily::Name(coded_family(value).into())); }
     if let Some((family, _, _)) = custom_parts(value).filter(|(f, _, _)| font_loaded(f)) { return FontId::new(size, FontFamily::Name(format!("icons-{family}").into())); }
     if let Some(name) = value.strip_prefix("fa:") {

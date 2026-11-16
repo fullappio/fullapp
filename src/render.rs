@@ -381,7 +381,9 @@ impl<'a> Renderer<'a> {
         // The theme's own font when it was found and loaded (icon_picker::register_project_fonts).
         let theme_font = if st.heading_font { &self.project.theme.heading_font } else { &self.project.theme.body_font };
         let fam = crate::icon_picker::text_family(theme_font, b).unwrap_or(if b { bold_family() } else { FontFamily::Proportional });
-        (FontId::new(size * self.s * self.rt.text_scale.unwrap_or(1.0), fam), b)
+        // egui panics on a glyph size of 0 (a theme style of size 0, a text scale of 0): drawn tiny instead.
+        let size = size * self.s * self.rt.text_scale.unwrap_or(1.0);
+        (FontId::new(if size.is_finite() { size.max(0.1) } else { 0.1 }, fam), b)
     }
 
     /// Text laid out with the Text / Button extras: weight, italic, underline, strikethrough,

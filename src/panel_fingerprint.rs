@@ -618,3 +618,37 @@ mod tests {
         assert!(differ.is_empty(), "the {widget} panel draws differently:\n{}", differ.join("\n"));
     }
 }
+
+#[cfg(test)]
+mod icon_size_zero {
+    use crate::app::*;
+    use crate::model::*;
+
+    /// An Icon of size 0 (an emptied Icon Size field, or an agent's `size: 0`) crashed the editor while drawing the
+    /// canvas (egui: "Bad px_scale_factor: 0"), every time the page was opened.
+    #[test]
+    fn a_zero_size_icon_draws_without_crashing() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Icons");
+        for kind in [Kind::Icon, Kind::IconButton, Kind::ToggleIcon, Kind::Button] {
+            let mut n = Node::new(kind);
+            if n.props.icon.is_empty() { n.props.icon = "star".into(); }
+            n.props.icon_size = 0.0;
+            project.pages[0].root.children.push(n);
+        }
+        let mut text = Node::new(Kind::Text);
+        text.props.style = "Tiny".into();
+        project.pages[0].root.children.push(text);
+        // A theme text style of size 0.
+        let mut tiny = project.theme.styles[0].clone();
+        tiny.name = "Tiny".into();
+        tiny.size = 0.0;
+        project.theme.styles.push(tiny);
+        app.open_project(project, None);
+        for _ in 0..3 {
+            crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 1000.0], vec![]);
+        }
+    }
+}
