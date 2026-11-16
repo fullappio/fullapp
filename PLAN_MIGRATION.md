@@ -309,7 +309,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Divider | « Line Style » ne propose que « Solid » et n'enregistre rien | Réglage sans effet |
 | Spacer | Le panneau borne flex à 1–99, l'agent peut écrire 0 ou plus ; 0 est exporté comme 1 | Incohérence panneau / agent |
 | (tous) | Les corps des callbacks d'actions sont générés sur un `Gen` séparé : leurs imports et `uses_state` sont perdus | Import manquant possible dans un callback |
-| Container | ∞ dans Min / Max W et H est rangé comme `f32::INFINITY`, que serde_json écrit `null` et ne relit pas (« invalid type: null, expected f32 ») | Après un clic sur ∞, `set_props` de l'agent est refusé ; un project.json enregistré ainsi ne se relit plus |
+| Container | ∞ dans Min / Max W et H était rangé comme `f32::INFINITY`, que serde_json écrit `null` et ne relit pas | **Corrigé le 16/11** (le projet ne se rouvrait plus) : enregistré `"infinity"`, un ancien `null` se relit comme ∞ ; test `an_infinite_container_size_saves_and_opens_again` |
 | Container | La grille « Child Alignment » réutilise les identifiants de la grille « Alignment » commune ; les deux modifient `align` | Avertissements egui « First use / Second use of widget ID » (9 paires), comme Stack |
 | Container | Une largeur ou une hauteur liée à une variable ajoute un `SizedBox(width: …, height: null)` extérieur en plus de la sienne | Double boîte inutile dans le Dart (vu dans `containers_export_as_before`) |
 | Text | « Min Font Size » affichait `10.100000381469727` pour 10.1 (f32 affiché en f64) ; le registre affiche `10.1` | Corrigé de fait par le passage au registre (affichage seulement) |

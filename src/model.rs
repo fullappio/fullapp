@@ -1348,6 +1348,27 @@ pub struct ButtonExtras {
     pub icon_padding: [f32; 4],
 }
 
+/// An f32 that may be infinite, saved as "infinity". A null (what earlier builds wrote for ∞) reads as ∞.
+mod f32_infinity {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(v: &f32, s: S) -> Result<S::Ok, S::Error> {
+        if v.is_infinite() { s.serialize_str("infinity") } else { s.serialize_f32(*v) }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Stored { Number(f32), Text(String), Null(()) }
+        Ok(match Stored::deserialize(d)? {
+            Stored::Number(v) => v,
+            Stored::Text(s) if s == "infinity" => f32::INFINITY,
+            Stored::Text(s) => return Err(serde::de::Error::custom(format!("{s} isn't a size"))),
+            Stored::Null(()) => f32::INFINITY,
+        })
+    }
+}
+
 /// Container settings from the original's Container Properties, Box Shadow, Background Image,
 /// Implicit Animated and Safe Area rows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1357,10 +1378,15 @@ pub struct ContainerExtras {
     pub border_style: String,
     /// Top, right, bottom, left.
     pub border_sides: [bool; 4],
-    /// 0 means unset.
+    /// 0 means unset; ∞ (the panel's ∞ button) is saved as "infinity" (JSON has no infinity: it used to be written
+    /// null, and the project then failed to open).
+    #[serde(with = "f32_infinity")]
     pub min_width: f32,
+    #[serde(with = "f32_infinity")]
     pub min_height: f32,
+    #[serde(with = "f32_infinity")]
     pub max_width: f32,
+    #[serde(with = "f32_infinity")]
     pub max_height: f32,
     pub clip: bool,
     pub box_shadow: bool,
@@ -3683,5 +3709,27 @@ mod format_tests {
         let mut v = serde_json::to_value(Project::blank("New")).unwrap();
         v["format_version"] = (PROJECT_FORMAT + 1).into();
         assert!(project_from_value(v).unwrap_err().contains("newer FlowCraft Studio"));
+    }
+}
+
+#[cfg(test)]
+mod infinity_tests {
+    use super::*;
+
+    /// ∞ on a Container's Max W used to be saved as null, and the project then failed to open.
+    #[test]
+    fn an_infinite_container_size_saves_and_opens_again() {
+        let mut p = Project::blank("Infinity");
+        let mut c = Node::new(Kind::Container);
+        c.props.container.max_width = f32::INFINITY;
+        c.props.container.min_height = 40.0;
+        p.pages[0].root.children.push(c);
+        let saved = serde_json::to_string(&p).unwrap();
+        assert!(saved.contains("\"max_width\":\"infinity\""), "{saved}");
+        let opened = project_from_json(&saved).unwrap();
+        assert_eq!(opened, p);
+        // A project saved by an earlier build (null) opens with ∞.
+        let old = saved.replace("\"max_width\":\"infinity\"", "\"max_width\":null");
+        assert_eq!(project_from_json(&old).unwrap(), p);
     }
 }
