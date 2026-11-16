@@ -49,8 +49,7 @@ fn load(dir: &Path) -> Result<Project, String> {
 }
 
 fn save(dir: &Path, p: &Project) -> Result<(), String> {
-    let text = serde_json::to_string_pretty(p).map_err(|e| e.to_string())?;
-    std::fs::write(file(dir), text).map_err(|e| e.to_string())
+    std::fs::write(file(dir), crate::model::project_to_json(p)).map_err(|e| e.to_string())
 }
 
 /// A widget the agent described, completed with defaults and given fresh ids.
@@ -229,7 +228,10 @@ mod tests {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/mcp");
         std::fs::create_dir_all(dir.join("flowcraft")).unwrap();
         let p = crate::codegen::kitchen_sink();
-        std::fs::write(file(&dir), serde_json::to_string(&p).unwrap()).unwrap();
+        // The agent's copy is a format-2 file (compact widgets): the tools read it and write it the same way.
+        crate::ai_builder::write_project_file(&dir, &p).unwrap();
+        assert!(std::fs::read_to_string(file(&dir)).unwrap().contains("\"format_version\": 2"));
+        assert!(load(&dir).unwrap() == p);
         assert!(call(&dir, "get_project", &json!({})).unwrap().contains("Pages:"));
         call(&dir, "add_page", &json!({ "name": "Booking", "set_initial": true, "root": { "kind": "Column", "children": [{ "kind": "Text", "props": { "text": "Book" } }] } })).unwrap();
         let q = load(&dir).unwrap();
@@ -257,5 +259,11 @@ mod tests {
         assert!(call(&dir, "get_schema", &json!({ "kind": "Spaceship" })).is_err());
         assert!(call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("OK:") || call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("ERROR:"));
         assert!(call(&dir, "delete_page", &json!({ "page": "Nope" })).is_err());
+        // What the tools saved is a format-2 file that the builder loads back with every change.
+        let saved = std::fs::read_to_string(file(&dir)).unwrap();
+        assert!(saved.contains("\"format_version\": 2") && saved.len() < serde_json::to_string_pretty(&after).unwrap().len() / 5);
+        let loaded = crate::ai_builder::load_agent_project(&saved, &p).unwrap();
+        assert!(loaded == load(&dir).unwrap());
+        assert_eq!(loaded.pages.iter().find(|x| x.name == "Booking").unwrap().root.find(button).unwrap().props.text, "Book now");
     }
 }

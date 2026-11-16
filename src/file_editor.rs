@@ -1394,7 +1394,7 @@ mod tests {
             let path=dir.join(format!("retry-{existing}.json"));
             app.path=Some(path.clone());
             assert!(save_draft(&mut app,MAIN,&mut draft));
-            let loaded:Project=serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+            let loaded=crate::model::project_from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
             assert_eq!(configuration(&loaded).files[MAIN],edit);
             assert_eq!(draft.baseline,edit);
             assert_eq!(configuration(&loaded).folders,configuration(&before).folders);

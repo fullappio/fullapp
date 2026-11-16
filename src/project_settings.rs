@@ -1030,11 +1030,21 @@ fn environment(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
     }
 }
 
-fn branch_snapshot(p: &Project) -> String {
+/// The project as a branch keeps it: without the save time and the branches themselves.
+fn branch_state(p: &Project) -> Project {
     let mut snapshot = p.clone();
     snapshot.updated=0;
     snapshot.settings.retain(|k, _| !k.starts_with("collab."));
-    serde_json::to_string(&snapshot).unwrap()
+    snapshot
+}
+/// A branch's snapshot as stored in the project's settings: a project file on one line (compact widgets, read back by
+/// `model::project_from_json`). Older snapshots are format-1 files, read the same way.
+fn branch_snapshot(p: &Project) -> String {
+    serde_json::to_string(&crate::model::project_to_value(&branch_state(p))).unwrap()
+}
+/// A stored snapshot as the whole JSON of its project, to merge with another (`merge_json` compares like with like).
+fn branch_value(snapshot: &str) -> Result<Value, String> {
+    serde_json::to_value(crate::model::project_from_json(snapshot)?).map_err(|e| e.to_string())
 }
 fn branch_map(p: &Project, key: &str) -> BTreeMap<String, String> {
     serde_json::from_str(&get(p, key, "{}")).unwrap_or_default()
@@ -1156,17 +1166,15 @@ pub(crate) fn merge_json(
 pub fn merge_branch(p: &mut Project, name: &str) -> Result<(), String> {
     let branches = branch_map(p, "collab.snapshots");
     let bases = branch_map(p, "collab.bases");
-    let incoming: Value = serde_json::from_str(branches.get(name).ok_or("Branch not found")?)
-        .map_err(|e| e.to_string())?;
-    let base: Value = serde_json::from_str(
+    let incoming = branch_value(branches.get(name).ok_or("Branch not found")?)?;
+    let base = branch_value(
         bases
             .get(name)
             .ok_or("This branch has no common base; switch to it or export it instead.")?,
-    )
-    .map_err(|e| e.to_string())?;
-    let current: Value = serde_json::from_str(&branch_snapshot(p)).unwrap();
+    )?;
+    let current = serde_json::to_value(branch_state(p)).map_err(|e| e.to_string())?;
     let merged = merge_value(&base, &current, &incoming, "")?;
-    let mut next: Project = crate::model::project_from_value(merged)?;
+    let mut next: Project = crate::model::project_from_full_value(merged)?;
     for (k, v) in &p.settings {
         if k.starts_with("collab.") {
             next.settings.insert(k.clone(), v.clone());
@@ -1259,7 +1267,7 @@ fn collaboration(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
                 {
                     match std::fs::write(
                         &path,
-                        serde_json::to_string_pretty(&share_project(p)).unwrap(),
+                        crate::model::project_to_json(&share_project(p)),
                     ) {
                         Ok(_) => message(ui, format!("Shared project saved to {}", path.display())),
                         Err(e) => message(ui, e.to_string()),
@@ -1426,7 +1434,7 @@ pub fn collaboration_page(app: &mut FlowApp, ui: &mut Ui) {
     });
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(egui::Id::new("collaboration-export"))).unwrap_or(false) {
         if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.json", p.package_name)).save_file() {
-            match std::fs::write(&path, serde_json::to_string_pretty(&share_project(p)).unwrap()) {
+            match std::fs::write(&path, crate::model::project_to_json(&share_project(p))) {
                 Ok(_) => message(ui, format!("Shared project saved to {}", path.display())),
                 Err(e) => message(ui, e.to_string()),
             }
@@ -2040,6 +2048,43 @@ mod tests {
         assert_eq!(p, before);
         let reloaded: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(reloaded, p);
+    }
+
+    /// Branch snapshots are saved like project files (format 2, compact widgets); snapshots saved by an earlier build
+    /// (format 1, whole widgets) still switch and merge, and give the same result.
+    #[test]
+    fn branches_with_compact_and_older_whole_snapshots_switch_and_merge_alike() {
+        let sink = crate::codegen::kitchen_sink();
+        let run = |older: bool| {
+            let mut p = sink.clone();
+            create_branch(&mut p, "feature").unwrap();
+            let snapshots = branch_map(&p, "collab.snapshots");
+            assert!(snapshots["feature"].contains("\"format_version\":2"));
+            assert!(snapshots["feature"].len() * 5 < serde_json::to_string(&branch_state(&p)).unwrap().len());
+            if older {
+                let whole = |text: &String| {
+                    let mut v = serde_json::to_value(crate::model::project_from_json(text).unwrap()).unwrap();
+                    v["format_version"] = 1.into();
+                    v.to_string()
+                };
+                for key in ["collab.snapshots", "collab.bases"] {
+                    let map: BTreeMap<String, String> = branch_map(&p, key).iter().map(|(k, v)| (k.clone(), whole(v))).collect();
+                    p.settings.insert(key.into(), serde_json::to_string(&map).unwrap());
+                }
+            }
+            // A widget changed on the branch, another on main: both are kept.
+            let (first, second) = (p.pages[0].root.children[0].id, p.pages[0].root.children[0].children[1].id);
+            p.pages[0].root.find_mut(first).unwrap().name = "FeatureName".into();
+            switch_branch(&mut p, "main").unwrap();
+            assert_eq!(p.pages[0].root.find(first).unwrap().name, sink.pages[0].root.children[0].name);
+            p.pages[0].root.find_mut(second).unwrap().props.padding = [3.0; 4];
+            merge_branch(&mut p, "feature").unwrap();
+            assert_eq!(p.pages[0].root.find(first).unwrap().name, "FeatureName");
+            assert_eq!(p.pages[0].root.find(second).unwrap().props.padding, [3.0; 4]);
+            p.settings.retain(|k, _| !k.starts_with("collab."));
+            p
+        };
+        assert!(run(false) == run(true));
     }
 
     #[test]

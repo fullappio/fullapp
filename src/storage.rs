@@ -1,6 +1,10 @@
-//! Widgets told by what differs from a new widget of their kind (`widgets::template`): the agent's view
-//! (`ai_builder::compact_node`, which then shows the props of the registry under their Flutter names) and, next, the
-//! saved project (format 2, PLAN_MIGRATION.md phase 4).
+//! How widget trees are saved (project format 2, PLAN_MIGRATION.md phase 4): each widget keeps only what differs
+//! from a new widget of its kind (`widgets::template`), plus its `id`, `kind` and `children` (always written, even
+//! empty). Reading fills the rest back from the same template, so the project in memory is exactly the one saved.
+//! The templates are therefore part of the format.
+//!
+//! The agent's view (`ai_builder::compact_node`) is built on the same comparison, then shows the props of the
+//! registry under their Flutter names.
 
 use crate::model::Kind;
 use serde_json::Value;
@@ -76,12 +80,85 @@ pub fn compact_own(v: &mut Value) {
     }
 }
 
+/// A widget tree's JSON (as `serde_json::to_value` writes a `Node`) made compact, in place.
+pub fn compact_tree(v: &mut Value) {
+    let children = v.as_object_mut().and_then(|o| o.remove("children")).unwrap_or_else(|| Value::Array(vec![]));
+    compact_own(v);
+    let mut children = match children { Value::Array(c) => c, _ => vec![] };
+    children.iter_mut().for_each(compact_tree);
+    v["children"] = Value::Array(children);
+}
+
+/// A widget tree as saved.
+#[cfg(test)]
+pub fn compact_node(n: &crate::model::Node) -> Value {
+    let mut v = serde_json::to_value(n).unwrap_or_default();
+    compact_tree(&mut v);
+    v
+}
+
+/// A saved widget tree brought back whole, in place: each widget gets from its template what it left out. FlowCraft
+/// always writes `id` and `children`; a widget written without them (by hand, or by the agent) gets a new id and a
+/// new widget's children (StaggeredView's photos), with new ids: the template's are never reused.
+pub fn expand_tree(v: &mut Value) -> Result<(), String> {
+    let kind_v = v.get("kind").cloned().ok_or("a widget has no \"kind\"")?;
+    let kind: Kind = serde_json::from_value(kind_v.clone()).map_err(|_| format!("unknown widget kind {kind_v}"))?;
+    if let Some(o) = v.as_object_mut() {
+        o.entry("id").or_insert_with(|| crate::model::new_id().into());
+        if !o.contains_key("children") {
+            let fresh = crate::widgets::template(kind).children;
+            o.insert("children".into(), serde_json::to_value(fresh).unwrap_or_default());
+        }
+    }
+    fill_missing(v, &template_value(kind));
+    if let Some(children) = v.get_mut("children").and_then(|c| c.as_array_mut()) {
+        for c in children {
+            expand_tree(c)?;
+        }
+    }
+    Ok(())
+}
+
+/// The widget trees of a project's JSON, each with the name of its page or component: every `root` of `pages` and
+/// `components` (the only places a project keeps widgets).
+fn trees(v: &mut Value) -> Vec<(String, &mut Value)> {
+    let mut out = vec![];
+    for (list, items) in v.as_object_mut().into_iter().flatten() {
+        if list != "pages" && list != "components" {
+            continue;
+        }
+        for item in items.as_array_mut().into_iter().flatten() {
+            let name = item.get("name").and_then(|n| n.as_str()).unwrap_or_default().to_string();
+            if let Some(root) = item.get_mut("root") {
+                out.push((name, root));
+            }
+        }
+    }
+    out
+}
+
+/// Every widget tree of a project's JSON made compact (format 2), in place.
+pub fn compact_project(v: &mut Value) {
+    for (_, root) in trees(v) {
+        compact_tree(root);
+    }
+}
+
+/// Every widget tree of a format-2 project's JSON brought back whole, in place.
+pub fn expand_project(v: &mut Value) -> Result<(), String> {
+    for (name, root) in trees(v) {
+        expand_tree(root).map_err(|e| format!("{name}: {e}"))?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{project_from_json, project_to_json, Node, Project, PROJECT_FORMAT};
 
     /// A new widget as JSON with node ids (its own, its children's) at 0, since they are never compared.
-    fn without_ids(kind: Kind) -> Value {
+    fn pinned(kind: Kind) -> Value {
         fn zero_ids(v: &mut Value) {
             if let Some(o) = v.as_object_mut() {
                 o.insert("id".into(), Value::from(0));
@@ -93,13 +170,134 @@ mod tests {
         v
     }
 
-    /// Two new widgets of a kind differ only by their ids: what is left out is the same in every session.
+    /// Two new widgets of a kind differ only by their ids: what a file leaves out is the same in every session.
     #[test]
     fn templates_are_the_same_on_every_call() {
         for spec in crate::widgets::ALL {
-            let first = without_ids(spec.kind);
+            let first = pinned(spec.kind);
             crate::model::new_id();
-            assert_eq!(first, without_ids(spec.kind), "{:?}", spec.kind);
+            assert_eq!(first, pinned(spec.kind), "{:?}", spec.kind);
+        }
+    }
+
+    /// Each field of each kind left at its default (as serde leaves it out) reads back the same: what the template
+    /// has and the widget doesn't is saved as empty.
+    #[test]
+    fn a_field_left_at_its_default_reads_back_the_same() {
+        fn paths(v: &Value, at: &[String], out: &mut Vec<Vec<String>>) {
+            for (k, x) in v.as_object().into_iter().flatten() {
+                let p: Vec<String> = at.iter().cloned().chain([k.clone()]).collect();
+                if !WHOLE_FIELDS.contains(&k.as_str()) {
+                    paths(x, &p, out);
+                }
+                out.push(p);
+            }
+        }
+        let mut wrong = vec![];
+        for spec in crate::widgets::ALL {
+            let template = template_value(spec.kind);
+            let mut all = vec![];
+            paths(&template, &[], &mut all);
+            for p in all.iter().filter(|p| !["id", "kind", "children"].contains(&p[0].as_str())) {
+                let mut v = template.clone();
+                let (last, parents) = p.split_last().unwrap();
+                let at = parents.iter().fold(&mut v, |at, k| &mut at[k.as_str()]);
+                at.as_object_mut().unwrap().remove(last);
+                // Fields without a default can't be left out: nothing to check.
+                let Ok(n) = serde_json::from_value::<Node>(v) else { continue };
+                let mut saved = compact_node(&n);
+                expand_tree(&mut saved).unwrap();
+                if serde_json::from_value::<Node>(saved).ok().as_ref() != Some(&n) {
+                    wrong.push(format!("{:?} {}", spec.kind, p.join(".")));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    fn test_projects() -> Vec<(String, Project)> {
+        let mut out = vec![("kitchen_sink".to_string(), crate::codegen::kitchen_sink())];
+        let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|f| f.path()).collect();
+        files.sort();
+        for f in files {
+            // The fixtures are format-1 files: reading them is the upgrade.
+            let text = std::fs::read_to_string(&f).unwrap();
+            assert!(!text.contains("\"format_version\": 2") && !text.contains("\"format_version\":2"), "{f:?} must stay a format-1 file");
+            out.push((f.file_stem().unwrap().to_string_lossy().into(), project_from_json(&text).unwrap()));
+        }
+        out
+    }
+
+    /// Every test project (format-1 fixtures and kitchen_sink): saved in format 2 and opened again, the same project;
+    /// saved again, the same bytes.
+    #[test]
+    fn every_test_project_reads_back_the_same_from_format_2() {
+        for (name, p) in test_projects() {
+            assert_eq!(p.format_version, PROJECT_FORMAT);
+            let saved = project_to_json(&p);
+            assert!(saved.contains(&format!("\"format_version\": {PROJECT_FORMAT}")), "{name}");
+            let back = project_from_json(&saved).unwrap();
+            assert!(back == p, "{name} changed after saving in format 2");
+            assert!(project_to_json(&p) == saved, "{name}: saving twice gave different files");
+            assert!(project_to_json(&back) == saved, "{name}: saving the reopened project gave a different file");
+        }
+    }
+
+    /// golden/format2/tasks.json was saved in format 2 from golden/projects/tasks.json (format 1): both open as the
+    /// same project, in this build and every later one.
+    #[test]
+    fn a_format_2_file_opens_as_the_format_1_file_it_was_saved_from() {
+        let old = project_from_json(&std::fs::read_to_string("golden/projects/tasks.json").unwrap()).unwrap();
+        let text = std::fs::read_to_string("golden/format2/tasks.json").unwrap();
+        assert!(text.contains("\"format_version\": 2"));
+        assert!(project_from_json(&text).unwrap() == old);
+    }
+
+    #[test]
+    fn a_widget_saves_only_what_differs_from_a_new_one() {
+        let mut p = Project::blank("Compact");
+        let mut text = Node::new(Kind::Text);
+        text.props.text = "Hello".into();
+        let stagger = Node::new(Kind::StaggeredView);
+        let mut emptied = Node::new(Kind::StaggeredView);
+        emptied.children.clear();
+        p.pages[0].root.children = vec![text.clone(), stagger, emptied];
+        let v = crate::model::project_to_value(&p);
+        let saved = &v["pages"][0]["root"]["children"];
+        assert_eq!(saved[0], serde_json::json!({ "id": text.id, "kind": "Text", "props": { "text": "Hello" }, "children": [] }));
+        // Children are always written, never taken from the template.
+        assert_eq!(saved[1]["children"].as_array().unwrap().len(), 6);
+        assert_eq!(saved[2]["children"], serde_json::json!([]));
+        assert!(project_from_json(&v.to_string()).unwrap() == p);
+    }
+
+    #[test]
+    fn a_newer_format_is_refused_with_a_message() {
+        let saved = project_to_json(&Project::blank("Later"));
+        let later = saved.replace("\"format_version\": 2", "\"format_version\": 3");
+        assert_eq!(
+            project_from_json(&later).unwrap_err(),
+            "This project was saved by a newer FlowCraft Studio (format 3; this one reads up to 2)."
+        );
+    }
+
+    /// Sizes of the test projects saved by the previous build (format 1, pretty) and now (format 2), for
+    /// PLAN_MIGRATION.md: `cargo test format_2_sizes -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn format_2_sizes() {
+        println!("| projet | fichier de test | format 1 | format 2 | écriture format 1 → 2 |");
+        for (name, p) in test_projects() {
+            let on_disk = std::fs::metadata(format!("golden/projects/{name}.json")).map(|m| m.len() as usize).unwrap_or(0);
+            let t = std::time::Instant::now();
+            let full = serde_json::to_string_pretty(&p).unwrap().len();
+            let (t_full, t) = (t.elapsed(), std::time::Instant::now());
+            let saved = project_to_json(&p);
+            let (t_compact, t) = (t.elapsed(), std::time::Instant::now());
+            project_from_json(&saved).unwrap();
+            let t_read = t.elapsed();
+            let compact = saved.len();
+            println!("| {name} | {} Ko | {} Ko | {} Ko ({:.1} %) | {t_full:.1?} → {t_compact:.1?} (lecture {t_read:.1?}) |", on_disk / 1024, full / 1024, compact / 1024, compact as f64 * 100.0 / full as f64);
         }
     }
 }

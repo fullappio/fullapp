@@ -1106,7 +1106,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     project.pages[0].root.children[0].children[0].props.bindings.insert("text".into(), crate::bindings::Binding {
                         page: Some(page_id), ..crate::bindings::Binding::new(crate::bindings::Source::PageParameter, "label")
                     });
-                    std::fs::write(dir.join("binding-project.json"), serde_json::to_string_pretty(&project)?)?;
+                    std::fs::write(dir.join("binding-project.json"), crate::model::project_to_json(&project))?;
                 }
                 if name.starts_with("Editor-Variables-") {
                     let mut input = Node::new(Kind::TextField); input.name = "EmailField".into();

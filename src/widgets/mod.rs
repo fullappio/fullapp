@@ -237,7 +237,9 @@ pub fn set_width_value(p: &mut Props, name: &str, v: Value) -> Result<(), String
 /// forms (`{"Theme": …}`, `{"Custom": [r, g, b, a]}`), or null for none.
 pub fn color_from(name: &str, v: Value) -> Result<ColorRef, String> {
     match &v {
+        // "None" is also how a project file stores no colour (ColorRef::None).
         Value::Null => Ok(ColorRef::None),
+        Value::String(s) if s == "None" => Ok(ColorRef::None),
         Value::String(s) if s.starts_with('#') => hex(s).ok_or(format!("\"{name}\": {s} isn't a colour; write #RRGGBB or #AARRGGBB")),
         Value::String(s) => Ok(ColorRef::Theme(s.clone())),
         Value::Object(o) if o.contains_key("Hex") => color_from(name, o["Hex"].clone()),

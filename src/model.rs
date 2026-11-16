@@ -3035,37 +3035,69 @@ impl Theme {
 // ---------------------------------------------------------------- project
 
 /// The format of a saved project (PLAN_MIGRATION.md). A file saved before the number existed is format 1.
-pub const PROJECT_FORMAT: u32 = 1;
+/// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage).
+pub const PROJECT_FORMAT: u32 = 2;
 
 fn first_format() -> u32 { 1 }
 
 /// Read a saved project in any format this build knows, bringing an older format up to `PROJECT_FORMAT`.
 pub fn project_from_value(mut v: serde_json::Value) -> Result<Project, String> {
     upgrade(&mut v)?;
+    project_from_full_value(v)
+}
+
+/// A project from JSON already in memory's layout: written by `serde_json::to_value` of a `Project` (a merge of such
+/// values), or a saved file once `upgrade` has run on it. Never a saved file as it is: use `project_from_value`.
+pub fn project_from_full_value(v: serde_json::Value) -> Result<Project, String> {
     serde_json::from_value(v).map_err(|e| e.to_string())
 }
 
-/// `project_from_value`, also listing the fields that don't exist in the format and were dropped (a misspelt prop
+/// `project_from_full_value`, also listing the fields that don't exist in the format and were dropped (a misspelt prop
 /// would otherwise vanish without a word), as paths like `pages.0.root.children.2.props.fontsize`.
-pub fn project_from_value_listing_unknown(mut v: serde_json::Value) -> Result<(Project, Vec<String>), String> {
-    upgrade(&mut v)?;
+pub fn project_from_full_value_listing_unknown(v: serde_json::Value) -> Result<(Project, Vec<String>), String> {
     let mut unknown = vec![];
     let p = serde_ignored::deserialize(v, |path| unknown.push(path.to_string())).map_err(|e: serde_json::Error| e.to_string())?;
     Ok((p, unknown))
 }
 
-fn upgrade(v: &mut serde_json::Value) -> Result<(), String> {
+/// Bring a saved project's JSON to this build's layout in memory, in place: a newer format is refused, each format
+/// step runs, then compact widget trees (format 2 and later) are filled back from their templates (crate::storage).
+pub fn upgrade(v: &mut serde_json::Value) -> Result<(), String> {
+    if upgrade_keeping_trees(v)? {
+        crate::storage::expand_project(v)?;
+    }
+    Ok(())
+}
+
+/// `upgrade` without filling the widget trees back: says whether they are compact (format 2 and later), for a reader
+/// that completes them itself (the agent's, which also reads the registry's prop names: ai_builder::fix_node).
+pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> {
     let format = v.get("format_version").and_then(|f| f.as_u64()).unwrap_or(1);
     if format > PROJECT_FORMAT as u64 {
         return Err(format!("This project was saved by a newer FlowCraft Studio (format {format}; this one reads up to {PROJECT_FORMAT})."));
     }
-    // One step per format, oldest first, e.g. `if format < 2 { to_format_2(v) }`.
+    // One step per format, oldest first, on the JSON as saved (widget trees still compact). Format 1 → 2: nothing
+    // to convert (format 1 saved every widget whole). A step that changes a default of `widgets::template` must
+    // write the old default into the compact widgets of older files first.
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
-    Ok(())
+    Ok(format >= 2)
 }
 
 pub fn project_from_json(text: &str) -> Result<Project, String> {
     project_from_value(serde_json::from_str(text).map_err(|e| e.to_string())?)
+}
+
+/// A project as saved (format `PROJECT_FORMAT`): every widget tree compact (crate::storage).
+pub fn project_to_value(p: &Project) -> serde_json::Value {
+    let mut v = serde_json::to_value(p).expect("a project is always JSON");
+    crate::storage::compact_project(&mut v);
+    v["format_version"] = PROJECT_FORMAT.into();
+    v
+}
+
+/// The text of a project file (pretty-printed), as every project file, snapshot and agent copy is written.
+pub fn project_to_json(p: &Project) -> String {
+    serde_json::to_string_pretty(&project_to_value(p)).expect("a project is always JSON")
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

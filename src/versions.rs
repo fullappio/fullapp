@@ -57,7 +57,9 @@ pub fn capture(path: &Path, project: &Project, label: &str, automatic: bool) -> 
     let name = format!("{}-{}.json", snapshot.created_ms, new_id());
     let target = dir.join(name);
     let tmp = target.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(&snapshot)?)?;
+    // Its project as a project file saves it (compact widgets), read back by read_snapshot.
+    let saved = serde_json::json!({ "created_ms": snapshot.created_ms, "label": snapshot.label, "automatic": snapshot.automatic, "project": project_to_value(&snapshot.project) });
+    std::fs::write(&tmp, serde_json::to_vec_pretty(&saved)?)?;
     std::fs::rename(tmp, target)
 }
 
@@ -198,10 +200,32 @@ mod tests {
         capture(&path, &changed, "Manual", false).unwrap();
         assert_eq!(list(&path).unwrap().len(), 2);
         crate::app::save_project(&path, &versions[0].project).unwrap();
-        let reopened: Project = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let reopened = project_from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(reopened, original);
         std::fs::write(directory(&path).join("bad.json"), "broken").unwrap();
         assert_eq!(list(&path).unwrap().len(), 2);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A snapshot keeps its project as a project file does (format 2, compact widgets) and reads back the same; one
+    /// saved by an earlier build (format 1, whole widgets) still reads.
+    #[test]
+    fn snapshots_are_saved_compact_and_older_ones_still_read() {
+        let dir = std::env::temp_dir().join(format!("flowcraft-history-format-{}-{}", std::process::id(), new_id()));
+        let path = dir.join("project.json");
+        let p = crate::codegen::kitchen_sink();
+        capture(&path, &p, "Compact", false).unwrap();
+        let file = std::fs::read_dir(directory(&path)).unwrap().flatten().next().unwrap().path();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("\"format_version\": 2") && text.len() * 5 < serde_json::to_string_pretty(&p).unwrap().len());
+        let versions = list(&path).unwrap();
+        assert!(versions.len() == 1 && versions[0].label == "Compact" && versions[0].project == p);
+        // As an earlier build wrote it.
+        let mut whole = serde_json::to_value(&p).unwrap();
+        whole["format_version"] = 1.into();
+        std::fs::write(directory(&path).join("1-older.json"), serde_json::json!({ "created_ms": 1, "label": "Older", "automatic": true, "project": whole }).to_string()).unwrap();
+        let versions = list(&path).unwrap();
+        assert!(versions.len() == 2 && versions[1].label == "Older" && versions[1].project == p);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -237,7 +261,7 @@ mod tests {
         std::fs::create_dir(path.with_extension("json.tmp")).unwrap();
         let mut changed = p.clone(); changed.name = "New".into();
         assert!(crate::app::save_project(&path, &changed).is_err());
-        let original: Project = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let original = project_from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(original, p);
         std::fs::remove_dir_all(dir).unwrap();
     }

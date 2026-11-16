@@ -145,7 +145,7 @@ impl Session {
             "skills_roundtrip" => {
                 let path=dir.join("skills-project.json");
                 crate::app::save_project(&path,&self.app.project).map_err(|e|e.to_string())?;
-                let project:crate::model::Project=serde_json::from_slice(&std::fs::read(&path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+                let project=crate::model::project_from_json(&std::fs::read_to_string(&path).map_err(|e|e.to_string())?)?;
                 if project!=self.app.project {return Err("Skills did not survive save/reload".into());}
                 let export=dir.join("skills-export");
                 crate::codegen::export(&project,&export).map_err(|e|e.to_string())?;
@@ -417,14 +417,14 @@ impl Session {
             "files_reload_editor" => {
                 let path=dir.join("file-settings-project.json");
                 crate::app::save_project(&path,&self.app.project).map_err(|e|e.to_string())?;
-                let loaded=serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+                let loaded=crate::model::project_from_json(&std::fs::read_to_string(&path).map_err(|e|e.to_string())?)?;
                 self.app.open_project(loaded,Some(path));
                 self.app.left=LeftTab::Pages;
             }
             "files_roundtrip_export" => {
                 let path=dir.join("file-settings-project.json");
                 crate::app::save_project(&path,&self.app.project).map_err(|e|e.to_string())?;
-                let loaded:crate::model::Project=serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+                let loaded=crate::model::project_from_json(&std::fs::read_to_string(&path).map_err(|e|e.to_string())?)?;
                 if self.app.project!=loaded{return Err("File settings did not survive save/reload".into());}
                 crate::codegen::export(&loaded,&dir.join("flutter-export")).map_err(|e|e.to_string())?;
                 let expected=crate::codegen::all_files(&loaded);
@@ -934,8 +934,8 @@ impl Session {
             "file_save_enabled":file_errors.is_empty()&&draft.zip(file_saved.as_ref()).is_some_and(|(draft,saved)|draft.settings!=*saved),
             "file_draft":draft.map(|d|&d.settings),"file_saved":file_saved,"file_unlocked":draft.map(|d|d.settings.unlocked),
             "file_draft_dirty":draft.map(|d|d.settings!=d.baseline),
-            "file_persisted":self.app.path.as_ref().and_then(|path|std::fs::read(path).ok())
-                .and_then(|bytes|serde_json::from_slice::<crate::model::Project>(&bytes).ok())
+            "file_persisted":self.app.path.as_ref().and_then(|path|std::fs::read_to_string(path).ok())
+                .and_then(|text|crate::model::project_from_json(&text).ok())
                 .and_then(|project|file_path.as_ref().map(|path|crate::file_editor::configuration(&project).files.get(path).cloned().unwrap_or_default())),
             "project_toasts":self.app.toasts.iter().map(|(text,_)|text).collect::<Vec<_>>(),
             "project_save_failed":self.app.toasts.last().is_some_and(|(text,_)|text.starts_with("Could not save project:")),

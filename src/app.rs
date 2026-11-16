@@ -487,7 +487,7 @@ impl FlowApp {
             app.no_save = true;
             let args: Vec<String> = std::env::args().collect();
             let p = args.iter().position(|a| a == "--project").and_then(|i| args.get(i+1))
-                .and_then(|path| std::fs::read_to_string(path).ok()).and_then(|text| serde_json::from_str(&text).ok())
+                .and_then(|path| std::fs::read_to_string(path).ok()).and_then(|text| project_from_json(&text).ok())
                 .unwrap_or_else(|| if args.iter().any(|a| a == "--custom-sample") { crate::custom::sample_project() } else { project_from_template("Travel App", "My App") });
             app.open_project(p, None);
             app.left = LeftTab::Pages;
@@ -2215,7 +2215,7 @@ pub fn resolve_vars(text: &str, vars: &std::collections::HashMap<String, String>
 }
 
 pub fn save_project(path: &std::path::Path, p: &Project) -> std::io::Result<()> {
-    let text = serde_json::to_string_pretty(p)?;
+    let text = crate::model::project_to_json(p);
     crate::versions::before_save(path, p)?;
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, text)?;

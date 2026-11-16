@@ -932,7 +932,7 @@ pub fn project_dir(app: &FlowApp) -> PathBuf {
 pub const PROJECT_FILE: &str = "flowcraft/project.json";
 
 pub fn write_project_file(dir: &Path, p: &crate::model::Project) -> Option<String> {
-    let text = serde_json::to_string_pretty(p).ok()?;
+    let text = crate::model::project_to_json(p);
     let path = dir.join(PROJECT_FILE);
     std::fs::create_dir_all(path.parent()?).ok()?;
     std::fs::write(&path, &text).ok()?;
@@ -950,7 +950,8 @@ regenerates the Flutter code under lib/ from it.\n\n\
 - A widget: `{ \"id\": 0, \"kind\": \"Column\", \"name\": \"\", \"props\": { ... }, \"children\": [ ... ] }`. `kind` is a\n\
   widget name as used in the file (Column, Row, Container, Card, Stack, ListView, GridView, Text, Image, Icon, Button,\n\
   IconButton, TextField, Checkbox, Switch, DropDown, ChoiceChips, Calendar, ListTile, Divider, Spacer…). Copy the\n\
-  shape of an existing widget of the same kind; props you leave out get their defaults.\n\
+  shape of an existing widget of the same kind; props you leave out get their defaults. Each widget in the file lists\n\
+  only what differs from a new widget of its kind (and always its `id`, `kind` and `children`).\n\
 - Use `\"id\": 0` for new pages and widgets: FlowCraft gives them unique ids.\n\
 - Colours: `{\"Theme\": \"Primary\"}` (a theme colour name from `theme`), `{\"Custom\": [r, g, b, a]}` or `{\"Hex\": \"#FF5722\"}`.\n\
   In the props of a Text (and the kinds get_schema describes), a colour is simply \"Primary\" or \"#FF5722\".\n\
@@ -959,9 +960,9 @@ regenerates the Flutter code under lib/ from it.\n\n\
 
 use crate::storage::fill_missing;
 
-/// A widget tree as the agent reads it: only what differs from a new widget of the same kind (crate::storage), with
-/// the props of the registry under their names. Reading it back (`fix_node`) gives the same widgets: on travel_app,
-/// a widget goes from ≈ 10 KB to a few hundred bytes.
+/// A widget tree as the agent reads it: only what differs from a new widget of the same kind, as a project file saves
+/// it (crate::storage), with the props of the registry under their names. Reading it back (`fix_node`) gives the
+/// same widgets: on travel_app, a widget goes from ≈ 10 KB to a few hundred bytes.
 pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
     let mut v = serde_json::to_value(n).unwrap_or_default();
     crate::storage::compact_own(&mut v);
@@ -1110,6 +1111,8 @@ pub fn check_report(file: &Path) -> (bool, String) {
 pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -> Result<(crate::model::Project, Vec<String>), String> {
     let mut v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("project.json isn't valid JSON: {e}"))?;
     crate::widgets::normalize_hex_colors(&mut v);
+    // Widgets are saved compact (crate::storage): fix_node completes them from the same templates.
+    crate::model::upgrade_keeping_trees(&mut v)?;
     let cur = serde_json::to_value(current).map_err(|e| e.to_string())?;
     fill_missing(&mut v, &cur);
     let mut seen = std::collections::HashSet::new();
@@ -1119,7 +1122,13 @@ pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -
             for item in items.iter_mut() {
                 let name = item.get("name").and_then(|x| x.as_str()).unwrap_or("Page").to_string();
                 if list == "pages" {
-                    let template = serde_json::to_value(crate::model::Page::new(&name)).unwrap_or_default();
+                    let mut template = serde_json::to_value(crate::model::Page::new(&name)).unwrap_or_default();
+                    // A saved root (it has its id) leaves out what a new widget of its kind has (crate::storage):
+                    // fix_node completes it from that template, not from a new page's Column. A new root (id 0 or
+                    // none) still takes the new page's root first, as before.
+                    if item.pointer("/root/id").and_then(|id| id.as_u64()).is_some_and(|id| id != 0) {
+                        template.as_object_mut().map(|o| o.remove("root"));
+                    }
                     fill_missing(item, &template);
                     let id = item.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
                     if id == 0 || !page_ids.insert(id) {
@@ -1142,7 +1151,7 @@ pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -
             }
         }
     }
-    let (mut p, unknown) = crate::model::project_from_value_listing_unknown(v).map_err(|e| format!("project.json doesn't match the builder's format: {e}"))?;
+    let (mut p, unknown) = crate::model::project_from_full_value_listing_unknown(v).map_err(|e| format!("project.json doesn't match the builder's format: {e}"))?;
     if p.pages.is_empty() {
         return Err("project.json has no pages left".into());
     }
@@ -2284,7 +2293,7 @@ pub fn merge_agent(base: Option<&crate::model::Project>, current: &crate::model:
     let value = |p: &crate::model::Project| serde_json::to_value(p).map_err(|e| e.to_string());
     let merged = crate::project_settings::merge_json(&value(base)?, &value(current)?, &value(incoming)?, "")
         .map_err(|path| path.replace('"', ""))?;
-    crate::model::project_from_value(merged).map(|p| (p, true))
+    crate::model::project_from_full_value(merged).map(|p| (p, true))
 }
 
 pub fn apply_pending(app: &mut FlowApp) -> bool {
@@ -2706,6 +2715,27 @@ mod check_tests {
         assert!(report.contains("HomePage › Text #") && report.contains("\"fontsize\" doesn't exist and was ignored; did you mean \"font_size\"?"), "{report}");
     }
 
+    /// The agent's flowcraft/project.json is saved in format 2 (compact widgets) and loads back as the same project,
+    /// for every test project.
+    #[test]
+    fn the_agent_project_file_loads_back_the_same() {
+        let dir = agent_dir("format2");
+        let mut projects = vec![crate::codegen::kitchen_sink()];
+        for name in ["tasks", "travel_app"] {
+            projects.push(crate::model::project_from_json(&std::fs::read_to_string(format!("golden/projects/{name}.json")).unwrap()).unwrap());
+        }
+        for p in projects {
+            write_project_file(&dir, &p).unwrap();
+            let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
+            assert!(text.contains("\"format_version\": 2") && text == crate::model::project_to_json(&p), "{}", p.name);
+            assert!(load_agent_project(&text, &p).unwrap() == p, "{} changed", p.name);
+            assert!(crate::model::project_from_json(&text).unwrap() == p, "{} changed", p.name);
+            // The check reads it too: nothing new, no field dropped.
+            let (ok, report) = check_report(&dir.join(PROJECT_FILE));
+            assert!(ok && report.starts_with("OK:"), "{report}");
+        }
+    }
+
     #[test]
     fn problems_from_before_the_agent_do_not_fail_the_check() {
         let dir = agent_dir("known");
@@ -2720,7 +2750,7 @@ mod check_tests {
         // The same error made by the agent on another page is new: it fails.
         p.pages.push(crate::model::Page::new("Second"));
         p.pages[1].on_load = vec![crate::model::Action::NavigateTo { page: 999 }];
-        std::fs::write(&file, serde_json::to_string(&p).unwrap()).unwrap();
+        std::fs::write(&file, crate::model::project_to_json(&p)).unwrap();
         let (ok, report) = check_report(&file);
         assert!(!ok, "{report}");
         assert!(report.contains("- Second: Navigate To has no page selected"), "{report}");
