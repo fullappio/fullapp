@@ -4,7 +4,7 @@
 //! CircleImage is a circle of one diameter (a Container clipped to a circle).
 //!
 //! The export is kept as it was (PLAN_MIGRATION.md, bugs): Mem Width / Height from a variable aren't written, nor
-//! CircleImage's Cached and Make Expandable; a cached picture renames `errorBuilder`.
+//! CircleImage's Cached and Make Expandable.
 
 use super::container::BORDER_RADIUS;
 use super::panel::{Cell, Editor, PanelCtx, Row};
@@ -379,9 +379,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // over the network picture (cached or not).
     let network = !p.bindings.contains_key("image_path") && (path.is_empty() || crate::media::is_remote(path));
     let blur = uses_blur(p) && network;
-    // Cached: CachedNetworkImage for a network path; the error image's argument is renamed even when the path comes
-    // from a variable (an Image then).
+    // Cached: CachedNetworkImage for a network path (its error image is errorWidget).
     let cached = !blur && f.cached && crate::media::is_remote(path);
+    // A path from a variable gives an Image, not a CachedNetworkImage.
+    let cached_widget = cached && !p.bindings.contains_key("image_path");
     if blur {
         let url = if path.is_empty() { format!("'https://picsum.photos/seed/{}/600'", p.image_seed) } else { dart_str(path) };
         let hash = crate::bindings::dart_value(g.project, p, "blur_hash_string").unwrap_or_else(|| dart_str(p.spec.get("blur_hash_string").map(|s| s.trim()).unwrap_or("")));
@@ -391,7 +392,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
             .inline(format!("image: {provider}({url})"));
         for mem in image.inline.into_iter().skip(1) { octo = octo.inline(mem); }
         image = octo;
-    } else if cached && !p.bindings.contains_key("image_path") {
+    } else if cached_widget {
         let mut c = Call::new("CachedNetworkImage").inline("fadeInDuration: Duration.zero").inline("fadeOutDuration: Duration.zero").inline(format!("imageUrl: {}", dart_str(path)));
         // CachedNetworkImage's names for Mem Width / Height.
         for mem in image.inline.into_iter().skip(1) { c = c.inline(mem.replacen("cacheWidth:", "memCacheWidth:", 1).replacen("cacheHeight:", "memCacheHeight:", 1)); }
@@ -405,7 +406,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     if let Some(v) = crate::bindings::dart_value(g.project, p, "error_image") {
         image = image.arg("errorBuilder", format!("({v}) ? {ERROR_ICON} : null"));
     } else if f.error_image {
-        image = image.arg(if cached { "errorWidget" } else { "errorBuilder" }, ERROR_ICON);
+        image = image.arg(if cached_widget { "errorWidget" } else { "errorBuilder" }, ERROR_ICON);
     }
     if blur {
         // OctoImage's own names, as the text the export wrote was rewritten.
