@@ -86,6 +86,7 @@ mod diagnostics;
 mod commands;
 mod dart;
 mod widgets;
+mod panel_fingerprint;
 #[cfg(test)]
 mod baseline;
 mod theme;
