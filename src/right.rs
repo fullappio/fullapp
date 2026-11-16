@@ -638,8 +638,9 @@ pub(crate) fn padding_editor(ui: &mut Ui, p: &mut [f32; 4], tokens: &[(String, f
     padding_editor_labeled(ui, None, p, tokens);
 }
 
-/// The padding editor with its label on the switch row ("Content Padding" of the list tiles).
-fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [f32; 4], tokens: &[(String, f32)]) {
+/// The padding editor with its label on the switch row ("Content Padding" of the list tiles, Button's Button and
+/// Icon Padding).
+pub(crate) fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [f32; 4], tokens: &[(String, f32)]) {
     let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     let mode_id = ui.make_persistent_id(("padding-mode", label.unwrap_or("")));
     // Each side by default, as the capture.
@@ -704,8 +705,8 @@ fn padding_editor_labeled(ui: &mut Ui, label: Option<&str>, p: &mut [f32; 4], to
     }
 }
 
-/// "Text ⚙ … 文A" and its field (list tiles' Title and Subtitle, right/strips/listtile).
-fn text_with_translate(ui: &mut Ui, id: u64, key: &'static str, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], text: &mut String) {
+/// "Text ⚙ … 文A" and its field (list tiles' Title and Subtitle, right/strips/listtile; Button's text).
+pub(crate) fn text_with_translate(ui: &mut Ui, id: u64, key: &'static str, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], text: &mut String) {
     let top = ui.cursor().min;
     let width = ui.available_width();
     crate::bindings::row_keyed(ui, "Text", id, key, crate::model::VarType::String, bindings, choices, |ui| {
@@ -2595,7 +2596,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         }
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
-        | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage => {
+        | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2709,77 +2710,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 for mode in TextOverflowMode::ALL {
                     if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); }
                 }
-            });
-        }
-        Kind::Button => {
-            // "Button Text" (right/strips/button): Text ⚙ 文A, the theme style, Font Family and
-            // Font Weight dropdowns, Styling, Font Size | Text Color and Line Height | Letter
-            // Spacing with ⚙, Shadows, Text Overflow Replacement.
-            text_with_translate(ui, id, "text", &mut bindings, &binding_choices, &mut p.text);
-            property_row!(ui, "Theme Text Style", |ui| style_combo(ui, ("bs", id), &mut p.style, &theme));
-            let style_def = theme.styles.iter().find(|s| s.name == p.style).cloned();
-            let b = &mut p.button;
-            ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
-            let family = if b.font_family.is_empty() { String::new() } else { b.font_family.clone() };
-            dropdown(ui, &family, |ui| {
-                if ui.selectable_label(b.font_family.is_empty(), "Theme font").clicked() { b.font_family.clear(); ui.close(); }
-                for name in crate::left::FONTS { if ui.selectable_label(b.font_family == *name, *name).clicked() { b.font_family = name.to_string(); ui.close(); } }
-            });
-            ui.columns(2, |cols| {
-                cols[0].label(RichText::new("Font Weight").color(MUTED).size(12.5));
-                let theme_weight = if style_def.as_ref().is_some_and(|s| s.bold) { 600 } else { 400 };
-                let shown = if matches!(b.font_weight, 0) { theme_weight } else { b.font_weight };
-                let mut weight = shown;
-                dropdown(&mut cols[0], &font_weight_label(shown), |ui| {
-                    for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_value(&mut weight, w, font_weight_label(w)).clicked() { ui.close(); } }
-                });
-                if weight != shown { b.font_weight = weight; }
-                cols[1].label(RichText::new("Styling").color(MUTED).size(12.5));
-                egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(&mut cols[1], |ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    ui.horizontal(|ui| {
-                        for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut p.italic), ('\u{e19a}', "Underline", &mut p.underline), ('\u{e177}', "Strikethrough", &mut b.strikethrough)] {
-                            let on = *value;
-                            let (r, resp) = ui.allocate_exact_size(vec2(32.0, 26.0), Sense::click());
-                            if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                            ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                            if resp.on_hover_text(tip).clicked() { *value = !on; }
-                        }
-                    });
-                });
-            });
-            let (bd, ch) = (&mut bindings, &binding_choices);
-            let (font_size, text_color) = (&mut p.font_size, &mut p.color);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Font Size", id, "font_size", VarType::Double, bd, ch, |ui| { number_box(ui, ("font-size", id), font_size); });
-                crate::bindings::row_keyed(&mut cols[1], "Text Color", id, "color", VarType::Color, bd, ch, |ui| color_chip(ui, ("bt", id), text_color, &theme, ColorRef::theme("Primary Background")));
-            });
-            let b = &mut p.button;
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Line Height", id, "line_height", VarType::Double, bd, ch, |ui| { number_box(ui, ("line-height", id), &mut b.line_height); });
-                crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bd, ch, |ui| { number_box(ui, ("letter-spacing", id), &mut b.letter_spacing); });
-            });
-            ui.add_space(4.0);
-            ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-            let mut remove = None;
-            for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("x").color(MUTED).size(11.0));
-                    ui.add(egui::DragValue::new(&mut shadow[0]).range(-50.0..=50.0));
-                    ui.label(RichText::new("y").color(MUTED).size(11.0));
-                    ui.add(egui::DragValue::new(&mut shadow[1]).range(-50.0..=50.0));
-                    ui.label(RichText::new("blur").color(MUTED).size(11.0));
-                    ui.add(egui::DragValue::new(&mut shadow[2]).range(0.0..=100.0));
-                    if ui.small_button("×").clicked() { remove = Some(i); }
-                });
-            }
-            if let Some(i) = remove { b.text_shadows.remove(i); }
-            if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
-            ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
-            let shown = p.text_overflow.map(|m| m.label()).unwrap_or("Unspecified");
-            dropdown(ui, shown, |ui| {
-                if ui.selectable_label(p.text_overflow.is_none(), "Unspecified").clicked() { p.text_overflow = None; ui.close(); }
-                for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); } }
             });
         }
         Kind::Card => {
@@ -3495,87 +3425,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             ui.checkbox(&mut p.enforce_custom_widget_dimensions, "Enforce Width and Height")
                 .on_hover_text("Wrap this custom widget in a Container with the specified width and height. Disable this when the widget handles its own dimensions.");
         });
-    }
-    if k == Kind::Button {
-        // right/strips/button: Width | Height with ⚙, PX | % and ∞; Fill Color | Elevation and
-        // Border Color | Border Width with ⚙; the corner editor (⚙ on its value); Button Padding;
-        // Show Loading Indicator ⚙.
-        section(ui, &q, "Button Default Style", "width height fill elevation border radius padding loading", |ui| {
-            size_pair(ui, k, id, p, &mut bindings, &binding_choices);
-            let (bd, ch) = (&mut bindings, &binding_choices);
-            let (fill, elevation) = (&mut p.fill, &mut p.elevation);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Fill Color", id, "fill", VarType::Color, bd, ch, |ui| color_chip(ui, ("bf", id), fill, &theme, ColorRef::theme("Primary")));
-                crate::bindings::row_keyed(&mut cols[1], "Elevation", id, "elevation", VarType::Double, bd, ch, |ui| { number_box(ui, ("button-elevation", id), elevation); });
-            });
-            let (border, border_width) = (&mut p.border_color, &mut p.border_width);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Border Color", id, "border_color", VarType::Color, bd, ch, |ui| color_chip(ui, ("bb", id), border, &theme, ColorRef::None));
-                crate::bindings::row_keyed(&mut cols[1], "Border Width", id, "border_width", VarType::Double, bd, ch, |ui| { number_box(ui, ("button-border-width", id), border_width); });
-            });
-            radius_rows(ui, ("button-radius", id), id, p, bd, ch);
-            padding_editor_labeled(ui, Some("Button\nPadding"), &mut p.padding, &spacing_tokens);
-            let b = &mut p.button;
-            crate::bindings::row_inline(ui, "Show Loading Indicator", id, "show_loading", VarType::Boolean, bd, ch, |ui| { toggle(ui, &mut b.show_loading); });
-        });
-        let b = &mut p.button;
-        for (title, value) in [("Button Disable Options", &mut b.disable_options), ("Button Hover Style", &mut b.hover_style)] {
-            if !matches_query(&q, title) { continue; }
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(title).font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { toggle(ui, value); });
-            });
-            ui.separator();
-        }
-        if b.disable_options {
-            crate::bindings::condition_box(ui, id, "disabled", &mut bindings, &binding_choices);
-            ui.checkbox(&mut b.disable_preview, RichText::new("Preview in UI Builder").color(MUTED).size(12.5));
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Disabled Color", |ui| color_chip(ui, ("bdc", id), &mut b.disabled_color, &theme, ColorRef::None));
-                property_row!(&mut cols[1], "Text/Icon Color", |ui| color_chip(ui, ("bdt", id), &mut b.disabled_text_color, &theme, ColorRef::None));
-            });
-        }
-        if b.hover_style {
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Fill Color", |ui| color_chip(ui, ("bhc", id), &mut b.hover_color, &theme, ColorRef::None));
-                property_row!(&mut cols[1], "Border Color", |ui| color_chip(ui, ("bhb", id), &mut b.hover_border_color, &theme, ColorRef::None));
-            });
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Text/Icon Color", |ui| color_chip(ui, ("bht", id), &mut b.hover_text_color, &theme, ColorRef::None));
-                cols[1].label(RichText::new("Elevation").color(MUTED).size(12.5));
-                optional_box(&mut cols[1], ("bhe", id), &mut b.hover_elevation);
-            });
-        }
-        // "Icon Properties ⚙" (the icon can come from a variable), Icon Size | Icon Color with ⚙,
-        // Icon Position as the panel's dropdown (right/strips/button).
-        let title_w = ui.painter().layout_no_wrap("Icon Properties".to_string(), FontId::new(13.5, crate::render::bold_family()), TEXT).size().x;
-        let top = ui.cursor().min + vec2(0.0, 6.0);
-        let icon_at = egui::Rect::from_min_size(egui::pos2(top.x + title_w + 2.0, top.y + 2.5), vec2(23.0, 21.0));
-        let (bd, ch) = (&mut bindings, &binding_choices);
-        section(ui, &q, "Icon Properties", "icon size color position padding", |ui| {
-            ui.label(RichText::new("Icon").color(MUTED).size(12.5));
-            ui.horizontal(|ui| {
-                if p.icon.is_empty() {
-                    if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add", 30.0).clicked() { p.icon = "add".into(); }
-                } else {
-                    crate::icon_picker::button_clearable(ui, ("button-icon", id), &mut p.icon, &custom_icons);
-                }
-            });
-            let icon_size = &mut p.icon_size;
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Icon Size", id, "icon_size", VarType::Double, bd, ch, |ui| { number_box(ui, ("button-icon-size", id), icon_size); });
-                crate::bindings::row_keyed(&mut cols[1], "Icon Color", id, "icon_color", VarType::Color, bd, ch, |ui| color_chip(ui, ("bic", id), &mut b.icon_color, &theme, ColorRef::None));
-            });
-            ui.label(RichText::new("Icon Position").color(MUTED).size(12.5));
-            dropdown(ui, if b.icon_trailing { "Trailing" } else { "Leading" }, |ui| {
-                if ui.selectable_label(!b.icon_trailing, "Leading").clicked() { b.icon_trailing = false; ui.close(); }
-                if ui.selectable_label(b.icon_trailing, "Trailing").clicked() { b.icon_trailing = true; ui.close(); }
-            });
-            padding_editor_labeled(ui, Some("Icon\nPadding"), &mut b.icon_padding, &spacing_tokens);
-        });
-        if matches_query(&q, "Icon Properties") {
-            crate::bindings::variable_button_at(ui, icon_at, "Icon", id, "icon", VarType::String, bd, ch);
-        }
     }
     if matches!(k, Kind::ListTile | Kind::CheckboxListTile | Kind::SwitchListTile) {
         // right/strips/listtile, switchlisttile: "Title ⌄" and "Subtitle ⌄" with Text ⚙ 文A and a

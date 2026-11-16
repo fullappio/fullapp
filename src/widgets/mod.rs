@@ -1,13 +1,14 @@
 //! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
 //! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4, family 1),
-//! then Icon, IconButton, ToggleIcon, Badge, Image and CircleImage (family 2); the other widgets still go through codegen.rs, right.rs and
-//! render.rs until their turn.
+//! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage and Button (family 2); the other widgets still go through codegen.rs,
+//! right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
 
 pub mod badge;
+pub mod button;
 pub mod container;
 pub mod divider;
 pub mod flex;
@@ -87,6 +88,7 @@ pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
         Kind::Badge => Some(&badge::SPEC),
         Kind::Image => Some(&image::SPEC),
         Kind::CircleImage => Some(&image::CIRCLE),
+        Kind::Button => Some(&button::SPEC),
         _ => None,
     }
 }

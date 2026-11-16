@@ -1662,68 +1662,8 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::Button => {
-                let acts: Vec<Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
-                self.line(ind, "FFButtonWidget(");
-                // Button Disable Options: no onPressed while the condition holds.
-                let condition = if p.button.disable_options { crate::bindings::dart_value(self.project, p, "disabled") } else { None };
-                match &condition {
-                    Some(c) => self.line(ind + 1, &format!("onPressed: ({c}) ? null : () async {{")),
-                    None => self.line(ind + 1, "onPressed: () async {"),
-                }
-                self.actions(ind + 2, &acts);
-                self.line(ind + 1, "},");
-                self.line(ind + 1, &format!("text: {},", self.bound_text(p, "text", &p.text)));
-                if !p.icon.is_empty() {
-                    self.line(ind + 1, &format!("icon: Icon({}, size: {:.1}),", self.icon_code(p), self.number(p, "icon_size", p.icon_size)));
-                }
-                if let Some(v) = crate::bindings::dart_value(self.project, p, "show_loading") { self.line(ind + 1, &format!("showLoadingIndicator: {v},")); } else if !p.button.show_loading { self.line(ind + 1, "showLoadingIndicator: false,"); }
-                self.line(ind + 1, "options: FFButtonOptions(");
-                let b = &p.button;
-                if b.icon_color != ColorRef::None || p.bindings.contains_key("icon_color") { self.line(ind + 2, &format!("iconColor: {},", self.bound_color(p, "icon_color", &b.icon_color))); }
-                // round20/code/Button.dart: iconPadding is always written (0 / 0 / 0 / 0 on a new button).
-                self.line(ind + 2, &format!("iconPadding: {},", edge(&b.icon_padding)));
-                if b.icon_trailing { self.line(ind + 2, "iconAlignment: IconAlignment.end,"); }
-                if b.disable_options {
-                    if b.disabled_color != ColorRef::None { self.line(ind + 2, &format!("disabledColor: {},", color(&b.disabled_color))); }
-                    if b.disabled_text_color != ColorRef::None { self.line(ind + 2, &format!("disabledTextColor: {},", color(&b.disabled_text_color))); }
-                }
-                if b.hover_style {
-                    if b.hover_color != ColorRef::None { self.line(ind + 2, &format!("hoverColor: {},", color(&b.hover_color))); }
-                    if b.hover_text_color != ColorRef::None { self.line(ind + 2, &format!("hoverTextColor: {},", color(&b.hover_text_color))); }
-                    if b.hover_border_color != ColorRef::None { self.line(ind + 2, &format!("hoverBorderSide: BorderSide(color: {}, width: 1.0),", color(&b.hover_border_color))); }
-                    if let Some(e) = b.hover_elevation { self.line(ind + 2, &format!("hoverElevation: {e:.1},")); }
-                }
-                if let Some(w) = self.dimension(p, "width", p.width_mode, p.width) {
-                    self.line(ind + 2, &format!("width: {w},"));
-                }
-                self.line(ind + 2, &format!("height: {:.1},", self.number(p, "height", p.height)));
-                self.line(ind + 2, &format!("padding: {},", edge(&p.padding)));
-                self.line(ind + 2, &format!("color: {},", self.bound_color(p, "fill", &p.fill)));
-                let mut extra = String::new();
-                if !b.font_family.is_empty() { extra.push_str(&format!(", fontFamily: '{}'", b.font_family.replace('\'', ""))); }
-                if b.font_weight != 400 { extra.push_str(&format!(", fontWeight: FontWeight.w{}", b.font_weight)); }
-                if p.font_size > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!(", fontSize: {:.1}", self.number(p, "font_size", p.font_size))); }
-                if p.italic { extra.push_str(", fontStyle: FontStyle.italic"); }
-                match (p.underline, b.strikethrough) {
-                    (true, true) => extra.push_str(", decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough])"),
-                    (true, false) => extra.push_str(", decoration: TextDecoration.underline"),
-                    (false, true) => extra.push_str(", decoration: TextDecoration.lineThrough"),
-                    _ => {}
-                }
-                if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") { extra.push_str(&format!(", letterSpacing: {:.1}", self.number(p, "letter_spacing", b.letter_spacing))); }
-                if b.line_height > 0.0 || p.bindings.contains_key("line_height") { extra.push_str(&format!(", lineHeight: {:.2}", self.number(p, "line_height", b.line_height))); }
-                if !b.text_shadows.is_empty() {
-                    let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
-                    extra.push_str(&format!(", shadows: [{}]", shadows.join(", ")));
-                }
-                self.line(ind + 2, &format!("textStyle: {}.override(color: {}{extra}),", style(&p.style), self.bound_color(p, "color", &p.color)));
-                self.line(ind + 2, &format!("elevation: {:.1},", self.number(p, "elevation", p.elevation)));
-                if p.border_width > 0.0 || p.bindings.contains_key("border_width") {
-                    self.line(ind + 2, &format!("borderSide: BorderSide(color: {}, width: {:.1}),", self.bound_color(p, "border_color", &p.border_color), self.number(p, "border_width", p.border_width)));
-                }
-                self.line(ind + 2, &format!("borderRadius: {},", self.radius_code(p)));
-                self.line(ind + 1, "),");
-                self.line(ind, "),");
+                let c = crate::widgets::button::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::ProgressBar => {
                 // right/progressbar: diameter, thickness, start angle, animation and centre text.

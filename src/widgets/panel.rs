@@ -1,6 +1,6 @@
 //! The properties panel of a widget in the registry: the widget lists its rows (`WidgetSpec::panel`) and the sections
 //! after its own (`WidgetSpec::sections`), this draws them. The editors here are shared: the text-like ones by Text
-//! (Button and TextField in phase 4), the text block by Badge (and the dozen widgets of right::text_block), the icon
+//! (Button's number and colour cells, TextField in phase 4), the text block by Badge (and the dozen widgets of right::text_block), the icon
 //! picker by the icon widgets, the width with its unit by IconButton and CircleImage, the number and colour boxes by
 //! every widget; an editor only one widget has is a `Editor::Custom` in that widget's module.
 
@@ -65,6 +65,8 @@ pub enum Section {
     Titled(&'static str, &'static str, &'static [Row]),
     /// Rows without a title, drawn while there is no search or it matches the words.
     Untitled(&'static str, &'static [Row]),
+    /// Rows drawn whatever the search (Button's Disable Options and Hover Style rows, under their switches).
+    Always(&'static [Row]),
 }
 
 pub struct Cell {
@@ -264,6 +266,7 @@ pub fn draw_sections(ui: &mut Ui, q: &str, sections: &[Section], ctx: &mut Panel
                     draw(ui, rows, ctx);
                 }
             }
+            Section::Always(rows) => draw(ui, rows, ctx),
         }
     }
 }
