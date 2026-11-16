@@ -14,6 +14,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
+    sections: &[],
 };
 
 pub(super) const COLOR: PropSpec = PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],

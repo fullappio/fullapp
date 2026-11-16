@@ -1,0 +1,84 @@
+//! Icon in the widget registry (PLAN_MIGRATION.md, phase 4, family 2), and what it shares with IconButton and
+//! ToggleIcon (crate::widgets::icon_button, toggle_icon): the icon's code, `Icon(icon, color: …, size: …)`.
+
+use super::panel::{Cell, Editor, Row};
+use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node, Props, VarType};
+use serde_json::json;
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::Icon,
+    description: "An icon of the Material set, Font Awesome or the project's own icons, at a size and in a colour.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+/// What an icon prop takes.
+pub(super) const ICON_HELP: &str = "a Material icon's name (\"arrow_back\"), \"fa:<name>\" for Font Awesome, or a project icon as the icon picker writes it";
+
+static PROPS: [PropSpec; 3] = [
+    PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some("icon"), fields: &["icon"],
+        get: |p| json!(p.icon), set: |p, v| { p.icon = from("icon", v)?; Ok(()) } },
+    PropSpec { name: "size", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
+        get: |p| json!(p.icon_size), set: |p, v| { p.icon_size = from("size", v)?; Ok(()) } },
+    PropSpec { name: "color", label: "Icon Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
+        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("color", v)?; Ok(()) } },
+];
+
+/// The Icon Properties section (right/strips/icon): "Icon Properties ⚙" (the icon from a variable), the icon, Icon
+/// Size ⚙ | Icon Color ⚙.
+static PANEL: [Row; 4] = [
+    Row::TitleBinding("Icon", "icon", VarType::String),
+    Row::Labeled("Icon", "", Editor::Icon("icon", "icon")),
+    Row::Space(2.0),
+    Row::Columns([
+        Cell::bound("Icon Size", "icon_size", VarType::Double, Editor::Number("size", "icon-size")),
+        Cell::bound("Icon Color", "color", VarType::Color, Editor::Color("color", "icc", "")),
+    ]),
+];
+
+/// `Icon(icon, color: …, size: …)` on one line, from the props' icon (or its variable), `color` and `icon_size`
+/// (or theirs): the Icon itself and the icon of an IconButton or a ToggleIcon (on).
+pub(super) fn icon_call(g: &Gen, p: &Props) -> Call {
+    Call::new("Icon").one_line().inline(g.icon_code(p))
+        .arg("color", g.bound_color(p, "color", &p.color))
+        .arg("size", format!("{:.1}", g.number(p, "icon_size", p.icon_size)))
+}
+
+pub fn code(g: &Gen, n: &Node) -> Call {
+    icon_call(g, &n.props)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::Icon).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!(props["icon"]["default"], serde_json::json!("arrow_back"));
+        assert_eq!(props["color"]["default"], serde_json::json!("Primary Text"));
+        assert_eq!(props["size"]["bindable"], serde_json::json!("icon_size"));
+    }
+
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Icon");
+        let icon = Node::new(Kind::Icon);
+        let id = icon.id;
+        p.pages[0].root.children.push(icon);
+        let set = serde_json::json!({ "icon": "favorite", "size": 32, "color": "#FF5722" });
+        crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.icon.as_str(), n.props.icon_size), ("favorite", 32.0));
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Icon(Icons.favorite, color: Color(0xFFFF5722), size: 32.0),"), "{code}");
+        assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "size": "big" }) }).is_err());
+    }
+}

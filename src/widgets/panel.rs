@@ -1,11 +1,13 @@
-//! The properties panel of a widget in the registry: the widget lists its rows (`WidgetSpec::panel`), this draws
-//! them. The editors here are shared: the text-like ones by Text (Button and TextField in phase 4), the number and
-//! colour boxes by every widget; an editor only one widget has is a `Editor::Custom` in that widget's module.
+//! The properties panel of a widget in the registry: the widget lists its rows (`WidgetSpec::panel`) and the sections
+//! after its own (`WidgetSpec::sections`), this draws them. The editors here are shared: the text-like ones by Text
+//! (Button and TextField in phase 4), the text block by Badge (and the dozen widgets of right::text_block), the icon
+//! picker by the icon widgets, the number and colour boxes by every widget; an editor only one widget has is a
+//! `Editor::Custom` in that widget's module.
 
 use crate::app::{MUTED, PANEL2, TEXT};
 use crate::bindings::{Bindings, Choice};
 use crate::model::{ColorRef, Kind, Props, TextAlignment, TextOverflowMode, Theme, VarType};
-use crate::right::{align_grid, color_chip, dropdown, font_weight_label, number_box, optional_box, radius_rows, size_pair, style_combo, switch_line, value_box};
+use crate::right::{align_grid, color_chip, dropdown, font_weight_label, number_box, optional_box, radius_rows, size_pair, style_combo, switch_line, toggle, value_box};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 
 pub struct PanelCtx<'a> {
@@ -17,6 +19,10 @@ pub struct PanelCtx<'a> {
     pub choices: &'a [Choice],
     /// The project's image assets (a background image, an asset image).
     pub assets: &'a [String],
+    /// The project's own icons, offered by the icon picker.
+    pub custom_icons: &'a [String],
+    /// The theme's spacing tokens (name, value), offered by the padding editor.
+    pub spacing_tokens: &'a [(String, f32)],
     /// The widget's Additional Properties fields (`inspector.widget_fields`: Main Axis Size of Row / Column / Flex).
     pub fields: &'a mut std::collections::BTreeMap<String, crate::bindings::Input>,
     /// The widget's children (Scrollable refuses an Expanded / Flexible child or a Spacer).
@@ -34,18 +40,35 @@ pub enum Row {
     Columns([Cell; 2]),
     /// A switch on a bool prop: the prop's name, the label, the hover help.
     Switch(&'static str, &'static str, &'static str),
+    /// A switch with a bold label (a block's head: "Disable", "Button Hover Style"): the prop's name, the label.
+    BoldSwitch(&'static str, &'static str),
+    /// "Label ⚙ …… switch" on one line (bindings::row_inline): the label, the binding's key and type, the prop.
+    BoundSwitch(&'static str, &'static str, VarType, &'static str),
+    /// The ⚙ beside the title of the section being drawn ("Icon Properties ⚙"): its label, key and type.
+    TitleBinding(&'static str, &'static str, VarType),
     /// Rows shown only while the test holds.
     When(fn(&Props) -> bool, &'static [Row]),
     /// An editor drawing its own rows (shadows, a gradient…).
     Editor(Editor),
     Note(&'static str),
     Separator,
+    Space(f32),
+}
+
+/// A section after the widget's own, in the panel's order.
+pub enum Section {
+    /// A section with its title (right::section): the title, the words a search finds it by, its rows.
+    Titled(&'static str, &'static str, &'static [Row]),
+    /// Rows without a title, drawn while there is no search or it matches the words.
+    Untitled(&'static str, &'static [Row]),
 }
 
 pub struct Cell {
     pub label: &'static str,
     /// The ⚙ binding: its key and the variable type it takes.
     pub binding: Option<(&'static str, VarType)>,
+    /// Drawn as a property row (bindings::row): the label above the editor, and the ⚙ its label names, if any.
+    pub property: bool,
     /// The cell stays empty unless this holds.
     pub when: Option<fn(&Props) -> bool>,
     pub editor: Editor,
@@ -53,11 +76,21 @@ pub struct Cell {
 
 impl Cell {
     pub const fn new(label: &'static str, editor: Editor) -> Cell {
-        Cell { label, binding: None, when: None, editor }
+        Cell { label, binding: None, property: false, when: None, editor }
     }
 
     pub const fn bound(label: &'static str, key: &'static str, ty: VarType, editor: Editor) -> Cell {
-        Cell { label, binding: Some((key, ty)), when: None, editor }
+        Cell { label, binding: Some((key, ty)), property: false, when: None, editor }
+    }
+
+    /// A property row in the cell (bindings::row), with the ⚙ of its label when there is one.
+    pub const fn property(label: &'static str, editor: Editor) -> Cell {
+        Cell { label, binding: None, property: true, when: None, editor }
+    }
+
+    /// An empty cell (the other half of the row stays empty).
+    pub const fn none() -> Cell {
+        Cell { label: "", binding: None, property: false, when: Some(|_| false), editor: Editor::Custom(|_, _| {}) }
     }
 
     pub const fn when(mut self, test: fn(&Props) -> bool) -> Cell {
@@ -108,6 +141,13 @@ pub enum Editor {
     /// "Border Radius": the corner editor on `radius` (each corner in spec "radii") with ⚙ in each corner
     /// (right::radius_rows; Container, Card, Button): a row of its own (`Row::Editor`), with the editor's id.
     Radius(&'static str),
+    /// A one-line text field the row's width, 30 high, on a text prop: its name.
+    TextLine(&'static str),
+    /// The text block many widgets share (right::text_block: Theme Text Style, Font Family, Font Weight, Font Size |
+    /// Text Color, Line Height | Letter Spacing, Text Align, Shadows, Text Overflow Replacement): a row of its own.
+    TextBlock,
+    /// The icon picker on a prop holding an icon's name: its name and the picker's id (not in a ⚙ cell).
+    Icon(&'static str, &'static str),
     Custom(fn(&mut Ui, &mut PanelCtx)),
 }
 
@@ -133,6 +173,13 @@ pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
                         if cell.when.is_some_and(|test| !test(ctx.props)) {
                             continue;
                         }
+                        if cell.property {
+                            let (kind, id, choices) = (ctx.kind, ctx.id, ctx.choices);
+                            let bindings = &mut *ctx.bindings;
+                            let mut rest = PanelRest { props: &mut *ctx.props, theme: ctx.theme };
+                            crate::bindings::row(col, cell.label, kind, id, bindings, choices, |ui| edit(ui, &cell.editor, kind, id, &mut rest));
+                            continue;
+                        }
                         match cell.binding {
                             Some((key, ty)) => {
                                 let (kind, id, choices) = (ctx.kind, ctx.id, ctx.choices);
@@ -156,6 +203,22 @@ pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
                 }
                 set_if_changed(ctx.kind, ctx.props, prop, serde_json::json!(on));
             }
+            Row::BoldSwitch(prop, label) => {
+                let mut on = get(ctx.kind, ctx.props, prop).as_bool().unwrap_or(false);
+                switch_line(ui, label, true, &mut on);
+                set_if_changed(ctx.kind, ctx.props, prop, serde_json::json!(on));
+            }
+            Row::BoundSwitch(label, key, ty, prop) => {
+                let mut on = get(ctx.kind, ctx.props, prop).as_bool().unwrap_or(false);
+                crate::bindings::row_inline(ui, label, ctx.id, key, *ty, ctx.bindings, ctx.choices, |ui| { toggle(ui, &mut on); });
+                set_if_changed(ctx.kind, ctx.props, prop, serde_json::json!(on));
+            }
+            Row::TitleBinding(label, key, ty) => {
+                if let Some((r, w)) = ui.data(|d| d.get_temp::<(egui::Rect, f32)>(egui::Id::new("section_head"))) {
+                    let at = egui::Rect::from_min_size(egui::pos2(r.left() + w + 4.0, r.top() + 1.0), vec2(22.0, r.height() - 2.0));
+                    crate::bindings::variable_button_at(ui, at, label, ctx.id, key, *ty, ctx.bindings, ctx.choices);
+                }
+            }
             Row::When(test, rows) => {
                 if test(ctx.props) {
                     draw(ui, rows, ctx);
@@ -167,6 +230,21 @@ pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
             }
             Row::Separator => {
                 ui.separator();
+            }
+            Row::Space(space) => ui.add_space(*space),
+        }
+    }
+}
+
+/// The sections after the widget's own, `q` the panel's search.
+pub fn draw_sections(ui: &mut Ui, q: &str, sections: &[Section], ctx: &mut PanelCtx) {
+    for section in sections {
+        match section {
+            Section::Titled(title, words, rows) => crate::right::section(ui, q, title, words, |ui| draw(ui, rows, ctx)),
+            Section::Untitled(words, rows) => {
+                if crate::right::matches_query(q, words) {
+                    draw(ui, rows, ctx);
+                }
             }
         }
     }
@@ -183,6 +261,14 @@ fn edit_ctx(ui: &mut Ui, editor: &Editor, ctx: &mut PanelCtx) {
         Editor::Custom(f) => return f(ui, ctx),
         Editor::Size => return size_pair(ui, ctx.kind, ctx.id, ctx.props, ctx.bindings, ctx.choices),
         Editor::Radius(salt) => return radius_rows(ui, (salt, ctx.id), ctx.id, ctx.props, ctx.bindings, ctx.choices),
+        Editor::TextBlock => return crate::right::text_block(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, None),
+        Editor::Icon(prop, salt) => {
+            let before = get(ctx.kind, ctx.props, prop).as_str().unwrap_or_default().to_string();
+            let mut icon = before.clone();
+            crate::icon_picker::button(ui, (*salt, ctx.id), &mut icon, ctx.custom_icons);
+            if icon != before { set_if_changed(ctx.kind, ctx.props, prop, serde_json::json!(icon)); }
+            return;
+        }
         _ => {}
     }
     let (kind, id) = (ctx.kind, ctx.id);
@@ -330,6 +416,12 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             if let Some(value) = picked { set_if_changed(kind, p, prop, serde_json::json!(value)); }
         }
         Editor::AlignGrid => align_grid(ui, &mut p.align),
-        Editor::Size | Editor::Radius(_) | Editor::Custom(_) => {}
+        Editor::TextLine(prop) => {
+            let mut text = get(kind, p, prop).as_str().unwrap_or_default().to_string();
+            if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center)).changed() {
+                set_if_changed(kind, p, prop, serde_json::json!(text));
+            }
+        }
+        Editor::Size | Editor::Radius(_) | Editor::TextBlock | Editor::Icon(..) | Editor::Custom(_) => {}
     }
 }

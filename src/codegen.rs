@@ -277,7 +277,7 @@ impl<'a> Gen<'a> {
     /// An icon's IconData: its binding when that gives one, else the icon set. An icon passed to a
     /// component by name (an imported widget-property parameter, typed String) can't become
     /// IconData in Dart, so the generated widget keeps the icon set on it.
-    fn icon_code(&self, p: &Props) -> String {
+    pub(crate) fn icon_code(&self, p: &Props) -> String {
         if p.bindings.get("icon").is_some_and(|b| b.ty == Some(VarType::String)) { return icon(&p.icon); }
         crate::bindings::dart_value(self.project, p, "icon").unwrap_or_else(|| icon(&p.icon))
     }
@@ -360,7 +360,7 @@ impl<'a> Gen<'a> {
         }
     }
 
-    fn line(&mut self, ind: usize, s: &str) {
+    pub(crate) fn line(&mut self, ind: usize, s: &str) {
         for _ in 0..ind {
             self.out.push_str("  ");
         }
@@ -518,7 +518,7 @@ impl<'a> Gen<'a> {
         }
     }
 
-    fn actions(&mut self, ind: usize, actions: &[Action]) {
+    pub(crate) fn actions(&mut self, ind: usize, actions: &[Action]) {
         for a in actions {
             match a {
                 Action::NavigateTo { page } => {
@@ -947,7 +947,7 @@ impl<'a> Gen<'a> {
 
     /// A text style with the Text block's settings (colour, size, weight, family, styling, letter
     /// spacing, line height, shadows) over a theme style, as the Text arm writes it.
-    fn text_style_code(&self, p: &Props, base: &str) -> String {
+    pub(crate) fn text_style_code(&self, p: &Props, base: &str) -> String {
         let mut extra = String::new();
         if p.color != ColorRef::None || p.bindings.contains_key("color") { extra.push_str(&format!("color: {}, ", self.bound_color(p, "color", &p.color))); }
         if p.font_size > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!("fontSize: {:.1}, ", self.number(p, "font_size", p.font_size))); }
@@ -1728,106 +1728,81 @@ impl<'a> Gen<'a> {
                 self.line(ind + 1, &format!("child: {}, width: double.infinity, height: double.infinity, fit: BoxFit.{}, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),", image_source(self.project, p),p.image_fit.dart()));
                 self.line(ind, "),");
             }
-            Kind::Icon => self.line(ind, &format!("Icon({}, color: {}, size: {:.1}),", self.icon_code(p), self.bound_color(p, "color", &p.color), self.number(p, "icon_size", p.icon_size))),
-            Kind::ToggleIcon => {
-                self.line(ind, "ToggleIcon(");
-                self.line(ind + 1, &format!("value: {},", crate::bindings::dart_value(self.project, p, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, p.checked))));
-                self.line(ind + 1, "onPressed: () async {");
-                self.line(ind + 2,&format!("safeSetState(() {{ _ffValues['{}'] = !(_ffValues['{}'] as bool? ?? {}); }});",n.id,n.id,p.checked));
-                let actions=n.flows.iter().filter(|f|f.trigger==Trigger::OnToggle).flat_map(|f|f.actions.clone()).collect::<Vec<_>>();
-                self.actions(ind+2,&actions);self.line(ind+1,"},");
-                // On / Off Icon Properties, each icon, size and colour possibly from a variable.
-                let on_icon = self.icon_code(p);
-                self.line(ind + 1, &format!("onIcon: Icon({on_icon}, color: {}, size: {:.1}),", self.bound_color(p, "color", &p.color), self.number(p, "icon_size", p.icon_size)));
-                let f = &p.form;
-                let off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&p.icon) } else { f.off_icon.clone() };
-                let off_icon = crate::bindings::dart_value(self.project, p, "off_icon").unwrap_or_else(|| icon(&off));
-                self.line(ind + 1, &format!("offIcon: Icon({off_icon}, color: {}, size: {:.1}),", self.bound_color(p, "off_icon_color", &f.off_icon_color), self.number(p, "off_icon_size", f.off_icon_size.unwrap_or(p.icon_size))));
-                self.line(ind, "),");
+            Kind::Icon => {
+                let c = crate::widgets::icon::code(self, n);
+                self.call(&c, ind);
             }
-            Kind::Button | Kind::IconButton => {
+            Kind::ToggleIcon => {
+                let c = crate::widgets::toggle_icon::code(self, n, ind);
+                self.call(&c, ind);
+            }
+            Kind::IconButton => {
+                let c = crate::widgets::icon_button::code(self, n, ind);
+                self.call(&c, ind);
+            }
+            Kind::Button => {
                 let acts: Vec<Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
-                if n.kind == Kind::Button {
-                    self.line(ind, "FFButtonWidget(");
-                    // Button Disable Options: no onPressed while the condition holds.
-                    let condition = if p.button.disable_options { crate::bindings::dart_value(self.project, p, "disabled") } else { None };
-                    match &condition {
-                        Some(c) => self.line(ind + 1, &format!("onPressed: ({c}) ? null : () async {{")),
-                        None => self.line(ind + 1, "onPressed: () async {"),
-                    }
-                    self.actions(ind + 2, &acts);
-                    self.line(ind + 1, "},");
-                    self.line(ind + 1, &format!("text: {},", self.bound_text(p, "text", &p.text)));
-                    if !p.icon.is_empty() {
-                        self.line(ind + 1, &format!("icon: Icon({}, size: {:.1}),", self.icon_code(p), self.number(p, "icon_size", p.icon_size)));
-                    }
-                    if let Some(v) = crate::bindings::dart_value(self.project, p, "show_loading") { self.line(ind + 1, &format!("showLoadingIndicator: {v},")); } else if !p.button.show_loading { self.line(ind + 1, "showLoadingIndicator: false,"); }
-                    self.line(ind + 1, "options: FFButtonOptions(");
-                    let b = &p.button;
-                    if b.icon_color != ColorRef::None || p.bindings.contains_key("icon_color") { self.line(ind + 2, &format!("iconColor: {},", self.bound_color(p, "icon_color", &b.icon_color))); }
-                    // round20/code/Button.dart: iconPadding is always written (0 / 0 / 0 / 0 on a new button).
-                    self.line(ind + 2, &format!("iconPadding: {},", edge(&b.icon_padding)));
-                    if b.icon_trailing { self.line(ind + 2, "iconAlignment: IconAlignment.end,"); }
-                    if b.disable_options {
-                        if b.disabled_color != ColorRef::None { self.line(ind + 2, &format!("disabledColor: {},", color(&b.disabled_color))); }
-                        if b.disabled_text_color != ColorRef::None { self.line(ind + 2, &format!("disabledTextColor: {},", color(&b.disabled_text_color))); }
-                    }
-                    if b.hover_style {
-                        if b.hover_color != ColorRef::None { self.line(ind + 2, &format!("hoverColor: {},", color(&b.hover_color))); }
-                        if b.hover_text_color != ColorRef::None { self.line(ind + 2, &format!("hoverTextColor: {},", color(&b.hover_text_color))); }
-                        if b.hover_border_color != ColorRef::None { self.line(ind + 2, &format!("hoverBorderSide: BorderSide(color: {}, width: 1.0),", color(&b.hover_border_color))); }
-                        if let Some(e) = b.hover_elevation { self.line(ind + 2, &format!("hoverElevation: {e:.1},")); }
-                    }
-                    if let Some(w) = self.dimension(p, "width", p.width_mode, p.width) {
-                        self.line(ind + 2, &format!("width: {w},"));
-                    }
-                    self.line(ind + 2, &format!("height: {:.1},", self.number(p, "height", p.height)));
-                    self.line(ind + 2, &format!("padding: {},", edge(&p.padding)));
-                    self.line(ind + 2, &format!("color: {},", self.bound_color(p, "fill", &p.fill)));
-                    let mut extra = String::new();
-                    if !b.font_family.is_empty() { extra.push_str(&format!(", fontFamily: '{}'", b.font_family.replace('\'', ""))); }
-                    if b.font_weight != 400 { extra.push_str(&format!(", fontWeight: FontWeight.w{}", b.font_weight)); }
-                    if p.font_size > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!(", fontSize: {:.1}", self.number(p, "font_size", p.font_size))); }
-                    if p.italic { extra.push_str(", fontStyle: FontStyle.italic"); }
-                    match (p.underline, b.strikethrough) {
-                        (true, true) => extra.push_str(", decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough])"),
-                        (true, false) => extra.push_str(", decoration: TextDecoration.underline"),
-                        (false, true) => extra.push_str(", decoration: TextDecoration.lineThrough"),
-                        _ => {}
-                    }
-                    if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") { extra.push_str(&format!(", letterSpacing: {:.1}", self.number(p, "letter_spacing", b.letter_spacing))); }
-                    if b.line_height > 0.0 || p.bindings.contains_key("line_height") { extra.push_str(&format!(", lineHeight: {:.2}", self.number(p, "line_height", b.line_height))); }
-                    if !b.text_shadows.is_empty() {
-                        let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
-                        extra.push_str(&format!(", shadows: [{}]", shadows.join(", ")));
-                    }
-                    self.line(ind + 2, &format!("textStyle: {}.override(color: {}{extra}),", style(&p.style), self.bound_color(p, "color", &p.color)));
-                    self.line(ind + 2, &format!("elevation: {:.1},", self.number(p, "elevation", p.elevation)));
-                    if p.border_width > 0.0 || p.bindings.contains_key("border_width") {
-                        self.line(ind + 2, &format!("borderSide: BorderSide(color: {}, width: {:.1}),", self.bound_color(p, "border_color", &p.border_color), self.number(p, "border_width", p.border_width)));
-                    }
-                    self.line(ind + 2, &format!("borderRadius: {},", self.radius_code(p)));
-                    self.line(ind + 1, "),");
-                    self.line(ind, "),");
-                } else {
-                    self.line(ind, "FlutterFlowIconButton(");
-                    if p.border_color != ColorRef::None { self.line(ind + 1, &format!("borderColor: {},", self.bound_color(p, "border_color", &p.border_color))); }
-                    if p.border_width > 0.0 { self.line(ind + 1, &format!("borderWidth: {:.1},", self.number(p, "border_width", p.border_width))); }
-                    if p.button.disable_options && p.button.disabled_color != ColorRef::None { self.line(ind + 1, &format!("disabledColor: {},", color(&p.button.disabled_color))); }
-                    if p.button.disable_options && p.button.disabled_text_color != ColorRef::None { self.line(ind + 1, &format!("disabledIconColor: {},", color(&p.button.disabled_text_color))); }
-                    if p.button.hover_style && p.button.hover_color != ColorRef::None { self.line(ind + 1, &format!("hoverColor: {},", color(&p.button.hover_color))); }
-                    if p.button.hover_style && p.button.hover_text_color != ColorRef::None { self.line(ind + 1, &format!("hoverIconColor: {},", color(&p.button.hover_text_color))); }
-                    if let Some(v) = crate::bindings::dart_value(self.project, p, "show_loading") { self.line(ind + 1, &format!("showLoadingIndicator: {v},")); } else if p.form.loading { self.line(ind + 1, "showLoadingIndicator: true,"); }
-                    if p.button.disable_options { self.line(ind + 1, "disabled: true,"); }
-                    self.line(ind + 1, &format!("borderRadius: {:.1},", self.number(p, "radius", p.radius)));
-                    self.line(ind + 1, &format!("buttonSize: {:.1},", self.number(p, "width", p.width)));
-                    self.line(ind + 1, &format!("fillColor: {},", self.bound_color(p, "fill", &p.fill)));
-                    self.line(ind + 1, &format!("icon: Icon({}, color: {}, size: {:.1}),", self.icon_code(p), self.bound_color(p, "color", &p.color), self.number(p, "icon_size", p.icon_size)));
-                    self.line(ind + 1, "onPressed: () async {");
-                    self.actions(ind + 2, &acts);
-                    self.line(ind + 1, "},");
-                    self.line(ind, "),");
+                self.line(ind, "FFButtonWidget(");
+                // Button Disable Options: no onPressed while the condition holds.
+                let condition = if p.button.disable_options { crate::bindings::dart_value(self.project, p, "disabled") } else { None };
+                match &condition {
+                    Some(c) => self.line(ind + 1, &format!("onPressed: ({c}) ? null : () async {{")),
+                    None => self.line(ind + 1, "onPressed: () async {"),
                 }
+                self.actions(ind + 2, &acts);
+                self.line(ind + 1, "},");
+                self.line(ind + 1, &format!("text: {},", self.bound_text(p, "text", &p.text)));
+                if !p.icon.is_empty() {
+                    self.line(ind + 1, &format!("icon: Icon({}, size: {:.1}),", self.icon_code(p), self.number(p, "icon_size", p.icon_size)));
+                }
+                if let Some(v) = crate::bindings::dart_value(self.project, p, "show_loading") { self.line(ind + 1, &format!("showLoadingIndicator: {v},")); } else if !p.button.show_loading { self.line(ind + 1, "showLoadingIndicator: false,"); }
+                self.line(ind + 1, "options: FFButtonOptions(");
+                let b = &p.button;
+                if b.icon_color != ColorRef::None || p.bindings.contains_key("icon_color") { self.line(ind + 2, &format!("iconColor: {},", self.bound_color(p, "icon_color", &b.icon_color))); }
+                // round20/code/Button.dart: iconPadding is always written (0 / 0 / 0 / 0 on a new button).
+                self.line(ind + 2, &format!("iconPadding: {},", edge(&b.icon_padding)));
+                if b.icon_trailing { self.line(ind + 2, "iconAlignment: IconAlignment.end,"); }
+                if b.disable_options {
+                    if b.disabled_color != ColorRef::None { self.line(ind + 2, &format!("disabledColor: {},", color(&b.disabled_color))); }
+                    if b.disabled_text_color != ColorRef::None { self.line(ind + 2, &format!("disabledTextColor: {},", color(&b.disabled_text_color))); }
+                }
+                if b.hover_style {
+                    if b.hover_color != ColorRef::None { self.line(ind + 2, &format!("hoverColor: {},", color(&b.hover_color))); }
+                    if b.hover_text_color != ColorRef::None { self.line(ind + 2, &format!("hoverTextColor: {},", color(&b.hover_text_color))); }
+                    if b.hover_border_color != ColorRef::None { self.line(ind + 2, &format!("hoverBorderSide: BorderSide(color: {}, width: 1.0),", color(&b.hover_border_color))); }
+                    if let Some(e) = b.hover_elevation { self.line(ind + 2, &format!("hoverElevation: {e:.1},")); }
+                }
+                if let Some(w) = self.dimension(p, "width", p.width_mode, p.width) {
+                    self.line(ind + 2, &format!("width: {w},"));
+                }
+                self.line(ind + 2, &format!("height: {:.1},", self.number(p, "height", p.height)));
+                self.line(ind + 2, &format!("padding: {},", edge(&p.padding)));
+                self.line(ind + 2, &format!("color: {},", self.bound_color(p, "fill", &p.fill)));
+                let mut extra = String::new();
+                if !b.font_family.is_empty() { extra.push_str(&format!(", fontFamily: '{}'", b.font_family.replace('\'', ""))); }
+                if b.font_weight != 400 { extra.push_str(&format!(", fontWeight: FontWeight.w{}", b.font_weight)); }
+                if p.font_size > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!(", fontSize: {:.1}", self.number(p, "font_size", p.font_size))); }
+                if p.italic { extra.push_str(", fontStyle: FontStyle.italic"); }
+                match (p.underline, b.strikethrough) {
+                    (true, true) => extra.push_str(", decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough])"),
+                    (true, false) => extra.push_str(", decoration: TextDecoration.underline"),
+                    (false, true) => extra.push_str(", decoration: TextDecoration.lineThrough"),
+                    _ => {}
+                }
+                if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") { extra.push_str(&format!(", letterSpacing: {:.1}", self.number(p, "letter_spacing", b.letter_spacing))); }
+                if b.line_height > 0.0 || p.bindings.contains_key("line_height") { extra.push_str(&format!(", lineHeight: {:.2}", self.number(p, "line_height", b.line_height))); }
+                if !b.text_shadows.is_empty() {
+                    let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
+                    extra.push_str(&format!(", shadows: [{}]", shadows.join(", ")));
+                }
+                self.line(ind + 2, &format!("textStyle: {}.override(color: {}{extra}),", style(&p.style), self.bound_color(p, "color", &p.color)));
+                self.line(ind + 2, &format!("elevation: {:.1},", self.number(p, "elevation", p.elevation)));
+                if p.border_width > 0.0 || p.bindings.contains_key("border_width") {
+                    self.line(ind + 2, &format!("borderSide: BorderSide(color: {}, width: {:.1}),", self.bound_color(p, "border_color", &p.border_color), self.number(p, "border_width", p.border_width)));
+                }
+                self.line(ind + 2, &format!("borderRadius: {},", self.radius_code(p)));
+                self.line(ind + 1, "),");
+                self.line(ind, "),");
             }
             Kind::ProgressBar => {
                 // right/progressbar: diameter, thickness, start angle, animation and centre text.
@@ -1852,12 +1827,8 @@ impl<'a> Gen<'a> {
                 }
             }
             Kind::Badge => {
-                // right/badge: text style, Show Badge, padding (elevation and position as the
-                // badge package draws them: estimated with Material's Badge).
-                let f = &p.form;
-                let label = format!("Text({}, style: {})", self.bound_text(p, "text", &p.text), self.text_style_code(p, if p.style.is_empty() { "Title Small" } else { &p.style }));
-                self.line(ind, &format!("Badge(isLabelVisible: {}, label: {label}, backgroundColor: {}, textColor: {}, padding: {}, alignment: {}),", f.show_badge,
-                    self.bound_color(p, "fill", &p.fill), self.bound_color(p, "color", &p.color), edge(&f.badge_padding), if f.badge_start { "AlignmentDirectional.topStart" } else { "AlignmentDirectional.topEnd" }));
+                let c = crate::widgets::badge::code(self, n);
+                self.call(&c, ind);
             }
             Kind::TextField => {
                 let ctrl = format!("_model.{}TextController", camel(&n.display_name()));

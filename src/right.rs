@@ -320,7 +320,7 @@ fn tabs(app: &mut FlowApp, ui: &mut Ui) {
 
 // ---------------------------------------------------------------- property helpers
 
-fn matches_query(q: &str, title: &str) -> bool {
+pub(crate) fn matches_query(q: &str, title: &str) -> bool {
     q.is_empty() || title.to_lowercase().contains(&q.to_lowercase())
 }
 
@@ -634,7 +634,7 @@ pub(crate) fn size_pair(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, bindings: 
 
 /// Padding as the live capture: [all sides | each side] toggle, the spacing-token hexagon and
 /// reset on the right, then a box with T / L / R / B fields (one centre field for all sides).
-fn padding_editor(ui: &mut Ui, p: &mut [f32; 4], tokens: &[(String, f32)]) {
+pub(crate) fn padding_editor(ui: &mut Ui, p: &mut [f32; 4], tokens: &[(String, f32)]) {
     padding_editor_labeled(ui, None, p, tokens);
 }
 
@@ -748,7 +748,7 @@ pub(crate) fn switch_line(ui: &mut Ui, label: &str, bold: bool, value: &mut bool
 /// DropDown, RadioButton, list tiles): Theme Text Style, Font Family, Font Weight | Styling, Font
 /// Size | Text Color, Line Height | Letter Spacing, Text Align, Shadows, Text Overflow Replacement.
 #[allow(clippy::too_many_arguments)]
-fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], heading: Option<&str>) {
+pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], heading: Option<&str>) {
     // The heading is a section of its own in the original ("DropDown Text Style", "Radio Button
     // Text Style": right/strips/dropdown, radiobutton).
     if let Some(h) = heading {
@@ -2594,10 +2594,11 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
-        Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex => {
+        Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
+        | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
-                    fields: &mut n.inspector.widget_fields, children: &n.children, undone: false };
+                    custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
             }
@@ -2774,80 +2775,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 if ui.selectable_label(p.text_overflow.is_none(), "Unspecified").clicked() { p.text_overflow = None; ui.close(); }
                 for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); } }
             });
-        }
-        Kind::ToggleIcon => {
-            // right/strips/toggleicon: no section title; Toggle Value ⚙ ("Unset" in red until a
-            // variable is set), Display Value (in UI Builder) (the state the canvas shows), then
-            // "On / Off Icon Properties ⚙" with the icon, Icon Size ⚙ and Icon Color ⚙.
-            crate::bindings::row_keyed(ui, "Toggle Value", id, "checked", VarType::Boolean, &mut bindings, &binding_choices, |ui| {
-                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
-                ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, BORDER), StrokeKind::Inside);
-                ui.painter().text(rect.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, "Unset", FontId::proportional(13.0), Color32::from_rgb(0xFF, 0x59, 0x63));
-            });
-            switch_line(ui, "Display Value (in UI Builder)", false, &mut p.checked);
-            for on_side in [true, false] {
-                let (title, icon_key, size_key, color_key) = if on_side { ("On Icon Properties", "icon", "icon_size", "color") } else { ("Off Icon Properties", "off_icon", "off_icon_size", "off_icon_color") };
-                let open = sub_section(ui, "", title);
-                if let Some((r, w)) = ui.data(|d| d.get_temp::<(egui::Rect, f32)>(egui::Id::new("sub_section_head"))) {
-                    let at = egui::Rect::from_min_size(egui::pos2(r.left() + w + 4.0, r.top() + 1.0), vec2(22.0, r.height() - 2.0));
-                    crate::bindings::variable_button_at(ui, at, title, id, icon_key, VarType::String, &mut bindings, &binding_choices);
-                }
-                if !open { continue; }
-                ui.label(RichText::new("Icon").color(MUTED).size(12.5));
-                let (b, ch) = (&mut bindings, &binding_choices);
-                if on_side {
-                    crate::icon_picker::button(ui, ("icon", id), &mut p.icon, &custom_icons);
-                    let (size, color) = (&mut p.icon_size, &mut p.color);
-                    ui.columns(2, |cols| {
-                        crate::bindings::row_keyed(&mut cols[0], "Icon Size", id, size_key, VarType::Double, b, ch, |ui| { number_box(ui, ("icon-size", id), size); });
-                        crate::bindings::row_keyed(&mut cols[1], "Icon Color", id, color_key, VarType::Color, b, ch, |ui| color_chip(ui, ("icc", id), color, &theme, ColorRef::None));
-                    });
-                } else {
-                    let f = &mut p.form;
-                    let mut off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&p.icon) } else { f.off_icon.clone() };
-                    if crate::icon_picker::button(ui, ("off-icon", id), &mut off, &custom_icons) { f.off_icon = off; }
-                    let mut size = f.off_icon_size.unwrap_or(p.icon_size);
-                    let off_color = &mut f.off_icon_color;
-                    let mut size_changed = false;
-                    ui.columns(2, |cols| {
-                        crate::bindings::row_keyed(&mut cols[0], "Icon Size", id, size_key, VarType::Double, b, ch, |ui| { size_changed = number_box(ui, ("off-size", id), &mut size); });
-                        crate::bindings::row_keyed(&mut cols[1], "Icon Color", id, color_key, VarType::Color, b, ch, |ui| color_chip(ui, ("off-color", id), off_color, &theme, ColorRef::None));
-                    });
-                    if size_changed { f.off_icon_size = Some(size); }
-                }
-            }
-        }
-        Kind::Icon => {
-            // "Icon Properties ⚙" (the icon from a variable), Icon Size ⚙ | Icon Color ⚙ (right/strips/icon).
-            title_variable_button(ui, "Icon", id, "icon", VarType::String, &mut bindings, &binding_choices);
-            ui.label(RichText::new("Icon").color(MUTED).size(12.5));
-            crate::icon_picker::button(ui, ("icon", id), &mut p.icon, &custom_icons);
-            ui.add_space(2.0);
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let (size, color) = (&mut p.icon_size, &mut p.color);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Icon Size", id, "icon_size", VarType::Double, b, ch, |ui| { number_box(ui, ("icon-size", id), size); });
-                crate::bindings::row_keyed(&mut cols[1], "Icon Color", id, "color", VarType::Color, b, ch, |ui| color_chip(ui, ("icc", id), color, &theme, ColorRef::None));
-            });
-        }
-        Kind::IconButton => {
-            // Button Default Style (right/iconbutton): Button Size, Fill Color, Border Color |
-            // Border Width, Border Radius.
-            // right/strips/iconbutton: Button Size ⚙ with PX | % and ∞, then every row with ⚙.
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let mut size = Some(p.width);
-            let mut percent = p.spec.get("width_unit").is_some_and(|u| u == "%");
-            if size_cell(ui, ("ib-size", id), "Button Size", &mut size, &mut percent, |ui| crate::bindings::variable_button(ui, "Button Size", id, "width", VarType::Double, b, ch)) {
-                if let Some(v) = size.filter(|v| v.is_finite()) { p.width = v; }
-                if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
-            }
-            let (fill, border, border_width, radius) = (&mut p.fill, &mut p.border_color, &mut p.border_width, &mut p.radius);
-            ui.columns(2, |cols| { crate::bindings::row_keyed(&mut cols[0], "Fill Color", id, "fill", VarType::Color, b, ch, |ui| color_chip(ui, ("ibf", id), fill, &theme, ColorRef::None)); });
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Border Color", id, "border_color", VarType::Color, b, ch, |ui| color_chip(ui, ("ibb", id), border, &theme, ColorRef::None));
-                crate::bindings::row_keyed(&mut cols[1], "Border Width", id, "border_width", VarType::Double, b, ch, |ui| { number_box(ui, ("ib-bw", id), border_width); });
-            });
-            ui.columns(2, |cols| { crate::bindings::row_keyed(&mut cols[0], "Border Radius", id, "radius", VarType::Double, b, ch, |ui| { number_box(ui, ("ib-radius", id), radius); }); });
         }
         Kind::Image | Kind::CircleImage => {
             // right/image, right/circleimage: size, Border Radius, Image Type | Cached, Image Format,
@@ -3201,26 +3128,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 text_with_translate(ui, id, "text", &mut bindings, &binding_choices, &mut p.text);
                 text_block(ui, k, id, p, &theme, &mut bindings, &binding_choices, None);
             }
-        }
-        Kind::Badge => {
-            // right/badge: Text with its block, Show Badge, Badge Color | Elevation, Position
-            // (Start or End), Padding, Animate.
-            ui.label(RichText::new("Text").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-            property_row!(ui, "Text", |ui| {
-                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).vertical_align(egui::Align::Center));
-            });
-            text_block(ui, k, id, p, &theme, &mut bindings, &binding_choices, None);
-            let f = &mut p.form;
-            property_row!(ui, "Show Badge", |ui| { ui.checkbox(&mut f.show_badge, "Show Badge"); });
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Badge Color", |ui| color_chip(ui, ("bg", id), &mut p.fill, &theme, ColorRef::None));
-                property_row!(&mut cols[1], "Elevation", |ui| { value_box(ui, ("badge-elevation", id), &mut p.elevation); });
-            });
-            ui.label(RichText::new("Position (Start or End)").color(MUTED).size(12.5));
-            if let Some(i) = seg_bar(ui, ("badge-pos", id), &[('\u{e279}', "Start"), ('\u{e278}', "End")], if f.badge_start { 0 } else { 1 }) { f.badge_start = i == 0; }
-            ui.label(RichText::new("Padding").color(MUTED).size(12.5));
-            padding_editor(ui, &mut f.badge_padding, &spacing_tokens);
-            switch_line(ui, "Animate", false, &mut f.animate);
         }
         Kind::Checkbox => {
             // right/checkbox: Checkbox Initial Value, Checked Color | Check Border Color, Check
@@ -3594,41 +3501,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         _ => extra_props(ui, k, id, p, &theme, &vars, &mut bindings, &binding_choices, &child_names),
     }); }
 
-    if k == Kind::IconButton {
-        let b = &mut p.button;
-        let (bd, ch) = (&mut bindings, &binding_choices);
-        section(ui, &q, "Icon Properties", "icon size color", |ui| {
-            // "Icon Properties ⚙", Icon Size ⚙ | Icon Color ⚙ (right/strips/iconbutton).
-            title_variable_button(ui, "Icon", id, "icon", VarType::String, bd, ch);
-            ui.label(RichText::new("Icon").color(MUTED).size(12.5));
-            crate::icon_picker::button(ui, ("icon-button", id), &mut p.icon, &custom_icons);
-            let (size, color) = (&mut p.icon_size, &mut p.color);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Icon Size", id, "icon_size", VarType::Double, bd, ch, |ui| { number_box(ui, ("ib-icon-size", id), size); });
-                crate::bindings::row_keyed(&mut cols[1], "Icon Color", id, "color", VarType::Color, bd, ch, |ui| color_chip(ui, ("ibc", id), color, &theme, ColorRef::None));
-            });
-        });
-        if matches_query(&q, "Show Loading Indicator Disable Button Hover Style") {
-            ui.add_space(4.0);
-            crate::bindings::row_inline(ui, "Show Loading Indicator", id, "show_loading", VarType::Boolean, bd, ch, |ui| { toggle(ui, &mut p.form.loading); });
-            ui.separator();
-            switch_line(ui, "Disable", true, &mut b.disable_options);
-            if b.disable_options {
-                ui.columns(2, |cols| {
-                    property_row!(&mut cols[0], "Disabled Color", |ui| color_chip(ui, ("ibdc", id), &mut b.disabled_color, &theme, ColorRef::None));
-                    property_row!(&mut cols[1], "Disabled Icon Color", |ui| color_chip(ui, ("ibdi", id), &mut b.disabled_text_color, &theme, ColorRef::None));
-                });
-            }
-            ui.separator();
-            switch_line(ui, "Button Hover Style", true, &mut b.hover_style);
-            if b.hover_style {
-                ui.columns(2, |cols| {
-                    property_row!(&mut cols[0], "Hover Color", |ui| color_chip(ui, ("ibhc", id), &mut b.hover_color, &theme, ColorRef::None));
-                    property_row!(&mut cols[1], "Hover Icon Color", |ui| color_chip(ui, ("ibhi", id), &mut b.hover_text_color, &theme, ColorRef::None));
-                });
-            }
-            ui.separator();
-        }
+    // The sections the registry's widgets have after their own (crate::widgets::<kind>::SPEC.sections).
+    if let Some(spec) = crate::widgets::spec(k).filter(|s| !s.sections.is_empty()) {
+        let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false };
+        crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
+        layout_undone |= ctx.undone;
     }
     if k == Kind::ChoiceChips {
         section(ui, &q, "Layout", "layout type chip spacing row spacing alignment", |ui| {
@@ -4889,15 +4767,6 @@ fn code_snippet(app: &mut FlowApp, ui: &mut Ui) {
     });
 }
 
-
-/// A ⚙ beside the title of the section being drawn ("Icon Properties ⚙": right/strips/icon,
-/// iconbutton), from its body.
-fn title_variable_button(ui: &mut Ui, label: &str, id: u64, key: &'static str, expected: VarType, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
-    if let Some((r, w)) = ui.data(|d| d.get_temp::<(egui::Rect, f32)>(egui::Id::new("section_head"))) {
-        let at = egui::Rect::from_min_size(egui::pos2(r.left() + w + 4.0, r.top() + 1.0), vec2(22.0, r.height() - 2.0));
-        crate::bindings::variable_button_at(ui, at, label, id, key, expected, bindings, choices);
-    }
-}
 
 /// The ⚙ beside the "Define Options" title (right/strips/choicechips, dropdown, radiobutton,
 /// checkboxgroup): the options from a list variable. True while they come from one; the

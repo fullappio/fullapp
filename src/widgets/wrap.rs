@@ -14,6 +14,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::rules::multi_child,
     panel: &PANEL,
+    sections: &[],
 };
 
 /// The panel's choices (label, Flutter name); the first is what the code writes for a value not listed.

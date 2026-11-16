@@ -1,0 +1,193 @@
+//! IconButton in the widget registry (PLAN_MIGRATION.md, phase 4, family 2): FlutterFlowIconButton, its icon as an
+//! Icon's (crate::widgets::icon). Its panel has a section after its own (Icon Properties) and the loading, Disable
+//! and hover rows.
+//!
+//! "Has no action" stays a shared rule (crate::widgets::rules::missing_action, with Button), checked by
+//! `project_issues` at its place.
+
+use super::icon::{icon_call, ICON_HELP};
+use super::panel::{Cell, Editor, PanelCtx, Row, Section};
+use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
+use crate::codegen::{color, Gen};
+use crate::dart::Call;
+use crate::model::{ColorRef, Kind, Node, Trigger, VarType};
+use serde_json::{json, Value};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::IconButton,
+    description: "A round-cornered button showing an icon (FlutterFlowIconButton); its On Tap actions run on onPressed.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &SECTIONS,
+};
+
+/// A colour prop of the button's own (`disabledColor`…): no ⚙.
+macro_rules! button_color {
+    ($name:literal, $label:literal, $help:literal, $field:ident) => {
+        PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: None, fields: &[concat!("button.", stringify!($field))],
+            get: |p| color_value(&p.button.$field), set: |p, v| { p.button.$field = color_from($name, v)?; Ok(()) } }
+    };
+}
+
+static PROPS: [PropSpec; 15] = [
+    PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some("icon"), fields: &["icon"],
+        get: |p| json!(p.icon), set: |p, v| { p.icon = from("icon", v)?; Ok(()) } },
+    PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
+        get: |p| json!(p.icon_size), set: |p, v| { p.icon_size = from("iconSize", v)?; Ok(()) } },
+    // Not `color`: the button has no colour of its own; this is its icon's (stored in `color`).
+    PropSpec { name: "iconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the icon's colour", binding: Some("color"), fields: &["color"],
+        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("iconColor", v)?; Ok(()) } },
+    PropSpec { name: "buttonSize", label: "Button Size", ty: PropType::Number, optional: false, help: "its width and height, a number or \"<n>%\" of the screen (the % is shown in the panel, the export writes the number)",
+        binding: Some("width"), fields: &["width", "spec.width_unit"],
+        get: |p| if p.spec.get("width_unit").is_some_and(|u| u == "%") { json!(format!("{}%", p.width)) } else { json!(p.width) },
+        set: |p, v| {
+            let (value, percent) = match &v {
+                Value::String(s) if s.ends_with('%') => (s.trim_end_matches('%').trim().parse::<f32>().map_err(|_| format!("\"buttonSize\" can't be {v}"))?, true),
+                _ => (from("buttonSize", v)?, false),
+            };
+            p.width = value;
+            if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
+            Ok(())
+        } },
+    PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "", binding: Some("fill"), fields: &["fill"],
+        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
+    PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "null for no border", binding: Some("border_color"), fields: &["border_color"],
+        get: |p| color_value(&p.border_color), set: |p, v| { p.border_color = color_from("borderColor", v)?; Ok(()) } },
+    PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for no border", binding: Some("border_width"), fields: &["border_width"],
+        get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("borderWidth", v)?; Ok(()) } },
+    PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "", binding: Some("radius"), fields: &["radius"],
+        get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
+    PropSpec { name: "showLoadingIndicator", label: "Show Loading Indicator", ty: PropType::Bool, optional: false, help: "a spinner while the actions run", binding: Some("show_loading"), fields: &["form.loading"],
+        get: |p| json!(p.form.loading), set: |p, v| { p.form.loading = from("showLoadingIndicator", v)?; Ok(()) } },
+    PropSpec { name: "disabled", label: "Disable", ty: PropType::Bool, optional: false, help: "the button doesn't react, in its disabled colours", binding: None, fields: &["button.disable_options"],
+        get: |p| json!(p.button.disable_options), set: |p, v| { p.button.disable_options = from("disabled", v)?; Ok(()) } },
+    button_color!("disabledColor", "Disabled Color", "with disabled", disabled_color),
+    button_color!("disabledIconColor", "Disabled Icon Color", "with disabled", disabled_text_color),
+    PropSpec { name: "hoverStyle", label: "Button Hover Style", ty: PropType::Bool, optional: false, help: "use hoverColor and hoverIconColor under the pointer", binding: None, fields: &["button.hover_style"],
+        get: |p| json!(p.button.hover_style), set: |p, v| { p.button.hover_style = from("hoverStyle", v)?; Ok(()) } },
+    button_color!("hoverColor", "Hover Color", "with hoverStyle", hover_color),
+    button_color!("hoverIconColor", "Hover Icon Color", "with hoverStyle", hover_text_color),
+];
+
+/// Button Default Style (right/iconbutton, right/strips/iconbutton): Button Size ⚙ with PX | % and ∞, Fill Color ⚙,
+/// Border Color ⚙ | Border Width ⚙, Border Radius ⚙.
+static PANEL: [Row; 4] = [
+    Row::Editor(Editor::Custom(button_size)),
+    Row::Columns([Cell::bound("Fill Color", "fill", VarType::Color, Editor::Color("fillColor", "ibf", "")), Cell::none()]),
+    Row::Columns([
+        Cell::bound("Border Color", "border_color", VarType::Color, Editor::Color("borderColor", "ibb", "")),
+        Cell::bound("Border Width", "border_width", VarType::Double, Editor::Number("borderWidth", "ib-bw")),
+    ]),
+    Row::Columns([Cell::bound("Border Radius", "radius", VarType::Double, Editor::Number("borderRadius", "ib-radius")), Cell::none()]),
+];
+
+/// "Icon Properties ⚙" with the icon, Icon Size ⚙ | Icon Color ⚙; then Show Loading Indicator ⚙, Disable and Button
+/// Hover Style with their colours (right/strips/iconbutton).
+static SECTIONS: [Section; 2] = [
+    Section::Titled("Icon Properties", "icon size color", &[
+        Row::TitleBinding("Icon", "icon", VarType::String),
+        Row::Labeled("Icon", "", Editor::Icon("icon", "icon-button")),
+        Row::Columns([
+            Cell::bound("Icon Size", "icon_size", VarType::Double, Editor::Number("iconSize", "ib-icon-size")),
+            Cell::bound("Icon Color", "color", VarType::Color, Editor::Color("iconColor", "ibc", "")),
+        ]),
+    ]),
+    Section::Untitled("Show Loading Indicator Disable Button Hover Style", &[
+        Row::Space(4.0),
+        Row::BoundSwitch("Show Loading Indicator", "show_loading", VarType::Boolean, "showLoadingIndicator"),
+        Row::Separator,
+        Row::BoldSwitch("disabled", "Disable"),
+        Row::When(|p| p.button.disable_options, &[Row::Columns([
+            Cell::property("Disabled Color", Editor::Color("disabledColor", "ibdc", "")),
+            Cell::property("Disabled Icon Color", Editor::Color("disabledIconColor", "ibdi", "")),
+        ])]),
+        Row::Separator,
+        Row::BoldSwitch("hoverStyle", "Button Hover Style"),
+        Row::When(|p| p.button.hover_style, &[Row::Columns([
+            Cell::property("Hover Color", Editor::Color("hoverColor", "ibhc", "")),
+            Cell::property("Hover Icon Color", Editor::Color("hoverIconColor", "ibhi", "")),
+        ])]),
+        Row::Separator,
+    ]),
+];
+
+/// Button Size ⚙ with PX | % and ∞ (∞ isn't kept).
+fn button_size(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    let id = ctx.id;
+    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
+    let p = &mut *ctx.props;
+    let mut size = Some(p.width);
+    let mut percent = p.spec.get("width_unit").is_some_and(|u| u == "%");
+    if crate::right::size_cell(ui, ("ib-size", id), "Button Size", &mut size, &mut percent, |ui| crate::bindings::variable_button(ui, "Button Size", id, "width", VarType::Double, b, ch)) {
+        if let Some(v) = size.filter(|v| v.is_finite()) { p.width = v; }
+        if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
+    }
+}
+
+/// FlutterFlowIconButton for a call written at `ind`, its On Tap actions in onPressed (the last argument).
+pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+    let p = &n.props;
+    let b = &p.button;
+    let acts: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
+    let mut c = Call::new("FlutterFlowIconButton")
+        .arg_if(p.border_color != ColorRef::None, "borderColor", || g.bound_color(p, "border_color", &p.border_color))
+        .arg_if(p.border_width > 0.0, "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width)))
+        .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(&b.disabled_color))
+        .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledIconColor", || color(&b.disabled_text_color))
+        .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(&b.hover_color))
+        .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverIconColor", || color(&b.hover_text_color));
+    match crate::bindings::dart_value(g.project, p, "show_loading") {
+        Some(v) => c = c.arg("showLoadingIndicator", v),
+        None if p.form.loading => c = c.arg("showLoadingIndicator", "true"),
+        None => {}
+    }
+    c = c.arg_if(b.disable_options, "disabled", || "true".into())
+        .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius)))
+        .arg("buttonSize", format!("{:.1}", g.number(p, "width", p.width)))
+        .arg("fillColor", g.bound_color(p, "fill", &p.fill))
+        .arg("icon", icon_call(g, p).flat());
+    let on_pressed = g.block(ind + 1, |g, at| {
+        g.line(at, "onPressed: () async {");
+        g.actions(at + 1, &acts);
+        g.line(at, "},");
+    });
+    c.arg_block(on_pressed)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::IconButton).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!(props["buttonSize"]["default"], serde_json::json!(40.0));
+        assert_eq!(props["iconColor"]["default"], serde_json::json!("Info"));
+        assert_eq!(props["fillColor"]["bindable"], serde_json::json!("fill"));
+        assert_eq!(props["hoverColor"]["nullable"], serde_json::json!(true));
+    }
+
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("IconButton");
+        let button = Node::new(Kind::IconButton).on_tap(crate::model::Action::NavigateBack);
+        let id = button.id;
+        p.pages[0].root.children.push(button);
+        let set = serde_json::json!({ "icon": "star", "iconSize": 20, "iconColor": "Primary Text", "buttonSize": "25%", "borderColor": "#112233", "borderWidth": 1.5,
+            "disabled": true, "disabledColor": "Alternate", "hoverStyle": true, "hoverIconColor": "#445566", "showLoadingIndicator": true });
+        crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.width, n.props.spec.get("width_unit").map(String::as_str), n.props.button.disable_options), (25.0, Some("%"), true));
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let expected = "FlutterFlowIconButton(\n              borderColor: Color(0xFF112233),\n              borderWidth: 1.5,\n              disabledColor: FlutterFlowTheme.of(context).alternate,\n              hoverIconColor: Color(0xFF445566),\n              showLoadingIndicator: true,\n              disabled: true,\n              borderRadius: 8.0,\n              buttonSize: 25.0,\n              fillColor: FlutterFlowTheme.of(context).primary,\n              icon: Icon(Icons.star, color: FlutterFlowTheme.of(context).primaryText, size: 20.0),\n              onPressed: () async {\n                context.safePop();\n              },\n            ),";
+        assert!(code.contains(expected), "{code}");
+        // The agent reads the size back as it wrote it.
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!(view["props"]["buttonSize"], serde_json::json!("25%"));
+        crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "buttonSize": 44 }) }).unwrap();
+        assert!(!p.pages[0].root.find(id).unwrap().props.spec.contains_key("width_unit"));
+    }
+}

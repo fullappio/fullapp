@@ -14,6 +14,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::rules::multi_child,
     panel: &PANEL,
+    sections: &[],
 };
 
 /// AlignmentDirectional's constants, row by row (y = -1, 0, 1), each from start to end (x = -1, 0, 1).

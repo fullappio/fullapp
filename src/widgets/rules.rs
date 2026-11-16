@@ -36,6 +36,13 @@ pub fn multi_child(_: &Project, n: &Node) -> Vec<(u8, String)> {
     nested_dynamic(n).into_iter().collect()
 }
 
+/// A Button or an IconButton without any action: a note (severity 0) naming it and its page. `project_issues` checks
+/// it before the widget's other checks, with the page's name, so it stays there rather than in the kinds' rules.
+pub fn missing_action(n: &Node, page: &str) -> Option<(u8, String)> {
+    (matches!(n.kind, Kind::Button | Kind::IconButton) && n.flows.iter().all(|f| f.actions.is_empty()))
+        .then(|| (0, format!("{} on {page} has no action", n.display_name())))
+}
+
 /// Whether a widget is a primary scroll view (multi_child_util.hasPrimaryScroll 0x4ad9fc): a
 /// scrollable primary Column, or a list or grid whose Additional Properties set Primary.
 pub fn is_primary_scroll(n: &Node) -> bool {

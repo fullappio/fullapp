@@ -23,6 +23,7 @@ pub static ROW: WidgetSpec = WidgetSpec {
     props: &ROW_PROPS,
     rules: super::rules::multi_child,
     panel: &ROW_PANEL,
+    sections: &[],
 };
 
 pub static COLUMN: WidgetSpec = WidgetSpec {
@@ -31,6 +32,7 @@ pub static COLUMN: WidgetSpec = WidgetSpec {
     props: &COLUMN_PROPS,
     rules: super::rules::multi_child,
     panel: &COLUMN_PANEL,
+    sections: &[],
 };
 
 pub static FLEX: WidgetSpec = WidgetSpec {
@@ -39,6 +41,7 @@ pub static FLEX: WidgetSpec = WidgetSpec {
     props: &FLEX_PROPS,
     rules: super::rules::multi_child,
     panel: &FLEX_PANEL,
+    sections: &[],
 };
 
 /// MainAxisAlignment and CrossAxisAlignment as stored and as Flutter names them, in Flutter's order.

@@ -1346,8 +1346,9 @@ impl FlowApp {
                         break;
                     }
                 }
-                if matches!(n.kind, Kind::Button | Kind::IconButton) && n.flows.iter().all(|f| f.actions.is_empty()) {
-                    v.push((0, format!("{} on {} has no action", n.display_name(), pg.name), Some((pg.id, n.id))));
+                // A Button or IconButton without actions (crate::widgets::rules), before the other checks.
+                if let Some((severity, message)) = crate::widgets::rules::missing_action(n, &pg.name) {
+                    v.push((severity, message, Some((pg.id, n.id))));
                 }
                 if n.kind == Kind::ComponentRef && p.component(n.props.component).is_none() {
                     v.push((2, "A component instance points to a deleted component".into(), Some((pg.id, n.id))));

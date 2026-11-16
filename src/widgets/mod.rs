@@ -1,19 +1,24 @@
 //! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
-//! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4); the other widgets still go through codegen.rs,
-//! right.rs and render.rs until their turn.
+//! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4, family 1),
+//! then Icon, IconButton, ToggleIcon and Badge (family 2); the other widgets still go through codegen.rs, right.rs and
+//! render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
 
+pub mod badge;
 pub mod container;
 pub mod divider;
 pub mod flex;
+pub mod icon;
+pub mod icon_button;
 pub mod panel;
 pub mod rules;
 pub mod spacer;
 pub mod stack;
 pub mod text;
+pub mod toggle_icon;
 pub mod vertical_divider;
 pub mod wrap;
 
@@ -59,6 +64,8 @@ pub struct WidgetSpec {
     pub rules: fn(&Project, &Node) -> Vec<(u8, String)>,
     /// The rows of its properties section, in order (crate::widgets::panel).
     pub panel: &'static [panel::Row],
+    /// The sections drawn after its own (IconButton's Icon Properties…), in order.
+    pub sections: &'static [panel::Section],
 }
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
@@ -73,6 +80,10 @@ pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
         Kind::Row => Some(&flex::ROW),
         Kind::Column => Some(&flex::COLUMN),
         Kind::Flex => Some(&flex::FLEX),
+        Kind::Icon => Some(&icon::SPEC),
+        Kind::IconButton => Some(&icon_button::SPEC),
+        Kind::ToggleIcon => Some(&toggle_icon::SPEC),
+        Kind::Badge => Some(&badge::SPEC),
         _ => None,
     }
 }

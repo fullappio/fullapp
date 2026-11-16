@@ -31,6 +31,9 @@ pub enum Arg {
     /// A call laid out over several lines from the argument's line: `decoration: BoxDecoration(`, its arguments one
     /// level in, `),`.
     Call(Call),
+    /// Lines the generator wrote at the arguments' level, the argument's name included (`onPressed: () async {`, the
+    /// actions, `},`): a callback among the arguments (`Gen::block`), printed as `Child::Lines` is.
+    Lines(Block),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -88,6 +91,12 @@ impl Call {
         self
     }
 
+    /// An argument written by the generator at the arguments' level, its name included (`Arg::Lines`).
+    pub fn arg_block(mut self, lines: Block) -> Call {
+        self.args.push((String::new(), Arg::Lines(lines)));
+        self
+    }
+
     pub fn arg_if(self, on: bool, name: &str, value: impl FnOnce() -> String) -> Call {
         if on { self.arg(name, value()) } else { self }
     }
@@ -134,6 +143,7 @@ impl Call {
         Some(match self.args.remove(i).1 {
             Arg::Code(code) => code,
             Arg::Call(c) => c.flat(),
+            Arg::Lines(block) => flat_block(&block),
         })
     }
 
@@ -202,10 +212,11 @@ impl Call {
         parts.extend(self.args.iter().map(|(name, value)| match value {
             Arg::Code(code) => format!("{name}: {code}"),
             Arg::Call(c) => format!("{name}: {}", c.flat()),
+            Arg::Lines(block) => flat_block(block),
         }));
         match &self.child {
             Some(Child::Inline(c) | Child::Line(c) | Child::Same(c)) => parts.push(format!("child: {}", c.flat())),
-            Some(Child::Lines(block)) => parts.push(block.iter().map(|(_, l)| l.trim()).collect::<Vec<_>>().join(" ").trim_end_matches(',').to_string()),
+            Some(Child::Lines(block)) => parts.push(flat_block(block)),
             None => {}
         }
         format!("{}({}{})", self.name, if self.pad { " " } else { "" }, parts.join(", "))
@@ -220,9 +231,19 @@ impl Call {
                     c.lines(ind, out);
                     out[start].1 = format!("{name}: {}", out[start].1);
                 }
+                Arg::Lines(block) => {
+                    for (level, line) in block {
+                        out.push((level.map_or(0, |l| ind + l), line.clone()));
+                    }
+                }
             }
         }
     }
+}
+
+/// Lines of a block on one line, joined by a space, without the last comma.
+fn flat_block(block: &Block) -> String {
+    block.iter().map(|(_, l)| l.trim()).collect::<Vec<_>>().join(" ").trim_end_matches(',').to_string()
 }
 
 #[cfg(test)]
@@ -267,6 +288,15 @@ mod tests {
         assert_eq!(print(&safe), format!("SafeArea(top: true, child:\n{}),\n", print(&boxed)));
         assert_eq!(Call::new("SafeArea").child_same(Call::new("Container")).flat(), "SafeArea(child: Container())");
         assert_eq!(safe.all_imports(), vec!["x.dart"]);
+    }
+
+    #[test]
+    fn a_callback_among_the_arguments() {
+        // Written at level 1 (the arguments of a call at level 0): the callback's head, an action, a line at the margin.
+        let body = block("  onPressed: () async {\n    go();\nmargin();\n  },\n", 1);
+        let toggle = Call::new("ToggleIcon").arg("value", "v").arg_block(body).arg("onIcon", "i");
+        assert_eq!(print(&toggle), "ToggleIcon(\n  value: v,\n  onPressed: () async {\n    go();\nmargin();\n  },\n  onIcon: i,\n),\n");
+        assert_eq!(toggle.flat(), "ToggleIcon(value: v, onPressed: () async { go(); margin(); }, onIcon: i)");
     }
 
     #[test]

@@ -13,6 +13,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
+    sections: &[],
 };
 
 static PROPS: [PropSpec; 1] = [

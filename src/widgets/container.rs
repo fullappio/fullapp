@@ -19,6 +19,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
+    sections: &[],
 };
 
 /// The panel's choices (label, Flutter name).

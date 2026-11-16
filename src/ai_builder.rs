@@ -2777,6 +2777,39 @@ mod compact_tests {
         // The point of it: far less to read.
         assert!(short * 10 < full, "{short} vs {full}");
     }
+
+    /// Icon, IconButton, ToggleIcon and Badge with their registry props changed (a % size, an off icon left empty,
+    /// a hidden badge at the start…) come back the same.
+    #[test]
+    fn icon_widgets_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node};
+        let mut icon = Node::new(Kind::Icon);
+        icon.props.icon = "fa:house".into();
+        icon.props.color = ColorRef::None;
+        let mut button = Node::new(Kind::IconButton);
+        button.props.width = 20.0;
+        button.props.spec.insert("width_unit".into(), "%".into());
+        button.props.spec.insert("other".into(), "kept".into());
+        button.props.button.hover_style = true;
+        button.props.button.hover_text_color = ColorRef::Custom([1, 2, 3, 4]);
+        button.props.button.font_weight = 700;
+        let mut toggle = Node::new(Kind::ToggleIcon);
+        toggle.props.form.off_icon = String::new();
+        toggle.props.form.off_icon_size = Some(18.5);
+        toggle.props.checked = true;
+        let mut badge = Node::new(Kind::Badge);
+        badge.props.form.show_badge = false;
+        badge.props.form.badge_start = true;
+        badge.props.form.badge_padding = [4.0, 2.0, 4.0, 2.0];
+        badge.props.text_overflow = Some(crate::model::TextOverflowMode::Fade);
+        badge.children.push(Node::new(Kind::Text));
+        for n in [icon, button, toggle, badge] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed", n.kind);
+        }
+    }
 }
 
 #[cfg(test)]
