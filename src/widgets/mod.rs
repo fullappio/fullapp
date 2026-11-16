@@ -5690,6 +5690,39 @@ mod tests {
         assert_eq!(crate::widgets::child_slot::orphaned(&p.components[0]).len(), 1);
     }
 
+    /// An instance of a deleted component writes a placeholder that compiles, `const SizedBox.shrink()` with a comment
+    /// naming the component, not `MissingWidget()`; the project still lists the error. In a slot of another instance
+    /// it stays one expression.
+    #[test]
+    fn an_instance_of_a_deleted_component_writes_a_placeholder() {
+        use crate::model::{Component, VarType, Variable};
+        let mut p = bug_project();
+        let mut root = Node::new(Kind::Column);
+        root.id = 9610;
+        root.inspector.component_parameters.push(Variable::new("content", VarType::ChildWidget, ""));
+        let mut slot = Node::new(Kind::ChildSlot);
+        slot.id = 9611;
+        slot.props.label = "content".into();
+        root.children = vec![slot];
+        p.components.push(Component { id: 9612, name: "Shell".into(), root });
+        let instance = |id: u64, component: u64| { let mut n = Node::new(Kind::ComponentRef); n.id = id; n.props.component = component; n };
+        let mut shell = instance(9613, 9612);
+        let mut filled = Node::new(Kind::PlaceholderWidget);
+        filled.id = 9614;
+        filled.name = "content".into();
+        filled.children = vec![instance(9615, 9699)];
+        shell.children = vec![filled];
+        p.pages[0].root.children = vec![instance(9616, 9699), shell];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(!got.contains("MissingWidget"), "\n{got}");
+        assert!(got.contains("            const SizedBox.shrink() /* Missing component 9699 */,\n"), "\n{got}");
+        assert!(got.contains("ShellWidget(content: const SizedBox.shrink() /* Missing component 9699 */),\n"), "\n{got}");
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        assert!(app.issues().iter().any(|i| i.1 == "A component instance points to a deleted component"), "{:?}", app.issues());
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

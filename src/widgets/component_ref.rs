@@ -9,8 +9,9 @@
 //! component's own file, not to its instances: it stays in codegen.rs.
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): the widget filling a slot is written at the margin, inside the
-//! instance's line; a deleted component is written `MissingWidget()`; an Action parameter of an instance can't be
-//! given (always `null`).
+//! instance's line; an Action parameter of an instance can't be given (always `null`). A deleted component is written
+//! `const SizedBox.shrink() /* Missing component <id> */` (`missing`; it was `MissingWidget()`, a class that doesn't
+//! exist).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
@@ -55,7 +56,7 @@ pub fn set_parameters(p: &mut Props, name: &str, v: Value) -> Result<(), String>
 }
 
 static PROPS: [PropSpec; 2] = [
-    PropSpec { name: "component", label: "Component", ty: PropType::Integer, optional: false, help: "the id of the component placed (0 or a deleted one: MissingWidget())", binding: None,
+    PropSpec { name: "component", label: "Component", ty: PropType::Integer, optional: false, help: "the id of the component placed (0 or a deleted one: an empty placeholder)", binding: None,
         fields: &["component"], get: |p| json!(p.component), set: |p, v| { p.component = from("component", v)?; Ok(()) } },
     PropSpec { name: "parameters", label: "Parameters", ty: PropType::Object, optional: true,
         help: "values of the component's parameters as an import leaves them, by parameter name, each the text of its value (\"12\", \"true\", \"[\\\"a\\\"]\", \"{{variable}}\"); the panel's inputs (inspector.component_arguments) win over them; an object changes the values it names (null takes one out), null takes them all out",
@@ -88,9 +89,10 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// `<Name>Widget(<parameter>: <value>, …)` on one line (_generateChildSlotParamsCode 0x188e10 for the Child Widget
 /// parameters): each slot's widget is written first, at the margin, and given as it is.
-pub fn code(g: &mut Gen, n: &Node) -> Call {
+pub fn code(g: &mut Gen, n: &Node) -> Option<Call> {
     let p = &n.props;
-    let name = g.project.component(p.component).map(|c| c.name.clone()).unwrap_or("Missing".into());
+    // A deleted component: `missing` instead.
+    let name = g.project.component(p.component)?.name.clone();
     let mut filled = std::collections::HashMap::new();
     for slot in n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget) {
         if let Some(content) = slot.children.first() {
@@ -113,7 +115,14 @@ pub fn code(g: &mut Gen, n: &Node) -> Call {
         };
         call = call.arg(&camel(&v.name), value);
     }
-    call
+    Some(call)
+}
+
+/// An instance of a deleted component (the project lists the error, `missing_component`): a placeholder that compiles,
+/// `const SizedBox.shrink()` and a comment naming the component (its id, all that is left of it), as a missing custom
+/// widget (custom_widget::MISSING); a block comment, so that it stays one expression in a slot of another instance.
+pub fn missing(n: &Node) -> String {
+    format!("const SizedBox.shrink() /* Missing component {} */,", n.props.component)
 }
 
 /// A component's arguments from its parameters' defaults (empty Child Widget slots get `const SizedBox.shrink()`), for

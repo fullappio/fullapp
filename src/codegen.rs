@@ -934,10 +934,10 @@ impl<'a> Gen<'a> {
                 Some(c) => self.call(&c, ind),
                 None => self.line(ind, crate::widgets::custom_widget::MISSING),
             },
-            Kind::ComponentRef => {
-                let c = crate::widgets::component_ref::code(self, n);
-                self.call(&c, ind);
-            }
+            Kind::ComponentRef => match crate::widgets::component_ref::code(self, n) {
+                Some(c) => self.call(&c, ind),
+                None => self.line(ind, &crate::widgets::component_ref::missing(n)),
+            },
             _ => self.extra_widget(n, ind),
         }
     }

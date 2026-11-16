@@ -149,7 +149,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
 ), onBuy: null),
             ),
-            MissingWidget(),
+            const SizedBox.shrink() /* Missing component 9999 */,
             EmptyBadgeWidget(),
             ProductCardWidget(title: 'Product', price: 9.5, count: 1, featured: false, tags: <String>['new'], tint: Color(0xFFFF5722), content: const SizedBox.shrink(), onBuy: null),
             Expanded(flex: 1, child:
