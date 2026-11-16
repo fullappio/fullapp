@@ -360,9 +360,9 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    La vérification « RichTextSpan can only be used as a child of RichText » est `rules::misplaced_spans`, appelée
    par `project_issues` à sa place (sur le parent, avant ses règles). Signatures T4 : Card 8 états, RichText 7,
    RichTextSpan 5 (le span choisi dans sa RichText) ; export : `cards_and_rich_texts_export_as_before`.
-3. ☐ **Formulaires** : ☑ TextField, ☑ Checkbox, ☑ CheckboxListTile, ☑ CheckboxGroup, ☑ Switch, ☑ SwitchListTile,
-   ☑ RadioButton, ☑ DropDown, ☑ ChoiceChips, ☑ Slider, ☑ RatingBar, ☑ CountController (registre, 16/11), PinCode,
-   CreditCardForm, Signature.
+3. ☑ **Formulaires** (terminée le 16/11) : ☑ TextField, ☑ Checkbox, ☑ CheckboxListTile, ☑ CheckboxGroup, ☑ Switch,
+   ☑ SwitchListTile, ☑ RadioButton, ☑ DropDown, ☑ ChoiceChips, ☑ Slider, ☑ RatingBar, ☑ CountController, ☑ PinCode,
+   ☑ CreditCardForm, ☑ Signature (registre, 16/11).
    Checkbox, CheckboxListTile, Switch, SwitchListTile (16/11) : `widgets/checkbox.rs` et `widgets/switch.rs` (deux
    SPEC chacun), avec ce qu'ils partagent dans `widgets/toggle.rs` (valeur, onChanged, Disable Options) et
    `widgets/list_tile.rs` (la tuile). Props : `initialValue` (pas `value` : le champ stocké est un nombre ; ⚙
@@ -444,6 +444,31 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    …)` avant. Aucune règle propre ; `variable_sources` inchangé (la valeur `value` de la page). Signatures T4 : Slider
    10 états (la section Platform ouverte), RatingBar 4, CountController 8 (sous-sections repliées) ; export :
    `form_values_export_as_before` (page entière, `golden/widgets/form_values.dart`).
+   PinCode, CreditCardForm, Signature (16/11) : `widgets/pin_code.rs`, `credit_card_form.rs`, `signature.rs` ; les tables
+   PIN_CODE et CREDIT_CARD de widget_specs.rs deviennent leurs `ROWS` (`widget_specs::rows` y renvoie, `right::spec_ui`
+   les dessine ; `CURVES` devient pub(crate)). PinCode : `length` (champ stocké `columns`, ⚙ « columns »), les lignes en
+   props aux noms de PinCodeTextField / PinTheme (`keyboardType`, `animationType`, `animationCurve` dont « unset »,
+   `animationDuration`, `obscureText`, `obscuringCharacter`, `blinkWhenObscuring`, `blinkDuration`, `hintCharacter`,
+   `autoFocus`, `enablePinAutofill`, `mainAxisAlignment`, `shape`, `fieldHeight`, `fieldWidth`, `borderRadius`,
+   `borderWidth`, `activeColor`, `inactiveColor`, `selectedColor`, `errorTextSpace`, `errorBorderWidth`,
+   `errorBorderColor`, `readOnly`, `useHapticFeedback`, `enableActiveFill`, `showCursor`, `cursorColor`), plus
+   `showHintCharacter` (sans argument Flutter : hintCharacter écrit tant qu'il est allumé) et `backgroundColor` (les
+   trois couleurs de remplissage de PinTheme), et le bloc de texte de Text (Pin Code Text Style, non exporté) ;
+   onCompleted reste un argument en ligne de la première ligne (`PinCodeTextField(onCompleted: (value) async {`, comme
+   la réécriture qu'il remplace), onChanged un `Arg::Callback` ; `widget_callbacks` ne réécrit plus le PinCode.
+   CreditCardForm : `obscureNumber`, `obscureCvv`, `lineSpacing` (le `spacing` de FFCreditCardForm ; champ stocké
+   `spacing` d'un autre sens), le bloc de texte de Text (exporté, sauf Text Align et Overflow), `borderType` (outline /
+   underline / none), `filled`, `borderColor`, `fillColor`, `borderWidth`, `borderRadius`, `contentPadding`, `dense` ; un
+   appel sur une ligne. Signature : `penColor` (champ stocké `color`), `penStrokeWidth`, `backgroundColor` (champ stocké
+   `fill`), `exportBackgroundColor` ; width / height restent des champs stockés communs ; `ClipRect(child: Signature(…,),),`
+   sur une ligne (`trailing_comma`). Les signatures gardent leur contrôleur à l'export (`_ffSignatures` de l'état de la
+   page) ; Clear / Upload Signature restent dans actions.rs. Paquets (pin_code_fields, signature) et la classe
+   FFCreditCardForm de flutter_flow_widgets.dart restent dans codegen.rs (fichiers identiques). Panneaux : les mêmes
+   appels (Pin Length ⚙ puis `spec_ui` ; `spec_ui` ; la paire de tailles et les couleurs de Signature, aides au survol) ;
+   la branche « Length » inaccessible de `widget_props` et celle de CreditCardForm dans `extra_props` (Card color,
+   Gradient To, jamais dessinée) sont supprimées. Aucune règle propre ; `variable_sources` inchangé. Signatures T4 :
+   PinCode 6 états, CreditCardForm 5, Signature 5 ; export : `form_specialised_widgets_export_as_before` (page entière,
+   flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/form_specialised*`).
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
    ListTile, SlidableListTile.
 5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
@@ -545,6 +570,11 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | CountController | Les ⚙ de Border Color et d'Elevation sont affichées et enregistrées, jamais exportées (vu dans le test) | Réglages sans effet |
 | CountController | Une variable sur Decrement / Increment Icon (type String) est écrite telle quelle : `decrementIcon: FFAppState().name` (vu dans le test) | Le Dart ne compile pas |
 | CountController | Text Align et Text Overflow Replacement de Count Text Style sont affichés et enregistrés, jamais exportés (lu dans le code) | Réglages sans effet |
+| PinCode | Pin Code Text Style (style du thème, police, graisse, styles, taille, couleur, interligne, espacement, alignement, ombres, débordement, et leurs ⚙) est affiché et enregistré, jamais exporté : PinCodeTextField n'a pas de textStyle (vu dans `form_specialised_widgets_export_as_before`) | Réglages sans effet dans l'app |
+| PinCode | Les ⚙ d'Animation Duration, Blink Duration et Error Border Width sont affichées et enregistrées, jamais exportées : la valeur du panneau est écrite, ou rien (vu dans le test) | Réglages sans effet |
+| Signature | Une largeur fixe ou en % est affichée et enregistrée, jamais exportée ; seule une largeur liée à une variable l'est (SizedBox de `node_inner`) (vu dans le test) | Signature de la largeur de son parent au lieu de la sienne |
+| Signature | Une hauteur (ou largeur) liée à une variable ajoute un `SizedBox(width: …, height: …)` extérieur en plus de sa `height` (vu dans le test) | Double boîte inutile dans le Dart, comme Container |
+| CreditCardForm | Text Align et Text Overflow Replacement de Text Style sont affichés et enregistrés, jamais exportés (lu dans le code) | Réglages sans effet |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
