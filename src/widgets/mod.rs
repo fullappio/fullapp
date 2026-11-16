@@ -1861,6 +1861,230 @@ mod tests {
         assert_eq!(pubspec, include_str!("../../golden/widgets/list_tiles_pubspec.yaml"), "\n{pubspec}");
     }
 
+    /// A ListView with two Text children, every id fixed (the export writes some).
+    fn list_view(id: u64) -> Node {
+        let mut n = Node::new(Kind::ListView);
+        n.id = id;
+        n.children = (0..2).map(|i| { let mut t = Node::new(Kind::Text); t.id = id * 10 + i; t }).collect();
+        n
+    }
+
+    /// Its children generated from the app state list `items` (one Text template).
+    fn generated_from_items(n: &mut Node) {
+        n.children.truncate(1);
+        let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "items");
+        value.ty = Some(crate::model::VarType::String);
+        n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+    }
+
+    /// A Text showing a value of a list (Widget State: its scroll offset, first visible index, scroll direction…).
+    fn list_value_text(id: u64, list: u64, state: &str) -> Node {
+        let mut text = Node::new(Kind::Text);
+        text.id = id;
+        let mut binding = crate::bindings::Binding::new(crate::bindings::Source::WidgetState, &format!("{list}:{state}"));
+        binding.ty = Some(crate::model::VarType::String);
+        binding.operation = "To String".into();
+        text.props.bindings.insert("text".into(), binding);
+        text
+    }
+
+    /// ListViews in their main states: plain; horizontal with the spacing at the ends, Primary, Reverse, no Shrink Wrap
+    /// and a physics; Start / End Spacing; Items and Start Spacing from a variable; a component separator; reorderable
+    /// with each drag handle (the whole item one starting at its end) and On Reorder reading the indexes; Start at End;
+    /// On Scrolled To End / Start and On Scroll Direction Changed reading the scroll values, its direction shown by a
+    /// Text; a Scroll To Index target (ScrollablePositionedList); a list whose visible items a Text shows; Empty List
+    /// Widget component and image; infinite scroll (Start at End ignored); a Scroll To target whose offset a Text shows.
+    /// The whole page file and pubspec.yaml the generator wrote before ListView moved to the registry.
+    #[test]
+    fn list_views_export_as_before() {
+        use crate::model::{Action, ActionFlow, Component, DragHandle, SeparatorType, Trigger, VarType};
+        let mut p = Project::blank("Lists");
+        let mut items = crate::model::Variable::new("items", VarType::String, "[\"A\",\"B\"]");
+        items.is_list = true;
+        p.app_state.push(items);
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        for (id, name) in [(9851, "ItemDivider"), (9852, "Grip"), (9853, "NoItems")] {
+            let mut root = Node::new(Kind::Container);
+            root.id = id * 10;
+            p.components.push(Component { id, name: name.into(), root });
+        }
+        let field = |n: &mut Node, key: &str, ty: VarType, value: &str| { n.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(ty, value)); };
+        let bind = |n: &mut Node, key: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap()); };
+        let snack = |message: &str| Action::ShowSnackBar { message: message.into(), millis: 4000 };
+        let button = |id: u64, kind: &str, list: u64| {
+            let mut call = crate::actions::new_call(crate::actions::def(kind).unwrap());
+            call.params.insert("widget".into(), list.to_string());
+            let mut b = Node::new(Kind::Button).on_tap(Action::Do(call));
+            b.id = id;
+            b
+        };
+
+        let plain = list_view(9801);
+        let mut horizontal = list_view(9802);
+        field(&mut horizontal, "scrollDirection", VarType::String, "horizontal");
+        field(&mut horizontal, "primary", VarType::Boolean, "true");
+        field(&mut horizontal, "reverse", VarType::Boolean, "true");
+        field(&mut horizontal, "shrinkWrap", VarType::Boolean, "false");
+        field(&mut horizontal, "physics", VarType::String, "BouncingScrollPhysics");
+        horizontal.props.spacing = 12.0;
+        horizontal.props.list_view.apply_to_start_end = true;
+        let mut edges = list_view(9803);
+        edges.props.spacing = 0.0;
+        edges.props.list_view.start_spacing = Some(16.0);
+        edges.props.list_view.end_spacing = Some(24.0);
+        let mut bound = list_view(9804);
+        bind(&mut bound, "spacing");
+        bind(&mut bound, "start_spacing");
+        bound.props.list_view.end_spacing = Some(4.0);
+        let mut separated = list_view(9805);
+        separated.props.list_view.separator = SeparatorType::Component;
+        separated.props.list_view.separator_component = 9851;
+        separated.props.list_view.separator_height = Some(12.0);
+        separated.props.list_view.apply_to_start_end = true;
+        let reorderable = |id: u64, handle: DragHandle| {
+            let mut n = list_view(id);
+            generated_from_items(&mut n);
+            n.props.list_view.reorderable = true;
+            n.props.list_view.drag_handle = handle;
+            n.props.list_view.drag_component = 9852;
+            n.flows.push(ActionFlow { trigger: Trigger::OnReorder, actions: vec![snack("Moved {{reorderableOldIndex}} to {{reorderableNewIndex}}")] });
+            n
+        };
+        let reorder_default = reorderable(9806, DragHandle::Default);
+        let mut reorder_whole = reorderable(9807, DragHandle::EntireItem);
+        reorder_whole.props.list_view.start_at_end = true;
+        let reorder_custom = reorderable(9808, DragHandle::Custom);
+        let mut start_at_end = list_view(9809);
+        start_at_end.props.list_view.start_at_end = true;
+        let mut triggers = list_view(9810);
+        triggers.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: vec![snack("At {{scrollPixels}} of {{scrollMaxExtent}}")] });
+        triggers.flows.push(ActionFlow { trigger: Trigger::OnScrolledToStart, actions: vec![snack("Top")] });
+        triggers.flows.push(ActionFlow { trigger: Trigger::OnScrollDirectionChanged, actions: vec![snack("{{scrollDirection}}")] });
+        let mut index_target = list_view(9811);
+        generated_from_items(&mut index_target);
+        field(&mut index_target, "primary", VarType::Boolean, "true");
+        let mut positions = list_view(9813);
+        generated_from_items(&mut positions);
+        positions.props.spacing = 0.0;
+        let mut empty_component = list_view(9814);
+        generated_from_items(&mut empty_component);
+        let lv = &mut empty_component.props.list_view;
+        lv.show_empty = true;
+        lv.empty_kind = "Component".into();
+        lv.empty_component = 9853;
+        lv.empty_width = Some(200.0);
+        lv.empty_center = true;
+        let mut infinite = list_view(9815);
+        generated_from_items(&mut infinite);
+        infinite.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
+        infinite.props.list_view.start_at_end = true;
+        let mut offset = list_view(9816);
+        offset.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: vec![snack("More")] });
+        let mut empty_image = list_view(9817);
+        generated_from_items(&mut empty_image);
+        let lv = &mut empty_image.props.list_view;
+        lv.show_empty = true;
+        lv.empty_kind = "Image".into();
+        lv.empty_image = "https://example.com/empty.png".into();
+        lv.empty_height = Some(80.0);
+        lv.empty_center = true;
+
+        p.pages[0].root.children = vec![plain, horizontal, edges, bound, separated, reorder_default, reorder_whole, reorder_custom, start_at_end, triggers,
+            index_target, button(9890, "scroll_to_index", 9811), positions, list_value_text(9891, 9813, "_FirstVisibleIndex_"), empty_component, infinite,
+            offset, list_value_text(9892, 9816, "_ScrollOffset_"), button(9893, "scroll_to", 9816), empty_image, list_value_text(9894, 9810, "_ScrollDirection_")];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/list_views.dart"), "\n{got}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/list_views_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// Every rule a ListView has, in `FlowApp::issues()` order, as they came before ListView moved to the registry:
+    /// infinite scroll with Reorderable and Start at End, reorderable without generated children, custom drag handle
+    /// without a component or with a deleted one, the optimisation hint of a generated list that shrink-wraps, a
+    /// component separator without a component or with a deleted one (ignored on a reorderable list), a primary list in
+    /// a primary list, too many nested levels of dynamic children, Scroll To Index on a list that isn't generated or
+    /// without a list, and a generated list without its variable.
+    #[test]
+    fn list_view_issues_come_as_before() {
+        use crate::model::{Action, DragHandle, SeparatorType, VarType};
+        let mut p = Project::blank("List issues");
+        let mut items = crate::model::Variable::new("items", VarType::String, "[\"A\",\"B\"]");
+        items.is_list = true;
+        p.app_state.push(items);
+        let mut everything = list_view(9901);
+        everything.name = "Everything".into();
+        everything.props.list_view.reorderable = true;
+        everything.props.list_view.start_at_end = true;
+        everything.props.list_view.drag_handle = DragHandle::Custom;
+        everything.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
+        let mut deleted_handle = list_view(9902);
+        generated_from_items(&mut deleted_handle);
+        deleted_handle.name = "People".into();
+        deleted_handle.props.list_view.reorderable = true;
+        deleted_handle.props.list_view.drag_handle = DragHandle::Custom;
+        deleted_handle.props.list_view.drag_component = 42;
+        deleted_handle.props.list_view.separator = SeparatorType::Component;
+        let mut no_separator = list_view(9903);
+        no_separator.props.list_view.separator = SeparatorType::Component;
+        let mut deleted_separator = list_view(9904);
+        deleted_separator.props.list_view.separator = SeparatorType::Component;
+        deleted_separator.props.list_view.separator_component = 7;
+        let mut not_wrapped = list_view(9905);
+        generated_from_items(&mut not_wrapped);
+        not_wrapped.inspector.widget_fields.insert("shrinkWrap".into(), crate::bindings::Input::literal(VarType::Boolean, "false"));
+        let primary = |id: u64| {
+            let mut n = list_view(id);
+            n.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+            n
+        };
+        let mut outer = primary(9906);
+        outer.children[1] = primary(9907);
+        let level = |kind: Kind, id: u64, child: Option<Node>| {
+            let mut n = Node::new(kind);
+            n.id = id;
+            n.inspector.dynamic = Some(Default::default());
+            if let Some(c) = child { n.children.push(c); }
+            n
+        };
+        let mut deep = level(Kind::ListView, 9908, Some(level(Kind::Column, 9909, Some(level(Kind::Row, 9910, Some(level(Kind::Flex, 9911, None)))))));
+        deep.name = "Deep".into();
+        let index = |id: u64, list: Option<u64>| {
+            let mut call = crate::actions::new_call(crate::actions::def("scroll_to_index").unwrap());
+            if let Some(list) = list { call.params.insert("widget".into(), list.to_string()); }
+            let mut b = Node::new(Kind::Button).on_tap(Action::Do(call));
+            b.id = id;
+            b
+        };
+        // The page's root Column warns too (its children hold the nested levels).
+        p.pages[0].root.id = 9900;
+        p.pages[0].root.children = vec![everything, deleted_handle, no_separator, deleted_separator, not_wrapped, outer, deep, index(9912, Some(9903)), index(9913, None)];
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+            "2 Everything: Select an existing data source. None",
+            "2 Deep: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Flex: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "1 Column has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues. Some(9900)",
+            "2 Reorderable List View cannot use Infinite Scrolling. Some(9901)",
+            "2 Start at End isn't supported on infinite-scrolling lists. Some(9901)",
+            "2 Reorderable List View must have dynamic children. Some(9901)",
+            "2 Custom drag handle requires a component to be selected. Some(9901)",
+            "2 ListView's drag handle is set to a non-existent component. Some(9902)",
+            "0 Go to People. Some(9902)",
+            "2 List View separator requires a component to be selected. Some(9903)",
+            "2 ListView's separator is set to a non-existent component. Some(9904)",
+            "1 Multiple primary scrollable widgets nested within each other. Typically only one should be set as primary. Some(9906)",
+            "1 List View has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues. Some(9908)",
+            "2 Scroll To Index requires a dynamic (generated) list. Some(9912)",
+            "2 Scroll To Index action improperly set. Some(9913)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

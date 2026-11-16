@@ -37,6 +37,14 @@ mod tests {
             style.props.widget_theme = 0;
             project.theme.widgets.push(style);
         }
+        // The components a list may place: a separator, a drag handle, its Empty List Widget.
+        if node.kind == Kind::ListView {
+            for (cid, name) in [(4301, "ItemDivider"), (4302, "Grip"), (4303, "NoItems")] {
+                let mut root = Node::new(Kind::Container);
+                root.id = cid + 100;
+                project.components.push(Component { id: cid, name: name.into(), root });
+            }
+        }
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -633,6 +641,165 @@ mod tests {
             ("intrinsic", layout(Kind::Flex, |n| n.props.scroll.intrinsic = true)),
             ("generated", layout(Kind::Flex, generated)),
         ]
+    }
+
+    /// A ListView with two Text children, changed by `f`.
+    fn list(f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(Kind::ListView);
+        n.id = 4246;
+        n.children = vec![Node::new(Kind::Text), Node::new(Kind::Text)];
+        f(&mut n);
+        n
+    }
+
+    /// An Additional Properties field of the list (Axis, Shrink Wrap, Primary, Reverse, Scroll Physics).
+    fn list_field(n: &mut Node, key: &str, ty: VarType, value: &str) {
+        n.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(ty, value));
+    }
+
+    /// A list generated from a variable (one Text template), reorderable with `handle`.
+    fn reorderable(n: &mut Node, handle: DragHandle, component: u64) {
+        n.children.truncate(1);
+        generated(n);
+        n.props.list_view.reorderable = true;
+        n.props.list_view.drag_handle = handle;
+        n.props.list_view.drag_component = component;
+    }
+
+    /// The ListView panel before it moved to the registry (phase 4): new; horizontal with spacing applied to the
+    /// start and end; Shrink Wrap off, Primary, Reverse and a physics with Start / End Spacing; a component separator
+    /// with its size; a component separator without a component; Start at End; Start at End locked by a Scroll To Index
+    /// action; reorderable with each drag handle (the custom one with and without its component); reorderable over a
+    /// component separator (the separator disabled); generated children; infinite scroll (Reorderable disabled) and
+    /// infinite scroll already reorderable; Items / Start / End Spacing and the separator's Width / Height from
+    /// variables.
+    fn list_view_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", list(|_| {})),
+            ("horizontal", list(|n| {
+                list_field(n, "scrollDirection", VarType::String, "horizontal");
+                n.props.spacing = 12.0;
+                n.props.list_view.apply_to_start_end = true;
+            })),
+            ("scroll_fields", list(|n| {
+                list_field(n, "shrinkWrap", VarType::Boolean, "false");
+                list_field(n, "primary", VarType::Boolean, "true");
+                list_field(n, "reverse", VarType::Boolean, "true");
+                list_field(n, "physics", VarType::String, "BouncingScrollPhysics");
+                n.props.list_view.start_spacing = Some(8.0);
+                n.props.list_view.end_spacing = Some(4.5);
+            })),
+            ("separator", list(|n| {
+                let lv = &mut n.props.list_view;
+                lv.separator = SeparatorType::Component;
+                lv.separator_component = 4301;
+                lv.separator_width = Some(20.0);
+                lv.separator_height = Some(12.0);
+            })),
+            ("separator_unset", list(|n| n.props.list_view.separator = SeparatorType::Component)),
+            ("start_at_end", list(|n| n.props.list_view.start_at_end = true)),
+            ("start_at_end_locked", list(|n| {
+                n.children.truncate(1);
+                generated(n);
+                let mut call = crate::actions::new_call(crate::actions::def("scroll_to_index").unwrap());
+                call.params.insert("widget".into(), n.id.to_string());
+                n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(call)] });
+            })),
+            ("reorderable_default", list(|n| reorderable(n, DragHandle::Default, 0))),
+            ("reorderable_entire_item", list(|n| reorderable(n, DragHandle::EntireItem, 0))),
+            ("reorderable_custom", list(|n| reorderable(n, DragHandle::Custom, 4302))),
+            ("reorderable_custom_unset", list(|n| reorderable(n, DragHandle::Custom, 0))),
+            ("reorderable_separator", list(|n| {
+                reorderable(n, DragHandle::Default, 0);
+                n.props.list_view.separator = SeparatorType::Component;
+                n.props.list_view.separator_component = 4301;
+            })),
+            ("generated", list(|n| { n.children.truncate(1); generated(n); })),
+            ("infinite_scroll", list(|n| {
+                n.children.truncate(1);
+                generated(n);
+                n.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
+            })),
+            ("infinite_scroll_reorderable", list(|n| {
+                reorderable(n, DragHandle::EntireItem, 0);
+                n.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
+            })),
+            ("bound", list(|n| {
+                n.props.list_view.separator = SeparatorType::Component;
+                n.props.list_view.separator_component = 4301;
+                for (key, ty) in [("spacing", "Double"), ("start_spacing", "Double"), ("end_spacing", "Double"), ("width", "Double"), ("height", "Double")] {
+                    bind(&mut n.props, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The ListView's Empty List Widget section (folded by default, opened by a click): off; a component with its size
+    /// and centred; an image shown in the UI Builder.
+    fn list_view_empty_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs = vec![
+            ("empty_off", list(|n| { n.children.truncate(1); generated(n); })),
+            ("empty_component", list(|n| {
+                n.children.truncate(1);
+                generated(n);
+                let lv = &mut n.props.list_view;
+                lv.show_empty = true;
+                lv.empty_kind = "Component".into();
+                lv.empty_component = 4303;
+                lv.empty_width = Some(200.0);
+                lv.empty_height = Some(120.5);
+                lv.empty_center = true;
+            })),
+            ("empty_image", list(|n| {
+                n.children.truncate(1);
+                generated(n);
+                let lv = &mut n.props.list_view;
+                lv.show_empty = true;
+                lv.empty_kind = "Image".into();
+                lv.empty_image = "assets/images/empty.png".into();
+                lv.empty_view_in_builder = true;
+                lv.empty_height = Some(80.0);
+            })),
+        ];
+        configs.into_iter().map(|(name, node)| { let id = node.id; (name, node, id, &["Empty List Widget"] as &[&str]) }).collect()
+    }
+
+    /// Clicking in the ListView panel changes the list: Apply to Start & End, Start at End, Reorderable, Shrink Wrap.
+    #[test]
+    fn list_view_panel_edits_the_list() {
+        let size = [1500.0, 9000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let mut node = list(|n| { n.children.truncate(1); generated(n); });
+        node.id = crate::model::new_id();
+        let id = node.id;
+        project.pages[0].root.children.push(node);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        fn find(shape: &egui::Shape, label: &str) -> Option<f32> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos.y + t.galley.size().y / 2.0),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        // The switches sit at the right end of their rows.
+        for label in ["Apply to Start & End", "Start at End", "Reorderable", "Shrink Wrap"] {
+            let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+            let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
+            crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, y));
+        }
+        let n = app.project.pages[0].root.find(id).unwrap();
+        let lv = &n.props.list_view;
+        assert_eq!((lv.apply_to_start_end, lv.start_at_end, lv.reorderable), (true, true, true));
+        assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("false"));
+        // Reorderable shows the drag handle.
+        let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+        assert!(output.shapes.iter().any(|s| find(&s.shape, "Drag Handle").is_some()));
     }
 
     /// The Icon panel: new; another icon, size and colour; a Font Awesome icon; Icon, Icon Size and Icon Color from
@@ -1724,6 +1891,12 @@ mod tests {
     #[test]
     fn panel_fingerprint_checkbox_group() {
         compare("checkbox_group", checkbox_group_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_list_view() {
+        compare("list_view", list_view_configurations());
+        compare_clicked("list_view", list_view_empty_configurations());
     }
 
     #[test]
