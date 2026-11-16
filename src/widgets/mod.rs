@@ -1113,6 +1113,151 @@ mod tests {
         assert_eq!(got, expected, "\n{got}");
     }
 
+    /// DropDowns, RadioButtons, ChoiceChips and CheckboxGroups in their main states: an On Selected action on each;
+    /// options from a list variable; a DropDown with every setting (labels, multi select, search, max height,
+    /// margin, the text style, colours, border, focus colour, offset, icon) and variables on its hint, width, colours
+    /// and sizes; a DropDown without icon and with a transparent fill; RadioButtons styled, laid out horizontally,
+    /// disabled, with a focus border (around the button only, then with its text), the selected text style off or
+    /// sized, colours unset or from variables; ChoiceChips with icons, a chip style changed, an option, the initial
+    /// option, Require Selection and the spacing from variables, disabled; CheckboxGroups with options initially
+    /// selected, disabled from a variable, styled, their colours from variables. The whole page file the generator
+    /// wrote before they moved to the registry.
+    #[test]
+    fn form_options_export_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let spec = |p: &mut Props, entries: &[(&str, &str)]| {
+            for (key, value) in entries { p.spec.insert((*key).into(), (*value).into()); }
+        };
+        let styled = |p: &mut Props| {
+            p.style = "Title Medium".into();
+            p.button.font_family = "Inter".into();
+            p.button.font_weight = 700;
+            p.italic = true;
+            p.font_size = 18.0;
+            p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            p.button.line_height = 1.4;
+            p.button.letter_spacing = 0.5;
+            p.text_align = TextAlignment::Center;
+            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+            p.text_overflow = Some(TextOverflowMode::Ellipsis);
+        };
+        let selected = |n: &mut Node, actions: Vec<Action>| n.flows.push(ActionFlow { trigger: Trigger::OnSelected, actions });
+        let node = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
+        let mut p = Project::blank("Options");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let mut names = crate::model::Variable::new("names", VarType::String, "[\"A\",\"B\"]");
+        names.is_list = true;
+        p.app_state.push(names);
+        let snack = |m: &str| vec![Action::ShowSnackBar { message: m.into(), millis: 4000 }];
+
+        let mut drop = node(Kind::DropDown, 9201);
+        selected(&mut drop, snack("Picked"));
+        let mut full_drop = node(Kind::DropDown, 9202);
+        selected(&mut full_drop, vec![Action::NavigateBack]);
+        styled(&mut full_drop.props);
+        full_drop.props.options = vec!["Red".into(), "It's".into()];
+        full_drop.props.form.initial_option = " Red ".into();
+        full_drop.props.form.disabled = true;
+        spec(&mut full_drop.props, &[("option_labels", "true"), ("option_label_list", "Rouge\nC'est"), ("multi", "true"), ("search", "true"), ("search_hint", "Find…"), ("max_h", "240"),
+            ("margin", "4,2,4,2"), ("fill", "Accent 1"), ("elevation", "6.5"), ("border_w", "1.5"), ("focus_border", "#e53935ff"), ("hides_underline", "true"), ("fix_position", "true"),
+            ("offset_x", "4"), ("icon", "expand_more"), ("icon_size", "18"), ("icon_color", "Primary")]);
+        full_drop.props.border_color = ColorRef::theme("Secondary");
+        full_drop.props.radius = 12.0;
+        let mut bound_drop = node(Kind::DropDown, 9203);
+        for (key, name, ty) in [("options", "names", "String"), ("hint", "name", "String"), ("width", "value", "Double"), ("fill", "tint", "Color"), ("border_color", "tint", "Color"),
+            ("radius", "value", "Double"), ("elevation", "value", "Double"), ("border_w", "value", "Double"), ("focus_border", "tint", "Color"), ("search_hint", "name", "String"),
+            ("icon_size", "value", "Double"), ("icon_color", "tint", "Color"), ("font_size", "value", "Double"), ("color", "tint", "Color"), ("initial_option", "name", "String")] {
+            bind(&mut bound_drop.props, key, name, ty);
+        }
+        spec(&mut bound_drop.props, &[("search", "true"), ("offset_y", "8")]);
+        let mut bare_drop = node(Kind::DropDown, 9204);
+        spec(&mut bare_drop.props, &[("fill", ""), ("icon", ""), ("option_labels", "true"), ("max_h", "")]);
+        bare_drop.props.hint.clear();
+        bare_drop.props.form.initial_option = "  ".into();
+
+        let mut radio = node(Kind::RadioButton, 9211);
+        selected(&mut radio, snack("Chosen"));
+        let mut styled_radio = node(Kind::RadioButton, 9212);
+        styled(&mut styled_radio.props);
+        bind(&mut styled_radio.props, "options", "names", "String");
+        styled_radio.props.form.initial_option.clear();
+        spec(&mut styled_radio.props, &[("selected.custom", "false"), ("height", "40.0"), ("width", "120"), ("spacing", "6"), ("margin", "8,4,8,4"), ("axis", "Horizontal"), ("align", "Center"),
+            ("position", "Right"), ("selected_color", "Secondary"), ("unselected_color", ""), ("allow_unselected", "true"), ("disable", "true")]);
+        selected(&mut styled_radio, vec![Action::NavigateBack]);
+        styled_radio.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, padding: 4.0, border_text: false, ..Default::default() });
+        let mut sized_radio = node(Kind::RadioButton, 9213);
+        sized_radio.props.options = vec!["It's".into(), "B".into()];
+        sized_radio.props.form.initial_option = "It's".into();
+        spec(&mut sized_radio.props, &[("selected.style", "Title Small"), ("selected.size", "17"), ("selected.color", "#11223380"), ("align", "End")]);
+        selected(&mut sized_radio, snack("Sized"));
+        sized_radio.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(1.0), color: ColorRef::theme("Secondary"), radius: 4.0, border_text: true, ..Default::default() });
+        let mut bound_radio = node(Kind::RadioButton, 9214);
+        for (key, name, ty) in [("selected_color", "tint", "Color"), ("unselected_color", "tint", "Color"), ("selected.color", "tint", "Color"), ("font_size", "value", "Double"), ("color", "tint", "Color")] {
+            bind(&mut bound_radio.props, key, name, ty);
+        }
+
+        let mut chips = node(Kind::ChoiceChips, 9221);
+        selected(&mut chips, snack("Chip"));
+        let mut bound_chips = node(Kind::ChoiceChips, 9222);
+        for (key, name, ty) in [("options", "names", "String"), ("initial_option", "name", "String"), ("require_selection", "flag", "Boolean"), ("spacing", "value", "Double")] {
+            bind(&mut bound_chips.props, key, name, ty);
+        }
+        bound_chips.props.chips.row_spacing = None;
+        bound_chips.props.chips.alignment = "Space Evenly".into();
+        bound_chips.props.chips.disabled = true;
+        selected(&mut bound_chips, vec![Action::NavigateBack]);
+        let mut icon_chips = node(Kind::ChoiceChips, 9223);
+        icon_chips.props.options = vec!["It's".into(), "Two".into(), "Three".into()];
+        spec(&mut icon_chips.props, &[("option_icons", "star\n\nfavorite")]);
+        bind(&mut icon_chips.props, "option_1", "name", "String");
+        icon_chips.props.chips.initial_option.clear();
+        icon_chips.props.chips.multiselect = true;
+        icon_chips.props.chips.alignment = "Center".into();
+        let s = &mut icon_chips.props.chips.selected;
+        s.icon_color = ColorRef::theme("Info");
+        s.icon_size = Some(16.0);
+        s.elevation = 2.5;
+        s.border_color = ColorRef::theme("Primary");
+        s.border_width = Some(2.0);
+        s.radius = 16.0;
+        s.padding = [8.0, 4.0, 8.0, 4.0];
+        s.text.weight = 600;
+        s.text.size = 13.0;
+        icon_chips.props.chips.unselected.color = ColorRef::None;
+        icon_chips.props.chips.unselected.border_width = None;
+        let mut bound_looks = node(Kind::ChoiceChips, 9224);
+        for selected in [true, false] {
+            for (key, (name, ty)) in crate::right::chip_keys(selected).into_iter().zip([("tint", "Color"), ("tint", "Color"), ("value", "Double"), ("value", "Double"), ("tint", "Color"), ("value", "Double")]) {
+                bind(&mut bound_looks.props, key, name, ty);
+            }
+        }
+        bound_looks.props.chips.unselected.color = ColorRef::None;
+
+        let mut group = node(Kind::CheckboxGroup, 9231);
+        selected(&mut group, snack("Never run"));
+        let mut styled_group = node(Kind::CheckboxGroup, 9232);
+        styled(&mut styled_group.props);
+        bind(&mut styled_group.props, "options", "names", "String");
+        spec(&mut styled_group.props, &[("initial", "Option 1\n\nIt's"), ("disabled", "true"), ("item_pad", "4,0,4,0"), ("checked", "Secondary"), ("border", "#11223380"), ("check", ""),
+            ("radius", "8.5"), ("label_pad", "8,2,8,2"), ("unchecked.style", "Label Large"), ("unchecked.size", "15"), ("unchecked.color", "Error")]);
+        let mut bound_group = node(Kind::CheckboxGroup, 9233);
+        for (key, name, ty) in [("disabled", "flag", "Boolean"), ("checked", "tint", "Color"), ("border", "tint", "Color"), ("check", "tint", "Color"), ("radius", "value", "Double"),
+            ("unchecked.color", "tint", "Color"), ("font_size", "value", "Double")] {
+            bind(&mut bound_group.props, key, name, ty);
+        }
+
+        p.pages[0].root.children = vec![drop, full_drop, bound_drop, bare_drop, radio, styled_radio, sized_radio, bound_radio, chips, bound_chips, icon_chips, bound_looks, group, styled_group, bound_group];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let expected = include_str!("../../golden/widgets/form_options.dart");
+        assert_eq!(got, expected, "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

@@ -1001,6 +1001,186 @@ mod tests {
         ]
     }
 
+    /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
+    fn spec(p: &mut Props, entries: &[(&str, &str)]) {
+        for (key, value) in entries {
+            p.spec.insert((*key).into(), (*value).into());
+        }
+    }
+
+    /// The text block's settings changed (Theme Text Style, family, weight, styling, size, colour, spacing, align,
+    /// shadows, overflow).
+    fn styled_text_block(p: &mut Props) {
+        p.style = "Title Medium".into();
+        p.button.font_family = "Inter".into();
+        p.button.font_weight = 700;
+        p.italic = true;
+        p.underline = true;
+        p.font_size = 18.0;
+        p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        p.button.line_height = 1.4;
+        p.button.letter_spacing = 0.5;
+        p.text_align = TextAlignment::Center;
+        p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+        p.text_overflow = Some(TextOverflowMode::Ellipsis);
+    }
+
+    /// The DropDown panel: new; written options with their labels, an initial option and a hint; options from a
+    /// variable; multi select, search and disabled; every style row changed (text style, size, max height in %,
+    /// margin, colours, border, menu offset, icon); no icon; the ⚙ rows from variables.
+    fn drop_down_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::DropDown, |_| {})),
+            ("labels", node(Kind::DropDown, |p| {
+                p.options = vec!["Red".into(), "Green".into(), "Blue".into(), "It's".into()];
+                spec(p, &[("option_labels", "true"), ("option_label_list", "Rouge\nVert\n\nC'est")]);
+                p.form.initial_option = "Green".into();
+                p.hint = "Pick one".into();
+            })),
+            ("options_bound", node(Kind::DropDown, |p| bind(p, "options", "String"))),
+            ("multi_search", node(Kind::DropDown, |p| {
+                spec(p, &[("multi", "true"), ("search", "true"), ("search_hint", "Find…")]);
+                p.form.disabled = true;
+            })),
+            ("styled", node(Kind::DropDown, |p| {
+                styled_text_block(p);
+                p.width = 50.0;
+                p.spec.insert("width_unit".into(), "%".into());
+                spec(p, &[("max_h", "40"), ("max_h_unit", "%"), ("margin", "4,2,4,2"), ("fill", "Accent 1"), ("elevation", "6.5"), ("border_w", "1.5"), ("focus_border", "#e53935ff"),
+                    ("hides_underline", "true"), ("fix_position", "true"), ("offset_x", "4"), ("offset_y", "8"), ("icon", "expand_more"), ("icon_size", "18"), ("icon_color", "Primary")]);
+                p.border_color = ColorRef::theme("Secondary");
+                p.radius = 12.0;
+            })),
+            ("no_icon", node(Kind::DropDown, |p| spec(p, &[("icon", ""), ("search", "true"), ("max_h", "")]))),
+            ("bound", node(Kind::DropDown, |p| {
+                for (key, ty) in [("hint", "String"), ("initial_option", "String"), ("font_size", "Double"), ("text_color", "Color"), ("line_height", "Double"), ("letter_spacing", "Double"),
+                    ("border_color", "Color"), ("radius", "Double"), ("max_height", "Double"), ("fill", "Color"), ("elevation", "Double"), ("border_w", "Double"), ("focus_border", "Color"),
+                    ("search_hint", "String"), ("icon_size", "Double"), ("icon_color", "Color"), ("width", "Double"), ("option_0", "String")] {
+                    bind(p, key, ty);
+                }
+                spec(p, &[("search", "true")]);
+            })),
+        ]
+    }
+
+    /// The RadioButton panel: new; options from a variable; the text block styled and another initial option; the
+    /// selected text style off; every layout row changed (option sizes, spacing, margin, horizontal, centred, button
+    /// on the right, colours, Allow Unselected, Disable); the ⚙ rows from variables.
+    fn radio_button_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::RadioButton, |_| {})),
+            ("options_bound", node(Kind::RadioButton, |p| bind(p, "options", "String"))),
+            ("styled", node(Kind::RadioButton, |p| {
+                styled_text_block(p);
+                p.options.push("It's".into());
+                p.form.initial_option = "It's".into();
+                spec(p, &[("selected.style", "Title Small"), ("selected.size", "17"), ("selected.color", "#11223380")]);
+            })),
+            ("selected_off", node(Kind::RadioButton, |p| { p.form.initial_option.clear(); spec(p, &[("selected.custom", "false")]); })),
+            ("layout", node(Kind::RadioButton, |p| {
+                spec(p, &[("height", "40.0"), ("width", "120"), ("spacing", "6"), ("margin", "8,4,8,4"), ("axis", "Horizontal"), ("align", "Center"), ("position", "Right"),
+                    ("selected_color", "Secondary"), ("unselected_color", ""), ("allow_unselected", "true"), ("disable", "true")]);
+            })),
+            ("bound", node(Kind::RadioButton, |p| {
+                for (key, ty) in [("font_size", "Double"), ("line_height", "Double"), ("letter_spacing", "Double"), ("color", "Color"), ("selected.size", "Double"), ("selected.color", "Color"),
+                    ("height", "Double"), ("width", "Double"), ("spacing", "Double"), ("selected_color", "Color"), ("unselected_color", "Color"), ("option_1", "String")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The ChoiceChips panel: new; options from a variable; icons on options, another initial option, multiselect
+    /// and Require Selection; the layout (spacing, row spacing unset, alignment) and Disable; both chip styles
+    /// changed; the ⚙ rows from variables.
+    fn choice_chips_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::ChoiceChips, |_| {})),
+            ("options_bound", node(Kind::ChoiceChips, |p| bind(p, "options", "String"))),
+            ("icons", node(Kind::ChoiceChips, |p| {
+                spec(p, &[("option_icons", "star\n\nfavorite")]);
+                p.chips.initial_option = "Option 2".into();
+                p.chips.multiselect = true;
+                p.chips.require_selection = true;
+            })),
+            ("layout", node(Kind::ChoiceChips, |p| {
+                p.spacing = 12.0;
+                p.chips.row_spacing = None;
+                p.chips.alignment = "Space Between".into();
+                p.chips.disabled = true;
+            })),
+            ("styles", node(Kind::ChoiceChips, |p| {
+                p.fill = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                let s = &mut p.chips.selected;
+                s.icon_color = ColorRef::theme("Info");
+                s.icon_size = Some(16.0);
+                s.elevation = 2.5;
+                s.border_color = ColorRef::theme("Primary");
+                s.border_width = Some(2.0);
+                s.radius = 16.0;
+                s.padding = [8.0, 4.0, 8.0, 4.0];
+                let u = &mut p.chips.unselected;
+                u.color = ColorRef::None;
+                u.icon_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+                u.border_color = ColorRef::None;
+                u.border_width = None;
+                u.radius = 0.0;
+            })),
+            ("bound", node(Kind::ChoiceChips, |p| {
+                for (key, ty) in [("initial_option", "String"), ("require_selection", "Boolean"), ("spacing", "Double"), ("row_spacing", "Double"), ("option_0", "String")] {
+                    bind(p, key, ty);
+                }
+                for selected in [true, false] {
+                    for (key, ty) in crate::right::chip_keys(selected).into_iter().zip(["Color", "Color", "Double", "Double", "Color", "Double"]) {
+                        bind(p, key, ty);
+                    }
+                }
+            })),
+        ]
+    }
+
+    /// The CheckboxGroup panel: new; options from a variable; options initially selected; Disable, the paddings,
+    /// the checkbox colours and radius, the label's text block and the unchecked label's style; the ⚙ rows from
+    /// variables.
+    fn checkbox_group_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::CheckboxGroup, |_| {})),
+            ("options_bound", node(Kind::CheckboxGroup, |p| bind(p, "options", "String"))),
+            ("initial", node(Kind::CheckboxGroup, |p| spec(p, &[("initial", "Option 1\nOption 3")]))),
+            ("styled", node(Kind::CheckboxGroup, |p| {
+                styled_text_block(p);
+                spec(p, &[("disabled", "true"), ("item_pad", "4,0,4,0"), ("checked", "Secondary"), ("border", "#11223380"), ("check", ""), ("radius", "8.5"),
+                    ("label_pad", "8,2,8,2"), ("unchecked.style", "Label Large"), ("unchecked.size", "15"), ("unchecked.color", "Error")]);
+            })),
+            ("bound", node(Kind::CheckboxGroup, |p| {
+                for (key, ty) in [("checked", "Color"), ("border", "Color"), ("check", "Color"), ("radius", "Double"), ("unchecked.size", "Double"), ("unchecked.color", "Color"),
+                    ("font_size", "Double"), ("line_height", "Double"), ("letter_spacing", "Double"), ("option_2", "String")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_drop_down() {
+        compare("drop_down", drop_down_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_radio_button() {
+        compare("radio_button", radio_button_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_choice_chips() {
+        compare("choice_chips", choice_chips_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_checkbox_group() {
+        compare("checkbox_group", checkbox_group_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_list_tile() {
         compare("list_tile", list_tile_configurations());
