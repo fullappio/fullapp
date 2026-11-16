@@ -1742,6 +1742,122 @@ mod tests {
         assert_eq!(pubspec, include_str!("../../golden/widgets/form_specialised_pubspec.yaml"), "\n{pubspec}");
     }
 
+    /// ListTiles and SlidableListTiles in their main states, the whole page file, flutter_flow_widgets.dart and
+    /// pubspec.yaml the generator wrote before they moved to the registry: a new ListTile; its looks, tile colour,
+    /// padding, different corners and Dense; corners never set with Border Radius from a variable; same corners with
+    /// one from a variable; leading and trailing icons; no icon, subtitle or colour; its text, subtitle, colour, icons,
+    /// Dense and looks from variables; a trailing icon without size, its colour variable without colour. A new
+    /// SlidableListTile; two actions (one with On Tap actions, one without icon and named); its title, subtitle,
+    /// colour and radius from variables, an action's text and colour too; no action; no subtitle or colour; a ListTile
+    /// made slidable with three actions (one label with a quote) and an On Tap action of its own.
+    #[test]
+    fn list_tiles_export_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let node = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
+        let mut p = Project::blank("Tiles");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "3"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "home"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+
+        let plain = node(Kind::ListTile, 9701);
+        let mut styled = node(Kind::ListTile, 9702);
+        let t = &mut styled.props.list_tile.title;
+        t.style = "Headline Small".into();
+        t.family = "Inter".into();
+        t.weight = 700;
+        t.italic = true;
+        t.size = 22.0;
+        t.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        t.align = TextAlignment::Center;
+        t.shadows = vec![[2.0, 2.0, 4.0]];
+        t.overflow = Some(TextOverflowMode::Ellipsis);
+        styled.props.list_tile.subtitle.underline = true;
+        styled.props.list_tile.subtitle.letter_spacing = 0.5;
+        styled.props.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        styled.props.list_tile.content_padding = Some([16.0, 4.0, 8.0, 2.0]);
+        styled.props.list_tile.radius = Some([4.0, 8.0, 12.0, 16.0]);
+        styled.props.radius = 4.0;
+        styled.props.list_tile.dense = true;
+        let mut unset_corners = node(Kind::ListTile, 9703);
+        unset_corners.props.radius = 12.0;
+        bind(&mut unset_corners.props, "radius", "value", "Double");
+        let mut bound_corner = node(Kind::ListTile, 9704);
+        bound_corner.props.list_tile.radius = Some([6.0; 4]);
+        bound_corner.props.radius = 6.0;
+        bound_corner.props.list_tile.content_padding = Some([10.0; 4]);
+        bind(&mut bound_corner.props, "radius_tl", "value", "Double");
+        let mut icons = node(Kind::ListTile, 9705);
+        icons.props.spec.insert("leading_icon".into(), "home".into());
+        icons.props.icon = "star".into();
+        icons.props.icon_size = 30.0;
+        icons.props.color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        let mut bare = node(Kind::ListTile, 9706);
+        bare.props.icon.clear();
+        bare.props.label.clear();
+        bare.props.fill = ColorRef::None;
+        bare.props.color = ColorRef::None;
+        bare.props.spec.insert("leading_icon".into(), String::new());
+        let mut bound = node(Kind::ListTile, 9707);
+        bound.props.label.clear();
+        bound.props.color = ColorRef::theme("Primary");
+        for (key, name, ty) in [("text", "name", "String"), ("label", "count", "Integer"), ("fill", "tint", "Color"), ("color", "tint", "Color"), ("leading_icon", "name", "String"),
+            ("trailing_icon", "name", "String"), ("dense", "flag", "Boolean"), ("title_font_size", "value", "Double"), ("subtitle_text_color", "tint", "Color")] {
+            bind(&mut bound.props, key, name, ty);
+        }
+        let mut sizeless = node(Kind::ListTile, 9708);
+        sizeless.props.icon_size = 0.0;
+        sizeless.props.color = ColorRef::None;
+        bind(&mut sizeless.props, "color", "tint", "Color");
+
+        let slidable = |id: u64| {
+            let mut n = node(Kind::SlidableListTile, id);
+            for (i, c) in n.children.iter_mut().enumerate() { c.id = id * 10 + i as u64; }
+            n
+        };
+        let new_slidable = slidable(9711);
+        let mut two = slidable(9712);
+        two.children[0].flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Deleted".into(), millis: 4000 }, Action::NavigateBack] });
+        let mut archive = node(Kind::SlidableActionWidget, 97121);
+        archive.name = "Archive action".into();
+        archive.props.text = "Archive".into();
+        archive.props.icon.clear();
+        archive.props.color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        two.children.push(archive);
+        let mut bound_slidable = slidable(9713);
+        for (key, name, ty) in [("text", "name", "String"), ("label", "count", "Integer"), ("fill", "tint", "Color"), ("radius", "value", "Double"), ("color", "tint", "Color")] {
+            bind(&mut bound_slidable.props, key, name, ty);
+        }
+        bind(&mut bound_slidable.children[0].props, "text", "name", "String");
+        bind(&mut bound_slidable.children[0].props, "color", "tint", "Color");
+        let mut no_actions = slidable(9714);
+        no_actions.children.clear();
+        let mut bare_slidable = slidable(9715);
+        bare_slidable.props.label.clear();
+        bare_slidable.props.fill = ColorRef::None;
+        bare_slidable.props.icon = "arrow_forward_ios".into();
+        bare_slidable.props.style = "Headline Small".into();
+        bare_slidable.props.subtitle_style = "Body Small".into();
+        bare_slidable.props.radius = 12.0;
+        let mut made_slidable = node(Kind::ListTile, 9716);
+        made_slidable.kind = Kind::SlidableListTile;
+        made_slidable.children = (0..3).map(|i| node(Kind::SlidableActionWidget, 97160 + i)).collect();
+        made_slidable.children[1].props.text = "Don't".into();
+        made_slidable.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
+
+        p.pages[0].root.children = vec![plain, styled, unset_corners, bound_corner, icons, bare, bound, sizeless, new_slidable, two, bound_slidable, no_actions, bare_slidable, made_slidable];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/list_tiles.dart"), "\n{got}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/list_tiles_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/list_tiles_pubspec.yaml"), "\n{pubspec}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

@@ -226,6 +226,46 @@ mod tests {
         assert_eq!(app.selected, Some(id));
     }
 
+    /// The list tiles' panels edit the project: the Slidable switch makes a ListTile a SlidableListTile with one
+    /// action, "Add Action" adds one, the switch turned off makes it a ListTile without actions again; Dense switches.
+    #[test]
+    fn list_tile_panels_edit_the_tile() {
+        let size = [1500.0, 9000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let tile = Node::new(Kind::ListTile);
+        let id = tile.id;
+        project.pages[0].root.children.push(tile);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        fn find(shape: &egui::Shape, label: &str) -> Option<f32> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos.y + t.galley.size().y / 2.0),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        let mut switch = |app: &mut FlowApp, label: &str| {
+            let output = crate::audit::ui_test::frame(&ctx, app, size, vec![]);
+            let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
+            crate::audit::ui_test::click_at(&ctx, app, size, egui::pos2(1475.0, y));
+        };
+        switch(&mut app, "Dense");
+        assert!(app.project.pages[0].root.find(id).unwrap().props.list_tile.dense);
+        switch(&mut app, "Slidable");
+        let tile = app.project.pages[0].root.find(id).unwrap();
+        assert_eq!((tile.kind, tile.children.len(), tile.children[0].kind), (Kind::SlidableListTile, 1, Kind::SlidableActionWidget));
+        crate::audit::ui_test::click(&ctx, &mut app, size, "Add Action");
+        assert_eq!(app.project.pages[0].root.find(id).unwrap().children.len(), 2);
+        switch(&mut app, "Slidable");
+        let tile = app.project.pages[0].root.find(id).unwrap();
+        assert_eq!((tile.kind, tile.children.len()), (Kind::ListTile, 0));
+    }
+
     /// TextField shared its panel code with Text: its own reference shows the move left it as it was.
     fn text_field_configurations() -> Vec<(&'static str, Node)> {
         let field = |f: fn(&mut Props)| { let mut n = Node::new(Kind::TextField); n.id = 4243; f(&mut n.props); n };
@@ -1130,6 +1170,87 @@ mod tests {
         ]
     }
 
+    /// More ListTile states, taken before it moved to the registry (phase 4): its tile settings (colour, padding,
+    /// different corners, Dense); corners never set (the panel copies Border Radius into them); leading and trailing
+    /// icons with the trailing size and colour; no icon, no subtitle, no colours; the tile's other ⚙ from variables
+    /// (Color, a corner, Border Radius, Dense, both icons).
+    fn list_tile_more_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("tile", node(Kind::ListTile, |p| {
+                p.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+                p.list_tile.content_padding = Some([16.0, 4.0, 8.0, 2.0]);
+                p.list_tile.radius = Some([4.0, 8.0, 12.0, 16.0]);
+                p.radius = 4.0;
+                p.list_tile.dense = true;
+            })),
+            ("radius_unset", node(Kind::ListTile, |p| { p.list_tile.radius = None; p.radius = 12.0; })),
+            ("icons", node(Kind::ListTile, |p| {
+                p.spec.insert("leading_icon".into(), "home".into());
+                p.icon = "star".into();
+                p.icon_size = 30.0;
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            })),
+            ("bare", node(Kind::ListTile, |p| { p.icon.clear(); p.label.clear(); p.fill = ColorRef::None; p.color = ColorRef::None; p.icon_size = 0.0; })),
+            ("bound_tile", node(Kind::ListTile, |p| {
+                for (key, ty) in [("color", "Color"), ("fill", "Color"), ("radius_tl", "Double"), ("radius", "Double"), ("dense", "Boolean"), ("leading_icon", "String"), ("trailing_icon", "String")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// A SlidableListTile changed by `f`, its actions numbered from 4281.
+    fn slidable(f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(Kind::SlidableListTile);
+        n.id = 4244;
+        f(&mut n);
+        for (i, c) in n.children.iter_mut().enumerate() { c.id = 4281 + i as u64; }
+        n
+    }
+
+    /// The SlidableListTile panel before it moved to the registry (phase 4): new (one action); its title, subtitle,
+    /// their theme styles, a trailing icon and a colour; no subtitle, icon or colour; Title, Subtitle and Color from
+    /// variables; three actions; no action; a ListTile made slidable (its own props kept).
+    fn slidable_list_tile_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", slidable(|_| {})),
+            ("styled", slidable(|n| {
+                let p = &mut n.props;
+                p.text = "Inbox".into();
+                p.style = "Headline Small".into();
+                p.label = "Two new".into();
+                p.subtitle_style = "Body Small".into();
+                p.icon = "arrow_forward_ios".into();
+                p.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+            })),
+            ("bare", slidable(|n| { n.props.label.clear(); n.props.icon.clear(); n.props.fill = ColorRef::None; })),
+            ("bound", slidable(|n| {
+                for (key, ty) in [("text", "String"), ("label", "String"), ("color", "Color"), ("fill", "Color"), ("radius", "Double")] {
+                    bind(&mut n.props, key, ty);
+                }
+            })),
+            ("three_actions", slidable(|n| { n.children.push(Node::new(Kind::SlidableActionWidget)); n.children.push(Node::new(Kind::SlidableActionWidget)); })),
+            ("no_actions", slidable(|n| n.children.clear())),
+            ("from_list_tile", slidable(|n| { n.props = Node::new(Kind::ListTile).props; })),
+        ]
+    }
+
+    /// The SlidableActionWidget panel (the action selected in its tile) before it moved to the registry: new; its
+    /// text, colour and icon changed; no icon; no colour; an On Tap action; its text and colour from variables (the
+    /// export reads them; the panel has no ⚙).
+    fn slidable_action_widget_configurations() -> Vec<(&'static str, Node, u64)> {
+        let action = |f: fn(&mut Node)| (slidable(|n| { n.children.insert(0, Node::new(Kind::SlidableActionWidget)); f(&mut n.children[1]); }), 4282);
+        let configs = vec![
+            ("plain", action(|_| {})),
+            ("styled", action(|n| { n.props.text = "Archive".into(); n.props.color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]); n.props.icon = "archive".into(); })),
+            ("no_icon", action(|n| n.props.icon.clear())),
+            ("no_color", action(|n| n.props.color = ColorRef::None)),
+            ("on_tap", action(|n| n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] }))),
+            ("bound", action(|n| { bind(&mut n.props, "text", "String"); bind(&mut n.props, "color", "Color"); })),
+        ];
+        configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -1608,6 +1729,17 @@ mod tests {
     #[test]
     fn panel_fingerprint_list_tile() {
         compare("list_tile", list_tile_configurations());
+        compare("list_tile", list_tile_more_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_slidable_list_tile() {
+        compare("slidable_list_tile", slidable_list_tile_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_slidable_action_widget() {
+        compare_selected("slidable_action_widget", slidable_action_widget_configurations());
     }
 
     #[test]
