@@ -2696,6 +2696,56 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
+    /// The MuxBroadcast panel before it moved to the registry: a note only (live streaming is online); new; another
+    /// height and its ⚙ (not shown).
+    fn mux_broadcast_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::MuxBroadcast, |_| {})),
+            ("sized", paged(Kind::MuxBroadcast, |n| { n.props.height = 320.0; bind(&mut n.props, "height", "Double"); })),
+        ]
+    }
+
+    /// The AdBanner panel before it moved to the registry: a note only (ads are online); new; another size and its ⚙
+    /// (not shown).
+    fn ad_banner_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::AdBanner, |_| {})),
+            ("sized", paged(Kind::AdBanner, |n| { n.props.height = 90.0; bind(&mut n.props, "height", "Double"); })),
+        ]
+    }
+
+    /// The ChatPage panel before it moved to the registry: new; another hint and bubble colour; an emptied hint and no
+    /// colour; the hint and colour from variables (the panel has no ⚙).
+    fn chat_page_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::ChatPage, |_| {})),
+            ("custom", paged(Kind::ChatPage, |n| { n.props.hint = "Say hi".into(); n.props.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]); })),
+            ("emptied", paged(Kind::ChatPage, |n| { n.props.hint.clear(); n.props.fill = ColorRef::None; })),
+            ("bound", paged(Kind::ChatPage, |n| { bind(&mut n.props, "hint", "String"); bind(&mut n.props, "fill", "Color"); })),
+        ]
+    }
+
+    /// The GenUIChat panel before it moved to the registry (ChatPage's rows): new; another hint and bubble colour; an
+    /// emptied hint and no colour.
+    fn gen_ui_chat_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::GenUIChat, |_| {})),
+            ("custom", paged(Kind::GenUIChat, |n| { n.props.hint = "Ask the agent".into(); n.props.fill = ColorRef::theme("Tertiary"); })),
+            ("emptied", paged(Kind::GenUIChat, |n| { n.props.hint.clear(); n.props.fill = ColorRef::None; })),
+        ]
+    }
+
+    /// The ChatPreview panel before it moved to the registry: new; another name and message; both emptied; the name,
+    /// message and tile colour from variables (the panel has no ⚙; the export reads them).
+    fn chat_preview_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::ChatPreview, |_| {})),
+            ("custom", paged(Kind::ChatPreview, |n| { n.props.text = "Ada Lovelace".into(); n.props.label = "It's done".into(); n.props.fill = ColorRef::theme("Primary"); })),
+            ("emptied", paged(Kind::ChatPreview, |n| { n.props.text.clear(); n.props.label.clear(); })),
+            ("bound", paged(Kind::ChatPreview, |n| { bind(&mut n.props, "text", "String"); bind(&mut n.props, "label", "String"); bind(&mut n.props, "fill", "Color"); })),
+        ]
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -3396,6 +3446,31 @@ mod tests {
     #[test]
     fn panel_fingerprint_chart() {
         compare_clicked("chart", chart_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_mux_broadcast() {
+        compare("mux_broadcast", mux_broadcast_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_ad_banner() {
+        compare("ad_banner", ad_banner_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_chat_page() {
+        compare("chat_page", chat_page_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_gen_ui_chat() {
+        compare("gen_ui_chat", gen_ui_chat_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_chat_preview() {
+        compare("chat_preview", chat_preview_configurations());
     }
 
     #[test]

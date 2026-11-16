@@ -3439,6 +3439,61 @@ mod compact_tests {
         }
     }
 
+    /// MuxBroadcast, AdBanner, ChatPage, GenUIChat and ChatPreview with their props changed (hints and colours emptied or
+    /// custom, a name with a quote, no tile colour), the stored size and fields no row shows (a broadcast's label), bindings
+    /// and a spec entry, come back the same.
+    #[test]
+    fn specialised_g_widgets_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, SizeMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let mut nodes = vec![];
+        let mut mux = Node::new(Kind::MuxBroadcast);
+        mux.props.height = 320.5;
+        mux.props.label = "https://stream.example.com/live".into();
+        mux.props.spec.insert("other".into(), "kept".into());
+        bind(&mut mux, "height", "Double");
+        nodes.push(mux);
+        let mut ad = Node::new(Kind::AdBanner);
+        ad.props.width_mode = SizeMode::Fixed;
+        ad.props.width = 320.0;
+        ad.props.height = 90.0;
+        nodes.push(ad);
+        let mut chat = Node::new(Kind::ChatPage);
+        chat.props.hint = "Say \"hi\"".into();
+        chat.props.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        bind(&mut chat, "hint", "String");
+        bind(&mut chat, "fill", "Color");
+        nodes.push(chat);
+        let mut chat = Node::new(Kind::ChatPage);
+        chat.props.hint.clear();
+        chat.props.fill = ColorRef::None;
+        nodes.push(chat);
+        let mut genui = Node::new(Kind::GenUIChat);
+        genui.props.hint = "Type message here".into();
+        genui.props.fill = ColorRef::theme("Tertiary");
+        genui.props.height_mode = SizeMode::Fill;
+        nodes.push(genui);
+        let mut preview = Node::new(Kind::ChatPreview);
+        preview.props.text = "Élise O'Neil".into();
+        preview.props.label.clear();
+        preview.props.fill = ColorRef::None;
+        bind(&mut preview, "text", "String");
+        bind(&mut preview, "label", "String");
+        bind(&mut preview, "fill", "Color");
+        nodes.push(preview);
+        let mut preview = Node::new(Kind::ChatPreview);
+        preview.props.text.clear();
+        preview.props.label = "Hi {{name}}".into();
+        preview.props.fill = ColorRef::Custom([0xAB, 0xCD, 0xEF, 0x80]);
+        nodes.push(preview);
+        for n in nodes {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// GoogleMap, StaticMap, PlacePicker, LanguageSelector and Calendar with their registry props changed (spec entries in
     /// every form the panel writes: switched off, emptied, typed "40.0", coordinates with all their digits or a trailing
     /// zero, "Unset" colours, sizes in % and ∞, a selection of another form), the text block, the stored size and the stored

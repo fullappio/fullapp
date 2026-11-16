@@ -4531,6 +4531,175 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// The project of `specialised_g_widgets_export_as_before`: MuxBroadcasts, AdBanners, ChatPages, GenUIChats and
+    /// ChatPreviews in their main states (the online ones are stand-ins: FFEmbed), and a component holding one of each.
+    fn specialised_g_project() -> Project {
+        use crate::model::{ColorRef, Component, SizeMode, VarType, Variable};
+        let mut p = Project::blank("SpecialisedG");
+        p.app_state.push(Variable::new("value", VarType::Double, "0.4"));
+        p.app_state.push(Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(Variable::new("count", VarType::Integer, "1"));
+        p.app_state.push(Variable::new("tint", VarType::Color, "#FF5722"));
+        // AdMob and Mux set up in the settings (the export doesn't read them).
+        for (key, value) in [("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-1~1"), ("admob.ios_app", "ca-app-pub-1~2"), ("mux.enabled", "true")] {
+            p.settings.insert(key.into(), value.into());
+        }
+        let mut kids = vec![];
+
+        // MuxBroadcast: new; another height; a height from a variable; an unset height (fill).
+        kids.push(numbered(Kind::MuxBroadcast, 9001));
+        let mut mux = numbered(Kind::MuxBroadcast, 9002);
+        mux.props.height = 320.5;
+        kids.push(mux);
+        let mut mux = numbered(Kind::MuxBroadcast, 9003);
+        bind_var(&mut mux.props, "height", "value", "Double");
+        kids.push(mux);
+        let mut mux = numbered(Kind::MuxBroadcast, 9004);
+        mux.props.height_mode = SizeMode::Fill;
+        kids.push(mux);
+
+        // AdBanner: new; another height (the stand-in stays 50); a width.
+        kids.push(numbered(Kind::AdBanner, 9011));
+        let mut ad = numbered(Kind::AdBanner, 9012);
+        ad.props.height = 90.0;
+        ad.props.width_mode = SizeMode::Fixed;
+        ad.props.width = 320.0;
+        kids.push(ad);
+
+        // ChatPage: new; another hint and bubble colour (not exported) and height; the hint and colour from variables.
+        kids.push(numbered(Kind::ChatPage, 9021));
+        let mut chat = numbered(Kind::ChatPage, 9022);
+        chat.props.hint = "Say hi".into();
+        chat.props.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        chat.props.height = 600.0;
+        kids.push(chat);
+        let mut chat = numbered(Kind::ChatPage, 9023);
+        bind_var(&mut chat.props, "hint", "name", "String");
+        bind_var(&mut chat.props, "fill", "tint", "Color");
+        kids.push(chat);
+
+        // GenUIChat: new; another hint, colour and height.
+        kids.push(numbered(Kind::GenUIChat, 9031));
+        let mut genui = numbered(Kind::GenUIChat, 9032);
+        genui.props.hint = "Ask the agent".into();
+        genui.props.fill = ColorRef::None;
+        genui.props.height = 250.0;
+        kids.push(genui);
+
+        // ChatPreview: new; a name and message with quotes and a non-ASCII initial; emptied (no initial); the name,
+        // message and tile colour from variables; no tile colour; a custom colour; a name with a variable in it.
+        kids.push(numbered(Kind::ChatPreview, 9041));
+        let mut preview = numbered(Kind::ChatPreview, 9042);
+        preview.props.text = "Élise O'Neil".into();
+        preview.props.label = "It's $5, see you".into();
+        preview.props.fill = ColorRef::theme("Primary");
+        kids.push(preview);
+        let mut preview = numbered(Kind::ChatPreview, 9043);
+        preview.props.text.clear();
+        preview.props.label.clear();
+        kids.push(preview);
+        let mut preview = numbered(Kind::ChatPreview, 9044);
+        bind_var(&mut preview.props, "text", "name", "String");
+        bind_var(&mut preview.props, "label", "count", "Integer");
+        bind_var(&mut preview.props, "fill", "tint", "Color");
+        kids.push(preview);
+        let mut preview = numbered(Kind::ChatPreview, 9045);
+        preview.props.fill = ColorRef::None;
+        kids.push(preview);
+        let mut preview = numbered(Kind::ChatPreview, 9046);
+        preview.props.fill = ColorRef::Custom([0xAB, 0xCD, 0xEF, 0x80]);
+        preview.props.text = "Hi {{name}}".into();
+        kids.push(preview);
+        p.pages[0].root.children = kids;
+
+        let mut root = Node::new(Kind::Column);
+        root.id = 9801;
+        let mut preview = numbered(Kind::ChatPreview, 9806);
+        bind_var(&mut preview.props, "text", "name", "String");
+        root.children = vec![numbered(Kind::MuxBroadcast, 9802), numbered(Kind::AdBanner, 9803), numbered(Kind::ChatPage, 9804), numbered(Kind::GenUIChat, 9805), preview];
+        p.components.push(Component { id: 9800, name: "SpecialG".into(), root });
+        p
+    }
+
+    /// MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews in their main states, the whole page file (and
+    /// again with two languages: the ChatPreview's texts translated), a component, flutter_flow_widgets.dart (FFEmbed)
+    /// and pubspec.yaml, as the generator wrote them before the five moved to the registry.
+    #[test]
+    fn specialised_g_widgets_export_as_before() {
+        let mut p = specialised_g_project();
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/specialised_g.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/specialised_g_component.dart"), "\n{component}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_g_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_g_pubspec.yaml"), "\n{pubspec}");
+        crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+        let translated = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert_eq!(translated, include_str!("../../golden/widgets/specialised_g_translated.dart"), "\n{translated}");
+    }
+
+    /// `FlowApp::issues()` for MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews, as they came before the
+    /// five moved to the registry (none of them has a rule of its own): the project above, then the checks around them
+    /// (an unknown Visibility variable, an action without a page, the semantic label warning, a focus border without
+    /// width or colour) on each kind.
+    #[test]
+    fn specialised_g_widget_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger};
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(specialised_g_project(), None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        assert_eq!(got, [] as [String; 0], "\n{got:#?}");
+        let mut p = specialised_g_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut kids = vec![];
+        for (i, kind) in [Kind::MuxBroadcast, Kind::AdBanner, Kind::ChatPage, Kind::GenUIChat, Kind::ChatPreview].into_iter().enumerate() {
+            let mut n = numbered(kind, 9901 + i as u64);
+            n.name = format!("{kind:?}One");
+            n.props.visible_if = "missing".into();
+            n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+            n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
+            kids.push(n);
+        }
+        p.pages[0].root.id = 9900;
+        p.pages[0].root.children = kids;
+        p.components.clear();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+        "2 Navigate To has no page selected Some(9901)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9901)",
+        "2 Focus border width is not set Some(9901)",
+        "2 Focus border color is not set Some(9901)",
+        "1 MuxBroadcastOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        "2 Navigate To has no page selected Some(9902)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9902)",
+        "2 Focus border width is not set Some(9902)",
+        "2 Focus border color is not set Some(9902)",
+        "1 AdBannerOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
+        "2 Navigate To has no page selected Some(9903)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9903)",
+        "2 Focus border width is not set Some(9903)",
+        "2 Focus border color is not set Some(9903)",
+        "1 ChatPageOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9903)",
+        "2 Navigate To has no page selected Some(9904)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9904)",
+        "2 Focus border width is not set Some(9904)",
+        "2 Focus border color is not set Some(9904)",
+        "1 GenUIChatOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        "2 Navigate To has no page selected Some(9905)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9905)",
+        "2 Focus border width is not set Some(9905)",
+        "2 Focus border color is not set Some(9905)",
+        "1 ChatPreviewOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9905)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.
