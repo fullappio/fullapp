@@ -140,18 +140,6 @@ static CREDIT_CARD: &[R] = &[
     r("Dense", "dense", F::Switch(false)),
 ];
 
-static TEXT_FIELD: &[R] = &[
-    r("Custom Label Style", "label.custom", F::Switch(false)),
-    r("Theme Text Style", "label.style", F::Style("Label Medium")).when("label.custom"),
-    h("Font Size", "label.size", F::Opt).when("label.custom"), h("Text Color", "label.color", F::Color("")).when("label.custom"),
-    r("Custom Hint Style", "hint.custom", F::Switch(false)),
-    r("Theme Text Style", "hint.style", F::Style("Label Medium")).when("hint.custom"),
-    h("Font Size", "hint.size", F::Opt).when("hint.custom"), h("Text Color", "hint.color", F::Color("")).when("hint.custom"),
-    r("Custom Error Style", "error.custom", F::Switch(false)),
-    r("Theme Text Style", "error.style", F::Style("Body Small")).when("error.custom"),
-    h("Font Size", "error.size", F::Opt).when("error.custom"), h("Text Color", "error.color", F::Color("Error")).when("error.custom"),
-];
-
 static CALENDAR: &[R] = &[
     r("Style", "style", F::Choice(&["Modern", "Classic"], "Modern")),
     r("Selection", "selection", F::Choice(&["Single Date", "Date Range"], "Single Date")),
@@ -514,7 +502,7 @@ pub fn rows(kind: Kind) -> &'static [R] {
         // The registry's widgets keep their rows (crate::widgets).
         Kind::CheckboxGroup => crate::widgets::checkbox_group::ROWS,
         Kind::CreditCardForm => CREDIT_CARD,
-        Kind::TextField => TEXT_FIELD,
+        Kind::TextField => crate::widgets::text_field::ROWS,
         Kind::DropDown => crate::widgets::drop_down::ROWS,
         Kind::Calendar => CALENDAR,
         Kind::LanguageSelector => LANGUAGE,

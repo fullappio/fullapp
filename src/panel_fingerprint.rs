@@ -161,6 +161,43 @@ mod tests {
         assert!(props(&app, id).selectable);
     }
 
+    /// Clicking in the registry's TextField panel changes the TextField: italic and centre alignment (text block),
+    /// Align Label With Hint and Filled (switches of its sections), Password Field (Additional Properties).
+    #[test]
+    fn panel_edits_reach_the_text_field() {
+        let size = [1500.0, 9000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let node = Node::new(Kind::TextField);
+        let id = node.id;
+        project.pages[0].root.children.push(node);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        crate::audit::ui_test::click(&ctx, &mut app, size, "\u{e0fb}");
+        assert!(props(&app, id).italic);
+        crate::audit::ui_test::click(&ctx, &mut app, size, "\u{e182}");
+        assert_eq!(props(&app, id).text_align, TextAlignment::Center);
+        fn find(shape: &egui::Shape, label: &str) -> Option<f32> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos.y + t.galley.size().y / 2.0),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        // The switches sit at the right end of their rows.
+        for label in ["Align Label With Hint", "Filled", "Password Field"] {
+            let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+            let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
+            crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, y));
+        }
+        let p = props(&app, id);
+        assert_eq!((p.text_field.align_label_with_hint, p.text_field.not_filled, p.obscure), (true, true, true));
+    }
+
     /// The RichText's spans editor and the span's panel, now in the registry's module, still edit the project: "Add
     /// TextSpan" adds a span with the theme's defaults, a span's style button selects it, "Back to RichText" selects
     /// the RichText again.

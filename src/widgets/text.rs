@@ -22,15 +22,26 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 fn no_gradient(p: &Props) -> bool { p.text_gradient.is_none() }
 
+/// The rows of the text block Text shares with TextField (crate::widgets::text_field): Theme Text Style, Font Family,
+/// Font Weight | Styling, Font Size ⚙ | Text Color ⚙ (an unset size shows the style's), Line Height ⚙ | Letter
+/// Spacing ⚙.
+pub(super) const THEME_STYLE_ROW: Row = Row::Property("Theme Text Style", Editor::ThemeStyle);
+pub(super) const FONT_FAMILY_ROW: Row = Row::Labeled("Font Family", "", Editor::FontFamily);
+pub(super) const WEIGHT_STYLING_ROW: Row = Row::Columns([Cell::new("Font Weight", Editor::FontWeight), Cell::new("Styling", Editor::Styling)]);
+pub(super) const SIZE_COLOR_ROW: Row = Row::Columns([Cell::bound("Font Size", "font_size", VarType::Double, Editor::FontSize), Cell::bound("Text Color", "color", VarType::Color, Editor::Color("color", "tc", "Primary Text"))]);
+pub(super) const SPACING_ROW: Row = Row::Columns([Cell::bound("Line Height", "line_height", VarType::Double, Editor::Number("lineHeight", "line-height")), Cell::bound("Letter Spacing", "letter_spacing", VarType::Double, Editor::Number("letterSpacing", "letter-spacing"))]);
+/// "Text Overflow Replacement" with its help (TextProperties.build 0x24bc0d8).
+pub(super) const OVERFLOW_ROW: Row = Row::Labeled("Text Overflow Replacement", "How overflowing text should be handled.\n\n- Clip: Clip the overflowing text to fit its container.\n- Ellipsis: Use an ellipsis (…) to indicate that the text has overflowed.\n- Fade: Fade the overflowing text to transparent.\n- Visible: Render overflowing text outside of its container.", Editor::Overflow);
+
 /// The Text Properties section (FFTextClass.internalPropertyEditors 0xe28730, TextProperties.build 0x24bb58c; the
 /// original's text block in right/strips/text).
 static PANEL: [Row; 14] = [
-    Row::Property("Theme Text Style", Editor::ThemeStyle),
-    Row::Labeled("Font Family", "", Editor::FontFamily),
-    Row::Columns([Cell::new("Font Weight", Editor::FontWeight), Cell::new("Styling", Editor::Styling)]),
+    THEME_STYLE_ROW,
+    FONT_FAMILY_ROW,
+    WEIGHT_STYLING_ROW,
     // Font Size, Line Height, Letter Spacing and Max Lines carry ⚙; an unset size shows the style's.
-    Row::Columns([Cell::bound("Font Size", "font_size", VarType::Double, Editor::FontSize), Cell::bound("Text Color", "color", VarType::Color, Editor::Color("color", "tc", "Primary Text"))]),
-    Row::Columns([Cell::bound("Line Height", "line_height", VarType::Double, Editor::Number("lineHeight", "line-height")), Cell::bound("Letter Spacing", "letter_spacing", VarType::Double, Editor::Number("letterSpacing", "letter-spacing"))]),
+    SIZE_COLOR_ROW,
+    SPACING_ROW,
     // A gradient doesn't allow Max Lines.
     Row::Columns([Cell::new("Text Align", Editor::TextAlign), Cell::bound("Max Lines", "max_lines", VarType::Integer, Editor::Integer("maxLines", "max-lines")).when(no_gradient)]),
     Row::Editor(Editor::Shadows),
@@ -41,7 +52,7 @@ static PANEL: [Row; 14] = [
             Row::Note("The minimum font size this text will shrink to when there is insufficient space.  Note: The \"maximum\" font size is the font size set above."),
         ]),
     ]),
-    Row::Labeled("Text Overflow Replacement", "How overflowing text should be handled.\n\n- Clip: Clip the overflowing text to fit its container.\n- Ellipsis: Use an ellipsis (…) to indicate that the text has overflowed.\n- Fade: Fade the overflowing text to transparent.\n- Visible: Render overflowing text outside of its container.", Editor::Overflow),
+    OVERFLOW_ROW,
     Row::Switch("selectable", "Selectable", "Whether to make the text selectable"),
     Row::Separator,
     Row::Editor(Editor::Custom(gradient_header)),

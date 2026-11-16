@@ -340,7 +340,7 @@ fn select(ui: &mut Ui, name: &str, value: &mut String, options: &[&str]) {
             for option in options { let (v, l) = split(option); ui.selectable_value(value, v, l); }
         }); });
 }
-fn toggle(ui: &mut Ui, text: &str, value: &mut bool) {
+pub(crate) fn toggle(ui: &mut Ui, text: &str, value: &mut bool) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(text).color(crate::app::MUTED).size(12.5));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { crate::right::toggle(ui, value); });
@@ -1593,29 +1593,12 @@ pub fn additional_errors(kind: Kind, code: &str) -> Vec<String> {
     errors
 }
 
-type AdvancedField = (&'static str, &'static str, VarType, &'static str, &'static [&'static str], &'static str);
+pub(crate) type AdvancedField = (&'static str, &'static str, VarType, &'static str, &'static [&'static str], &'static str);
 pub fn advanced_fields(kind:Kind)->Vec<AdvancedField> {
     use VarType::*;
     match kind {
-        Kind::TextField => vec![
-            ("enabled","Enabled",Boolean,"true", &[],""),
-            ("showClearIcon","Show Clear Field Icon",Boolean,"false", &[],"special"),
-            ("autofocus","Autofocus",Boolean,"false", &[],""),
-            ("enableInteractiveSelection","Enable Interactive Selection",Boolean,"true", &[],""),
-            ("autocomplete","Autocomplete",Boolean,"false", &[],"special"),
-            ("autofillHints","Auto Fill Hint",String,"", &["|None","AutofillHints.name|Name","AutofillHints.email|Email","AutofillHints.username|Username","AutofillHints.password|Password","AutofillHints.newPassword|New Password","AutofillHints.telephoneNumber|Telephone Number","AutofillHints.streetAddressLine1|Street Address","AutofillHints.postalCode|Postal Code","AutofillHints.oneTimeCode|One Time Code"],"list"),
-            ("readOnly","Read Only",Boolean,"false", &[],""),
-            ("cursorColor","Cursor Color",Color,"", &[],""),
-            ("keyboardType","Keyboard Type",String,"text", &["text|Text","multiline|Multiline","number|Number","numberWithOptions(decimal: true)|Number (with decimal)","numberWithOptions(signed: true, decimal: true)|Number (+/- and decimal)","phone|Phone","datetime|Date Time","emailAddress|Email Address"],"TextInputType"),
-            ("mask","Mask",String,"", &["|None","+# (###) ###-##-##|+# (###) ###-##-##","(###) ###-####|(###) ###-####","########|########","##/##/####|##/##/####","custom|Custom"],"special"),
-            ("filter","Filter",String,"", &["|None","[a-zA-Z0-9]|Alphanumeric","[0-9]|Digits","[a-zA-Z]|English Letters","custom|Custom Regexp"],"special"),
-            ("textCapitalization","Capitalization",String,"none", &["none|None","words|Words","sentences|Sentences","characters|Characters"],"TextCapitalization"),
-            ("textInputAction","Submit Type",String,"", &["|None","done|Done","next|Next","previous|Previous","send|Send","search|Search","go|Go"],"TextInputAction"),
-            ("maxLength","Max Length",Integer,"0", &[],""),
-            ("maxLengthEnforcement","Max Length Enforcement",String,"", &["|Unset","none|Not Enforced","enforced|Enforced"],"MaxLengthEnforcement"),
-            ("hideCounter","Hide Max Length Counter",Boolean,"false", &[],"special"),
-            ("minLines","Min Lines",Integer,"1", &[],""),("maxLines","Max Lines",Integer,"1", &[],""),
-        ],
+        // The registry's TextField lists its own (crate::widgets::text_field).
+        Kind::TextField => crate::widgets::text_field::ADVANCED.to_vec(),
         Kind::ListView|Kind::GridView => vec![
             ("scrollDirection","Axis",String,"vertical", &["vertical","horizontal"],"Axis"),
             ("reverse","Reverse",Boolean,"false", &[],""),("shrinkWrap","Shrink Wrap",Boolean,"true", &[],""),
@@ -1638,15 +1621,9 @@ pub fn advanced_ui(ui:&mut Ui,q:&str,node:&mut Node,choices:&[Choice]) {
     let fields=advanced_fields(node.kind);if fields.is_empty(){return;}
     crate::right::section(ui,q,"Additional Properties","keyboard input scroll axis overflow",|ui| {
         for (key,label,ty,default,options,_) in fields {
-            if node.kind==Kind::TextField && matches!(key,"minLines"|"maxLines") { continue; }
+            if node.kind==Kind::TextField && crate::widgets::text_field::drawn_by_panel(key) { continue; }
             // Password Field follows Enabled (right/strips/textfield).
-            if node.kind==Kind::TextField && key=="showClearIcon" {
-                toggle(ui,"Password Field",&mut node.props.obscure);
-                if node.props.obscure {
-                    toggle(ui,"Toggle Hide Password Icon",&mut node.props.password_toggle);
-                    if node.props.password_toggle { toggle(ui,"Allow Keyboard Traversal",&mut node.props.password_icon_traversal); }
-                }
-            }
+            if node.kind==Kind::TextField && key=="showClearIcon" { crate::widgets::text_field::password_rows(ui,&mut node.props); }
             // Auto Fill Hint is off until Autocomplete is on.
             if key=="autofillHints" && !node.inspector.widget_fields.get("autocomplete").is_some_and(|i| i.value=="true") { ui.add_enabled_ui(false, |ui| select(ui,label,&mut String::new(),options)); continue; }
             if ty==crate::model::VarType::Boolean && options.is_empty() {
@@ -1669,17 +1646,9 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
     let mut code=code.to_string();let mut arguments=vec![];
     for (key,_,_,_,options,prefix) in advanced_fields(node.kind) {
         let Some(input)=node.inspector.widget_fields.get(key) else{continue};
+        // TextField's (crate::widgets::text_field).
         if prefix=="special" {
-            match key {
-                "hideCounter" if input.value=="true" => arguments.push("buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,".into()),
-                "filter" if !input.value.is_empty() && input.value!="custom" => arguments.push(format!("inputFormatters: [FilteringTextInputFormatter.allow(RegExp('{}'))],", input.value)),
-                "mask" if !input.value.is_empty() && input.value!="custom" => arguments.push(format!("inputFormatters: [MaskTextInputFormatter(mask: '{}')],", input.value)),
-                "showClearIcon" if input.value=="true" => {
-                    // The clear button sits in the decoration's suffix.
-                    if let Some(at)=code.find("decoration: InputDecoration(") { code.insert_str(at+"decoration: InputDecoration(".len(), "suffixIcon: IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => safeSetState(() {}),), "); }
-                }
-                _ => {}
-            }
+            if let Some(argument)=crate::widgets::text_field::special_argument(key,&input.value,&mut code) { arguments.push(argument); }
             continue;
         }
         if prefix=="list" { if !input.value.is_empty() { arguments.push(format!("{key}: [{}],", input.value)); } continue; }
@@ -1697,14 +1666,10 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         if let Some(default)=default{let old=format!("{key}: {default},");if code.contains(&old){code=code.replacen(&old,&format!("{key}: {value},"),1);continue;}}
         arguments.push(format!("{key}: {value},"));
     }
-    if arguments.is_empty(){code}else{
-        // TextField uses TextFormField; the insertion scanner matches its actual constructor.
-        let kind=if node.kind==Kind::TextField{Kind::Text}else{node.kind};
-        if node.kind==Kind::TextField {
-            let changed=code.replacen("TextFormField(","Text(",1);
-            insert_additional(&changed,kind,&arguments.join("\n")).replacen("Text(","TextFormField(",1)
-        }else{insert_additional(&code,kind,&arguments.join("\n"))}
-    }
+    if arguments.is_empty(){code}
+    // TextField uses TextFormField (crate::widgets::text_field::insert_advanced).
+    else if node.kind==Kind::TextField{crate::widgets::text_field::insert_advanced(&code,&arguments.join("\n"))}
+    else{insert_additional(&code,node.kind,&arguments.join("\n"))}
 }
 
 pub fn additional_ui(ui: &mut Ui, q: &str, node: &mut Node) {

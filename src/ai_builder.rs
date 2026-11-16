@@ -2922,6 +2922,60 @@ mod compact_tests {
         let back: crate::model::Node = serde_json::from_value(v).unwrap();
         assert_eq!((back.props.spec["fill"].as_str(), back.props.spec["icon_color"].as_str()), ("#ff5722ff", "#e53935ff"));
     }
+
+    /// TextFields with every registry prop changed (decoration, custom styles in each form the panel stores, password,
+    /// text block, each border type as stored), Additional Properties fields and another spec entry, come back the same.
+    #[test]
+    fn text_fields_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, TextAlignment, TextOverflowMode};
+        let spec = |n: &mut Node, entries: &[(&str, &str)]| {
+            for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); }
+        };
+        let mut full = Node::new(Kind::TextField);
+        let p = &mut full.props;
+        p.text_field = crate::model::TextFieldExtras { initial_value: "It's".into(), align_label_with_hint: true, border_type: "Underline".into(), not_filled: true,
+            focus_border_color: ColorRef::theme("Secondary"), error_border_color: ColorRef::Custom([1, 2, 3, 4]), hover_color: ColorRef::theme("Accent 1"),
+            content_padding: [8.5, 4.0, 8.0, 0.1], dense: true };
+        p.label.clear();
+        p.hint = "Hint".into();
+        p.icon = "email".into();
+        p.obscure = true;
+        p.password_toggle = true;
+        p.password_icon_traversal = false;
+        p.border_color = ColorRef::None;
+        p.fill = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        p.border_width = 1.5;
+        p.radius = 0.0;
+        p.style = "Title Small".into();
+        p.button.font_family = "Inter".into();
+        p.button.font_weight = 700;
+        p.bold = true;
+        p.italic = true;
+        p.button.strikethrough = true;
+        p.font_size = 15.5;
+        p.color = ColorRef::None;
+        p.button.line_height = 1.4;
+        p.button.letter_spacing = 0.5;
+        p.text_align = TextAlignment::Justify;
+        p.text_overflow = Some(TextOverflowMode::Fade);
+        p.button.text_shadows = vec![[1.0, 2.0, 3.0]];
+        p.bindings.insert("label".into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "name", "ty": "String" })).unwrap());
+        spec(&mut full, &[("label.custom", "true"), ("label.style", "Title Small"), ("label.size", "12.0"), ("label.color", "Primary"), ("hint.custom", "false"), ("hint.size", ""),
+            ("hint.color", ""), ("error.custom", "true"), ("error.color", "#e53935ff"), ("other", "kept")]);
+        full.inspector.widget_fields.insert("maxLength".into(), crate::bindings::Input::literal(crate::model::VarType::Integer, "20"));
+        let mut outline = Node::new(Kind::TextField);
+        outline.props.text_field.border_type = "Outline".into();
+        outline.props.icon.clear();
+        let mut none = Node::new(Kind::TextField);
+        none.props.text_field.border_type = "None".into();
+        none.props.style.clear();
+        for n in [full, outline, none] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:?}\n{:?}", n.kind, back.props, n.props);
+        }
+    }
 }
 
 #[cfg(test)]

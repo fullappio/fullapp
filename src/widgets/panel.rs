@@ -1,6 +1,6 @@
 //! The properties panel of a widget in the registry: the widget lists its rows (`WidgetSpec::panel`) and the sections
 //! after its own (`WidgetSpec::sections`), this draws them. The editors here are shared: the text-like ones by Text
-//! (Button's number and colour cells, TextField in phase 4), the text block by Badge (and the dozen widgets of right::text_block), the icon
+//! (Button's number and colour cells, TextField's text block), the text block by Badge (and the dozen widgets of right::text_block), the icon
 //! picker by the icon widgets, the width with its unit by IconButton and CircleImage, the number and colour boxes by
 //! every widget; an editor only one widget has is a `Editor::Custom` in that widget's module.
 

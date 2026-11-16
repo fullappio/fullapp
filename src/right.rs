@@ -537,7 +537,7 @@ pub(crate) fn style_combo(ui: &mut Ui, id: impl std::hash::Hash, v: &mut String,
     });
 }
 
-fn size_mode(ui: &mut Ui, id: &str, mode: &mut SizeMode, v: &mut f32) {
+pub(crate) fn size_mode(ui: &mut Ui, id: &str, mode: &mut SizeMode, v: &mut f32) {
     ui.horizontal(|ui| {
         for (m, t) in [(SizeMode::Auto, "Auto"), (SizeMode::Fixed, "px"), (SizeMode::Fill, "∞ Fill")] {
             if ui.selectable_label(*mode == m, t).clicked() {
@@ -2379,23 +2379,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         });
     }
 
-    // TextField: Width and Min / Max Lines in an untitled group first (tf-0.png).
-    if k == Kind::TextField && matches_query(&q, "Width Min Lines Max Lines") {
-        property_row!(ui, "Width", |ui| size_mode(ui, "w", &mut p.width_mode, &mut p.width));
-        let fields = &mut n.inspector.widget_fields;
-        ui.columns(2, |cols| {
-            for (col, key, label) in [(0, "minLines", "Min Lines"), (1, "maxLines", "Max Lines")] {
-                cols[col].label(RichText::new(label).color(MUTED).size(12.5));
-                let mut value = fields.get(key).and_then(|i| i.value.parse::<f32>().ok());
-                let before = value;
-                optional_box(&mut cols[col], (key, id), &mut value);
-                if value != before {
-                    match value { Some(v) => { fields.insert(key.into(), crate::bindings::Input::literal(VarType::Integer, &format!("{}", v.round() as i64))); } None => { fields.remove(key); } }
-                }
-            }
-        });
-        ui.add_space(6.0);
-        ui.separator();
+    // TextField: Width and Min / Max Lines in an untitled group first (tf-0.png; crate::widgets::text_field::LEAD).
+    if k == Kind::TextField {
+        let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
+            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key };
+        crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
     // The audio player's sections start right after Value Key (right/live/audioplayer-0: "Audio Options").
@@ -2427,7 +2416,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
-        | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup => {
+        | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2440,108 +2429,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     None => {}
                 }
             }
-        }
-        Kind::TextField => {
-            property_row!(ui, "Initial Value", |ui| {
-                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text_field.initial_value).vertical_align(egui::Align::Center));
-            });
-            property_row!(ui, "Theme Text Style", |ui| style_combo(ui, ("st", id), &mut p.style, &theme));
-            {
-                // The original's text block (right/strips/text): Font Family and Font Weight as the
-                // panel's dropdowns, the weight following the style (400 is the export's "unset"),
-                // Styling as a segmented bar.
-                let style_def = theme.styles.iter().find(|s| s.name == p.style).cloned();
-                let b = &mut p.button;
-                ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
-                let family = if b.font_family.is_empty() { "Primary Family".to_string() } else { b.font_family.clone() };
-                dropdown(ui, &family, |ui| {
-                    if ui.selectable_label(b.font_family.is_empty(), "Primary Family").clicked() { b.font_family.clear(); ui.close(); }
-                    for name in crate::left::FONTS { if ui.selectable_label(b.font_family == *name, *name).clicked() { b.font_family = name.to_string(); ui.close(); } }
-                });
-                ui.columns(2, |cols| {
-                    cols[0].label(RichText::new("Font Weight").color(MUTED).size(12.5));
-                    let theme_weight = if style_def.as_ref().is_some_and(|s| s.bold) { 600 } else { 400 };
-                    let shown = if p.bold { 600 } else if matches!(b.font_weight, 0 | 400) { theme_weight } else { b.font_weight };
-                    let mut weight = shown;
-                    dropdown(&mut cols[0], &font_weight_label(shown), |ui| {
-                        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_value(&mut weight, w, font_weight_label(w)).clicked() { ui.close(); } }
-                    });
-                    if weight != shown { p.bold = false; b.font_weight = weight; }
-                    cols[1].label(RichText::new("Styling").color(MUTED).size(12.5));
-                    egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(&mut cols[1], |ui| {
-                        ui.spacing_mut().item_spacing.x = 2.0;
-                        ui.horizontal(|ui| {
-                            for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut p.italic), ('\u{e19a}', "Underline", &mut p.underline), ('\u{e177}', "Strikethrough", &mut b.strikethrough)] {
-                                let on = *value;
-                                let (r, resp) = ui.allocate_exact_size(vec2(32.0, 26.0), Sense::click());
-                                if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                                ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                                if resp.on_hover_text(tip).clicked() { *value = !on; }
-                            }
-                        });
-                    });
-                });
-            }
-            // Font Size, Line Height, Letter Spacing and Max Lines carry ⚙; an unset size shows the
-            // style's (right/strips/text).
-            let style_size = theme.styles.iter().find(|s| s.name == p.style).map(|s| s.size).unwrap_or(14.0);
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let (font_size, text_color) = (&mut p.font_size, &mut p.color);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Font Size", id, "font_size", VarType::Double, b, ch, |ui| {
-                    let mut shown = if *font_size > 0.0 { *font_size } else { style_size };
-                    if number_box(ui, ("font-size", id), &mut shown) && shown != style_size { *font_size = shown; }
-                });
-                crate::bindings::row_keyed(&mut cols[1], "Text Color", id, "color", VarType::Color, b, ch, |ui| color_chip(ui, ("tc", id), text_color, &theme, ColorRef::theme("Primary Text")));
-            });
-            {
-                let bt = &mut p.button;
-                ui.columns(2, |cols| {
-                    crate::bindings::row_keyed(&mut cols[0], "Line Height", id, "line_height", VarType::Double, b, ch, |ui| { number_box(ui, ("line-height", id), &mut bt.line_height); });
-                    crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, b, ch, |ui| { number_box(ui, ("letter-spacing", id), &mut bt.letter_spacing); });
-                });
-            }
-            ui.columns(2, |cols| {
-                cols[0].label(RichText::new("Text Align").color(MUTED).size(12.5));
-                egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(&mut cols[0], |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 2.0;
-                        for (a, glyph, tip) in [(TextAlignment::Start, '\u{e185}', "Left"), (TextAlignment::Center, '\u{e182}', "Center"), (TextAlignment::End, '\u{e183}', "Right"), (TextAlignment::Justify, '\u{e184}', "Justify")] {
-                            let on = p.text_align == a;
-                            let (r, resp) = ui.allocate_exact_size(vec2(28.0, 24.0), Sense::click());
-                            if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x2C, 0x2E, 0x34)); }
-                            ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                            if resp.on_hover_text(tip).clicked() { p.text_align = a; }
-                        }
-                    });
-                });
-            });
-            {
-                let b = &mut p.button;
-                ui.label(RichText::new("Shadows").strong().size(13.0));
-                let mut remove = None;
-                for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
-                    ui.horizontal(|ui| {
-                        for (k, label) in ["x", "y", "blur"].iter().enumerate() {
-                            ui.label(RichText::new(*label).color(MUTED).size(11.0));
-                            ui.add(egui::DragValue::new(&mut shadow[k]).range(if k == 2 { 0.0..=100.0 } else { -50.0..=50.0 }));
-                        }
-                        if ui.small_button("×").clicked() { remove = Some(i); }
-                    });
-                }
-                if let Some(i) = remove { b.text_shadows.remove(i); }
-                if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
-            }
-            // TextProperties.build (0x24bc0d8).
-            // A full-width dropdown, as the original (right/strips/text).
-            ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5)).on_hover_text("How overflowing text should be handled.\n\n- Clip: Clip the overflowing text to fit its container.\n- Ellipsis: Use an ellipsis (…) to indicate that the text has overflowed.\n- Fade: Fade the overflowing text to transparent.\n- Visible: Render overflowing text outside of its container.");
-            let shown = p.text_overflow.map(|m| m.label()).unwrap_or("Unspecified");
-            dropdown(ui, shown, |ui| {
-                if ui.selectable_label(p.text_overflow.is_none(), "Unspecified").clicked() { p.text_overflow = None; ui.close(); }
-                for mode in TextOverflowMode::ALL {
-                    if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); }
-                }
-            });
         }
         // FFListViewClass.internalPropertyEditors (0xd62f48): Start at End, Reorderable, Drag Handle.
         Kind::ListView => {
@@ -2974,60 +2861,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
-    }
-    if k == Kind::TextField {
-        section(ui, &q, "Label Properties", "label text align hint", |ui| {
-            let tf = &mut p.text_field;
-            property_row!(ui, "Label Text", |ui| {
-                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.label).vertical_align(egui::Align::Center));
-            });
-            switch_line(ui, "Align Label With Hint", false, &mut tf.align_label_with_hint);
-            spec_ui(ui, k, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens, 0..4);
-        });
-        section(ui, &q, "Hint Properties", "hint text", |ui| {
-            property_row!(ui, "Hint Text", |ui| {
-                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.hint).vertical_align(egui::Align::Center));
-            });
-            spec_ui(ui, k, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens, 4..8);
-        });
-        section(ui, &q, "Input Decoration Properties", "input border type filled border fill focus error width radius hover content padding dense", |ui| {
-            let tf = &mut p.text_field;
-            ui.label(RichText::new("Input Border Type").color(MUTED).size(12.5));
-            let shown = if tf.border_type.is_empty() { "Outline".to_string() } else { tf.border_type.clone() };
-            dropdown(ui, &shown, |ui| {
-                for kind in ["Outline", "Underline", "None"] { if ui.selectable_label(shown == kind, kind).clicked() { tf.border_type = kind.into(); ui.close(); } }
-            });
-            let mut filled = !tf.not_filled;
-            if switch_line(ui, "Filled", false, &mut filled).changed() { tf.not_filled = !filled; }
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Border Color", |ui| color_chip(ui, ("tfb", id), &mut p.border_color, &theme, ColorRef::None));
-                property_row!(&mut cols[1], "Fill Color", |ui| color_chip(ui, ("tff", id), &mut p.fill, &theme, ColorRef::None));
-            });
-            ui.columns(2, |cols| {
-                cols[0].label(RichText::new("Focus Border Color").color(MUTED).size(12.5));
-                color_chip(&mut cols[0], ("tffb", id), &mut tf.focus_border_color, &theme, ColorRef::None);
-            });
-            ui.columns(2, |cols| {
-                cols[0].label(RichText::new("Error Border Color").color(MUTED).size(12.5));
-                color_chip(&mut cols[0], ("tfeb", id), &mut tf.error_border_color, &theme, ColorRef::None);
-            });
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Border Width", |ui| { number_box(ui, ("tf-border-width", id), &mut p.border_width); });
-                property_row!(&mut cols[1], "Border Radius", |ui| { number_box(ui, ("tf-radius", id), &mut p.radius); });
-            });
-            ui.columns(2, |cols| {
-                cols[0].label(RichText::new("Hover Color").color(MUTED).size(12.5));
-                color_chip(&mut cols[0], ("tfh", id), &mut tf.hover_color, &theme, ColorRef::None);
-            });
-            padding_editor_labeled(ui, Some("Content\nPadding"), &mut tf.content_padding, &spacing_tokens);
-            switch_line(ui, "Dense", false, &mut tf.dense);
-            spec_ui(ui, k, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens, 8..12);
-        });
-        section(ui, &q, "Icon Properties", "prefix icon", |ui| {
-            ui.label(RichText::new("Prefix Icon").color(MUTED).size(12.5));
-            crate::icon_picker::button(ui, ("textfield-icon", id), &mut p.icon, &custom_icons);
-            if !p.icon.is_empty() && crate::settings_ui::add_animated(ui, "Remove Icon", true).clicked() { p.icon.clear(); }
-        });
     }
     // The original has no "Dimensions" section (right/strips): sizes sit in each widget's own
     // section as the Width | Height pair. Custom widgets keep theirs under "Custom Widget".

@@ -734,10 +734,6 @@ impl<'a> Gen<'a> {
                 code=code.replace(&old,&format!("({variable}) async {{\n{body}}}"));
             }
         }
-        if n.kind==Kind::TextField && n.flows.iter().any(|f|f.trigger==Trigger::OnSubmit) {
-            let body=self.callback_body(n,&[Trigger::OnSubmit],"value");
-            code=code.replacen("TextFormField(",&format!("TextFormField(onFieldSubmitted: (value) async {{\n{body}}},"),1);
-        }
         if n.kind==Kind::PinCode && n.flows.iter().any(|f|f.trigger==Trigger::OnCompleted) {
             let body=self.callback_body(n,&[Trigger::OnCompleted],"value");
             code=code.replacen("PinCodeTextField(",&format!("PinCodeTextField(onCompleted: (value) async {{\n{body}}},"),1);
@@ -1625,87 +1621,8 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::TextField => {
-                let ctrl = format!("_model.{}TextController", camel(&n.display_name()));
-                let _ = ctrl;
-                self.line(ind, "TextFormField(");
-                self.line(ind + 1, &format!("initialValue: (_ffValues['{}'] ?? {}).toString(),", n.id, dart_str(&p.text_field.initial_value)));
-                self.line(ind + 1, &format!("focusNode: _ffFocus['{}'],", n.id));
-                self.line(ind + 1, &format!("onChanged: (v) => safeSetState(() {{ _ffValues['{}'] = v; }}),", n.id));
-                // decorationFromProp (0x47f494): the eye icon flips a visibility flag.
-                let visible = format!("(_ffValues['{}_visibility'] as bool? ?? false)", n.id);
-                if p.obscure && p.password_toggle {
-                    self.line(ind + 1, &format!("obscureText: !{visible},"));
-                } else {
-                    self.line(ind + 1, &format!("obscureText: {},", p.obscure));
-                }
-                self.line(ind + 1, "decoration: InputDecoration(");
-                if p.obscure && p.password_toggle {
-                    let flip = format!("onTap: () async {{ safeSetState(() => _ffValues['{}_visibility'] = !{visible}); }},", n.id);
-                    let eye = format!("child: Icon({visible} ? Icons.visibility_outlined : Icons.visibility_off_outlined,),");
-                    match n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
-                        // wrapWithFocusIndicator at 0x4805f8.
-                        Some(focus) => {
-                            self.line(ind + 2, "suffixIcon: FFFocusIndicator(");
-                            self.line(ind + 3, &flip);
-                            for line in focus_border_props(focus) { self.line(ind + 3, &line); }
-                            self.line(ind + 3, &eye);
-                            self.line(ind + 2, "),");
-                        }
-                        None => {
-                            self.line(ind + 2, "suffixIcon: InkWell(");
-                            self.line(ind + 3, &flip);
-                            self.line(ind + 3, &format!("focusNode: FocusNode(skipTraversal: !({})),", p.password_icon_traversal));
-                            self.line(ind + 3, &eye);
-                            self.line(ind + 2, "),");
-                        }
-                    }
-                }
-                self.line(ind + 2, &format!("labelText: {},", self.bound_text(p, "label", &p.label)));
-                // Custom Label / Hint / Error Style (right/textfield).
-                let label_style = if crate::widget_specs::on(p, n.kind, "label.custom") { self.spec_style(p, n.kind, "label") } else { style("Label Medium") };
-                self.line(ind + 2, &format!("labelStyle: {label_style},"));
-                if crate::widget_specs::on(p, n.kind, "hint.custom") { self.line(ind + 2, &format!("hintStyle: {},", self.spec_style(p, n.kind, "hint"))); }
-                if crate::widget_specs::on(p, n.kind, "error.custom") { self.line(ind + 2, &format!("errorStyle: {},", self.spec_style(p, n.kind, "error"))); }
-                if !p.hint.is_empty() || p.bindings.contains_key("hint") {
-                    self.line(ind + 2, &format!("hintText: {},", self.bound_text(p, "hint", &p.hint)));
-                }
-                // Input Decoration Properties (right/textfield): border type, the enabled, focused
-                // and error borders, filled, hover colour, content padding, dense.
-                let tf = &p.text_field;
-                let width = self.number(p, "border_width", p.border_width);
-                let radius = self.number(p, "radius", p.radius);
-                let border = |color: String| match tf.border_type.as_str() {
-                    "None" => "InputBorder.none".to_string(),
-                    "Underline" => format!("UnderlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
-                    _ => format!("OutlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
-                };
-                let focus = if tf.focus_border_color == ColorRef::None { "FlutterFlowTheme.of(context).primary".to_string() } else { self.bound_color(p, "focus_border_color", &tf.focus_border_color) };
-                self.line(ind + 2, &format!("enabledBorder: {},", border(self.bound_color(p, "border_color", &p.border_color))));
-                self.line(ind + 2, &format!("focusedBorder: {},", border(focus)));
-                if tf.error_border_color != ColorRef::None {
-                    let error = self.bound_color(p, "error_border_color", &tf.error_border_color);
-                    self.line(ind + 2, &format!("errorBorder: {},", border(error.clone())));
-                    self.line(ind + 2, &format!("focusedErrorBorder: {},", border(error)));
-                }
-                if tf.hover_color != ColorRef::None { self.line(ind + 2, &format!("hoverColor: {},", self.bound_color(p, "hover_color", &tf.hover_color))); }
-                if tf.content_padding.iter().any(|v| *v > 0.0) { self.line(ind + 2, &format!("contentPadding: {},", edge(&tf.content_padding))); }
-                if tf.dense { self.line(ind + 2, "isDense: true,"); }
-                if tf.align_label_with_hint { self.line(ind + 2, "alignLabelWithHint: true,"); }
-                self.line(ind + 2, &format!("filled: {},", !tf.not_filled));
-                self.line(ind + 2, &format!("fillColor: {},", self.bound_color(p, "fill", &p.fill)));
-                if !p.icon.is_empty() && p.icon != "star" {
-                    self.line(ind + 2, &format!("prefixIcon: Icon({}),", icon(&p.icon)));
-                }
-                self.line(ind + 1, "),");
-                let base = if p.style.is_empty() { "Body Medium".to_string() } else { p.style.clone() };
-                self.line(ind + 1, &format!("style: {},", self.text_style_code(p, &base)));
-                match p.text_align {
-                    TextAlignment::Center => self.line(ind + 1, "textAlign: TextAlign.center,"),
-                    TextAlignment::End => self.line(ind + 1, "textAlign: TextAlign.end,"),
-                    TextAlignment::Justify => self.line(ind + 1, "textAlign: TextAlign.justify,"),
-                    TextAlignment::Start => {}
-                }
-                self.line(ind, "),");
+                let c = crate::widgets::text_field::code(self, n);
+                self.call(&c, ind);
             }
             Kind::Checkbox => {
                 let c = crate::widgets::checkbox::code(self, n);
