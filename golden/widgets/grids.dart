@@ -139,9 +139,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                     style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                   ),
                 ],
-              
-scrollDirection: Axis.horizontal,
-),
+              ),
             ),
             Expanded(flex: 1, child:
               GridView(
@@ -159,12 +157,7 @@ scrollDirection: Axis.horizontal,
                     style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                   ),
                 ],
-              
-scrollDirection: Axis.horizontal,
-shrinkWrap: false,
-primary: true,
-physics: const BouncingScrollPhysics(),
-),
+              ),
             ),
             Expanded(flex: 1, child:
               GridView(
@@ -199,10 +192,7 @@ primary: false,
                     style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                   ),
                 ],
-              
-shrinkWrap: FFAppState().flag,
-primary: FFAppState().flag,
-),
+              ),
             ),
             Expanded(flex: 1, child:
               GridView(

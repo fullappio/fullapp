@@ -1654,6 +1654,8 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         if crate::widgets::list_view::advanced_left_out(key,&code){continue;}
         // Row, Column and Flex write Main Axis Size themselves (crate::widgets::flex): adding it here wrote it twice.
         if key=="mainAxisSize"&&matches!(node.kind,Kind::Row|Kind::Column|Kind::Flex){continue;}
+        // A GridView writes Axis, Shrink Wrap, Primary and Scroll Physics itself when set (crate::widgets::grid_view).
+        if node.kind==Kind::GridView&&crate::widgets::grid_view::writes_field(project,node,key){continue;}
         let value=if !options.is_empty(){
             if !options.iter().any(|o| o.split('|').next()==Some(input.value.as_str())){continue;}
             if prefix=="constructor"{if input.value=="Default"{continue;}format!("const {}()",input.value)}else{format!("{prefix}.{}",input.value)}

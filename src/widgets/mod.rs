@@ -2102,7 +2102,7 @@ mod tests {
     /// GridViews and StaggeredViews in their main states, the whole page file and pubspec.yaml the generator wrote
     /// before they moved to the registry. GridView: new; three columns, its spacings and aspect ratio; Start / End
     /// Spacing; horizontal with one end spacing; Shrink Wrap off, Primary, a physics and horizontal (each of these
-    /// Additional Properties fields written twice, as it is today: PLAN_MIGRATION.md, bugs); Shrink Wrap on and the
+    /// Additional Properties fields written once, by the GridView, since 16/11); Shrink Wrap on and the
     /// Default physics written back; every number, Is Horizontal, Shrink Wrap and Primary from variables; Main Axis
     /// Spacing unset; generated children; a Scroll To target; infinite scroll; Additional Flutter Properties.
     /// StaggeredView: as the palette adds it; three columns, the spacings, Start / End Spacing, Shrink Wrap on and not
@@ -2700,6 +2700,40 @@ mod tests {
     fn a_list_view_integer_start_end_spacing_is_a_double() {
         let got = integer_start_end_spacing(list_view(9534));
         assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (FFAppState().count).toDouble(), 0, (FFAppState().count).toDouble()),"), "\n{got}");
+    }
+
+    /// A GridView's (and a ListView's) Axis, Shrink Wrap, Primary and Scroll Physics set, by value or from a variable,
+    /// are each written once: the GridView writes them, its Additional Properties fields don't add them again.
+    #[test]
+    fn grid_and_list_scroll_fields_are_written_once() {
+        use crate::bindings::Input;
+        use crate::model::VarType;
+        let flag = || { let mut input = Input::literal(VarType::Boolean, "true"); input.variable = Some(Box::new(serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap())); input };
+        let mut nodes = vec![];
+        for (i, kind) in [Kind::GridView, Kind::ListView].into_iter().enumerate() {
+            let id = 9536 + 3 * i as u64;
+            let mut literal = grid(kind, id);
+            for (key, ty, value) in [("scrollDirection", VarType::String, "horizontal"), ("shrinkWrap", VarType::Boolean, "false"), ("primary", VarType::Boolean, "true"),
+                ("reverse", VarType::Boolean, "true"), ("physics", VarType::String, "BouncingScrollPhysics")] {
+                literal.inspector.widget_fields.insert(key.into(), Input::literal(ty, value));
+            }
+            let mut bound = grid(kind, id + 1);
+            bound.inspector.widget_fields.insert("scrollDirection".into(), Input::literal(VarType::String, "horizontal"));
+            bind_var(&mut bound.props, "scroll_horizontal", "flag", "Boolean");
+            for key in ["shrinkWrap", "primary"] { bound.inspector.widget_fields.insert(key.into(), flag()); }
+            nodes.extend([literal, bound]);
+        }
+        let got = bug_page(nodes);
+        assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
+        // Each value is still written, once.
+        let grids: Vec<&str> = got.split("GridView(").skip(1).map(|g| g.split("ListView(").next().unwrap()).collect();
+        assert_eq!(grids.len(), 2, "\n{got}");
+        for arg in ["scrollDirection: Axis.horizontal,", "shrinkWrap: false,", "primary: true,", "physics: const BouncingScrollPhysics(),"] {
+            assert_eq!(grids[0].matches(arg).count(), 1, "{arg}\n{got}");
+        }
+        for arg in ["scrollDirection: (FFAppState().flag) ? Axis.horizontal : Axis.vertical,", "shrinkWrap: FFAppState().flag,", "primary: FFAppState().flag,"] {
+            assert_eq!(grids[1].matches(arg).count(), 1, "{arg}\n{got}");
+        }
     }
 
     /// A GridView's Start / End Spacing from an Integer variable is a double in EdgeInsets, as ListView's.

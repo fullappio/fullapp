@@ -10,9 +10,8 @@
 //! variable). Start / End Spacing are Row's, Column's and ListView's props (crate::widgets::flex); the grid's padding
 //! along its axis.
 //!
-//! Kept as it is (PLAN_MIGRATION.md, bugs): the code writes scrollDirection, shrinkWrap, primary and physics itself,
-//! and `inspector::apply_advanced` writes the fields again (only `shrinkWrap: true,` is replaced, as for every widget):
-//! a grid with one of them set has the argument twice.
+//! The code writes scrollDirection, shrinkWrap, primary and physics itself (`scroll_arguments`), and
+//! `inspector::apply_advanced` doesn't add again a field the GridView wrote (`writes_field`): each is written once.
 
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
@@ -124,6 +123,37 @@ fn scroll_fields(ui: &mut Ui, ctx: &mut PanelCtx) {
     field_switch_bound(ui, ctx.id, ctx.fields, "primary", "Primary", false, ctx.choices);
 }
 
+/// Is Horizontal (or its variable: binding "scroll_horizontal"), Shrink Wrap and Primary (each possibly the field's
+/// variable) and Scroll Physics, as the GridView writes them: scrollDirection when horizontal or bound, shrinkWrap
+/// always (true while unset), primary unless false, physics unless Default.
+fn scroll_arguments(project: &crate::model::Project, n: &Node) -> Vec<(&'static str, String)> {
+    let fields = &n.inspector.widget_fields;
+    let field = |key: &str, default: bool| match fields.get(key) {
+        Some(i) => i.variable.as_ref().map(|b| b.dart(project)).unwrap_or_else(|| (i.value == "true").to_string()),
+        None => default.to_string(),
+    };
+    let horizontal = fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+    let direction = match crate::bindings::dart_value(project, &n.props, "scroll_horizontal") {
+        Some(v) => Some(format!("({v}) ? Axis.horizontal : Axis.vertical")),
+        None => horizontal.then(|| "Axis.horizontal".to_string()),
+    };
+    let primary = field("primary", false);
+    let physics = fields.get("physics").map(|i| i.value.clone()).filter(|v| !v.is_empty() && v != "Default");
+    let mut arguments = vec![];
+    if let Some(direction) = direction { arguments.push(("scrollDirection", direction)); }
+    arguments.push(("shrinkWrap", field("shrinkWrap", true)));
+    if primary != "false" { arguments.push(("primary", primary)); }
+    if let Some(physics) = physics { arguments.push(("physics", format!("const {physics}()"))); }
+    arguments
+}
+
+/// Whether the GridView writes the Additional Properties field `key` itself (`scroll_arguments`): `apply_advanced`
+/// doesn't add it again (Dart refuses an argument twice). Axis set to vertical and Primary set to false aren't
+/// written by the GridView: the field still adds them.
+pub fn writes_field(project: &crate::model::Project, n: &Node, key: &str) -> bool {
+    scroll_arguments(project, n).iter().any(|(k, _)| *k == key)
+}
+
 /// `GridView(`: its controller when a Scroll To action moves it, its padding (Start / End Spacing or their variables
 /// along its axis, else `EdgeInsets.zero`), the delegate (count, spacings and aspect ratio, each maybe a variable),
 /// Is Horizontal (or its variable), Shrink Wrap and Primary (or their variables), Scroll Physics, then its children.
@@ -141,26 +171,13 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     };
     let delegate = format!("SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: {}, crossAxisSpacing: {:.1}, mainAxisSpacing: {:.1}, childAspectRatio: {:.2})",
         g.number(p, "columns", p.columns), g.number(p, "spacing", p.spacing), g.number(p, "main_spacing", p.form.main_spacing.unwrap_or(p.spacing)), g.number(p, "aspect", p.aspect));
-    // Is Horizontal, Shrink Wrap, Primary (each possibly a variable) and Scroll Physics.
-    let fields = &n.inspector.widget_fields;
-    let field = |key: &str, default: bool| match fields.get(key) {
-        Some(i) => i.variable.as_ref().map(|b| b.dart(g.project)).unwrap_or_else(|| (i.value == "true").to_string()),
-        None => default.to_string(),
-    };
-    let direction = match crate::bindings::dart_value(g.project, p, "scroll_horizontal") {
-        Some(v) => Some(format!("({v}) ? Axis.horizontal : Axis.vertical")),
-        None => horizontal.then(|| "Axis.horizontal".to_string()),
-    };
-    let primary = field("primary", false);
-    let physics = fields.get("physics").map(|i| i.value.clone()).filter(|v| !v.is_empty() && v != "Default");
-    let c = Call::new("GridView")
+    let mut c = Call::new("GridView")
         .arg_if(crate::actions::scroll_targets(g.project).contains(&n.id.to_string()), "controller", || scroll_controller(n.id))
         .arg("padding", padding)
-        .arg("gridDelegate", delegate)
-        .arg_if(direction.is_some(), "scrollDirection", || direction.clone().unwrap_or_default())
-        .arg("shrinkWrap", field("shrinkWrap", true))
-        .arg_if(primary != "false", "primary", || primary.clone())
-        .arg_if(physics.is_some(), "physics", || format!("const {}()", physics.clone().unwrap_or_default()));
+        .arg("gridDelegate", delegate);
+    for (key, value) in scroll_arguments(g.project, n) {
+        c = c.arg(key, value);
+    }
     c.children(g.children_block(n, ind, None))
 }
 
