@@ -1,10 +1,11 @@
 //! Text in the widget registry (PLAN_MIGRATION.md, phase 3 pilot): its code, after the original's
 //! TextCodeGen.textCodeBuild (0x41c35c).
 
+use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{color, style, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Node, Project, TextAlignment, TextOverflowMode};
+use crate::model::{ColorRef, Node, Project, Props, TextAlignment, TextOverflowMode, VarType};
 use serde_json::json;
 
 const ALIGNS: &[&str] = &["start", "center", "end", "justify"];
@@ -15,7 +16,122 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "A text, styled from a theme text style. Becomes Text, AutoSizeText (autoSize) or GradientText (gradient).",
     props: &PROPS,
     rules,
+    panel: &PANEL,
 };
+
+fn no_gradient(p: &Props) -> bool { p.text_gradient.is_none() }
+
+/// The Text Properties section (FFTextClass.internalPropertyEditors 0xe28730, TextProperties.build 0x24bb58c; the
+/// original's text block in right/strips/text).
+static PANEL: [Row; 14] = [
+    Row::Property("Theme Text Style", Editor::ThemeStyle),
+    Row::Labeled("Font Family", "", Editor::FontFamily),
+    Row::Columns([Cell::new("Font Weight", Editor::FontWeight), Cell::new("Styling", Editor::Styling)]),
+    // Font Size, Line Height, Letter Spacing and Max Lines carry ⚙; an unset size shows the style's.
+    Row::Columns([Cell::bound("Font Size", "font_size", VarType::Double, Editor::FontSize), Cell::bound("Text Color", "color", VarType::Color, Editor::Color("color", "tc", "Primary Text"))]),
+    Row::Columns([Cell::bound("Line Height", "line_height", VarType::Double, Editor::Number("lineHeight", "line-height")), Cell::bound("Letter Spacing", "letter_spacing", VarType::Double, Editor::Number("letterSpacing", "letter-spacing"))]),
+    // A gradient doesn't allow Max Lines.
+    Row::Columns([Cell::new("Text Align", Editor::TextAlign), Cell::bound("Max Lines", "max_lines", VarType::Integer, Editor::Integer("maxLines", "max-lines")).when(no_gradient)]),
+    Row::Editor(Editor::Shadows),
+    Row::When(no_gradient, &[
+        Row::Switch("autoSize", "Auto Size", ""),
+        Row::When(|p| p.auto_size, &[
+            Row::Property("Min Font Size", Editor::OptionalNumber("minFontSize", "min-font-size")),
+            Row::Note("The minimum font size this text will shrink to when there is insufficient space.  Note: The \"maximum\" font size is the font size set above."),
+        ]),
+    ]),
+    Row::Labeled("Text Overflow Replacement", "How overflowing text should be handled.\n\n- Clip: Clip the overflowing text to fit its container.\n- Ellipsis: Use an ellipsis (…) to indicate that the text has overflowed.\n- Fade: Fade the overflowing text to transparent.\n- Visible: Render overflowing text outside of its container.", Editor::Overflow),
+    Row::Switch("selectable", "Selectable", "Whether to make the text selectable"),
+    Row::Separator,
+    Row::Editor(Editor::Custom(gradient_header)),
+    Row::When(|p| p.text_gradient.is_some(), &[Row::Editor(Editor::Custom(gradient_body))]),
+    Row::Editor(Editor::Custom(animation)),
+];
+
+/// "Gradient", its copy and gradient icons, then the switch (right/strips/text).
+fn gradient_header(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    let p = &mut *ctx.props;
+    let mut on = p.text_gradient.is_some();
+    let before = on;
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new("Gradient").font(egui::FontId::new(13.5, crate::render::bold_family())).color(crate::app::TEXT))
+            .on_hover_text("Text gradient color properties.  Note: This disables text Auto Size and doesn't allow using Max Lines.");
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            crate::right::toggle(ui, &mut on);
+            ui.add_space(6.0);
+            ui.label(crate::right::lucide_text('\u{e1dd}', 14.0).color(crate::app::MUTED)).on_hover_text("Gradient colors");
+            ui.label(crate::right::lucide_text('\u{e09e}', 14.0).color(crate::app::MUTED)).on_hover_text("Copy");
+        });
+    });
+    if on != before { crate::model::set_text_gradient(p, on); }
+}
+
+/// Type, then Radius or Direction, the colours and "Add Color".
+fn gradient_body(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    let (kind, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
+    let bindings = &mut *ctx.bindings;
+    let Some(gradient) = ctx.props.text_gradient.as_mut() else { return };
+    crate::bindings::row(ui, "Type", kind, id, bindings, choices, |ui| {
+        egui::ComboBox::from_id_salt(("text-grad-type", id)).selected_text(if gradient.radial { "Radial" } else { "Linear" }).show_ui(ui, |ui| {
+            ui.selectable_value(&mut gradient.radial, false, "Linear");
+            ui.selectable_value(&mut gradient.radial, true, "Radial");
+        }).response.on_hover_text("Choose the type of text gradient");
+    });
+    if gradient.radial {
+        crate::bindings::row(ui, "Radius", kind, id, bindings, choices, |ui| { ui.add(egui::DragValue::new(&mut gradient.radius).speed(0.05)); });
+    } else {
+        crate::bindings::row(ui, "Direction", kind, id, bindings, choices, |ui| {
+            egui::ComboBox::from_id_salt(("text-grad-dir", id)).selected_text(format!("{:?}", gradient.direction).to_uppercase()).show_ui(ui, |ui| {
+                for d in crate::model::GradientDirection::ALL {
+                    ui.selectable_value(&mut gradient.direction, d, format!("{d:?}").to_uppercase());
+                }
+            }).response.on_hover_text("From where to start the text color gradient");
+        });
+    }
+    let mut remove = None;
+    for (i, c) in gradient.colors.iter_mut().enumerate() {
+        ui.horizontal(|ui| {
+            crate::right::color_field(ui, ("text-grad-color", id, i), c, theme, false);
+            if ui.small_button("×").clicked() { remove = Some(i); }
+        });
+    }
+    if let Some(i) = remove { gradient.colors.remove(i); }
+    if ui.button("Add Color").clicked() { gradient.colors.push(ColorRef::theme("Tertiary")); }
+}
+
+/// "Animate Changes" (only without a gradient or auto size), then its duration (SliderOptions 0-3000, 0xe29bf4) and
+/// curve.
+fn animation(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
+    let (kind, id, choices) = (ctx.kind, ctx.id, ctx.choices);
+    let bindings = &mut *ctx.bindings;
+    let p = &mut *ctx.props;
+    let muted = |s: &str| egui::RichText::new(s).color(crate::app::MUTED).size(11.0);
+    if p.text_gradient.is_some() {
+        ui.label(muted("Turn off gradient to enable animation."));
+    } else if p.auto_size {
+        ui.label(muted("Turn off auto size to enable animation."));
+    } else {
+        ui.separator();
+        let mut on = p.text_animation.is_some();
+        if crate::right::switch_line(ui, "Animate Changes", false, &mut on).on_hover_text("Whether to animate changes to the text. Any changes to the text, like the font color, size, style, and weight, will be automatically animated").changed() {
+            p.text_animation = on.then(crate::model::TextAnimation::default);
+        }
+    }
+    if let Some(animation) = p.text_animation.as_mut() {
+        crate::bindings::row(ui, "Animation Duration (ms)", kind, id, bindings, choices, |ui| {
+            ui.add(egui::Slider::new(&mut animation.duration_ms, 0.0..=3000.0).step_by(1.0));
+        });
+        crate::bindings::row(ui, "Animation Curve", kind, id, bindings, choices, |ui| {
+            let shown = animation.curve.clone().unwrap_or_else(|| "Unset".into());
+            egui::ComboBox::from_id_salt(("text-anim-curve", id)).selected_text(shown).show_ui(ui, |ui| {
+                for curve in crate::actions::CURVE_CHOICES {
+                    let value = (*curve != "Unset").then(|| curve.to_string());
+                    ui.selectable_value(&mut animation.curve, value, *curve);
+                }
+            }).response.on_hover_text("Curves dictate how the animation behaves over the specified duration. FlutterFlow Studio only displays the most common animation curves, and defaults to the most common Ease-In-Out animation curve.\n\nDetails of each animation curve are listed here: https://api.flutter.dev/flutter/animation/Curves-class.html");
+        });
+    }
+}
 
 static PROPS: [PropSpec; 21] = [
     PropSpec { name: "text", label: "Text", ty: PropType::Text, optional: false, help: "", binding: Some("text"), fields: &["text"],

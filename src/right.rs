@@ -510,7 +510,7 @@ pub fn color_field(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef, them
 
 /// "▢ Title Large      Semi Bold, 20.0px ⌄": the style's text colour as a swatch, its name, its
 /// weight and size (right/strips/listtile, text).
-fn style_combo(ui: &mut Ui, id: impl std::hash::Hash, v: &mut String, theme: &Theme) {
+pub(crate) fn style_combo(ui: &mut Ui, id: impl std::hash::Hash, v: &mut String, theme: &Theme) {
     let summary = |name: &str| theme.styles.iter().find(|s| s.name == name)
         .map(|s| format!("{}, {:.1}px", if s.bold { "Semi Bold" } else { "Normal" }, s.size)).unwrap_or_default();
     let swatch = |name: &str| c32(theme.color(if name.starts_with("Label") { "Secondary Text" } else { "Primary Text" }, false));
@@ -723,7 +723,7 @@ fn animated_placeholder(ui: &mut Ui, label: &str) {
 
 /// The right panel's dropdown: full width, 32 high, the field edge, the value and a chevron;
 /// the choices open under it.
-fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+pub(crate) fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
     let edge = if response.hovered() { Color32::from_rgb(0x45, 0x4D, 0x55) } else { Color32::from_rgb(0x33, 0x3C, 0x43) };
     ui.painter().rect(rect, 8, Color32::TRANSPARENT, Stroke::new(1.0, edge), StrokeKind::Inside);
@@ -736,7 +736,7 @@ fn dropdown<R>(ui: &mut Ui, text: &str, add: impl FnOnce(&mut Ui) -> R) -> Optio
 
 /// A label on the left and a switch on the right, on one row 40 apart (the captures' Auto Size,
 /// Selectable, Shrink Wrap…).
-fn switch_line(ui: &mut Ui, label: &str, bold: bool, value: &mut bool) -> egui::Response {
+pub(crate) fn switch_line(ui: &mut Ui, label: &str, bold: bool, value: &mut bool) -> egui::Response {
     crate::settings_ui::row(ui, 34.0, |ui| {
         let text = if bold { RichText::new(label).font(FontId::new(13.5, crate::render::bold_family())).color(TEXT) } else { RichText::new(label).color(MUTED).size(12.5) };
         ui.label(text);
@@ -1314,7 +1314,7 @@ fn int_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut f32) -> bool {
 }
 
 /// A number in a 30-high outlined box, empty while it's 0 (unset).
-fn number_box<T: egui::emath::Numeric + std::str::FromStr + PartialEq + Default + std::fmt::Display>(ui: &mut Ui, id: impl std::hash::Hash, value: &mut T) -> bool {
+pub(crate) fn number_box<T: egui::emath::Numeric + std::str::FromStr + PartialEq + Default + std::fmt::Display>(ui: &mut Ui, id: impl std::hash::Hash, value: &mut T) -> bool {
     let key = ui.make_persistent_id(("number-box", id));
     let shown = |v: &T| { let s = v.to_string(); if std::any::type_name::<T>().starts_with('f') && !s.contains(['.', 'e', 'i', 'N']) { format!("{s}.0") } else { s } };
     let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| if *value == T::default() { String::new() } else { shown(value) });
@@ -1328,7 +1328,7 @@ fn number_box<T: egui::emath::Numeric + std::str::FromStr + PartialEq + Default 
     changed
 }
 
-fn font_weight_label(weight: u16) -> String {
+pub(crate) fn font_weight_label(weight: u16) -> String {
     let name = match weight { 100 => "Thin", 200 => "Extra Light", 300 => "Light", 400 => "Normal", 500 => "Medium", 600 => "Semi Bold", 700 => "Bold", 800 => "Extra Bold", 900 => "Black", _ => "Normal" };
     format!("{weight} - {name}")
 }
@@ -2594,12 +2594,17 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 spec_ui(ui, k, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens, 0..usize::MAX);
             }
         }
-        Kind::Text | Kind::TextField => {
-            if k == Kind::TextField {
-                property_row!(ui, "Initial Value", |ui| {
-                    ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text_field.initial_value).vertical_align(egui::Align::Center));
-                });
+        // The registry's Text panel (crate::widgets::text::SPEC.panel).
+        Kind::Text => {
+            if let Some(spec) = crate::widgets::spec(k) {
+                let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices };
+                crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
             }
+        }
+        Kind::TextField => {
+            property_row!(ui, "Initial Value", |ui| {
+                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text_field.initial_value).vertical_align(egui::Align::Center));
+            });
             property_row!(ui, "Theme Text Style", |ui| style_combo(ui, ("st", id), &mut p.style, &theme));
             {
                 // The original's text block (right/strips/text): Font Family and Font Weight as the
@@ -2670,10 +2675,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                         }
                     });
                 });
-                if k == Kind::Text && p.text_gradient.is_none() {
-                    let max_lines = &mut p.max_lines;
-                    crate::bindings::row_keyed(&mut cols[1], "Max Lines", id, "max_lines", VarType::Integer, b, ch, |ui| { number_box(ui, ("max-lines", id), max_lines); });
-                }
             });
             {
                 let b = &mut p.button;
@@ -2691,22 +2692,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 if let Some(i) = remove { b.text_shadows.remove(i); }
                 if crate::settings_ui::outlined(ui, Some('\u{e13d}'), "Add Shadow", 30.0).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
             }
-            if k == Kind::Text && p.text_gradient.is_none() {
-                // TextProperties.build (0x24bb58c): "Auto Size", then "Min Font Size".
-                switch_line(ui, "Auto Size", false, &mut p.auto_size);
-                if p.auto_size {
-                    // DoubleValueProperty with no starting value (0x24bbdb0): empty until typed.
-                    property_row!(ui, "Min Font Size", |ui| {
-                        let key = egui::Id::new(("min-font-size", id));
-                        let mut text = ui.data_mut(|d| d.get_temp::<String>(key)).unwrap_or_else(|| p.min_font_size.map(|v| crate::shaders::dart_double(v as f64)).unwrap_or_default());
-                        if ui.add(egui::TextEdit::singleline(&mut text).hint_text("Unset").desired_width(80.0)).changed() {
-                            p.min_font_size = text.trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0);
-                        }
-                        ui.data_mut(|d| d.insert_temp(key, text));
-                    });
-                    ui.label(RichText::new("The minimum font size this text will shrink to when there is insufficient space.  Note: The \"maximum\" font size is the font size set above.").color(MUTED).size(11.0));
-                }
-            }
             // TextProperties.build (0x24bc0d8).
             // A full-width dropdown, as the original (right/strips/text).
             ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5)).on_hover_text("How overflowing text should be handled.\n\n- Clip: Clip the overflowing text to fit its container.\n- Ellipsis: Use an ellipsis (…) to indicate that the text has overflowed.\n- Fade: Fade the overflowing text to transparent.\n- Visible: Render overflowing text outside of its container.");
@@ -2717,82 +2702,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); }
                 }
             });
-            if k == Kind::Text {
-            // FFTextClass.internalPropertyEditors (0xe28730).
-            switch_line(ui, "Selectable", false, &mut p.selectable).on_hover_text("Whether to make the text selectable");
-            // FFTextClass.internalPropertyEditors (0xe28730): the gradient, then the animation.
-            ui.separator();
-            {
-                // "Gradient", its copy and gradient icons, then the switch (right/strips/text).
-                let mut on = p.text_gradient.is_some();
-                let before = on;
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("Gradient").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT))
-                        .on_hover_text("Text gradient color properties.  Note: This disables text Auto Size and doesn't allow using Max Lines.");
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        toggle(ui, &mut on);
-                        ui.add_space(6.0);
-                        ui.label(lucide_text('\u{e1dd}', 14.0).color(MUTED)).on_hover_text("Gradient colors");
-                        ui.label(lucide_text('\u{e09e}', 14.0).color(MUTED)).on_hover_text("Copy");
-                    });
-                });
-                if on != before { crate::model::set_text_gradient(p, on); }
-            }
-            if let Some(gradient) = p.text_gradient.as_mut() {
-                property_row!(ui, "Type", |ui| {
-                    egui::ComboBox::from_id_salt(("text-grad-type", id)).selected_text(if gradient.radial { "Radial" } else { "Linear" }).show_ui(ui, |ui| {
-                        ui.selectable_value(&mut gradient.radial, false, "Linear");
-                        ui.selectable_value(&mut gradient.radial, true, "Radial");
-                    }).response.on_hover_text("Choose the type of text gradient");
-                });
-                if gradient.radial {
-                    property_row!(ui, "Radius", |ui| { ui.add(egui::DragValue::new(&mut gradient.radius).speed(0.05)); });
-                } else {
-                    property_row!(ui, "Direction", |ui| {
-                        egui::ComboBox::from_id_salt(("text-grad-dir", id)).selected_text(format!("{:?}", gradient.direction).to_uppercase()).show_ui(ui, |ui| {
-                            for d in GradientDirection::ALL {
-                                ui.selectable_value(&mut gradient.direction, d, format!("{d:?}").to_uppercase());
-                            }
-                        }).response.on_hover_text("From where to start the text color gradient");
-                    });
-                }
-                let mut remove = None;
-                for (i, c) in gradient.colors.iter_mut().enumerate() {
-                    ui.horizontal(|ui| {
-                        color_field(ui, ("text-grad-color", id, i), c, &theme, false);
-                        if ui.small_button("×").clicked() { remove = Some(i); }
-                    });
-                }
-                if let Some(i) = remove { gradient.colors.remove(i); }
-                if ui.button("Add Color").clicked() { gradient.colors.push(ColorRef::theme("Tertiary")); }
-            }
-            if p.text_gradient.is_some() {
-                ui.label(RichText::new("Turn off gradient to enable animation.").color(MUTED).size(11.0));
-            } else if p.auto_size {
-                ui.label(RichText::new("Turn off auto size to enable animation.").color(MUTED).size(11.0));
-            } else {
-                ui.separator();
-                let mut on = p.text_animation.is_some();
-                if switch_line(ui, "Animate Changes", false, &mut on).on_hover_text("Whether to animate changes to the text. Any changes to the text, like the font color, size, style, and weight, will be automatically animated").changed() {
-                    p.text_animation = on.then(TextAnimation::default);
-                }
-            }
-            if let Some(animation) = p.text_animation.as_mut() {
-                // SliderOptions 0-3000 (0xe29bf4).
-                property_row!(ui, "Animation Duration (ms)", |ui| {
-                    ui.add(egui::Slider::new(&mut animation.duration_ms, 0.0..=3000.0).step_by(1.0));
-                });
-                property_row!(ui, "Animation Curve", |ui| {
-                    let shown = animation.curve.clone().unwrap_or_else(|| "Unset".into());
-                    egui::ComboBox::from_id_salt(("text-anim-curve", id)).selected_text(shown).show_ui(ui, |ui| {
-                        for curve in crate::actions::CURVE_CHOICES {
-                            let value = (*curve != "Unset").then(|| curve.to_string());
-                            ui.selectable_value(&mut animation.curve, value, *curve);
-                        }
-                    }).response.on_hover_text("Curves dictate how the animation behaves over the specified duration. FlutterFlow Studio only displays the most common animation curves, and defaults to the most common Ease-In-Out animation curve.\n\nDetails of each animation curve are listed here: https://api.flutter.dev/flutter/animation/Curves-class.html");
-                });
-            }
-            }
         }
         Kind::Button => {
             // "Button Text" (right/strips/button): Text ⚙ 文A, the theme style, Font Family and
@@ -4464,7 +4373,7 @@ pub fn page_element_props(app: &mut FlowApp, ui: &mut Ui, element: &str) {
 
 /// Full-width colour field: swatch, token name and a clear (×) that restores
 /// the default, as the original's Background Color field.
-fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef, theme: &Theme, default: ColorRef) {
+pub(crate) fn color_chip(ui: &mut Ui, id: impl std::hash::Hash, c: &mut ColorRef, theme: &Theme, default: ColorRef) {
     let shown = match c {
         ColorRef::Theme(n) => n.clone(),
         // Flutter's named colours read by name (right/strips: "White", "Transparent").

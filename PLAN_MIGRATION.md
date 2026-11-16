@@ -206,13 +206,21 @@ Fait (commit `d0cf04c`, 382 tests, T5 identique) :
   projet de l'agent était rejeté). Acceptée maintenant, ainsi que `"#FF5722"` et `"Primary"` dans les props de Text.
 - ☑ Les instantanés de Versions passent par la conversion de format.
 
-Reste pour finir le pilote :
-- ☐ **Panneau de Text produit par le registre.** Le pilote montre qu'une liste de props ne suffit pas : le
-  panneau a des lignes doubles (Font Size | Text Color), une barre de style (italique, souligné, barré), des
-  lignes qui dépendent d'autres (Max Lines cachée avec un dégradé, Min Font Size avec Auto Size), des notes et
-  des éditeurs propres (ombres, dégradé, animation). Le registre doit donc décrire aussi la **mise en page du
-  panneau** (`panel: &[Row]`). Comparaison avec `evidence/original-screens20261114/right/strips/text.png` (T4).
+- ☑ **Panneau de Text produit par le registre** (16/11). Le registre décrit la composition (`WidgetSpec::panel` :
+  lignes, lignes doubles, conditions, notes, interrupteurs) ; `src/widgets/panel.rs` dessine des éditeurs
+  partagés (style du thème, police, graisse, barre de style, taille, nombre, couleur, alignement, ombres,
+  débordement) qui serviront à Button, TextField et aux ~12 widgets du `text_block` ; les éditeurs propres à
+  Text (dégradé, animation) sont dans `text.rs`. La branche Text de `right.rs` est supprimée (−107 lignes nettes).
+- ☑ **Porte T4 automatique** (`src/panel_fingerprint.rs`, `golden/panels/`) : le panneau est dessiné sans fenêtre et
+  chaque forme (texte, position, taille, couleur) est comparée à la référence enregistrée **avant** le changement :
+  identique pour Text (8 états : simple, stylé, auto size, dégradés linéaire et radial, animation, sélectionnable,
+  variable) et pour TextField (référence prise avec l'ancien `right.rs`). Un test de clics vérifie que le
+  panneau modifie bien le Text (italique, alignement, Selectable).
 - ☐ Dessin du canevas de Text : avec la phase 5 (moteur de mise en page exact), pas avant.
+
+**Décision de fin de phase 3 (16/11) : conception validée**, avec les deux ajustements ci-dessous (stockage
+reporté, composition du panneau dans le registre). Phase 4 : même méthode widget par widget, chacun avec sa
+signature de panneau enregistrée avant et T5.
 
 Décisions prises par le pilote (changent le plan) :
 - **Stockage** : les props restent dans `model::Props` jusqu'à ce que tous les widgets soient dans le registre.
@@ -249,9 +257,11 @@ But : valider la conception complète sur un seul widget avant de l'étendre.
 
 ## Phase 4 · Migration de tous les widgets, famille par famille (≈ 6 à 10 semaines)
 
-Pour chaque widget, la même liste :
-☐ module du registre · ☐ conversion de l'ancien format · ☐ panneau identique (T4) · ☐ export identique (T5) ·
-☐ règles en diagnostics · ☐ ancien code supprimé des 5 fichiers · ☐ schéma publié.
+Pour chaque widget, la même liste (méthode validée sur Text) :
+☐ signature du panneau enregistrée **avant** (golden/panels/<widget>/) · ☐ module du registre (props aux noms
+Flutter, `fields`, règles, code en arbre, paquets, panneau) · ☐ panneau identique (T4) · ☐ export identique (T5) ·
+☐ aller-retour de l'agent exact · ☐ ancien code supprimé de `codegen.rs`, `right.rs`, `app.rs` · ☐ schéma publié.
+Le stockage (format 2) change une seule fois, à la fin de la phase.
 
 Ordre (du plus utilisé et du plus structurant au plus rare) :
 

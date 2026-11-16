@@ -5,6 +5,7 @@
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
 
+pub mod panel;
 pub mod text;
 
 use crate::model::{ColorRef, Kind, Node, Project, Props};
@@ -47,6 +48,8 @@ pub struct WidgetSpec {
     pub props: &'static [PropSpec],
     /// Problems of one widget of this kind: (severity 2 error / 1 warning, message).
     pub rules: fn(&Project, &Node) -> Vec<(u8, String)>,
+    /// The rows of its properties section, in order (crate::widgets::panel).
+    pub panel: &'static [panel::Row],
 }
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {

@@ -93,12 +93,72 @@ mod tests {
         ]
     }
 
+    fn open_text() -> (egui::Context, FlowApp, u64) {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let node = Node::new(Kind::Text);
+        let id = node.id;
+        project.pages[0].root.children.push(node);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        (ctx, app, id)
+    }
+
+    fn props(app: &FlowApp, id: u64) -> Props {
+        app.project.pages[0].root.find(id).unwrap().props.clone()
+    }
+
+    /// Clicking in the registry's Text panel changes the Text: italic, centre alignment, Selectable.
+    #[test]
+    fn panel_edits_reach_the_text() {
+        let size = [1500.0, 9000.0];
+        let (ctx, mut app, id) = open_text();
+        crate::audit::ui_test::click(&ctx, &mut app, size, "\u{e0fb}");
+        assert!(props(&app, id).italic);
+        crate::audit::ui_test::click(&ctx, &mut app, size, "\u{e182}");
+        assert_eq!(props(&app, id).text_align, TextAlignment::Center);
+        // The switch sits at the right end of its row (switch_line); the label itself doesn't toggle.
+        let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+        fn find(shape: &egui::Shape, label: &str) -> Option<f32> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos.y + t.galley.size().y / 2.0),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        let y = output.shapes.iter().find_map(|s| find(&s.shape, "Selectable")).expect("the Selectable row");
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, y));
+        assert!(props(&app, id).selectable);
+    }
+
+    /// TextField shared its panel code with Text: its own reference shows the move left it as it was.
+    fn text_field_configurations() -> Vec<(&'static str, Node)> {
+        let field = |f: fn(&mut Props)| { let mut n = Node::new(Kind::TextField); n.id = 4243; f(&mut n.props); n };
+        vec![
+            ("plain", field(|_| {})),
+            ("styled", field(|p| { p.font_size = 18.0; p.button.font_weight = 500; p.italic = true; p.text_align = TextAlignment::End; p.button.text_shadows = vec![[1.0, 1.0, 2.0]]; p.text_overflow = Some(TextOverflowMode::Fade); })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_text_field() {
+        compare("textfield", text_field_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_text() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/panels/text");
+        compare("text", text_configurations());
+    }
+
+    fn compare(widget: &str, configurations: Vec<(&'static str, Node)>) {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/panels").join(widget);
         let update = std::env::var("UPDATE_PANELS").is_ok();
         let mut differ = vec![];
-        for (name, node) in text_configurations() {
+        for (name, node) in configurations {
             let now = fingerprint(node);
             let path = dir.join(format!("{name}.txt"));
             if update {
@@ -112,6 +172,6 @@ mod tests {
                 differ.push(format!("{name}: line {}\n  now:       {}\n  reference: {}", first + 1, now.lines().nth(first).unwrap_or("(end)"), reference.lines().nth(first).unwrap_or("(end)")));
             }
         }
-        assert!(differ.is_empty(), "the Text panel draws differently:\n{}", differ.join("\n"));
+        assert!(differ.is_empty(), "the {widget} panel draws differently:\n{}", differ.join("\n"));
     }
 }
