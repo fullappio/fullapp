@@ -1669,7 +1669,7 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
     if node.kind==Kind::TextField{crate::widgets::text_field::join_formatters(&mut arguments);}
     if arguments.is_empty(){code}
     // TextField uses TextFormField (crate::widgets::text_field::insert_advanced).
-    else if node.kind==Kind::TextField{crate::widgets::text_field::insert_advanced(&code,&arguments.join("\n"))}
+    else if node.kind==Kind::TextField{crate::widgets::text_field::insert_advanced(&code,node.id,&arguments.join("\n"))}
     else{insert_additional(&code,node.kind,&arguments.join("\n"))}
 }
 
@@ -1733,21 +1733,31 @@ pub fn insert_additional(code: &str, kind: Kind, arguments: &str) -> String {
         code.find(constructor).and_then(|start| code[start..].find('(').map(|i|start+i))
     };
     let Some(start) = found else { return code.into() };
+    insert_at_close(code, start, arguments)
+}
+
+/// The index of the parenthesis closing the one at `open` in `code` (strings skipped).
+pub fn closing_paren(code: &str, open: usize) -> Option<usize> {
     let mut depth = 0; let mut quote = None; let mut escaped = false;
-    for (i, c) in code[start..].char_indices() {
+    for (i, c) in code[open..].char_indices() {
         if escaped { escaped = false; continue; }
         if let Some(q) = quote { if c == '\\' { escaped = true; } else if c == q { quote = None; } continue; }
         if c == '\'' || c == '"' { quote = Some(c); continue; }
         if c == '(' { depth += 1; } else if c == ')' {
             depth -= 1;
-            if depth == 0 {
-                let at = start+i; let mut result = code.to_string();
-                let comma = if code[..at].trim_end().ends_with([',','(']) { "" } else { "," };
-                result.insert_str(at,&format!("{comma}\n{arguments}\n")); return result;
-            }
+            if depth == 0 { return Some(open + i); }
         }
     }
-    code.into()
+    None
+}
+
+/// `arguments` on their own lines before the parenthesis closing the one at `open`.
+pub fn insert_at_close(code: &str, open: usize, arguments: &str) -> String {
+    let Some(at) = closing_paren(code, open) else { return code.into() };
+    let mut result = code.to_string();
+    let comma = if code[..at].trim_end().ends_with([',','(']) { "" } else { "," };
+    result.insert_str(at,&format!("{comma}\n{arguments}\n"));
+    result
 }
 
 pub fn dynamic_item_dart(binding: &Binding) -> String {

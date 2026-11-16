@@ -711,7 +711,9 @@ impl<'a> Gen<'a> {
         self.out.push_str(&crate::inspector::apply_advanced(&self.widget_callbacks(n,&generated),n,self.project));
         if !n.inspector.additional_properties.trim().is_empty() && crate::inspector::additional_errors(n.kind, &n.inspector.additional_properties).is_empty() {
             let original = self.out.split_off(widget_start);
-            self.out.push_str(&crate::inspector::insert_additional(&original,n.kind,&n.inspector.additional_properties));
+            // A TextField's go into its own TextFormField (crate::widgets::text_field::insert_advanced).
+            if n.kind == Kind::TextField { self.out.push_str(&crate::widgets::text_field::insert_advanced(&original, n.id, &n.inspector.additional_properties)); }
+            else { self.out.push_str(&crate::inspector::insert_additional(&original,n.kind,&n.inspector.additional_properties)); }
         }
         while ind > base {
             ind -= 1;

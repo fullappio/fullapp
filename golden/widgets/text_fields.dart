@@ -343,11 +343,9 @@ safeSetState(() { _ffValues['9411'] = v; });
 Focus(onFocusChange: (focused) async {
 ScaffoldMessenger.of(context).hideCurrentSnackBar();
 ScaffoldMessenger.of(context).showSnackBar(
-  SnackBar(content: TextFormField('Focus',
-maxLength: 10,
-), duration: Duration(milliseconds: 4000)),
+  SnackBar(content: Text('Focus'), duration: Duration(milliseconds: 4000)),
 );
-}, child:             Text(onFieldSubmitted: (value) async {
+}, child:             TextFormField(onFieldSubmitted: (value) async {
 safeSetState(() { _ffValues['9412'] = value; });
 context.safePop();
 },
@@ -366,7 +364,9 @@ safeSetState(() { _ffValues['9412'] = v; });
                 fillColor: FlutterFlowTheme.of(context).secondaryBackground,
               ),
               style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-            )),
+            
+maxLength: 10,
+)),
             TextFormField(
               initialValue: (_ffValues['9413'] ?? '').toString(),
               focusNode: _ffFocus['9413'],
@@ -385,6 +385,8 @@ safeSetState(() { _ffValues['9413'] = v; });
               style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
             
 autofocus: true,
+
+enableSuggestions: false,
 ),
             TextFormField(
               initialValue: (_ffValues['9414'] ?? '').toString(),

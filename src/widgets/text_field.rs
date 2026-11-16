@@ -9,9 +9,7 @@
 //! (`special_argument`, `insert_advanced`); Min / Max Lines are drawn in the untitled group before the panel (`LEAD`).
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Initial Value (bound to "value") and of the custom styles'
-//! Font Size are shown and saved, never exported; a fixed width isn't exported (only a width from a variable is);
-//! with On Focus Change, the Additional Properties go into the first `Text(` of its actions; Additional Flutter
-//! Properties are never written.
+//! Font Size are shown and saved, never exported; a fixed width isn't exported (only a width from a variable is).
 
 use super::panel::{Cell, Editor, PanelCtx, Row, Section};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_FAMILY_ROW, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, OVERFLOW_ROW, SHADOWS, SIZE_COLOR_ROW,
@@ -389,11 +387,17 @@ pub(crate) fn join_formatters(arguments: &mut Vec<String>) {
     arguments.remove(second);
 }
 
-/// The Additional Properties' `arguments` before the TextFormField's closing parenthesis: found as a Text's would be
-/// (the first `Text(` standing as a word), as the export has always done it.
-pub(crate) fn insert_advanced(code: &str, arguments: &str) -> String {
-    let changed = code.replacen("TextFormField(", "Text(", 1);
-    crate::inspector::insert_additional(&changed, Kind::Text, arguments).replacen("Text(", "TextFormField(", 1)
+/// `arguments` (Additional Properties, Additional Flutter Properties) before the closing parenthesis of the field's
+/// own TextFormField (the one holding its focus node), whatever wraps it (Focus of On Focus Change, SizedBox) and
+/// whatever its actions write.
+pub(crate) fn insert_advanced(code: &str, id: u64, arguments: &str) -> String {
+    let Some(marker) = code.find(&format!("focusNode: _ffFocus['{id}']")) else { return code.into() };
+    let field = code[..marker].rmatch_indices("TextFormField(").map(|(i, _)| i + "TextFormField".len())
+        .find(|&open| crate::inspector::closing_paren(code, open).is_some_and(|close| close > marker));
+    match field {
+        Some(open) => crate::inspector::insert_at_close(code, open, arguments),
+        None => code.into(),
+    }
 }
 
 #[cfg(test)]

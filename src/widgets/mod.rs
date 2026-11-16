@@ -1844,6 +1844,37 @@ mod tests {
         assert!(got.contains("\ninputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9]')), MaskTextInputFormatter(mask: '(###) ###-####')],\n"), "\n{got}");
     }
 
+    /// A TextField's Additional Properties and Additional Flutter Properties go into its TextFormField, also when
+    /// it sits in the Focus of On Focus Change whose actions write a `Text(` (a SnackBar).
+    #[test]
+    fn a_text_field_additional_properties_go_into_its_text_form_field() {
+        use crate::bindings::Input;
+        use crate::model::{Action, ActionFlow, Trigger, VarType};
+        let mut p = bug_project();
+        let mut focused = Node::new(Kind::TextField);
+        focused.id = 9511;
+        focused.flows.push(ActionFlow { trigger: Trigger::OnFocusChange, actions: vec![Action::ShowSnackBar { message: "Focus".into(), millis: 4000 }] });
+        focused.flows.push(ActionFlow { trigger: Trigger::OnSubmit, actions: vec![Action::ShowSnackBar { message: "Sent".into(), millis: 4000 }] });
+        focused.inspector.widget_fields.insert("maxLength".into(), Input::literal(VarType::Integer, "10"));
+        focused.inspector.additional_properties = "enableSuggestions: false,".into();
+        let mut plain = Node::new(Kind::TextField);
+        plain.id = 9512;
+        plain.inspector.additional_properties = "enableSuggestions: false,".into();
+        p.pages[0].root.children = vec![focused, plain];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
+        assert!(got.contains("SnackBar(content: Text('Focus'), duration") && got.contains("SnackBar(content: Text('Sent'), duration"), "\n{got}");
+        assert!(got.contains("child:             TextFormField(onFieldSubmitted: (value) async {"), "\n{got}");
+        assert_eq!(got.matches("TextFormField(").count(), 2, "\n{got}");
+        // Each field's arguments end with its own Additional Properties.
+        for (id, tail) in [(9511, "\nmaxLength: 10,\n\nenableSuggestions: false,\n)"), (9512, "\nenableSuggestions: false,\n)")] {
+            let start = got.find(&format!("focusNode: _ffFocus['{id}']")).unwrap();
+            let end = start + got[start..].find("\n)").unwrap() + 2;
+            let field = &got[..end];
+            assert!(field.ends_with(tail), "{id}:\n{got}");
+        }
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {
