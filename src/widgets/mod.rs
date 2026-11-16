@@ -2457,6 +2457,195 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// A TabBar as new (three tabs and their pages), every node numbered from `id`.
+    fn tab_bar(id: u64) -> Node {
+        let mut n = Node::new(Kind::TabBar);
+        n.id = id;
+        let mut next = id * 10;
+        n.walk_mut(&mut |c| if c.id != id { c.id = next; next += 1; });
+        n
+    }
+
+    /// TabBars in their main states, the whole page file, a component holding a button bar, pubspec.yaml and the
+    /// support file, as the generator wrote them before TabBar and Tab moved to the registry: new (indicator) with
+    /// tab icons (above, inline with and without a margin, with an icon margin) and tab actions; the button style with
+    /// every button setting at the bottom, scrollable; the toggle button style with Keep Tab State Alive, Prevent
+    /// Swiping and an Initial Tab Index beyond the tabs; the indicator's weight, Label Padding, a Tab Bar Margin, a
+    /// scrollable bar at the start, both label styles changed (italic, shadows…); the unselected style left to the
+    /// label's; a bold label; every ⚙ (and a tab's text from a variable); a page missing; no tab at all; a page before
+    /// its tab.
+    #[test]
+    fn tab_bars_export_as_before() {
+        use crate::model::{Action, ColorRef, Component, TabBarStyle, TextAlignment, TextOverflowMode, VarType};
+        let mut p = Project::blank("Tabs");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "1"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let custom = |r: u8| ColorRef::Custom([r, 0x34, 0x56, 0xFF]);
+
+        let mut plain = tab_bar(9801);
+        plain.children[0].props.icon = "home".into();
+        plain.children[2].props.icon = "star".into();
+        plain.children[2].props.icon_inline = true;
+        plain.children[2].props.padding = [0.0, 0.0, 8.0, 0.0];
+        plain.children[2].props.color = custom(0x10);
+        plain.children[2].props.icon_size = 18.0;
+        plain.children[4].props.icon = "settings".into();
+        plain.children[4].props.padding = [0.0, 4.0, 0.0, 0.0];
+        plain.children[4] = plain.children[4].clone().on_tap(Action::NavigateBack);
+        plain.children[0] = plain.children[0].clone().on_tap(Action::ShowSnackBar { message: "first".into(), millis: 4000 });
+        let mut inline_bare = tab_bar(9802);
+        inline_bare.children[0].props.icon = "add".into();
+        inline_bare.children[0].props.icon_inline = true;
+        let mut text = Node::new(Kind::Text);
+        text.id = 98099;
+        inline_bare.children[1].children[0].children.push(text);
+        let mut button = tab_bar(9803);
+        {
+            let t = &mut button.props.tab_bar;
+            t.style = TabBarStyle::Button;
+            t.fill_color = custom(0x40);
+            t.idle_fill_color = ColorRef::theme("Secondary Background");
+            t.border_color = custom(0x50);
+            t.idle_border_color = ColorRef::None;
+            t.border_width = 1.5;
+            t.border_radius = 20.0;
+            t.elevation = 2.0;
+            t.button_margin = [4.0, 2.0, 4.0, 2.0];
+            t.at_bottom = true;
+            t.scrollable = true;
+            t.alignment = 1.0;
+        }
+        let mut toggle = tab_bar(9804);
+        {
+            let t = &mut toggle.props.tab_bar;
+            t.style = TabBarStyle::ToggleButton;
+            t.keep_alive = true;
+            t.prevent_swipe = true;
+            t.initial_index = 7;
+        }
+        let mut indicator = tab_bar(9805);
+        {
+            let p = &mut indicator.props;
+            p.color = custom(0x60);
+            p.style = "Body Large".into();
+            p.button.font_family = "Inter".into();
+            p.button.font_weight = 700;
+            p.font_size = 18.0;
+            p.button.line_height = 1.4;
+            p.button.letter_spacing = 0.5;
+            p.text_align = TextAlignment::Center;
+            p.button.text_shadows = vec![[1.0, 2.0, 3.0]];
+            p.text_overflow = Some(TextOverflowMode::Ellipsis);
+            p.italic = true;
+            let t = &mut p.tab_bar;
+            t.unselected_label_color = custom(0x70);
+            t.indicator_color = custom(0x80);
+            t.indicator_weight = 3.0;
+            t.label_padding = Some([4.0, 2.0, 4.0, 2.0]);
+            t.padding = [8.0, 0.0, 8.0, 4.0];
+            t.scrollable = true;
+            t.alignment = -1.0;
+            t.initial_index = 1;
+            t.unselected_style = "Label Medium".into();
+            t.unselected_family = "Rob'oto".into();
+            t.unselected_weight = 300;
+            t.unselected_size = 12.0;
+            t.unselected_line_height = 1.2;
+            t.unselected_letter_spacing = 0.25;
+            t.unselected_align = TextAlignment::End;
+            t.unselected_shadows = vec![[0.0, 1.0, 2.0], [2.0, 2.0, 4.0]];
+            t.unselected_overflow = Some(TextOverflowMode::Fade);
+        }
+        let mut same_style = tab_bar(9806);
+        same_style.props.tab_bar.custom_unselected_style = false;
+        same_style.props.font_size = 15.0;
+        same_style.props.underline = true;
+        same_style.props.button.strikethrough = true;
+        let mut bold = tab_bar(9807);
+        bold.props.bold = true;
+        bold.props.tab_bar.unselected_weight = 400;
+        let mut bound = tab_bar(9808);
+        for (key, name, ty) in [("color", "tint", "Color"), ("unselected_color", "tint", "Color"), ("font_size", "value", "Double"), ("line_height", "value", "Double"),
+            ("letter_spacing", "value", "Double"), ("unselected_size", "value", "Double"), ("unselected_line_height", "value", "Double"),
+            ("unselected_letter_spacing", "value", "Double"), ("indicator_color", "tint", "Color"), ("indicator_weight", "count", "Integer"),
+            ("initial_tab_index", "count", "Integer"), ("prevent_swipe", "flag", "Boolean")] {
+            bind_var(&mut bound.props, key, name, ty);
+        }
+        bind_var(&mut bound.children[0].props, "text", "name", "String");
+        bind_var(&mut bound.children[2].props, "text", "value", "Double");
+        let mut missing_page = tab_bar(9809);
+        missing_page.children.pop();
+        let mut empty = tab_bar(9810);
+        empty.children.clear();
+        let mut swapped = tab_bar(9811);
+        swapped.children.swap(0, 1);
+
+        p.pages[0].root.children = vec![plain, inline_bare, button, toggle, indicator, same_style, bold, bound, missing_page, empty, swapped];
+        let mut root = Node::new(Kind::Column);
+        root.id = 9841;
+        let mut held = tab_bar(9842);
+        held.props.tab_bar.style = TabBarStyle::Button;
+        root.children.push(held);
+        p.components.push(Component { id: 9840, name: "TabsCard".into(), root });
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/tab_bars.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/tab_bars_component.dart"), "\n{component}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/tab_bars_pubspec.yaml"), "\n{pubspec}");
+        let files = crate::codegen::all_files(&p);
+        let support: Vec<_> = files.iter().filter(|f| f.path == "lib/flutter_flow/flutter_flow_button_tabbar.dart").collect();
+        assert_eq!(support.len(), 1);
+        assert_eq!(support[0].text, include_str!("../flutter_flow_button_tabbar.dart"));
+        // Only the button styles need the support file: indicator bars alone don't.
+        p.pages[0].root.children.retain(|n| n.props.tab_bar.style == TabBarStyle::Indicator);
+        p.components.clear();
+        assert!(!crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_button_tabbar.dart"));
+        assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains("flutter_flow_button_tabbar.dart"));
+    }
+
+    /// Every rule a TabBar meets, in `FlowApp::issues()` order, as they came before it moved to the registry: no tab,
+    /// a page before its tab, a tab in a page's place, each with the checks around it (a Visibility variable before,
+    /// the semantic label warning after); a well-formed bar and one missing a page have none.
+    #[test]
+    fn tab_bar_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Tab issues");
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut bare = tab_bar(9861);
+        bare.name = "Bare".into();
+        bare.props.visible_if = "missing".into();
+        bare.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
+        let mut swapped = tab_bar(9862);
+        swapped.name = "Swapped".into();
+        swapped.children.swap(0, 1);
+        let good = tab_bar(9863);
+        let mut two_tabs = tab_bar(9864);
+        two_tabs.name = "TwoTabs".into();
+        two_tabs.children.swap(1, 2);
+        let mut odd = tab_bar(9865);
+        odd.children.pop();
+        p.pages[0].root.id = 9860;
+        p.pages[0].root.children = vec![bare, swapped, good, two_tabs, odd];
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        // Opening gives a bar without tabs one tab (extra::upgrade_tab_bars): its children go afterwards.
+        app.root_mut().unwrap().find_mut(9861).unwrap().children.clear();
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+            "1 Visibility uses an unknown variable \"missing\" Some(9861)",
+            "2 TabBar has no tabs Some(9861)",
+            "1 Bare has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9861)",
+            "2 TabBar is improperly configured. You may need to delete and rebuild it. Some(9862)",
+            "2 TabBar is improperly configured. You may need to delete and rebuild it. Some(9864)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

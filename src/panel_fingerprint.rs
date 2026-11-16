@@ -1691,6 +1691,167 @@ mod tests {
         configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
     }
 
+    /// A TabBar (three tabs and their pages as new) changed by `f`, its children numbered from 4501 (each page's
+    /// content from 4601).
+    fn tab_bar(f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(Kind::TabBar);
+        n.id = 4249;
+        f(&mut n);
+        for (i, c) in n.children.iter_mut().enumerate() {
+            c.id = 4501 + i as u64;
+            for (j, content) in c.children.iter_mut().enumerate() { content.id = 4601 + 10 * i as u64 + j as u64; }
+        }
+        n
+    }
+
+    /// The TabBar panel before it moved to the registry (phase 4): new (indicator); the indicator's colour and weight
+    /// with the label colours and Label Padding; the button style with every button setting changed; the toggle
+    /// button style; the bar at the bottom, scrollable and aligned at the start, with a Tab Bar Margin, Prevent Swiping
+    /// and an Initial Tab Index; Keep Tab State Alive (aligned at the end, a uniform margin); both label styles
+    /// changed; a bold label without a custom unselected style; every ⚙; the second tab active; five tabs, the last
+    /// active; a single tab.
+    fn tab_bar_configurations() -> Vec<(&'static str, Node)> {
+        let custom = |r: u8| ColorRef::Custom([r, 0x34, 0x56, 0xFF]);
+        vec![
+            ("plain", tab_bar(|_| {})),
+            ("indicator", tab_bar(|n| {
+                n.props.color = custom(0x10);
+                let t = &mut n.props.tab_bar;
+                t.unselected_label_color = custom(0x20);
+                t.indicator_color = custom(0x30);
+                t.indicator_weight = 3.0;
+                t.label_padding = Some([4.0, 2.0, 4.0, 2.0]);
+            })),
+            ("button", tab_bar(|n| {
+                let t = &mut n.props.tab_bar;
+                t.style = TabBarStyle::Button;
+                t.fill_color = custom(0x40);
+                t.idle_fill_color = ColorRef::theme("Secondary Background");
+                t.border_color = custom(0x50);
+                t.idle_border_color = ColorRef::None;
+                t.border_width = 1.5;
+                t.border_radius = 20.0;
+                t.elevation = 2.0;
+                t.button_margin = [4.0, 2.0, 4.0, 2.0];
+            })),
+            ("toggle_button", tab_bar(|n| { n.props.tab_bar.style = TabBarStyle::ToggleButton; n.props.tab_bar.border_width = 3.0; })),
+            ("bottom", tab_bar(|n| {
+                let t = &mut n.props.tab_bar;
+                t.at_bottom = true;
+                t.scrollable = true;
+                t.alignment = -1.0;
+                t.padding = [8.0, 0.0, 8.0, 4.0];
+                t.prevent_swipe = true;
+                t.initial_index = 2;
+            })),
+            ("keep_alive", tab_bar(|n| {
+                let t = &mut n.props.tab_bar;
+                t.keep_alive = true;
+                t.scrollable = true;
+                t.alignment = 1.0;
+                t.padding = [6.0; 4];
+            })),
+            ("label_styles", tab_bar(|n| {
+                let p = &mut n.props;
+                p.style = "Body Large".into();
+                p.button.font_family = "Inter".into();
+                p.button.font_weight = 700;
+                p.font_size = 18.0;
+                p.button.line_height = 1.4;
+                p.button.letter_spacing = 0.5;
+                p.text_align = TextAlignment::Center;
+                p.button.text_shadows = vec![[1.0, 2.0, 3.0]];
+                p.text_overflow = Some(TextOverflowMode::Ellipsis);
+                let t = &mut p.tab_bar;
+                t.unselected_style = "Label Medium".into();
+                t.unselected_family = "Roboto".into();
+                t.unselected_weight = 300;
+                t.unselected_size = 12.0;
+                t.unselected_line_height = 1.2;
+                t.unselected_letter_spacing = 0.25;
+                t.unselected_align = TextAlignment::End;
+                t.unselected_shadows = vec![[0.0, 1.0, 2.0], [2.0, 2.0, 4.0]];
+                t.unselected_overflow = Some(TextOverflowMode::Fade);
+            })),
+            ("bold_label", tab_bar(|n| { n.props.bold = true; n.props.tab_bar.custom_unselected_style = false; })),
+            ("bound", tab_bar(|n| {
+                for (key, ty) in [("color", "Color"), ("unselected_color", "Color"), ("font_size", "Double"), ("line_height", "Double"), ("letter_spacing", "Double"),
+                    ("unselected_size", "Double"), ("unselected_line_height", "Double"), ("unselected_letter_spacing", "Double"), ("indicator_color", "Color"),
+                    ("indicator_weight", "Double"), ("initial_tab_index", "Integer"), ("prevent_swipe", "Boolean")] {
+                    bind(&mut n.props, key, ty);
+                }
+            })),
+            ("active_tab_2", tab_bar(|n| n.props.tab_bar.active = 1)),
+            ("five_tabs", tab_bar(|n| {
+                for i in 3..5 {
+                    n.children.push(crate::extra::default_tab(i));
+                    n.children.push(crate::extra::default_tab_page());
+                }
+                n.props.tab_bar.active = 4;
+            })),
+            ("one_tab", tab_bar(|n| n.children.truncate(2))),
+        ]
+    }
+
+    /// The Tab panel (the second tab selected in its TabBar) before it moved to the registry: new (no icon); an icon;
+    /// an icon with its size, colour, Align Horizontally and margin; an empty label; a tab of a toggle button bar
+    /// with an icon; its text from a variable (the export reads it; the panel has no ⚙).
+    fn tab_configurations() -> Vec<(&'static str, Node, u64)> {
+        let tab = |f: fn(&mut Node)| (tab_bar(|n| f(&mut n.children[2])), 4503);
+        let configs = vec![
+            ("plain", tab(|_| {})),
+            ("icon", tab(|t| t.props.icon = "home".into())),
+            ("icon_styled", tab(|t| {
+                t.props.icon = "star".into();
+                t.props.icon_size = 32.0;
+                t.props.color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+                t.props.icon_inline = true;
+                t.props.padding = [0.0, 0.0, 8.0, 0.0];
+            })),
+            ("empty_label", tab(|t| t.props.text.clear())),
+            ("in_toggle_bar", (tab_bar(|n| { n.props.tab_bar.style = TabBarStyle::ToggleButton; n.children[2].props.icon = "home".into(); }), 4503)),
+            ("bound_text", tab(|t| bind(&mut t.props, "text", "String"))),
+        ];
+        configs.into_iter().map(|(name, (node, id))| (name, node, id)).collect()
+    }
+
+    /// Clicking in the TabBar and Tab panels changes them: Keep Tab State Alive and Tab Bar Scrollable on the bar;
+    /// "Edit Label Style" on a tab selects its bar.
+    #[test]
+    fn tab_bar_panels_edit_the_bar() {
+        let size = [1500.0, 9000.0];
+        fn find(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label && t.pos.x > 1100.0 => Some(egui::pos2(t.pos.x, t.pos.y + t.galley.size().y / 2.0)),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        project.pages[0].root.children.push(tab_bar(|_| {}));
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(4249);
+        app.right = RightTab::Properties;
+        // The switches sit at the right end of their rows.
+        for label in ["Keep Tab State Alive", "Tab Bar Scrollable"] {
+            let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+            let at = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
+            crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, at.y));
+        }
+        let t = &app.project.pages[0].root.find(4249).unwrap().props.tab_bar;
+        assert!(t.keep_alive && t.scrollable);
+        // A tab's "Edit Label Style" goes back to its bar.
+        app.selected = Some(4503);
+        let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+        let at = output.shapes.iter().find_map(|s| find(&s.shape, "Edit Label Style")).expect("the Edit Label Style button");
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(at.x + 10.0, at.y));
+        assert_eq!(app.selected, Some(4249));
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -2211,6 +2372,16 @@ mod tests {
     #[test]
     fn panel_fingerprint_slidable_action_widget() {
         compare_selected("slidable_action_widget", slidable_action_widget_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_tab_bar() {
+        compare("tab_bar", tab_bar_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_tab() {
+        compare_selected("tab", tab_configurations());
     }
 
     #[test]
