@@ -353,6 +353,14 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 - ☐ `codegen.rs` ne garde que l'assemblage des fichiers (main, thème, état, pubspec…), découpé en modules.
 - Portes : T1 à T5 après chaque famille.
 
+### Tests instables (16/11)
+
+- `integration_pages::…supabase_schema_button…` et `dart_preview::serves_flutter_assets…` : petits serveurs locaux,
+  échecs rares de délai ; passent seuls.
+- `ai_builder::compact_tests::compact_widgets_read_back_the_same` : 1 échec vu sur 23 passages complets (et un
+  autre échec non identifié), jamais seul (3 sur 3). Cause non trouvée : aucun état global dans les lectures et
+  écritures du registre. À la prochaine occurrence, garder le message complet (projet, type et numéro du widget).
+
 ### Bugs trouvés pendant la migration (non corrigés : l'export reste identique, à décider)
 
 | widget | bug | effet dans l'app ou l'éditeur |
