@@ -45,6 +45,12 @@ mod tests {
                 project.components.push(Component { id: cid, name: name.into(), root });
             }
         }
+        // The variables a ConditionalBuilder's conditions offer (Boolean ones only).
+        if node.kind == Kind::ConditionalBuilder {
+            project.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
+            project.app_state.push(Variable::new("ready", VarType::Boolean, "false"));
+            project.app_state.push(Variable::new("count", VarType::Integer, "1"));
+        }
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -2134,6 +2140,112 @@ mod tests {
         ]
     }
 
+    /// The Form panel before it moved to the registry: new (three fields, Spacing 12); another spacing; no spacing;
+    /// Spacing from a variable; without children.
+    fn form_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::Form, |_| {})),
+            ("spacing", paged(Kind::Form, |n| n.props.spacing = 27.5)),
+            ("zero", paged(Kind::Form, |n| n.props.spacing = 0.0)),
+            ("bound", paged(Kind::Form, |n| bind(&mut n.props, "spacing", "Double"))),
+            ("empty", paged(Kind::Form, |n| n.children.clear())),
+        ]
+    }
+
+    /// The ConditionalBuilder panel before it moved to the registry: new (IF and ELSE empty); a condition; two Else If
+    /// with named branches (a Text in a slot, a Container) and the third branch shown; an Else If without its branch
+    /// yet (the panel adds it); a branch more than the conditions (the panel takes it away); the first condition's
+    /// menu of Boolean variables open.
+    fn conditional_builder_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let named = |n: &mut Node| {
+            n.props.label = "flag".into();
+            spec(&mut n.props, &[("else_if", "ready\n"), ("cb_branches", "3"), ("cb_show", "2")]);
+            let mut slot = Node::new(Kind::PlaceholderWidget);
+            let mut t = Node::new(Kind::Text);
+            t.name = "Greeting".into();
+            slot.children.push(t);
+            let mut c = Node::new(Kind::Container);
+            c.name = "Panel".into();
+            n.children = vec![slot, c, Node::new(Kind::PlaceholderWidget)];
+        };
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::ConditionalBuilder, |_| {}), &[]),
+            ("condition", paged(Kind::ConditionalBuilder, |n| n.props.label = "flag".into()), &[]),
+            ("else_ifs", paged(Kind::ConditionalBuilder, named), &[]),
+            ("new_branch", paged(Kind::ConditionalBuilder, |n| spec(&mut n.props, &[("else_if", "ready")])), &[]),
+            ("extra_branch", paged(Kind::ConditionalBuilder, |n| n.children.push(Node::new(Kind::Text))), &[]),
+            ("menu", paged(Kind::ConditionalBuilder, |_| {}), &["Unset"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The MouseRegion panel before it moved to the registry: new; Opaque and another cursor; Opaque from a variable.
+    fn mouse_region_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::MouseRegion, |_| {})),
+            ("options", paged(Kind::MouseRegion, |n| spec(&mut n.props, &[("opaque", "true"), ("cursor", "Grab")]))),
+            ("click", paged(Kind::MouseRegion, |n| { spec(&mut n.props, &[("cursor", "Click")]); n.children.push(Node::new(Kind::Text)); })),
+            ("bound", paged(Kind::MouseRegion, |n| bind(&mut n.props, "opaque", "Boolean"))),
+        ]
+    }
+
+    /// The Draggable panel before it moved to the registry: new; each data type with a value; Child When Dragging and
+    /// Use Custom Feedback on, their sections folded (by default) then opened; the value from a variable.
+    fn draggable_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::Draggable, |_| {}), &[]),
+            ("integer", paged(Kind::Draggable, |n| spec(&mut n.props, &[("type", "Integer"), ("value", "7")])), &[]),
+            ("double", paged(Kind::Draggable, |n| spec(&mut n.props, &[("type", "Double"), ("value", "2.5")])), &[]),
+            ("boolean", paged(Kind::Draggable, |n| spec(&mut n.props, &[("type", "Boolean"), ("value", "true")])), &[]),
+            ("feedback", paged(Kind::Draggable, |n| spec(&mut n.props, &[("value", "card"), ("child_when_dragging", "true"), ("custom_feedback", "true")])), &[]),
+            ("open", paged(Kind::Draggable, |_| {}), &["Child When Dragging", "Feedback"]),
+            ("feedback_open", paged(Kind::Draggable, |n| spec(&mut n.props, &[("child_when_dragging", "true"), ("custom_feedback", "true")])), &["Child When Dragging", "Feedback"]),
+            ("bound", paged(Kind::Draggable, |n| bind(&mut n.props, "value", "String")), &[]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The DragTarget panel before it moved to the registry: new (Primary border); a custom colour; no colour; the
+    /// colour, height and radius from variables.
+    fn drag_target_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::DragTarget, |_| {})),
+            ("custom", paged(Kind::DragTarget, |n| n.props.border_color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]))),
+            ("none", paged(Kind::DragTarget, |n| n.props.border_color = ColorRef::None)),
+            ("bound", paged(Kind::DragTarget, |n| { bind(&mut n.props, "border_color", "Color"); bind(&mut n.props, "height", "Double"); bind(&mut n.props, "radius", "Double"); })),
+        ]
+    }
+
+    /// The SwipeableStack panel before it moved to the registry: new (three cards); Loop and a direction; every number
+    /// and the card padding set; every ⚙; the third card active.
+    fn swipeable_stack_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::SwipeableStack, |_| {})),
+            ("options", paged(Kind::SwipeableStack, |n| spec(&mut n.props, &[("loop", "true"), ("direction", "Vertical")]))),
+            ("numbers", paged(Kind::SwipeableStack, |n| spec(&mut n.props, &[("count", "5"), ("scale", "0.8"), ("threshold", "0.3"), ("max_angle", "20"), ("offset_x", "4"),
+                ("offset_y", "-8"), ("card_pad", "4,8,4,8")]))),
+            ("bound", paged(Kind::SwipeableStack, |n| {
+                bind(&mut n.props, "loop", "Boolean");
+                bind(&mut n.props, "count", "Integer");
+                for key in ["scale", "threshold", "max_angle", "offset_x", "offset_y", "height"] {
+                    bind(&mut n.props, key, "Double");
+                }
+            })),
+            ("active", paged(Kind::SwipeableStack, |n| spec(&mut n.props, &[("active_page", "2")]))),
+        ]
+    }
+
+    /// The FlippableCard panel before it moved to the registry: new; the back edited; every option changed (no flip on
+    /// tap, vertical, 800 ms); the ⚙ of Flip on Tap and of the duration.
+    fn flippable_card_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::FlippableCard, |_| {})),
+            ("back", paged(Kind::FlippableCard, |n| spec(&mut n.props, &[("back", "true")]))),
+            ("options", paged(Kind::FlippableCard, |n| spec(&mut n.props, &[("flip_tap", "false"), ("direction", "Vertical"), ("duration", "800")]))),
+            ("bound", paged(Kind::FlippableCard, |n| { bind(&mut n.props, "flip_tap", "Boolean"); bind(&mut n.props, "duration", "Integer"); })),
+        ]
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -2714,6 +2826,41 @@ mod tests {
     #[test]
     fn panel_fingerprint_transform() {
         compare("transform", transform_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_form() {
+        compare("form", form_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_conditional_builder() {
+        compare_clicked("conditional_builder", conditional_builder_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_mouse_region() {
+        compare("mouse_region", mouse_region_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_draggable() {
+        compare_clicked("draggable", draggable_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_drag_target() {
+        compare("drag_target", drag_target_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_swipeable_stack() {
+        compare("swipeable_stack", swipeable_stack_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_flippable_card() {
+        compare("flippable_card", flippable_card_configurations());
     }
 
     #[test]

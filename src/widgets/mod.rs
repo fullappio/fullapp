@@ -3194,6 +3194,245 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// The project of `specialised_b_widgets_export_as_before`: Forms, ConditionalBuilders, MouseRegions, Draggables,
+    /// DragTargets, SwipeableStacks and FlippableCards in their main states, buttons with their actions (Validate Form,
+    /// Swipeable Stack, Flippable Card), and a component holding a Form, a MouseRegion, a Draggable and a
+    /// ConditionalBuilder.
+    fn specialised_b_project() -> Project {
+        use crate::model::{Action, ActionFlow, ColorRef, Component, Trigger, VarType};
+        let mut p = Project::blank("SpecialisedB");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "0.4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "1"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("ready", VarType::Boolean, "false"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let mut names = crate::model::Variable::new("names", VarType::String, "[\"A\",\"B\"]");
+        names.is_list = true;
+        p.app_state.push(names);
+        p.pages[0].state.push(crate::model::Variable::new("pageOpen", VarType::Boolean, "false"));
+        let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; n.props.text = t.into(); n };
+        let spec = |n: &mut Node, entries: &[(&str, &str)]| { for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); } };
+        let call = |kind: &str, params: &[(&str, &str)]| {
+            let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
+            for (key, value) in params { c.params.insert((*key).into(), (*value).into()); }
+            Action::Do(c)
+        };
+
+        // Form: new (two TextFields and a Button, Spacing 12); no spacing; Spacing from a variable; no children.
+        let form = numbered(Kind::Form, 9001);
+        let mut form_tight = numbered(Kind::Form, 9002);
+        form_tight.props.spacing = 0.0;
+        let mut form_bound = numbered(Kind::Form, 9003);
+        form_bound.props.spacing = 0.0;
+        bind_var(&mut form_bound.props, "spacing", "value", "Double");
+        let mut form_empty = numbered(Kind::Form, 9004);
+        form_empty.children.clear();
+        form_empty.props.spacing = 7.5;
+        let mut validate = numbered(Kind::Button, 9005);
+        validate.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![call("validate_form", &[("widget", "9001")])] });
+
+        // ConditionalBuilder: new (no condition, two empty slots); a condition with its branches; two Else If, one
+        // without a condition, a branch missing; a page state condition; no children.
+        let builder = numbered(Kind::ConditionalBuilder, 9101);
+        let mut builder_flag = numbered(Kind::ConditionalBuilder, 9102);
+        builder_flag.props.label = "flag".into();
+        builder_flag.children = vec![text(91021, "Yes"), text(91022, "No")];
+        let mut builder_else = numbered(Kind::ConditionalBuilder, 9103);
+        builder_else.props.label = "flag".into();
+        spec(&mut builder_else, &[("else_if", "ready\n"), ("cb_branches", "4"), ("cb_show", "1")]);
+        builder_else.children = vec![text(91031, "First"), text(91032, "Second")];
+        let mut builder_page = numbered(Kind::ConditionalBuilder, 9104);
+        builder_page.props.label = "pageOpen".into();
+        builder_page.children = vec![text(91041, "Open"), numbered(Kind::Container, 91042)];
+        let mut builder_empty = numbered(Kind::ConditionalBuilder, 9105);
+        builder_empty.children.clear();
+
+        // MouseRegion: new around a Text; Opaque and Grab; Click, None; no child; Opaque from a variable.
+        let mouse = |id: u64, entries: &[(&str, &str)], child: bool| {
+            let mut n = numbered(Kind::MouseRegion, id);
+            spec(&mut n, entries);
+            if child { n.children = vec![text(id * 10 + 1, "Hover")]; }
+            n
+        };
+        let mut mouse_bound = mouse(9205, &[], true);
+        bind_var(&mut mouse_bound.props, "opaque", "flag", "Boolean");
+        let mice = vec![mouse(9201, &[], true), mouse(9202, &[("opaque", "true"), ("cursor", "Grab")], true), mouse(9203, &[("cursor", "Click")], true),
+            mouse(9204, &[("cursor", "None"), ("opaque", "false")], false), mouse_bound];
+
+        // Draggable: new (a String, no child); each type with a value and a child; Child When Dragging; Custom Feedback
+        // with and without its third child; the value from a variable (not exported); a quote in the value.
+        let drag = |id: u64, entries: &[(&str, &str)], kids: usize| {
+            let mut n = numbered(Kind::Draggable, id);
+            spec(&mut n, entries);
+            n.children = (0..kids).map(|i| text(id * 10 + 1 + i as u64, ["Card", "Ghost", "Dragged"][i])).collect();
+            n
+        };
+        let mut drag_bound = drag(9208, &[("value", "fixed")], 1);
+        bind_var(&mut drag_bound.props, "value", "name", "String");
+        let drags = vec![drag(9301, &[], 0), drag(9302, &[("type", "Integer"), ("value", "7")], 1), drag(9303, &[("type", "Double"), ("value", "2.5")], 1),
+            drag(9304, &[("type", "Boolean"), ("value", "true")], 1), drag(9305, &[("value", "card"), ("child_when_dragging", "true")], 2),
+            drag(9306, &[("value", "card"), ("child_when_dragging", "true"), ("custom_feedback", "true")], 3), drag(9307, &[("custom_feedback", "true"), ("type", "Integer"), ("value", "x")], 1),
+            drag_bound, drag(9309, &[("value", "it's")], 1)];
+
+        // DragTarget: new (no child: its outlined box); a child; no colour; colour, height and radius from variables.
+        let target = numbered(Kind::DragTarget, 9401);
+        let mut target_child = numbered(Kind::DragTarget, 9402);
+        target_child.children = vec![text(94021, "Drop")];
+        target_child.props.border_color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        let mut target_none = numbered(Kind::DragTarget, 9403);
+        target_none.props.border_color = ColorRef::None;
+        target_none.props.radius = 0.0;
+        let mut target_bound = numbered(Kind::DragTarget, 9404);
+        for (key, name, ty) in [("border_color", "tint", "Color"), ("height", "value", "Double"), ("radius", "value", "Double")] {
+            bind_var(&mut target_bound.props, key, name, ty);
+        }
+
+        // SwipeableStack: new (three cards); Loop and Vertical; every number and the card padding; every ⚙; cards
+        // generated from a list; no cards.
+        let stack = numbered(Kind::SwipeableStack, 9501);
+        let mut stack_loop = numbered(Kind::SwipeableStack, 9502);
+        spec(&mut stack_loop, &[("loop", "true"), ("direction", "Vertical"), ("active_page", "1")]);
+        let mut stack_numbers = numbered(Kind::SwipeableStack, 9503);
+        spec(&mut stack_numbers, &[("count", "5"), ("scale", "0.8"), ("threshold", "0.3"), ("max_angle", "20"), ("offset_x", "4"), ("offset_y", "-8"), ("card_pad", "4,8,4,8")]);
+        stack_numbers.props.height = 320.0;
+        let mut stack_bound = numbered(Kind::SwipeableStack, 9504);
+        bind_var(&mut stack_bound.props, "loop", "flag", "Boolean");
+        bind_var(&mut stack_bound.props, "direction", "name", "String");
+        bind_var(&mut stack_bound.props, "count", "count", "Integer");
+        for key in ["scale", "threshold", "max_angle", "offset_x", "offset_y", "height"] {
+            bind_var(&mut stack_bound.props, key, "value", "Double");
+        }
+        let mut stack_generated = numbered(Kind::SwipeableStack, 9505);
+        stack_generated.children = vec![text(95051, "Card")];
+        let mut list = crate::bindings::Binding::new(crate::bindings::Source::AppState, "names");
+        list.ty = Some(VarType::String);
+        stack_generated.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "name".into(), value: Some(list), max_items: 2 });
+        let mut stack_empty = numbered(Kind::SwipeableStack, 9506);
+        stack_empty.children.clear();
+        spec(&mut stack_empty, &[("count", "0")]);
+
+        // FlippableCard: new (front and back); every option; one side only; no sides; Flip on Tap and the duration from
+        // variables (not exported).
+        let flip = numbered(Kind::FlippableCard, 9601);
+        let mut flip_options = numbered(Kind::FlippableCard, 9602);
+        spec(&mut flip_options, &[("back", "true"), ("flip_tap", "false"), ("direction", "Vertical"), ("duration", "800")]);
+        let mut flip_one = numbered(Kind::FlippableCard, 9603);
+        flip_one.children.truncate(1);
+        let mut flip_none = numbered(Kind::FlippableCard, 9604);
+        flip_none.children.clear();
+        let mut flip_bound = numbered(Kind::FlippableCard, 9605);
+        bind_var(&mut flip_bound.props, "flip_tap", "flag", "Boolean");
+        bind_var(&mut flip_bound.props, "duration", "count", "Integer");
+
+        // Buttons acting on the stack and the card.
+        let mut swipe = numbered(Kind::Button, 9701);
+        swipe.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![call("swipeable_stack", &[("widget", "9501"), ("action", "Swipe Right")]), call("clear_swipeable_stack", &[("widget", "9502")])] });
+        let mut flip_it = numbered(Kind::Button, 9702);
+        flip_it.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![call("flippable_card", &[("widget", "9601")])] });
+
+        let mut kids = vec![form, form_tight, form_bound, form_empty, validate, builder, builder_flag, builder_else, builder_page, builder_empty];
+        kids.extend(mice);
+        kids.extend(drags);
+        kids.extend([target, target_child, target_none, target_bound, stack, stack_loop, stack_numbers, stack_bound, stack_generated, stack_empty, flip, flip_options, flip_one,
+            flip_none, flip_bound, swipe, flip_it]);
+        p.pages[0].root.children = kids;
+        let mut root = Node::new(Kind::Column);
+        root.id = 9801;
+        let mut inner_builder = numbered(Kind::ConditionalBuilder, 9805);
+        inner_builder.props.label = "ready".into();
+        root.children = vec![numbered(Kind::Form, 9802), mouse(9803, &[("cursor", "Help")], true), drag(9804, &[("type", "Double"), ("value", "1")], 1), inner_builder,
+            numbered(Kind::DragTarget, 9806), numbered(Kind::SwipeableStack, 9807), numbered(Kind::FlippableCard, 9808)];
+        p.components.push(Component { id: 9800, name: "SpecialB".into(), root });
+        p
+    }
+
+    /// Forms, ConditionalBuilders, MouseRegions, Draggables, DragTargets, SwipeableStacks and FlippableCards in their
+    /// main states, the whole page file, a component, flutter_flow_widgets.dart and pubspec.yaml, as the generator
+    /// wrote them before the seven moved to the registry.
+    #[test]
+    fn specialised_b_widgets_export_as_before() {
+        let p = specialised_b_project();
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/specialised_b.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/specialised_b_component.dart"), "\n{component}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_b_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_b_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// `FlowApp::issues()` for Forms, ConditionalBuilders, MouseRegions, Draggables, DragTargets, SwipeableStacks and
+    /// FlippableCards, as they came before the seven moved to the registry (none of them has a rule of its own): the
+    /// checks around them (an unknown Visibility variable, an action without a page, the semantic label warning, a
+    /// focus border without width or colour, actions on them without their widget) on each kind.
+    #[test]
+    fn specialised_b_widget_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger};
+        let mut p = specialised_b_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut kids = vec![];
+        for (i, kind) in [Kind::Form, Kind::ConditionalBuilder, Kind::MouseRegion, Kind::Draggable, Kind::DragTarget, Kind::SwipeableStack, Kind::FlippableCard].into_iter().enumerate() {
+            let mut n = numbered(kind, 9901 + i as u64);
+            n.name = format!("{kind:?}One");
+            n.props.visible_if = "missing".into();
+            n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+            n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
+            kids.push(n);
+        }
+        let mut act = numbered(Kind::Button, 9910);
+        act.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: ["validate_form", "swipeable_stack", "clear_swipeable_stack", "flippable_card"].iter()
+            .map(|kind| Action::Do(crate::actions::new_call(crate::actions::def(kind).unwrap()))).collect() });
+        kids.push(act);
+        p.pages[0].root.id = 9900;
+        p.pages[0].root.children = kids;
+        p.components.clear();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+        "2 Navigate To has no page selected Some(9901)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9901)",
+        "2 Focus border width is not set Some(9901)",
+        "2 Focus border color is not set Some(9901)",
+        "1 FormOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        "0 Button on HomePage has no action Some(99012)",
+        "2 Navigate To has no page selected Some(9902)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9902)",
+        "2 Focus border width is not set Some(9902)",
+        "2 Focus border color is not set Some(9902)",
+        "1 ConditionalBuilderOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
+        "2 Navigate To has no page selected Some(9903)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9903)",
+        "2 Focus border width is not set Some(9903)",
+        "2 Focus border color is not set Some(9903)",
+        "1 MouseRegionOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9903)",
+        "2 Navigate To has no page selected Some(9904)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9904)",
+        "2 Focus border width is not set Some(9904)",
+        "2 Focus border color is not set Some(9904)",
+        "1 DraggableOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        "2 Navigate To has no page selected Some(9905)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9905)",
+        "2 Focus border width is not set Some(9905)",
+        "2 Focus border color is not set Some(9905)",
+        "1 DragTargetOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9905)",
+        "2 Navigate To has no page selected Some(9906)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9906)",
+        "2 Focus border width is not set Some(9906)",
+        "2 Focus border color is not set Some(9906)",
+        "1 SwipeableStackOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9906)",
+        "2 Navigate To has no page selected Some(9907)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9907)",
+        "2 Focus border width is not set Some(9907)",
+        "2 Focus border color is not set Some(9907)",
+        "1 FlippableCardOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9907)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

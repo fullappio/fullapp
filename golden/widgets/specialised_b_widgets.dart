@@ -1,0 +1,885 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+export 'dart:ui' show ImageFilter;
+export 'package:flip_card/flip_card.dart';
+
+
+class FFApiResponse {
+  const FFApiResponse(this.jsonBody, this.statusCode);
+  final dynamic jsonBody;
+  final int statusCode;
+  // Whether we received a 2xx status (which generally marks success).
+  bool get succeeded => statusCode >= 200 && statusCode < 300;
+}
+
+class TransitionInfo {
+  const TransitionInfo({required this.hasTransition, this.transitionType = PageTransitionType.fade, this.duration = const Duration(milliseconds: 300)});
+  final bool hasTransition;
+  final PageTransitionType transitionType;
+  final Duration duration;
+}
+
+enum PageTransitionType { fade, rightToLeft, leftToRight, topToBottom, bottomToTop, scale }
+
+/// Stand-in for media and online widgets (video, maps, web views, chat): shows what it is and opens its link.
+class FFEmbed extends StatelessWidget {
+  const FFEmbed({super.key, required this.kind, this.url = '', this.height = 200});
+  final String kind;
+  final String url;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: height,
+        decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(kind, style: const TextStyle(color: Colors.white, fontSize: 16)),
+            if (url.isNotEmpty)
+              TextButton(onPressed: () => launchUrl(Uri.parse(url)), child: const Text('Open')),
+          ]),
+        ),
+      );
+}
+
+class FFSwipeableStack extends StatefulWidget {
+  const FFSwipeableStack({super.key, required this.children, this.height = 280, this.loop = false, this.direction = 'All', this.displayCount = 3, this.nextCardScale = 0.9, this.maxAngle = 30, this.threshold = 0.5, this.backCardOffset = const Offset(0, 40)});
+  final List<Widget> children;
+  final double height;
+  final bool loop;
+  final String direction;
+  final int displayCount;
+  final double nextCardScale;
+  final double maxAngle;
+  final double threshold;
+  final Offset backCardOffset;
+
+  @override
+  State<FFSwipeableStack> createState() => _FFSwipeableStackState();
+}
+
+class _FFSwipeableStackState extends State<FFSwipeableStack> {
+  int top = 0;
+  Offset drag = Offset.zero;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.children.length;
+    if (n == 0 || (!widget.loop && top >= n)) return SizedBox(height: widget.height);
+    final remaining = widget.loop ? n : n - top;
+    final shown = remaining < widget.displayCount ? remaining : widget.displayCount;
+    final horizontal = widget.direction != 'Vertical';
+    final vertical = widget.direction != 'Horizontal';
+    return SizedBox(
+      height: widget.height,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 25),
+        child: LayoutBuilder(builder: (context, c) {
+          final w = c.maxWidth;
+          return Stack(children: [
+            for (var k = shown - 1; k >= 0; k--)
+              Positioned.fill(
+                child: k > 0
+                    ? Transform.translate(
+                        offset: widget.backCardOffset * k.toDouble(),
+                        child: Transform.scale(scale: math.pow(widget.nextCardScale, k).toDouble(), child: widget.children[(top + k) % n]),
+                      )
+                    : GestureDetector(
+                        onPanUpdate: (d) => setState(() => drag += Offset(horizontal ? d.delta.dx : 0, vertical ? d.delta.dy : 0)),
+                        onPanEnd: (_) => setState(() {
+                          if (drag.distance > w * widget.threshold) top = widget.loop ? (top + 1) % n : top + 1;
+                          drag = Offset.zero;
+                        }),
+                        child: Transform.translate(
+                          offset: drag,
+                          child: Transform.rotate(angle: (drag.dx / w).clamp(-1.0, 1.0) * widget.maxAngle * math.pi / 180, child: widget.children[top % n]),
+                        ),
+                      ),
+              ),
+          ]);
+        }),
+      ),
+    );
+  }
+}
+
+class FFChart extends StatelessWidget {
+  const FFChart({super.key, this.type = 'Bar', required this.values, this.color = Colors.indigo, this.height = 220});
+  final String type;
+  final List<double> values;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final max = values.fold<double>(1, (a, b) => a > b ? a : b);
+    return SizedBox(
+      height: height,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (final v in values)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: FractionallySizedBox(heightFactor: v / max, child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)))),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class FFTableSource extends DataTableSource {
+  FFTableSource({required this.rows, required this.cells, this.rowColor, this.alternateRowColor});
+  final int rows;
+  final List<Widget> Function(int index) cells;
+  final Color? rowColor;
+  final Color? alternateRowColor;
+
+  @override
+  DataRow? getRow(int i) => DataRow(
+        color: WidgetStatePropertyAll(i.isOdd && alternateRowColor != null ? alternateRowColor : rowColor),
+        cells: cells(i).map(DataCell.new).toList(),
+      );
+  @override
+  bool get isRowCountApproximate => false;
+  @override
+  int get rowCount => rows;
+  @override
+  int get selectedRowCount => 0;
+}
+
+class FFCheckboxGroup extends StatefulWidget {
+  const FFCheckboxGroup({super.key, required this.options, this.initiallySelected = const [], this.disabled = false, this.activeColor, this.checkColor, this.checkboxBorderColor, this.borderRadius = 4, this.itemPadding = EdgeInsets.zero, this.labelPadding = EdgeInsets.zero, this.textStyle, this.uncheckedTextStyle, this.onChanged});
+  final TextStyle? uncheckedTextStyle;
+  final List<String> options;
+  final List<String> initiallySelected;
+  final bool disabled;
+  final Color? activeColor;
+  final Color? checkColor;
+  final Color? checkboxBorderColor;
+  final double borderRadius;
+  final EdgeInsetsGeometry itemPadding;
+  final EdgeInsetsGeometry labelPadding;
+  final TextStyle? textStyle;
+  final void Function(List<String>)? onChanged;
+
+  @override
+  State<FFCheckboxGroup> createState() => _FFCheckboxGroupState();
+}
+
+class _FFCheckboxGroupState extends State<FFCheckboxGroup> {
+  late final selected = <String>{...widget.initiallySelected};
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final o in widget.options)
+          Padding(
+            padding: widget.itemPadding,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Checkbox(
+                value: selected.contains(o),
+                activeColor: widget.activeColor,
+                checkColor: widget.checkColor,
+                side: widget.checkboxBorderColor == null ? null : BorderSide(width: 2, color: widget.checkboxBorderColor!),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(widget.borderRadius)),
+                onChanged: widget.disabled
+                    ? null
+                    : (v) {
+                        setState(() => v == true ? selected.add(o) : selected.remove(o));
+                        widget.onChanged?.call(selected.toList());
+                      },
+              ),
+              Padding(padding: widget.labelPadding, child: Text(o, style: selected.contains(o) || widget.uncheckedTextStyle == null ? widget.textStyle : widget.uncheckedTextStyle)),
+            ]),
+          ),
+      ]);
+}
+
+class FFCreditCardForm extends StatelessWidget {
+  const FFCreditCardForm({super.key, this.obscureNumber = true, this.obscureCvv = false, this.spacing = 12, this.textStyle, this.borderType = 'Outline', this.filled = true, this.borderColor, this.fillColor, this.borderWidth = 1, this.borderRadius = 8, this.contentPadding, this.dense = false});
+  final bool obscureNumber;
+  final bool obscureCvv;
+  final double spacing;
+  final TextStyle? textStyle;
+  final String borderType;
+  final bool filled;
+  final Color? borderColor;
+  final Color? fillColor;
+  final double borderWidth;
+  final double borderRadius;
+  final EdgeInsetsGeometry? contentPadding;
+  final bool dense;
+
+  InputDecoration _decoration(String label) {
+    final side = BorderSide(color: borderColor ?? Colors.grey, width: borderWidth);
+    final InputBorder border = borderType == 'None' ? InputBorder.none : borderType == 'Underline' ? UnderlineInputBorder(borderSide: side) : OutlineInputBorder(borderSide: side, borderRadius: BorderRadius.circular(borderRadius));
+    return InputDecoration(labelText: label, filled: filled, fillColor: fillColor, border: border, enabledBorder: border, contentPadding: contentPadding, isDense: dense);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(obscureText: obscureNumber, style: textStyle, keyboardType: TextInputType.number, decoration: _decoration('Card number')),
+        SizedBox(height: spacing),
+        Row(children: [
+          Expanded(child: TextFormField(style: textStyle, keyboardType: TextInputType.datetime, decoration: _decoration('MM/YY'))),
+          SizedBox(width: spacing),
+          Expanded(child: TextFormField(obscureText: obscureCvv, style: textStyle, keyboardType: TextInputType.number, decoration: _decoration('CVV'))),
+        ]),
+      ]);
+}
+
+class FFButtonOptions {
+  const FFButtonOptions({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines});
+  final BorderSide? hoverBorderSide;
+  final double? hoverElevation;
+  final Color? iconColor;
+  final EdgeInsetsGeometry? iconPadding;
+  final IconAlignment? iconAlignment;
+  final Color? disabledColor;
+  final Color? disabledTextColor;
+  final Color? hoverColor;
+  final Color? hoverTextColor;
+  final double? width;
+  final double? height;
+  final EdgeInsetsGeometry? padding;
+  final Color? color;
+  final TextStyle? textStyle;
+  final double? elevation;
+  final BorderSide? borderSide;
+  final BorderRadius? borderRadius;
+  final int? maxLines;
+}
+
+class FFButtonWidget extends StatefulWidget {
+  const FFButtonWidget({super.key, required this.text, required this.onPressed, this.icon, required this.options, this.showLoadingIndicator = true});
+  final String text;
+  final Future Function()? onPressed;
+  final Widget? icon;
+  final FFButtonOptions options;
+  final bool showLoadingIndicator;
+
+  @override
+  State<FFButtonWidget> createState() => _FFButtonWidgetState();
+}
+
+class _FFButtonWidgetState extends State<FFButtonWidget> {
+  bool loading = false;
+
+  Future<void> _press() async {
+    if (widget.onPressed == null) return;
+    if (widget.showLoadingIndicator) setState(() => loading = true);
+    try {
+      await widget.onPressed!();
+    } finally {
+      if (mounted && widget.showLoadingIndicator) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final options = widget.options;
+    final style = ElevatedButton.styleFrom(
+      backgroundColor: options.color,
+      foregroundColor: options.textStyle?.color,
+      disabledBackgroundColor: options.disabledColor,
+      disabledForegroundColor: options.disabledTextColor,
+      elevation: options.elevation,
+      padding: options.padding,
+      shape: RoundedRectangleBorder(borderRadius: options.borderRadius ?? BorderRadius.circular(8), side: options.borderSide ?? BorderSide.none),
+    ).copyWith(
+      overlayColor: options.hoverColor == null ? null : WidgetStatePropertyAll(options.hoverColor),
+      side: options.hoverBorderSide == null ? null : WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.hovered) ? options.hoverBorderSide : options.borderSide),
+      elevation: options.hoverElevation == null ? null : WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.hovered) ? options.hoverElevation : options.elevation),
+      foregroundColor: options.hoverTextColor == null ? null : WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.hovered) ? options.hoverTextColor : options.textStyle?.color),
+    );
+    final Widget label = loading
+        ? SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2, color: options.textStyle?.color))
+        : Text(widget.text, style: options.textStyle, maxLines: options.maxLines);
+    Widget? icon = widget.icon;
+    if (icon != null && options.iconColor != null) icon = IconTheme.merge(data: IconThemeData(color: options.iconColor), child: icon);
+    if (icon != null && options.iconPadding != null) icon = Padding(padding: options.iconPadding!, child: icon);
+    return SizedBox(
+      width: options.width,
+      height: options.height,
+      child: icon == null || loading
+          ? ElevatedButton(onPressed: loading ? null : _press, style: style, child: label)
+          : ElevatedButton.icon(onPressed: _press, style: style, icon: icon, label: label, iconAlignment: options.iconAlignment ?? IconAlignment.start),
+    );
+  }
+}
+
+class FlutterFlowIconButton extends StatefulWidget {
+  const FlutterFlowIconButton({super.key, required this.icon, this.onPressed, this.borderRadius = 20, this.buttonSize = 40, this.fillColor, this.borderColor, this.borderWidth, this.disabled = false, this.disabledColor, this.disabledIconColor, this.hoverColor, this.hoverIconColor, this.showLoadingIndicator = false});
+  final Widget icon;
+  final Future Function()? onPressed;
+  final double borderRadius;
+  final double buttonSize;
+  final Color? fillColor;
+  final Color? borderColor;
+  final double? borderWidth;
+  final bool disabled;
+  final Color? disabledColor;
+  final Color? disabledIconColor;
+  final Color? hoverColor;
+  final Color? hoverIconColor;
+  final bool showLoadingIndicator;
+
+  @override
+  State<FlutterFlowIconButton> createState() => _FlutterFlowIconButtonState();
+}
+
+class _FlutterFlowIconButtonState extends State<FlutterFlowIconButton> {
+  bool loading = false;
+  bool hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = widget.disabled ? (widget.disabledColor ?? widget.fillColor) : (hovered && widget.hoverColor != null ? widget.hoverColor : widget.fillColor);
+    final iconColor = widget.disabled ? widget.disabledIconColor : (hovered ? widget.hoverIconColor : null);
+    Widget icon = widget.icon;
+    if (iconColor != null) icon = IconTheme.merge(data: IconThemeData(color: iconColor), child: icon);
+    if (loading) icon = SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: iconColor ?? Theme.of(context).colorScheme.onPrimary));
+    return Material(
+      color: fill ?? Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(widget.borderRadius), side: widget.borderColor == null ? BorderSide.none : BorderSide(color: widget.borderColor!, width: widget.borderWidth ?? 1)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onHover: (v) => setState(() => hovered = v),
+        onTap: widget.disabled || loading ? null : () async {
+          if (widget.showLoadingIndicator) setState(() => loading = true);
+          try {
+            await widget.onPressed?.call();
+          } finally {
+            if (mounted && widget.showLoadingIndicator) setState(() => loading = false);
+          }
+        },
+        child: SizedBox(width: widget.buttonSize, height: widget.buttonSize, child: Center(child: icon)),
+      ),
+    );
+  }
+}
+
+class FlutterFlowDropDown<T> extends StatefulWidget {
+  const FlutterFlowDropDown({super.key, required this.options, this.onChanged, this.width, this.hintText, this.fillColor, this.borderColor, this.borderRadius = 8, this.initialOption, this.disabled = false, this.multiSelect = false, this.onMultiChanged, this.searchable = false, this.searchHintText, this.maxHeight, this.elevation = 2, this.textStyle, this.borderWidth = 2, this.margin, this.hidesUnderline = false, this.isOverButton = true, this.icon, this.optionLabels, this.focusBorderColor, this.menuOffset = Offset.zero});
+  final double borderWidth;
+  final EdgeInsetsGeometry? margin;
+  // The box is outlined, so there is no underline to hide; kept for the settings it's given.
+  final bool hidesUnderline;
+  final bool isOverButton;
+  final Widget? icon;
+  final List<String>? optionLabels;
+  final Color? focusBorderColor;
+  final Offset menuOffset;
+  final List<T> options;
+  final void Function(T?)? onChanged;
+  final double? width;
+  final String? hintText;
+  final Color? fillColor;
+  final Color? borderColor;
+  final double borderRadius;
+  final T? initialOption;
+  final bool disabled;
+  final bool multiSelect;
+  final void Function(List<T>)? onMultiChanged;
+  final bool searchable;
+  final String? searchHintText;
+  final double? maxHeight;
+  final double elevation;
+  final TextStyle? textStyle;
+
+  @override
+  State<FlutterFlowDropDown<T>> createState() => _FlutterFlowDropDownState<T>();
+}
+
+class _FlutterFlowDropDownState<T> extends State<FlutterFlowDropDown<T>> {
+  late T? value = widget.initialOption;
+  final selected = <T>[];
+
+  String _label(int i) => widget.optionLabels != null && i < widget.optionLabels!.length ? widget.optionLabels![i] : '${widget.options[i]}';
+
+  InputDecoration get _decoration => InputDecoration(
+        filled: true,
+        fillColor: widget.fillColor,
+        contentPadding: widget.margin,
+        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: widget.borderColor ?? Colors.grey, width: widget.borderWidth), borderRadius: BorderRadius.circular(widget.borderRadius)),
+        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: widget.focusBorderColor ?? widget.borderColor ?? Colors.grey, width: widget.borderWidth.clamp(1, 100).toDouble()), borderRadius: BorderRadius.circular(widget.borderRadius)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.multiSelect) {
+      return SizedBox(
+        width: widget.width,
+        child: MenuAnchor(
+          alignmentOffset: widget.menuOffset,
+          menuChildren: [
+            for (final o in widget.options)
+              CheckboxMenuButton(
+                value: selected.contains(o),
+                onChanged: widget.disabled
+                    ? null
+                    : (v) {
+                        setState(() => v == true ? selected.add(o) : selected.remove(o));
+                        widget.onMultiChanged?.call(List.of(selected));
+                      },
+                child: Text(_label(widget.options.indexOf(o)), style: widget.textStyle),
+              ),
+          ],
+          builder: (context, controller, child) => InkWell(
+            onTap: widget.disabled ? null : () => controller.isOpen ? controller.close() : controller.open(),
+            child: InputDecorator(decoration: _decoration, child: Text(selected.isEmpty ? (widget.hintText ?? '') : selected.join(', '), style: widget.textStyle)),
+          ),
+        ),
+      );
+    }
+    if (widget.searchable) {
+      return DropdownMenu<T>(
+        width: widget.width,
+        enabled: !widget.disabled,
+        enableFilter: true,
+        enableSearch: true,
+        hintText: widget.searchHintText ?? widget.hintText,
+        initialSelection: value,
+        menuHeight: widget.maxHeight,
+        textStyle: widget.textStyle,
+        dropdownMenuEntries: [for (var i = 0; i < widget.options.length; i++) DropdownMenuEntry<T>(value: widget.options[i], label: _label(i))],
+        onSelected: (v) {
+          setState(() => value = v);
+          widget.onChanged?.call(v);
+        },
+      );
+    }
+    return SizedBox(
+      width: widget.width,
+      child: DropdownButtonFormField<T>(
+        initialValue: value,
+        hint: widget.hintText == null ? null : Text(widget.hintText!),
+        style: widget.textStyle,
+        elevation: widget.elevation.round(),
+        menuMaxHeight: widget.maxHeight,
+        icon: widget.icon,
+        items: [for (var i = 0; i < widget.options.length; i++) DropdownMenuItem<T>(value: widget.options[i], child: Text(_label(i)))],
+        onChanged: widget.disabled
+            ? null
+            : (v) {
+                setState(() => value = v);
+                widget.onChanged?.call(v);
+              },
+        decoration: _decoration,
+      ),
+    );
+  }
+}
+
+class FlutterFlowRadioButton extends StatefulWidget {
+  const FlutterFlowRadioButton({super.key, required this.options, this.onChanged, this.radioButtonColor, this.direction = Axis.vertical, this.focusBorder, this.focusBorderRadius, this.focusBorderPadding, this.showBorderAroundRadioButtonAndText = true, this.initialValue, this.textStyle, this.selectedTextStyle, this.inactiveRadioButtonColor, this.optionHeight, this.optionWidth, this.spacing = 0, this.margin = EdgeInsets.zero, this.alignment = WrapAlignment.start, this.buttonOnRight = false, this.toggleable = false, this.isDisabled = false});
+  final bool toggleable;
+  final bool isDisabled;
+  final String? initialValue;
+  final TextStyle? textStyle;
+  final TextStyle? selectedTextStyle;
+  final Color? inactiveRadioButtonColor;
+  final double? optionHeight;
+  final double? optionWidth;
+  final double spacing;
+  final EdgeInsetsGeometry margin;
+  final WrapAlignment alignment;
+  final bool buttonOnRight;
+  final List<String> options;
+  final void Function(String?)? onChanged;
+  final Color? radioButtonColor;
+  final Axis direction;
+  /// Drawn around a focused option (or only its radio) while it has keyboard focus.
+  final BoxBorder? focusBorder;
+  final BorderRadius? focusBorderRadius;
+  final EdgeInsetsGeometry? focusBorderPadding;
+  final bool showBorderAroundRadioButtonAndText;
+
+  @override
+  State<FlutterFlowRadioButton> createState() => _FlutterFlowRadioButtonState();
+}
+
+class _FlutterFlowRadioButtonState extends State<FlutterFlowRadioButton> {
+  late String? value = widget.initialValue;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: widget.margin,
+        child: Wrap(
+          direction: widget.direction,
+          alignment: widget.alignment,
+          spacing: widget.spacing,
+          runSpacing: widget.spacing,
+          children: widget.options.map((o) {
+            Widget radio = Radio<String>(
+              value: o,
+              groupValue: value,
+              activeColor: widget.radioButtonColor,
+              fillColor: widget.inactiveRadioButtonColor == null ? null : WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? widget.radioButtonColor : widget.inactiveRadioButtonColor),
+              toggleable: widget.toggleable,
+              onChanged: widget.isDisabled ? null : (v) {
+                setState(() => value = v);
+                widget.onChanged?.call(v);
+              },
+            );
+            final label = Text(o, style: o == value && widget.selectedTextStyle != null ? widget.selectedTextStyle : widget.textStyle);
+            Widget row(Widget r) => SizedBox(
+                  height: widget.optionHeight,
+                  width: widget.optionWidth,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: widget.buttonOnRight ? [label, r] : [r, label]),
+                );
+            if (widget.focusBorder == null) return row(radio);
+            Widget outline(Widget child) => _RadioFocusOutline(border: widget.focusBorder!, borderRadius: widget.focusBorderRadius, padding: widget.focusBorderPadding, child: child);
+            return widget.showBorderAroundRadioButtonAndText ? outline(row(radio)) : row(outline(radio));
+          }).toList(),
+        ),
+      );
+}
+
+/// Shows the focus border while the radio inside has keyboard focus.
+class _RadioFocusOutline extends StatefulWidget {
+  const _RadioFocusOutline({required this.border, this.borderRadius, this.padding, required this.child});
+  final BoxBorder border;
+  final BorderRadius? borderRadius;
+  final EdgeInsetsGeometry? padding;
+  final Widget child;
+
+  @override
+  State<_RadioFocusOutline> createState() => _RadioFocusOutlineState();
+}
+
+class _RadioFocusOutlineState extends State<_RadioFocusOutline> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        child: Container(
+          padding: widget.padding,
+          foregroundDecoration: _focused ? BoxDecoration(border: widget.border, borderRadius: widget.borderRadius) : null,
+          child: widget.child,
+        ),
+      );
+}
+
+class ChipData {
+  const ChipData(this.label, [this.iconData]);
+  final String label;
+  final IconData? iconData;
+}
+
+class ChipStyle {
+  const ChipStyle({this.backgroundColor, this.iconColor, this.iconSize, this.elevation, this.borderColor, this.borderWidth, this.borderRadius, this.labelPadding, this.textStyle});
+  final TextStyle? textStyle;
+  final Color? backgroundColor;
+  final Color? iconColor;
+  final double? iconSize;
+  final double? elevation;
+  final Color? borderColor;
+  final double? borderWidth;
+  final BorderRadius? borderRadius;
+  final EdgeInsetsGeometry? labelPadding;
+}
+
+class FlutterFlowChoiceChips extends StatefulWidget {
+  const FlutterFlowChoiceChips({super.key, required this.options, this.onChanged, this.chipSpacing = 8, this.rowSpacing = 8, this.multiselect = false, this.requireSelection = false, this.initiallySelected, this.alignment = WrapAlignment.start, this.selectedChipStyle = const ChipStyle(), this.unselectedChipStyle = const ChipStyle()});
+  final List<ChipData> options;
+  final void Function(List<String>?)? onChanged;
+  final double chipSpacing;
+  final double rowSpacing;
+  final bool multiselect;
+  final bool requireSelection;
+  final List<String>? initiallySelected;
+  final WrapAlignment alignment;
+  final ChipStyle selectedChipStyle;
+  final ChipStyle unselectedChipStyle;
+
+  @override
+  State<FlutterFlowChoiceChips> createState() => _FlutterFlowChoiceChipsState();
+}
+
+class _FlutterFlowChoiceChipsState extends State<FlutterFlowChoiceChips> {
+  late List<String> selected = List.of(widget.initiallySelected ?? const []);
+
+  void _toggle(String label) {
+    setState(() {
+      if (selected.contains(label)) {
+        if (!widget.requireSelection || selected.length > 1) selected.remove(label);
+      } else if (widget.multiselect) {
+        selected.add(label);
+      } else {
+        selected = [label];
+      }
+    });
+    widget.onChanged?.call(List.of(selected));
+  }
+
+  ChoiceChip _chip(ChipData c) {
+    final on = selected.contains(c.label);
+    final style = on ? widget.selectedChipStyle : widget.unselectedChipStyle;
+    final side = style.borderColor == null ? BorderSide.none : BorderSide(color: style.borderColor!, width: style.borderWidth ?? 1);
+    return ChoiceChip(
+      avatar: c.iconData == null ? null : Icon(c.iconData, color: style.iconColor, size: style.iconSize),
+      label: Text(c.label, style: style.textStyle),
+      selected: on,
+      showCheckmark: false,
+      elevation: style.elevation,
+      labelPadding: style.labelPadding,
+      shape: RoundedRectangleBorder(borderRadius: style.borderRadius ?? BorderRadius.circular(8), side: side),
+      selectedColor: widget.selectedChipStyle.backgroundColor,
+      backgroundColor: widget.unselectedChipStyle.backgroundColor,
+      onSelected: widget.onChanged == null ? null : (_) => _toggle(c.label),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        spacing: widget.chipSpacing,
+        runSpacing: widget.rowSpacing,
+        alignment: widget.alignment,
+        children: widget.options.map(_chip).toList(),
+      );
+}
+
+class FlutterFlowCountController extends StatefulWidget {
+  const FlutterFlowCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
+  final int count;
+  final void Function(int) updateCount;
+  final int stepSize;
+  final int? minimum;
+  final int? maximum;
+  final IconData decrementIcon;
+  final IconData incrementIcon;
+  final double iconSize;
+  final Color? decrementColor;
+  final Color? incrementColor;
+  final Color? disabledColor;
+  final TextStyle? textStyle;
+  final EdgeInsetsGeometry contentPadding;
+
+  @override
+  State<FlutterFlowCountController> createState() => _FlutterFlowCountControllerState();
+}
+
+class _FlutterFlowCountControllerState extends State<FlutterFlowCountController> {
+  late int count = widget.count;
+
+  bool get canDecrement => widget.minimum == null || count - widget.stepSize >= widget.minimum!;
+  bool get canIncrement => widget.maximum == null || count + widget.stepSize <= widget.maximum!;
+
+  void _set(int v) {
+    setState(() => count = v);
+    widget.updateCount(v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: widget.contentPadding,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(icon: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor), onPressed: canDecrement ? () => _set(count - widget.stepSize) : null),
+          Text('$count', style: widget.textStyle),
+          IconButton(icon: Icon(widget.incrementIcon, size: widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor), onPressed: canIncrement ? () => _set(count + widget.stepSize) : null),
+        ]),
+      );
+}
+
+class FlutterFlowTimer extends StatefulWidget {
+  const FlutterFlowTimer({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000});
+  final int initialTime;
+  final TextStyle? style;
+  final bool countUp;
+  final String format;
+  final int updateInterval;
+
+  @override
+  State<FlutterFlowTimer> createState() => _FlutterFlowTimerState();
+}
+
+class _FlutterFlowTimerState extends State<FlutterFlowTimer> {
+  late int ms = widget.initialTime;
+  Timer? timer;
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  String _text() {
+    final s = ms ~/ 1000;
+    String two(int v) => v.toString().padLeft(2, '0');
+    switch (widget.format) {
+      case 'HH:mm:ss':
+        return '${two(s ~/ 3600)}:${two((s ~/ 60) % 60)}:${two(s % 60)}';
+      case 'ss':
+        return '$s';
+      default:
+        return '${two(s ~/ 60)}:${two(s % 60)}';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () => setState(() {
+          if (timer?.isActive ?? false) {
+            timer!.cancel();
+          } else {
+            timer = Timer.periodic(Duration(milliseconds: widget.updateInterval), (_) => setState(() {
+              ms = widget.countUp ? ms + widget.updateInterval : (ms > widget.updateInterval ? ms - widget.updateInterval : 0);
+            }));
+          }
+        }),
+        child: Text(_text(), style: widget.style),
+      );
+}
+
+class ToggleIcon extends StatelessWidget {
+  const ToggleIcon({super.key, required this.value, required this.onPressed, required this.onIcon, required this.offIcon});
+  final bool value;
+  final Function() onPressed;
+  final Widget onIcon;
+  final Widget offIcon;
+
+  @override
+  Widget build(BuildContext context) => IconButton(onPressed: onPressed, icon: value ? onIcon : offIcon);
+}
+
+class FFCalendar extends StatefulWidget {
+  const FFCalendar({super.key, this.color, this.iconColor, this.rangeSelection = false, this.weekView = false, this.startOnMonday = false, this.rowHeight = 40, this.showHeader = true, this.monthsShown = 1, this.cellRadius = 8, this.showOutsideDays = true, this.fixedWeeks = false, this.showNavigation = true, this.showWeekNumbers = false, this.bookedDates = const [], this.initialDate, this.titleStyle, this.dayOfWeekStyle, this.dateStyle, this.selectedDateStyle, this.todayDateStyle, this.bookedDateStyle, this.inactiveDateStyle, this.onChange, this.classic = false});
+  final bool classic;
+  final Color? color;
+  final Color? iconColor;
+  final bool rangeSelection;
+  final bool weekView;
+  final bool startOnMonday;
+  final double rowHeight;
+  final bool showHeader;
+  final int monthsShown;
+  final double cellRadius;
+  final bool showOutsideDays;
+  final bool fixedWeeks;
+  final bool showNavigation;
+  final bool showWeekNumbers;
+  final List<DateTime> bookedDates;
+  final DateTime? initialDate;
+  final TextStyle? titleStyle;
+  final TextStyle? dayOfWeekStyle;
+  final TextStyle? dateStyle;
+  final TextStyle? selectedDateStyle;
+  final TextStyle? todayDateStyle;
+  final TextStyle? bookedDateStyle;
+  final TextStyle? inactiveDateStyle;
+  final void Function(List<DateTime>)? onChange;
+
+  @override
+  State<FFCalendar> createState() => _FFCalendarState();
+}
+
+class _FFCalendarState extends State<FFCalendar> {
+  static const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  static const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  late DateTime focused = widget.initialDate ?? DateTime.now();
+  DateTime? start;
+  DateTime? end;
+
+  bool _same(DateTime a, DateTime? b) => b != null && a.year == b.year && a.month == b.month && a.day == b.day;
+
+  bool _selected(DateTime d) {
+    if (_same(d, start) || _same(d, end)) return true;
+    return start != null && end != null && d.isAfter(start!) && d.isBefore(end!);
+  }
+
+  bool _booked(DateTime d) => widget.bookedDates.any((b) => _same(d, b));
+
+  /// ISO 8601 week number.
+  int _week(DateTime d) {
+    final thursday = d.add(Duration(days: 4 - d.weekday));
+    final firstThursday = DateTime(thursday.year, 1, 4);
+    return 1 + thursday.difference(firstThursday.add(Duration(days: 4 - firstThursday.weekday))).inDays ~/ 7;
+  }
+
+  void _tap(DateTime d) {
+    if (_booked(d)) return;
+    setState(() {
+      if (!widget.rangeSelection || start == null || end != null) {
+        start = d;
+        end = null;
+      } else if (d.isBefore(start!)) {
+        start = d;
+      } else {
+        end = d;
+      }
+      focused = d;
+    });
+    widget.onChange?.call([if (start != null) start!, if (end != null) end!]);
+  }
+
+  Widget _month(DateTime month, bool first) {
+    final firstDay = DateTime(month.year, month.month, 1);
+    final count = DateTime(month.year, month.month + 1, 0).day;
+    final offset = widget.startOnMonday ? (firstDay.weekday + 6) % 7 : firstDay.weekday % 7;
+    var weeks = ((offset + count) / 7).ceil();
+    if (widget.fixedWeeks) weeks = 6;
+    var startCell = 0;
+    if (widget.weekView) {
+      startCell = ((focused.day - 1 + offset) ~/ 7) * 7;
+      weeks = 1;
+    }
+    final labels = widget.startOnMonday ? [...days.sublist(1), days.first] : days;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (widget.showHeader)
+        Row(children: [
+          if (widget.showNavigation && first) IconButton(icon: Icon(Icons.chevron_left, color: widget.iconColor), onPressed: () => setState(() => focused = DateTime(focused.year, focused.month - 1, 1))),
+          Expanded(child: Text('${months[month.month - 1]} ${month.year}', textAlign: TextAlign.center, style: widget.titleStyle)),
+          if (widget.showNavigation && first) IconButton(icon: Icon(Icons.chevron_right, color: widget.iconColor), onPressed: () => setState(() => focused = DateTime(focused.year, focused.month + 1, 1))),
+        ]),
+      Row(children: [
+        if (widget.showWeekNumbers) const SizedBox(width: 28),
+        for (final l in labels) Expanded(child: Center(child: Text(l, style: widget.dayOfWeekStyle))),
+      ]),
+      for (var w = 0; w < weeks; w++)
+        Row(children: [
+          if (widget.showWeekNumbers)
+            SizedBox(width: 28, child: Center(child: Text('${_week(DateTime(month.year, month.month, 1 + startCell + w * 7 - offset + 3))}', style: widget.dayOfWeekStyle))),
+          for (var i = 0; i < 7; i++)
+            Expanded(child: Builder(builder: (context) {
+              final day = DateTime(month.year, month.month, 1 + startCell + w * 7 + i - offset);
+              final inMonth = day.month == month.month;
+              if (!inMonth && !widget.showOutsideDays) return SizedBox(height: widget.rowHeight);
+              final selected = _selected(day);
+              // A range's ends are filled; the days between it on a lighter band.
+              final edge = _same(day, start) || _same(day, end);
+              final today = _same(day, DateTime.now());
+              final booked = _booked(day);
+              return GestureDetector(
+                onTap: () => _tap(day),
+                child: Container(
+                  height: widget.rowHeight,
+                  margin: const EdgeInsets.all(2),
+                  // Classic: round marks and today in a lighter one; Modern: the Cell Radius.
+                  decoration: BoxDecoration(
+                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withOpacity(0.25) : (widget.classic && today ? (widget.color ?? Colors.blue).withOpacity(0.45) : null)),
+                    border: !widget.classic && today && !selected ? Border.all(color: widget.color ?? Colors.blue) : null,
+                    shape: widget.classic ? BoxShape.circle : BoxShape.rectangle,
+                    borderRadius: widget.classic ? null : BorderRadius.circular(widget.cellRadius),
+                  ),
+                  child: Center(child: booked ? Text('${day.day}', style: widget.bookedDateStyle ?? (widget.dateStyle ?? const TextStyle()).copyWith(decoration: TextDecoration.lineThrough, color: Colors.grey)) : Text('${day.day}', style: edge ? widget.selectedDateStyle : (!inMonth ? (widget.inactiveDateStyle ?? widget.dateStyle?.copyWith(color: Colors.grey)) : (_same(day, DateTime.now()) ? (widget.todayDateStyle ?? widget.dateStyle) : widget.dateStyle)))),
+                ),
+              );
+            })),
+        ]),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var m = 0; m < widget.monthsShown; m++) _month(DateTime(focused.year, focused.month + m, 1), m == 0),
+      ]);
+}
