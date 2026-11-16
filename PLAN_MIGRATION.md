@@ -295,7 +295,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `project_issues` pour tous les widgets, à sa place (avant les vérifications propres au widget : la mettre dans
    les règles de Column changerait l'ordre). La vérification RichTextSpan passe avant les règles du registre pour
    garder l'ordre (`layout_issues_come_as_before`).
-2. ☐ **Base** : ☐ RichText, ☑ Icon, ☑ Image, ☑ CircleImage, ☐ Button, ☑ IconButton, ☐ Card, ☑ ToggleIcon, ☑ Badge
+2. ☐ **Base** : ☐ RichText, ☑ Icon, ☑ Image, ☑ CircleImage, ☑ Button, ☑ IconButton, ☐ Card, ☑ ToggleIcon, ☑ Badge
    (registre, 16/11).
    Icon, IconButton, ToggleIcon (16/11) : `widgets/icon.rs` donne `Icon(icon, color:, size:)` sur une ligne aux trois ;
    props `icon`, `size`, `color` (Icon), `iconSize` / `iconColor` / `buttonSize` (nombre ou « <n>% »), `fillColor`,
@@ -323,6 +323,21 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `imported` (image choisie sur le disque). Règles « wider than most screens » et « Image file is missing » dans
    le registre, à la place de ses règles dans la liste. Signatures T4 : le panneau ne lit ni le disque ni le
    réseau (`media::preset`, tests).
+   Button (16/11) : `widgets/button.rs`. Le bloc de texte reprend les props de Text (`color` y est la couleur du
+   texte) ; `icon`, `iconSize`, `iconColor`, `iconAlignment` (`start` / `end`), `iconPadding`, `fillColor`,
+   `elevation`, `borderColor`, `borderWidth`, `borderRadius` (la const de Container), `buttonPadding` (et non
+   `padding` : le champ stocké d'un Button est le padding de FFButtonOptions, celui des autres widgets est autour
+   d'eux ; le padding autour du bouton est `spec.outer_padding`), `showLoadingIndicator`, `disableOptions` (et non
+   `disabled` : l'interrupteur n'active que les options, le bouton est désactivé tant que la condition ⚙
+   « disabled » tient), `disabledColor`, `disabledTextColor`, `disablePreview`, `hoverStyle`, `hoverColor`,
+   `hoverBorderColor`, `hoverTextColor`, `hoverElevation` ; width / height restent des champs stockés communs.
+   onPressed est un `Arg::Lines` (`Gen::block`), FFButtonOptions un `Arg::Call`. La bordure de focus
+   (FFFocusIndicator autour du bouton, hors de son alignement) et le padding extérieur restent des enveloppes de
+   `Gen::node_inner`. Le panneau garde ses éditeurs propres là où il diffère de Text (Font Family vide et « Theme
+   font », Font Weight qui ignore Bold, Shadows en gras, style « bs ») ; `panel::Section::Always` dessine les
+   lignes de Disable et de survol quelle que soit la recherche, comme avant ; le ⚙ d'Icon Properties est dessiné
+   après la section, à la place qu'il avait. Signature T4 : la configuration crée le style de widget du thème
+   choisi.
 3. ☐ **Formulaires** : TextField, Checkbox, CheckboxGroup, Switch, SwitchListTile, RadioButton, DropDown,
    ChoiceChips, Slider, RatingBar, CountController, PinCode, CreditCardForm, Signature.
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
@@ -372,6 +387,11 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | CircleImage | Cached et Make Expandable sont affichés et enregistrés, jamais exportés ; Show Error Image on Failure (et sa ⚙) est sans effet : l'icône d'erreur est toujours écrite (vu dans le test) ; un cercle Cached d'une URL ajoute quand même cached_network_image au pubspec (lu dans le code) | Réglages sans effet |
 | CircleImage | « Diameter » en % est affiché et enregistré, exporté comme un nombre : `Container(width: 30.0, height: 30.0` (vu dans le test), comme Button Size d'IconButton | Cercle de 30 px au lieu de 30 % de l'écran |
 | CircleImage | Le panneau recopie la largeur dans la hauteur à chaque dessin : sélectionner un cercle d'une autre hauteur (agent, import) modifie le projet | Changement sans action de la personne (sans effet sur l'export, qui n'écrit que la largeur) |
+| Button | Une Font Weight à 0 (« celle du style », écrite par l'agent ou par l'import d'un poids qui n'est pas `w<n>`) est exportée `fontWeight: FontWeight.w0` (Text l'omet) (lu dans le code, non testé) | Le Dart ne compile pas |
+| Button | Bold (champ stocké, copié par un style de widget du thème, que l'éditeur de styles propose) épaissit le texte sur le canevas mais n'est ni affiché dans le panneau ni exporté (lu dans le code) | Texte gras dans l'éditeur, normal dans l'app |
+| Button | Text Overflow Replacement est affiché et enregistré, jamais exporté (lu dans le code) | Réglage sans effet |
+| Button | La section commune « Padding » modifie le padding intérieur (le même champ que Button Padding) ; le padding autour du bouton (`spec.outer_padding`, posé par l'import) n'a aucune ligne dans le panneau (lu dans le code) | « Padding » agit à l'intérieur du bouton, pas autour |
+| Button | Une largeur ou une hauteur liée à une variable ajoute un `SizedBox(width: …, height: …)` extérieur en plus de celles de FFButtonOptions (vu dans `buttons_export_as_before`) | Double boîte inutile dans le Dart, comme Container |
 | Text | « Min Font Size » affichait `10.100000381469727` pour 10.1 (f32 affiché en f64) ; le registre affiche `10.1` | Corrigé de fait par le passage au registre (affichage seulement) |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
