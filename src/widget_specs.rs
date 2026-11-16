@@ -73,7 +73,6 @@ pub struct R {
 
 pub(crate) const fn r(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: false, cols: 1, when: "" } }
 pub(crate) const fn h(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 2, when: "" } }
-const fn q(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 4, when: "" } }
 pub(crate) const fn head(label: &'static str) -> R { R { label, key: "", f: F::Head, half: false, cols: 1, when: "" } }
 /// A head whose title carries ⚙ for `key` ("Icon ⚙").
 pub(crate) const fn head_var(label: &'static str, key: &'static str) -> R { R { label, key, f: F::Head, half: false, cols: 1, when: "" } }
@@ -85,87 +84,12 @@ impl R {
 pub const MAIN6: &[(char, &str)] = &[('\u{e274}', "Start"), ('\u{e272}', "Center"), ('\u{e273}', "End"),
     ('\u{e03c}', "Space Evenly"), ('\u{e275}', "Space Around"), ('\u{e276}', "Space Between")];
 pub(crate) const CURVES: &[&str] = &["Unset", "Linear", "Ease", "Ease In", "Ease Out", "Ease In Out", "Fast Out Slow In", "Bounce In", "Bounce Out", "Elastic In", "Elastic Out"];
-// The text look rows of the chart axes (right/live/chart-xaxis-open).
-const WEIGHTS: &[&str] = &["100 - Thin", "200 - Extra Light", "300 - Light", "400 - Normal", "500 - Medium", "600 - Semi Bold", "700 - Bold", "800 - Extra Bold", "900 - Black"];
-const OVERFLOW: &[&str] = &["Unspecified", "Clip", "Ellipsis", "Fade", "Visible"];
-const ALIGN4: &[(char, &str)] = &[('\u{e185}', "Left"), ('\u{e182}', "Center"), ('\u{e183}', "Right"), ('\u{e184}', "Justify")];
 /// Box Fit in the original's order and icons (lucide_icons_flutter codepoints.json: move e121,
 /// square e167, scan e257, move-horizontal e1c6, move-vertical e1c7, x e1b2, shrink e220), as
 /// the Image panel (right/strips/riveanimation zoomed: four-way arrows, four inward arrows).
 pub const FIT_ICONS: &[(char, &str)] = &[('\u{e121}', "Fill"), ('\u{e167}', "Contain"), ('\u{e257}', "Cover"), ('\u{e1c6}', "Fit Width"),
     ('\u{e1c7}', "Fit Height"), ('\u{e1b2}', "None"), ('\u{e220}', "Scale Down")];
 pub(crate) const SOURCE: &[&str] = &["Network", "Asset"];
-
-static CHART: &[R] = &[
-    r("Chart Type", "type", F::Choice(&["Line", "Bar", "Pie"], "Line")),
-    head("Chart Data"),
-    // right/strips/chart: "Data Source ⚙" ("Unset" until chosen; here a variable or typed
-    // values, comma separated) and "Legend Name".
-    r("Data Source", "values", F::Text("")),
-    r("Legend Name", "legend", F::Text("")),
-    head("Line Properties"),
-    h("Line Color", "color", F::Color("Primary")), h("Line Thickness", "thickness", F::Num(2.0)),
-    r("Curved Lines", "curved", F::Switch(true)),
-    r("Prevent overshooting", "overshoot", F::Switch(false)).when("curved"),
-    r("Dashed Line", "dashed", F::Switch(false)),
-    r("Show Dots", "dots", F::Switch(false)),
-    r("Fill Below Line", "fill_below", F::Switch(true)),
-    h("Fill Color", "fill", F::Color("Accent 1")).when("fill_below"),
-    head("Chart Properties"),
-    h("Width", "w", F::Num(370.0)), h("Height", "h", F::Num(230.0)),
-    r("Show Legend", "legend_on", F::Switch(false)),
-    head("Chart Styling Properties"),
-    h("Background Color", "background", F::Color("Secondary Background")),
-    r("Show Grid", "grid", F::Switch(false)),
-    r("Show Border", "border", F::Switch(false)),
-    // right/strips/chart: off on a new chart.
-    r("Enable Tooltip", "tooltip", F::Switch(false)),
-    r("Axis Bounds", "", F::Note),
-    // right/compare/R-chart: one line of four, Min X | Min Y | Max X | Max Y.
-    q("Min X", "min_x", F::Opt), q("Min Y", "min_y", F::Opt), q("Max X", "max_x", F::Opt), q("Max Y", "max_y", F::Opt),
-    // right/live/chart-xaxis-open: each axis has a title, Show Labels, Label Interval | Reserved
-    // Size and the labels' text look (theme style, size, colour shown here).
-    head("X Axis Properties"),
-    r("Title Text Properties", "", F::Note),
-    r("Text", "x_title", F::Text("")),
-    r("Theme Text Style", "x_title_style", F::Style("Body Medium")),
-    r("Font Family", "x_title_family", F::Choice(&["Secondary Family", "Primary Family"], "Secondary Family")),
-    r("Font Weight", "x_title_weight", F::Choice(WEIGHTS, "400 - Normal")),
-    h("Font Size", "x_title_size", F::Num(14.0)), h("Text Color", "x_title_color", F::Color("")),
-    r("Text Align", "x_title_align", F::Seg(ALIGN4, "Left")),
-    r("Shadows", "x_title_shadows", F::Shadows),
-    r("Text Overflow Replacement", "x_title_overflow", F::Choice(OVERFLOW, "Unspecified")),
-    r("Show Labels", "x_labels", F::Switch(false)),
-    h("Label Interval", "x_interval", F::Num(10.0)), h("Reserved Size", "x_reserved", F::Num(32.0)),
-    r("Label Text Properties", "", F::Note),
-    r("Theme Text Style", "x_label_style", F::Style("Body Medium")),
-    r("Font Family", "x_label_family", F::Choice(&["Secondary Family", "Primary Family"], "Secondary Family")),
-    r("Font Weight", "x_label_weight", F::Choice(WEIGHTS, "400 - Normal")),
-    h("Font Size", "x_label_size", F::Num(14.0)), h("Text Color", "x_label_color", F::Color("")),
-    r("Text Align", "x_label_align", F::Seg(ALIGN4, "Left")),
-    r("Shadows", "x_label_shadows", F::Shadows),
-    r("Text Overflow Replacement", "x_label_overflow", F::Choice(OVERFLOW, "Unspecified")),
-    head("Y Axis Properties"),
-    r("Title Text Properties", "", F::Note),
-    r("Text", "y_title", F::Text("")),
-    r("Theme Text Style", "y_title_style", F::Style("Body Medium")),
-    r("Font Family", "y_title_family", F::Choice(&["Secondary Family", "Primary Family"], "Secondary Family")),
-    r("Font Weight", "y_title_weight", F::Choice(WEIGHTS, "400 - Normal")),
-    h("Font Size", "y_title_size", F::Num(14.0)), h("Text Color", "y_title_color", F::Color("")),
-    r("Text Align", "y_title_align", F::Seg(ALIGN4, "Left")),
-    r("Shadows", "y_title_shadows", F::Shadows),
-    r("Text Overflow Replacement", "y_title_overflow", F::Choice(OVERFLOW, "Unspecified")),
-    r("Show Labels", "y_labels", F::Switch(false)),
-    h("Label Interval", "y_interval", F::Num(10.0)), h("Reserved Size", "y_reserved", F::Num(32.0)),
-    r("Label Text Properties", "", F::Note),
-    r("Theme Text Style", "y_label_style", F::Style("Body Medium")),
-    r("Font Family", "y_label_family", F::Choice(&["Secondary Family", "Primary Family"], "Secondary Family")),
-    r("Font Weight", "y_label_weight", F::Choice(WEIGHTS, "400 - Normal")),
-    h("Font Size", "y_label_size", F::Num(14.0)), h("Text Color", "y_label_color", F::Color("")),
-    r("Text Align", "y_label_align", F::Seg(ALIGN4, "Left")),
-    r("Shadows", "y_label_shadows", F::Shadows),
-    r("Text Overflow Replacement", "y_label_overflow", F::Choice(OVERFLOW, "Unspecified")),
-];
 
 /// The rows of a widget kind (empty for widgets drawn by their own code).
 pub fn rows(kind: Kind) -> &'static [R] {
@@ -188,7 +112,7 @@ pub fn rows(kind: Kind) -> &'static [R] {
         Kind::StaticMap => crate::widgets::static_map::ROWS,
         Kind::PlacePicker => crate::widgets::place_picker::ROWS,
         Kind::Barcode => crate::widgets::barcode::ROWS,
-        Kind::Chart => CHART,
+        Kind::Chart => crate::widgets::chart::ROWS,
         Kind::Expandable => crate::widgets::expandable::ROWS,
         Kind::RiveAnimation => crate::widgets::animation::RIVE_ROWS,
         Kind::LottieAnimation => crate::widgets::animation::LOTTIE_ROWS,

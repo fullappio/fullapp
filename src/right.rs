@@ -937,7 +937,7 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Th
     // The chart's Axis Bounds (quarter rows) have no ⚙ in the original.
     // ... nor the half-wide optional numbers (ws::plain_half).
     // ... nor the chart's Data Source, whose variables are in its own list.
-    let chart_source = k == Kind::Chart && (key == "values" || key.starts_with("values@"));
+    let chart_source = crate::widgets::chart::is_data_source(k, key);
     let bindable = !key.is_empty() && row.cols != 4 && !ws::plain_half(k, key) && !chart_source && match row.f {
         F::Num(_) | F::Int(_) | F::Dec(_) | F::Opt | F::Color(_) | F::Text(_) | F::Long(_) | F::Path(_) => true,
         // An icon without a label sits under a head that carries its ⚙.
@@ -1023,36 +1023,8 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Th
             }
             if v != before { p.spec.insert(key.into(), v.map(|v| v.to_string()).unwrap_or_default()); }
         }
-        F::Text(_) if k == Kind::Chart && (key == "values" || key.starts_with("values@")) => {
-            // right/strips/chart: "Data Source" reads "Unset" until it's chosen: a list variable of
-            // numbers from the dropdown, or typed values (comma separated), shown under it.
-            ui.label(RichText::new(row.label).color(MUTED).size(12.5));
-            let current = ws::text(p, k, key);
-            let bound = bindings.get(key).map(|b| b.name.clone());
-            let typed = bound.is_none() && !current.trim().is_empty();
-            let shown = bound.clone().unwrap_or_else(|| if typed { "Values".into() } else { "Unset".into() });
-            let lists: Vec<&crate::bindings::Choice> = choices.iter().filter(|c| c.is_list && matches!(c.ty, VarType::Double | VarType::Integer)).collect();
-            dropdown(ui, &shown, |ui| {
-                if ui.selectable_label(!typed && bound.is_none(), "Unset").clicked() { p.spec.remove(key); bindings.remove(key); ui.close(); }
-                for c in &lists {
-                    if ui.selectable_label(bound.as_deref() == Some(c.binding.name.as_str()), &c.label).on_hover_text(c.binding.source.label()).clicked() {
-                        bindings.insert(key.into(), c.binding.clone());
-                        ui.close();
-                    }
-                }
-                if ui.selectable_label(typed, "Values").on_hover_text("Type the values, comma separated").clicked() {
-                    bindings.remove(key);
-                    if !typed { p.spec.insert(key.into(), if p.options.is_empty() { "3, 7, 4, 9, 6".into() } else { p.options.join(", ") }); }
-                    ui.close();
-                }
-            });
-            if typed {
-                let mut s = current;
-                if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut s).vertical_align(egui::Align::Center).id_salt(salt)).changed() {
-                    p.spec.insert(key.into(), s);
-                }
-            }
-        }
+        // A chart series' Data Source (crate::widgets::chart).
+        F::Text(_) if chart_source => crate::widgets::chart::data_source(ui, p, bindings, choices, row, salt),
         F::Text(_) => {
             label(ui, bindings);
             let mut s = ws::text(p, k, key);
@@ -1865,10 +1837,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // The audio player's sections start right after Value Key (right/live/audioplayer-0: "Audio Options").
     let title = if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart | Kind::ToggleIcon | Kind::AudioPlayer) { format!("\0{} Properties", k.label()) } else if let Some(t) = crate::widget_specs::title(k) { t.to_string() } else if matches!(k, Kind::ChoiceChips | Kind::DropDown | Kind::RadioButton | Kind::CheckboxGroup) { "Define Options".to_string() } else if k == Kind::GridView { "GridView Properties".to_string() } else if k == Kind::Tooltip { "Tooltip Properties".to_string() } else if k == Kind::RatingBar { "Rating Bar Properties".to_string() } else if k == Kind::CountController { "Count Controller Properties".to_string() } else if k == Kind::CheckboxListTile { "Checkbox List Tile Properties".to_string() } else if k == Kind::SwitchListTile { "Switch List Tile Properties".to_string() } else if k == Kind::ListTile { "Style Properties".to_string() } else if k == Kind::IconButton { "Button Default Style".to_string() } else if k == Kind::ProgressBar { "Progress Bar Properties".to_string() } else if k == Kind::Image || k == Kind::CircleImage { "Image".to_string() } else if k == Kind::Signature { "Signature".to_string() } else if k == Kind::Button { "Button Text".to_string() } else if k == Kind::TextField { "Text Field Properties".to_string() } else if k == Kind::PageView { "Page View Properties".to_string() } else if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart) { format!("\0{} Properties", k.label()) } else if k == Kind::ConditionalBuilder { "Conditional Builder Properties".to_string() } else if k == Kind::AspectRatio { "Aspect Ratio".to_string() } else if k == Kind::Timer { "Timer".to_string() } else { format!("{} Properties", k.label()) };
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, "text style color icon value options", |ui| match k {
-        Kind::Chart => {
-            // Specialised widgets (widget_specs.rs, captures of the test page).
-            chart_series_ui(ui, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens);
-        }
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
@@ -1879,7 +1847,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::Form | Kind::ConditionalBuilder | Kind::MouseRegion | Kind::Draggable | Kind::DragTarget | Kind::SwipeableStack | Kind::FlippableCard
         | Kind::Markdown | Kind::HtmlView | Kind::Barcode | Kind::LottieAnimation | Kind::RiveAnimation
         | Kind::VideoPlayer | Kind::AudioPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::WebView | Kind::PdfViewer
-        | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::LanguageSelector | Kind::Calendar => {
+        | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::LanguageSelector | Kind::Calendar | Kind::Chart => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2969,120 +2937,6 @@ fn code_snippet(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 
-/// A spec key for a chart's series i ("values", "values@1"...), kept for the program's life.
-fn series_key(base: &'static str, i: usize) -> &'static str {
-    if i == 0 { return base; }
-    intern(format!("{base}@{i}"))
-}
-
-/// One leaked copy per distinct string (the series keys and their conditions), never per frame.
-fn intern(name: String) -> &'static str {
-    static KEYS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, &'static str>>> = std::sync::OnceLock::new();
-    let mut keys = KEYS.get_or_init(Default::default).lock().unwrap();
-    *keys.entry(name.clone()).or_insert_with(|| Box::leak(name.into_boxed_str()))
-}
-
-/// The Chart's "Chart Data" (right/strips/chart): one block per series — "[Line] Chart Data N ⋮",
-/// Data Source, Legend Name, Line Properties — then "Add Data". Series i keeps its rows under
-/// "key@i"; the rest of the chart's rows follow.
-#[allow(clippy::too_many_arguments)]
-fn chart_series_ui(ui: &mut Ui, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice],
-    custom_icons: &[String], tokens: &[(String, f32)]) {
-    use crate::widget_specs::{self as ws, F};
-    let k = Kind::Chart;
-    let rows = ws::rows(k);
-    let head_at = |label: &str| rows.iter().position(|r| matches!(r.f, F::Head) && r.label == label).unwrap_or(rows.len());
-    let (data_at, props_at) = (head_at("Chart Data"), head_at("Chart Properties"));
-    spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 0..data_at);
-    let series_rows: Vec<&ws::R> = rows[data_at + 1..props_at].iter().collect();
-    let base_keys: Vec<&'static str> = series_rows.iter().map(|r| r.key).filter(|k| !k.is_empty()).collect();
-    let count = p.spec.get("series").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
-    let mut remove = None;
-    if sub_section(ui, "", "Chart Data") {
-        let kind_name = ws::text(p, k, "type");
-        let orange = Color32::from_rgb(0xF0, 0x9A, 0x6A);
-        for i in 0..count {
-            // A framed block per series, its title in orange, ⋮ and a fold (right/strips/chart).
-            egui::Frame::new().stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let fold = ui.make_persistent_id(("chart-series", id, i));
-                let mut open = ui.data(|d| d.get_temp::<bool>(fold)).unwrap_or(true);
-                ui.horizontal(|ui| {
-                    if ui.add(egui::Label::new(RichText::new(format!("[{kind_name}] Chart Data {}", i + 1)).font(FontId::new(13.0, crate::render::bold_family())).color(orange)).sense(Sense::click())).clicked() { open = !open; }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new(lucide_text(if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }, 14.0).color(MUTED)).frame(false)).clicked() { open = !open; }
-                        let menu = ui.add(egui::Button::new(lucide_text('\u{e0b7}', 14.0).color(MUTED)).frame(false));
-                        egui::Popup::menu(&menu).show(|ui| {
-                            if ui.add_enabled(count > 1, egui::Button::new("Delete")).clicked() { remove = Some(i); ui.close(); }
-                        });
-                    });
-                });
-                ui.data_mut(|d| d.insert_temp(fold, open));
-                if !open { return; }
-                let rows: Vec<ws::R> = series_rows.iter().map(|row| {
-                    let mut r = **row;
-                    if !r.key.is_empty() { r.key = series_key(r.key, i); }
-                    if !r.when.is_empty() {
-                        let (cond, value) = r.when.split_once('=').map(|(c, v)| (c, Some(v))).unwrap_or((r.when, None));
-                        let key = series_key(cond, i);
-                        r.when = match value { Some(v) => intern(format!("{key}={v}")), None => key };
-                    }
-                    r
-                }).collect();
-                let mut j = 0;
-                let mut folded = false;
-                while j < rows.len() {
-                    let r = &rows[j];
-                    if matches!(r.f, F::Head) {
-                        // "Line Properties" in orange with its own fold.
-                        let sub = ui.make_persistent_id(("chart-series-sub", id, i, r.label));
-                        let mut sub_open = ui.data(|d| d.get_temp::<bool>(sub)).unwrap_or(true);
-                        ui.horizontal(|ui| {
-                            if ui.add(egui::Label::new(RichText::new(r.label).font(FontId::new(12.5, crate::render::bold_family())).color(orange)).sense(Sense::click())).clicked() { sub_open = !sub_open; }
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.add(egui::Button::new(lucide_text(if sub_open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }, 14.0).color(MUTED)).frame(false)).clicked() { sub_open = !sub_open; }
-                            });
-                        });
-                        ui.data_mut(|d| d.insert_temp(sub, sub_open));
-                        folded = !sub_open;
-                        j += 1;
-                        continue;
-                    }
-                    if folded || !ws::visible(p, k, r) { j += 1; continue; }
-                    if r.half {
-                        let next = rows.get(j + 1).filter(|n| n.half && ws::visible(p, k, n));
-                        ui.columns(2, |cols| {
-                            spec_cell(&mut cols[0], k, id, p, theme, bindings, choices, custom_icons, tokens, r);
-                            if let Some(n) = next { spec_cell(&mut cols[1], k, id, p, theme, bindings, choices, custom_icons, tokens, n); }
-                        });
-                        j += if next.is_some() { 2 } else { 1 };
-                        continue;
-                    }
-                    spec_cell(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, r);
-                    j += 1;
-                }
-            });
-            ui.add_space(6.0);
-        }
-        let accent = Color32::from_rgb(0xF0, 0x9A, 0x6A);
-        if ui.add(egui::Label::new(RichText::new("Add Data").font(FontId::new(13.5, crate::render::bold_family())).color(accent)).sense(Sense::click())).clicked() {
-            p.spec.insert("series".into(), (count + 1).to_string());
-        }
-    }
-    if let Some(i) = remove {
-        // Later series move up one place.
-        for j in i..count - 1 {
-            for base in &base_keys {
-                let (to, from) = (series_key(base, j), series_key(base, j + 1));
-                match p.spec.get(from).cloned() { Some(v) => { p.spec.insert(to.into(), v); } None => { p.spec.remove(to); } }
-            }
-        }
-        for base in &base_keys { p.spec.remove(series_key(base, count - 1)); }
-        p.spec.insert("series".into(), (count - 1).to_string());
-    }
-    spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, props_at..usize::MAX);
-}
-
 /// Settings of the widgets added from the rest of the original's palette.
 fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, binding_choices: &[crate::bindings::Choice]) {
     macro_rules! property_row {
@@ -3092,17 +2946,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bind
     }
     match k {
         Kind::ShaderWrapper | Kind::ShaderFill => shader_props(ui, k, id, p, theme),
-        Kind::Chart => {
-            property_row!(ui, "Chart Type", |ui| {
-                for t in ["Bar", "Line", "Pie"] {
-                    ui.selectable_value(&mut p.hint, t.to_string(), t);
-                }
-            });
-            ui.label(RichText::new("Values").color(MUTED).size(12.0));
-            options_editor(ui, &mut p.options);
-            property_row!(ui, "Color", |ui| color_field(ui, ("chc", id), &mut p.color, theme, false));
-            property_row!(ui, "Background Color", |ui| color_field(ui, ("chb", id), &mut p.fill, theme, true));
-        }
         Kind::PlaceholderWidget => property_row!(ui, "Color", |ui| color_field(ui, ("ph", id), &mut p.color, theme, false)),
         Kind::MuxBroadcast => {
             ui.label(RichText::new("Live streaming needs an online video account; Preview shows a stand-in.").color(MUTED).size(12.0));

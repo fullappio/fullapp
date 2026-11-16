@@ -1,0 +1,646 @@
+//! Chart in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): an fl_chart LineChart, BarChart or PieChart in a
+//! Container of the chart's Width and Height. A line chart draws one line per Chart Data block (Add Data: series i keeps its
+//! settings under "key@i", `SERIES`), each from typed points or a list variable (its Data Source, "Unset" until chosen: the
+//! first series' points then); a bar or pie chart draws the first series. The axes (X: bottomTitles, Y: leftTitles) have a
+//! name and labels, each with its text look; the legend is a box over the top-right corner (FlutterFlowChartLegendWidget's
+//! look: a swatch and the Legend Name per series). The package (fl_chart, `PACKAGES`) and the unused FFChart helper class of
+//! flutter_flow_widgets.dart stay in codegen.rs. Its rows are spec rows (`ROWS`), drawn by `series_panel`: the rows before
+//! Chart Data, a framed block per series, Add Data, then the rest. An old chart keeps its type in the stored `hint` and its
+//! points in the stored `options` (a new chart's sample points), read while `chartType` / `values` are unset; the stored
+//! `color`, `fill` and `radius` of a new chart have no row and are never exported, nor its stored `width` / `height`.
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Width, Height, Line Thickness, Legend Name, Prevent overshooting,
+//! Show Grid, the axis names, their font sizes, Label Interval and Reserved Size aren't exported; Font Family and the
+//! labels' Text Align aren't either; an emptied Width or Height gives 0; a bar or pie chart ignores the other series, the
+//! bounds and Enable Tooltip; a pie's slices have no label.
+
+use super::panel::{Editor, PanelCtx, Row};
+use super::{from, spec_prop, spec_size_prop, spec_value, set_spec_value, PropSpec, PropType, SpecValue, WidgetSpec};
+use crate::app::{BORDER, LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT, MUTED};
+use crate::codegen::{dart_str, style, Gen};
+use crate::dart::Call;
+use crate::model::{Kind, Node, Props, VarType};
+use crate::right::{lucide_text, spec_cell, spec_ui, sub_section};
+use crate::widget_specs::{h, head, r, F, R};
+use egui::{Color32, FontId, RichText, Sense, Stroke, Ui};
+use serde_json::{Map, Value};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::Chart,
+    description: "A chart (fl_chart): a line chart (one line per series), a bar chart or a pie chart, from typed points or a list variable of \
+        numbers, with its line look, size, legend, background, grid, border, tooltip, axis bounds and both axes' names and labels.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+// The text look rows of the chart axes (right/live/chart-xaxis-open).
+const WEIGHT_LABELS: &[&str] = &["100 - Thin", "200 - Extra Light", "300 - Light", "400 - Normal", "500 - Medium", "600 - Semi Bold", "700 - Bold", "800 - Extra Bold", "900 - Black"];
+const OVERFLOW_LABELS: &[&str] = &["Unspecified", "Clip", "Ellipsis", "Fade", "Visible"];
+const ALIGN4: &[(char, &str)] = &[('\u{e185}', "Left"), ('\u{e182}', "Center"), ('\u{e183}', "Right"), ('\u{e184}', "Justify")];
+const FAMILY_LABELS: &[&str] = &["Secondary Family", "Primary Family"];
+
+/// A quarter row: four side by side (the Axis Bounds).
+const fn q(label: &'static str, key: &'static str, f: F) -> R { R { label, key, f, half: true, cols: 4, when: "" } }
+
+/// The Chart rows (right/strips/chart), drawn by `series_panel`.
+pub(crate) static ROWS: &[R] = &[
+    r("Chart Type", "type", F::Choice(&["Line", "Bar", "Pie"], "Line")),
+    head("Chart Data"),
+    // right/strips/chart: "Data Source ⚙" ("Unset" until chosen; here a variable or typed
+    // values, comma separated) and "Legend Name".
+    r("Data Source", "values", F::Text("")),
+    r("Legend Name", "legend", F::Text("")),
+    head("Line Properties"),
+    h("Line Color", "color", F::Color("Primary")), h("Line Thickness", "thickness", F::Num(2.0)),
+    r("Curved Lines", "curved", F::Switch(true)),
+    r("Prevent overshooting", "overshoot", F::Switch(false)).when("curved"),
+    r("Dashed Line", "dashed", F::Switch(false)),
+    r("Show Dots", "dots", F::Switch(false)),
+    r("Fill Below Line", "fill_below", F::Switch(true)),
+    h("Fill Color", "fill", F::Color("Accent 1")).when("fill_below"),
+    head("Chart Properties"),
+    h("Width", "w", F::Num(370.0)), h("Height", "h", F::Num(230.0)),
+    r("Show Legend", "legend_on", F::Switch(false)),
+    head("Chart Styling Properties"),
+    h("Background Color", "background", F::Color("Secondary Background")),
+    r("Show Grid", "grid", F::Switch(false)),
+    r("Show Border", "border", F::Switch(false)),
+    // right/strips/chart: off on a new chart.
+    r("Enable Tooltip", "tooltip", F::Switch(false)),
+    r("Axis Bounds", "", F::Note),
+    // right/compare/R-chart: one line of four, Min X | Min Y | Max X | Max Y.
+    q("Min X", "min_x", F::Opt), q("Min Y", "min_y", F::Opt), q("Max X", "max_x", F::Opt), q("Max Y", "max_y", F::Opt),
+    // right/live/chart-xaxis-open: each axis has a title, Show Labels, Label Interval | Reserved
+    // Size and the labels' text look (theme style, size, colour shown here).
+    head("X Axis Properties"),
+    r("Title Text Properties", "", F::Note),
+    r("Text", "x_title", F::Text("")),
+    r("Theme Text Style", "x_title_style", F::Style("Body Medium")),
+    r("Font Family", "x_title_family", F::Choice(FAMILY_LABELS, "Secondary Family")),
+    r("Font Weight", "x_title_weight", F::Choice(WEIGHT_LABELS, "400 - Normal")),
+    h("Font Size", "x_title_size", F::Num(14.0)), h("Text Color", "x_title_color", F::Color("")),
+    r("Text Align", "x_title_align", F::Seg(ALIGN4, "Left")),
+    r("Shadows", "x_title_shadows", F::Shadows),
+    r("Text Overflow Replacement", "x_title_overflow", F::Choice(OVERFLOW_LABELS, "Unspecified")),
+    r("Show Labels", "x_labels", F::Switch(false)),
+    h("Label Interval", "x_interval", F::Num(10.0)), h("Reserved Size", "x_reserved", F::Num(32.0)),
+    r("Label Text Properties", "", F::Note),
+    r("Theme Text Style", "x_label_style", F::Style("Body Medium")),
+    r("Font Family", "x_label_family", F::Choice(FAMILY_LABELS, "Secondary Family")),
+    r("Font Weight", "x_label_weight", F::Choice(WEIGHT_LABELS, "400 - Normal")),
+    h("Font Size", "x_label_size", F::Num(14.0)), h("Text Color", "x_label_color", F::Color("")),
+    r("Text Align", "x_label_align", F::Seg(ALIGN4, "Left")),
+    r("Shadows", "x_label_shadows", F::Shadows),
+    r("Text Overflow Replacement", "x_label_overflow", F::Choice(OVERFLOW_LABELS, "Unspecified")),
+    head("Y Axis Properties"),
+    r("Title Text Properties", "", F::Note),
+    r("Text", "y_title", F::Text("")),
+    r("Theme Text Style", "y_title_style", F::Style("Body Medium")),
+    r("Font Family", "y_title_family", F::Choice(FAMILY_LABELS, "Secondary Family")),
+    r("Font Weight", "y_title_weight", F::Choice(WEIGHT_LABELS, "400 - Normal")),
+    h("Font Size", "y_title_size", F::Num(14.0)), h("Text Color", "y_title_color", F::Color("")),
+    r("Text Align", "y_title_align", F::Seg(ALIGN4, "Left")),
+    r("Shadows", "y_title_shadows", F::Shadows),
+    r("Text Overflow Replacement", "y_title_overflow", F::Choice(OVERFLOW_LABELS, "Unspecified")),
+    r("Show Labels", "y_labels", F::Switch(false)),
+    h("Label Interval", "y_interval", F::Num(10.0)), h("Reserved Size", "y_reserved", F::Num(32.0)),
+    r("Label Text Properties", "", F::Note),
+    r("Theme Text Style", "y_label_style", F::Style("Body Medium")),
+    r("Font Family", "y_label_family", F::Choice(FAMILY_LABELS, "Secondary Family")),
+    r("Font Weight", "y_label_weight", F::Choice(WEIGHT_LABELS, "400 - Normal")),
+    h("Font Size", "y_label_size", F::Num(14.0)), h("Text Color", "y_label_color", F::Color("")),
+    r("Text Align", "y_label_align", F::Seg(ALIGN4, "Left")),
+    r("Shadows", "y_label_shadows", F::Shadows),
+    r("Text Overflow Replacement", "y_label_overflow", F::Choice(OVERFLOW_LABELS, "Unspecified")),
+];
+
+/// Chart Type (label, the agent's name).
+const TYPES: &[(&str, &str)] = &[("Line", "line"), ("Bar", "bar"), ("Pie", "pie")];
+const FAMILIES: &[(&str, &str)] = &[("Secondary Family", "secondary"), ("Primary Family", "primary")];
+const FAMILY_NAMES: &[&str] = &["secondary", "primary"];
+const WEIGHTS: &[(&str, &str)] = &[("100 - Thin", "w100"), ("200 - Extra Light", "w200"), ("300 - Light", "w300"), ("400 - Normal", "w400"), ("500 - Medium", "w500"),
+    ("600 - Semi Bold", "w600"), ("700 - Bold", "w700"), ("800 - Extra Bold", "w800"), ("900 - Black", "w900")];
+const WEIGHT_NAMES: &[&str] = &["w100", "w200", "w300", "w400", "w500", "w600", "w700", "w800", "w900"];
+/// Text Align as TextAlign: Right is `end`.
+const ALIGNS: &[(&str, &str)] = &[("Left", "start"), ("Center", "center"), ("Right", "end"), ("Justify", "justify")];
+const ALIGN_NAMES: &[&str] = &["start", "center", "end", "justify"];
+const OVERFLOWS: &[(&str, &str)] = &[("Unspecified", "unspecified"), ("Clip", "clip"), ("Ellipsis", "ellipsis"), ("Fade", "fade"), ("Visible", "visible")];
+const OVERFLOW_NAMES: &[&str] = &["unspecified", "clip", "ellipsis", "fade", "visible"];
+
+/// A series' settings: its spec key (series i ≥ 1 under "key@i"), the agent's name and how it reads.
+const SERIES: &[(&str, &str, SpecValue)] = &[("values", "values", SpecValue::Text), ("legend", "legendName", SpecValue::Text), ("color", "lineColor", SpecValue::Color),
+    ("thickness", "barWidth", SpecValue::Number), ("curved", "isCurved", SpecValue::Bool), ("overshoot", "preventCurveOverShooting", SpecValue::Bool),
+    ("dashed", "dashed", SpecValue::Bool), ("dots", "showDots", SpecValue::Bool), ("fill_below", "fillBelowLine", SpecValue::Bool), ("fill", "belowBarColor", SpecValue::Color)];
+
+static PROPS: [PropSpec; 64] = [
+    spec_prop!("chartType", "Chart Type", PropType::Choice(&["line", "bar", "pie"]), SpecValue::Choice(TYPES), "type", None,
+        "LineChart, BarChart or PieChart; null: line, or an old chart's type kept in the stored `hint` (Bar, Pie; another one is a line)"),
+    // The first series (Chart Data 1).
+    spec_prop!("values", "Data Source", PropType::Text, SpecValue::Text, "values", Some("values"),
+        "the first series' points, typed and comma separated (3, 7, 4); null: Unset, the stored `options` then (a new chart's sample points); its variable (⚙ \
+        \"values\", the Data Source list) is a list of numbers, one point each"),
+    spec_prop!("legendName", "Legend Name", PropType::Text, SpecValue::Text, "legend", Some("legend"), "the first series' name in the legend; null: none; its ⚙ isn't exported"),
+    // Not `color`: the stored one is a text colour.
+    spec_prop!("lineColor", "Line Color", PropType::Color, SpecValue::Color, "color", Some("color"),
+        "the first line's colour (LineChartBarData color), the bars' and the slices' too (lighter one after the other); null: Primary; \"\": Colors.indigo"),
+    spec_prop!("barWidth", "Line Thickness", PropType::Number, SpecValue::Number, "thickness", Some("thickness"),
+        "the first line's width (LineChartBarData barWidth); a bar is 6 times as wide, at least 4; null: 2; \"\": 0; its ⚙ isn't exported"),
+    spec_prop!("isCurved", "Curved Lines", PropType::Bool, SpecValue::Bool, "curved", None, "null: on"),
+    spec_prop!("preventCurveOverShooting", "Prevent overshooting", PropType::Bool, SpecValue::Bool, "overshoot", Some("overshoot"),
+        "shown while the line is curved; null: off; its ⚙ isn't exported"),
+    spec_prop!("dashed", "Dashed Line", PropType::Bool, SpecValue::Bool, "dashed", None, "a dashed line (dashArray [6, 4]); null: off"),
+    spec_prop!("showDots", "Show Dots", PropType::Bool, SpecValue::Bool, "dots", None, "a dot on each point (FlDotData show); null: off"),
+    spec_prop!("fillBelowLine", "Fill Below Line", PropType::Bool, SpecValue::Bool, "fill_below", None, "the area under the line filled (belowBarData show); null: on"),
+    // Not `fill`: the stored one is a background colour.
+    spec_prop!("belowBarColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"),
+        "the area's colour (belowBarData color), shown while it's filled; null: Accent 1; \"\": Colors.transparent"),
+    spec_prop!("seriesCount", "Chart Data", PropType::Integer, SpecValue::Number, "series", None,
+        "the number of series (Chart Data blocks, Add Data), at least 1; a line chart draws one line each, the first from the props above, the others from \
+        `moreSeries`; null: 1"),
+    PropSpec { name: "moreSeries", label: "Add Data", ty: PropType::Object, optional: true,
+        help: "series 2, 3… (Chart Data 2…), drawn while `seriesCount` counts them: a list of objects with the first series' names (values, legendName, \
+            lineColor, barWidth, isCurved, preventCurveOverShooting, dashed, showDots, fillBelowLine, belowBarColor), each null or left out for the first \
+            series' row default; a series without values reuses the first one's points; their variables are ⚙ \"values@1\", \"color@1\"…; null: none",
+        binding: None,
+        fields: &["spec.values@*", "spec.legend@*", "spec.color@*", "spec.thickness@*", "spec.curved@*", "spec.overshoot@*", "spec.dashed@*", "spec.dots@*",
+            "spec.fill_below@*", "spec.fill@*"],
+        get: more_series, set: set_more_series },
+    // Chart Properties.
+    spec_size_prop!("chartWidth", "Width", "w", "the chart's width: a number, \"<n>%\" of the screen or \"inf\" (double.infinity); null: 370; \"\": 0; its ⚙ isn't exported"),
+    spec_size_prop!("chartHeight", "Height", "h", "the chart's height, as chartWidth; null: 230; \"\": 0; its ⚙ isn't exported"),
+    spec_prop!("showLegend", "Show Legend", PropType::Bool, SpecValue::Bool, "legend_on", None,
+        "a box over the top-right corner, a swatch and the Legend Name per series; null: off"),
+    // Chart Styling Properties.
+    spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "background", Some("background"),
+        "the plot area's colour (a pie's box); null: Secondary Background; \"\": none"),
+    spec_prop!("showGrid", "Show Grid", PropType::Bool, SpecValue::Bool, "grid", Some("grid"), "FlGridData show; null: off; its ⚙ isn't exported"),
+    spec_prop!("showBorder", "Show Border", PropType::Bool, SpecValue::Bool, "border", None, "FlBorderData show; null: off"),
+    spec_prop!("enableTooltip", "Enable Tooltip", PropType::Bool, SpecValue::Bool, "tooltip", None, "a line chart's touch tooltip (lineTouchData); null: off"),
+    spec_prop!("minX", "Min X", PropType::Number, SpecValue::Number, "min_x", None, "a line chart's axis bound; null or \"\": fl_chart's own"),
+    spec_prop!("minY", "Min Y", PropType::Number, SpecValue::Number, "min_y", None, "a line chart's axis bound; null or \"\": fl_chart's own"),
+    spec_prop!("maxX", "Max X", PropType::Number, SpecValue::Number, "max_x", None, "a line chart's axis bound; null or \"\": fl_chart's own"),
+    spec_prop!("maxY", "Max Y", PropType::Number, SpecValue::Number, "max_y", None, "a line chart's axis bound; null or \"\": fl_chart's own"),
+    // X Axis Properties (bottomTitles).
+    spec_prop!("xAxisTitle", "Text", PropType::Text, SpecValue::Text, "x_title", Some("x_title"), "the axis name (bottomTitles' axisNameWidget, trimmed); null or blank: none; its ⚙ isn't exported"),
+    spec_prop!("xAxisTitleStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "x_title_style", None, "the name's theme text style; null: Body Medium"),
+    spec_prop!("xAxisTitleFontFamily", "Font Family", PropType::Choice(FAMILY_NAMES), SpecValue::Choice(FAMILIES), "x_title_family", None, "null: secondary; not exported"),
+    spec_prop!("xAxisTitleFontWeight", "Font Weight", PropType::Choice(WEIGHT_NAMES), SpecValue::Choice(WEIGHTS), "x_title_weight", None, "the name's FontWeight; null or w400: the style's own"),
+    spec_prop!("xAxisTitleFontSize", "Font Size", PropType::Number, SpecValue::Number, "x_title_size", Some("x_title_size"), "the name's size, its band then this + 12 (axisNameSize); null: the style's own (its band: the theme style's size + 12); its ⚙ isn't exported"),
+    spec_prop!("xAxisTitleColor", "Text Color", PropType::Color, SpecValue::Color, "x_title_color", Some("x_title_color"), "the name's colour; null or \"\": the style's own"),
+    spec_prop!("xAxisTitleTextAlign", "Text Align", PropType::Choice(ALIGN_NAMES), SpecValue::Choice(ALIGNS), "x_title_align", None, "the name's textAlign; null: start"),
+    spec_prop!("xAxisTitleShadows", "Shadows", PropType::Text, SpecValue::Text, "x_title_shadows", None, "the name's shadows, \"x,y,blur\" each, separated by ';' (2,2,4;1,1,0), in Color(0x40000000); null: none"),
+    spec_prop!("xAxisTitleOverflow", "Text Overflow Replacement", PropType::Choice(OVERFLOW_NAMES), SpecValue::Choice(OVERFLOWS), "x_title_overflow", None, "the name's overflow; null: unspecified"),
+    spec_prop!("xAxisShowTitles", "Show Labels", PropType::Bool, SpecValue::Bool, "x_labels", None, "the values along the axis (SideTitles showTitles); null: off"),
+    spec_prop!("xAxisInterval", "Label Interval", PropType::Number, SpecValue::Number, "x_interval", Some("x_interval"), "between two labels (SideTitles interval); null: 10; \"\": 0; its ⚙ isn't exported"),
+    spec_prop!("xAxisReservedSize", "Reserved Size", PropType::Number, SpecValue::Number, "x_reserved", Some("x_reserved"), "the labels' band (SideTitles reservedSize); null: 32; \"\": 0; its ⚙ isn't exported"),
+    spec_prop!("xAxisLabelStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "x_label_style", None, "the labels' theme text style; null: Body Medium"),
+    spec_prop!("xAxisLabelFontFamily", "Font Family", PropType::Choice(FAMILY_NAMES), SpecValue::Choice(FAMILIES), "x_label_family", None, "null: secondary; not exported"),
+    spec_prop!("xAxisLabelFontWeight", "Font Weight", PropType::Choice(WEIGHT_NAMES), SpecValue::Choice(WEIGHTS), "x_label_weight", None, "the labels' FontWeight; null or w400: the style's own"),
+    spec_prop!("xAxisLabelFontSize", "Font Size", PropType::Number, SpecValue::Number, "x_label_size", Some("x_label_size"), "the labels' size; null: the style's own; its ⚙ isn't exported"),
+    spec_prop!("xAxisLabelColor", "Text Color", PropType::Color, SpecValue::Color, "x_label_color", Some("x_label_color"), "the labels' colour; null or \"\": the style's own"),
+    spec_prop!("xAxisLabelTextAlign", "Text Align", PropType::Choice(ALIGN_NAMES), SpecValue::Choice(ALIGNS), "x_label_align", None, "null: start; not exported"),
+    spec_prop!("xAxisLabelShadows", "Shadows", PropType::Text, SpecValue::Text, "x_label_shadows", None, "the labels' shadows, as the name's"),
+    spec_prop!("xAxisLabelOverflow", "Text Overflow Replacement", PropType::Choice(OVERFLOW_NAMES), SpecValue::Choice(OVERFLOWS), "x_label_overflow", None, "the labels' overflow; null: unspecified"),
+    // Y Axis Properties (leftTitles).
+    spec_prop!("yAxisTitle", "Text", PropType::Text, SpecValue::Text, "y_title", Some("y_title"), "the axis name (leftTitles' axisNameWidget, trimmed); null or blank: none; its ⚙ isn't exported"),
+    spec_prop!("yAxisTitleStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "y_title_style", None, "the name's theme text style; null: Body Medium"),
+    spec_prop!("yAxisTitleFontFamily", "Font Family", PropType::Choice(FAMILY_NAMES), SpecValue::Choice(FAMILIES), "y_title_family", None, "null: secondary; not exported"),
+    spec_prop!("yAxisTitleFontWeight", "Font Weight", PropType::Choice(WEIGHT_NAMES), SpecValue::Choice(WEIGHTS), "y_title_weight", None, "the name's FontWeight; null or w400: the style's own"),
+    spec_prop!("yAxisTitleFontSize", "Font Size", PropType::Number, SpecValue::Number, "y_title_size", Some("y_title_size"), "the name's size, its band then this + 12 (axisNameSize); null: the style's own (its band: the theme style's size + 12); its ⚙ isn't exported"),
+    spec_prop!("yAxisTitleColor", "Text Color", PropType::Color, SpecValue::Color, "y_title_color", Some("y_title_color"), "the name's colour; null or \"\": the style's own"),
+    spec_prop!("yAxisTitleTextAlign", "Text Align", PropType::Choice(ALIGN_NAMES), SpecValue::Choice(ALIGNS), "y_title_align", None, "the name's textAlign; null: start"),
+    spec_prop!("yAxisTitleShadows", "Shadows", PropType::Text, SpecValue::Text, "y_title_shadows", None, "the name's shadows, \"x,y,blur\" each, separated by ';' (2,2,4;1,1,0), in Color(0x40000000); null: none"),
+    spec_prop!("yAxisTitleOverflow", "Text Overflow Replacement", PropType::Choice(OVERFLOW_NAMES), SpecValue::Choice(OVERFLOWS), "y_title_overflow", None, "the name's overflow; null: unspecified"),
+    spec_prop!("yAxisShowTitles", "Show Labels", PropType::Bool, SpecValue::Bool, "y_labels", None, "the values along the axis (SideTitles showTitles); null: off"),
+    spec_prop!("yAxisInterval", "Label Interval", PropType::Number, SpecValue::Number, "y_interval", Some("y_interval"), "between two labels (SideTitles interval); null: 10; \"\": 0; its ⚙ isn't exported"),
+    spec_prop!("yAxisReservedSize", "Reserved Size", PropType::Number, SpecValue::Number, "y_reserved", Some("y_reserved"), "the labels' band (SideTitles reservedSize); null: 32; \"\": 0; its ⚙ isn't exported"),
+    spec_prop!("yAxisLabelStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "y_label_style", None, "the labels' theme text style; null: Body Medium"),
+    spec_prop!("yAxisLabelFontFamily", "Font Family", PropType::Choice(FAMILY_NAMES), SpecValue::Choice(FAMILIES), "y_label_family", None, "null: secondary; not exported"),
+    spec_prop!("yAxisLabelFontWeight", "Font Weight", PropType::Choice(WEIGHT_NAMES), SpecValue::Choice(WEIGHTS), "y_label_weight", None, "the labels' FontWeight; null or w400: the style's own"),
+    spec_prop!("yAxisLabelFontSize", "Font Size", PropType::Number, SpecValue::Number, "y_label_size", Some("y_label_size"), "the labels' size; null: the style's own; its ⚙ isn't exported"),
+    spec_prop!("yAxisLabelColor", "Text Color", PropType::Color, SpecValue::Color, "y_label_color", Some("y_label_color"), "the labels' colour; null or \"\": the style's own"),
+    spec_prop!("yAxisLabelTextAlign", "Text Align", PropType::Choice(ALIGN_NAMES), SpecValue::Choice(ALIGNS), "y_label_align", None, "null: start; not exported"),
+    spec_prop!("yAxisLabelShadows", "Shadows", PropType::Text, SpecValue::Text, "y_label_shadows", None, "the labels' shadows, as the name's"),
+    spec_prop!("yAxisLabelOverflow", "Text Overflow Replacement", PropType::Choice(OVERFLOW_NAMES), SpecValue::Choice(OVERFLOWS), "y_label_overflow", None, "the labels' overflow; null: unspecified"),
+];
+
+/// The Chart section: its rows, a block per series (`series_panel`).
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(series_panel))];
+
+/// The index of a series key ("values@2" for "values": 2): a whole number from 1, written without leading zeros (the
+/// panel's keys); `None` for any other key.
+fn series_index(key: &str, base: &str) -> Option<usize> {
+    let n = key.strip_prefix(base)?.strip_prefix('@')?;
+    n.parse::<usize>().ok().filter(|i| *i >= 1 && i.to_string() == n)
+}
+
+/// `moreSeries` as the agent reads it: one object per series from the second to the last one stored (an object for a
+/// series with nothing stored is empty), each with the entries stored, or null while none is.
+fn more_series(p: &Props) -> Value {
+    let last = p.spec.keys().filter_map(|key| SERIES.iter().find_map(|(base, _, _)| series_index(key, base))).max();
+    let Some(last) = last else { return Value::Null };
+    Value::Array((1..=last).map(|i| {
+        let mut o = Map::new();
+        for (base, name, ty) in SERIES {
+            let key = format!("{base}@{i}");
+            if p.spec.contains_key(&key) {
+                o.insert(name.to_string(), spec_value(p, &key, *ty));
+            }
+        }
+        Value::Object(o)
+    }).collect())
+}
+
+/// `moreSeries` from the agent: every stored entry of series 2… replaced by the list's (null: none).
+fn set_more_series(p: &mut Props, v: Value) -> Result<(), String> {
+    let list: Option<Vec<Map<String, Value>>> = from("moreSeries", v)?;
+    let mut next = p.spec.clone();
+    next.retain(|key, _| !SERIES.iter().any(|(base, _, _)| series_index(key, base).is_some()));
+    let mut q = Props { spec: next, ..Props::default() };
+    for (i, series) in list.unwrap_or_default().into_iter().enumerate() {
+        for (name, value) in series {
+            let (base, _, ty) = SERIES.iter().find(|(_, n, _)| *n == name).ok_or_else(|| format!("\"moreSeries\" has no \"{name}\" (series {})", i + 2))?;
+            set_spec_value(&mut q, &format!("{base}@{}", i + 1), *ty, &format!("moreSeries[{i}].{name}"), value)?;
+        }
+    }
+    p.spec = q.spec;
+    Ok(())
+}
+
+/// Whether a row is a series' Data Source ("values", "values@1"…), whose variables are in its own list (no ⚙).
+pub(crate) fn is_data_source(kind: Kind, key: &str) -> bool {
+    kind == Kind::Chart && (key == "values" || key.starts_with("values@"))
+}
+
+/// right/strips/chart: "Data Source" reads "Unset" until it's chosen: a list variable of numbers from the dropdown, or
+/// typed values (comma separated), shown under it (right::spec_cell's cell for `is_data_source`).
+pub(crate) fn data_source(ui: &mut Ui, p: &mut Props, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], row: &R, salt: (&str, u64, &str)) {
+    use crate::widget_specs as ws;
+    let (k, key) = (Kind::Chart, row.key);
+    ui.label(RichText::new(row.label).color(MUTED).size(12.5));
+    let current = ws::text(p, k, key);
+    let bound = bindings.get(key).map(|b| b.name.clone());
+    let typed = bound.is_none() && !current.trim().is_empty();
+    let shown = bound.clone().unwrap_or_else(|| if typed { "Values".into() } else { "Unset".into() });
+    let lists: Vec<&crate::bindings::Choice> = choices.iter().filter(|c| c.is_list && matches!(c.ty, VarType::Double | VarType::Integer)).collect();
+    crate::right::dropdown(ui, &shown, |ui| {
+        if ui.selectable_label(!typed && bound.is_none(), "Unset").clicked() { p.spec.remove(key); bindings.remove(key); ui.close(); }
+        for c in &lists {
+            if ui.selectable_label(bound.as_deref() == Some(c.binding.name.as_str()), &c.label).on_hover_text(c.binding.source.label()).clicked() {
+                bindings.insert(key.into(), c.binding.clone());
+                ui.close();
+            }
+        }
+        if ui.selectable_label(typed, "Values").on_hover_text("Type the values, comma separated").clicked() {
+            bindings.remove(key);
+            if !typed { p.spec.insert(key.into(), if p.options.is_empty() { "3, 7, 4, 9, 6".into() } else { p.options.join(", ") }); }
+            ui.close();
+        }
+    });
+    if typed {
+        let mut s = current;
+        if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut s).vertical_align(egui::Align::Center).id_salt(salt)).changed() {
+            p.spec.insert(key.into(), s);
+        }
+    }
+}
+
+/// A spec key for a chart's series i ("values", "values@1"...), kept for the program's life.
+fn series_key(base: &'static str, i: usize) -> &'static str {
+    if i == 0 { return base; }
+    intern(format!("{base}@{i}"))
+}
+
+/// One leaked copy per distinct string (the series keys and their conditions), never per frame.
+fn intern(name: String) -> &'static str {
+    static KEYS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, &'static str>>> = std::sync::OnceLock::new();
+    let mut keys = KEYS.get_or_init(Default::default).lock().unwrap();
+    *keys.entry(name.clone()).or_insert_with(|| Box::leak(name.into_boxed_str()))
+}
+
+/// The Chart's "Chart Data" (right/strips/chart): one block per series — "[Line] Chart Data N ⋮",
+/// Data Source, Legend Name, Line Properties — then "Add Data". Series i keeps its rows under
+/// "key@i"; the rest of the chart's rows follow.
+fn series_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
+    use crate::widget_specs::{self as ws};
+    let (k, id, theme, choices, custom_icons, tokens) = (Kind::Chart, ctx.id, ctx.theme, ctx.choices, ctx.custom_icons, ctx.spacing_tokens);
+    let p = &mut *ctx.props;
+    let bindings = &mut *ctx.bindings;
+    let rows = ws::rows(k);
+    let head_at = |label: &str| rows.iter().position(|r| matches!(r.f, F::Head) && r.label == label).unwrap_or(rows.len());
+    let (data_at, props_at) = (head_at("Chart Data"), head_at("Chart Properties"));
+    spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 0..data_at);
+    let series_rows: Vec<&R> = rows[data_at + 1..props_at].iter().collect();
+    let base_keys: Vec<&'static str> = series_rows.iter().map(|r| r.key).filter(|k| !k.is_empty()).collect();
+    let count = p.spec.get("series").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
+    let mut remove = None;
+    if sub_section(ui, "", "Chart Data") {
+        let kind_name = ws::text(p, k, "type");
+        let orange = Color32::from_rgb(0xF0, 0x9A, 0x6A);
+        for i in 0..count {
+            // A framed block per series, its title in orange, ⋮ and a fold (right/strips/chart).
+            egui::Frame::new().stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                let fold = ui.make_persistent_id(("chart-series", id, i));
+                let mut open = ui.data(|d| d.get_temp::<bool>(fold)).unwrap_or(true);
+                ui.horizontal(|ui| {
+                    if ui.add(egui::Label::new(RichText::new(format!("[{kind_name}] Chart Data {}", i + 1)).font(FontId::new(13.0, crate::render::bold_family())).color(orange)).sense(Sense::click())).clicked() { open = !open; }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(egui::Button::new(lucide_text(if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }, 14.0).color(MUTED)).frame(false)).clicked() { open = !open; }
+                        let menu = ui.add(egui::Button::new(lucide_text('\u{e0b7}', 14.0).color(MUTED)).frame(false));
+                        egui::Popup::menu(&menu).show(|ui| {
+                            if ui.add_enabled(count > 1, egui::Button::new("Delete")).clicked() { remove = Some(i); ui.close(); }
+                        });
+                    });
+                });
+                ui.data_mut(|d| d.insert_temp(fold, open));
+                if !open { return; }
+                let rows: Vec<R> = series_rows.iter().map(|row| {
+                    let mut r = **row;
+                    if !r.key.is_empty() { r.key = series_key(r.key, i); }
+                    if !r.when.is_empty() {
+                        let (cond, value) = r.when.split_once('=').map(|(c, v)| (c, Some(v))).unwrap_or((r.when, None));
+                        let key = series_key(cond, i);
+                        r.when = match value { Some(v) => intern(format!("{key}={v}")), None => key };
+                    }
+                    r
+                }).collect();
+                let mut j = 0;
+                let mut folded = false;
+                while j < rows.len() {
+                    let r = &rows[j];
+                    if matches!(r.f, F::Head) {
+                        // "Line Properties" in orange with its own fold.
+                        let sub = ui.make_persistent_id(("chart-series-sub", id, i, r.label));
+                        let mut sub_open = ui.data(|d| d.get_temp::<bool>(sub)).unwrap_or(true);
+                        ui.horizontal(|ui| {
+                            if ui.add(egui::Label::new(RichText::new(r.label).font(FontId::new(12.5, crate::render::bold_family())).color(orange)).sense(Sense::click())).clicked() { sub_open = !sub_open; }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.add(egui::Button::new(lucide_text(if sub_open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }, 14.0).color(MUTED)).frame(false)).clicked() { sub_open = !sub_open; }
+                            });
+                        });
+                        ui.data_mut(|d| d.insert_temp(sub, sub_open));
+                        folded = !sub_open;
+                        j += 1;
+                        continue;
+                    }
+                    if folded || !ws::visible(p, k, r) { j += 1; continue; }
+                    if r.half {
+                        let next = rows.get(j + 1).filter(|n| n.half && ws::visible(p, k, n));
+                        ui.columns(2, |cols| {
+                            spec_cell(&mut cols[0], k, id, p, theme, bindings, choices, custom_icons, tokens, r);
+                            if let Some(n) = next { spec_cell(&mut cols[1], k, id, p, theme, bindings, choices, custom_icons, tokens, n); }
+                        });
+                        j += if next.is_some() { 2 } else { 1 };
+                        continue;
+                    }
+                    spec_cell(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, r);
+                    j += 1;
+                }
+            });
+            ui.add_space(6.0);
+        }
+        let accent = Color32::from_rgb(0xF0, 0x9A, 0x6A);
+        if ui.add(egui::Label::new(RichText::new("Add Data").font(FontId::new(13.5, crate::render::bold_family())).color(accent)).sense(Sense::click())).clicked() {
+            p.spec.insert("series".into(), (count + 1).to_string());
+        }
+    }
+    if let Some(i) = remove {
+        // Later series move up one place.
+        for j in i..count - 1 {
+            for base in &base_keys {
+                let (to, from) = (series_key(base, j), series_key(base, j + 1));
+                match p.spec.get(from).cloned() { Some(v) => { p.spec.insert(to.into(), v); } None => { p.spec.remove(to); } }
+            }
+        }
+        for base in &base_keys { p.spec.remove(series_key(base, count - 1)); }
+        p.spec.insert("series".into(), (count - 1).to_string());
+    }
+    spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, props_at..usize::MAX);
+}
+
+/// The number of series ("series", at least 1).
+fn series_count(p: &Props) -> usize {
+    p.spec.get("series").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1)
+}
+
+/// Series i's spec key ("values", "values@1"…).
+fn skey(base: &str, i: usize) -> String {
+    if i == 0 { base.to_string() } else { format!("{base}@{i}") }
+}
+
+/// An axis ("x": bottomTitles, "y": leftTitles) as AxisTitles: the name (axisNameWidget, its band axisNameSize: the font
+/// size + 12, as flutterflow_charts.dart) while it isn't blank, then the labels (SideTitles) or none.
+fn axis_code(g: &Gen, p: &Props, a: &str) -> Call {
+    use crate::widget_specs as ws;
+    let k = Kind::Chart;
+    let key = |s: &str| format!("{a}_{s}");
+    let look = |prefix: &str| {
+        // The Font Size row shows 14 until edited; a theme style alone keeps its own size.
+        let mut extra = vec![];
+        if p.spec.contains_key(&key(&format!("{prefix}_size"))) { extra.push(format!("fontSize: {:.1}", ws::num(p, k, &key(&format!("{prefix}_size"))))); }
+        if let Some(c) = g.spec_color(p, k, &key(&format!("{prefix}_color"))) { extra.push(format!("color: {c}")); }
+        let weight = ws::text(p, k, &key(&format!("{prefix}_weight")));
+        if let Some(w) = weight.split(' ').next().filter(|w| *w != "400" && w.len() == 3) { extra.push(format!("fontWeight: FontWeight.w{w}")); }
+        // Shadows ("x,y,blur;...": right/live/chart-xaxis-open).
+        let shadows: Vec<String> = ws::text(p, k, &key(&format!("{prefix}_shadows"))).split(';').filter_map(|s| {
+            let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            (v.len() == 3).then(|| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", v[0], v[1], v[2]))
+        }).collect();
+        if !shadows.is_empty() { extra.push(format!("shadows: [{}]", shadows.join(", "))); }
+        format!("{}.override({})", style(&ws::text(p, k, &key(&format!("{prefix}_style")))), extra.join(", "))
+    };
+    let overflow = |prefix: &str| match ws::text(p, k, &key(&format!("{prefix}_overflow"))).as_str() {
+        "Clip" => Some("TextOverflow.clip"), "Ellipsis" => Some("TextOverflow.ellipsis"), "Fade" => Some("TextOverflow.fade"), "Visible" => Some("TextOverflow.visible"), _ => None,
+    };
+    let title = ws::text(p, k, &key("title"));
+    let mut c = Call::new("AxisTitles");
+    if !title.trim().is_empty() {
+        let align = match ws::text(p, k, &key("title_align")).as_str() { "Center" => Some("TextAlign.center"), "Right" => Some("TextAlign.end"), "Justify" => Some("TextAlign.justify"), _ => None };
+        let mut name = Call::new("Text").inline(dart_str(title.trim())).arg("style", look("title"));
+        if let Some(align) = align { name = name.arg("textAlign", align); }
+        if let Some(o) = overflow("title") { name = name.arg("overflow", o); }
+        let size = if p.spec.contains_key(&key("title_size")) { ws::num(p, k, &key("title_size")) } else { g.project.theme.style(&ws::text(p, k, &key("title_style"))).size } + 12.0;
+        c = c.arg("axisNameWidget", name.flat()).arg("axisNameSize", format!("{size:.1}"));
+    }
+    if ws::on(p, k, &key("labels")) {
+        let mut label = Call::new("Text").inline("meta.formattedValue").arg("style", look("label"));
+        if let Some(o) = overflow("label") { label = label.arg("overflow", o); }
+        let side = Call::new("SideTitles").arg("showTitles", "true").arg("interval", format!("{:.1}", ws::num(p, k, &key("interval"))))
+            .arg("reservedSize", format!("{:.1}", ws::num(p, k, &key("reserved")))).arg("getTitlesWidget", format!("(value, meta) => {}", label.flat()));
+        c.arg("sideTitles", side.flat())
+    } else {
+        c.arg("sideTitles", "const SideTitles(showTitles: false)")
+    }
+}
+
+/// `Container(width: …, height: …, color: …, child: …)` on one line: the chart (LineChart, BarChart or PieChart), in a
+/// Stack with the legend's box while Show Legend is on; the Container takes a pie's Background Color.
+pub fn code(g: &Gen, n: &Node) -> Call {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    // An old chart's type and points: its hint and options, while the rows are unset.
+    let kind = if p.spec.contains_key("type") || p.hint.is_empty() { ws::text(p, k, "type") } else { p.hint.clone() };
+    let raw_values = if p.spec.contains_key("values") || p.options.is_empty() { ws::text(p, k, "values") } else { p.options.join(",") };
+    let values: Vec<f64> = raw_values.split(',').filter_map(|v| v.trim().parse::<f64>().ok()).collect();
+    let line_color = g.spec_color(p, k, "color").unwrap_or_else(|| "Colors.indigo".into());
+    let grid = format!("FlGridData(show: {})", ws::on(p, k, "grid"));
+    let border = format!("FlBorderData(show: {})", ws::on(p, k, "border"));
+    let background = g.spec_color(p, k, "background");
+    // X / Y Axis Properties (right/live/chart-xaxis-open): titles and labels.
+    let titles = if ws::text(p, k, "x_title").trim().is_empty() && ws::text(p, k, "y_title").trim().is_empty() && !ws::on(p, k, "x_labels") && !ws::on(p, k, "y_labels") {
+        "const FlTitlesData(show: false)".to_string()
+    } else {
+        Call::new("FlTitlesData").arg("bottomTitles", axis_code(g, p, "x").flat()).arg("leftTitles", axis_code(g, p, "y").flat())
+            .arg("topTitles", "const AxisTitles(sideTitles: SideTitles(showTitles: false))").arg("rightTitles", "const AxisTitles(sideTitles: SideTitles(showTitles: false))").flat()
+    };
+    let list = crate::bindings::dart_value(g.project, p, "values");
+    let chart = match kind.as_str() {
+        "Bar" => {
+            let width = (ws::num(p, k, "thickness") * 6.0).max(4.0);
+            let groups = match list {
+                Some(list) => format!("...List.generate(({list}).length, (i) => BarChartGroupData(x: i, barRods: [BarChartRodData(toY: ({list})[i].toDouble(), color: {line_color}, width: {width:.1})]))"),
+                None => values.iter().enumerate().map(|(i, v)| format!("BarChartGroupData(x: {i}, barRods: [BarChartRodData(toY: {v:.2}, color: {line_color}, width: {width:.1})])")).collect::<Vec<_>>().join(", "),
+            };
+            let mut data = Call::new("BarChartData");
+            if let Some(c) = &background { data = data.arg("backgroundColor", c.clone()); }
+            Call::new("BarChart").inline(data.arg("gridData", grid).arg("borderData", border).arg("titlesData", titles).arg("barGroups", format!("[{groups}]")).flat())
+        }
+        "Pie" => {
+            let sections = match list {
+                Some(list) => format!("...List.generate(({list}).length, (i) => PieChartSectionData(value: ({list})[i].toDouble(), color: {line_color}.withAlpha(255 - (i * 30).clamp(0, 200)), title: ''))"),
+                None => values.iter().enumerate().map(|(i, v)| format!("PieChartSectionData(value: {v:.2}, color: {line_color}.withAlpha({}), title: '')", 255 - (i as i64 * 30).min(200))).collect::<Vec<_>>().join(", "),
+            };
+            Call::new("PieChart").inline(Call::new("PieChartData").arg("sections", format!("[{sections}]")).flat())
+        }
+        _ => {
+            // Every series of "Chart Data" (Add Data): series i keeps its settings under "key@i".
+            let bars: Vec<String> = (0..series_count(p)).map(|i| {
+                // A series whose Data Source is Unset reuses the first series' points.
+                let typed: Vec<f64> = if i == 0 { vec![] } else { ws::text(p, k, &skey("values", i)).split(',').filter_map(|v| v.trim().parse::<f64>().ok()).collect() };
+                let vals: Vec<f64> = if i == 0 || typed.is_empty() { values.clone() } else { typed };
+                // A Data Source set to a list variable: one spot per item.
+                let spots = match crate::bindings::dart_value(g.project, p, &skey("values", i)) {
+                    Some(list) => format!("...List.generate(({list}).length, (i) => FlSpot(i.toDouble(), ({list})[i].toDouble()))"),
+                    None => vals.iter().enumerate().map(|(x, v)| format!("FlSpot({x}, {v:.2})")).collect::<Vec<_>>().join(", "),
+                };
+                let colour = if i == 0 { line_color.clone() } else { g.spec_color(p, k, &skey("color", i)).unwrap_or_else(|| "Colors.indigo".into()) };
+                let fill = g.spec_color(p, k, &skey("fill", i)).unwrap_or_else(|| "Colors.transparent".into());
+                Call::new("LineChartBarData").arg("spots", format!("[{spots}]")).arg("isCurved", ws::on(p, k, &skey("curved", i)).to_string())
+                    .arg("preventCurveOverShooting", ws::on(p, k, &skey("overshoot", i)).to_string()).arg("color", colour)
+                    .arg("barWidth", format!("{:.1}", ws::num(p, k, &skey("thickness", i))))
+                    .arg("dashArray", if ws::on(p, k, &skey("dashed", i)) { "[6, 4]" } else { "null" })
+                    .arg("dotData", format!("FlDotData(show: {})", ws::on(p, k, &skey("dots", i))))
+                    .arg("belowBarData", format!("BarAreaData(show: {}, color: {fill})", ws::on(p, k, &skey("fill_below", i)))).flat()
+            }).collect();
+            let mut data = Call::new("LineChartData");
+            // Axis Bounds and Enable Tooltip (right/strips/chart).
+            for (key, arg) in [("min_x", "minX"), ("max_x", "maxX"), ("min_y", "minY"), ("max_y", "maxY")] {
+                if let Some(v) = ws::opt(p, k, key) { data = data.arg(arg, format!("{v:.1}")); }
+            }
+            if !ws::on(p, k, "tooltip") { data = data.arg("lineTouchData", "const LineTouchData(enabled: false)"); }
+            if let Some(c) = &background { data = data.arg("backgroundColor", c.clone()); }
+            Call::new("LineChart").inline(data.arg("gridData", grid).arg("borderData", border).arg("titlesData", titles).arg("lineBarsData", format!("[{}]", bars.join(", "))).flat())
+        }
+    };
+    // Show Legend: FlutterFlowChartLegendWidget's box (100 × 50, black border, a 10 px
+    // swatch and the Legend Name per series) over the chart's top-right corner.
+    let body = if ws::on(p, k, "legend_on") {
+        let entries: Vec<Call> = (0..series_count(p)).map(|i| {
+            let colour = if i == 0 { line_color.clone() } else { g.spec_color(p, k, &skey("color", i)).unwrap_or_else(|| "Colors.indigo".into()) };
+            Call::new("Row").arg_list("children", vec![
+                Call::new("Container").arg("width", "10.0").arg("height", "10.0").arg("color", colour),
+                Call::new("Padding").arg("padding", "const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0)").child_inline(Call::new("Text").inline(dart_str(ws::text(p, k, &skey("legend", i)).trim()))),
+            ])
+        }).collect();
+        let column = Call::new("Column").arg("mainAxisSize", "MainAxisSize.min").arg("crossAxisAlignment", "CrossAxisAlignment.start").arg_list("children", entries);
+        let legend = Call::new("Container").arg("width", "100.0").arg("height", "50.0").arg("padding", "const EdgeInsets.all(5.0)")
+            .arg("decoration", "BoxDecoration(border: Border.all(color: Colors.black, width: 1.0))").child_inline(column);
+        Call::new("Stack").arg_list("children", vec![chart, Call::new("Align").arg("alignment", "const AlignmentDirectional(1.0, -1.0)").child_inline(legend)])
+    } else {
+        chart
+    };
+    // The Background Color fills the plot area (fl_chart's backgroundColor); a pie has none, so its box takes it.
+    let box_colour = if kind == "Pie" { background.unwrap_or_else(|| "null".into()) } else { "null".into() };
+    Call::new("Container").one_line().arg("width", ws::dim(p, k, "w")).arg("height", ws::dim(p, k, "h")).arg("color", box_colour).child_inline(body)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::Chart).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!((&props["chartType"]["choices"], &props["moreSeries"]["type"], &props["values"]["bindable"], &props["chartWidth"]["bindable"], &props["xAxisTitleFontWeight"]["choices"][6]),
+            (&json!(["line", "bar", "pie"]), &json!("object"), &json!("values"), &json!("w"), &json!("w700")));
+    }
+
+    fn chart_code(p: &Project) -> String {
+        let page = crate::codegen::page_file(p, &p.pages[0]).text;
+        page.lines().find(|l| l.trim_start().starts_with("Container(width:")).unwrap_or_default().trim().to_string()
+    }
+
+    /// The agent's type, series (the first one's props, `seriesCount` and `moreSeries`), size, legend, styling, bounds and
+    /// axes reach the fl_chart code; null gives the rows' defaults back; a wrong series entry is refused.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Charts");
+        let chart = Node::new(Kind::Chart);
+        let id = chart.id;
+        p.pages[0].root.children.push(chart);
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "values": "1, 2", "legendName": "A", "lineColor": "#123456", "barWidth": 3, "isCurved": false, "preventCurveOverShooting": true,
+            "dashed": true, "showDots": true, "fillBelowLine": false, "belowBarColor": "Tertiary", "seriesCount": 2,
+            "moreSeries": [{ "values": "5, 6", "legendName": "B", "lineColor": "Secondary", "isCurved": false, "fillBelowLine": true, "belowBarColor": "#00FF00" }],
+            "chartWidth": "80%", "chartHeight": "inf", "showLegend": true, "backgroundColor": null, "showGrid": true, "showBorder": true, "enableTooltip": true,
+            "minX": 0, "maxY": 10.5, "xAxisTitle": "Month", "xAxisTitleFontWeight": "w700", "xAxisTitleFontSize": 16, "xAxisTitleTextAlign": "end",
+            "xAxisTitleOverflow": "ellipsis", "xAxisTitleShadows": "1,1,2", "yAxisShowTitles": true, "yAxisInterval": 5, "yAxisReservedSize": 40,
+            "yAxisLabelColor": "Primary", "yAxisLabelStyle": "Label Small" })).unwrap();
+        assert_eq!(chart_code(&p), "Container(width: MediaQuery.sizeOf(context).width * 0.80, height: double.infinity, color: null, child: Stack(children: [\
+            LineChart(LineChartData(minX: 0.0, maxY: 10.5, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, gridData: FlGridData(show: true), \
+            borderData: FlBorderData(show: true), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month', style: \
+            FlutterFlowTheme.of(context).bodyMedium.override(fontSize: 16.0, fontWeight: FontWeight.w700, shadows: [Shadow(color: Color(0x40000000), offset: \
+            Offset(1.0, 1.0), blurRadius: 2.0)]), textAlign: TextAlign.end, overflow: TextOverflow.ellipsis), axisNameSize: 28.0, sideTitles: const \
+            SideTitles(showTitles: false)), leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, interval: 5.0, reservedSize: 40.0, getTitlesWidget: \
+            (value, meta) => Text(meta.formattedValue, style: FlutterFlowTheme.of(context).labelSmall.override(color: FlutterFlowTheme.of(context).primary)))), \
+            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)), rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false))), \
+            lineBarsData: [LineChartBarData(spots: [FlSpot(0, 1.00), FlSpot(1, 2.00)], isCurved: false, preventCurveOverShooting: true, color: Color(0xFF123456), \
+            barWidth: 3.0, dashArray: [6, 4], dotData: FlDotData(show: true), belowBarData: BarAreaData(show: false, color: FlutterFlowTheme.of(context).tertiary)), \
+            LineChartBarData(spots: [FlSpot(0, 5.00), FlSpot(1, 6.00)], isCurved: false, preventCurveOverShooting: false, color: FlutterFlowTheme.of(context).secondary, \
+            barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: Color(0xFF00FF00)))])), \
+            Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(width: 100.0, height: 50.0, padding: const EdgeInsets.all(5.0), decoration: \
+            BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: \
+            CrossAxisAlignment.start, children: [Row(children: [Container(width: 10.0, height: 10.0, color: Color(0xFF123456)), Padding(padding: const \
+            EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('A'))]), Row(children: [Container(width: 10.0, height: 10.0, color: \
+            FlutterFlowTheme.of(context).secondary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('B'))])])))])),");
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["moreSeries"], &view["props"]["chartWidth"], &view["props"]["seriesCount"]),
+            (&json!([{ "values": "5, 6", "legendName": "B", "lineColor": "Secondary", "isCurved": false, "fillBelowLine": true, "belowBarColor": "#00FF00" }]), &json!("80%"), &json!(2)));
+        assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
+        // A bar chart from a pie's settings, then everything back to the rows' defaults.
+        set(&mut p, json!({ "chartType": "bar", "showLegend": null, "chartWidth": 200, "chartHeight": null, "backgroundColor": "" })).unwrap();
+        assert!(chart_code(&p).starts_with("Container(width: 200.0, height: 230.0, color: null, child: BarChart(BarChartData(gridData: FlGridData(show: true), \
+            borderData: FlBorderData(show: true), titlesData: FlTitlesData(bottomTitles: AxisTitles(axisNameWidget: Text('Month',"), "{}", chart_code(&p));
+        let names: serde_json::Map<String, Value> = super::SPEC.props.iter().map(|prop| (prop.name.to_string(), Value::Null)).collect();
+        set(&mut p, Value::Object(names)).unwrap();
+        assert!(p.pages[0].root.find(id).unwrap().props.spec.is_empty());
+        assert_eq!(chart_code(&p), "Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), \
+            backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const \
+            FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), \
+            FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: FlutterFlowTheme.of(context).primary, barWidth: 2.0, dashArray: null, dotData: \
+            FlDotData(show: false), belowBarData: BarAreaData(show: true, color: FlutterFlowTheme.of(context).accent1))]))),");
+        let e = set(&mut p, json!({ "moreSeries": [{ "color": "Primary" }] })).unwrap_err();
+        assert!(e.contains("\"moreSeries\" has no \"color\" (series 2)"), "{e}");
+        let e = set(&mut p, json!({ "moreSeries": [{ "isCurved": 3 }] })).unwrap_err();
+        assert!(e.contains("\"moreSeries[0].isCurved\" can't be 3"), "{e}");
+        let e = set(&mut p, json!({ "chartType": "area" })).unwrap_err();
+        assert!(e.contains("\"chartType\" is one of line, bar, pie"), "{e}");
+    }
+}

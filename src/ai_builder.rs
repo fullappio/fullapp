@@ -1064,6 +1064,17 @@ fn set_named_props(kind: crate::model::Kind, v: &mut serde_json::Value, mut name
     crate::widgets::set_agent_props(kind, &mut props, &mut named).map_err(|e| format!("{kind:?}: {e}"))?;
     let stored = serde_json::to_value(&props).map_err(|e| e.to_string())?;
     for field in crate::widgets::spec(kind).map(|s| s.props).unwrap_or_default().iter().flat_map(|p| p.fields) {
+        // Numbered spec entries ("spec.color@*": a Chart's series 2, 3…): those stored replace the widget's.
+        if field.starts_with("spec.") && field.ends_with("@*") {
+            let numbered = |k: &str| crate::widgets::field_covers(field, &format!("spec.{k}"));
+            if let Some(o) = v["props"].get_mut("spec").and_then(|s| s.as_object_mut()) {
+                o.retain(|k, _| !numbered(k));
+            }
+            for (k, value) in stored.get("spec").and_then(|s| s.as_object()).into_iter().flatten().filter(|(k, _)| numbered(k)) {
+                v["props"]["spec"][k] = value.clone();
+            }
+            continue;
+        }
         // A spec entry's key may hold dots itself (a RadioButton's "selected.size").
         let path: Vec<&str> = match field.strip_prefix("spec.") { Some(key) => vec!["spec", key], None => field.split('.').collect() };
         let value = path.iter().try_fold(&stored, |at, k| at.get(k)).cloned();
@@ -3370,6 +3381,56 @@ mod compact_tests {
         odd.props.spec.insert("origin".into(), "Center".into());
         odd.props.spec.insert("animate".into(), "false".into());
         nodes.push(odd);
+        for n in nodes {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
+    /// Charts with their registry props changed (spec entries in every form the panel writes: switched off, emptied, typed
+    /// "40.0", "Unset" colours, sizes in % and ∞, series 2 and 3 with some entries, a gap and stale entries, numbered keys
+    /// that aren't series), an old chart's hint and options, the stored fields no row shows,
+    /// bindings (a Data Source list, a series' colour) and another spec entry, come back the same.
+    #[test]
+    fn charts_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let with = |entries: &[(&str, &str)]| {
+            let mut n = Node::new(Kind::Chart);
+            for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); }
+            n
+        };
+        let mut nodes = vec![];
+        nodes.push(with(&[("type", "Bar"), ("values", "3, 7, 4"), ("legend", "It's"), ("color", "#123456ff"), ("thickness", "3.0"), ("curved", "false"),
+            ("overshoot", "true"), ("dashed", "true"), ("dots", "true"), ("fill_below", "false"), ("fill", "Tertiary"), ("series", "3"), ("values@1", "1, 2"),
+            ("legend@1", "B"), ("color@1", "Secondary"), ("thickness@1", "4"), ("curved@1", "false"), ("overshoot@1", "true"), ("dashed@1", "true"), ("dots@1", "true"),
+            ("fill_below@1", "false"), ("fill@1", ""), ("color@2", "#00ff00ff"), ("w", "80"), ("w_unit", "%"), ("h", "inf"), ("legend_on", "true"),
+            ("background", ""), ("grid", "true"), ("border", "true"), ("tooltip", "true"), ("min_x", "0"), ("min_y", ""), ("max_x", "10.0"), ("max_y", "-1.5"),
+            ("other", "kept")]));
+        let axes: Vec<(String, String)> = ["x", "y"].iter().flat_map(|a| [("title", "Month"), ("title_style", "Title Small"), ("title_family", "Primary Family"),
+            ("title_weight", "700 - Bold"), ("title_size", "16.0"), ("title_color", "Primary"), ("title_align", "Right"), ("title_shadows", "2,2,4;1,1,0"),
+            ("title_overflow", "Ellipsis"), ("labels", "true"), ("interval", ""), ("reserved", "40"), ("label_style", "Label Small"), ("label_family", "Secondary Family"),
+            ("label_weight", "300 - Light"), ("label_size", "10"), ("label_color", ""), ("label_align", "Justify"), ("label_shadows", "1,1,2"), ("label_overflow", "Clip")]
+            .map(|(k, v)| (format!("{a}_{k}"), v.to_string()))).collect();
+        let mut chart = with(&[("type", "Pie"), ("series", "1"), ("values@3", "9"), ("values@01", "kept"), ("values@0", "kept"), ("color@x", "kept"), ("h", "50"), ("h_unit", "%")]);
+        for (k, v) in &axes { chart.props.spec.insert(k.clone(), v.clone()); }
+        nodes.push(chart);
+        let mut old = with(&[]);
+        old.props.hint = "Bar".into();
+        old.props.options = vec!["1".into(), "x".into()];
+        old.props.color = ColorRef::theme("Secondary");
+        old.props.fill = ColorRef::None;
+        old.props.radius = 4.0;
+        old.props.width = 200.0;
+        bind(&mut old, "values", "Double");
+        bind(&mut old, "color@1", "Color");
+        bind(&mut old, "w", "Double");
+        nodes.push(old);
+        let mut old = with(&[("series", "2"), ("values@1", "")]);
+        old.props.hint = "Area".into();
+        nodes.push(old);
         for n in nodes {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
