@@ -4,14 +4,14 @@
 //! (`dart::Call::picked`). The panel keeps one child per branch (`fit_branches`, called by right.rs once the panel is
 //! drawn): a new Else If gets an empty branch before ELSE, a deleted one takes its branch with it.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): every condition is written `FFAppState().<name>`, a page state
-//! variable, a constant or an environment value included (the Dart doesn't compile then); an empty condition is
-//! `true`.
+//! Kept as they were (PLAN_MIGRATION.md, bugs): an empty condition is `true`. Each condition is read where its
+//! variable lives (`condition_dart`; every one was written `FFAppState().<name>`, a page state variable or an
+//! environment value included, and the Dart didn't compile then).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, set_spec_lines, spec_lines, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::app::{MUTED, TEXT};
-use crate::codegen::{camel, Gen};
+use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, Props, VarType};
 use crate::right::lucide_text;
@@ -120,6 +120,22 @@ pub fn fit_branches(n: &mut Node) {
     while n.children.len() > want { n.children.remove(want - 1); }
 }
 
+/// A condition, the name of a variable the panel offers (PanelCtx::vars: the app state, the constants, the page state,
+/// then the environment values as `env.<name>`), read where that variable lives, as any value from that source is
+/// (variable_sources::dart): `FFAppState().flag`, `pageOpen`, `FFDevEnvironmentValues().debugMode`. A name that
+/// none of them has stays `FFAppState().<name>`.
+fn condition_dart(project: &crate::model::Project, name: &str) -> String {
+    use crate::bindings::{Binding, Source};
+    let has = |vars: &[crate::model::Variable]| vars.iter().any(|v| v.name == name);
+    let env = name.strip_prefix("env.").filter(|e| project.env_values.iter().any(|v| v.name == *e && !v.private));
+    let binding = if has(&project.app_state) { Binding::new(Source::AppState, name) }
+        else if has(&project.constants) { Binding::new(Source::Constant, name) }
+        else if project.pages.iter().any(|p| has(&p.state)) { Binding::new(Source::PageState, name) }
+        else if let Some(e) = env { Binding::new(Source::Environment, e) }
+        else { Binding::new(Source::AppState, name) };
+    binding.dart(project)
+}
+
 /// `[` then a branch per condition and the ELSE branch (`const SizedBox()` for a missing child), then `][pick],`: the
 /// first condition that holds picks its branch (`FFAppState().flag ? 0 : … : <ELSE>`), for a call written at `ind`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
@@ -135,7 +151,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     });
     let mut pick = format!("{}", conditions.len());
     for (i, c) in conditions.iter().enumerate().rev() {
-        let test = if c.is_empty() { "true".to_string() } else { format!("FFAppState().{}", camel(c)) };
+        let test = if c.is_empty() { "true".to_string() } else { condition_dart(g.project, c) };
         pick = format!("{test} ? {i} : {pick}");
     }
     Call::picked(branches, pick)

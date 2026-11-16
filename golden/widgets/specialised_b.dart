@@ -307,7 +307,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                   color: FlutterFlowTheme.of(context).secondaryBackground,
                 ),
               ),
-            ][FFAppState().pageOpen ? 0 : 1],
+            ][pageOpen ? 0 : 1],
             [
               const SizedBox(),
               const SizedBox(),

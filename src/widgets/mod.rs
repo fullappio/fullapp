@@ -5579,6 +5579,25 @@ mod tests {
         assert!(!got.contains("const Offset((FFAppState()") && !got.contains("const Offset(12.0, (FFAppState()"), "\n{got}");
     }
 
+    /// A ConditionalBuilder's conditions read each variable where it lives: the app state and the constants in
+    /// FFAppState, the page state in the page, the environment values in FFDevEnvironmentValues (the panel offers the
+    /// four).
+    #[test]
+    fn a_conditional_builder_condition_reads_its_variable_source() {
+        use crate::model::{VarType, Variable};
+        let mut p = bug_project();
+        p.constants.push(Variable::new("isBeta", VarType::Boolean, "false"));
+        p.pages[0].state.push(Variable::new("pageOpen", VarType::Boolean, "false"));
+        p.env_values.push(crate::schema::EnvValue { name: "debugMode".into(), ty: VarType::Boolean, ..Default::default() });
+        let mut n = Node::new(Kind::ConditionalBuilder);
+        n.id = 9560;
+        n.props.label = "pageOpen".into();
+        n.props.spec.insert("else_if".into(), "flag\nisBeta\nenv.debugMode".into());
+        p.pages[0].root.children = vec![n];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(got.contains("][pageOpen ? 0 : FFAppState().flag ? 1 : FFAppState().isBeta ? 2 : FFDevEnvironmentValues().debugMode ? 3 : 4],\n"), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {
