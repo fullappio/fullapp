@@ -136,7 +136,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             Material(color: Colors.transparent, child: ListTile(
               title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleLarge.override(fontSize: FFAppState().value, color: FlutterFlowTheme.of(context).primaryText)),
               subtitle: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).labelMedium.override(color: FFAppState().tint)),
-              leading: Icon(FFAppState().name),
               trailing: Icon(Icons.arrow_forward_ios_rounded, color: FFAppState().tint, size: 24.0),
               tileColor: FFAppState().tint,
               dense: false,

@@ -2668,6 +2668,23 @@ mod tests {
         assert!(!got.contains("FFAppState().name"), "\n{got}");
     }
 
+    /// A ListTile's leading icon bound to a String variable keeps the icon set on it; without one it has no leading.
+    #[test]
+    fn a_list_tile_leading_icon_from_a_string_keeps_the_chosen_icon() {
+        let mut chosen = Node::new(Kind::ListTile);
+        chosen.id = 9532;
+        chosen.props.spec.insert("leading_icon".into(), "home".into());
+        bind_var(&mut chosen.props, "leading_icon", "name", "String");
+        let mut none = Node::new(Kind::ListTile);
+        none.id = 9533;
+        none.props.spec.remove("leading_icon");
+        bind_var(&mut none.props, "leading_icon", "name", "String");
+        let got = bug_page(vec![chosen, none]);
+        assert_eq!(got.matches("leading: ").count(), 1, "\n{got}");
+        assert!(got.contains("leading: Icon(Icons.home),"), "\n{got}");
+        assert!(!got.contains("FFAppState().name"), "\n{got}");
+    }
+
     /// A font weight of 0 (the style's, from the agent or an import) writes no fontWeight, on every widget: a Button
     /// and a Text wrote `FontWeight.w0`.
     #[test]

@@ -49,7 +49,7 @@ static PROPS: [PropSpec; 13] = [
         get: |p| corners_value(&p.list_tile.radius), set: |p, v| { p.list_tile.radius = set_corners("cornerRadii", v)?; Ok(()) } },
     PropSpec { help: "its variable isn't exported", binding: Some("dense"), ..DENSE },
     spec_prop!("leadingIcon", "Leading Icon Properties › Icon", PropType::Text, SpecValue::Text, "leading_icon", Some("leading_icon"),
-        "the leading icon's name; null for none; a variable on it is written as it is in Icon(…)"),
+        "the leading icon's name; null for none; a String variable on it keeps this icon (a String isn't IconData)"),
     PropSpec { name: "trailingIcon", label: "Trailing Icon Properties › Icon", ty: PropType::Text, optional: false, help: "the trailing icon's name; empty for none; its variable isn't exported",
         binding: Some("trailing_icon"), fields: &["icon"], get: |p| json!(p.icon), set: |p, v| { p.icon = from("trailingIcon", v)?; Ok(()) } },
     PropSpec { name: "trailingIconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "the trailing icon's size; 0 for 24", binding: None, fields: &["icon_size"],
@@ -303,7 +303,7 @@ pub(super) fn code(g: &Gen, n: &Node, name: &str, control: impl FnOnce(Call) -> 
 }
 
 /// The ListTile in its transparent Material, opened on the same line (round19/code/ListTile.dart): the title and
-/// subtitle with their looks and variables, the leading icon (its variable written as it is), the trailing icon
+/// subtitle with their looks and variables, the leading icon (a String variable keeps the icon set), the trailing icon
 /// (24 and Secondary Text by default), Tile Color, Dense, Content Padding (12 / 0 / 12 / 0 while unset), then the
 /// corners when they differ or one comes from a variable, else Border Radius or its variable.
 pub fn list_tile_code(g: &Gen, n: &Node) -> Call {
@@ -312,10 +312,13 @@ pub fn list_tile_code(g: &Gen, n: &Node) -> Call {
     let mut tile = Call::new("ListTile")
         .arg("title", g.bound_look(p, &g.bound_text(p, "text", &p.text), &lt.title, "text"))
         .arg_if(!p.label.is_empty() || p.bindings.contains_key("label"), "subtitle", || g.bound_look(p, &g.bound_text(p, "label", &p.label), &lt.subtitle, "label"));
-    if let Some(leading) = crate::bindings::dart_value(g.project, p, "leading_icon") {
+    // A String variable can't be IconData: the icon set stays (Gen::bound_icon), none without one.
+    let chosen = p.spec.get("leading_icon").filter(|i| !i.is_empty());
+    let from_string = p.bindings.get("leading_icon").is_some_and(|b| b.ty == Some(VarType::String));
+    if let Some(leading) = crate::bindings::dart_value(g.project, p, "leading_icon").filter(|_| !from_string) {
         tile = tile.arg("leading", format!("Icon({leading})"));
-    } else if let Some(leading) = p.spec.get("leading_icon").filter(|i| !i.is_empty()) {
-        tile = tile.arg("leading", format!("Icon({})", icon(leading)));
+    } else if let Some(leading) = chosen {
+        tile = tile.arg("leading", format!("Icon({})", g.bound_icon(p, "leading_icon", leading)));
     }
     if !p.icon.is_empty() {
         let size = if p.icon_size > 0.0 { p.icon_size } else { 24.0 };
