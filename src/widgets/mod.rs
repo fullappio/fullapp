@@ -2,8 +2,9 @@
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
 //! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4, family 1),
 //! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button, Card, RichText and its RichTextSpan children (family 2),
-//! then Checkbox, CheckboxListTile, Switch, SwitchListTile, DropDown, RadioButton, ChoiceChips, CheckboxGroup and
-//! TextField (family 3); the other widgets still go through codegen.rs, right.rs and render.rs until their turn.
+//! then Checkbox, CheckboxListTile, Switch, SwitchListTile, DropDown, RadioButton, ChoiceChips, CheckboxGroup,
+//! TextField, Slider, RatingBar and CountController (family 3); the other widgets still go through codegen.rs,
+//! right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
@@ -15,6 +16,7 @@ pub mod checkbox;
 pub mod checkbox_group;
 pub mod choice_chips;
 pub mod container;
+pub mod count_controller;
 pub mod divider;
 pub mod drop_down;
 pub mod flex;
@@ -25,8 +27,10 @@ pub mod list_tile;
 pub mod options;
 pub mod panel;
 pub mod radio_button;
+pub mod rating_bar;
 pub mod rich_text;
 pub mod rules;
+pub mod slider;
 pub mod spacer;
 pub mod stack;
 pub mod switch;
@@ -34,6 +38,7 @@ pub mod text;
 pub mod text_field;
 pub mod toggle;
 pub mod toggle_icon;
+pub mod value;
 pub mod vertical_divider;
 pub mod wrap;
 
@@ -84,9 +89,9 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 29] = [
+pub static ALL: [&WidgetSpec; 32] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
-    &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC,
+    &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {

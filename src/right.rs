@@ -557,8 +557,8 @@ pub(crate) fn size_cell(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &
     size_cell_with(ui, salt, label, value, percent, binding, true)
 }
 
-/// size_cell without PX | % (a Slider's Width: right/strips/slider).
-fn size_cell_plain(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, value: &mut Option<f32>, binding: impl FnOnce(&mut Ui)) -> bool {
+/// size_cell without PX | % (a Slider's Width: right/strips/slider, crate::widgets::slider).
+pub(crate) fn size_cell_plain(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, value: &mut Option<f32>, binding: impl FnOnce(&mut Ui)) -> bool {
     let mut percent = false;
     ui.data_mut(|d| d.insert_temp(egui::Id::new("size_cell_no_units"), true));
     let changed = size_cell_with(ui, salt, label, value, &mut percent, binding, true);
@@ -1299,17 +1299,6 @@ pub(crate) fn value_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut f32) 
     if response.changed() {
         if let Ok(v) = text.trim().parse::<f32>() { if v.is_finite() { *value = v; changed = true; } }
     }
-    if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
-    changed
-}
-
-/// A whole number kept in a float field, shown without decimals.
-fn int_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut f32) -> bool {
-    let key = ui.make_persistent_id(("int-box", id));
-    let mut text: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| format!("{}", value.round() as i64));
-    let response = ui.add_sized([ui.available_width().min(160.0), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center));
-    let mut changed = false;
-    if response.changed() { if let Ok(v) = text.trim().parse::<i64>() { *value = v as f32; changed = true; } }
     if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
     changed
 }
@@ -2383,7 +2372,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if k == Kind::TextField {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
-            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key };
+            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
@@ -2416,11 +2405,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
-        | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField => {
+        | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
+        | Kind::Slider | Kind::RatingBar | Kind::CountController => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
-                    media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key };
+                    media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
@@ -2645,132 +2635,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             p.radius = lt.radius.map(|r| r[0]).unwrap_or(p.radius);
             crate::bindings::row_inline(ui, "Dense", id, "dense", VarType::Boolean, &mut bindings, &binding_choices, |ui| { toggle(ui, &mut p.list_tile.dense); });
         }
-        Kind::Slider => {
-            // right/slider: Initial Value, Minimum | Maximum, Step Size | Width, Active | Inactive
-            // Color, Show Value, Round Value, Num Decimal Places; "Disable" below.
-            ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| { property_row!(ui, "Initial Value", |ui| { number_box(ui, ("sl-value", id), &mut p.value); }); });
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Minimum", |ui| { value_box(ui, ("sl-min", id), &mut p.min); });
-                property_row!(&mut cols[1], "Maximum", |ui| { number_box(ui, ("sl-max", id), &mut p.max); });
-            });
-            // Step Size | Width ⚙ (PX | % and ∞), Active | Inactive Color ⚙ (right/strips/slider).
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let f = &mut p.form;
-            let (mode, width, spec) = (&mut p.width_mode, &mut p.width, &mut p.spec);
-            ui.columns(2, |cols| {
-                cols[0].label(RichText::new("Step Size").color(MUTED).size(12.5));
-                optional_box(&mut cols[0], ("sl-step", id), &mut f.step);
-                let mut value = match *mode { SizeMode::Auto => None, SizeMode::Fixed => Some(*width), SizeMode::Fill => Some(f32::INFINITY) };
-                // Width ⚙ with ∞ only (right/strips/slider).
-                let _ = &spec;
-                if size_cell_plain(&mut cols[1], ("sl-width", id), "Width", &mut value, |ui| crate::bindings::variable_button(ui, "Width", id, "width", VarType::Double, b, ch)) {
-                    match value { None => *mode = SizeMode::Auto, Some(v) if v.is_infinite() => *mode = SizeMode::Fill, Some(v) => { *mode = SizeMode::Fixed; *width = v; } }
-                }
-            });
-            let color = &mut p.color;
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Active Color", id, "color", VarType::Color, b, ch, |ui| color_chip(ui, ("slc", id), color, &theme, ColorRef::None));
-                crate::bindings::row_keyed(&mut cols[1], "Inactive Color", id, "inactive_color", VarType::Color, b, ch, |ui| color_chip(ui, ("sli", id), &mut f.inactive_color, &theme, ColorRef::None));
-            });
-            switch_line(ui, "Show Value", false, &mut f.show_value);
-            switch_line(ui, "Round Value", false, &mut f.round_value);
-            if f.round_value {
-                ui.label(RichText::new("Num Decimal Places").color(MUTED).size(12.5));
-                ui.allocate_ui(vec2(ui.available_width() / 2.0, 30.0), |ui| { number_box(ui, ("sl-dec", id), &mut f.decimals); });
-            }
-            ui.separator();
-            switch_line(ui, "Disable", true, &mut f.disabled);
-        }
-        Kind::RatingBar => {
-            // right/ratingbar: Initial Rating, Interactive, Icon Count | Icon Size, Icon Selector,
-            // Rated | Unrated Color, Icon Padding, Axis.
-            // Initial Rating, Icon Count (a whole number), Icon Size and both colours carry ⚙
-            // (right/strips/ratingbar); the keys are those the export reads.
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let value = &mut p.value;
-            ui.columns(2, |cols| { crate::bindings::row_keyed(&mut cols[0], "Initial Rating", id, "value", VarType::Double, b, ch, |ui| { value_box(ui, ("rb-value", id), value); }); });
-            let f = &mut p.form;
-            switch_line(ui, "Interactive", false, &mut f.interactive);
-            let (max, icon_size) = (&mut p.max, &mut p.icon_size);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Icon Count", id, "max", VarType::Integer, b, ch, |ui| {
-                    let mut count = max.round() as i64;
-                    if number_box(ui, ("rb-count", id), &mut count) { *max = count.max(1) as f32; }
-                });
-                crate::bindings::row_keyed(&mut cols[1], "Icon Size", id, "icon_size", VarType::Double, b, ch, |ui| { number_box(ui, ("rb-size", id), icon_size); });
-            });
-            ui.label(RichText::new("Icon Selector").color(MUTED).size(12.5));
-            let mut glyph = if p.icon.is_empty() { "star_rounded".to_string() } else { p.icon.clone() };
-            if crate::icon_picker::button(ui, ("rating-icon", id), &mut glyph, &custom_icons) { p.icon = glyph; }
-            let rated = &mut p.color;
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Rated Color", id, "color", VarType::Color, b, ch, |ui| color_chip(ui, ("rc", id), rated, &theme, ColorRef::None));
-                crate::bindings::row_keyed(&mut cols[1], "Unrated Color", id, "unrated_color", VarType::Color, b, ch, |ui| color_chip(ui, ("ruc", id), &mut f.unrated_color, &theme, ColorRef::None));
-            });
-            padding_editor_labeled(ui, Some("Icon\nPadding"), &mut f.icon_padding, &spacing_tokens);
-            ui.label(RichText::new("Axis").color(MUTED).size(12.5));
-            dropdown(ui, if f.vertical { "Vertical" } else { "Horizontal" }, |ui| {
-                if ui.selectable_label(!f.vertical, "Horizontal").clicked() { f.vertical = false; ui.close(); }
-                if ui.selectable_label(f.vertical, "Vertical").clicked() { f.vertical = true; ui.close(); }
-            });
-        }
-        Kind::CountController => {
-            // right/counterbutton: Initial Count | Step Size, Minimum | Maximum; Style Properties
-            // (Decrement / Increment Icon with size and colour, Disabled Icon Color); Count Text
-            // Style; Content Padding.
-            let f = &mut p.form;
-            // Initial Count, Minimum, Maximum, the icons and their colours carry ⚙ (right/strips/counterbutton).
-            let (value, step) = (&mut p.value, &mut p.step);
-            ui.columns(2, |cols| {
-                // Whole numbers, as the original shows them (right/live/counterbutton-0: 0 and 1).
-                crate::bindings::row_keyed(&mut cols[0], "Initial Count", id, "value", VarType::Integer, &mut bindings, &binding_choices, |ui| { int_box(ui, ("cc-count", id), value); });
-                cols[1].label(RichText::new("Step Size").color(MUTED).size(12.5));
-                int_box(&mut cols[1], ("cc-step", id), step);
-            });
-            // Older projects kept the limits in min / max behind a switch; they show here and move
-            // to the optional fields when edited.
-            let legacy = p.limit && f.count_min.is_none() && f.count_max.is_none();
-            let (mut min, mut max) = if legacy { (Some(p.min), Some(p.max)) } else { (f.count_min, f.count_max) };
-            let before = (min, max);
-            let (b, ch) = (&mut bindings, &binding_choices);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Minimum", id, "count_min", VarType::Integer, b, ch, |ui| optional_box(ui, ("cc-min", id), &mut min));
-                crate::bindings::row_keyed(&mut cols[1], "Maximum", id, "count_max", VarType::Integer, b, ch, |ui| optional_box(ui, ("cc-max", id), &mut max));
-            });
-            if (min, max) != before { f.count_min = min; f.count_max = max; p.limit = false; }
-            // right/strips/counterbutton: "Style Properties", "Count Text Style" (with Content
-            // Padding) and "Container Properties" are sections of their own.
-            if sub_section(ui, &q, "Style Properties") {
-                for (title, icon, color, salt, icon_key, color_key) in [("Decrement Icon", &mut f.decrement_icon, &mut f.decrement_color, "dec", "decrement_icon", "decrement_color"), ("Increment Icon", &mut f.increment_icon, &mut f.increment_color, "inc", "increment_icon", "increment_color")] {
-                    crate::bindings::row_keyed(ui, title, id, icon_key, VarType::String, b, ch, |ui| { crate::icon_picker::button_clearable(ui, ("cc-icon", salt, id), icon, &custom_icons); });
-                    let size = &mut f.control_icon_size;
-                    ui.columns(2, |cols| {
-                        crate::bindings::row_keyed(&mut cols[0], "Icon Size", id, "control_icon_size", VarType::Double, b, ch, |ui| { number_box(ui, ("cc-icon-size", salt, id), size); });
-                        crate::bindings::row_keyed(&mut cols[1], "Icon Color", id, color_key, VarType::Color, b, ch, |ui| color_chip(ui, ("cc-icon-color", salt, id), color, &theme, ColorRef::None));
-                    });
-                }
-                ui.columns(2, |cols| {
-                    crate::bindings::row_keyed(&mut cols[0], "Disabled Icon Color", id, "disabled_icon_color", VarType::Color, b, ch, |ui| color_chip(ui, ("cc-disabled", id), &mut f.disabled_icon_color, &theme, ColorRef::None));
-                });
-            }
-            text_block(ui, k, id, p, &theme, &mut bindings, &binding_choices, Some("Count Text Style"));
-            padding_editor_labeled(ui, Some("Content\nPadding"), &mut p.form.content_padding, &spacing_tokens);
-            if sub_section(ui, &q, "Container Properties") {
-                size_pair(ui, k, id, p, &mut bindings, &binding_choices);
-                ui.columns(2, |cols| {
-                    property_row!(&mut cols[0], "Fill Color", |ui| color_chip(ui, ("cc-fill", id), &mut p.fill, &theme, ColorRef::None));
-                    property_row!(&mut cols[1], "Border Color", |ui| color_chip(ui, ("cc-border", id), &mut p.border_color, &theme, ColorRef::None));
-                });
-                let mut radius = Some([p.radius; 4]);
-                corner_radius_editor(ui, ("cc-radius", id), &mut radius);
-                p.radius = radius.map(|r| r[0]).unwrap_or(0.0);
-                ui.columns(2, |cols| {
-                    property_row!(&mut cols[0], "Elevation", |ui| { value_box(ui, ("cc-elev", id), &mut p.elevation); });
-                    property_row!(&mut cols[1], "Border Width", |ui| { value_box(ui, ("cc-bw", id), &mut p.border_width); });
-                });
-                ui.add_enabled_ui(false, |ui| { let mut g = false; switch_line(ui, "Gradient", false, &mut g); }).response.on_disabled_hover_text("Gradients aren't part of this version.");
-            }
-        }
         Kind::PinCode => property_row!(ui, "Length", |ui| {
             ui.add(egui::Slider::new(&mut p.columns, 3..=8));
         }),
@@ -2858,7 +2722,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(spec) = crate::widgets::spec(k).filter(|s| !s.sections.is_empty()) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
-            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key };
+            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
     }

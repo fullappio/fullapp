@@ -1673,18 +1673,8 @@ impl<'a> Gen<'a> {
                 self.line(ind, ")),");
             }
             Kind::Slider => {
-                // right/slider: step (divisions), inactive colour, value label, rounding, disable.
-                let f = &p.form;
-                let value = crate::bindings::dart_value(self.project, p, "value").unwrap_or_else(|| format!("((_ffValues['{widget_id}'] as num?)?.toDouble() ?? {})", p.value));
-                let divisions = f.step.filter(|s| *s > 0.0).map(|s| format!(" divisions: {},", (((p.max - p.min) / s).round() as i64).max(1))).unwrap_or_default();
-                let label = if f.show_value { format!(" label: ({value}).toStringAsFixed({}),", f.decimals) } else { String::new() };
-                let set = if f.round_value { format!("double.parse(v.toStringAsFixed({}))", f.decimals) } else { "v".into() };
-                let on_changed = if f.disabled { "null".to_string() } else { format!("(v) => safeSetState(() {{ _ffValues['{widget_id}'] = {set}; }})") };
-                let slider = format!("Slider{}(min: {:.1}, max: {:.1}, value: {value}, activeColor: {}, inactiveColor: {},{divisions}{label} onChanged: {on_changed})", if f.platform_android { "" } else { ".adaptive" }, self.number(p, "min", p.min), self.number(p, "max", p.max), self.bound_color(p, "color", &p.color), self.bound_color(p, "inactive_color", &f.inactive_color));
-                match self.dimension(p, "width", p.width_mode, p.width) {
-                    Some(w) if p.width_mode == SizeMode::Fixed => self.line(ind, &format!("SizedBox(width: {w}, child: {slider}),")),
-                    _ => self.line(ind, &format!("{slider},")),
-                }
+                let c = crate::widgets::slider::code(self, n);
+                self.call(&c, ind);
             }
             Kind::DropDown => {
                 let c = crate::widgets::drop_down::code(self, n);
@@ -1699,38 +1689,12 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::RatingBar => {
-                // right/ratingbar: icon, rated / unrated colours, size, count, padding, axis, interactive.
-                let f = &p.form;
-                let glyph = if p.icon.is_empty() { "Icons.star_rounded".to_string() } else { icon(&p.icon) };
-                let padding = if f.icon_padding.iter().any(|v| *v > 0.0) { format!(" itemPadding: {},", edge(&f.icon_padding)) } else { String::new() };
-                // round19/code/RatingBar.dart: glowColor the rated colour; ignoreGestures only when
-                // not interactive; no half ratings.
-                let rated = self.bound_color(p, "color", &p.color);
-                let ignore = if f.interactive { String::new() } else { " ignoreGestures: true,".into() };
-                self.line(ind, &format!("RatingBar.builder(onRatingUpdate: (v) => safeSetState(() {{ _ffValues['{widget_id}'] = v; }}), itemBuilder: (context, index) => Icon({glyph}, color: {rated}), direction: Axis.{}, initialRating: {}, unratedColor: {}, itemCount: {}, itemSize: {:.1}, glowColor: {rated},{ignore}{padding}),",
-                    if f.vertical { "vertical" } else { "horizontal" }, crate::bindings::dart_value(self.project, p, "value").unwrap_or_else(|| format!("((_ffValues['{widget_id}'] as num?)?.toDouble() ?? {})", p.value)),
-                    self.bound_color(p, "unrated_color", &f.unrated_color), self.integer(p, "max", p.max as i32), self.number(p, "icon_size", p.icon_size)));
+                let c = crate::widgets::rating_bar::code(self, n);
+                self.call(&c, ind);
             }
             Kind::CountController => {
-                // right/counterbutton: limits, icons, colours, text style, content padding.
-                let f = &p.form;
-                let mut limits = String::new();
-                // Minimum / Maximum, or their variables (⚙: right/strips/counterbutton).
-                if let Some(v) = crate::bindings::dart_value(self.project, p, "count_min").or_else(|| f.count_min.or(p.limit.then_some(p.min)).map(|v| (v as i64).to_string())) { limits.push_str(&format!(", minimum: {v}")); }
-                if let Some(v) = crate::bindings::dart_value(self.project, p, "count_max").or_else(|| f.count_max.or(p.limit.then_some(p.max)).map(|v| (v as i64).to_string())) { limits.push_str(&format!(", maximum: {v}")); }
-                let count = crate::bindings::dart_value(self.project, p, "value").map(|v| format!("({v}).toInt()")).unwrap_or_else(|| format!("(_ffValues['{widget_id}'] as int?) ?? {}", p.value as i64));
-                let text_style = self.text_style_code(p, if p.style.is_empty() { "Title Large" } else { &p.style });
-                // Container Properties (right/strips/counterbutton): the box around the controller.
-                let fill = if p.fill == ColorRef::None { color(&ColorRef::theme("Secondary Background")) } else { self.bound_color(p, "fill", &p.fill) };
-                let border = if p.border_color == ColorRef::None { "Colors.transparent".to_string() } else { color(&p.border_color) };
-                let shadow = if p.elevation > 0.0 { format!(", boxShadow: [BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0, {:.1}))]", p.elevation * 2.0, p.elevation) } else { String::new() };
-                self.line(ind, &format!("Container(width: {}, height: {}, decoration: BoxDecoration(color: {fill}, borderRadius: BorderRadius.circular({:.1}), border: Border.all(color: {border}, width: {:.1}){shadow}), child:",
-                    self.dimension(p, "width", p.width_mode, p.width).unwrap_or("120.0".into()), self.dimension(p, "height", p.height_mode, p.height).unwrap_or("40.0".into()), p.radius, p.border_width));
-                self.line(ind + 1, &format!("FlutterFlowCountController(count: {count}, updateCount: (c) => safeSetState(() {{ _ffValues['{widget_id}'] = c; }}), stepSize: {}{limits}, decrementIcon: {}, incrementIcon: {}, iconSize: {:.1}, decrementColor: {}, incrementColor: {}, disabledColor: {}, textStyle: {text_style}, contentPadding: {}),",
-                    p.step.max(1.0) as i64,
-                    crate::bindings::dart_value(self.project, p, "decrement_icon").unwrap_or_else(|| icon(&f.decrement_icon)), crate::bindings::dart_value(self.project, p, "increment_icon").unwrap_or_else(|| icon(&f.increment_icon)),
-                    self.number(p, "control_icon_size", f.control_icon_size), self.bound_color(p, "decrement_color", &f.decrement_color), self.bound_color(p, "increment_color", &f.increment_color), self.bound_color(p, "disabled_icon_color", &f.disabled_icon_color), edge(&f.content_padding)));
-                self.line(ind, "),");
+                let c = crate::widgets::count_controller::code(self, n);
+                self.call(&c, ind);
             }
             Kind::PinCode => {
                 // right/pincode: every Pin Code Properties row.

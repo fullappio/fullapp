@@ -35,6 +35,8 @@ pub struct PanelCtx<'a> {
     pub undone: bool,
     /// The widget's Value Key (`inspector.testing_key`: a RichTextSpan's Testing section).
     pub testing_key: &'a mut String,
+    /// The panel's search, which keeps a sub-section open (CountController's Style and Container Properties).
+    pub query: &'a str,
 }
 
 pub enum Row {

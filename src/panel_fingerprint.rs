@@ -1392,6 +1392,44 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
     }
 
+    /// Clicking in the registry's Slider and RatingBar panels changes them: Show Value, Round Value and Disable (switches
+    /// through the props), Interactive (its inverse, ignoreGestures).
+    #[test]
+    fn panel_edits_reach_the_slider_and_the_rating_bar() {
+        let size = [1500.0, 9000.0];
+        fn find(shape: &egui::Shape, label: &str) -> Option<f32> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos.y + t.galley.size().y / 2.0),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        for (kind, labels) in [(Kind::Slider, &["Show Value", "Round Value", "Disable"][..]), (Kind::RatingBar, &["Interactive"][..])] {
+            let ctx = egui::Context::default();
+            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+            app.screenshot = None;
+            let mut project = Project::blank("Panels");
+            let node = Node::new(kind);
+            let id = node.id;
+            project.pages[0].root.children.push(node);
+            app.open_project(project, None);
+            app.left = LeftTab::Pages;
+            app.selected = Some(id);
+            app.right = RightTab::Properties;
+            // The switches sit at the right end of their rows.
+            for label in labels {
+                let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+                let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
+                crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, y));
+            }
+            let f = props(&app, id).form;
+            match kind {
+                Kind::Slider => assert_eq!((f.show_value, f.round_value, f.disabled), (true, false, true)),
+                _ => assert!(!f.interactive),
+            }
+        }
+    }
+
     #[test]
     fn panel_fingerprint_slider() {
         compare_clicked("slider", slider_configurations());

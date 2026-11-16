@@ -2923,6 +2923,70 @@ mod compact_tests {
         assert_eq!((back.props.spec["fill"].as_str(), back.props.spec["icon_color"].as_str()), ("#ff5722ff", "#e53935ff"));
     }
 
+    /// Slider, RatingBar and CountController with their registry props changed (a step, unset colours, rounding off, a
+    /// half icon count, no icon, the older projects' limits beside Minimum / Maximum, the text block, a variable) and
+    /// other fields of the same stored structs, then new ones, come back the same.
+    #[test]
+    fn form_values_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, TextOverflowMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| {
+            n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap());
+        };
+        let mut slider = Node::new(Kind::Slider);
+        let p = &mut slider.props;
+        p.value = 2.5;
+        p.min = -5.0;
+        p.form.step = Some(0.25);
+        p.color = ColorRef::None;
+        p.form.inactive_color = ColorRef::Custom([1, 2, 3, 4]);
+        p.form.show_value = true;
+        p.form.round_value = false;
+        p.form.decimals = 0;
+        p.form.disabled = true;
+        p.form.platform_android = false;
+        p.step = 3.0;
+        bind(&mut slider, "max", "Double");
+        let mut rating = Node::new(Kind::RatingBar);
+        let p = &mut rating.props;
+        p.max = 7.5;
+        p.icon.clear();
+        p.form.interactive = false;
+        p.form.icon_padding = [4.0, 0.5, 4.0, 0.0];
+        p.form.vertical = true;
+        p.form.unrated_color = ColorRef::None;
+        p.form.count_min = Some(2.0);
+        let mut counter = Node::new(Kind::CountController);
+        let p = &mut counter.props;
+        p.value = 3.0;
+        p.step = 0.0;
+        p.limit = true;
+        p.min = 2.0;
+        p.max = 8.0;
+        p.form.count_max = Some(9.0);
+        p.form.increment_icon.clear();
+        p.form.disabled_icon_color = ColorRef::None;
+        p.form.content_padding = [8.0, 2.0, 8.0, 2.5];
+        p.style.clear();
+        p.button.font_weight = 400;
+        p.bold = true;
+        p.text_overflow = Some(TextOverflowMode::Clip);
+        p.fill = ColorRef::None;
+        p.radius = 0.0;
+        p.elevation = 1.5;
+        p.form.vertical = true;
+        bind(&mut counter, "decrement_icon", "String");
+        // The agent reads them under their Flutter names.
+        let (s, r, c) = (compact_node(&slider), compact_node(&rating), compact_node(&counter));
+        assert_eq!((&s["props"]["stepSize"], &s["props"]["platformType"], &r["props"]["itemCount"], &r["props"]["ignoreGestures"]), (&serde_json::json!(0.25), &serde_json::json!("adaptive"), &serde_json::json!(7.5), &serde_json::json!(true)));
+        assert_eq!((&c["props"]["stepSize"], &c["props"]["maximum"], &c["props"]["limit"], &c["props"]["min"]), (&serde_json::json!(0), &serde_json::json!(9.0), &serde_json::json!(true), &serde_json::json!(2.0)));
+        for n in [slider, rating, counter, Node::new(Kind::Slider), Node::new(Kind::RatingBar), Node::new(Kind::CountController)] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:?}\n{:?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// TextFields with every registry prop changed (decoration, custom styles in each form the panel stores, password,
     /// text block, each border type as stored), Additional Properties fields and another spec entry, come back the same.
     #[test]
