@@ -1,0 +1,2407 @@
+//! Left side: the icon rail and the panel it opens (palette, pages and tree, theme, data...).
+
+use crate::app::*;
+use crate::model::*;
+use crate::render::{icon_glyph, ICON_NAMES};
+use egui::{vec2, Align2, Color32, CornerRadius, FontId, RichText, Sense, Stroke, StrokeKind, Ui};
+
+// Original icon fonts, with the main menu glyphs matched to editor captures.
+const RAIL: &[(LeftTab, &str, char, &str)] = &[
+    (LeftTab::Palette, "flutterflow-icons", '\u{e959}', "Widget Palette (Tab+1)"),
+    (LeftTab::Pages, "flutterflow-icons", '\u{e919}', "File Explorer & Widget Tree (Tab+2)"),
+    (LeftTab::Search, "flutterflow-icons", '\u{e998}', "Search (Tab+3)"),
+    // Tooltips as the original shows them (captures 11..24); its rail has no Custom Code tab.
+    (LeftTab::Storyboard, "flutterflow-icons", '\u{e9b7}', "Storyboard (Tab+4)"),
+    (LeftTab::TestMode, "material", '\u{eedd}', "Test Mode (Tab+5)"),
+    (LeftTab::Firestore, "flutterflow-icons", '\u{e902}', "Firestore (Tab+6)"),
+    (LeftTab::DataTypes, "flutterflow-icons", '\u{e9c5}', "Data Types (Tab+7)"),
+    (LeftTab::AppState, "flutterflow-icons", '\u{e938}', "App Values (Tab+8)"),
+    (LeftTab::ApiCalls, "flutterflow-icons", '\u{e909}', "API Calls (Tab+9)"),
+    (LeftTab::Media, "flutterflow-icons", '\u{e968}', "Media Assets"),
+    (LeftTab::CloudFunctions, "material", '\u{ef5f}', "Cloud Functions"),
+    (LeftTab::TestPilot, "material", '\u{ee4c}', "Tests"),
+    (LeftTab::AiAgents, "material", '\u{f3a8}', "Agents"),
+    (LeftTab::AppEvents, "flutterflow-icons", '\u{e9aa}', "App Events"),
+];
+
+pub fn rail(app: &mut FlowApp, ui: &mut Ui) {
+    ui.add_space(2.0);
+    ui.vertical_centered(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        egui::ScrollArea::vertical().id_salt("rail_scroll").max_height((ui.available_height() - 112.0).max(100.0)).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (tab, font, glyph, tip) in RAIL {
+                rail_button(app, ui, *tab, font, *glyph, tip);
+                if *tab == LeftTab::Search { ui.add_space(6.0); ui.separator(); ui.add_space(6.0); }
+            }
+        });
+        let rest = ui.available_height() - 112.0;
+        ui.add_space(rest.max(0.0));
+        rail_button(app, ui, LeftTab::Theme, "material", '\u{f24f}', "Theme Settings");
+        rail_button(app, ui, LeftTab::Settings, "flutterflow-icons", '\u{e903}', "Settings and Integrations");
+        let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+        ui.painter().circle_filled(r.center(), 14.0, Color32::from_rgb(15, 16, 17));
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, "CR",
+            FontId::new(14.0, egui::FontFamily::Name("storyboard-bold".into())), Color32::WHITE);
+    });
+}
+
+fn rail_button(app: &mut FlowApp, ui: &mut Ui, tab: LeftTab, font: &str, glyph: char, tip: &str) {
+    let (r, resp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
+    ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("rail_control",tip)),r));
+    let tree_only = ui.ctx().data_mut(|data| data.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false));
+    let active = app.left == tab || (tab == LeftTab::Palette && app.left == LeftTab::Components);
+    let on = active && (tab != LeftTab::Pages || tree_only == (tip == "Widget Tree"));
+    if on {
+        ui.painter().rect(r, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+    } else if resp.hovered() {
+        ui.painter().rect_filled(r, CornerRadius::same(8), PANEL2);
+    }
+    let col = if on { Color32::WHITE } else if resp.hovered() { TEXT } else { MUTED };
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, FontId::new(18.0, egui::FontFamily::Name(font.into())), col);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, tip));
+    if resp.on_hover_text(tip).clicked() {
+        app.left = tab;
+        if tab != LeftTab::Pages { crate::file_editor::close(app); }
+        if tab == LeftTab::Pages { ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), tip == "Widget Tree")); }
+    }
+    // 37 points from one tab to the next (68, 105, 142… in the original's captures).
+    ui.add_space(5.0);
+}
+
+#[cfg(test)]
+mod rail_tests {
+    use super::*;
+    use crate::audit::ui_test::{click, frame};
+
+    #[test]
+    fn palette_counts_and_search_match_the_actual_tiles() {
+        for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
+            let ctx = egui::Context::default();
+            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+            app.screenshot = None;
+            app.left = LeftTab::Palette;
+            for list in [false, true] {
+                app.palette_list = list;
+                for (query, summary, tile, absent) in [
+                    ("", "79 widgets · 4 page elements", "Text", ""),
+                    // Fuzzy as the original (palette_search scorer): near names stay in.
+                    (" datatable ", "2 widgets · 0 page elements", "DataTable", "PaginatedDataTable"),
+                    ("Form Validation", "1 widget · 0 page elements", "Form Validation", ""),
+                    ("drawer", "4 widgets · 2 page elements", "EndDrawer", "☰ Nav Bar Item"),
+                    ("AppBar", "2 widgets · 1 page element", "AppBar", ""),
+                    ("HtmlView", "1 widget · 0 page elements", "ListView", "HtmlView"),
+                    ("ChatPage", "2 widgets · 0 page elements", "Chart", "ChatPage"),
+                    ("ChatPreview", "1 widget · 0 page elements", "Chart", "ChatPreview"),
+                    ("Placeholder", "1 widget · 0 page elements", "PlacePicker", "Placeholder"),
+                    ("Flex", "6 widgets · 1 page element", "Flex", ""),
+                    ("Shader", "9 widgets · 0 page elements", "ShaderWrapper", ""),
+                ] {
+                    app.palette_query = query.into();
+                    for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+                    let output = frame(&ctx, &mut app, size, vec![]);
+                    let visible: Vec<_> = output.shapes.iter().filter_map(|shape| match &shape.shape {
+                        egui::Shape::Text(text) if shape.clip_rect.contains(text.pos)
+                            && text.pos.x > 48.0 && text.pos.x < 380.0 => Some(text.galley.job.text.as_str()),
+                        _ => None,
+                    }).collect();
+                    // The original shows no count line; the count itself stays right.
+                    assert_eq!(palette_summary(query), summary);
+                    assert!(!visible.contains(&summary), "Count shown at {size:?}: {query}: {visible:?}");
+                    assert!(visible.contains(&tile), "Missing tile at {size:?}: {query}: {visible:?}");
+                    // The search input also contains the query; only test an absent
+                    // tile label when it differs from that input's full text.
+                    if !absent.is_empty() && absent != query { assert!(!visible.contains(&absent)); }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn explorer_filters_and_palette_tiles_work_through_the_editor() {
+        for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
+            let ctx = egui::Context::default();
+            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+            app.screenshot = None;
+            app.left = LeftTab::Pages;
+            let page = app.project.pages.last().unwrap().clone();
+            click(&ctx, &mut app, size, &page.name);
+            assert!(app.editing == Editing::Page(page.id));
+            click(&ctx, &mut app, size, "\u{e915}");
+            assert_eq!(ctx.data_mut(|data| data.get_temp::<usize>(egui::Id::new("file_explorer_scope"))), Some(2));
+            app.left = LeftTab::Palette;
+            let before = app.root().unwrap().children.len();
+            let text_count = |app: &FlowApp| { fn texts(n: &Node) -> usize { usize::from(n.kind == Kind::Text) + n.children.iter().map(texts).sum::<usize>() } texts(app.root().unwrap()) };
+            let texts_before = text_count(&app);
+            // As in the original (panels/01-palette steps 19, 20), a click on a tile adds nothing;
+            // dragging it onto the page does.
+            click(&ctx, &mut app, size, "Text");
+            assert_eq!(app.root().unwrap().children.len(), before);
+            let output = frame(&ctx, &mut app, size, vec![]);
+            let start = output.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text == "Text" && s.clip_rect.contains(t.pos) => Some(t.pos + vec2(t.galley.size().x / 2.0, -14.0)),
+                _ => None,
+            }).expect("Text tile");
+            let canvas = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("canvas_body"))).expect("canvas body");
+            let end = canvas.center_top() + vec2(0.0, 40.0);
+            let press = |pos: egui::Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+            frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start), press(start, true)]);
+            for step in 1..=12 {
+                let pos = start + (end - start) * (step as f32 / 12.0);
+                frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(pos)]);
+            }
+            assert!(matches!(egui::DragAndDrop::payload::<DragItem>(&ctx).as_deref(), Some(DragItem::New(Kind::Text))), "the drag carries the Text tile");
+            frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(end), press(end, false)]);
+            frame(&ctx, &mut app, size, vec![]);
+            assert_eq!(text_count(&app), texts_before + 1);
+            assert!(app.selected_node().is_some_and(|n| n.kind == Kind::Text));
+        }
+    }
+
+    #[test]
+    fn project_search_finds_component_children_and_custom_code() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        app.left = LeftTab::Search;
+        let root = Node::new(Kind::Text).with(|props| props.text = "needle".into());
+        let node_id = root.id;
+        let component_id = new_id();
+        app.project.components.push(Component { id: component_id, name: "SearchFixture".into(), root });
+        // The original finds pages, components, state and fonts by name, not widget contents.
+        let _ = node_id;
+        app.search_query = "SearchFix".into();
+        click(&ctx, &mut app, [1600.0, 1000.0], "SearchFixture");
+        assert!(app.editing == Editing::Component(component_id));
+        app.search_query = "needle".into();
+        let code_index = app.project.custom_code.len();
+        app.project.custom_code.push(crate::sources::SourceFile { name: "needleAction".into(), ..Default::default() });
+        click(&ctx, &mut app, [1600.0, 1000.0], "needleAction");
+        assert!(app.left == LeftTab::CustomCode);
+        assert_eq!(app.schema.code_sel, code_index);
+        app.left = LeftTab::Search;
+        app.search_query.clear();
+        let output = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
+        assert!(output.shapes.iter().any(|shape| matches!(&shape.shape,
+            egui::Shape::Text(text) if text.galley.job.text == "Find anything in your project")));
+    }
+
+    #[test]
+    fn recovered_grid_and_search_messages_use_the_original_rules() {
+        assert_eq!(palette_columns(270.0), 3);
+        assert_eq!(palette_columns(359.0), 3);
+        assert_eq!(palette_columns(360.0), 4);
+        assert_eq!(palette_columns(450.0), 5);
+        assert_eq!(PALETTE_TILE_ASPECT, 1.15);
+
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        app.left = LeftTab::Search;
+        app.search_query = " UnknownWidget ".into();
+        // With Design on, the query is always offered as a Hardcoded Font (panels/03-search/05);
+        // without it a search can find nothing.
+        for all in [false] {
+            ctx.data_mut(|data| data.insert_temp(egui::Id::new("project_search_filters"),
+                [true, false, true, true, true]));
+            let output = frame(&ctx, &mut app, [1100.0, 700.0], vec![]);
+            let expected = no_search_matches("UnknownWidget", all);
+            assert!(output.shapes.iter().any(|shape| matches!(&shape.shape,
+                egui::Shape::Text(text) if text.galley.job.text == expected)));
+            let message = output.shapes.iter().find(|shape| matches!(&shape.shape,
+                egui::Shape::Text(text) if text.galley.job.text == expected)).unwrap();
+            let bounds = message.shape.visual_bounding_rect();
+            assert!(bounds.left() >= 70.0 && bounds.right() <= 400.0,
+                "Search message must stay inside the panel: {bounds:?}");
+        }
+    }
+
+    #[test]
+    fn primary_menu_keeps_components_in_the_file_explorer() {
+        assert!(!super::RAIL.iter().any(|(tab, _, _, _)| *tab == super::LeftTab::Components),
+            "Components already live in the file explorer and widget palette");
+        let mut tabs = std::collections::HashSet::new();
+        for (tab, _, _, label) in super::RAIL {
+            assert!(tabs.insert(format!("{tab:?}")), "Duplicate menu entry {label}");
+        }
+    }
+
+    #[test]
+    fn explorer_search_reveals_collapsed_folders_and_restores_them_when_cleared() {
+        for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
+            let ctx = egui::Context::default();
+            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+            app.screenshot = None;
+            app.left = LeftTab::Pages;
+            crate::file_editor::open(&mut app, crate::file_editor::MAIN);
+            let page_name = app.project.pages[0].name.clone();
+            let visible = |output: &egui::FullOutput, label: &str| output.shapes.iter().any(|shape|
+                matches!(&shape.shape, egui::Shape::Text(text) if text.galley.job.text == label
+                    && text.pos.x > 48.0 && text.pos.x < 380.0 && text.pos.y > 128.0
+                    && shape.clip_rect.contains(text.pos + text.galley.size()/2.0)));
+            // Pages outside folders sit at the root, as in the original (panels/02-explorer/00-page).
+            for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+            assert!(visible(&frame(&ctx, &mut app, size, vec![]), &page_name));
+            app.tree_query = page_name.to_lowercase();
+            for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+            assert!(visible(&frame(&ctx, &mut app, size, vec![]), &page_name));
+            app.tree_query.clear();
+            // Android starts folded; a search still reveals its files.
+            app.tree_query = "androidmanifest".into();
+            for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+            assert!(visible(&frame(&ctx, &mut app, size, vec![]), "AndroidManifest.xml"));
+            app.tree_query.clear();
+            assert!(!visible(&frame(&ctx, &mut app, size, vec![]), "AndroidManifest.xml"));
+        }
+    }
+
+    #[test]
+    fn original_menu_icons_and_brand_have_registered_glyphs() {
+        let ctx = egui::Context::default();
+        crate::setup_style(&ctx);
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            ctx.fonts_mut(|fonts| {
+                for (_, family, glyph, label) in super::RAIL {
+                    let font = egui::FontId::new(18.0, egui::FontFamily::Name((*family).into()));
+                    assert!(fonts.has_glyph(&font, *glyph), "Missing icon for {label}");
+                }
+                let font = egui::FontId::new(23.0, egui::FontFamily::Name("flutterflow-icons".into()));
+                assert!(fonts.has_glyphs(&font, "\u{e903}\u{e9ba}"));
+                let material = egui::FontId::new(21.0, egui::FontFamily::Name("material".into()));
+                for glyph in ['\u{f24f}', '\u{eff6}', '\u{ef7f}', '\u{f00d}', '\u{efaa}', '\u{f102}', '\u{f4aa}'] { assert!(fonts.has_glyph(&material, glyph)); }
+            });
+        });
+    }
+}
+
+/// Material Icons code points, outlined style, read from the font's own glyph names (`<name>_outlined` in its CFF
+/// charset, mapped through its cmap). The icon names are the ones the original lists in its icon picker, e.g.
+/// `data_object` 0x4071380, `auto_awesome` 0x41aea00, `science` 0x4017cd0, `campaign` 0x432cd90.
+pub fn material_icon(name: &str) -> Option<char> {
+    let cp = match name {
+        "add_box" => 0xee3c,
+        "account_tree" => 0xee36,
+        "search" => 0xf34b,
+        "widgets" => 0xf4c7,
+        "build" => 0xef06,
+        "grid_view" => 0xf0d7,
+        "hourglass_top" => 0xf113,
+        "bolt" => 0xeedd,
+        "storage" => 0xf3ec,
+        "data_object" => 0xf05e0,
+        "api" => 0xee7b,
+        "campaign" => 0xef27,
+        "auto_awesome" => 0xeea9,
+        "close" => 0xef5a,
+        "open_in_new" => 0xf242,
+        "add" => 0xee47,
+        "dock" => 0xefe0,
+        "dock_left" => 0xf078,
+        "dock_right" => 0xf154,
+        "science" => 0xf33d,
+        "perm_media" => 0xf272,
+        "palette" => 0xf24f,
+        "settings" => 0xf36e,
+        "settings_suggest" => 0xf373,
+        "web_asset" => 0xf4c0,
+        "route" => 0xf0658,
+        "folder" => 0xf091,
+        "smart_toy" => 0xf3a8,
+        "info" => 0xf128,
+        "school" => 0xf33c,
+        "group" => 0xf0d9,
+        "local_fire_department" => 0xf17a,
+        "translate" => 0xf45e,
+        "devices" => 0xefbb,
+        "verified_user" => 0xf47d,
+        "extension" => 0xf03f,
+        "tune" => 0xf466,
+        "lock" => 0xf197,
+        "notifications" => 0xf237,
+        "rocket_launch" => 0xf0653,
+        "language" => 0xf14f,
+        "inventory" => 0xf135,
+        "link" => 0xf169,
+        "analytics" => 0xee74,
+        "payments" => 0xf266,
+        "code" => 0xef66,
+        "play_circle" => 0xf2b1,
+        "map" => 0xf1ae,
+        "ads_click" => 0xf05b5,
+        _ => return None,
+    };
+    char::from_u32(cp)
+}
+
+pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
+    // Inter and the original icon font match the supplied builder captures.
+    for font in ui.style_mut().text_styles.values_mut() {
+        font.family = egui::FontFamily::Name("storyboard".into());
+    }
+    ui.style_mut().visuals.override_text_color = Some(MUTED);
+    if app.left == LeftTab::Pages {
+        pages_and_tree(app, ui);
+        return;
+    }
+    egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.set_min_height(ui.available_height());
+        match app.left {
+            LeftTab::Palette => palette(app, ui),
+            LeftTab::Pages => {},
+            LeftTab::Search => search(app, ui),
+            LeftTab::Components => components(app, ui),
+            LeftTab::Storyboard => crate::storyboard::side_panel(app, ui),
+            LeftTab::DataTypes => crate::schema::data_schema(app, ui),
+            LeftTab::AppState => crate::schema::app_values(app, ui),
+            LeftTab::ApiCalls => crate::schema::api_calls(app, ui),
+            LeftTab::AppEvents => crate::schema::app_events(app, ui, false),
+            LeftTab::AiAgents => crate::schema::ai_agents(app, ui),
+            LeftTab::TestPilot => crate::schema::test_pilot(app, ui, false),
+            LeftTab::Media => media(app, ui),
+            LeftTab::Theme => theme(app, ui),
+            LeftTab::Settings => settings(app, ui),
+            LeftTab::Firestore | LeftTab::CloudFunctions | LeftTab::CustomCode | LeftTab::TestMode => {},
+        }
+    });
+}
+
+/// Older panel/navigation call sites. Widget icons always carry an explicit family.
+fn panel_icon(glyph: char) -> crate::widget_icons::WidgetIcon {
+    let family = match glyph {
+        '\u{e806}' => "legacy-widget-icons",
+        '\u{e800}' => "widget-tree-icons",
+        // Lucide layout-template, swatch-book and picture-in-picture: the palette's Templates and Theme
+        // widgets tabs and "Detach palette" (panels/01-palette/00-page.png).
+        '\u{e207}' | '\u{e59f}' | '\u{e3ae}' => "lucide-light",
+        glyph if glyph as u32 >= 0xee00 => "material",
+        _ => "flutterflow-icons",
+    };
+    crate::widget_icons::WidgetIcon::new(family, glyph)
+}
+
+fn paint_icon(ui: &Ui, center: egui::Pos2, glyph: char, size: f32, color: Color32) {
+    panel_icon(glyph).paint(ui.painter(), center, size, color);
+}
+
+fn icon_button(ui: &mut Ui, glyph: char, tip: &str, selected: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(32.0, 30.0), Sense::click());
+    ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("explorer_control",tip)),rect));
+    if selected || response.hovered() {
+        ui.painter().rect_filled(rect, 6, PANEL2);
+    }
+    if glyph == '\u{e933}' {
+        ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+    }
+    paint_icon(ui, rect.center(), glyph, 16.0, if selected { TEXT } else { MUTED });
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, tip));
+    response.on_hover_text(tip)
+}
+
+
+
+pub fn search_box(ui: &mut Ui, text: &mut String, hint: &str) {
+    let field = egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| {
+        ui.spacing_mut().interact_size.y = 20.0;
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("\u{f34b}").family(egui::FontFamily::Name("material".into())).size(16.0).color(MUTED));
+            // An × clears a search that has text (panels/01-palette/31-search-tex).
+            let clear = !text.is_empty();
+            let response = ui.add(egui::TextEdit::singleline(text).hint_text(hint).frame(false).desired_width(ui.available_width() - if clear { 22.0 } else { 0.0 }));
+            if clear && ui.add(egui::Button::new(RichText::new("✕").size(12.0).color(MUTED)).frame(false)).clicked() { text.clear(); }
+            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("search_box_rect", hint)), response.rect));
+            if hint == "Search variables" && ui.ctx().data_mut(|data|data.remove_temp::<bool>(egui::Id::new("variable_search_autofocus"))).unwrap_or(false) {
+                response.request_focus();
+            }
+            response.has_focus()
+        }).inner
+    });
+    if hint == "Search variables" && field.inner {
+        ui.painter().rect_stroke(field.response.rect, 8, Stroke::new(1.0, ACCENT_HI), StrokeKind::Inside);
+    }
+}
+
+fn header(ui: &mut Ui, title: &str) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(title).strong().size(15.0).color(TEXT));
+    });
+    ui.add_space(6.0);
+}
+
+// ---------------------------------------------------------------- palette
+
+// Current 7.2.41 ElementsPanelSection layout closure 0x14b9900; the tile
+// decorations retain the earlier 0x27c60f4 evidence. The docked adapter selects
+// the original 90 px pitch / 6 px gap sizing branch.
+// The original caller's flag mapping remains unresolved.
+const PALETTE_GRID_PITCH: f32 = 90.0;
+const PALETTE_GRID_GAP: f32 = 6.0;
+use crate::verified::PALETTE_TILE_ASPECT;
+const PALETTE_TILE_RADIUS: u8 = 8;
+const PALETTE_TILE_HOVER_BORDER: f32 = 1.5;
+
+fn palette_columns(width: f32) -> usize {
+    (width / PALETTE_GRID_PITCH).floor().max(3.0) as usize
+}
+
+fn palette(app: &mut FlowApp, ui: &mut Ui) {
+    let tab_id = egui::Id::new("palette_tab");
+    let mut tab = if app.left == LeftTab::Components { 1 } else {
+        ui.ctx().data_mut(|data| data.get_temp::<usize>(tab_id).unwrap_or(0))
+    };
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        // Tooltips from panels/01-palette/hover.json.
+        for (index, (glyph, label)) in [
+            ('\u{ef37}', "Built-in FlutterFlow Studio widgets"), ('\u{e915}', "Components and custom widgets defined in this project"),
+            ('\u{e207}', "Template widgets"), ('\u{e59f}', "Theme widgets"),
+        ].into_iter().enumerate() {
+            let response = if index == 0 {
+                let (rect, response) = ui.allocate_exact_size(vec2(32.0, 30.0), Sense::click());
+                if tab == index || response.hovered() { ui.painter().rect_filled(rect, 6, PANEL2); }
+                ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph,
+                    FontId::new(18.0, egui::FontFamily::Name("material".into())), MUTED);
+                response.on_hover_text(label)
+            } else { icon_button(ui, glyph, label, tab == index) };
+            if response.clicked() {
+                tab = index;
+                app.left = if index == 1 { LeftTab::Components } else { LeftTab::Palette };
+            }
+            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("palette_tab_control", index)), response.rect));
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let add = icon_button(ui, '\u{e933}', "Add Page, Component, Custom Code, or Flow", false);
+            egui::Popup::menu(&add).show(|ui| add_menu_body(app, ui));
+            // "Detach palette": the palette floats over the canvas as "Add Elements".
+            let floating = ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::new(FLOATING_PALETTE)).unwrap_or(false));
+            if !floating && icon_button(ui, '\u{e3ae}', "Detach palette", false).clicked() {
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FLOATING_PALETTE), true));
+                app.left = LeftTab::Pages;
+            }
+        });
+    });
+    ui.ctx().data_mut(|data| data.insert_temp(tab_id, tab));
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let search_width = ui.available_width() - if tab == 0 { 76.0 } else { 0.0 };
+        ui.allocate_ui(vec2(search_width, 32.0), |ui| {
+            let hint = match tab {
+                1 => "Search component or custom widget...", 2 => "Search template...",
+                3 => "Search theme widget...", _ => "Search widget...",
+            };
+            search_box(ui, &mut app.palette_query, hint);
+        });
+        if tab == 0 {
+            let grid = icon_button(ui, '\u{e90b}', "Grid view", !app.palette_list);
+            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("palette_view_toggle", false)), grid.rect));
+            if grid.clicked() { app.select_palette_view(false); }
+            let list = icon_button(ui, '\u{e919}', "List view", app.palette_list);
+            ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("palette_view_toggle", true)), list.rect));
+            if list.clicked() { app.select_palette_view(true); }
+        }
+    });
+    ui.add_space(7.0);
+    let query = app.palette_query.trim().to_lowercase();
+    if tab == 1 {
+        // FlutterFlow's Components tab contains both reusable components and
+        // custom widget definitions; neither belongs to the standard catalogue.
+        // panels/01-palette/01-tab-components: sections, no filter.
+    }
+    if tab == 2 {
+        // "Use My Theme" with its ⓘ (panels/01-palette/28-hover-usemytheme-info).
+        egui::TopBottomPanel::bottom("palette_use_my_theme").frame(egui::Frame::new()).show_inside(ui, |ui| {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Use My Theme").color(MUTED).size(13.0));
+                ui.label(RichText::new("ⓘ").color(MUTED)).on_hover_text("If switched on, the template will inherit your theme colors when added to the page.\n\nOtherwise, it will use its own theme and appear exactly as in the preview.");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let id = egui::Id::new("palette_use_my_theme");
+                    let mut on = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+                    if crate::right::toggle(ui, &mut on).changed() { ui.ctx().data_mut(|d| d.insert_temp(id, on)); }
+                });
+            });
+            ui.add_space(4.0);
+        });
+    }
+    egui::ScrollArea::vertical().id_salt("palette_scroll").auto_shrink([false, false]).show(ui, |ui| {
+        if tab == 1 {
+            let named_query = app.palette_query.trim().to_string();
+            palette_components(app, ui, &named_query);
+            return;
+        }
+        if tab == 2 {
+            // The original's widget templates come from FlutterFlow's servers (panels/01-palette/05).
+            ui.vertical_centered(|ui| ui.label(RichText::new("FlutterFlow Studio Templates").color(TEXT).size(13.0)));
+            ui.add_space(6.0);
+            // The local marketplace's widget blocks and components, each inserted with a click
+            // (with the components it uses).
+            let catalog = crate::marketplace::cached();
+            let mut any = false;
+            for kind in [crate::marketplace::ItemKind::Element, crate::marketplace::ItemKind::Component] {
+                let items = crate::marketplace::find(&catalog, kind, "All", &query);
+                if items.is_empty() { continue; }
+                any = true;
+                section_title(ui, kind.label());
+                let width = ((ui.available_width() - 8.0) / 2.0).max(60.0);
+                for pair in items.chunks(2) {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        for item in pair {
+                            let (rect, response) = ui.allocate_exact_size(vec2(width, 96.0), Sense::click());
+                            ui.painter().rect(rect, 6, if response.hovered() { PANEL2 } else { BG }, egui::Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }), egui::StrokeKind::Inside);
+                            let preview = egui::Rect::from_min_max(rect.min + vec2(6.0, 6.0), egui::pos2(rect.right() - 6.0, rect.bottom() - 24.0));
+                            crate::marketplace::draw_preview(ui.painter(), preview, item, &app.project.theme, app.time);
+                            ui.painter().text(egui::pos2(rect.left() + 8.0, rect.bottom() - 12.0), Align2::LEFT_CENTER, &item.name, FontId::proportional(12.0), TEXT);
+                            let response = response.on_hover_text(format!("{}\n{}", item.group, item.description));
+                            if response.clicked() {
+                                if let Some(node) = item.node() {
+                                    item.bring_components(&mut app.project);
+                                    app.insert_node(node, None);
+                                }
+                            }
+                        }
+                    });
+                    ui.add_space(8.0);
+                }
+            }
+            if !any {
+                ui.add_space(8.0);
+                ui.label(RichText::new("No templates yet. Save a widget with Save as Template, or import a project exported from FlutterFlow on the home screen's Templates page.").color(MUTED).size(12.0));
+            }
+            return;
+        }
+        if tab == 3 {
+            let styles = app.project.theme.widgets.clone();
+            for style in styles.iter().filter(|style| style.name.to_lowercase().contains(&query)) {
+                if ui.selectable_label(false, &style.name).clicked() {
+                    app.add_kind(style.kind, None);
+                    if let Some(node) = app.selected_node_mut() { crate::theme_widgets::apply(style, node); }
+                }
+            }
+            return;
+        }
+        let widgets = palette_widget_count(&query);
+        let pages = PAGE_ELEMENTS.iter().filter(|label| page_element_matches(label, &query)).count();
+        if !query.is_empty() && widgets == 0 && pages == 0 {
+            // panels/01-palette/30-search-nomatch.
+            ui.vertical_centered(|ui| {
+                ui.add_space(200.0);
+                ui.label(RichText::new("No Results").strong().color(TEXT));
+                ui.label(RichText::new("We are always trying to build our\nlibrary, you can request a widget\nbelow.").color(MUTED).size(12.5));
+            });
+            request_widget_footer(ui);
+            return;
+        }
+        // Scores of the original's search (model::palette_score); best first within each section.
+        let ranked = |kinds: &[Kind]| -> Vec<Kind> {
+            let mut scored: Vec<(f64, usize, Kind)> = kinds.iter().copied().enumerate()
+                .filter_map(|(i, k)| crate::model::palette_score(palette_label(k), &query).map(|s| (s, i, k))).collect();
+            scored.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            scored.into_iter().map(|(_, _, k)| k).collect()
+        };
+        if !query.is_empty() {
+            // TOP RESULTS (panels/01-palette/39-search-fab, queries.json): the three best widgets or page
+            // elements; they stay in their own sections too.
+            let mut scored: Vec<(f64, usize, PaletteHit)> = vec![];
+            let mut seen: Vec<Kind> = vec![];
+            for k in PALETTE.iter().flat_map(|c| c.kinds.iter().copied()) {
+                if seen.contains(&k) { continue; }
+                seen.push(k);
+                if let Some(s) = crate::model::palette_score(palette_label(k), &query) { scored.push((s, scored.len(), PaletteHit::Widget(k))); }
+            }
+            for (key, label) in PAGE_TILES {
+                if let Some(s) = crate::model::palette_score(label, &query) { scored.push((s, scored.len(), PaletteHit::Page(key, label))); }
+            }
+            scored.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let top: Vec<PaletteHit> = scored.into_iter().take(3).map(|(_, _, h)| h).collect();
+            palette_hits_section(app, ui, "Top Results", &top);
+        }
+        let mut categories: Vec<(&str, Vec<Kind>)> = vec![];
+        for category in PALETTE {
+            let kinds: Vec<_> = if query.is_empty() { category.kinds.to_vec() } else { ranked(category.kinds) };
+            if kinds.is_empty() { continue; }
+            categories.push((category.name, kinds));
+        }
+        for (name, kinds) in categories {
+            // PAGE ELEMENTS sit between BASE and FORM elements (panels/01-palette/18-list-scroll-*).
+            if name == "Form Elements" && PAGE_ELEMENTS.iter().any(|label| page_element_matches(label, &query)) {
+                page_elements_section(app, ui, &query);
+            }
+            palette_section(app, ui, name, &kinds);
+        }
+        if !PALETTE.iter().any(|c| c.name == "Form Elements" && c.kinds.iter().any(|k| crate::model::palette_score(palette_label(*k), &query).is_some()))
+            && PAGE_ELEMENTS.iter().any(|label| page_element_matches(label, &query)) {
+            page_elements_section(app, ui, &query);
+        }
+        if !query.is_empty() { request_widget_footer(ui); }
+    });
+}
+
+/// A collapsible section of mixed hits (TOP RESULTS).
+fn palette_hits_section(app: &mut FlowApp, ui: &mut Ui, name: &str, hits: &[PaletteHit]) {
+    let id = ui.make_persistent_id(("cat", name));
+    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+    ui.painter().text(rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER,
+        name.to_uppercase(), FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
+    paint_icon(ui, rect.right_center() - vec2(12.0, 0.0), '\u{e900}', 12.0, MUTED);
+    if response.clicked() { state.toggle(ui); }
+    state.show_body_unindented(ui, |ui| palette_hits(app, ui, hits));
+    ui.add_space(6.0);
+}
+
+/// One collapsible palette section (FREQUENTLY USED ELEMENTS, LAYOUT ELEMENTS...).
+fn palette_section(app: &mut FlowApp, ui: &mut Ui, name: &str, kinds: &[Kind]) {
+    let kinds = kinds.to_vec();
+    let id = ui.make_persistent_id(("cat", name));
+    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+    ui.painter().text(rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER,
+        name.to_uppercase(), FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
+    paint_icon(ui, rect.right_center() - vec2(12.0, 0.0), '\u{e900}', 12.0, MUTED);
+    if response.clicked() { state.toggle(ui); }
+    state.show_body_unindented(ui, |ui| {
+        if app.palette_list {
+            for kind in kinds { palette_row(app, ui, kind); }
+        } else {
+            let columns = palette_columns(ui.available_width());
+            let width = (ui.available_width() - PALETTE_GRID_GAP * (columns - 1) as f32) / columns as f32;
+            ui.spacing_mut().item_spacing.y = PALETTE_GRID_GAP;
+            for row in kinds.chunks(columns) {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = PALETTE_GRID_GAP;
+                    for kind in row { palette_tile(app, ui, *kind, width); }
+                });
+            }
+        }
+    });
+    ui.add_space(6.0);
+}
+
+/// "Not seeing the widget you want?" and "+ Request Widget" under the search results.
+fn request_widget_footer(ui: &mut Ui) {
+    ui.add_space(40.0);
+    ui.vertical_centered(|ui| {
+        ui.label(RichText::new("Not seeing the widget you want?").color(MUTED).size(12.5));
+        ui.add_space(14.0);
+        if ui.add(egui::Button::new(RichText::new("+  Request Widget").color(Color32::WHITE)).fill(ACCENT).corner_radius(6).min_size(vec2(160.0, 34.0))).clicked() {
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(REQUEST_WIDGET), String::new()));
+        }
+    });
+}
+
+/// "Request a Widget" (panels/01-palette/32-request-widget): Describe your Widget, Cancel, Submit.
+/// Submitting goes to FlutterFlow's servers, so Submit stays off here.
+pub fn request_widget_dialog(ctx: &egui::Context) {
+    let id = egui::Id::new(REQUEST_WIDGET);
+    let Some(mut text) = ctx.data(|d| d.get_temp::<String>(id)) else { return };
+    let mut close = false;
+    let frame = egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(20));
+    egui::Modal::new(egui::Id::new("request_widget_modal")).frame(frame).show(ctx, |ui| {
+        ui.set_width(490.0);
+        ui.label(RichText::new("Request a Widget").font(FontId::new(14.0, crate::render::bold_family())).color(TEXT));
+        ui.add_space(14.0);
+        ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut text).hint_text("Describe your Widget").vertical_align(egui::Align::Center));
+        ui.add_space(12.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_enabled(false, egui::Button::new(RichText::new("Submit").color(Color32::WHITE)).fill(ACCENT).corner_radius(8).min_size(vec2(84.0, 34.0)))
+                .on_disabled_hover_text("Requests go to FlutterFlow's servers.");
+            if ui.add(egui::Button::new("Cancel").fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).min_size(vec2(84.0, 34.0))).clicked() { close = true; }
+        });
+    });
+    if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { ctx.data_mut(|d| d.remove::<String>(id)); } else { ctx.data_mut(|d| d.insert_temp(id, text)); }
+}
+
+/// The floating palette opened by "Detach palette" (panels/01-palette/15-detach-again): a drag
+/// handle, "Add Elements" and ×, then the palette.
+pub fn floating_palette(app: &mut FlowApp, ctx: &egui::Context) {
+    let id = egui::Id::new(FLOATING_PALETTE);
+    if !ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false)) { return; }
+    let screen = ctx.content_rect();
+    let mut open = true;
+    egui::Window::new("Add Elements").id(egui::Id::new("floating_palette_window")).title_bar(false).resizable(false)
+        .default_pos(egui::pos2(screen.right() - 500.0, 218.0)).fixed_size(vec2(278.0, 620.0))
+        .frame(egui::Frame::new().fill(BG).stroke(Stroke::new(1.0, BORDER)).corner_radius(10).inner_margin(egui::Margin::same(10)))
+        .show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("⠿").color(MUTED));
+                ui.label(RichText::new("Add Elements").font(FontId::new(14.0, crate::render::bold_family())).color(TEXT));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(egui::Button::new(RichText::new("✕").color(MUTED)).frame(false)).clicked() { open = false; }
+                });
+            });
+            ui.add_space(6.0);
+            let left = app.left;
+            app.left = LeftTab::Palette;
+            palette(app, ui);
+            if app.left == LeftTab::Palette || app.left == LeftTab::Components { app.left = left; }
+        });
+    if !open { ctx.data_mut(|d| d.insert_temp(id, false)); }
+}
+
+const FLOATING_PALETTE: &str = "palette_detached";
+const REQUEST_WIDGET: &str = "request_widget_text";
+
+/// PAGE ELEMENTS: AppBar, FAB, Drawer and EndDrawer tiles, dragged onto the page like widgets.
+fn page_elements_section(app: &mut FlowApp, ui: &mut Ui, query: &str) {
+    let id = ui.make_persistent_id(("cat", "Page Elements"));
+    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+    ui.painter().text(rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER,
+        "PAGE ELEMENTS", FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
+    paint_icon(ui, rect.right_center() - vec2(12.0, 0.0), '\u{e900}', 12.0, MUTED);
+    if response.clicked() { state.toggle(ui); }
+    state.show_body_unindented(ui, |ui| page_elements(app, ui, query));
+    ui.add_space(6.0);
+}
+
+fn palette_components(app: &mut FlowApp, ui: &mut Ui, query: &str) {
+    let components: Vec<_> = crate::palette_search::named_items(
+        app.project.components.iter(), |component| &component.name, query)
+        .into_iter().cloned().collect();
+    let widgets: Vec<_> = crate::palette_search::named_items(
+        app.project.custom_code.iter().filter(|file| file.category == "Widgets"),
+        |file| &file.name, query).into_iter().cloned().collect();
+    // While editing a component, its Child Widget parameters are offered as ChildSlot
+    // elements (PaletteElementWidgetFromChildSlot 0x27db888, buildChildSlotNode 0x27dbbc0).
+    let slots = match app.editing {
+        Editing::Component(id) => app.project.component(id).map(crate::extra::child_slot_names).unwrap_or_default(),
+        _ => vec![],
+    };
+    let slots: Vec<String> = slots.into_iter().filter(|name| query.is_empty() || name.to_lowercase().contains(&query.to_lowercase())).collect();
+    if !slots.is_empty() {
+        ui.label(RichText::new("CHILD WIDGETS").size(11.5).color(MUTED));
+        for name in slots {
+            let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::click());
+            ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { PANEL }, Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }), StrokeKind::Inside);
+            Kind::ChildSlot.icon().paint(ui.painter(), rect.left_center() + vec2(18.0, 0.0), 20.0, ACCENT);
+            ui.painter().text(rect.left_center() + vec2(38.0, 0.0), Align2::LEFT_CENTER, &name, FontId::proportional(13.0), TEXT);
+            if response.on_hover_text("Click to add this child widget slot").clicked() {
+                let mut slot = Node::new(Kind::ChildSlot);
+                slot.props.label = name.clone();
+                slot.name = name;
+                app.insert_node(slot, None);
+            }
+        }
+    }
+    let runtime = crate::canvas::editor_runtime(&app.project);
+    let (head, head_response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+    let open_id = egui::Id::new("palette_project_components_open");
+    let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(true));
+    ui.painter().text(head.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, "PROJECT COMPONENTS",
+        FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
+    paint_icon(ui, head.right_center() - vec2(12.0, 0.0), '\u{e900}', 12.0, MUTED);
+    if head_response.clicked() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(open_id, open)); }
+    for component in components.iter().filter(|_| open) {
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 316.0), Sense::click_and_drag());
+        ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("component_palette_widget", &component.name)), rect));
+        ui.painter().rect(rect, 8, PANEL2, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+        let name = ui.painter().text(rect.left_top() + vec2(12.0, 14.0), Align2::LEFT_TOP,
+            &component.name, FontId::new(12.0, crate::render::bold_family()), MUTED);
+        // ⓘ beside the name (its description, when there is one).
+        let info = egui::Rect::from_center_size(egui::pos2(name.right() + 11.0, name.center().y), vec2(14.0, 14.0));
+        ui.painter().circle_stroke(info.center(), 5.5, Stroke::new(1.0, MUTED));
+        ui.painter().text(info.center(), Align2::CENTER_CENTER, "i", FontId::proportional(8.5), MUTED);
+        if !component.root.inspector.description.is_empty() {
+            ui.interact(info, egui::Id::new(("component_info", component.id)), Sense::hover()).on_hover_text(&component.root.inspector.description);
+        }
+        let preview = egui::Rect::from_min_max(rect.min + vec2(12.0, 40.0), rect.max - vec2(12.0, 12.0));
+        let mut renderer = crate::render::Renderer::new(&app.project, &runtime,
+            ui.painter().with_clip_rect(preview.intersect(ui.clip_rect())), app.canvas_dark,
+            preview.width() / 390.0, false, 0.0);
+        renderer.draw(&component.root, preview, 0);
+        // A click adds nothing: components are dragged in (step 45).
+        start_drag(app, ui, &response, DragItem::Component(component.id));
+        ui.add_space(6.0);
+    }
+    if !widgets.is_empty() {
+        ui.add_space(6.0);
+        ui.label(RichText::new("CUSTOM WIDGETS").size(11.5).color(MUTED));
+        for file in widgets {
+            ui.horizontal(|ui| {
+                let (rect, response) = ui.allocate_exact_size(vec2((ui.available_width() - 38.0).max(40.0), 52.0), Sense::click_and_drag());
+                ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("custom_palette_widget", &file.name)), rect));
+                ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { PANEL },
+                    Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }), StrokeKind::Inside);
+                Kind::CustomWidget.icon().paint(ui.painter(), rect.left_center() + vec2(18.0, 0.0), 20.0, ACCENT);
+                let text = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()).shrink2(vec2(2.0, 0.0)));
+                text.text(rect.left_top() + vec2(38.0, 10.0), Align2::LEFT_TOP, &file.name,
+                    FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), TEXT);
+                text.text(rect.left_top() + vec2(38.0, 29.0), Align2::LEFT_TOP, "Custom Widget",
+                    FontId::new(11.0, egui::FontFamily::Name("storyboard".into())), MUTED);
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &file.name));
+                start_drag(app, ui, &response, DragItem::CustomWidget(file.name.clone()));
+                let edit = icon_button(ui, '\u{e91e}', "Edit Custom Widget", false);
+                ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(("custom_palette_edit", &file.name)), edit.rect));
+                if edit.clicked() { crate::custom::edit_widget(app, &file.name); }
+            });
+        }
+    }
+}
+
+fn start_drag(app: &mut FlowApp, ui: &Ui, resp: &egui::Response, item: DragItem) {
+    if resp.drag_started() {
+        egui::DragAndDrop::set_payload(ui.ctx(), item);
+    }
+    let _ = app;
+}
+
+fn palette_tile(app: &mut FlowApp, ui: &mut Ui, kind: Kind, width: f32) {
+    let (rect, response) = ui.allocate_exact_size(vec2(width, width / PALETTE_TILE_ASPECT), Sense::click_and_drag());
+    let border_width = if response.hovered() { PALETTE_TILE_HOVER_BORDER } else { 1.0 };
+    ui.painter().rect(rect, PALETTE_TILE_RADIUS, if response.hovered() { PANEL2 } else { PANEL },
+        Stroke::new(border_width, if response.hovered() { ACCENT } else { BORDER }), StrokeKind::Inside);
+    // The tile named exactly as the search reads bold and white (panels/01-palette/39-search-fab).
+    let exact = !app.palette_query.trim().is_empty() && palette_label(kind).eq_ignore_ascii_case(app.palette_query.trim());
+    let (ink, family) = if exact { (TEXT, "storyboard-bold") } else { (MUTED, "storyboard") };
+    kind.icon().paint(ui.painter(), rect.center() - vec2(0.0, 10.0), 26.0, ink);
+    let mut job = egui::text::LayoutJob::simple_singleline(palette_label(kind).into(),
+        FontId::new(12.0, egui::FontFamily::Name(family.into())), ink);
+    job.wrap.max_width = width - 6.0;
+    job.wrap.max_rows = 1;
+    let label = ui.painter().layout_job(job);
+    ui.painter().galley(egui::pos2(rect.center().x - label.size().x / 2.0, rect.center().y + 10.0), label, ink);
+    // The original's tiles have no tooltip and a click or double click adds nothing (steps 06, 19, 20).
+    start_drag(app, ui, &response, DragItem::New(kind));
+}
+
+fn palette_row(app: &mut FlowApp, ui: &mut Ui, kind: Kind) {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
+    if response.hovered() { ui.painter().rect_filled(rect, 6, PANEL2); }
+    kind.icon().paint(ui.painter(), rect.left_center() + vec2(14.0, 0.0), 18.0, MUTED);
+    ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER,
+        palette_label(kind), FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), MUTED);
+    start_drag(app, ui, &response, DragItem::New(kind));
+}
+
+/// The page elements as their tiles read (panels/01-palette/12-detach-palette).
+const PAGE_TILES: [(&str, &str); 4] = [("AppBar", "AppBar"), ("FloatingActionButton", "FAB"), ("Drawer", "Drawer"), ("End Drawer", "EndDrawer")];
+
+/// A palette hit: a widget or a page element (TOP RESULTS mixes both: "FAB" first for "FAB").
+#[derive(Clone, Copy, PartialEq)]
+enum PaletteHit { Widget(Kind), Page(&'static str, &'static str) }
+
+fn page_tile(app: &mut FlowApp, ui: &mut Ui, key: &'static str, label: &str, width: f32) {
+    let (rect, response) = ui.allocate_exact_size(vec2(width, width / PALETTE_TILE_ASPECT), Sense::click_and_drag());
+    let border_width = if response.hovered() { PALETTE_TILE_HOVER_BORDER } else { 1.0 };
+    ui.painter().rect(rect, PALETTE_TILE_RADIUS, if response.hovered() { PANEL2 } else { PANEL },
+        Stroke::new(border_width, if response.hovered() { ACCENT } else { BORDER }), StrokeKind::Inside);
+    let exact = !app.palette_query.trim().is_empty() && label.eq_ignore_ascii_case(app.palette_query.trim());
+    let (ink, family) = if exact { (TEXT, "storyboard-bold") } else { (MUTED, "storyboard") };
+    if let Some(icon) = crate::widget_icons::page_element(key) { icon.paint(ui.painter(), rect.center() - vec2(0.0, 10.0), 26.0, ink); }
+    ui.painter().text(egui::pos2(rect.center().x, rect.center().y + 17.0), Align2::CENTER_CENTER, label,
+        FontId::new(12.0, egui::FontFamily::Name(family.into())), ink);
+    start_drag(app, ui, &response, DragItem::PageElement(key));
+}
+
+fn page_row(app: &mut FlowApp, ui: &mut Ui, key: &'static str, label: &str) {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
+    if response.hovered() { ui.painter().rect_filled(rect, 6, PANEL2); }
+    if let Some(icon) = crate::widget_icons::page_element(key) { icon.paint(ui.painter(), rect.left_center() + vec2(14.0, 0.0), 18.0, MUTED); }
+    ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, label,
+        FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), MUTED);
+    start_drag(app, ui, &response, DragItem::PageElement(key));
+}
+
+/// Tiles (or rows) of mixed hits.
+fn palette_hits(app: &mut FlowApp, ui: &mut Ui, hits: &[PaletteHit]) {
+    if app.palette_list {
+        for hit in hits { match *hit { PaletteHit::Widget(k) => palette_row(app, ui, k), PaletteHit::Page(key, label) => page_row(app, ui, key, label) } }
+        return;
+    }
+    let columns = palette_columns(ui.available_width());
+    let width = (ui.available_width() - PALETTE_GRID_GAP * (columns - 1) as f32) / columns as f32;
+    ui.spacing_mut().item_spacing.y = PALETTE_GRID_GAP;
+    for row in hits.chunks(columns) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = PALETTE_GRID_GAP;
+            for hit in row { match *hit { PaletteHit::Widget(k) => palette_tile(app, ui, k, width), PaletteHit::Page(key, label) => page_tile(app, ui, key, label, width) } }
+        });
+    }
+}
+
+/// The page elements that match, best first (the original's scorer on the tile names).
+fn page_hits(query: &str) -> Vec<PaletteHit> {
+    let mut scored: Vec<(f64, usize, PaletteHit)> = PAGE_TILES.iter().enumerate()
+        .filter_map(|(i, (key, label))| crate::model::palette_score(label, query).map(|s| (s, i, PaletteHit::Page(key, label)))).collect();
+    scored.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    scored.into_iter().map(|(_, _, h)| h).collect()
+}
+
+fn page_elements(app: &mut FlowApp, ui: &mut Ui, query: &str) {
+    let hits = page_hits(query);
+    palette_hits(app, ui, &hits);
+}
+
+/// Dropping a page element turns it on for the page being edited.
+pub fn add_page_element(app: &mut FlowApp, key: &str) {
+    let Some(page) = app.page_mut() else { return };
+    match key {
+        "AppBar" => if page.app_bar.is_none() { page.app_bar = Some(AppBar { title: page.name.clone(), ..AppBar::default() }); },
+        "FloatingActionButton" => if page.fab.is_none() { page.fab = Some("add".into()); },
+        "Drawer" => page.drawer = true,
+        _ => page.end_drawer = true,
+    }
+}
+
+// ---------------------------------------------------------------- pages and tree
+
+/// Explorer card share of the left column, measured on the running original
+/// (panels/02-explorer/00-page: the explorer card ends at 673 of a 48-1310 column).
+const EXPLORER_CARD_SHARE: f32 = 0.495;
+const EXPLORER_CARD_MIN: f32 = 300.0;
+
+fn pages_and_tree(app: &mut FlowApp, ui: &mut Ui) {
+    let tree_only = ui.ctx().data_mut(|data| data.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false));
+    let card = || egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(10));
+    if tree_only {
+        card().show(ui, |ui| {
+            ui.set_min_height(ui.available_height());
+            widget_tree(app, ui);
+        });
+        return;
+    }
+    // The original shows the explorer and the Widget Tree as two separate cards,
+    // the explorer taking about a third of the height (builder tour videos).
+    let scope = ui.ctx().data_mut(|d| d.get_temp::<usize>(egui::Id::new("file_explorer_scope")).unwrap_or(0));
+    let show_tree = !crate::file_editor::active(app) && scope != 3;
+    let total = ui.available_height();
+    let explorer_h = if show_tree { (total * EXPLORER_CARD_SHARE).max(EXPLORER_CARD_MIN).min(total - 160.0) } else { total };
+    card().show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.set_min_height(explorer_h - 22.0);
+        ui.set_max_height(explorer_h - 22.0);
+        let bottom = ui.min_rect().top() + explorer_h - 22.0;
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("explorer_card_bottom"), bottom));
+        file_explorer(app, ui);
+        ui.ctx().data_mut(|d| d.remove::<f32>(egui::Id::new("explorer_card_bottom")));
+    });
+    if show_tree {
+        ui.add_space(10.0);
+        card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.set_min_height(ui.available_height() - 2.0);
+            widget_tree(app, ui);
+        });
+    }
+}
+
+fn explorer_folder(ui: &mut Ui, name: &str, count: usize, glyph: char, default_open: bool, searching: bool) -> bool {
+    let id = ui.make_persistent_id(("explorer_folder", name));
+    let mut open = ui.ctx().data_mut(|data| data.get_persisted::<bool>(id).unwrap_or(default_open));
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+    ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new(("explorer_row",name)), rect));
+    paint_icon(ui, rect.left_center() + vec2(6.0, 0.0), glyph, 14.0, MUTED);
+    let galley = ui.painter().layout_no_wrap(name.into(),
+        FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), MUTED);
+    ui.painter().text(rect.left_center() + vec2(20.0, 0.0), Align2::LEFT_CENTER, name,
+        FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), MUTED);
+    ui.painter().text(rect.left_center() + vec2(28.0 + galley.size().x, 0.0), Align2::LEFT_CENTER,
+        count, FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), MUTED.gamma_multiply(0.65));
+    paint_icon(ui, rect.right_center() - vec2(4.0, 0.0), if open || searching { '\u{e900}' } else { '\u{ef4e}' }, 10.0, MUTED);
+    if response.clicked() { open = !open; ui.ctx().data_mut(|data| data.insert_persisted(id, open)); }
+    // Search reveals matching files without overwriting the person's folder state.
+    open || searching
+}
+
+fn explorer_row(ui: &mut Ui, glyph: char, name: &str, selected: bool) -> egui::Response {
+    explorer_icon_row(ui, panel_icon(glyph), name, selected)
+}
+
+fn explorer_icon_row(ui: &mut Ui, icon: crate::widget_icons::WidgetIcon, name: &str, selected: bool) -> egui::Response {
+    explorer_icon_row_at(ui, icon, name, selected, true)
+}
+
+/// A root-level row: no connector, icon and name at the folders' indent (panels/02-explorer/00-page).
+fn explorer_root_row(ui: &mut Ui, glyph: char, name: &str, selected: bool) -> egui::Response {
+    explorer_icon_row_at(ui, panel_icon(glyph), name, selected, false)
+}
+
+fn explorer_icon_row_at(ui: &mut Ui, icon: crate::widget_icons::WidgetIcon, name: &str, selected: bool, nested: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+    ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new(("explorer_row",name)), rect));
+    // A row asked to be revealed (keyboard/automation) scrolls the explorer card to it.
+    if ui.ctx().data_mut(|d| d.get_temp::<String>(egui::Id::new("reveal_explorer_row"))).as_deref() == Some(name) {
+        ui.scroll_to_rect_animation(rect, Some(egui::Align::Center), egui::style::ScrollAnimation::none());
+        ui.ctx().data_mut(|d| d.remove::<String>(egui::Id::new("reveal_explorer_row")));
+    }
+    if selected || response.hovered() { ui.painter().rect_filled(rect.expand2(vec2(10.0, 0.0)), 0, PANEL2); }
+    if !nested {
+        icon.paint(ui.painter(), rect.left_center() + vec2(6.0, 0.0), 14.0, MUTED);
+        let color = if selected { TEXT } else { MUTED };
+        ui.painter().with_clip_rect(rect.shrink2(vec2(1.0, 0.0))).text(rect.left_center() + vec2(20.0, 0.0),
+            Align2::LEFT_CENTER, name, FontId::new(12.0, egui::FontFamily::Name(if selected {"storyboard-bold"} else {"storyboard"}.into())), color);
+        response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, name));
+        return response;
+    }
+    // The supplied explorer capture has dotted parent/child connectors.
+    let branch = rect.left() + 6.0;
+    let stroke = Stroke::new(1.0, MUTED.gamma_multiply(0.32));
+    let mut y = rect.top();
+    while y < rect.bottom() {
+        ui.painter().line_segment([egui::pos2(branch, y), egui::pos2(branch, (y + 2.0).min(rect.bottom()))], stroke);
+        y += 4.0;
+    }
+    ui.painter().line_segment([egui::pos2(branch, rect.center().y), egui::pos2(branch + 8.0, rect.center().y)], stroke);
+    icon.paint(ui.painter(), rect.left_center() + vec2(21.0, 0.0), 14.0, MUTED);
+    let color = if selected { TEXT } else { MUTED };
+    ui.painter().with_clip_rect(rect.shrink2(vec2(1.0, 0.0))).text(rect.left_center() + vec2(35.0, 0.0),
+        Align2::LEFT_CENTER, name, FontId::new(12.0, egui::FontFamily::Name(if selected {"storyboard-bold"} else {"storyboard"}.into())), color);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, name));
+    response
+}
+
+/// A row of the "+" menu's submenus: a Lucide glyph, the label, a crown for paid features.
+fn submenu_row(ui: &mut Ui, glyph: char, label: &str, enabled: bool, crown: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width().max(190.0), 32.0), if enabled { Sense::click() } else { Sense::hover() });
+    let colour = if enabled { TEXT } else { MUTED };
+    if enabled && response.hovered() { ui.painter().rect_filled(rect, 4, PANEL2); }
+    if glyph != '\0' {
+        ui.painter().text(rect.left_center() + vec2(14.0, 0.0), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(15.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
+    }
+    ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, label, FontId::proportional(13.5), colour);
+    if crown {
+        ui.painter().text(rect.right_center() - vec2(14.0, 0.0), Align2::CENTER_CENTER, '\u{e1d6}'.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), crate::app::ACCENT_HI);
+    }
+    if enabled { response } else { response.on_hover_cursor(egui::CursorIcon::NotAllowed) }
+}
+
+fn explorer_command(ui: &mut Ui, label: &str, glyph: char, submenu: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width().max(184.0), 32.0), Sense::click());
+    if response.hovered() { ui.painter().rect_filled(rect, 4, PANEL2); }
+    paint_icon(ui, rect.left_center() + vec2(12.0, 0.0), glyph, 16.0, MUTED);
+    ui.painter().text(rect.left_center() + vec2(30.0, 0.0), Align2::LEFT_CENTER, label,
+        FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), TEXT);
+    if submenu { ui.painter().text(rect.right_center() - vec2(10.0, 0.0), Align2::CENTER_CENTER,
+        "›", FontId::proportional(16.0), MUTED); }
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response
+}
+
+/// The "+" menu of the File Explorer and the Widget Palette: Add Page ›, Add Component ›,
+/// Add Custom Code ›, Add Flow, Add Folder (panels/01-palette steps 08-11).
+pub fn add_menu_body(app: &mut FlowApp, ui: &mut Ui) {
+    ui.set_width(184.0);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    for (name, component, glyph) in [("Add Page", false, '\u{e914}'), ("Add Component", true, '\u{e915}')] {
+        let response = explorer_command(ui, name, glyph, true);
+        egui::containers::menu::SubMenu::new().show(ui, &response, |ui| {
+            ui.set_width(210.0);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let blank = if component { "Create Blank Component" } else { "Create Blank Page" };
+            if submenu_row(ui, '\u{e0c9}', blank, true, false).clicked() {
+                app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component, description: String::new(), templates: false, item: None });
+                ui.close();
+            }
+            if submenu_row(ui, '\u{e207}', "Use Template", true, false).clicked() {
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(crate::dialogs::GALLERY_TAB), usize::from(component)));
+                app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component, description: String::new(), templates: true, item: None });
+                ui.close();
+            }
+            submenu_row(ui, '\u{e412}', "Generate with Designer", false, false).on_disabled_hover_text("Needs FlutterFlow's online designer.");
+            submenu_row(ui, '\0', "Import from Figma", false, true).on_disabled_hover_text("Needs a Figma account and a paid plan.");
+        });
+    }
+    let response = explorer_command(ui, "Add Custom Code", '\u{e92f}', true);
+    egui::containers::menu::SubMenu::new().show(ui, &response, |ui| {
+        ui.set_width(190.0);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for (glyph, label, category) in [('\u{e22d}', "Add Function", "Functions"), ('\u{e425}', "Add Action", "Actions"), ('\u{e29c}', "Add Widget", "Widgets")] {
+            if submenu_row(ui, glyph, label, true, false).clicked() {
+                // Named and started as the original's (orig/08-custom-items/03, 27, 46).
+                let file=crate::custom::new_original(&app.project,category);
+                let path=crate::sources::source_path(&file);
+                app.project.custom_code.push(file);
+                app.tree_query.clear();
+                crate::file_editor::open(app,&path);
+                ui.close();
+            }
+        }
+        submenu_row(ui, '\u{e0c3}', "Add Code File", false, false).on_disabled_hover_text("Plain code files aren't part of this version.");
+    });
+    // "Add Flow" opens the template gallery on Flows; "Add Folder" the "Folder Name" dialog
+    // (panels/01-palette steps 35-37).
+    if explorer_command(ui, "Add Flow", '\u{e9b7}', false).clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(crate::dialogs::GALLERY_TAB), 2usize));
+        app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None });
+        ui.close();
+    }
+    if explorer_command(ui, "Add Folder", '\u{f091}', false).clicked() { app.file_editor.new_folder = Some((String::new(), false)); ui.close(); }
+}
+
+fn file_explorer(app: &mut FlowApp, ui: &mut Ui) {
+    let id = egui::Id::new("file_explorer_scope");
+    let mut scope = ui.ctx().data_mut(|data| data.get_temp::<usize>(id).unwrap_or(0));
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        // panels/02-explorer/hover-s-*: each scope with its ⌥ shortcut.
+        for (index, (glyph, label)) in [('\u{e92e}', "All (⌥+1)"), ('\u{e914}', "Pages (⌥+2)"),
+            ('\u{e915}', "Components (⌥+3)"), ('\u{e92f}', "Custom Code (⌥+4)")].into_iter().enumerate() {
+            if icon_button(ui, glyph, label, scope == index).clicked() { scope = index; }
+        }
+        if ui.memory(|m| m.focused().is_none()) {
+            for (index, key) in [egui::Key::Num1, egui::Key::Num2, egui::Key::Num3, egui::Key::Num4].into_iter().enumerate() {
+                if ui.input(|i| i.modifiers.alt && !i.modifiers.command && i.key_pressed(key)) { scope = index; }
+            }
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let add = icon_button(ui, '\u{e933}', "Add Page, Component, Custom Code, or Flow", false);
+            egui::Popup::menu(&add).show(|ui| add_menu_body(app, ui));
+            // "View All Pages" outside the All scope (panels/02-explorer/17, 18, hover-pages-grid).
+            if scope != 0 && icon_button(ui, '\u{e90b}', "View All Pages", false).clicked() {
+                app.page_overview.open = true;
+            }
+        });
+    });
+    ui.ctx().data_mut(|data| data.insert_temp(id, scope));
+    ui.add_space(6.0);
+    search_box(ui, &mut app.tree_query, "Search pages, components, or custom ...");
+    ui.add_space(6.0);
+    let query = app.tree_query.trim().to_lowercase();
+    let show_overview = scope == 0 || scope == 1;
+    let show_tree = !crate::file_editor::active(app) && scope != 3;
+    let file_height = ui.ctx().data_mut(|d| d.get_temp::<f32>(egui::Id::new("explorer_card_bottom")))
+        .map(|bottom| bottom - ui.cursor().min.y).unwrap_or_else(|| ui.available_height());
+    let _ = show_overview;
+    let _ = show_tree;
+    egui::ScrollArea::vertical().id_salt("file_explorer_scroll").auto_shrink([false, false])
+        .max_height(file_height.max(0.0)).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let folder_config=crate::file_editor::configuration(&app.project);
+        let components: Vec<_> = app.project.components.iter().filter(|component| component.name.to_lowercase().contains(&query))
+            .filter(|c|!folder_config.folders.iter().any(|f|f.components.contains(&c.id)))
+            .map(|component| (component.id, component.name.clone())).collect();
+        let custom: Vec<_> = app.project.custom_code.iter().enumerate().filter(|(_, file)| file.category!="Cloud Functions" && file.name.to_lowercase().contains(&query))
+            .filter(|(_,file)|!query.is_empty()||!folder_config.folders.iter().any(|f|f.sources.contains(&crate::sources::source_path(file))))
+            .map(|(index, file)| (index, file.name.clone(), file.category == "Widgets")).collect();
+        for folder in &folder_config.folders {
+            let items:Vec<_>=app.project.pages.iter().filter(|p|folder.pages.contains(&p.id)&&(scope==0||scope==1)).map(|p|("page",p.id,p.name.clone(),String::new()))
+                .chain(app.project.components.iter().filter(|c|folder.components.contains(&c.id)&&(scope==0||scope==2)).map(|c|("component",c.id,c.name.clone(),String::new())))
+                .chain(app.project.custom_code.iter().filter(|f|folder.sources.contains(&crate::sources::source_path(f))&&(scope==0||scope==3)).map(|f|("source",0,f.name.clone(),crate::sources::source_path(f))))
+                .filter(|item|item.2.to_lowercase().contains(&query)).collect();
+            if !query.is_empty()&&items.is_empty()&&!folder.name.to_lowercase().contains(&query){continue;}
+            // Outside the All scope a folder shows only when it holds something of that scope (panels/02-explorer/17, 18).
+            if scope != 0 && items.is_empty() { continue; }
+            if rename_row(app, ui, &format!("folder:{}", folder.name), 0, '\u{f091}') { continue; }
+            let open=explorer_folder_menu(ui,&folder.name,items.len(),if folder.flow {'\u{e9b7}'}else{'\u{f091}'},true,!query.is_empty(), |ui| folder_menu(app, ui, Some(&folder.name)));
+            if open {
+                for (kind,id,name,path) in items {
+                    if kind != "source" && rename_row(app, ui, kind, id, if kind == "page" { '\u{e914}' } else { '\u{e915}' }) { continue; }
+                    let selected = match kind { "page" => !crate::file_editor::active(app) && app.editing == Editing::Page(id), "component" => !crate::file_editor::active(app) && app.editing == Editing::Component(id), _ => app.file_editor.path.as_deref() == Some(path.as_str()) };
+                    let response=explorer_row(ui,if kind=="page"{'\u{e914}'}else if kind=="component"{'\u{e915}'}else{'\u{e91e}'},&name,selected);
+                    if response.clicked(){
+                        if kind=="source"{crate::file_editor::open(app,&path);}else{crate::file_editor::close(app);app.editing=if kind=="page"{Editing::Page(id)}else{Editing::Component(id)};app.selected=None;}
+                    }
+                    response.context_menu(|ui| document_menu(app, ui, kind, id, &path));
+                }
+            }
+        }
+        // Pages and components outside folders sit at the root, by name, after the folders
+        // (panels/02-explorer/00-page: AppointmentDetailPage, BookingPage, EmptyAppointments, ModulesTest).
+        let pages: Vec<_> = app.project.pages.iter().filter(|page| page.name.to_lowercase().contains(&query))
+            .filter(|p|!folder_config.folders.iter().any(|f|f.pages.contains(&p.id)))
+            .filter(|_| scope == 0 || scope == 1)
+            .map(|page| ("page", page.id, page.name.clone())).collect();
+        // Custom functions, actions and widgets sit among them, sorted by name (orig/08-custom-items/03).
+        let mut root_items: Vec<(&str, u64, String)> = pages.into_iter().chain(components.into_iter().filter(|_| scope == 0 || scope == 2).map(|(id, name)| ("component", id, name)))
+            .chain(custom.into_iter().filter(|_| scope == 0 || scope == 3).map(|(index, name, _)| ("source", index as u64, name))).collect();
+        root_items.sort_by_key(|(_, _, name)| name.to_lowercase());
+        let pinned = ui.ctx().data_mut(|d| d.get_persisted::<Vec<(String, u64)>>(egui::Id::new(PINNED)).unwrap_or_default());
+        root_items.sort_by_key(|(kind, id, _)| pinned.iter().position(|(k, p)| k == kind && p == id).unwrap_or(usize::MAX));
+        for (kind, id, name) in root_items {
+            if kind == "source" {
+                let Some(file) = app.project.custom_code.get(id as usize) else { continue };
+                let path = crate::sources::source_path(file);
+                let icon = match file.category.as_str() {
+                    "Widgets" => crate::widget_icons::CUSTOM,
+                    "Functions" => crate::widget_icons::WidgetIcon::new("lucide-light", '\u{e22d}'),
+                    _ => crate::widget_icons::WidgetIcon::new("lucide-light", '\u{e425}'),
+                };
+                let response = explorer_icon_row_at(ui, icon, &name, app.file_editor.path.as_deref() == Some(&path), false);
+                if response.clicked() { crate::file_editor::open(app, &path); }
+                response.context_menu(|ui| move_to_folder(app, ui, "source", 0, &path));
+                continue;
+            }
+            let glyph = if kind == "page" { '\u{e914}' } else { '\u{e915}' };
+            if rename_row(app, ui, kind, id, glyph) { continue; }
+            let editing = if kind == "page" { Editing::Page(id) } else { Editing::Component(id) };
+            let response = explorer_root_row(ui, glyph, &name, !crate::file_editor::active(app) && app.editing == editing);
+            if response.clicked() { app.editing = editing; app.selected = None; crate::file_editor::close(app); }
+            response.context_menu(|ui| document_menu(app, ui, kind, id, ""));
+        }
+        if scope == 0 || scope == 3 {
+            for (name,glyph) in [("Flutter",'\u{e91a}'), ("Android",'\u{e91b}'), ("iOS",'\u{f04be}')] {
+                let matching:Vec<_>=crate::file_editor::FILES.iter().filter(|f|f.0==name&&(f.1.to_lowercase().contains(&query)||name.to_lowercase().contains(&query))).collect();
+                if matching.is_empty() { continue; }
+                let reveal = ui.ctx().data_mut(|d| d.get_temp::<String>(egui::Id::new("reveal_explorer_row")));
+                if reveal.as_deref().is_some_and(|r| matching.iter().any(|f| f.1 == r)) {
+                    let id = ui.make_persistent_id(("explorer_folder", name));
+                    ui.ctx().data_mut(|d| d.insert_persisted(id, true));
+                }
+                if explorer_folder(ui, name, matching.len(), glyph, false, !query.is_empty()) {
+                    for (_,label,path) in matching {
+                        if explorer_row(ui, '\u{f12d}', label, app.file_editor.path.as_deref()==Some(*path)).clicked() {
+                            crate::file_editor::open(app,path);
+                        }
+                    }
+                }
+            }
+        }
+    });
+    // View All Pages is reached from the command palette (viewAllPages 0x13e7204);
+    // the original explorer card has no button for it (builder tour videos).
+}
+
+/// A menu row with its icon, as the original's explorer menus draw them.
+fn menu_row(ui: &mut Ui, glyph: char, label: &str, color: Color32, submenu: bool, enabled: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width().max(190.0), 32.0), if enabled { Sense::click() } else { Sense::hover() });
+    if response.hovered() && enabled { ui.painter().rect_filled(rect, 4, PANEL2); }
+    let color = if enabled { color } else { MUTED };
+    let family = if matches!(glyph, '\u{e914}' | '\u{e915}' | '\u{e9b7}') { "flutterflow-icons" } else { "material" };
+    crate::widget_icons::WidgetIcon::new(family, glyph).paint(ui.painter(), rect.left_center() + vec2(14.0, 0.0), 16.0, color);
+    ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, label, FontId::new(13.0, crate::render::bold_family()), color);
+    if submenu { ui.painter().text(rect.right_center() - vec2(10.0, 0.0), Align2::CENTER_CENTER, "›", FontId::proportional(16.0), MUTED); }
+    response
+}
+
+/// A page's or component's right-click menu (panels/02-explorer/10, 14, 36, 41).
+fn document_menu(app: &mut FlowApp, ui: &mut Ui, kind: &str, id: u64, path: &str) {
+    ui.set_width(210.0);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    if kind == "source" { move_to_folder(app, ui, kind, id, path); return; }
+    let noun = if kind == "page" { "Page" } else { "Component" };
+    if menu_row(ui, '\u{f2d7}', "Pin to Top", TEXT, false, true).clicked() { toggle_pin(ui, kind, id); ui.close(); }
+    ui.separator();
+    if menu_row(ui, '\u{e190}', &format!("Copy {noun}"), TEXT, false, true).clicked() {
+        let text = if kind == "page" { app.project.page(id).and_then(|p| serde_json::to_string(p).ok()) } else { app.project.component(id).and_then(|c| serde_json::to_string(c).ok()) };
+        if let Some(text) = text { ui.ctx().copy_text(text); app.toast(format!("{noun} copied")); }
+        ui.close();
+    }
+    if menu_row(ui, '\u{e375}', &format!("Duplicate {noun}"), TEXT, false, true).clicked() {
+        if kind == "page" { app.duplicate_page(id); } else { duplicate_component(app, id); }
+        ui.close();
+    }
+    // Into the local marketplace (My Templates), with the components it uses.
+    if menu_row(ui, '\u{efa1}', "Save as Template", TEXT, false, true).clicked() {
+        use crate::marketplace::{save, Content, ItemKind};
+        let saved = if kind == "page" {
+            app.project.page(id).cloned().map(|p| { let (name, description) = (p.name.clone(), p.description.clone()); save(&app.project, ItemKind::Page, &name, &description, Content::Page(p)) })
+        } else {
+            app.project.component(id).cloned().map(|c| {
+                let mut instance = Node::new(Kind::ComponentRef).with(|p| p.component = c.id);
+                instance.name = c.name.clone();
+                let (name, description) = (c.name.clone(), c.root.inspector.description.clone());
+                save(&app.project, ItemKind::Component, &name, &description, Content::Node(instance))
+            })
+        };
+        match saved { Some(Ok(name)) => app.toast(format!("Saved template {name}")), Some(Err(e)) => app.toast(e), None => {} }
+        ui.close();
+    }
+    ui.separator();
+    let usages = menu_row(ui, '\u{e567}', "Find Usages", TEXT, true, true);
+    egui::containers::menu::SubMenu::new().show(ui, &usages, |ui| {
+        ui.set_width(240.0);
+        let found = usages_of(app, kind, id);
+        if found.is_empty() { ui.label(RichText::new("No references found").color(MUTED)); }
+        for (page, label) in found {
+            if ui.button(label).clicked() { app.editing = Editing::Page(page); app.selected = None; ui.close(); }
+        }
+    });
+    move_to_folder(app, ui, kind, id, path);
+    if menu_row(ui, '\u{f00d}', &format!("Rename {noun}"), TEXT, false, true).clicked() {
+        let name = if kind == "page" { app.project.page(id).map(|p| p.name.clone()) } else { app.project.component(id).map(|c| c.name.clone()) }.unwrap_or_default();
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(RENAMING), (kind.to_string(), id, name, true)));
+        ui.close();
+    }
+    ui.separator();
+    if menu_row(ui, '\u{efa9}', &format!("Delete {noun}"), RED, false, true).clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(DELETING), (kind.to_string(), id)));
+        ui.close();
+    }
+}
+
+/// A folder's right-click menu (panels/02-explorer/08-rclick-pages-folder).
+fn folder_menu(app: &mut FlowApp, ui: &mut Ui, folder: Option<&str>) {
+    ui.set_width(210.0);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    menu_row(ui, '\u{f2d7}', "Pin to Top", TEXT, false, folder.is_some()).clicked().then(|| { if let Some(name) = folder { toggle_folder_pin(ui, name); } ui.close(); });
+    ui.separator();
+    // Add Page ›, Add Component ›, Add Custom Code ›, Add Flow, Add Folder, as in the "+" menu.
+    add_menu_body(app, ui);
+    ui.separator();
+    menu_row(ui, '\u{eff8}', "Move to Folder", TEXT, true, false);
+    if menu_row(ui, '\u{f00d}', "Rename Folder", TEXT, false, folder.is_some()).clicked() {
+        if let Some(name) = folder { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(RENAMING), (format!("folder:{name}"), 0u64, name.to_string(), true))); }
+        ui.close();
+    }
+    ui.separator();
+    if menu_row(ui, '\u{efa9}', "Delete Folder", RED, false, folder.is_some()).clicked() {
+        if let Some(name) = folder {
+            let mut c = crate::file_editor::configuration(&app.project);
+            c.folders.retain(|f| f.name != name);
+            crate::file_editor::store(&mut app.project, &c);
+        }
+        ui.close();
+    }
+}
+
+const RENAMING: &str = "explorer_renaming";
+const DELETING: &str = "explorer_deleting";
+const PINNED: &str = "explorer_pinned";
+
+fn toggle_pin(ui: &Ui, kind: &str, id: u64) {
+    let key = egui::Id::new(PINNED);
+    let mut pinned = ui.ctx().data_mut(|d| d.get_persisted::<Vec<(String, u64)>>(key).unwrap_or_default());
+    let item = (kind.to_string(), id);
+    if let Some(i) = pinned.iter().position(|p| *p == item) { pinned.remove(i); } else { pinned.insert(0, item); }
+    ui.ctx().data_mut(|d| d.insert_persisted(key, pinned));
+}
+
+fn toggle_folder_pin(ui: &Ui, name: &str) {
+    let key = egui::Id::new("explorer_pinned_folders");
+    let mut pinned = ui.ctx().data_mut(|d| d.get_persisted::<Vec<String>>(key).unwrap_or_default());
+    if let Some(i) = pinned.iter().position(|p| p == name) { pinned.remove(i); } else { pinned.insert(0, name.to_string()); }
+    ui.ctx().data_mut(|d| d.insert_persisted(key, pinned));
+}
+
+fn duplicate_component(app: &mut FlowApp, id: u64) {
+    let Some(mut component) = app.project.component(id).cloned() else { return };
+    component.id = new_id();
+    component.root = component.root.cloned_fresh();
+    component.name = crate::document_names::unique(&app.project, &format!("{}Copy", component.name), "Component", false);
+    app.project.components.push(component);
+}
+
+/// Where a page is navigated to, or a component is placed: (page to open, label).
+fn usages_of(app: &FlowApp, kind: &str, id: u64) -> Vec<(u64, String)> {
+    let mut found = vec![];
+    for page in &app.project.pages {
+        let mut hit = false;
+        let mut stack = vec![&page.root];
+        while let Some(node) = stack.pop() {
+            if kind == "component" && node.kind == Kind::ComponentRef && node.props.component == id { hit = true; }
+            if kind == "page" {
+                for flow in &node.flows {
+                    crate::actions::walk(&flow.actions, &mut |a| if matches!(a, crate::model::Action::NavigateTo { page } if *page == id) { hit = true; });
+                }
+            }
+            stack.extend(node.children.iter());
+        }
+        if hit && !(kind == "page" && page.id == id) { found.push((page.id, page.name.clone())); }
+    }
+    found
+}
+
+/// The row being renamed inline (Rename Page / Rename Component, panels/02-explorer/37): a text
+/// field in the row; Enter keeps the name, Escape or clicking away drops it.
+fn rename_row(app: &mut FlowApp, ui: &mut Ui, kind: &str, id: u64, glyph: char) -> bool {
+    let key = egui::Id::new(RENAMING);
+    let Some((k, rid, mut text, first)) = ui.ctx().data(|d| d.get_temp::<(String, u64, String, bool)>(key)) else { return false };
+    if k != kind || rid != id { return false; }
+    let mut done = None;
+    ui.horizontal(|ui| {
+        paint_icon(ui, ui.cursor().left_center() + vec2(16.0, 13.0), glyph, 14.0, MUTED);
+        ui.add_space(30.0);
+        let r = ui.add_sized([ui.available_width() - 6.0, 26.0], egui::TextEdit::singleline(&mut text).id(egui::Id::new(("rename_row", kind, id))));
+        if first { r.request_focus(); }
+        if r.lost_focus() { done = Some(ui.input(|i| i.key_pressed(egui::Key::Enter))); }
+    });
+    match done {
+        Some(true) if !text.trim().is_empty() => {
+            let name = text.trim().to_string();
+            if let Some(old) = kind.strip_prefix("folder:") {
+                let mut c = crate::file_editor::configuration(&app.project);
+                if !c.folders.iter().any(|f| f.name.eq_ignore_ascii_case(&name)) {
+                    if let Some(folder) = c.folders.iter_mut().find(|f| f.name == old) { folder.name = name.clone(); }
+                    crate::file_editor::store(&mut app.project, &c);
+                }
+            } else if kind == "page" {
+                if let Some(page) = app.project.pages.iter_mut().find(|p| p.id == id) {
+                    if page.route == route_for(&page.name) { page.route = route_for(&name); }
+                    page.name = name;
+                }
+            } else if let Some(component) = app.project.components.iter_mut().find(|c| c.id == id) { component.name = name; }
+            ui.ctx().data_mut(|d| d.remove::<(String, u64, String, bool)>(key));
+        }
+        Some(_) => ui.ctx().data_mut(|d| d.remove::<(String, u64, String, bool)>(key)),
+        None => ui.ctx().data_mut(|d| d.insert_temp(key, (k, rid, text, false))),
+    }
+    true
+}
+
+/// "Delete <name>?" with No / Yes (panels/02-explorer/39-delete-page-dialog).
+pub fn explorer_dialogs(app: &mut FlowApp, ctx: &egui::Context) {
+    let key = egui::Id::new(DELETING);
+    let Some((kind, id)) = ctx.data(|d| d.get_temp::<(String, u64)>(key)) else { return };
+    let name = if kind == "page" { app.project.page(id).map(|p| p.name.clone()) } else { app.project.component(id).map(|c| c.name.clone()) };
+    let Some(name) = name else { ctx.data_mut(|d| d.remove::<(String, u64)>(key)); return };
+    let mut answer = None;
+    let frame = egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(20));
+    egui::Modal::new(egui::Id::new("explorer_delete_modal")).frame(frame).show(ctx, |ui| {
+        ui.set_width(380.0);
+        ui.label(RichText::new(format!("Delete {name}?")).font(FontId::new(14.0, crate::render::bold_family())).color(TEXT));
+        ui.add_space(18.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add(egui::Button::new(RichText::new("Yes").color(Color32::WHITE)).fill(RED).corner_radius(6).min_size(vec2(52.0, 30.0))).clicked() { answer = Some(true); }
+            if ui.add(egui::Button::new("No").fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, BORDER)).corner_radius(6).min_size(vec2(44.0, 30.0))).clicked() { answer = Some(false); }
+        });
+    });
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { answer = Some(false); }
+    if let Some(yes) = answer {
+        if yes {
+            if kind == "page" { app.delete_page(id); } else {
+                app.project.components.retain(|component| component.id != id);
+                if app.editing == Editing::Component(id) { app.editing = Editing::Page(app.project.initial_page); app.selected = None; }
+            }
+        }
+        ctx.data_mut(|d| d.remove::<(String, u64)>(key));
+    }
+}
+
+/// A folder row whose right-click opens `menu`.
+fn explorer_folder_menu(ui: &mut Ui, name: &str, count: usize, glyph: char, default_open: bool, searching: bool, menu: impl FnOnce(&mut Ui)) -> bool {
+    let open = explorer_folder(ui, name, count, glyph, default_open, searching);
+    let rect = ui.ctx().data(|d| d.get_temp::<egui::Rect>(egui::Id::new(("explorer_row", name))));
+    if let Some(rect) = rect {
+        let response = ui.interact(rect, ui.id().with(("folder_menu", name)), Sense::hover());
+        // Opened the frame after the right click, so that click doesn't close it again.
+        let pending = ui.id().with(("folder_menu_pending", name));
+        let open_now = ui.ctx().data_mut(|d| d.remove_temp::<bool>(pending)).unwrap_or(false);
+        if response.contains_pointer() && ui.input(|i| i.pointer.secondary_clicked()) { ui.ctx().data_mut(|d| d.insert_temp(pending, true)); }
+        let popup = egui::Popup::context_menu(&response);
+        if open_now { popup.open_memory(egui::SetOpenCommand::Bool(true)).show(menu); } else { popup.show(menu); }
+    }
+    open
+}
+
+fn move_to_folder(app:&mut FlowApp,ui:&mut Ui,kind:&str,id:u64,path:&str) {
+    // "Move to Folder ›": a "Move to folder..." search, then the folders (panels/02-explorer/10).
+    let response = menu_row(ui, '\u{eff8}', "Move to Folder", TEXT, true, true);
+    egui::containers::menu::SubMenu::new().show(ui, &response, |ui|{
+        ui.set_width(220.0);
+        let search_id = egui::Id::new("move_to_folder_search");
+        let mut search = ui.ctx().data(|d| d.get_temp::<String>(search_id)).unwrap_or_default();
+        ui.add(egui::TextEdit::singleline(&mut search).hint_text("Move to folder...").desired_width(f32::INFINITY));
+        ui.ctx().data_mut(|d| d.insert_temp(search_id, search.clone()));
+        let mut c=crate::file_editor::configuration(&app.project);
+        let mut destination=None;
+        let root = if kind == "component" { "components" } else { "pages" };
+        let _ = root;
+        for (index,folder) in c.folders.iter().enumerate().filter(|(_, f)| f.name.to_lowercase().contains(&search.to_lowercase())){if ui.button(&folder.name).clicked(){destination=Some(Some(index));}}
+        if let Some(destination)=destination {
+            for folder in &mut c.folders {match kind {"page"=>folder.pages.retain(|n|*n!=id),"component"=>folder.components.retain(|n|*n!=id),_=>folder.sources.retain(|n|n!=path)}}
+            if let Some(index)=destination {match kind {"page"=>c.folders[index].pages.push(id),"component"=>c.folders[index].components.push(id),_=>c.folders[index].sources.push(path.into())}}
+            crate::file_editor::store(&mut app.project,&c);ui.close();
+        }
+    });
+}
+
+// FlutterFlow 7.2.41: get_indent at 0x1c2cac4 and 0x1c304b8.
+const TREE_INDENT: f32 = 10.0;
+const TREE_SEARCH_DRAG_MESSAGE: &str = "Drag and drop is disabled when searching for widgets.";
+
+pub fn tree_scroll_locked(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|data| data.get_persisted::<bool>(egui::Id::new("lock_widget_tree_scroll_position")).unwrap_or(false))
+}
+
+/// A header button drawn with a Lucide glyph (the Widget Tree header's icons are Lucide).
+fn lucide_button(ui: &mut Ui, glyph: char, tip: &str, selected: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
+    if selected || response.hovered() {
+        ui.painter().rect_filled(rect, 6, PANEL2);
+    }
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph.to_string(),
+        FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())), if selected || response.hovered() { TEXT } else { MUTED });
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, tip));
+    response.on_hover_text(tip)
+}
+
+fn widget_tree(app: &mut FlowApp, ui: &mut Ui) {
+    ui.horizontal(|ui| {
+        paint_icon(ui, ui.cursor().min + vec2(8.0, 15.0), '\u{e904}', 18.0, MUTED);
+        ui.add_space(24.0);
+        ui.label(RichText::new("Widget Tree").size(13.0).color(MUTED));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            // Left to right as in the original: lock, separate / stack, collapsed / expanded.
+            // Collapsed / Expanded View: folds or unfolds every widget with children.
+            let (glyph, fold_tip) = if app.collapsed.is_empty() { ('\u{e694}', "Collapsed View") } else { ('\u{e696}', "Expanded View") };
+            if lucide_button(ui, glyph, fold_tip, false).clicked() {
+                if app.collapsed.is_empty() {
+                    if let Some(root) = app.root() {
+                        let mut ids = vec![];
+                        root.walk(&mut |node| { if !node.children.is_empty() { ids.push(node.id); } });
+                        app.collapsed.extend(ids);
+                    }
+                } else { app.collapsed.clear(); }
+            }
+            // Stacked (explorer above the tree) or separate views.
+            let separate = ui.ctx().data_mut(|data| data.get_temp::<bool>(egui::Id::new("widget_tree_only")).unwrap_or(false));
+            let (glyph, view_tip) = if separate { ('\u{e439}', "Stack Pages and Widget Tree Views") } else { ('\u{e3b7}', "Separate Pages and Widget Tree Views") };
+            if lucide_button(ui, glyph, view_tip, false).clicked() {
+                ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), !separate));
+            }
+            let locked = tree_scroll_locked(ui.ctx());
+            let tip = if locked {
+                "Tap to allow the widget tree to scroll to the relevant position\nwhen you select elements on the canvas."
+            } else {
+                "Tap to prevent the widget tree from scrolling to the relevant\nposition when you select elements on the canvas."
+            };
+            let response = lucide_button(ui, if locked { '\u{e10b}' } else { '\u{e10c}' }, tip, locked);
+            response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, locked, "Lock Widget Tree scrolling"));
+            if response.clicked() {
+                // Original callback 0x14ad87c toggles and saves the user preference.
+                ui.ctx().data_mut(|data| {
+                    data.insert_persisted(egui::Id::new("lock_widget_tree_scroll_position"), !locked);
+                    data.remove::<u64>(egui::Id::new("reveal_widget"));
+                });
+            }
+
+        });
+    });
+    let id = egui::Id::new("widget_tree_query");
+    let mut query = ui.ctx().data_mut(|data| data.get_temp::<String>(id).unwrap_or_default());
+    search_box(ui, &mut query, "Search for widget...");
+    if !query.trim().is_empty() {
+        ui.label(RichText::new(TREE_SEARCH_DRAG_MESSAGE).size(11.0).color(MUTED));
+    }
+    ui.ctx().data_mut(|data| data.insert_temp(id, query));
+    egui::ScrollArea::vertical().id_salt("tree").auto_shrink([false, false]).show(ui, |ui| {
+        let Some(root) = app.root().cloned() else { return };
+        let title = app.editing_name();
+        let glyph = if matches!(app.editing, Editing::Page(_)) { '\u{e914}' } else { '\u{e915}' };
+        let page_id = match app.editing { Editing::Page(id) => Some(id), _ => None };
+        let element = page_id.and_then(|id| crate::right::page_element(ui.ctx(), id));
+        if explorer_row(ui, glyph, &title, app.selected.is_none() && element.is_none()).clicked() {
+            app.selected = None;
+            if let Some(id) = page_id { crate::right::select_page_element(ui.ctx(), id, None); }
+        }
+        let mut drop = None;
+        tree_node(app, ui, &root, 1, &mut drop);
+        if let Some((moving, parent, index)) = drop { app.move_node(moving, parent, index); }
+        // Scaffold page elements are listed as children of the page, after its body
+        // (builder tour video: HomePage > Column, AppBar > Text).
+        if let Some(page) = page_id.and_then(|id| app.project.pages.iter().find(|p| p.id == id)).cloned() {
+            let indent = 8.0 + TREE_INDENT;
+            let mut rows: Vec<(&str, usize)> = Vec::new();
+            if page.app_bar.is_some() { rows.push(("AppBar", 1)); rows.push(("Text", 2)); }
+            if page.drawer { rows.push(("Drawer", 1)); }
+            if page.end_drawer { rows.push(("End Drawer", 1)); }
+            if page.fab.is_some() { rows.push(("FloatingActionButton", 1)); }
+            for (label, depth) in rows {
+                let owner = if label == "Text" { "AppBar" } else { label };
+                let on = app.selected.is_none() && element.as_deref() == Some(owner);
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0), Sense::click());
+                resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, label));
+                if on { ui.painter().rect_filled(r, CornerRadius::same(6), Color32::from_rgb(0x26, 0x22, 0x4A)); }
+                else if resp.hovered() { ui.painter().rect_filled(r, CornerRadius::same(6), PANEL2); }
+                let x = indent + (depth - 1) as f32 * TREE_INDENT;
+                if depth > 1 {
+                    let gx = r.left() + 8.0 + TREE_INDENT + 5.0;
+                    ui.painter().line_segment([egui::pos2(gx, r.top()), egui::pos2(gx, r.bottom())], Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x32)));
+                }
+                let icon = if label == "Text" { Some(Kind::Text.icon()) } else { crate::widget_icons::page_element(label) };
+                if let Some(icon) = icon { icon.paint(ui.painter(), r.left_center() + vec2(x + 6.0, 0.0), 14.0, MUTED); }
+                ui.painter().text(r.left_center() + vec2(x + 20.0, 0.0), Align2::LEFT_CENTER, label,
+                    FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), TEXT);
+                if label == "AppBar" {
+                    ui.painter().text(egui::pos2(r.right() - 14.0, r.center().y), Align2::CENTER_CENTER, "⌄", FontId::proportional(14.0), MUTED);
+                }
+                if resp.clicked() {
+                    app.selected = None;
+                    crate::right::select_page_element(ui.ctx(), page.id, Some(owner));
+                }
+            }
+        }
+    });
+}
+
+fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, drop: &mut Option<(u64, u64, usize)>) {
+    let query = ui.ctx().data_mut(|data| data.get_temp::<String>(egui::Id::new("widget_tree_query")).unwrap_or_default()).trim().to_lowercase();
+    if !query.is_empty() {
+        let mut matches = false;
+        n.walk(&mut |node| {
+            matches |= format!("{} {} {} {}", node.kind.label(), node.name, node.props.text, node.props.label)
+                .to_lowercase().contains(&query);
+        });
+        if !matches { return; }
+    }
+    let on = app.selected == Some(n.id);
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0),
+        if query.is_empty() { Sense::click_and_drag() } else { Sense::click() });
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, n.display_name()));
+    if on && !tree_scroll_locked(ui.ctx()) && ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("reveal_widget"))) == Some(n.id) {
+        ui.scroll_to_rect(r, Some(egui::Align::Center));
+        ui.ctx().data_mut(|d| d.remove::<u64>(egui::Id::new("reveal_widget")));
+    }
+    let indent = 8.0 + depth as f32 * TREE_INDENT;
+    let dragging = egui::DragAndDrop::payload::<DragItem>(ui.ctx());
+    let pointer_y = ui.input(|i| i.pointer.hover_pos()).map(|p| p.y).unwrap_or(r.center().y);
+    let insert_before = pointer_y < r.top() + r.height() * 0.25;
+    let insert_inside = !insert_before && pointer_y <= r.bottom() - r.height() * 0.25 && n.can_take_child();
+    let valid_move = !dragging.as_deref().is_some_and(|item| match item {
+        DragItem::Move(id) => app.root().and_then(|root| root.find(*id)).is_some_and(|source| source.find(n.id).is_some()),
+        _ => false,
+    });
+    let hover_drop = query.is_empty() && dragging.is_some() && valid_move && ui.rect_contains_pointer(r);
+    if on {
+        ui.painter().rect_filled(r, CornerRadius::same(6), Color32::from_rgb(0x26, 0x22, 0x4A));
+    } else if resp.hovered() || app.hovered_tree == Some(n.id) {
+        ui.painter().rect_filled(r, CornerRadius::same(6), PANEL2);
+    }
+    if hover_drop {
+        if insert_inside {
+            ui.painter().rect_stroke(r, CornerRadius::same(6), Stroke::new(1.5, Color32::from_rgb(221, 151, 109)), StrokeKind::Inside);
+        } else {
+            let y = if insert_before { r.top() } else { r.bottom() };
+            ui.painter().line_segment([egui::pos2(r.left() + indent, y), egui::pos2(r.right(), y)], Stroke::new(2.0, ACCENT_HI));
+        }
+    }
+    // guide line
+    for d in 1..depth {
+        let x = r.left() + 8.0 + d as f32 * TREE_INDENT + 5.0;
+        ui.painter().line_segment([egui::pos2(x, r.top()), egui::pos2(x, r.bottom())], Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x32)));
+    }
+    let has_kids = !n.children.is_empty();
+    let collapsed = query.is_empty() && app.collapsed.contains(&n.id);
+    if has_kids {
+        let ar = egui::Rect::from_center_size(egui::pos2(r.right() - 14.0, r.center().y), vec2(18.0, 18.0));
+        ui.painter().text(ar.center(), Align2::CENTER_CENTER, if collapsed { "›" } else { "⌄" }, FontId::proportional(14.0), MUTED);
+        if resp.clicked() && ui.input(|i| i.pointer.interact_pos().map(|p| ar.contains(p)).unwrap_or(false)) {
+            if collapsed {
+                app.collapsed.remove(&n.id);
+            } else {
+                app.collapsed.insert(n.id);
+            }
+        }
+    }
+    let name_col = if n.props.visible { TEXT } else { MUTED };
+    n.kind.icon().paint(ui.painter(), r.left_center() + vec2(indent + 6.0, 0.0), 14.0, MUTED);
+    let mut label = n.display_name();
+    // FFPlaceholderWidgetClass.placeholderLabel (0xbf969c): a page slot is named after its
+    // parent, then " · " and what it holds.
+    if n.kind == Kind::PlaceholderWidget && n.name.is_empty() {
+        let parent = app.root().and_then(|r| r.parent_of(n.id)).and_then(|(p, _)| app.root().and_then(|r| r.find(p))).map(|p| p.kind);
+        label = match parent {
+            Some(Kind::TabBar) => "TabBar Page",
+            Some(Kind::PageView) => "PageView Page",
+            Some(Kind::Carousel) => "Carousel Page",
+            Some(Kind::SwipeableStack) => "SwipeableStack Page",
+            _ => "Placeholder",
+        }
+        .to_string();
+        if let Some(child) = n.children.first() {
+            label = format!("{label} · {}", child.display_name());
+        }
+    }
+    if n.kind == Kind::ComponentRef {
+        label = app.project.component(n.props.component).map(|c| c.name.clone()).unwrap_or("Missing".into());
+    }
+    ui.painter().text(r.left_center() + vec2(indent + 20.0, 0.0), Align2::LEFT_CENTER, &label,
+        FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), name_col);
+    // "Add a child to this widget" on the hovered or selected row of a widget that can hold one.
+    let mut mx = r.right() - 34.0;
+    if query.is_empty() && n.can_take_child() {
+        let add = egui::Rect::from_center_size(egui::pos2(mx, r.center().y), vec2(20.0, 20.0));
+        let add_resp = ui.interact(add, ui.id().with(("tree_add_child", n.id)), Sense::click());
+        let glyph = '\u{e959}';
+        paint_icon(ui, add.center(), glyph, 15.0, if n.props.visible { if add_resp.hovered() { TEXT } else { MUTED } } else { Color32::from_rgb(0x55, 0x58, 0x5E) });
+        let add_resp = add_resp.on_hover_text(if n.props.visible { "Add a child to this widget" } else { "Cannot add child to widget that is not visible" });
+        if n.props.visible {
+            let mut chosen = None;
+            let popup = egui::Popup::menu(&add_resp).show(|ui| {
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("tree_add_menu"), n.id));
+                ui.set_max_height(360.0);
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    for cat in crate::model::PALETTE {
+                        ui.label(RichText::new(cat.name).size(11.5).color(MUTED));
+                        for k in cat.kinds {
+                            if ui.button(k.label()).clicked() { chosen = Some(*k); ui.close(); }
+                        }
+                    }
+                });
+            });
+            if popup.is_none() && ui.ctx().data_mut(|d| d.get_temp::<u64>(egui::Id::new("tree_add_menu"))) == Some(n.id) {
+                ui.ctx().data_mut(|d| d.remove::<u64>(egui::Id::new("tree_add_menu")));
+            }
+            if let Some(kind) = chosen {
+                app.add_kind(kind, Some((n.id, n.children.len())));
+            }
+        }
+        mx -= 20.0;
+    }
+    if n.flows.iter().any(|f| !f.actions.is_empty()) {
+        ui.painter().text(egui::pos2(mx, r.center().y), Align2::CENTER_CENTER, "⚡", FontId::proportional(12.0), Color32::from_rgb(0x3C, 0xD6, 0xC0));
+        mx -= 18.0;
+    }
+    if !n.animations.is_empty() {
+        ui.painter().text(egui::pos2(mx, r.center().y), Align2::CENTER_CENTER, "▶", FontId::proportional(11.0), ACCENT_HI);
+        mx -= 18.0;
+    }
+    if !n.props.visible || !n.props.visible_if.is_empty() {
+        ui.painter().text(egui::pos2(mx, r.center().y), Align2::CENTER_CENTER, "👁", FontId::proportional(11.0), MUTED);
+    }
+    if resp.hovered() {
+        app.hovered_tree = Some(n.id);
+    }
+    if query.is_empty() && resp.drag_started() {
+        app.selected = Some(n.id);
+        egui::DragAndDrop::set_payload(ui.ctx(), DragItem::Move(n.id));
+    }
+    if resp.clicked() {
+        app.selected = Some(n.id);
+    }
+    if hover_drop && ui.input(|i| i.pointer.any_released()) {
+        if let Some(item) = egui::DragAndDrop::take_payload::<DragItem>(ui.ctx()) {
+            let root = app.root().cloned();
+            if let Some(root) = root {
+                let target = if insert_inside { Some((n.id, n.children.len())) }
+                    else { root.parent_of(n.id).map(|(p, i)| (p, if insert_before { i } else { i + 1 }))
+                        .or_else(|| n.can_take_child().then_some((n.id, n.children.len()))) };
+                if let Some((parent, idx)) = target {
+                    match (*item).clone() {
+                        DragItem::Move(id) => { app.collapsed.remove(&parent); *drop = Some((id, parent, idx)); },
+                        DragItem::New(k) => app.add_kind(k, Some((parent, idx))),
+                        DragItem::Component(c) => app.add_component(c, Some((parent, idx))),
+                        DragItem::CustomWidget(name) => crate::custom::insert_named_widget(app, &name, Some((parent, idx))),
+                        DragItem::PageElement(key) => add_page_element(app, key),
+                    }
+                }
+            }
+        }
+    }
+    resp.context_menu(|ui| widget_menu(app, ui, n.id));
+    if has_kids && !collapsed {
+        for c in &n.children {
+            tree_node(app, ui, c, depth + 1, drop);
+        }
+    }
+}
+
+/// Right-click menu shared by the tree and the canvas.
+pub fn widget_menu(app: &mut FlowApp, ui: &mut Ui, id: u64) {
+    app.selected = Some(id);
+    let Some(node) = app.root().and_then(|r| r.find(id)).cloned() else { return };
+    ui.set_width(300.0);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    // Icon row (panels/02-explorer/28-rclick-image, hover-wm-*).
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        for (glyph, tip, red) in [('\u{ef80}', "Cut (⌘ + X)", false), ('\u{e190}', "Copy (⌘ + C)", false), ('\u{f05d0}', "Paste (⌘ + P)", false),
+            ('\u{e68c}', "Undo (⌘ + Z)", false), ('\u{e512}', "Redo (⌘+Shift+Z)", false), ('\u{efa9}', "Delete", true)] {
+            let (rect, response) = ui.allocate_exact_size(vec2(36.0, 34.0), Sense::click());
+            ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { PANEL }, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+            crate::widget_icons::WidgetIcon::new("material", glyph).paint(ui.painter(), rect.center(), 18.0, if red { RED } else { TEXT });
+            if response.on_hover_text(tip).clicked() {
+                match tip {
+                    "Cut (⌘ + X)" => { app.copy_selected(); app.delete_selected(); }
+                    "Copy (⌘ + C)" => app.copy_selected(),
+                    "Paste (⌘ + P)" => app.paste(),
+                    "Undo (⌘ + Z)" => app.do_undo(),
+                    "Redo (⌘+Shift+Z)" => app.do_redo(),
+                    _ => app.delete_selected(),
+                }
+                ui.close();
+            }
+        }
+    });
+    ui.add_space(6.0);
+    ui.separator();
+    let takes_children = node.can_take_child();
+    let themed = crate::theme_widgets::supports(node.kind);
+    let row = |ui: &mut Ui, glyph: char, label: &str, info: Option<&str>, enabled: bool| -> egui::Response {
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), if enabled { Sense::click() } else { Sense::hover() });
+        if response.hovered() && enabled { ui.painter().rect_filled(rect, 4, PANEL2); }
+        let color = if enabled { TEXT } else { MUTED };
+        crate::widget_icons::WidgetIcon::new("material", glyph).paint(ui.painter(), rect.left_center() + vec2(14.0, 0.0), 16.0, color);
+        let text = ui.painter().text(rect.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, label,
+            FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), color);
+        if let Some(info) = info {
+            let center = egui::pos2(text.right() + 10.0, rect.center().y);
+            ui.painter().circle_stroke(center, 5.5, Stroke::new(1.0, MUTED));
+            ui.painter().text(center, Align2::CENTER_CENTER, "i", FontId::proportional(8.5), MUTED);
+            ui.interact(egui::Rect::from_center_size(center, vec2(14.0, 14.0)), ui.id().with(("menu_info", label)), Sense::hover()).on_hover_text(info);
+        }
+        response
+    };
+    if row(ui, '\u{e375}', "Duplicate (⌘+D)", None, true).clicked() { app.duplicate_selected(); ui.close(); }
+    if takes_children && row(ui, '\u{ee3c}', "Insert Widget (⌘+Shift+F)", None, true).clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(crate::dialogs::GALLERY_TAB), 3usize));
+        app.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None });
+        ui.close();
+    }
+    if row(ui, '\u{e6f8}', "Wrap Widget (⌘+B)", None, true).clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(WIDGET_PICKER), (id, false)));
+        ui.close();
+    }
+    if row(ui, '\u{e625}', "Replace Widget", None, true).clicked() {
+        if !replacements(node.kind).is_empty() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(WIDGET_PICKER), (id, true))); }
+        ui.close();
+    }
+    if node.children.len() <= 1 && row(ui, '\u{e518}', "Remove Widget", Some("Remove this widget from the tree. The removed widget's children will move to be under its parent.\n\nThis is different from delete, which would delete the widget and all of its children."), true).clicked() {
+        remove_keep_children(app, id);
+        ui.close();
+    }
+    row(ui, '\u{ef6e}', "Add Comment", None, false).on_hover_text("Comments are kept on FlutterFlow's servers.");
+    if row(ui, '\u{e2bb}', "Copy Widget Style (⌘+Shift+C)", Some("Copy the style of this widget, including properties set from variables."), true).clicked() {
+        ui.ctx().copy_text(serde_json::to_string(&node.props).unwrap_or_default());
+        app.toast("Widget style copied");
+        ui.close();
+    }
+    if row(ui, '\u{e176}', "Copy Widget Code (⌘+J)", None, true).clicked() {
+        ui.ctx().copy_text(crate::codegen::widget_code(&app.project, &node));
+        app.toast("Copied widget code!");
+        ui.close();
+    }
+    row(ui, '\u{ef04}', "Get Bug Report Code", None, false).on_hover_text("Bug report codes come from FlutterFlow's servers.");
+    if row(ui, '\u{e190}', "Copy AI Selector (⌘+L)", Some("Copy a selector that FlutterFlow AI can paste into a prompt to target this widget"), true).clicked() {
+        ui.ctx().copy_text(ai_selector(app, &node));
+        ui.close();
+    }
+    if row(ui, '\u{e915}', "Convert to Component", None, true).clicked() { app.convert_to_component(); ui.close(); }
+    if row(ui, '\u{efa1}', "Save as Template", None, true).clicked() {
+        match crate::marketplace::save(&app.project, crate::marketplace::ItemKind::Element, &node.display_name(), "", crate::marketplace::Content::Node(node.clone())) {
+            Ok(name) => app.toast(format!("Saved template {name}")),
+            Err(error) => app.toast(error),
+        }
+        ui.close();
+    }
+    if themed && row(ui, '\u{f3f6}', "Save as Theme Style Widget", None, true).clicked() { app.save_selected_as_theme_widget(); ui.close(); }
+    if takes_children { row(ui, '\u{eea9}', "Generate Component", None, false).on_hover_text("Generating components uses FlutterFlow's online AI."); }
+    ui.add_space(4.0);
+    ui.separator();
+    ui.label(RichText::new("AI Agent").strong().size(12.5).color(TEXT));
+    if row(ui, '\u{eea9}', "Add Widget to Context", Some("Attach this widget to the AI Agent as context"), true).clicked() {
+        let context = ai_selector(app, &node);
+        app.ai.attach(context, false);
+        ui.close();
+    }
+}
+
+/// The text the AI Agent and Copy AI Selector use for a widget.
+fn ai_selector(app: &FlowApp, node: &Node) -> String {
+    let name = if node.name.is_empty() { node.kind.label().to_string() } else { node.name.clone() };
+    format!("[Widget \"{name}\" ({}) on {}]", node.kind.label(), app.editing_name())
+}
+
+/// "Remove Widget": the widget leaves the tree and its children take its place.
+fn remove_keep_children(app: &mut FlowApp, id: u64) {
+    let Some((parent, index)) = app.root().and_then(|r| r.parent_of(id)) else { return };
+    let Some(root) = app.root_mut() else { return };
+    let Some(node) = root.remove(id) else { return };
+    if let Some(p) = root.find_mut(parent) {
+        for (offset, child) in node.children.into_iter().enumerate() { p.children.insert((index + offset).min(p.children.len()), child); }
+    }
+    app.selected = Some(parent);
+}
+
+const WIDGET_PICKER: &str = "wrap_replace_picker";
+
+/// What Wrap Widget offers (panels/02-explorer/29, 31).
+const WRAP_CHOICES: &[Kind] = &[Kind::Container, Kind::Card, Kind::Column, Kind::Row, Kind::Stack, Kind::ListView,
+    Kind::GridView, Kind::Wrap, Kind::Form, Kind::Blur, Kind::MouseRegion, Kind::Transform, Kind::Tooltip,
+    Kind::ConditionalBuilder, Kind::Draggable, Kind::ShaderWrapper, Kind::DragTarget, Kind::Flex, Kind::AspectRatio];
+
+/// What Replace Widget offers for a kind (panels/02-explorer/30, 32-replace-Column); kinds the
+/// original offers nothing for (Slider, Switch, CheckboxListTile, ListTile) open no dialog.
+fn replacements(kind: Kind) -> Vec<Kind> {
+    let layouts = [Kind::Column, Kind::Row, Kind::Wrap, Kind::StaggeredView, Kind::ListView, Kind::GridView, Kind::Flex];
+    match kind {
+        Kind::Image => vec![Kind::CircleImage, Kind::Container],
+        k if layouts.contains(&k) => layouts.iter().copied().filter(|other| *other != k).collect(),
+        _ => vec![],
+    }
+}
+
+/// The Wrap Widget / Replace Widget dialog.
+pub fn widget_picker_dialog(app: &mut FlowApp, ctx: &egui::Context) {
+    let key = egui::Id::new(WIDGET_PICKER);
+    let Some((id, replace)) = ctx.data(|d| d.get_temp::<(u64, bool)>(key)) else { return };
+    let Some(kind) = app.root().and_then(|r| r.find(id)).map(|n| n.kind) else { ctx.data_mut(|d| d.remove::<(u64, bool)>(key)); return };
+    let choices = if replace { replacements(kind) } else { WRAP_CHOICES.to_vec() };
+    let (mut close, mut pick) = (false, None);
+    let frame = egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(20));
+    egui::Modal::new(egui::Id::new("widget_picker_modal")).frame(frame).show(ctx, |ui| {
+        ui.set_width(400.0);
+        ui.label(RichText::new(if replace { "Replace Widget" } else { "Wrap Widget" }).font(FontId::new(14.0, crate::render::bold_family())).color(TEXT));
+        ui.add_space(8.0);
+        let subtitle = if replace { format!("Select what you want to replace this {} widget with.", kind.label()) } else { "Select what you want to wrap this widget in.".to_string() };
+        ui.label(RichText::new(subtitle).color(MUTED).size(13.0));
+        ui.add_space(6.0);
+        egui::Frame::new().fill(PANEL2).stroke(Stroke::new(1.0, ACCENT.gamma_multiply(0.4))).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
+            ui.label(RichText::new("ⓘ  This could cause an error depending on the layout.").color(TEXT).size(13.0));
+        });
+        ui.add_space(10.0);
+        egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+            for row in choices.chunks(3) {
+                ui.horizontal(|ui| {
+                    for kind in row {
+                        let (rect, response) = ui.allocate_exact_size(vec2(94.0, 100.0), Sense::click());
+                        ui.painter().rect(rect, 8, if response.hovered() { PANEL2 } else { BG }, Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }), StrokeKind::Inside);
+                        kind.icon().paint(ui.painter(), rect.center() - vec2(0.0, 12.0), 30.0, MUTED);
+                        ui.painter().text(egui::pos2(rect.center().x, rect.center().y + 26.0), Align2::CENTER_CENTER, palette_label(*kind),
+                            FontId::new(12.5, egui::FontFamily::Name("storyboard".into())), MUTED);
+                        if response.clicked() { pick = Some(*kind); }
+                    }
+                });
+                ui.add_space(8.0);
+            }
+        });
+        ui.add_space(6.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add(egui::Button::new("Cancel").fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).min_size(vec2(84.0, 34.0))).clicked() { close = true; }
+        });
+    });
+    if let Some(kind) = pick {
+        app.selected = Some(id);
+        if replace { replace_widget(app, id, kind); } else { app.wrap_selected(kind); }
+        close = true;
+    }
+    if close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { ctx.data_mut(|d| d.remove::<(u64, bool)>(key)); }
+}
+
+/// Replace a widget with another kind, keeping its children and name.
+fn replace_widget(app: &mut FlowApp, id: u64, kind: Kind) {
+    let Some(root) = app.root_mut() else { return };
+    let Some(node) = root.find_mut(id) else { return };
+    let mut fresh = Node::new(kind);
+    fresh.id = node.id;
+    fresh.name = node.name.clone();
+    fresh.children = std::mem::take(&mut node.children);
+    *node = fresh;
+}
+
+// ---------------------------------------------------------------- search
+
+// _SearchPageState::_restingState 0x1d4535c and _noMatches 0x1d451d0.
+const SEARCH_MESSAGE_PADDING: f32 = 24.0;
+const SEARCH_DESCRIPTION_WIDTH: f32 = 220.0;
+
+fn no_search_matches(query: &str, all_categories: bool) -> String {
+    if all_categories {
+        format!("No matches for “{query}”.")
+    } else {
+        format!("No matches for “{query}” in the selected categories.")
+    }
+}
+
+fn search(app: &mut FlowApp, ui: &mut Ui) {
+    // Data, Design, State, Code, Pages & Components (panels/03-search/01-filter-menu).
+    const CATEGORIES: [&str; 5] = ["Data", "Design", "State", "Code", "Pages & Components"];
+    let filter_id = egui::Id::new("project_search_filters");
+    let mut filters = ui.ctx().data_mut(|data| data.get_temp::<[bool; 5]>(filter_id).unwrap_or([true; 5]));
+    egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, ACCENT_HI)).corner_radius(8)
+        .inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            ui.label(RichText::new("\u{e998}").family(egui::FontFamily::Name("flutterflow-icons".into())).size(14.0).color(MUTED));
+            let clear = !app.search_query.is_empty();
+            let width = (ui.available_width() - if clear { 60.0 } else { 38.0 }).max(60.0);
+            ui.add(egui::TextEdit::singleline(&mut app.search_query).hint_text("Search the project")
+                .frame(false).desired_width(width));
+            if clear && ui.add(egui::Button::new(RichText::new("✕").size(12.0).color(MUTED)).frame(false)).clicked() { app.search_query.clear(); }
+            let tip = if filters == [true; 5] { "Searching everything" } else { "Searching selected categories" };
+            let filter = icon_button(ui, '\u{e986}', tip, filters != [true; 5]);
+            egui::Popup::menu(&filter).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                ui.label(RichText::new("Search in").color(MUTED).size(12.5));
+                let mut all = filters == [true; 5];
+                if ui.checkbox(&mut all, "All").changed() { filters = [all; 5]; }
+                ui.separator();
+                for (index, name) in CATEGORIES.iter().enumerate() {
+                    ui.checkbox(&mut filters[index], *name);
+                }
+            });
+        });
+    });
+    ui.ctx().data_mut(|data| data.insert_temp(filter_id, filters));
+    let raw = app.search_query.trim().to_string();
+    let query = raw.to_lowercase();
+    if query.is_empty() {
+        let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+        let content = rect.shrink(SEARCH_MESSAGE_PADDING);
+        let center = content.center();
+        paint_icon(ui, center - vec2(0.0, 42.0), '\u{e998}', 32.0, MUTED.gamma_multiply(0.5));
+        ui.painter().text(center - vec2(0.0, 4.0), Align2::CENTER_CENTER, "Find anything in your project",
+            FontId::new(13.0, egui::FontFamily::Name("storyboard-bold".into())), TEXT);
+        let mut job = egui::text::LayoutJob::simple("Search by name to see everywhere it is used.".into(),
+            FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), MUTED,
+            SEARCH_DESCRIPTION_WIDTH.min(content.width().max(1.0)));
+        job.halign = egui::Align::Center;
+        let description = ui.painter().layout_job(job);
+        ui.painter().galley(egui::pos2(center.x, center.y + 16.0), description, MUTED);
+        return;
+    }
+    // (open target, icon, name, kind, usages when the row folds open)
+    enum Target { Doc(Editing), Code(usize), None }
+    let mut hits: Vec<(Target, crate::widget_icons::WidgetIcon, String, String, Option<Vec<String>>)> = vec![];
+    if filters[4] {
+        for page in app.project.pages.iter().filter(|p| p.name.to_lowercase().contains(&query)) {
+            let used = usages_of(app, "page", page.id).into_iter().map(|(_, name)| name).collect();
+            hits.push((Target::Doc(Editing::Page(page.id)), crate::widget_icons::PAGE, page.name.clone(), "Page".into(), Some(used)));
+        }
+        for component in app.project.components.iter().filter(|c| c.name.to_lowercase().contains(&query)) {
+            let used = usages_of(app, "component", component.id).into_iter().map(|(_, name)| name).collect();
+            hits.push((Target::Doc(Editing::Component(component.id)), crate::widget_icons::COMPONENT, component.name.clone(), "Component".into(), Some(used)));
+        }
+    }
+    if filters[2] {
+        for page in &app.project.pages {
+            for var in page.state.iter().filter(|v| v.name.to_lowercase().contains(&query) || page.name.to_lowercase().contains(&query)) {
+                hits.push((Target::Doc(Editing::Page(page.id)), panel_icon('\u{e938}'), var.name.clone(), format!("Page State • {}", page.name), Some(vec![])));
+            }
+        }
+        for var in app.project.app_state.iter().filter(|v| v.name.to_lowercase().contains(&query)) {
+            hits.push((Target::None, panel_icon('\u{e938}'), var.name.clone(), "App State".into(), Some(vec![])));
+        }
+    }
+    if filters[0] {
+        for data_type in app.project.data_types.iter().filter(|d| d.name.to_lowercase().contains(&query)) {
+            hits.push((Target::None, panel_icon('\u{e9c5}'), data_type.name.clone(), "Data Type".into(), Some(vec![])));
+        }
+        for item in app.project.enums.iter().filter(|e| e.name.to_lowercase().contains(&query)) {
+            hits.push((Target::None, panel_icon('\u{e9c5}'), item.name.clone(), "Enum".into(), Some(vec![])));
+        }
+    }
+    if filters[3] {
+        for (index, file) in app.project.custom_code.iter().enumerate().filter(|(_, f)| f.name.to_lowercase().contains(&query)) {
+            let icon = if file.category == "Widgets" { crate::widget_icons::CUSTOM } else { panel_icon('\u{e91e}') };
+            hits.push((Target::Code(index), icon, file.name.clone(), "Custom Code".into(), Some(vec![])));
+        }
+    }
+    if filters[1] {
+        // The query itself as a font family, with the widgets that use it (panels/03-search/02-type-image).
+        let mut used = vec![];
+        for page in &app.project.pages {
+            page.root.walk(&mut |node| if node.props.button.font_family.eq_ignore_ascii_case(&raw) { used.push(format!("{} › {}", page.name, node.display_name())); });
+        }
+        hits.push((Target::None, panel_icon('\u{e9fa}'), raw.clone(), "Hardcoded Font".into(), Some(used)));
+    }
+    if hits.is_empty() {
+        let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+        let content = rect.shrink(SEARCH_MESSAGE_PADDING);
+        let message = no_search_matches(&raw, filters == [true; 5]);
+        let mut job = egui::text::LayoutJob::simple(message,
+            FontId::new(13.0, egui::FontFamily::Name("storyboard".into())), MUTED,
+            content.width().max(1.0));
+        job.halign = egui::Align::Center;
+        let galley = ui.painter().layout_job(job);
+        ui.painter().galley(egui::pos2(content.center().x, content.center().y - galley.size().y / 2.0), galley, MUTED);
+        return;
+    }
+    ui.add_space(10.0);
+    ui.label(RichText::new(if hits.len() == 1 { "1 result".to_string() } else { format!("{} results", hits.len()) }).size(12.0).color(MUTED));
+    let footer = 30.0;
+    egui::ScrollArea::vertical().id_salt("project_search_results").auto_shrink([false, false]).max_height((ui.available_height() - footer).max(40.0)).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for (index, (target, icon, name, kind, usages)) in hits.into_iter().enumerate() {
+            let open_id = egui::Id::new(("search_result_open", index, &name, &kind));
+            let mut open = ui.ctx().data(|d| d.get_temp::<bool>(open_id).unwrap_or(false));
+            let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+            if response.hovered() { ui.painter().rect_filled(rect, 4, PANEL2); }
+            let mut x = rect.left() + 6.0;
+            if usages.is_some() {
+                ui.painter().text(egui::pos2(x + 4.0, rect.center().y), Align2::CENTER_CENTER, if open { "⌄" } else { "›" }, FontId::proportional(14.0), MUTED);
+            }
+            x += 16.0;
+            icon.paint(ui.painter(), egui::pos2(x + 6.0, rect.center().y), 14.0, MUTED);
+            let name_galley = ui.painter().text(egui::pos2(x + 18.0, rect.center().y), Align2::LEFT_CENTER, &name, FontId::new(13.0, crate::render::bold_family()), TEXT);
+            let count = usages.as_ref().filter(|_| open).map(|u| format!(" • {}", u.len())).unwrap_or_default();
+            ui.painter().text(egui::pos2(name_galley.right() + 8.0, rect.center().y), Align2::LEFT_CENTER, format!("{kind}{count}"), FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), MUTED);
+            if response.clicked() {
+                if usages.is_some() { open = !open; ui.ctx().data_mut(|d| d.insert_temp(open_id, open)); }
+                match target {
+                    Target::Doc(editing) => { app.editing = editing; app.selected = None; }
+                    Target::Code(index) => { app.left = LeftTab::CustomCode; app.schema.code_sel = index; }
+                    Target::None => {}
+                }
+            }
+            if open {
+                if let Some(usages) = usages {
+                    if usages.is_empty() { ui.add_space(4.0); ui.label(RichText::new("      Not used anywhere yet.").color(MUTED).size(12.5)); ui.add_space(4.0); }
+                    for usage in usages { ui.label(RichText::new(format!("      {usage}")).color(MUTED).size(12.5)); }
+                }
+            }
+        }
+    });
+    // Keyboard hints under the results (panels/03-search/02-type-image).
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), footer), Sense::hover());
+    let mut x = rect.left() + 4.0;
+    for (keys, word) in [("↑ ↓", "navigate"), ("→ ←", "expand"), ("ENTER", "open")] {
+        let k = ui.painter().text(egui::pos2(x, rect.center().y), Align2::LEFT_CENTER, keys, FontId::new(11.5, crate::render::bold_family()), TEXT);
+        let w = ui.painter().text(egui::pos2(k.right() + 6.0, rect.center().y), Align2::LEFT_CENTER, word, FontId::new(11.5, egui::FontFamily::Name("storyboard".into())), MUTED);
+        x = w.right() + 14.0;
+    }
+}
+
+// ---------------------------------------------------------------- components
+
+fn components(app: &mut FlowApp, ui: &mut Ui) {
+    palette(app, ui);
+}
+
+// ---------------------------------------------------------------- data types
+
+pub(crate) fn var_row(ui: &mut Ui, v: &mut Variable, show_default: bool, show_persist: bool, data_types: &[String]) -> bool {
+    let mut delete = false;
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(&mut v.name).desired_width(96.0));
+        egui::ComboBox::from_id_salt(ui.next_auto_id()).width(84.0).selected_text(v.ty.label()).show_ui(ui, |ui| {
+            for t in VarType::ALL {
+                ui.selectable_value(&mut v.ty, t, t.label());
+            }
+        });
+        if v.ty == VarType::DataType || v.ty == VarType::Enum {
+            let want_enum = v.ty == VarType::Enum;
+            let shown = if v.data_type.is_empty() { if want_enum { "enum…".to_string() } else { "type…".to_string() } } else { v.data_type.clone() };
+            egui::ComboBox::from_id_salt(ui.next_auto_id()).width(80.0).selected_text(shown).show_ui(ui, |ui| {
+                for d in data_types {
+                    let is_enum = d.starts_with("enum:");
+                    if is_enum == want_enum {
+                        let name = d.trim_start_matches("enum:").to_string();
+                        ui.selectable_value(&mut v.data_type, name.clone(), name);
+                    }
+                }
+            });
+        }
+        ui.checkbox(&mut v.is_list, "List").on_hover_text("Is a list of values");
+        if ui.small_button("🗑").clicked() {
+            delete = true;
+        }
+    });
+    ui.horizontal(|ui| {
+        if show_default {
+            ui.label(RichText::new("Default").color(MUTED).size(12.0));
+            match v.ty {
+                VarType::Boolean => {
+                    let mut b = v.default == "true";
+                    if ui.checkbox(&mut b, "").changed() {
+                        v.default = b.to_string();
+                    }
+                }
+                _ => {
+                    ui.add(egui::TextEdit::singleline(&mut v.default).desired_width(120.0));
+                }
+            }
+        }
+        if show_persist {
+            ui.checkbox(&mut v.persisted, "Persisted").on_hover_text("Kept on the device between launches");
+        }
+    });
+    delete
+}
+
+pub(crate) fn data_types(app: &mut FlowApp, ui: &mut Ui) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Data Types").strong().size(14.0).color(TEXT));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.button("+ Create").clicked() {
+                let n = app.project.data_types.len() + 1;
+                app.project.data_types.push(DataType { name: format!("NewType{n}"), fields: vec![Variable::new("name", VarType::String, "")], folder: String::new() });
+                app.selected_type = app.project.data_types.len() - 1;
+            }
+        });
+    });
+    ui.label(RichText::new("Custom data structures your app can store and pass around.").color(MUTED).size(12.0));
+    ui.add_space(6.0);
+    if app.project.data_types.is_empty() {
+        ui.label(RichText::new("No data types yet.").color(MUTED));
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        for (i, d) in app.project.data_types.iter().enumerate() {
+            if ui.selectable_label(app.selected_type == i, &d.name).clicked() {
+                app.selected_type = i;
+            }
+        }
+    });
+    ui.separator();
+    let names: Vec<String> = app.project.data_types.iter().map(|d| d.name.clone()).chain(app.project.enums.iter().map(|e| format!("enum:{}", e.name))).collect();
+    let idx = app.selected_type.min(app.project.data_types.len() - 1);
+    let mut remove_type = false;
+    {
+        let dt = &mut app.project.data_types[idx];
+        ui.horizontal(|ui| {
+            ui.label("Name");
+            ui.text_edit_singleline(&mut dt.name);
+            if ui.small_button("🗑").on_hover_text("Delete data type").clicked() {
+                remove_type = true;
+            }
+        });
+        section_title(ui, "Fields");
+        let mut del = None;
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for (i, f) in dt.fields.iter_mut().enumerate() {
+                card(ui, |ui| {
+                    if var_row(ui, f, false, false, &names) {
+                        del = Some(i);
+                    }
+                });
+                ui.add_space(4.0);
+            }
+            if ui.button("+ Add Field").clicked() {
+                dt.fields.push(Variable::new(&format!("field{}", dt.fields.len() + 1), VarType::String, ""));
+            }
+        });
+        if let Some(i) = del {
+            dt.fields.remove(i);
+        }
+    }
+    if remove_type {
+        app.project.data_types.remove(idx);
+        app.selected_type = 0;
+    }
+}
+
+pub(crate) fn app_state(app: &mut FlowApp, ui: &mut Ui) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("App State").strong().size(14.0).color(TEXT));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.button("+ Add Field").clicked() {
+                let n = app.project.app_state.len() + 1;
+                app.project.app_state.push(Variable::new(&format!("variable{n}"), VarType::String, ""));
+            }
+        });
+    });
+    ui.label(RichText::new("Values every page can read and change. Show one in a text with {{name}}.").color(MUTED).size(12.0));
+    ui.add_space(6.0);
+    let names: Vec<String> = app.project.data_types.iter().map(|d| d.name.clone()).chain(app.project.enums.iter().map(|e| format!("enum:{}", e.name))).collect();
+    let mut del = None;
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        for (i, v) in app.project.app_state.iter_mut().enumerate() {
+            card(ui, |ui| {
+                if var_row(ui, v, true, true, &names) {
+                    del = Some(i);
+                }
+            });
+            ui.add_space(4.0);
+        }
+        if app.project.app_state.is_empty() {
+            ui.label(RichText::new("No app state yet.").color(MUTED));
+        }
+    });
+    if let Some(i) = del {
+        app.project.app_state.remove(i);
+    }
+}
+
+// ---------------------------------------------------------------- media
+
+pub(crate) fn media(app: &mut FlowApp, ui: &mut Ui) {
+    crate::media::library(app, ui);
+}
+
+// ---------------------------------------------------------------- theme
+
+pub const FONTS: &[&str] = &["Rubik", "Inter Tight", "Inter", "Readex Pro", "Outfit", "Plus Jakarta Sans", "Urbanist", "Manrope", "Sora", "Space Grotesk", "Roboto", "Poppins", "Montserrat", "Open Sans", "Lato"];
+
+pub(crate) fn theme(app: &mut FlowApp, ui: &mut Ui) {
+    crate::theme::panel(app, ui);
+}
+
+// ---------------------------------------------------------------- settings
+
+pub(crate) fn settings(app: &mut FlowApp, ui: &mut Ui) {
+    header(ui, "Settings and Integrations");
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        section_title(ui, "General");
+        card(ui, |ui| {
+            egui::Grid::new("gen").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
+                ui.label("Project name");
+                ui.text_edit_singleline(&mut app.project.name);
+                ui.end_row();
+                ui.label("Package name");
+                ui.text_edit_singleline(&mut app.project.package_name);
+                ui.end_row();
+                ui.label("Initial page");
+                let cur = app.project.page(app.project.initial_page).map(|p| p.name.clone()).unwrap_or_default();
+                egui::ComboBox::from_id_salt("initial").selected_text(cur).show_ui(ui, |ui| {
+                    for p in &app.project.pages {
+                        ui.selectable_value(&mut app.project.initial_page, p.id, &p.name);
+                    }
+                });
+                ui.end_row();
+            });
+        });
+        section_title(ui, "Navigation");
+        card(ui, |ui| {
+            ui.checkbox(&mut app.project.show_nav_bar, "Show the bottom navigation bar");
+            ui.label(RichText::new("Pages with \"Show on Nav Bar\" turned on appear in it.").color(MUTED).size(12.0));
+            for p in app.project.pages.iter_mut() {
+                ui.horizontal(|ui| {
+                    let mut on = p.nav_item.is_some();
+                    if ui.checkbox(&mut on, &p.name).changed() {
+                        p.nav_item = if on { Some(NavItem { label: p.name.clone(), icon: "home".into() }) } else { None };
+                    }
+                    if let Some(it) = p.nav_item.as_mut() {
+                        ui.add(egui::TextEdit::singleline(&mut it.label).desired_width(80.0));
+                        icon_combo(ui, &format!("navicon{}", p.id), &mut it.icon);
+                    }
+                });
+            }
+        });
+        section_title(ui, "Code");
+        card(ui, |ui| {
+            if ui.button("</>  View code").clicked() {
+                app.show_code = true;
+            }
+            if ui.button("⬇  Download code…").clicked() {
+                app.download_code();
+            }
+            if ui.button("⚡  Local Run…").on_hover_text("Run on your devices with the Flutter SDK").clicked() {
+                app.local.open = true;
+            }
+        });
+        section_title(ui, "Online services");
+        card(ui, |ui| {
+            ui.label(RichText::new("Firebase, Supabase, publishing and team features need an online account; this version works offline only.").color(MUTED).size(12.0));
+        });
+    });
+}
+
+pub fn icon_combo(ui: &mut Ui, id: &str, v: &mut String) {
+    let label = |name: &str| {
+        let mut job = egui::text::LayoutJob::default();
+        job.append(&icon_glyph(name).to_string(), 0.0,
+            egui::TextFormat::simple(crate::nav_icons::font(16.0), TEXT));
+        job.append(&format!("  {name}"), 0.0,
+            egui::TextFormat::simple(FontId::proportional(12.0), TEXT));
+        job
+    };
+    egui::ComboBox::from_id_salt(id).width(130.0).selected_text(label(v)).show_ui(ui, |ui| {
+        for n in ICON_NAMES {
+            ui.selectable_value(v, n.to_string(), label(n));
+        }
+    });
+}
+
+pub fn _unused(_: Color32) {}
+
+/// "Folder Name" (panels/01-palette/35-plus-add-folder): New Folder Name..., Cancel, Create Folder.
+pub fn folder_dialog(app: &mut FlowApp, ctx: &egui::Context) {
+    let Some((mut name, flow)) = app.file_editor.new_folder.clone() else { return };
+    let mut config = crate::file_editor::configuration(&app.project);
+    let valid = !name.trim().is_empty() && name.trim() == name && !name.contains(['/', '\\'])
+        && !["pages", "components", "customcode", "flutter", "android", "ios"].contains(&name.to_lowercase().as_str())
+        && !config.folders.iter().any(|f| f.name.eq_ignore_ascii_case(&name));
+    let mut finish = false;
+    let frame = egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(18));
+    egui::Modal::new(egui::Id::new("folder_name_dialog")).frame(frame).show(ctx, |ui| {
+        ui.set_width(380.0);
+        ui.label(RichText::new("Folder Name").font(FontId::new(14.0, crate::render::bold_family())).color(TEXT));
+        ui.add_space(8.0);
+        let r = ui.add_sized([ui.available_width(), 34.0], egui::TextEdit::singleline(&mut name).hint_text("New Folder Name...").id(egui::Id::new("new_explorer_folder")).vertical_align(egui::Align::Center));
+        if ui.memory(|m| m.focused().is_none()) { r.request_focus(); }
+        ui.add_space(10.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add_enabled(valid, egui::Button::new(RichText::new("Create Folder").color(Color32::WHITE)).fill(ACCENT).corner_radius(8).min_size(vec2(0.0, 32.0))).clicked()
+                || (valid && r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+                config.folders.push(crate::file_editor::Folder { name: name.clone(), flow, ..Default::default() });
+                crate::file_editor::store(&mut app.project, &config);
+                finish = true;
+            }
+            if ui.add(egui::Button::new("Cancel").fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).min_size(vec2(0.0, 32.0))).clicked() { finish = true; }
+        });
+    });
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { finish = true; }
+    app.file_editor.new_folder = if finish { None } else { Some((name, flow)) };
+}

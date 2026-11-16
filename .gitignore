@@ -1,0 +1,6 @@
+# Build output (46 GB)
+/target/
+# Captures and evidence of the original (≈ 18 GB), kept outside version control
+/shots/
+/evidence/
+.DS_Store

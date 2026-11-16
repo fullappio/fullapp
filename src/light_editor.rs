@@ -1,0 +1,168 @@
+//! The builder's light look ("Light Mode" in the search bar, round13/light-editor.png). The
+//! editor is drawn with its dark colours, then everything painted outside the app's screen is
+//! recoloured: the neutral greys of the dark builder go to the light builder's, read off the two
+//! captures of the same screen (round13/resize-dragged.png dark, light-editor.png light; sRGB from
+//! the captures' display profile): window #111215 → #F2F4F7, panels #14191D → #FFFFFF, header
+//! strips #1C2126 → #F6F8FA, lines #333C44 → #EAECEF, field edges #38454D → #E1E3E8, muted text
+//! #9BA6AE → #59626B, text #F4F6F8 → #070E13, selected row → #ECECFD, errors → #D2302E. Coloured
+//! accents (purple, green, the user's theme colours) and white stay as they are.
+
+use egui::epaint::{ClippedShape, ColorMode, Shape};
+use egui::{Color32, Rect};
+
+/// The app screen of the canvas or the preview this frame, which keeps its own colours.
+pub const KEEP_RECT: &str = "light_editor_keep_rect";
+
+/// Dark grey (channel mean) → light grey of the same place, from the rebuild's own palette (BG,
+/// PANEL, PANEL2, BORDER, field edge, MUTED, TEXT) mapped onto the captured light values.
+const GREYS: [(f32, f32); 13] = [
+    (0x00 as f32, 0xEC as f32), (0x13 as f32, 0xF4 as f32), (0x17 as f32, 0xFF as f32), (0x1A as f32, 0xFF as f32), (0x21 as f32, 0xF8 as f32),
+    (0x2B as f32, 0xEC as f32), (0x33 as f32, 0xE4 as f32), (0x45 as f32, 0xCF as f32), (0x7B as f32, 0x80 as f32),
+    (0x98 as f32, 0x62 as f32), (0xC0 as f32, 0x34 as f32), (0xE7 as f32, 0x0E as f32), (0xF6 as f32, 0x0E as f32),
+];
+
+/// The light builder's colour for one of the dark builder's.
+pub fn recolour(c: Color32) -> Color32 {
+    let [r, g, b, a] = c.to_srgba_unmultiplied();
+    if a == 0 { return c; }
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    // The selected row's dark violet (#1E1E40) and the red of errors have light counterparts.
+    if (r, g, b) == (0x1E, 0x1E, 0x40) { return Color32::from_rgba_unmultiplied(0xEC, 0xEC, 0xFD, a); }
+    if (r, g, b) == (0xD6, 0x62, 0x54) || (r, g, b) == (0xF0, 0x5A, 0x63) { return Color32::from_rgba_unmultiplied(0xD2, 0x30, 0x2E, a); }
+    // Coloured values (accents, theme colours) and white keep their colour.
+    if max - min > 26 || min >= 0xF8 { return c; }
+    let mean = (r as f32 + g as f32 + b as f32) / 3.0;
+    let grey = GREYS.windows(2).find(|w| mean >= w[0].0 && mean <= w[1].0)
+        .map(|w| w[0].1 + (mean - w[0].0) / (w[1].0 - w[0].0) * (w[1].1 - w[0].1))
+        .unwrap_or(0x0C as f32);
+    // Keep the slight blue of the greys (none on the white panels).
+    let k = if grey >= 248.0 { 0.0 } else { 0.5 };
+    let tint = |v: u8| (grey + (v as f32 - mean) * k).round().clamp(0.0, 255.0) as u8;
+    Color32::from_rgba_unmultiplied(tint(r), tint(g), tint(b), a)
+}
+
+fn recolour_shape(shape: &mut Shape) {
+    match shape {
+        Shape::Vec(shapes) => shapes.iter_mut().for_each(recolour_shape),
+        Shape::Rect(r) => { r.fill = recolour(r.fill); r.stroke.color = recolour(r.stroke.color); }
+        Shape::Circle(c) => { c.fill = recolour(c.fill); c.stroke.color = recolour(c.stroke.color); }
+        Shape::Ellipse(e) => { e.fill = recolour(e.fill); e.stroke.color = recolour(e.stroke.color); }
+        Shape::LineSegment { stroke, .. } => stroke.color = recolour(stroke.color),
+        Shape::Path(p) => {
+            p.fill = recolour(p.fill);
+            if let ColorMode::Solid(c) = &mut p.stroke.color { *c = recolour(*c); }
+        }
+        Shape::QuadraticBezier(q) => { q.fill = recolour(q.fill); if let ColorMode::Solid(c) = &mut q.stroke.color { *c = recolour(*c); } }
+        Shape::CubicBezier(q) => { q.fill = recolour(q.fill); if let ColorMode::Solid(c) = &mut q.stroke.color { *c = recolour(*c); } }
+        Shape::Text(t) => {
+            t.fallback_color = recolour(t.fallback_color);
+            if let Some(c) = t.override_text_color {
+                t.override_text_color = Some(recolour(c));
+            } else {
+                // One colour for the whole text: recolour it; several (icon + label): leave them.
+                let sections = &t.galley.job.sections;
+                if let Some(first) = sections.first().map(|s| s.format.color) {
+                    if sections.iter().all(|s| s.format.color == first) && first != Color32::PLACEHOLDER {
+                        let next = recolour(first);
+                        if next != first { t.override_text_color = Some(next); }
+                    }
+                }
+            }
+            t.underline.color = recolour(t.underline.color);
+        }
+        Shape::Mesh(mesh) if mesh.texture_id == egui::TextureId::default() => {
+            let mesh = std::sync::Arc::make_mut(mesh);
+            for v in &mut mesh.vertices { v.color = recolour(v.color); }
+        }
+        _ => {}
+    }
+}
+
+/// White text is the dark builder's strong text unless it sits on a coloured fill (a purple
+/// button, a tag): on the light builder it becomes the text colour.
+const LIGHT_TEXT: Color32 = Color32::from_rgb(0x07, 0x0E, 0x13);
+
+fn saturated(c: Color32) -> bool {
+    let [r, g, b, a] = c.to_srgba_unmultiplied();
+    a > 0 && r.max(g).max(b) - r.min(g).min(b) > 26
+}
+
+/// Recolour this frame's painting, leaving the app's own screen (`keep`) as drawn. Texts of
+/// several colours (a name and its chevron) are laid out again with their sections recoloured.
+pub fn apply(ctx: &egui::Context, keep: Option<Rect>) {
+    let layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    let mut relayout: Vec<(egui::LayerId, usize, egui::text::LayoutJob)> = Vec::new();
+    ctx.graphics_mut(|graphics| {
+        for layer in layers {
+            let Some(list) = graphics.get_mut(layer) else { continue };
+            let count = list.next_idx().0;
+            // Coloured fills painted so far in this layer, to keep white text on them white.
+            let mut coloured: Vec<Rect> = Vec::new();
+            for i in 0..count {
+                list.mutate_shape(egui::layers::ShapeIdx(i), |clipped: &mut ClippedShape| {
+                    if let Some(keep) = keep {
+                        let bounds = clipped.shape.visual_bounding_rect();
+                        if keep.expand(1.0).contains_rect(bounds) || keep.expand(1.0).contains_rect(clipped.clip_rect) { return; }
+                    }
+                    match &mut clipped.shape {
+                        Shape::Rect(r) if saturated(r.fill) => { coloured.push(r.rect); }
+                        Shape::Circle(c) if saturated(c.fill) => { coloured.push(Rect::from_center_size(c.center, egui::Vec2::splat(c.radius * 2.0))); }
+                        Shape::Text(t) => {
+                            let bounds = t.visual_bounding_rect();
+                            let on_colour = coloured.iter().rev().take(48).any(|r| r.expand(2.0).contains_rect(bounds));
+                            let white_to_text = |c: Color32| if !on_colour && c.r() >= 0xF6 && c.g() >= 0xF6 && c.b() >= 0xF6 && c.a() > 0 { LIGHT_TEXT } else { recolour(c) };
+                            if let Some(c) = t.override_text_color {
+                                t.override_text_color = Some(white_to_text(c));
+                                return;
+                            }
+                            let sections = &t.galley.job.sections;
+                            let colours: Vec<Color32> = sections.iter().map(|s| s.format.color).collect();
+                            if colours.iter().all(|c| *c == colours[0]) {
+                                if let Some(first) = colours.first().copied().filter(|c| *c != Color32::PLACEHOLDER) {
+                                    let next = white_to_text(first);
+                                    if next != first { t.override_text_color = Some(next); }
+                                }
+                            } else if colours.iter().any(|c| white_to_text(*c) != *c) {
+                                let mut job = (*t.galley.job).clone();
+                                for s in &mut job.sections { s.format.color = white_to_text(s.format.color); }
+                                relayout.push((layer, i, job));
+                            }
+                            return;
+                        }
+                        _ => {}
+                    }
+                    recolour_shape(&mut clipped.shape);
+                });
+            }
+        }
+    });
+    if relayout.is_empty() { return; }
+    let galleys: Vec<_> = relayout.into_iter().map(|(layer, i, job)| (layer, i, ctx.fonts_mut(|f| f.layout_job(job)))).collect();
+    ctx.graphics_mut(|graphics| {
+        for (layer, i, galley) in galleys {
+            let Some(list) = graphics.get_mut(layer) else { continue };
+            list.mutate_shape(egui::layers::ShapeIdx(i), |clipped| {
+                if let Shape::Text(t) = &mut clipped.shape { t.galley = galley; }
+            });
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_dark_builder_greys_become_the_captured_light_ones() {
+        let hex = |c: Color32| format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b());
+        // Panels white, text near black, muted grey; accents and white untouched.
+        assert_eq!(hex(recolour(crate::app::PANEL)), "#FFFFFF");
+        let text = recolour(crate::app::TEXT);
+        assert!(text.r() < 0x20 && text.g() < 0x20, "{}", hex(text));
+        let muted = recolour(crate::app::MUTED);
+        assert!((0x55..0x6A).contains(&muted.g()), "{}", hex(muted));
+        assert_eq!(recolour(crate::app::ACCENT), crate::app::ACCENT);
+        assert_eq!(recolour(Color32::WHITE), Color32::WHITE);
+        assert_eq!(hex(recolour(Color32::from_rgb(0x1E, 0x1E, 0x40))), "#ECECFD");
+    }
+}

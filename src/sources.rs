@@ -1,0 +1,949 @@
+//! Local schema and source editors corresponding to report captures 201, 208 and 360–361.
+use crate::app::*;
+use crate::model::*;
+use egui::{RichText, Ui};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CloudSettings {
+    pub memory: String,
+    pub timeout_seconds: u32,
+    pub require_authentication: bool,
+    pub region: String,
+}
+
+impl Default for CloudSettings {
+    fn default() -> Self {
+        // 0x2294884 emits only configured options; 0x2294b40 omits an empty region.
+        Self { memory: String::new(), timeout_seconds: 0, require_authentication: false, region: String::new() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SourceFile {
+    pub name: String,
+    pub category: String,
+    pub description: String,
+    pub source: String,
+    pub parameters: Vec<crate::custom::Parameter>,
+    pub return_type: String,
+    pub return_list: bool,
+    pub return_nullable: bool,
+    pub include_context: bool,
+    pub cloud: CloudSettings,
+    /// "Exclude from compilation" (actions and widgets, orig/08-custom-items/29): left out of the build.
+    pub exclude: bool,
+}
+
+impl Default for SourceFile {
+    fn default() -> Self {
+        Self { name: "customAction".into(), category: "Actions".into(), description: String::new(), source: "import 'package:flutter/material.dart';\n\nFuture<dynamic> customAction(BuildContext context) async {\n  return null;\n}\n".into(), parameters: vec![], return_type: "dynamic".into(), return_list: false, return_nullable: false, include_context: true, cloud: CloudSettings::default(), exclude: false }
+    }
+}
+
+pub const CLOUD_PACKAGE_KEY: &str = "cloud.package_json";
+pub const DEFAULT_CLOUD_PACKAGE: &str = "{\n  \"name\": \"cloud-functions\",\n  \"private\": true,\n  \"main\": \"index.js\",\n  \"engines\": { \"node\": \"22\" },\n  \"dependencies\": { \"firebase-admin\": \"*\", \"firebase-functions\": \"*\" }\n}\n";
+
+pub fn cloud_package(project: &Project) -> String {
+    project.settings.get(CLOUD_PACKAGE_KEY).cloned().unwrap_or_else(|| DEFAULT_CLOUD_PACKAGE.into())
+}
+
+pub fn cloud_package_error(project: &Project) -> Option<String> {
+    let value = project.settings.get(CLOUD_PACKAGE_KEY)?;
+    match serde_json::from_str::<serde_json::Value>(value) {
+        Ok(value) if value.is_object() => None,
+        Ok(_) => Some("Cloud Functions package.json must contain a JSON object.".into()),
+        Err(error) => Some(format!("Cloud Functions package.json: {error}")),
+    }
+}
+
+pub fn source_path(file: &SourceFile) -> String {
+    let name = crate::codegen::snake(&file.name);
+    match file.category.as_str() {
+        "Cloud Functions" => format!("functions/{name}.js"),
+        "Functions" => format!("lib/custom_code/functions/{name}.dart"),
+        "Widgets" => format!("lib/custom_code/widgets/{name}.dart"),
+        _ => format!("lib/custom_code/actions/{name}.dart"),
+    }
+}
+
+pub fn source_error(file: &SourceFile, all: &[SourceFile]) -> Option<&'static str> {
+    if !valid_identifier(&file.name) {
+        return Some("Use a valid Dart identifier for this source.");
+    }
+    let mut chars = file.name.chars();
+    if !chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        || !chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return Some(
+            "Use a name starting with a letter, followed by letters, numbers or underscores.",
+        );
+    }
+    if crate::codegen::snake(&file.name) == "index" {
+        return Some("Choose a name other than index.");
+    }
+    if all
+        .iter()
+        .filter(|f| source_path(f) == source_path(file))
+        .count()
+        > 1
+    {
+        return Some("Another source has the same file name.");
+    }
+    crate::custom::definition_error(file)
+}
+
+pub fn list(app: &mut FlowApp, ui: &mut Ui) {
+    let cloud = app.left == LeftTab::CloudFunctions;
+    let add = if cloud { crate::workspace::nav_header_docs_tip(ui, "Cloud Functions", "https://docs.flutterflow.io/", "Read the documentation on custom code").on_hover_text("Create a new resource defined in custom code") } else { crate::workspace::nav_header(ui, "Custom Code") };
+    egui::Popup::menu(&add).show(|ui| {
+        let categories: &[&str] = if cloud {
+            &["Cloud Functions"]
+        } else {
+            &["Actions", "Functions", "Widgets"]
+        };
+        for category in categories {
+            if ui.button(if cloud { "Firebase Cloud Function" } else { crate::custom::label(category) }).clicked() {
+                let file = crate::custom::new_file(&app.project, category);
+                app.project.custom_code.push(file);
+                app.schema.code_sel = app.project.custom_code.len() - 1;
+                app.schema.cloud_package_open = false;
+                ui.close();
+            }
+        }
+        if cloud {
+            // Supabase Edge Function is listed after it (panels/11-cloudfunctions/01-plus); it needs a Supabase project.
+            ui.add_enabled(false, egui::Button::new("Supabase Edge Function")).on_disabled_hover_text("Supabase Edge Functions run on a Supabase project.");
+        }
+    });
+    crate::left::search_box(ui, &mut app.schema.code_search, if cloud { "Search cloud functions..." } else { "Search custom code..." });
+    ui.add_space(8.0);
+    let query = app.schema.code_search.to_lowercase();
+    for category in if cloud {
+        vec!["Cloud Functions"]
+    } else {
+        vec!["Actions", "Functions", "Widgets"]
+    } {
+        egui::CollapsingHeader::new(if cloud { format!("Firebase Cloud Functions  {}", app.project.custom_code.iter().filter(|f| f.category == "Cloud Functions").count()) } else { format!("{}  {}", crate::custom::label(category), app.project.custom_code.iter().filter(|f| f.category == category).count()) })
+            .default_open(true)
+            .show(ui, |ui| {
+                if cloud && "package.json".contains(&query) {
+                    if ui.selectable_label(app.schema.cloud_package_open, "package.json").clicked() { app.schema.cloud_package_open = true; }
+                }
+
+                for (i, file) in app.project.custom_code.iter().enumerate().filter(|(_, f)| {
+                    f.category == category && f.name.to_lowercase().contains(&query)
+                }) {
+                    if ui
+                        .selectable_label(app.schema.code_sel == i, &file.name)
+                        .clicked()
+                    {
+                        app.schema.code_sel = i;
+                        app.schema.cloud_package_open = false;
+                    }
+                }
+            });
+    }
+    if cloud {
+        ui.add_space(8.0);
+        ui.add_enabled(false, egui::Label::new("⌄  Supabase Edge Functions  0"))
+            .on_disabled_hover_text("Supabase Edge Function editing is not connected in this local build.");
+    }
+}
+
+pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
+    let cloud = app.left == LeftTab::CloudFunctions;
+    if cloud && app.schema.cloud_package_open {
+        ui.label(RichText::new("package.json").strong().size(20.0));
+        ui.label(RichText::new("Firebase Cloud Functions").color(MUTED));
+        ui.add_space(12.0);
+        let mut package = cloud_package(&app.project);
+        egui::ScrollArea::both().id_salt("cloud_package_editor").max_height((ui.available_height() - 100.0).max(150.0)).show(ui, |ui| {
+            if ui.add(egui::TextEdit::multiline(&mut package).code_editor().desired_width(f32::INFINITY).desired_rows(24)).changed() {
+                app.project.settings.insert(CLOUD_PACKAGE_KEY.into(), package.clone());
+            }
+        });
+        if let Some(error) = cloud_package_error(&app.project) { ui.colored_label(RED, error); }
+        ui.horizontal(|ui| {
+            if ui.button("Copy").clicked() { ui.ctx().copy_text(package); }
+            if ui.add_enabled(cloud_package_error(&app.project).is_none(), egui::Button::new("Save").fill(ACCENT)).clicked() { app.save(); }
+        });
+        return;
+    }
+    let visible: Vec<_> = app
+        .project
+        .custom_code
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| (f.category == "Cloud Functions") == cloud)
+        .map(|(i, _)| i)
+        .collect();
+    if visible.is_empty() {
+        ui.add_space((ui.available_height() / 2.0 - 130.0).max(20.0));
+        ui.vertical_centered(|ui| {
+            crate::workspace::code_empty_image(ui);
+            ui.add_space(18.0);
+            ui.label(RichText::new(if cloud { "No Cloud Functions" } else { "No Custom Code" }).strong().size(15.0));
+            ui.label(RichText::new(if cloud { "Create your first cloud function in order to add any additional" } else { "Create your first custom function, action or widget." }).color(MUTED));
+            if cloud { ui.label(RichText::new("functionality your app needs!").color(MUTED)); }
+        });
+        return;
+    }
+    if !visible.contains(&app.schema.code_sel) {
+        app.schema.code_sel = visible[0];
+    }
+    let i = app.schema.code_sel;
+    if app.schema.code_return.is_some() && ui.button("← Back to Action Flow Editor").clicked() {
+        app.flow_editor = app.schema.code_return.take();
+        app.left = LeftTab::Pages;
+        app.right = RightTab::Actions;
+        return;
+    }
+    let uses = crate::custom::editor_usages(app, &app.project.custom_code[i]);
+    let mut remove = false;
+    let mut duplicate = false;
+    let mut use_in_flow = false;
+    let mut insert_widget = false;
+    let mut renamed = None;
+    let mut dart_preview = false;
+    let error = source_error(&app.project.custom_code[i], &app.project.custom_code);
+    let others = app.project.custom_code.clone();
+    let project_region = crate::settings::get(&app.project, "firebase.region", "");
+    let area = ui.available_rect_before_wrap();
+    let inspector_width = 340.0_f32.min(area.width() * 0.44);
+    let inspector_rect = if cloud { area } else { egui::Rect::from_min_max(egui::pos2(area.right() - inspector_width, area.top()), area.max) };
+    let source_rect = egui::Rect::from_min_max(area.min, egui::pos2(inspector_rect.left() - 24.0, area.bottom()));
+    let file = &mut app.project.custom_code[i];
+    let old_name = file.name.clone();
+    ui.scope_builder(egui::UiBuilder::new().id_salt("source_inspector").max_rect(inspector_rect), |ui| {
+    ui.set_max_width(inspector_rect.width());
+    let name_id = ui.id().with(("source_name", i, &old_name));
+    let mut draft = ui.ctx().data_mut(|d| {
+        d.get_temp::<String>(name_id)
+            .unwrap_or_else(|| old_name.clone())
+    });
+    ui.label(RichText::new(if cloud { "Cloud Function" } else { crate::custom::label(&file.category) }).strong().size(15.0));
+    let response = ui.add(egui::TextEdit::singleline(&mut draft)
+        .id(egui::Id::new(("source_name_input", i))).desired_width(f32::INFINITY));
+    let commit_name = response.lost_focus();
+    ui.horizontal(|ui| {
+        if ui.small_button("Duplicate").clicked() { duplicate = true; }
+        let button=ui.add_enabled(uses.is_empty(), egui::Button::new("Delete").small());
+        ui.ctx().data_mut(|data|data.insert_temp(egui::Id::new("source_delete_control"),(button.rect,button.enabled())));
+        if button.on_hover_text("Remove existing uses, including unsaved main.dart startup actions, before deleting this source.").clicked() { remove = true; }
+    });
+    ui.ctx().data_mut(|d| d.insert_temp(name_id, draft.clone()));
+    if commit_name && draft != old_name && valid_identifier(&draft) {
+        let mut candidate = file.clone();
+        candidate.name = draft.clone();
+        if !others
+            .iter()
+            .enumerate()
+            .any(|(j, f)| j != i && source_path(f) == source_path(&candidate))
+        {
+            renamed = Some((file.category.clone(), old_name.clone(), draft.clone()));
+            file.name = draft.clone();
+            file.source = rename_identifier(&file.source, &old_name, &file.name);
+            if file.category == "Widgets" {
+                file.source = rename_identifier(
+                    &file.source,
+                    &crate::codegen::pascal(&old_name),
+                    &crate::codegen::pascal(&file.name),
+                );
+            }
+            // An accepted name is now in the project. Keeping the old field's
+            // buffer would redisplay that name after Undo restored its key.
+            ui.ctx().data_mut(|data|data.remove::<String>(name_id));
+        }
+    }
+    ui.label(
+        RichText::new(source_path(file))
+            .monospace()
+            .size(11.0)
+            .color(MUTED),
+    );
+    ui.add(
+        egui::TextEdit::singleline(&mut file.description)
+            .id(egui::Id::new(("source_description_input",i)))
+            .hint_text("Description…")
+            .desired_width(f32::INFINITY),
+    );
+    if let Some(error) = error {
+        ui.label(RichText::new(error).color(RED));
+    }
+    if !valid_identifier(&draft) {
+        ui.label(RichText::new("Enter a valid source name.").color(RED));
+    }
+    if cloud {
+        ui.label(
+            RichText::new(
+                "Source is exported to functions/. Deployment uses your Firebase project.",
+            )
+            .color(MUTED)
+            .size(12.0),
+        );
+        egui::CollapsingHeader::new("Boilerplate Settings").default_open(true).show(ui, |ui| {
+            egui::Grid::new("cloud_options").num_columns(2).spacing([18.0, 8.0]).show(ui, |ui| {
+                ui.label("Memory Allocation");
+                egui::ComboBox::from_id_salt("cloud_memory").selected_text(if file.cloud.memory.is_empty() { "Default" } else { &file.cloud.memory }).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut file.cloud.memory, String::new(), "Default");
+                    for memory in ["128MB", "256MB", "512MB", "1GB", "2GB", "4GB", "8GB"] {
+                        ui.selectable_value(&mut file.cloud.memory, memory.into(), memory);
+                    }
+                });
+                ui.end_row();
+                ui.label("Timeout (s)");
+                ui.horizontal(|ui| {
+                    let mut configured = file.cloud.timeout_seconds != 0;
+                    if ui.checkbox(&mut configured, "Custom").changed() {
+                        file.cloud.timeout_seconds = if configured { 60 } else { 0 };
+                    }
+                    if configured { ui.add(egui::DragValue::new(&mut file.cloud.timeout_seconds).range(1..=u32::MAX)); }
+                });
+                ui.end_row();
+                ui.label("Cloud Function Region");
+                ui.add(egui::TextEdit::singleline(&mut file.cloud.region).hint_text("Project default"));
+                ui.end_row();
+                ui.label("Require Authentication");
+                ui.checkbox(&mut file.cloud.require_authentication, "");
+                ui.end_row();
+            });
+        });
+        ui.horizontal(|ui| {
+            if ui.button("Copy Boilerplate").clicked() {
+                ui.ctx().copy_text(cloud_boilerplate_with_region(file, &project_region));
+            }
+            if ui.add_enabled(source_error(file, &others).is_none(), egui::Button::new("Copy to Editor")).clicked() {
+                file.source = cloud_boilerplate_with_region(file, &project_region);
+            }
+            ui.add_enabled(false, egui::Button::new("Deploy"))
+                .on_disabled_hover_text("Connect a Firebase deployment service to deploy this function.");
+        });
+        crate::custom::definition_ui(ui, file);
+    }
+    if !cloud {
+        ui.horizontal_wrapped(|ui| {
+            dart_preview = ui.button("▶ Dart Preview").clicked();
+            if file.category == "Widgets" {
+                insert_widget = ui.button("+ Add to current page").clicked();
+            } else {
+                use_in_flow = ui.button("⚡ Use in Action Flow Editor").clicked();
+            }
+            ui.add(egui::Label::new(RichText::new(format!("{} use(s)", uses.len())).color(MUTED)).extend());
+        });
+        crate::schema::tabs(
+            ui,
+            &mut app.schema.code_tab,
+            &["Code", "Definition", "Used by"],
+        );
+        if app.schema.code_tab != 2 {
+            egui::ScrollArea::vertical().id_salt("custom_definition").show(ui, |ui| {
+                crate::custom::definition_ui(ui, file);
+            });
+        }
+    }
+    if cloud {
+        ui.separator();
+        egui::ScrollArea::both().id_salt(("source_editor", i)).auto_shrink([false, false]).show(ui, |ui| {
+            ui.add(egui::TextEdit::multiline(&mut file.source).code_editor().desired_width(f32::INFINITY).desired_rows(35));
+        });
+    }
+    });
+    if !cloud {
+        ui.painter().vline(inspector_rect.left() - 12.0, area.y_range(), egui::Stroke::new(1.0, BORDER));
+        ui.scope_builder(egui::UiBuilder::new().id_salt("custom_source_code").max_rect(source_rect), |ui| {
+            ui.set_max_width(source_rect.width());
+            ui.label(RichText::new(match file.category.as_str() { "Widgets" => "Widget code", "Functions" => "Function code", _ => "Action code" }).strong());
+            ui.separator();
+            egui::ScrollArea::both().id_salt(("custom_code", i)).auto_shrink([false, false]).show(ui, |ui| {
+                ui.horizontal_top(|ui| {
+                    let numbers = (1..=file.source.lines().count().max(1)).map(|n| n.to_string()).collect::<Vec<_>>().join("\n");
+                    ui.label(RichText::new(numbers).monospace().size(12.5).color(MUTED));
+                    let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _wrap_width: f32| {
+                        ui.fonts_mut(|fonts| fonts.layout_job(crate::dialogs::highlight_editable(text.as_str())))
+                    };
+                    ui.add(egui::TextEdit::multiline(&mut file.source).code_editor().font(egui::FontId::monospace(13.0)).layouter(&mut layouter).desired_width((source_rect.width() - 40.0).max(200.0)).desired_rows(35));
+                });
+            });
+        });
+    }
+    if let Some((category, old, new)) = renamed {
+        crate::custom::rename_references(&mut app.project, &category, &old, &new);
+        crate::file_editor::rename_editor_references(&mut app.file_editor, &category, &old, &new);
+    }
+    if dart_preview { app.dart_preview.show(&app.local.custom_sdk); }
+    if app.schema.code_tab == 2 && !cloud {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(inspector_rect.min + egui::vec2(0.0, 240.0), inspector_rect.max)), |ui| {
+        if uses.is_empty() {
+            ui.label(RichText::new("No uses yet. Add this source to a flow or page.").color(MUTED));
+        }
+        for usage in uses {
+            if ui.button(&usage.label).clicked() {
+                crate::custom::open_usage(app, usage);
+                break;
+            }
+        }
+            });
+    }
+    if insert_widget {
+        let file = app.project.custom_code[i].clone();
+        crate::custom::insert_widget(app, &file);
+    }
+    if use_in_flow {
+        crate::file_editor::close(app);
+        let file = &app.project.custom_code[i];
+        let mut call = crate::actions::new_call(
+            crate::actions::def(if file.category == "Functions" {
+                "custom_function"
+            } else {
+                "custom_action"
+            })
+            .unwrap(),
+        );
+        call.params.insert("name".into(), file.name.clone());
+        let (target, trigger) = if let Some(id) = app
+            .selected
+            .filter(|id| app.root().and_then(|r| r.find(*id)).is_some())
+        {
+            if let Some(n) = app.root_mut().and_then(|r| r.find_mut(id)) {
+                if let Some(flow) = n.flows.iter_mut().find(|f| f.trigger == Trigger::OnTap) {
+                    flow.actions.push(Action::Do(call));
+                } else {
+                    n.flows.push(ActionFlow {
+                        trigger: Trigger::OnTap,
+                        actions: vec![Action::Do(call)],
+                    });
+                }
+            }
+            (crate::actions::FlowTarget::Widget(id), Trigger::OnTap)
+        } else {
+            let id = match app.editing {
+                Editing::Page(id) => id,
+                _ => app.project.initial_page,
+            };
+            if let Some(page) = app.project.pages.iter_mut().find(|p| p.id == id) {
+                page.on_load.push(Action::Do(call));
+            }
+            (crate::actions::FlowTarget::PageLoad(id), Trigger::OnTap)
+        };
+        let mut ed = crate::actions::FlowEditor::new(target, trigger);
+        ed.sel = Some(crate::actions::Sel {
+            path: vec![],
+            idx: match target {
+                crate::actions::FlowTarget::Widget(id) => app
+                    .root()
+                    .and_then(|r| r.find(id))
+                    .and_then(|n| n.flows.iter().find(|f| f.trigger == trigger))
+                    .map(|f| f.actions.len().saturating_sub(1))
+                    .unwrap_or(0),
+                crate::actions::FlowTarget::PageLoad(id) => app
+                    .project
+                    .page(id)
+                    .map(|p| p.on_load.len().saturating_sub(1))
+                    .unwrap_or(0),
+                crate::actions::FlowTarget::Block(_) => 0,
+            },
+        });
+        app.schema.code_return = None;
+        app.flow_editor = Some(ed);
+        app.left = LeftTab::Pages;
+        app.right = RightTab::Actions;
+    }
+    if duplicate {
+        let mut copy = app.project.custom_code[i].clone();
+        let mut n = 1;
+        while app
+            .project
+            .custom_code
+            .iter()
+            .any(|f| f.name == format!("{}Copy{n}", copy.name))
+        {
+            n += 1;
+        }
+        let old = copy.name.clone();
+        copy.name = format!("{}Copy{n}", old);
+        copy.source = rename_identifier(&copy.source, &old, &copy.name);
+        if copy.category == "Widgets" {
+            copy.source = rename_identifier(
+                &copy.source,
+                &crate::codegen::pascal(&old),
+                &crate::codegen::pascal(&copy.name),
+            );
+        }
+        app.project.custom_code.push(copy);
+        app.schema.code_sel = app.project.custom_code.len() - 1;
+    }
+    if remove {
+        app.project.custom_code.remove(i);
+        app.schema.code_sel = 0;
+    }
+}
+
+pub fn cloud_boilerplate(file: &SourceFile) -> String {
+    cloud_boilerplate_with_region(file, "")
+}
+
+pub fn cloud_boilerplate_with_region(file: &SourceFile, project_region: &str) -> String {
+    // Original generator 0x2293f8c, config 0x2294884, region 0x2294b40.
+    let selected_region = if file.cloud.region.is_empty() { project_region } else { &file.cloud.region };
+    let region = if selected_region.is_empty() { String::new() } else {
+        format!("region({}).", serde_json::to_string(selected_region).unwrap())
+    };
+    let mut options = Vec::new();
+    if file.cloud.timeout_seconds != 0 { options.push(format!("timeoutSeconds: {}", file.cloud.timeout_seconds)); }
+    if !file.cloud.memory.is_empty() {
+        // Migrate the earlier v2 adapter's saved unit spellings for the v1 generator.
+        let memory = file.cloud.memory.replace("MiB", "MB").replace("GiB", "GB");
+        options.push(format!("memory: {}", serde_json::to_string(&memory).unwrap()));
+    }
+    let config = if options.is_empty() { String::new() } else {
+        format!("runWith({{\n    {}\n  }}).", options.join(",\n    "))
+    };
+    let auth = if file.cloud.require_authentication {
+        "    if (!context.auth.uid) {\n      return;\n    }\n"
+    } else { "" };
+    let params = file.parameters.iter().filter(|parameter| valid_identifier(&parameter.name))
+        .map(|parameter| format!("    const {} = data.{};\n", parameter.name, parameter.name)).collect::<String>();
+    // _getReturnTypeCode 0x2294324 deliberately seeds lists with one value.
+    let scalar = match file.return_type.as_str() {
+        "String" => Some("''"), "bool" => Some("false"), "int" => Some("0"),
+        "double" => Some("0.0"), "JSON" => Some("{}"), _ => None,
+    };
+    let result = scalar.map(|value| {
+        let value = if file.return_list { format!("[{value}]") } else { value.into() };
+        format!("    return {value};\n")
+    }).unwrap_or_default();
+    format!("const functions = require('firebase-functions/v1');\n\nexports.{} = functions.{region}{config}https.onCall(\n  (data, context) => {{\n{params}{auth}    // Write your code below!\n\n    // Write your code above!\n{result}  }}\n);\n", file.name)
+}
+
+pub fn valid_identifier(name: &str) -> bool {
+    if [
+        "class", "return", "void", "null", "true", "false", "import", "export", "async", "await",
+        "if", "else", "for", "while", "switch", "case", "break", "const", "final", "var", "new",
+        "this", "super", "extends", "enum", "try", "catch", "throw", "in", "is", "as", "assert",
+        "continue", "default", "do", "rethrow", "with",
+    ]
+    .contains(&name)
+    {
+        return false;
+    }
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+pub(crate) fn rename_identifier(source: &str, old: &str, new: &str) -> String {
+    if old.is_empty() {
+        return source.into();
+    }
+    let mut output = String::new();
+    let mut chars = source.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if matches!(ch, '\'' | '"' | '`') {
+            output.push(ch);
+            while let Some(next) = chars.next() {
+                output.push(next);
+                if next == '\\' {
+                    if let Some(escaped) = chars.next() {
+                        output.push(escaped);
+                    }
+                } else if next == ch {
+                    break;
+                }
+            }
+        } else if ch == '/' && chars.peek() == Some(&'/') {
+            output.push(ch);
+            for next in chars.by_ref() {
+                output.push(next);
+                if next == '\n' {
+                    break;
+                }
+            }
+        } else if ch == '/' && chars.peek() == Some(&'*') {
+            output.push(ch);
+            output.push(chars.next().unwrap());
+            while let Some(next) = chars.next() {
+                output.push(next);
+                if next == '*' && chars.peek() == Some(&'/') {
+                    output.push(chars.next().unwrap());
+                    break;
+                }
+            }
+        } else if ch.is_ascii_alphanumeric() || ch == '_' {
+            let mut token = ch.to_string();
+            while chars
+                .peek()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_')
+            {
+                token.push(chars.next().unwrap());
+            }
+            output.push_str(if token == old { new } else { &token });
+        } else {
+            output.push(ch);
+        }
+    }
+    output
+}
+
+/// Whether a source goes into the build: valid, not excluded from compilation, and holding its
+/// definition (a new action or widget is only comments until its boilerplate is copied in).
+pub fn exportable(file: &SourceFile, all: &[SourceFile]) -> bool {
+    if file.exclude || source_error(file, all).is_some() { return false; }
+    let name = if file.category == "Widgets" { crate::codegen::pascal(&file.name) } else { file.name.clone() };
+    file.category == "Cloud Functions" || file.source.contains(&format!("{name}("))
+}
+
+/// The source as exported: the original's editor imports FlutterFlow paths ('/flutter_flow/…',
+/// '/backend/…') and packages this export doesn't generate; those lines are left out.
+pub fn exported_source(source: &str) -> String {
+    // These the export does generate (codegen): a widget brought from the original keeps them.
+    const GENERATED: &[&str] = &["import '/flutter_flow/flutter_flow_theme.dart'", "import '/flutter_flow/flutter_flow_util.dart'",
+        "import '/flutter_flow/flutter_flow_widgets.dart'", "import '/flutter_flow/lat_lng.dart'", "import '/flutter_flow/internationalization.dart'",
+        "import '/app_state.dart'", "import '/app_constants.dart'", "import '/custom_code/widgets/index.dart'", "import '/custom_code/actions/index.dart'", "import '/backend/schema/structs/"];
+    let unresolved = |line: &str| { let l = line.trim_start(); ((l.starts_with("import '/") || l.starts_with("import '../")) && (!GENERATED.iter().any(|g| l.starts_with(g)) || l.contains("/structs/index.dart"))) || l.starts_with("import 'package:google_fonts/") || l.starts_with("import 'package:timeago/") };
+    if !source.lines().any(unresolved) { return source.to_string(); }
+    source.split_inclusive('\n').filter(|line| !unresolved(line)).collect()
+}
+
+pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
+    use crate::codegen::CodeFile;
+    let mut files = vec![];
+    for file in &project.custom_code {
+        if exportable(file, &project.custom_code) {
+            files.push(CodeFile {
+                path: source_path(file),
+                text: exported_source(&file.source),
+            });
+        }
+    }
+    for category in ["Functions", "Widgets"] {
+        let exports = project
+            .custom_code
+            .iter()
+            .filter(|f| f.category == category && exportable(f, &project.custom_code))
+            .map(|f| format!("export '{}.dart';\n", crate::codegen::snake(&f.name)))
+            .collect::<String>();
+        {
+            files.push(CodeFile {
+                path: format!("lib/custom_code/{}/index.dart", category.to_lowercase()),
+                text: exports,
+            });
+        }
+    }
+    let cloud = project
+        .custom_code
+        .iter()
+        .filter(|f| {
+            f.category == "Cloud Functions" && source_error(f, &project.custom_code).is_none()
+        })
+        .map(|f| {
+            format!(
+                "Object.assign(exports, require('./{}.js'));\n",
+                crate::codegen::snake(&f.name)
+            )
+        })
+        .collect::<String>();
+    if !cloud.is_empty() || project.settings.contains_key(CLOUD_PACKAGE_KEY) {
+        files.push(CodeFile {
+            path: "functions/index.js".into(),
+            text: cloud,
+        });
+        files.push(CodeFile { path: "functions/package.json".into(), text: cloud_package(project) });
+    }
+    if !project.collections.is_empty() {
+        files.push(CodeFile {
+            path: "lib/backend/schema/firestore_schema.json".into(),
+            text: serde_json::to_string_pretty(&project.collections).unwrap_or_default(),
+        });
+    }
+    files
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn cloud_package_edits_are_persisted_and_invalid_json_blocks_export() {
+        use super::*;
+        let mut project = Project::blank("Cloud package");
+        let package = "{\"name\":\"functions\",\"dependencies\":{\"firebase-functions\":\"6.0.0\"}}";
+        project.settings.insert(CLOUD_PACKAGE_KEY.into(), package.into());
+        let restored: Project = serde_json::from_str(&serde_json::to_string(&project).unwrap()).unwrap();
+        assert_eq!(cloud_package(&restored), package);
+        assert!(cloud_package_error(&restored).is_none());
+        assert_eq!(crate::codegen::all_files(&restored).into_iter().find(|file| file.path == "functions/package.json").unwrap().text, package);
+        project.settings.insert(CLOUD_PACKAGE_KEY.into(), "{".into());
+        assert!(cloud_package_error(&project).is_some());
+        let destination = std::env::temp_dir().join(format!("invalid-cloud-package-{}", crate::model::new_id()));
+        assert!(crate::codegen::export(&project, &destination).is_err());
+        assert!(!destination.exists());
+    }
+
+    use super::*;
+
+    #[test]
+    fn export_cloud_runtime_fixtures_for_browser() {
+        let mut project = Project::blank("Cloud mechanics");
+        let mut fixtures = Vec::new();
+        for (ty, value) in [("String", serde_json::json!("")), ("bool", serde_json::json!(false)),
+            ("int", serde_json::json!(0)), ("double", serde_json::json!(0.0)), ("JSON", serde_json::json!({}))] {
+            for is_list in [false, true] {
+                let mut file = SourceFile { name: format!("probe{}", fixtures.len()), category: "Cloud Functions".into(),
+                    return_type: ty.into(), return_list: is_list, include_context: false,
+                    parameters: vec![crate::custom::Parameter { name: "message".into(), ..Default::default() }], ..Default::default() };
+                file.source = cloud_boilerplate(&file);
+                fixtures.push(serde_json::json!({"name": file.name, "expected": if is_list { serde_json::json!([value.clone()]) } else { value.clone() }, "region": null, "options": {}, "auth": false}));
+                project.custom_code.push(file);
+            }
+        }
+        for (region, project_region, configured) in [("", "", false), ("", "europe-west3", false), ("us-east1", "europe-west3", true)] {
+            let mut file = SourceFile { name: format!("probe{}", fixtures.len()), category: "Cloud Functions".into(),
+                return_type: "String".into(), include_context: false, ..Default::default() };
+            file.cloud.region = region.into();
+            if configured { file.cloud.memory = "256MiB".into(); file.cloud.timeout_seconds = 90; file.cloud.require_authentication = true; }
+            file.source = cloud_boilerplate_with_region(&file, project_region);
+            let selected = if region.is_empty() { project_region } else { region };
+            fixtures.push(serde_json::json!({"name": file.name, "expected": "", "region": if selected.is_empty() { None } else { Some(selected) },
+                "options": if configured { serde_json::json!({"memory":"256MB", "timeoutSeconds":90}) } else { serde_json::json!({}) }, "auth": configured}));
+            project.custom_code.push(file);
+        }
+        let files = export_files(&project);
+        for (fixture, source) in fixtures.iter_mut().zip(&project.custom_code) {
+            let exported = files.iter().find(|file| file.path == source_path(source)).unwrap();
+            fixture["source"] = exported.text.clone().into();
+        }
+        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/left-pages-deep");
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(directory.join("cloud-fixtures.json"), serde_json::to_string_pretty(&fixtures).unwrap()).unwrap();
+        assert_eq!(fixtures.len(), 13);
+    }
+
+    #[test]
+    fn edited_actions_export_without_duplicate_stubs() {
+        let mut p = Project::blank("Code");
+        let source = SourceFile {
+            name: "premiumCheck".into(),
+            source: "Future<dynamic> premiumCheck(context) async => true;".into(),
+            ..Default::default()
+        };
+        p.custom_code.push(source.clone());
+        let files = crate::codegen::all_files(&p);
+        assert_eq!(
+            files
+                .iter()
+                .find(|f| f.path == source_path(&source))
+                .unwrap()
+                .text,
+            source.source
+        );
+        let index = &files
+            .iter()
+            .find(|f| f.path == "lib/custom_code/actions/index.dart")
+            .unwrap()
+            .text;
+        assert!(index.contains("export 'premium_check.dart';"));
+        assert!(!index.contains("Future<dynamic> premiumCheck"));
+    }
+
+    #[test]
+    fn invalid_paths_and_normalized_collisions_are_rejected() {
+        let bad = SourceFile {
+            name: "../index".into(),
+            ..Default::default()
+        };
+        assert!(source_error(&bad, &[bad.clone()]).is_some());
+        let a = SourceFile {
+            name: "myAction".into(),
+            ..Default::default()
+        };
+        let b = SourceFile {
+            name: "my_action".into(),
+            ..Default::default()
+        };
+        assert!(source_error(&a, &[a.clone(), b]).is_some());
+        assert_eq!(
+            rename_identifier("myAction(myActionValue)", "myAction", "copyAction"),
+            "copyAction(myActionValue)"
+        );
+        assert_eq!(
+            rename_identifier(
+                "// myAction\nmyAction('myAction') /* myAction */",
+                "myAction",
+                "copyAction"
+            ),
+            "// myAction\ncopyAction('myAction') /* myAction */"
+        );
+        assert_eq!(rename_identifier("a()", "", "copy"), "a()");
+    }
+}
+
+const CREATE_COLLECTION: &str = "create_collection_dialog";
+const FIRESTORE_SETTINGS: &str = "firestore_settings_view";
+
+pub fn collections_list(app: &mut FlowApp, ui: &mut Ui) {
+    let add = crate::workspace::nav_header_tip(ui, "Firestore", "Add new collection");
+    if add.clicked() { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(CREATE_COLLECTION), (String::new(), false, String::new()))); }
+    let settings_rect = egui::Rect::from_min_size(add.rect.min - egui::vec2(36.0, 0.0), egui::vec2(28.0, 32.0));
+    if ui.put(settings_rect, egui::Button::new(RichText::new("\u{f36e}").family(egui::FontFamily::Name("material".into())).size(18.0)).frame(false)).on_hover_text("Firestore Settings").clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(FIRESTORE_SETTINGS), true));
+    }
+    create_collection_dialog(app, ui.ctx());
+    crate::left::search_box(ui, &mut app.schema.collection_query, "Search collections...");
+    ui.add_space(8.0);
+    for (i, collection) in app.project.collections.iter().enumerate().filter(|(_, c)| c.name.to_lowercase().contains(&app.schema.collection_query.to_lowercase())) {
+        if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(&collection.name).selected(app.schema.collection_sel == i)).clicked() {
+            app.schema.collection_sel = i;
+            ui.ctx().data_mut(|d| d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)));
+        }
+    }
+}
+
+/// "Create Collection" (panels/06-firestore/01-plus).
+fn create_collection_dialog(app: &mut FlowApp, ctx: &egui::Context) {
+    let key = egui::Id::new(CREATE_COLLECTION);
+    let Some((mut name, mut sub, mut description)) = ctx.data(|d| d.get_temp::<(String, bool, String)>(key)) else { return };
+    let mut done = None;
+    let frame = egui::Frame::new().fill(crate::app::PANEL).stroke(egui::Stroke::new(1.0, crate::app::BORDER)).corner_radius(12).inner_margin(egui::Margin::same(22));
+    egui::Modal::new(egui::Id::new("create_collection_modal")).frame(frame).show(ctx, |ui| {
+        ui.set_width(420.0);
+        ui.label(RichText::new("Create Collection").strong().size(15.0));
+        ui.add_space(12.0);
+        // An info box, as in panels/06-firestore/01-plus.
+        egui::Frame::new().fill(crate::app::PANEL2).stroke(egui::Stroke::new(1.0, crate::app::ACCENT.gamma_multiply(0.4))).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new("ⓘ  This name should exactly match your collection name in\n     Firestore.").color(crate::app::TEXT));
+        });
+        ui.add_space(12.0);
+        ui.label(RichText::new("Collection Name").strong());
+        let field = ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut name).hint_text("collection_name"));
+        if ui.memory(|m| m.focused().is_none()) { field.request_focus(); }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| { ui.label("Is Subcollection"); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { crate::right::toggle(ui, &mut sub); }); });
+        ui.add_space(8.0);
+        ui.horizontal(|ui| { ui.label(RichText::new("Description (optional)").strong()); ui.label(RichText::new("ⓘ").color(MUTED)).on_hover_text("A note for you and your team; it isn't part of Firestore."); });
+        ui.add_sized([ui.available_width(), 52.0], egui::TextEdit::multiline(&mut description).hint_text("Description (optional)"));
+        ui.add_space(12.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let valid = !name.trim().is_empty() && !app.project.collections.iter().any(|c| c.name == name.trim());
+            if ui.add_enabled(valid, egui::Button::new(RichText::new("Create").color(egui::Color32::WHITE)).fill(crate::app::ACCENT).corner_radius(8)).clicked() { done = Some(true); }
+            if ui.add(egui::Button::new("Cancel").corner_radius(8)).clicked() { done = Some(false); }
+        });
+    });
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) { done = Some(false); }
+    match done {
+        Some(true) => {
+            let name = name.trim().to_string();
+            if sub { app.project.settings.insert(format!("collection.{name}.subcollection"), "true".into()); }
+            if !description.trim().is_empty() { app.project.settings.insert(format!("collection.{name}.description"), description.trim().to_string()); }
+            app.project.collections.push(DataType { name, fields: vec![], folder: String::new() });
+            app.schema.collection_sel = app.project.collections.len() - 1;
+            ctx.data_mut(|d| { d.remove::<(String, bool, String)>(key); d.remove::<bool>(egui::Id::new(FIRESTORE_SETTINGS)); });
+        }
+        Some(false) => ctx.data_mut(|d| d.remove::<(String, bool, String)>(key)),
+        None => ctx.data_mut(|d| d.insert_temp(key, (name, sub, description))),
+    }
+}
+
+/// "Firestore Settings" (panels/06-firestore/02-gear): the two setup steps.
+fn firestore_settings(app: &mut FlowApp, ui: &mut Ui) {
+    ui.add_space(14.0);
+    ui.label(RichText::new("Firestore Settings").strong().size(16.0));
+    ui.label(RichText::new("Two steps before Firestore can manage your users.").color(MUTED));
+    ui.add_space(18.0);
+    for (step, (title, body, button, section)) in [
+        ("Connect a Firebase project", "Create a new Firebase project or connect one you already have.\nFirestore stores your data there.", "Open Firebase settings", "Firebase"),
+        ("Turn on authentication", "Enable Firebase Authentication so new users can be added to a users\ncollection when they sign up.", "Open Authentication settings", "Authentication"),
+    ].into_iter().enumerate() {
+        ui.horizontal_top(|ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(28.0, 28.0), egui::Sense::hover());
+            ui.painter().circle_stroke(rect.center(), 13.0, egui::Stroke::new(1.0, if step == 0 { crate::app::ACCENT } else { crate::app::BORDER }));
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, (step + 1).to_string(), egui::FontId::proportional(12.0), MUTED);
+            ui.add_space(14.0);
+            ui.vertical(|ui| {
+                ui.label(RichText::new(title).strong());
+                ui.label(RichText::new(body).color(MUTED));
+                ui.add_space(6.0);
+                let b = if step == 0 { egui::Button::new(RichText::new(button).color(egui::Color32::WHITE)).fill(crate::app::ACCENT) } else { egui::Button::new(button) };
+                if ui.add(b.corner_radius(8).min_size(egui::vec2(0.0, 32.0))).clicked() {
+                    if let Some(index) = crate::settings::SECTIONS.iter().position(|s| s.name == section) {
+                        app.left = LeftTab::Settings;
+                        app.schema.settings_sel = index;
+                    }
+                }
+            });
+        });
+        ui.add_space(18.0);
+    }
+}
+
+pub fn collection_editor(app: &mut FlowApp, ui: &mut Ui) {
+    if ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::new(FIRESTORE_SETTINGS)).unwrap_or(false)) {
+        firestore_settings(app, ui);
+        return;
+    }
+    if app.project.collections.is_empty() {
+        ui.add_space((ui.available_height() / 2.0 - 44.0).max(20.0));
+        let mut create = false;
+        ui.vertical_centered(|ui| {
+            ui.label(RichText::new("No Collections Created").strong().size(15.0));
+            ui.label(RichText::new("Define schema that mirrors your Firestore collections. This allows").color(MUTED));
+            ui.label(RichText::new("you to query the data and connect it to your UI in the Builder.").color(MUTED));
+            ui.add_space(8.0);
+            create = ui.add(egui::Button::new("+ Create Collection").fill(ACCENT)).clicked();
+        });
+        if create { ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(CREATE_COLLECTION), (String::new(), false, String::new()))); }
+        return;
+    }
+    let names = app
+        .project
+        .data_types
+        .iter()
+        .map(|d| d.name.clone())
+        .collect::<Vec<_>>();
+    let i = app
+        .schema
+        .collection_sel
+        .min(app.project.collections.len() - 1);
+    let collection = &mut app.project.collections[i];
+    let mut remove = false;
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(&mut collection.name).desired_width(240.0));
+        if ui.small_button("Delete Collection").clicked() {
+            remove = true;
+        }
+    });
+    ui.label(
+        RichText::new("Schema saved locally and included with exported code.")
+            .color(MUTED)
+            .size(12.0),
+    );
+    ui.add_space(12.0);
+    let mut delete_field = None;
+    egui::ScrollArea::vertical()
+        .id_salt("collection_fields")
+        .show(ui, |ui| {
+            for (j, field) in collection.fields.iter_mut().enumerate() {
+                ui.push_id(j, |ui| {
+                    if crate::left::var_row(ui, field, false, false, &names) {
+                        delete_field = Some(j);
+                    }
+                });
+                ui.separator();
+            }
+            if ui.button("+ Add Field").clicked() {
+                collection.fields.push(Variable::new(
+                    &format!("field{}", collection.fields.len() + 1),
+                    VarType::String,
+                    "",
+                ));
+            }
+        });
+    if let Some(j) = delete_field {
+        collection.fields.remove(j);
+    }
+    if remove {
+        app.project.collections.remove(i);
+        app.schema.collection_sel = 0;
+    }
+}

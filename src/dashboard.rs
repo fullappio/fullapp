@@ -1,0 +1,940 @@
+//! Project home, laid out like the original's dashboard (DashboardV2Shell, measured on its live
+//! capture evidence/original-screens20261113/01-home.png at 1440 × 868): a 256-point sidebar
+//! (ProjectsSidebarState.build 0x215b4f8), the creation hero (CreationHeroState 0x2149fac, composer
+//! 0x214a4b8) and the projects grid or list (ProjectsPageState 0x21567dc, card 0x2152494).
+//! Teams, plans and the template marketplace are online in the original; here the workspace is
+//! the person's own ("Personal") and lives on this computer.
+use crate::app::*;
+use crate::model::new_id;
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Page {
+    #[default]
+    Projects,
+    Templates,
+    Resources,
+}
+
+#[derive(Default)]
+pub struct Dashboard {
+    pub query: String,
+    pub list: bool,
+    pub light: bool,
+    pub alphabetical: bool,
+    pub ai_open: bool,
+    pub page: Page,
+    /// The sidebar tag that filters the projects.
+    pub tag_filter: Option<String>,
+    /// A tag being typed in the sidebar ("Add a tag").
+    pub new_tag: Option<String>,
+    pub template_query: String,
+    /// The Templates page's kind tab (Apps, Pages, Components, UI Elements) and source filter.
+    pub template_kind: usize,
+    pub template_source: usize,
+    pub store: Option<Store>,
+}
+
+/// Tags, pins and recently opened projects, kept beside the projects (dashboard.json).
+#[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Store {
+    pub tags: Vec<String>,
+    pub project_tags: BTreeMap<String, Vec<String>>,
+    pub pinned: Vec<String>,
+    /// (project file, when it was last opened).
+    pub recent: Vec<(String, u64)>,
+}
+
+impl Store {
+    fn path() -> std::path::PathBuf {
+        projects_dir().join("dashboard.json")
+    }
+    pub fn load() -> Self {
+        std::fs::read_to_string(Self::path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    }
+    fn save(&self) {
+        if let Ok(text) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::create_dir_all(projects_dir());
+            let _ = std::fs::write(Self::path(), text);
+        }
+    }
+    /// The sidebar's RECENT list: three projects, the latest first (three of ten in the capture).
+    pub fn recent_paths(&self) -> Vec<String> {
+        let mut recent = self.recent.clone();
+        recent.sort_by(|a, b| b.1.cmp(&a.1));
+        recent.into_iter().map(|(p, _)| p).take(RECENT_LIMIT).collect()
+    }
+    pub fn opened(&mut self, path: &str, when: u64) {
+        self.recent.retain(|(p, _)| p != path);
+        self.recent.push((path.to_string(), when));
+    }
+}
+
+pub const RECENT_LIMIT: usize = 3;
+pub const SIDEBAR_WIDTH: f32 = 256.0;
+/// The hero's composer is at most 680 wide (CreationHeroState.build 0x2149fac, double 680).
+pub const COMPOSER_MAX_WIDTH: f32 = 680.0;
+pub const CARD_HEIGHT: f32 = 150.0;
+pub const CARD_GAP: f32 = 16.0;
+pub const LIST_ROW_HEIGHT: f32 = 62.0;
+
+#[derive(Clone, Copy)]
+struct Palette { background: Color32, surface: Color32, selected: Color32, border: Color32, text: Color32, muted: Color32 }
+
+impl Palette {
+    fn new(light: bool) -> Self {
+        if light {
+            Self { background: Color32::from_rgb(244, 245, 250), surface: Color32::WHITE, selected: Color32::from_rgb(232, 234, 240),
+                border: Color32::from_rgb(228, 231, 237), text: Color32::from_rgb(25, 29, 36), muted: Color32::from_rgb(104, 112, 123) }
+        } else {
+            // Sampled from the original's capture.
+            // Sampled on 01-home.png and converted from the display profile to sRGB.
+            Self { background: Color32::from_rgb(0x11, 0x12, 0x15), surface: Color32::from_rgb(0x16, 0x19, 0x1d), selected: Color32::from_rgb(0x1c, 0x21, 0x26),
+                border: Color32::from_rgb(0x26, 0x2c, 0x32), text: Color32::from_rgb(0xf4, 0xf6, 0xf8), muted: Color32::from_rgb(0x9b, 0xa6, 0xaf) }
+        }
+    }
+    fn style(self, ui: &mut Ui, light: bool) {
+        *ui.visuals_mut() = if light { egui::Visuals::light() } else { egui::Visuals::dark() };
+        ui.visuals_mut().override_text_color = Some(self.text);
+        ui.visuals_mut().selection.bg_fill = ACCENT;
+        ui.visuals_mut().selection.stroke = Stroke::new(1.0, Color32::WHITE);
+        ui.visuals_mut().extreme_bg_color = self.surface;
+        ui.visuals_mut().widgets.inactive.bg_fill = self.surface;
+        ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, self.border);
+        ui.visuals_mut().widgets.inactive.corner_radius = CornerRadius::same(6);
+        ui.spacing_mut().button_padding = vec2(12.0, 9.0);
+        ui.spacing_mut().item_spacing = vec2(10.0, 8.0);
+    }
+}
+
+/// The Lucide icons the original's dashboard uses (code points from its IconData).
+mod glyph {
+    pub const PROJECTS: char = '\u{e0ff}';
+    pub const MANAGE_TEAM: char = '\u{e245}';
+    pub const TEMPLATES: char = '\u{e207}';
+    pub const RESOURCES: char = '\u{e05f}';
+    pub const PLUS: char = '\u{e13d}';
+    pub const TAG: char = '\u{e17f}';
+    pub const PIN: char = '\u{e259}';
+    pub const RECENT: char = '\u{e087}';
+    pub const SUN: char = '\u{e178}';
+    pub const MOON: char = '\u{e11e}';
+    pub const HELP: char = '\u{e0f1}';
+    pub const BELL: char = '\u{e059}';
+    pub const BLANK: char = '\u{e0c0}';
+    pub const IDEA: char = '\u{e1c2}';
+    pub const SEND: char = '\u{e04a}';
+    pub const SEARCH: char = '\u{e151}';
+    pub const GRID: char = '\u{e0ff}';
+    pub const LIST: char = '\u{e106}';
+    pub const CHEVRONS: char = '\u{e211}';
+    pub const PERSONAL: char = '\u{e19f}';
+    pub const EXTERNAL: char = '\u{e0b9}';
+    pub const BOOK: char = '\u{e05f}';
+    pub const COURSE: char = '\u{e234}';
+    pub const VIDEO: char = '\u{e13c}';
+    pub const SUPPORT: char = '\u{e101}';
+    pub const FORUM: char = '\u{e117}';
+    pub const DESKTOP: char = '\u{e11d}';
+}
+
+fn lucide_font(size: f32) -> FontId {
+    FontId::new(size, egui::FontFamily::Name("lucide-light".into()))
+}
+
+fn paint_glyph(ui: &Ui, at: egui::Pos2, g: char, size: f32, color: Color32) {
+    ui.painter().text(at, Align2::CENTER_CENTER, g.to_string(), lucide_font(size), color);
+}
+
+fn bold(size: f32) -> FontId {
+    FontId::new(size, crate::render::bold_family())
+}
+
+/// The workspace avatar and user initials (the person's account name on this computer).
+fn user_name() -> String {
+    std::env::var("USER").ok().filter(|u| !u.is_empty()).map(|u| {
+        let mut c = u.chars();
+        c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+    }).unwrap_or_else(|| "You".into())
+}
+
+fn initials(name: &str) -> String {
+    name.chars().filter(|c| c.is_alphanumeric()).take(2).collect::<String>().to_uppercase()
+}
+
+#[derive(Default)]
+struct Actions { open: Option<usize>, duplicate: Option<usize>, delete: Option<usize>, pin: Option<usize>, tag: Option<(usize, String)> }
+
+fn project_menu(ui: &mut Ui, app: &FlowApp, i: usize, generating: bool, actions: &mut Actions) {
+    let path = app.projects[i].path.display().to_string();
+    let store = app.dashboard.store.clone().unwrap_or_default();
+    if ui.button("Open project").clicked() { actions.open = Some(i); ui.close(); }
+    if ui.button(if store.pinned.contains(&path) { "Unpin" } else { "Pin" }).clicked() { actions.pin = Some(i); ui.close(); }
+    if !store.tags.is_empty() {
+        ui.menu_button("Tags", |ui| {
+            for tag in &store.tags {
+                let on = store.project_tags.get(&path).is_some_and(|t| t.contains(tag));
+                if ui.selectable_label(on, tag).clicked() { actions.tag = Some((i, tag.clone())); ui.close(); }
+            }
+        });
+    }
+    if ui.add_enabled(!generating, egui::Button::new("Duplicate")).clicked() { actions.duplicate = Some(i); ui.close(); }
+    if ui.add_enabled(!generating, egui::Button::new(RichText::new("Delete").color(RED))).clicked() { actions.delete = Some(i); ui.close(); }
+}
+
+fn visible_projects(app: &FlowApp) -> Vec<usize> {
+    let query = app.dashboard.query.trim().to_lowercase();
+    let store = app.dashboard.store.clone().unwrap_or_default();
+    let mut indices: Vec<_> = app.projects.iter().enumerate()
+        .filter(|(_, e)| e.project.name.to_lowercase().contains(&query))
+        .filter(|(_, e)| app.dashboard.tag_filter.as_ref().is_none_or(|tag| {
+            store.project_tags.get(&e.path.display().to_string()).is_some_and(|t| t.contains(tag))
+        }))
+        .map(|(i, _)| i).collect();
+    indices.sort_by(|&a, &b| {
+        let a = &app.projects[a].project;
+        let b = &app.projects[b].project;
+        if app.dashboard.alphabetical { a.name.to_lowercase().cmp(&b.name.to_lowercase()) }
+        else { b.updated.cmp(&a.updated).then_with(|| a.name.cmp(&b.name)) }
+    });
+    indices
+}
+
+/// A sidebar row (32 high, radius 8; icon at 18, label at 33 from the row's left).
+fn nav_row(ui: &mut Ui, g: char, label: &str, selected: bool, p: Palette) -> egui::Response {
+    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+    if selected || response.hovered() {
+        ui.painter().rect_filled(r, 8, p.selected);
+    }
+    let color = if selected { p.text } else { p.muted };
+    paint_glyph(ui, r.left_center() + vec2(18.0, 0.0), g, 15.0, color);
+    ui.painter().text(r.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, label, FontId::proportional(14.0), color);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, label));
+    response
+}
+
+/// A PINNED or RECENT row: 26 high, so rows sit 30 apart.
+fn list_row(ui: &mut Ui, g: char, label: &str, p: Palette) -> egui::Response {
+    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+    if response.hovered() { ui.painter().rect_filled(r, 8, p.selected); }
+    paint_glyph(ui, r.left_center() + vec2(18.0, 0.0), g, 14.0, p.muted);
+    ui.painter().text(r.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, label, FontId::proportional(14.0), p.muted);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response
+}
+
+fn section_header(ui: &mut Ui, text: &str, p: Palette) -> Rect {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+    ui.painter().text(r.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, text.to_uppercase(), FontId::proportional(12.0), p.muted);
+    r
+}
+
+fn sidebar(app: &mut FlowApp, ui: &mut Ui, p: Palette, actions: &mut Actions) {
+    let store = app.dashboard.store.clone().unwrap_or_default();
+    // Workspace switcher: avatar, name, chevrons (one local workspace).
+    ui.add_space(56.0);
+    let (r, team) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+    let avatar = Rect::from_center_size(pos2(r.left() + 19.0, r.center().y), vec2(22.0, 22.0));
+    ui.painter().rect_filled(avatar, 6, Color32::from_rgb(0x3d, 0x47, 0x7d));
+    ui.painter().text(avatar.center(), Align2::CENTER_CENTER, "P", bold(12.0), Color32::WHITE);
+    ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, "Personal", bold(14.0), p.text);
+    paint_glyph(ui, pos2(r.right() - 14.0, r.center().y), glyph::CHEVRONS, 14.0, p.muted);
+    egui::Popup::menu(&team).show(|ui| {
+        ui.set_min_width(200.0);
+        let _ = ui.selectable_label(true, "Personal");
+        ui.label(RichText::new("Saved on this computer").size(11.5).color(p.muted));
+    });
+    ui.add_space(21.0);
+    let page = app.dashboard.page;
+    ui.spacing_mut().item_spacing.y = 4.0;
+    if nav_row(ui, glyph::PROJECTS, "Projects", page == Page::Projects, p).clicked() { app.dashboard.page = Page::Projects; }
+    if nav_row(ui, glyph::MANAGE_TEAM, "Manage Team", false, p).on_hover_text("Teams are managed online. Open in your browser").clicked() {
+        ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/"));
+    }
+    if nav_row(ui, glyph::TEMPLATES, "Templates", page == Page::Templates, p).clicked() { app.dashboard.page = Page::Templates; }
+    if nav_row(ui, glyph::RESOURCES, "Resources", page == Page::Resources, p).clicked() { app.dashboard.page = Page::Resources; }
+
+    // TAGS with its add button.
+    ui.add_space(29.0);
+    let header = section_header(ui, "Tags", p);
+    let add = Rect::from_center_size(pos2(header.right() - 15.0, header.center().y), vec2(32.0, 32.0));
+    let add_resp = ui.interact(add, egui::Id::new("dashboard_add_tag"), Sense::click()).on_hover_text("Manage tags");
+    ui.painter().rect(add, 8, if add_resp.hovered() { p.selected } else { p.background }, Stroke::new(1.0, p.border), StrokeKind::Inside);
+    paint_glyph(ui, add.center(), glyph::PLUS, 14.0, p.muted);
+    if add_resp.clicked() { app.dashboard.new_tag = Some(String::new()); }
+    ui.add_space(3.0);
+    for tag in &store.tags {
+        let on = app.dashboard.tag_filter.as_deref() == Some(tag.as_str());
+        if nav_row(ui, glyph::TAG, tag, on, p).clicked() {
+            app.dashboard.tag_filter = if on { None } else { Some(tag.clone()) };
+            app.dashboard.page = Page::Projects;
+        }
+    }
+    if let Some(mut text) = app.dashboard.new_tag.take() {
+        let edit = ui.add(egui::TextEdit::singleline(&mut text).hint_text("Tag name").desired_width(ui.available_width() - 8.0));
+        if !edit.has_focus() && text.is_empty() { edit.request_focus(); }
+        let done = edit.lost_focus();
+        if done && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !text.trim().is_empty() {
+            let mut s = store.clone();
+            if !s.tags.contains(&text.trim().to_string()) { s.tags.push(text.trim().to_string()); }
+            s.save();
+            app.dashboard.store = Some(s);
+        } else if !done {
+            app.dashboard.new_tag = Some(text);
+        }
+    } else if nav_row(ui, glyph::PLUS, "Add a tag", false, p).clicked() {
+        app.dashboard.new_tag = Some(String::new());
+    }
+
+    // PINNED.
+    ui.add_space(27.0);
+    section_header(ui, "Pinned", p);
+    let find = |path: &str| app.projects.iter().position(|e| e.path.display().to_string() == path);
+    let pinned: Vec<usize> = store.pinned.iter().filter_map(|path| find(path)).collect();
+    if pinned.is_empty() {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
+        ui.painter().text(r.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, "No pinned projects yet", FontId::proportional(13.0), p.muted);
+    }
+    for i in pinned {
+        if list_row(ui, glyph::PIN, &app.projects[i].project.name.clone(), p).clicked() { actions.open = Some(i); }
+    }
+    // RECENT.
+    ui.add_space(28.0);
+    section_header(ui, "Recent", p);
+    for path in store.recent_paths() {
+        if let Some(i) = find(&path) {
+            if list_row(ui, glyph::RECENT, &app.projects[i].project.name.clone(), p).clicked() { actions.open = Some(i); }
+        }
+    }
+
+    // Bottom: where projects are kept, and the person.
+    ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+        ui.add_space(2.0);
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::hover());
+        let name = user_name();
+        let avatar = pos2(r.left() + 21.0, r.center().y);
+        ui.painter().circle_filled(avatar, 12.0, Color32::from_rgb(0xfd, 0xfc, 0xfc));
+        ui.painter().text(avatar, Align2::CENTER_CENTER, initials(&name), bold(10.0), Color32::from_rgb(0x12, 0x13, 0x15));
+        ui.painter().text(pos2(r.left() + 46.0, r.center().y), Align2::LEFT_CENTER, name, bold(14.0), p.text);
+        ui.add_space(14.0);
+        let (card, _) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::hover());
+        ui.painter().rect(card, 10, p.surface, Stroke::new(1.0, p.border), StrokeKind::Inside);
+        ui.painter().text(card.min + vec2(13.0, 21.0), Align2::LEFT_CENTER, "Local workspace", bold(14.0), p.text);
+        ui.painter().text(card.min + vec2(13.0, 44.0), Align2::LEFT_CENTER, "Saved on this computer", FontId::proportional(12.5), p.muted);
+    });
+}
+
+/// The top-right buttons (ShellTopBar.build 0x287c2f4): Help & support, Toggle appearance and
+/// Notifications, 36 apart.
+fn top_bar(app: &mut FlowApp, ui: &Ui, area: Rect, p: Palette) {
+    let y = area.top() + 31.0;
+    let items: [(char, &str, f32); 3] = [
+        (glyph::HELP, "Help & support", 120.0),
+        (if app.dashboard.light { glyph::MOON } else { glyph::SUN }, "Toggle appearance", 84.0),
+        (glyph::BELL, "Notifications", 49.0),
+    ];
+    for (g, label, from_right) in items {
+        let r = Rect::from_center_size(pos2(area.right() - from_right, y), vec2(30.0, 30.0));
+        let resp = ui.interact(r, egui::Id::new(("dashboard_top", label)), Sense::click()).on_hover_text(label);
+        if resp.hovered() { ui.painter().rect_filled(r, 8, p.selected); }
+        paint_glyph(ui, r.center(), g, 16.0, p.muted);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+        if resp.clicked() {
+            match label {
+                "Help & support" => ui.ctx().open_url(egui::OpenUrl::new_tab("https://docs.flutterflow.io/")),
+                "Toggle appearance" => app.dashboard.light = !app.dashboard.light,
+                _ => {}
+            }
+        }
+        if label == "Notifications" {
+            egui::Popup::menu(&resp).show(|ui| {
+                ui.set_max_width(260.0);
+                ui.label(RichText::new("Notifications").strong());
+                ui.label(RichText::new("Notifications will appear here when you have new comments, team invites, or project invites.").size(12.5).color(p.muted));
+            });
+        }
+    }
+}
+
+/// An outlined pill button with a Lucide icon ("Start from a template", "Start blank").
+fn pill(ui: &mut Ui, at: Rect, g: char, label: &str, p: Palette) -> egui::Response {
+    let resp = ui.interact(at, egui::Id::new(("dashboard_pill", label)), Sense::click());
+    ui.painter().rect(at, 16, if resp.hovered() { p.selected } else { p.background }, Stroke::new(1.0, p.border), StrokeKind::Inside);
+    paint_glyph(ui, pos2(at.left() + 19.0, at.center().y), g, 14.0, p.muted);
+    ui.painter().text(pos2(at.left() + 34.0, at.center().y), Align2::LEFT_CENTER, label, FontId::proportional(14.0), p.text);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    resp
+}
+
+fn pill_width(ui: &Ui, label: &str) -> f32 {
+    ui.painter().layout_no_wrap(label.into(), FontId::proportional(14.0), Color32::WHITE).size().x + 47.0
+}
+
+/// The creation hero: "What should we build?" (_buildHeading 0x214b390), the composer and the two
+/// doors (QuietDoor 0x2897808). Returns its bottom.
+fn hero(app: &mut FlowApp, ui: &mut Ui, area: Rect, top: f32, p: Palette) -> f32 {
+    let cx = area.center().x;
+    ui.painter().text(pos2(cx, top + 130.0), Align2::CENTER_CENTER, "What should we build?", FontId::proportional(32.0), p.text);
+    let width = COMPOSER_MAX_WIDTH.min(area.width() - 40.0);
+    let composer = Rect::from_min_size(pos2(cx - width / 2.0, top + 174.0), vec2(width, 120.0));
+    ui.painter().rect(composer, 20, p.surface, Stroke::new(1.0, p.border), StrokeKind::Inside);
+    let edit_rect = Rect::from_min_max(composer.min + vec2(20.0, 16.0), pos2(composer.right() - 20.0, composer.top() + 72.0));
+    ui.put(edit_rect, egui::TextEdit::multiline(&mut app.home_ai.prompt).id_salt("dashboard_prompt")
+        .hint_text(RichText::new("Describe the app you want to build...").color(p.muted).size(16.0))
+        .font(FontId::proportional(16.0)).frame(false).desired_rows(2));
+    // App idea examples (_buildExamplesMenu 0x214ac20: "Try one of these").
+    let chip = Rect::from_min_size(pos2(composer.left() + 15.0, composer.top() + 78.0), vec2(167.0, 27.0));
+    let chip_resp = ui.interact(chip, egui::Id::new("dashboard_examples"), Sense::click());
+    ui.painter().rect(chip, 6, if chip_resp.hovered() { p.selected } else { p.surface }, Stroke::new(1.0, p.border), StrokeKind::Inside);
+    paint_glyph(ui, pos2(chip.left() + 19.0, chip.center().y), glyph::IDEA, 13.0, p.muted);
+    ui.painter().text(pos2(chip.left() + 34.0, chip.center().y), Align2::LEFT_CENTER, "App idea examples", FontId::proportional(14.0), p.text);
+    chip_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "App idea examples"));
+    egui::Popup::menu(&chip_resp).show(|ui| {
+        ui.label(RichText::new("Try one of these").size(12.0).color(p.muted));
+        for example in IDEA_EXAMPLES {
+            if ui.button(*example).clicked() { app.home_ai.prompt = example.to_string(); ui.close(); }
+        }
+    });
+    // RoundSubmitButton (0x28975b4): "Start building from prompt".
+    let send = Rect::from_center_size(pos2(composer.right() - 32.0, composer.top() + 92.0), vec2(34.0, 34.0));
+    let ready = !app.home_ai.prompt.trim().is_empty();
+    let send_resp = ui.interact(send, egui::Id::new("dashboard_send"), Sense::click()).on_hover_text("Start building from prompt");
+    ui.painter().circle_filled(send.center(), 17.0, if ready { ACCENT } else { Color32::from_rgb(0x2a, 0x26, 0x78) });
+    paint_glyph(ui, send.center(), glyph::SEND, 15.0, if ready { Color32::WHITE } else { Color32::from_rgb(0x69, 0x67, 0x80) });
+    send_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Start building from prompt"));
+    if send_resp.clicked() && ready { app.dashboard.ai_open = true; }
+    // The two doors.
+    let (a, b) = ("Start from a template", "Start blank");
+    let (wa, wb) = (pill_width(ui, a), pill_width(ui, b));
+    let left = cx - (wa + 13.0 + wb) / 2.0;
+    let y = top + 327.0;
+    if pill(ui, Rect::from_min_size(pos2(left, y - 16.0), vec2(wa, 32.0)), glyph::TEMPLATES, a, p).clicked() {
+        app.dashboard.page = Page::Templates;
+    }
+    if pill(ui, Rect::from_min_size(pos2(left + wa + 13.0, y - 16.0), vec2(wb, 32.0)), glyph::BLANK, b, p).clicked() {
+        app.new_project = Some(NewProjectDialog { name: "My App".into(), template: 0 });
+    }
+    top + 343.0
+}
+
+/// Example prompts of the original's App idea examples menu (strings in the App).
+pub const IDEA_EXAMPLES: &[&str] = &[
+    "A music streaming app inspired by Spotify",
+    "A language learning flashcard app",
+    "A restaurant reservation app",
+    "A real estate listing app like Zillow",
+    "A local events discovery app",
+];
+
+/// Width of the projects list on a wide page (round13/home/dashboard.png).
+const PROJECTS_MAX_WIDTH: f32 = 1056.0;
+/// "Search in <team>..." (round13/home/dashboard.png); the team here is "Personal".
+const SEARCH_HINT: &str = "Search in Personal...";
+
+fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, actions: &mut Actions) {
+    let full = ui.max_rect();
+    let content = Rect::from_center_size(full.center(), vec2((full.width() - 128.0).min(PROJECTS_MAX_WIDTH), full.height()));
+    let indices = visible_projects(app);
+    let cols = (((content.width() + CARD_GAP) / (320.0 + CARD_GAP)).floor() as usize).max(1);
+    let rows = indices.len().div_ceil(cols);
+    let body = if app.dashboard.list { rows.max(indices.len()) as f32 * LIST_ROW_HEIGHT } else { rows as f32 * (CARD_HEIGHT + CARD_GAP) };
+    let height = 492.0 + body.max(120.0) + 64.0;
+    let (area, _) = ui.allocate_exact_size(vec2(full.width(), height), Sense::hover());
+    // round13/home/dashboard.png: the projects are 1056 wide, centred (cards 341, gap 16), when
+    // the page is wide enough (the maximum is measured, the rule estimated).
+    let width = (area.width() - 128.0).min(PROJECTS_MAX_WIDTH);
+    let content = Rect::from_center_size(pos2(area.center().x, area.center().y), vec2(width, area.height()));
+    hero(app, ui, area, area.top(), p);
+
+    // Header: "Projects" and the count, search, grid / list.
+    let y = area.top() + 447.0;
+    ui.painter().text(pos2(content.left(), y), Align2::LEFT_CENTER, "Projects", bold(17.0), p.text);
+    let w = ui.painter().layout_no_wrap("Projects".into(), bold(17.0), p.text).size().x;
+    ui.painter().text(pos2(content.left() + w + 13.0, y), Align2::LEFT_CENTER, app.projects.len().to_string(), FontId::proportional(14.0), p.muted);
+    let toggle = Rect::from_min_max(pos2(content.right() - 66.0, y - 16.0), pos2(content.right(), y + 16.0));
+    ui.painter().rect(toggle, 8, p.background, Stroke::new(1.0, p.border), StrokeKind::Inside);
+    for (k, (g, label, list)) in [(glyph::GRID, "Grid view", false), (glyph::LIST, "List view", true)].into_iter().enumerate() {
+        let r = Rect::from_min_size(toggle.min + vec2(3.0 + 30.0 * k as f32, 3.0), vec2(30.0, 26.0));
+        let resp = ui.interact(r, egui::Id::new(("dashboard_view", label)), Sense::click()).on_hover_text(label);
+        let on = app.dashboard.list == list;
+        if on { ui.painter().rect_filled(r, 6, p.selected); }
+        paint_glyph(ui, r.center(), g, 14.0, if on { p.text } else { p.muted });
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, label));
+        if resp.clicked() { app.dashboard.list = list; }
+    }
+    let search = Rect::from_min_max(pos2(toggle.left() - 12.0 - 317.0, y - 16.0), pos2(toggle.left() - 12.0, y + 16.0));
+    ui.painter().rect(search, 8, p.background, Stroke::new(1.0, p.border), StrokeKind::Inside);
+    paint_glyph(ui, pos2(search.left() + 19.0, y), glyph::SEARCH, 14.0, p.muted);
+    ui.put(Rect::from_min_max(pos2(search.left() + 34.0, search.top() + 4.0), pos2(search.right() - 8.0, search.bottom() - 4.0)),
+        egui::TextEdit::singleline(&mut app.dashboard.query).id_salt("dashboard_search").frame(false)
+            .hint_text(RichText::new(SEARCH_HINT).color(p.muted)).font(FontId::proportional(14.0)).vertical_align(egui::Align::Center));
+    ui.painter().line_segment([pos2(content.left(), area.top() + 475.5), pos2(content.right(), area.top() + 475.5)], Stroke::new(1.0, p.border));
+
+    let top = area.top() + 492.0;
+    if indices.is_empty() {
+        let text = if app.projects.is_empty() { "Create your first project" } else { "No projects match your filters" };
+        ui.painter().text(pos2(content.center().x, top + 60.0), Align2::CENTER_CENTER, text, bold(16.0), p.text);
+        return;
+    }
+    if app.dashboard.list {
+        for (k, &i) in indices.iter().enumerate() {
+            let r = Rect::from_min_size(pos2(content.left(), top - 1.0 + k as f32 * LIST_ROW_HEIGHT), vec2(content.width(), LIST_ROW_HEIGHT));
+            project_row(app, ui, r, i, generating, p, actions);
+        }
+    } else {
+        let card_w = (content.width() - (cols - 1) as f32 * CARD_GAP) / cols as f32;
+        for (k, &i) in indices.iter().enumerate() {
+            let r = Rect::from_min_size(pos2(content.left() + (k % cols) as f32 * (card_w + CARD_GAP), top + (k / cols) as f32 * (CARD_HEIGHT + CARD_GAP)), vec2(card_w, CARD_HEIGHT));
+            project_card(app, ui, r, i, generating, p, actions);
+        }
+    }
+}
+
+/// The project's icon: the original falls back to a FlutterFlow tile (ProjectIcon 0x2898e6c).
+fn project_icon(ui: &Ui, r: Rect) {
+    ui.painter().rect_filled(r, 8, Color32::BLACK);
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, "\u{e9ba}", FontId::new(r.height() * 0.62, egui::FontFamily::Name("flutterflow-icons".into())), Color32::from_rgb(0xc9, 0xc4, 0xff));
+}
+
+/// The owner and where the project lives ("Personal", ProjectSharingLabel 0x289995c).
+fn sharing_label(ui: &Ui, right_center: egui::Pos2, p: Palette) -> f32 {
+    let galley = ui.painter().layout_no_wrap("Personal".into(), FontId::proportional(13.0), p.muted);
+    let w = galley.size().x;
+    ui.painter().galley(pos2(right_center.x - w, right_center.y - galley.size().y / 2.0), galley, p.muted);
+    paint_glyph(ui, pos2(right_center.x - w - 10.0, right_center.y), glyph::PERSONAL, 12.0, p.muted);
+    w + 18.0
+}
+
+fn avatar(ui: &Ui, at: egui::Pos2) {
+    ui.painter().circle_filled(at, 8.0, Color32::from_rgb(0x35, 0x60, 0x59));
+    ui.painter().text(at, Align2::CENTER_CENTER, initials(&user_name()).chars().next().unwrap_or('Y').to_string(), bold(9.0), Color32::WHITE);
+}
+
+fn pinned(app: &FlowApp, i: usize) -> bool {
+    app.dashboard.store.as_ref().is_some_and(|s| s.pinned.contains(&app.projects[i].path.display().to_string()))
+}
+
+fn project_card(app: &FlowApp, ui: &mut Ui, r: Rect, i: usize, generating: bool, p: Palette, actions: &mut Actions) {
+    let project = &app.projects[i].project;
+    let response = ui.interact(r, egui::Id::new(("project_card", i)), Sense::click());
+    ui.painter().rect(r, 10, p.surface, Stroke::new(1.0, if response.hovered() { p.muted.gamma_multiply(0.5) } else { p.border }), StrokeKind::Inside);
+    project_icon(ui, Rect::from_min_size(r.min + vec2(17.0, 17.0), vec2(36.0, 36.0)));
+    let name_clip = ui.painter().with_clip_rect(Rect::from_min_max(r.min, pos2(r.right() - 17.0, r.top() + 60.0)));
+    name_clip.text(r.min + vec2(65.0, 26.0), Align2::LEFT_CENTER, &project.name, bold(15.0), p.text);
+    ui.painter().text(r.min + vec2(65.0, 45.0), Align2::LEFT_CENTER, crate::app::project_meta_line(project.updated), FontId::proportional(13.0), p.muted);
+    if pinned(app, i) {
+        paint_glyph(ui, pos2(r.right() - 26.0, r.top() + 26.0), glyph::PIN, 13.0, p.muted);
+    }
+    ui.painter().line_segment([pos2(r.left() + 17.0, r.top() + 104.5), pos2(r.right() - 17.0, r.top() + 104.5)], Stroke::new(1.0, p.border));
+    avatar(ui, pos2(r.left() + 27.0, r.top() + 123.0));
+    sharing_label(ui, pos2(r.right() - 17.0, r.top() + 123.0), p);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, project.name.clone()));
+    if response.clicked() { actions.open = Some(i); }
+    response.context_menu(|ui| project_menu(ui, app, i, generating, actions));
+}
+
+fn project_row(app: &FlowApp, ui: &mut Ui, r: Rect, i: usize, generating: bool, p: Palette, actions: &mut Actions) {
+    let project = &app.projects[i].project;
+    let response = ui.interact(r, egui::Id::new(("project_row", i)), Sense::click());
+    if response.hovered() { ui.painter().rect_filled(r, 6, p.surface); }
+    project_icon(ui, Rect::from_min_size(pos2(r.left() + 12.0, r.center().y - 18.0), vec2(36.0, 36.0)));
+    ui.painter().text(pos2(r.left() + 60.0, r.center().y - 9.0), Align2::LEFT_CENTER, &project.name, bold(15.0), p.text);
+    ui.painter().text(pos2(r.left() + 60.0, r.center().y + 10.0), Align2::LEFT_CENTER, crate::app::project_meta_line(project.updated), FontId::proportional(13.0), p.muted);
+    avatar(ui, pos2(r.right() - 66.0, r.center().y));
+    sharing_label(ui, pos2(r.right() - 88.0, r.center().y), p);
+    ui.painter().line_segment([pos2(r.left(), r.bottom() - 0.5), pos2(r.right(), r.bottom() - 0.5)], Stroke::new(1.0, p.border));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, project.name.clone()));
+    if response.clicked() { actions.open = Some(i); }
+    response.context_menu(|ui| project_menu(ui, app, i, generating, actions));
+}
+
+/// A page's title (centre 110) and subtitle (centre 144), 32 from the sidebar.
+fn page_header(ui: &Ui, area: Rect, title: &str, subtitle: &str, p: Palette) {
+    ui.painter().text(pos2(area.left() + 32.0, area.top() + 110.0), Align2::LEFT_CENTER, title, bold(26.0), p.text);
+    ui.painter().text(pos2(area.left() + 32.0, area.top() + 144.0), Align2::LEFT_CENTER, subtitle, FontId::proportional(14.0), p.muted);
+}
+
+/// Templates: the original lists FlutterFlow's online marketplace (categories, Mobile / Web);
+/// here, the local marketplace (`marketplace`): the projects the person exported from their
+/// FlutterFlow account and imported, the templates they saved, and the starters that come with
+/// the app, by kind and source, searchable. An app opens as a new project; a page, component or
+/// element goes into the open project.
+fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
+    use crate::marketplace::{self as market, ItemKind};
+    let full = ui.max_rect();
+    let kinds = [ItemKind::App, ItemKind::Page, ItemKind::Component, ItemKind::Element];
+    let sources = market::sources();
+    let kind = kinds[app.dashboard.template_kind.min(3)];
+    let source = sources[app.dashboard.template_source.min(sources.len() - 1)];
+    let items = market::find(&market::cached(), kind, source, &app.dashboard.template_query);
+    let width = full.width() - 64.0;
+    let cols = (((width + 16.0) / (284.0 + 16.0)).floor() as usize).max(1);
+    let rows = items.len().div_ceil(cols).max(1);
+    let (area, _) = ui.allocate_exact_size(vec2(full.width(), 360.0 + rows as f32 * 252.0 + 40.0), Sense::hover());
+    page_header(ui, area, "Templates", "Your templates, on this computer: projects you exported from FlutterFlow, what you saved, and the starters that come with the app.", p);
+    let search = Rect::from_min_max(pos2(area.left() + 32.0, area.top() + 177.0), pos2(area.left() + 412.0, area.top() + 209.0));
+    ui.painter().rect(search, 8, p.background, Stroke::new(1.0, p.border), StrokeKind::Inside);
+    paint_glyph(ui, pos2(search.left() + 19.0, search.center().y), glyph::SEARCH, 14.0, p.muted);
+    ui.put(Rect::from_min_max(pos2(search.left() + 34.0, search.top() + 4.0), pos2(search.right() - 8.0, search.bottom() - 4.0)),
+        egui::TextEdit::singleline(&mut app.dashboard.template_query).id_salt("dashboard_template_search").frame(false)
+            .hint_text(RichText::new("Search templates...").color(p.muted)).font(FontId::proportional(15.0)).vertical_align(egui::Align::Center));
+    // Bringing templates in and out.
+    let mut x = search.right() + 16.0;
+    let mut button = |ui: &mut Ui, label: &str, tip: &str| -> bool {
+        let w = ui.painter().layout_no_wrap(label.into(), FontId::proportional(13.5), p.text).size().x + 24.0;
+        let r = Rect::from_min_size(pos2(x, search.top()), vec2(w, search.height()));
+        x += w + 8.0;
+        let resp = ui.interact(r, egui::Id::new(("dashboard_template_button", label)), Sense::click());
+        ui.painter().rect(r, 8, if resp.hovered() { p.selected } else { p.surface }, Stroke::new(1.0, p.border), StrokeKind::Inside);
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.5), p.text);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+        resp.on_hover_text(tip).clicked()
+    };
+    // FlutterFlow's marketplace stays on FlutterFlow's site: opened in the browser, nothing copied
+    // (its templates belong to FlutterFlow and to the creators who publish or sell them).
+    if button(ui, "FlutterFlow Marketplace ↗", "Opens FlutterFlow's online marketplace in your browser. Its templates belong to FlutterFlow and their creators and aren't copied here. One you get there joins your FlutterFlow account; if its licence allows using it outside FlutterFlow, export it with Download Project YAMLs and bring it in with Import from FlutterFlow.") {
+        ui.ctx().open_url(egui::OpenUrl::new_tab("https://marketplace.flutterflow.io/"));
+    }
+    if button(ui, "Import from FlutterFlow…", "A project you exported from your FlutterFlow account: Developer Menu › Download Project YAMLs (the _yamls.zip file, or its unzipped folder).") {
+        if let Some(path) = rfd::FileDialog::new().set_title("Choose a FlutterFlow \"Download Project YAMLs\" archive").add_filter("FlutterFlow YAMLs", &["zip"]).pick_file() {
+            match market::import_flutterflow(&path) {
+                Ok(done) => {
+                    let r = done.report;
+                    app.toast(format!("Imported {}: {} templates ({} pages, {} components){}", r.app_name, done.added, r.pages, r.components,
+                        if r.unknown.is_empty() { String::new() } else { format!("; {} widget types kept as boxes", r.unknown.len()) }));
+                    app.dashboard.template_source = 1;
+                }
+                Err(e) => app.toast(e),
+            }
+        }
+    }
+    if button(ui, "Import template file…", "A template file exported from this app.") {
+        if let Some(path) = rfd::FileDialog::new().add_filter("Templates", &["json"]).pick_file() {
+            match market::import_file_into(&market::library_file(), &path) { Ok(n) => app.toast(format!("Imported {n} templates")), Err(e) => app.toast(e) }
+        }
+    }
+    if button(ui, "Export my templates…", "Saves the templates you made and imported into one file to share.") {
+        let mine: Vec<_> = market::load_library(&market::library_file());
+        if mine.is_empty() { app.toast("You have no templates of your own yet"); }
+        else if let Some(path) = rfd::FileDialog::new().set_file_name("templates.json").save_file() {
+            match market::export_to(&path, &mine) { Ok(n) => app.toast(format!("Exported {n} templates")), Err(e) => app.toast(e) }
+        }
+    }
+    // Kind tabs, then the sources.
+    let mut tx = area.left() + 32.0;
+    for (i, k) in kinds.iter().enumerate() {
+        let label = k.label();
+        let w = ui.painter().layout_no_wrap(label.into(), FontId::proportional(15.0), p.text).size().x + 24.0;
+        let r = Rect::from_min_size(pos2(tx, area.top() + 228.0), vec2(w, 32.0));
+        let resp = ui.interact(r, egui::Id::new(("dashboard_template_kind", i)), Sense::click());
+        let on = app.dashboard.template_kind == i;
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(15.0), if on { p.text } else { p.muted });
+        if on { ui.painter().line_segment([pos2(r.left(), r.bottom()), pos2(r.right(), r.bottom())], Stroke::new(2.0, p.text)); }
+        if resp.clicked() { app.dashboard.template_kind = i; }
+        tx += w;
+    }
+    ui.painter().line_segment([pos2(area.left() + 32.0, area.top() + 260.5), pos2(area.right() - 32.0, area.top() + 260.5)], Stroke::new(1.0, p.selected));
+    let mut cx = area.left() + 32.0;
+    for (i, label) in sources.iter().enumerate() {
+        let w = ui.painter().layout_no_wrap((*label).into(), FontId::proportional(13.0), p.text).size().x + 22.0;
+        let r = Rect::from_min_size(pos2(cx, area.top() + 276.0), vec2(w, 28.0));
+        let resp = ui.interact(r, egui::Id::new(("dashboard_template_source", i)), Sense::click());
+        let on = app.dashboard.template_source == i;
+        ui.painter().rect(r, 14, if on { p.selected } else { p.background }, Stroke::new(1.0, p.border), StrokeKind::Inside);
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, *label, FontId::proportional(13.0), if on { p.text } else { p.muted });
+        if resp.clicked() { app.dashboard.template_source = i; }
+        cx += w + 8.0;
+    }
+    if items.is_empty() {
+        let message = if source == market::FROM_FLUTTERFLOW || market::find(&market::cached(), kind, market::FROM_FLUTTERFLOW, "").is_empty() && source == "All" {
+            "Nothing here yet. In FlutterFlow, open one of your projects, then Developer Menu › Download Project YAMLs, and import the file with Import from FlutterFlow."
+        } else { "No templates match." };
+        ui.painter().text(pos2(area.left() + 32.0, area.top() + 340.0), Align2::LEFT_CENTER, message, FontId::proportional(14.0), p.muted);
+    }
+    let mut used = None;
+    for (k, item) in items.iter().enumerate() {
+        let r = Rect::from_min_size(pos2(area.left() + 32.0 + (k % cols) as f32 * 300.0, area.top() + 320.0 + (k / cols) as f32 * 252.0), vec2(284.0, 236.0));
+        let resp = ui.interact(r, egui::Id::new(("dashboard_template", &item.id)), Sense::click());
+        ui.painter().rect(r, 10, p.surface, Stroke::new(1.0, if resp.hovered() { p.muted.gamma_multiply(0.5) } else { p.border }), StrokeKind::Inside);
+        let thumb = Rect::from_min_max(r.min + vec2(8.0, 8.0), pos2(r.right() - 8.0, r.top() + 176.0));
+        ui.painter().rect_filled(thumb, 8, p.background);
+        market::draw_preview(ui.painter(), thumb, item, &app.project.theme, app.time);
+        ui.painter().text(pos2(r.left() + 12.0, r.top() + 194.0), Align2::LEFT_CENTER, &item.name, bold(15.0), p.text);
+        ui.painter().text(pos2(r.left() + 12.0, r.top() + 216.0), Align2::LEFT_CENTER, if item.group == item.source { item.source.clone() } else { format!("{} · {}", item.group, item.source) }, FontId::proportional(13.0), p.muted);
+        let what = if kind == ItemKind::App { "Opens as a new project.".to_string() } else { format!("Adds it to {}.", app.project.name) };
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, item.name.clone()));
+        let resp = resp.on_hover_text(format!("{}\n{what}", item.description));
+        // The person's own templates can be removed (the blocks saved before the marketplace stay
+        // in their own file).
+        if item.source != market::BUILT_IN && !item.id.starts_with(&format!("{}:Saved:", market::MINE)) {
+            resp.context_menu(|ui| {
+                if ui.button("Remove from my templates").clicked() {
+                    let _ = market::remove_from(&market::library_file(), &item.id);
+                    ui.close();
+                }
+            });
+        }
+        if resp.clicked() { used = Some(item.clone()); }
+    }
+    let Some(item) = used else { return };
+    match item.kind {
+        ItemKind::App => {
+            let names: Vec<String> = app.projects.iter().map(|e| e.project.name.clone()).collect();
+            let name = (1..).map(|i| if i == 1 { item.name.clone() } else { format!("{} {i}", item.name) }).find(|n| !names.contains(n)).unwrap_or(item.name.clone());
+            if let Some(project) = item.project(&name) {
+                let path = projects_dir().join(format!("{}-{}.json", crate::model::package_for(&name), (app.time * 1000.0) as u64 + app.projects.len() as u64));
+                app.open_project(project, Some(path));
+                app.save();
+            }
+        }
+        ItemKind::Page => {
+            let name = crate::document_names::unique(&app.project, &item.name.replace(' ', ""), "Page", true);
+            if let Some(page) = item.page(&name) {
+                item.bring_components(&mut app.project);
+                let id = page.id;
+                app.project.pages.push(page);
+                app.editing = Editing::Page(id);
+                app.selected = None;
+                app.view = View::Editor;
+                app.toast(format!("Added the page {name} to {}", app.project.name));
+            }
+        }
+        ItemKind::Component => {
+            let name = crate::document_names::unique(&app.project, &item.name.replace(' ', ""), "Component", false);
+            if let Some(id) = market::new_component(&item, &mut app.project, &name) {
+                app.editing = Editing::Component(id);
+                app.selected = None;
+                app.view = View::Editor;
+                app.toast(format!("Added the component {name} to {}", app.project.name));
+            }
+        }
+        ItemKind::Element => {
+            if let Some(node) = item.node() {
+                item.bring_components(&mut app.project);
+                app.view = View::Editor;
+                app.insert_node(node, None);
+                app.toast(format!("Added {} to {}", item.name, app.project.name));
+            }
+        }
+    }
+}
+
+/// Resources: the Resources tab's Learn and Help and tools cards (the Changelog tab is online).
+fn resources_page(ui: &mut Ui, p: Palette) {
+    let full = ui.max_rect();
+    let (area, _) = ui.allocate_exact_size(vec2(full.width(), 730.0), Sense::hover());
+    page_header(ui, area, "Resources", "Learn FlutterFlow Studio, get help, and see what shipped.", p);
+    // Tabs: "Resources" selected, underlined; the rule spans the page.
+    let left = area.left() + 32.0;
+    let right = area.right() - 32.0;
+    let tab_w = ui.painter().layout_no_wrap("Resources".into(), FontId::proportional(15.0), p.text).size().x + 24.0;
+    ui.painter().text(pos2(left + 12.0, area.top() + 198.0), Align2::LEFT_CENTER, "Resources", FontId::proportional(15.0), p.text);
+    let changelog = Rect::from_min_size(pos2(left + tab_w, area.top() + 182.0), vec2(100.0, 32.0));
+    ui.painter().text(pos2(changelog.left() + 12.0, area.top() + 198.0), Align2::LEFT_CENTER, "Changelog", FontId::proportional(15.0), p.muted);
+    let _ = ui.interact(changelog, egui::Id::new("dashboard_changelog"), Sense::hover()).on_hover_text("Online in FlutterFlow");
+    ui.painter().line_segment([pos2(left, area.top() + 218.5), pos2(right, area.top() + 218.5)], Stroke::new(1.0, p.selected));
+    ui.painter().line_segment([pos2(left, area.top() + 217.0), pos2(left + tab_w, area.top() + 217.0)], Stroke::new(2.0, p.text));
+    let groups: [(&str, f32, [(char, &str, &str, &str, Option<&str>); 3]); 2] = [
+        ("Learn", 251.0, [
+            (glyph::BOOK, "Docs", "Documentation", "Every feature, searchable, with examples and FAQs.", Some("https://docs.flutterflow.io/")),
+            (glyph::COURSE, "Course", "FlutterFlow Studio University", "Beginner to production-ready, one free course.", None),
+            (glyph::VIDEO, "Videos", "Video tutorials", "Official and community playlists on YouTube.", None),
+        ]),
+        ("Help and tools", 499.0, [
+            (glyph::SUPPORT, "Support", "Help Center", "Troubleshooting guides and ways to reach us.", None),
+            (glyph::FORUM, "Community", "Community forum", "Ask questions and learn from other builders.", Some("https://community.flutterflow.io/")),
+            (glyph::DESKTOP, "Download", "Desktop apps", "FlutterFlow Studio for Mac and Windows.", None),
+        ]),
+    ];
+    let card_w = (right - left - 32.0) / 3.0;
+    for (title, y, cards) in groups {
+        ui.painter().text(pos2(left, area.top() + y), Align2::LEFT_CENTER, title.to_uppercase(), FontId::proportional(12.0), p.muted);
+        let height = if title == "Learn" { 186.0 } else { 166.0 };
+        for (k, (g, kind, name, text, url)) in cards.into_iter().enumerate() {
+            let r = Rect::from_min_size(pos2(left + k as f32 * (card_w + 16.0), area.top() + y + 21.0), vec2(card_w, height));
+            let resp = ui.interact(r, egui::Id::new(("dashboard_resource", name)), if url.is_some() { Sense::click() } else { Sense::hover() });
+            ui.painter().rect(r, 10, p.surface, Stroke::new(1.0, p.border), StrokeKind::Inside);
+            let tile = Rect::from_center_size(r.min + vec2(45.0, 44.0), vec2(40.0, 40.0));
+            ui.painter().rect(tile, 8, p.selected, Stroke::new(1.0, p.border), StrokeKind::Inside);
+            paint_glyph(ui, tile.center(), g, 15.0, p.text);
+            ui.painter().text(r.min + vec2(25.0, 89.0), Align2::LEFT_CENTER, kind.to_uppercase(), FontId::proportional(12.0), p.muted);
+            let nw = ui.painter().layout_no_wrap(name.into(), bold(17.0), p.text).size().x;
+            ui.painter().text(r.min + vec2(25.0, 111.0), Align2::LEFT_CENTER, name, bold(17.0), p.text);
+            paint_glyph(ui, r.min + vec2(25.0 + nw + 14.0, 111.0), glyph::EXTERNAL, 13.0, p.muted);
+            let job = egui::text::LayoutJob::simple(text.into(), FontId::proportional(14.0), p.muted, r.width() - 50.0);
+            ui.painter().galley(r.min + vec2(25.0, 125.0), ui.painter().layout_job(job), p.muted);
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Link, true, name));
+            if let Some(url) = url {
+                if resp.on_hover_text("Open in your browser").clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)); }
+            } else {
+                let _ = resp.on_hover_text("Online in FlutterFlow");
+            }
+        }
+    }
+}
+
+pub fn show(app: &mut FlowApp, ctx: &egui::Context) {
+    let generating = *app.ai.running.lock().unwrap();
+    let p = Palette::new(app.dashboard.light);
+    if app.dashboard.store.is_none() {
+        app.dashboard.store = Some(if app.screenshot.is_some() { Store::default() } else { Store::load() });
+    }
+    let mut actions = Actions::default();
+    egui::SidePanel::left("dash_side").exact_width(SIDEBAR_WIDTH - 1.0).resizable(false)
+        .show_separator_line(false)
+        .frame(egui::Frame::new().fill(p.background).inner_margin(egui::Margin { left: 16, right: 17, top: 0, bottom: 14 })).show(ctx, |ui| {
+        p.style(ui, app.dashboard.light);
+        sidebar(app, ui, p, &mut actions);
+        let r = ui.max_rect();
+        ui.painter().line_segment([pos2(r.right() + 16.5, 0.0), pos2(r.right() + 16.5, ctx.content_rect().bottom())], Stroke::new(1.0, Color32::from_rgb(0x23, 0x28, 0x2c)));
+    });
+    let band = Rect::from_min_size(pos2(0.0, 0.0), vec2(ctx.content_rect().width(), 48.0));
+    egui::Area::new(egui::Id::new("dashboard_title_band")).order(egui::Order::Background).fixed_pos(band.min).show(ctx, |ui| {
+        let drag = ui.interact(band, egui::Id::new("dashboard_title_drag"), Sense::click_and_drag());
+        if drag.double_clicked() { crate::native_window::title_double_click(ctx); }
+        else if drag.drag_started() { ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag); }
+    });
+    egui::CentralPanel::default().frame(egui::Frame::new().fill(p.background)).show(ctx, |ui| {
+        p.style(ui, app.dashboard.light);
+        let area = ui.max_rect();
+        egui::ScrollArea::vertical().id_salt("dashboard_projects").show(ui, |ui| {
+            ui.set_min_width(area.width());
+            match app.dashboard.page {
+                Page::Projects => projects_page(app, ui, generating, p, &mut actions),
+                Page::Templates => templates_page(app, ui, p),
+                Page::Resources => resources_page(ui, p),
+            }
+        });
+        top_bar(app, ui, area, p);
+    });
+    let mut store = app.dashboard.store.clone().unwrap_or_default();
+    let mut changed = false;
+    if let Some(i) = actions.pin {
+        let path = app.projects[i].path.display().to_string();
+        if let Some(k) = store.pinned.iter().position(|p| *p == path) { store.pinned.remove(k); } else { store.pinned.push(path); }
+        changed = true;
+    }
+    if let Some((i, tag)) = actions.tag {
+        let tags = store.project_tags.entry(app.projects[i].path.display().to_string()).or_default();
+        if let Some(k) = tags.iter().position(|t| *t == tag) { tags.remove(k); } else { tags.push(tag); }
+        changed = true;
+    }
+    if let Some(i) = actions.open {
+        if generating { app.toast("An AI generation is running. Open Build with AI to follow it."); }
+        else {
+            store.opened(&app.projects[i].path.display().to_string(), crate::app::now_secs_pub());
+            changed = true;
+            let e = &app.projects[i];
+            app.open_project(e.project.clone(), Some(e.path.clone()));
+        }
+    }
+    if changed {
+        if app.screenshot.is_none() && !cfg!(test) { store.save(); }
+        app.dashboard.store = Some(store);
+    }
+    if let Some(i) = actions.duplicate {
+        let mut project = app.projects[i].project.clone();
+        project.name = format!("{} copy", project.name);
+        let path = projects_dir().join(format!("project-{}.json", new_id()));
+        if let Err(error) = save_project(&path, &project) { app.toast(format!("Could not duplicate project: {error}")); }
+        app.reload_projects();
+    }
+    if let Some(i) = actions.delete {
+        if let Err(error) = std::fs::remove_file(&app.projects[i].path) { app.toast(format!("Could not delete project: {error}")); }
+        app.reload_projects();
+    }
+    if app.dashboard.ai_open {
+        let mut open = true;
+        egui::Window::new("Build with AI").id(egui::Id::new("home_ai_composer")).open(&mut open)
+            .default_width(750.0).resizable(false).collapsible(false)
+            .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
+            .max_height((ctx.content_rect().height() - 80.0).max(300.0)).vscroll(true).show(ctx, |ui| {
+                crate::home_ai::composer(app, ui);
+            });
+        app.dashboard.ai_open = open;
+    }
+    crate::home_ai::setup_window(app, ctx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audit::ui_test;
+
+    fn fixture(ctx: &egui::Context) -> FlowApp {
+        let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        app.view = View::Dashboard;
+        app.ai.checked = true;
+        app.dashboard.store = Some(Store::default());
+        app.projects = crate::model::PROJECT_TEMPLATES.iter().map(|name| ProjectEntry {
+            path: format!("{name}.json").into(), project: crate::model::project_from_template(name, name),
+        }).collect();
+        app
+    }
+
+    #[test]
+    fn project_home_follows_the_original_and_opens_projects() {
+        for size in [[1100.0, 700.0], [1440.0, 868.0]] {
+            let ctx = egui::Context::default();
+            let mut app = fixture(&ctx);
+            // The composer's send button opens the AI builder with the prompt (RoundSubmitButton).
+            app.home_ai.prompt = IDEA_EXAMPLES[0].into();
+            ui_test::click(&ctx, &mut app, size, "\u{e04a}");
+            assert!(app.dashboard.ai_open);
+            app.dashboard.ai_open = false;
+            ui_test::click(&ctx, &mut app, size, "Start blank");
+            assert!(app.new_project.is_some());
+            app.new_project = None;
+            ui_test::click(&ctx, &mut app, size, SEARCH_HINT);
+            ui_test::frame(&ctx, &mut app, size, vec![egui::Event::Text("TRAVEL".into())]);
+            assert_eq!(app.dashboard.query, "TRAVEL");
+            assert_eq!(visible_projects(&app).len(), 1);
+            ui_test::click(&ctx, &mut app, size, "Travel App");
+            assert!(app.view == View::Editor);
+            assert_eq!(app.project.name, "Travel App");
+            // Opening it puts it first in RECENT.
+            assert_eq!(app.dashboard.store.as_ref().unwrap().recent_paths(), vec!["Travel App.json".to_string()]);
+        }
+    }
+
+    #[test]
+    fn sidebar_pages_tags_and_pins() {
+        let size = [1440.0, 868.0];
+        let ctx = egui::Context::default();
+        let mut app = fixture(&ctx);
+        ui_test::click(&ctx, &mut app, size, "Templates");
+        assert_eq!(app.dashboard.page, Page::Templates);
+        ui_test::click(&ctx, &mut app, size, "Resources");
+        assert_eq!(app.dashboard.page, Page::Resources);
+        ui_test::click(&ctx, &mut app, size, "Projects");
+        assert_eq!(app.dashboard.page, Page::Projects);
+        // A tag filters the projects tagged with it; a pin lists the project under PINNED.
+        let mut store = Store::default();
+        store.tags.push("Clients".into());
+        store.project_tags.insert("Shop.json".into(), vec!["Clients".into()]);
+        store.pinned.push("Shop.json".into());
+        app.dashboard.store = Some(store);
+        ui_test::click(&ctx, &mut app, size, "Clients");
+        assert_eq!(app.dashboard.tag_filter.as_deref(), Some("Clients"));
+        let shown: Vec<_> = visible_projects(&app).into_iter().map(|i| app.projects[i].project.name.clone()).collect();
+        assert_eq!(shown, vec!["Shop".to_string()]);
+        ui_test::frame(&ctx, &mut app, size, vec![]);
+        // "No pinned projects yet" only without pins.
+        let out = ui_test::frame(&ctx, &mut app, size, vec![]);
+        let texts: Vec<String> = out.shapes.iter().filter_map(|s| match &s.shape { egui::Shape::Text(t) => Some(t.galley.job.text.clone()), _ => None }).collect();
+        assert!(!texts.iter().any(|t| t == "No pinned projects yet"));
+        assert!(texts.iter().any(|t| t == "What should we build?"));
+    }
+
+    #[test]
+    fn recent_keeps_the_three_latest() {
+        let mut store = Store::default();
+        for (k, path) in ["a", "b", "c", "d"].iter().enumerate() { store.opened(path, k as u64); }
+        store.opened("a", 10);
+        assert_eq!(store.recent_paths(), vec!["a", "d", "c"]);
+    }
+}

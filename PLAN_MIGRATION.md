@@ -1,0 +1,238 @@
+# Plan de migration · générateur, éditeur visuel et IA · 16 novembre 2026
+
+Objectif : passer de l'architecture actuelle (option 1) à la cible (option 5 + canevas exact), sans casser
+la parité avec FlutterFlow 7.2.41 et sans grande réécriture d'un coup. Chaque phase se termine sur une
+application qui marche, avec les mêmes tests que [PLAN_PARITE.md](PLAN_PARITE.md).
+
+## La cible en une image
+
+```
+            Registre des widgets  (un module par widget, 91 types)
+            props typées aux noms Flutter · défauts · règles · Dart · dessin · schéma
+                                        │
+   ┌───────────────┬───────────────┬────┴───────────┬────────────────┬────────────────┐
+ Panneau        Canevas exact    Validation      Générateur       Lecteur / écrivain
+ (auto)         (contraintes     (diagnostics)   (arbre de code   du Dart pour l'IA
+                Flutter + Skia)                   → Dart)          (dsl/*.dart)
+   └───────────────┴──── Couche de commandes (annuler, versions, concurrence) ───┘
+                          ▲                                        ▲
+                    éditeur visuel                          agent IA (MCP / fichiers)
+```
+
+- **Source de vérité** : le modèle du projet (`project.json`), comme FlutterFlow.
+- **L'IA** lit et écrit les pages en Dart (`dsl/*.dart`). FlowCraft relit ce Dart, le valide et l'applique
+  au modèle, comme le fait aujourd'hui `flutterflow ai` (fft check / fft push), mais en local.
+- **Le canevas** dessine exactement comme Flutter pour les widgets intégrés, à froid, sans moteur Flutter.
+
+## Ce qu'on part de (relevé le 16/11/2026)
+
+- `codegen.rs` : 7 271 lignes, `Gen::widget()` ≈ 1 200 lignes ; 91 types de widgets (`Kind`).
+- Le savoir d'un widget est réparti entre `codegen.rs` (330 cas `Kind::`), `right.rs` (189), `render.rs` (165),
+  `inspector.rs` (113), `audit.rs` (48).
+- `Props` est commun à tous les widgets, avec une table de textes libres `spec: BTreeMap<String, String>`.
+- 368 tests ; portes T1 à T4 de PLAN_PARITE.md ; SDK Flutter local disponible.
+- Le dossier n'est **pas** sous git.
+
+## Règles pour toute la migration
+
+1. **Jamais de grande réécriture** : l'ancien et le nouveau chemin coexistent ; un widget migré passe par le
+   registre, les autres gardent l'ancien code jusqu'à leur tour.
+2. **Le Dart exporté ne change pas** sauf décision écrite : la porte T5 compare l'export à l'export de référence.
+3. **Les anciens projets s'ouvrent toujours** : chaque changement de format a sa conversion automatique.
+4. **Une phase = une application utilisable** ; on peut s'arrêter après n'importe laquelle.
+
+## Portes de test
+
+Celles de PLAN_PARITE.md (T1 `cargo test`, T2 `dart analyze` du projet exporté complet, T3 vérification
+Craft Anything, T4 captures de l'éditeur), plus :
+
+- **T5 · Code de référence** : les projets de test (`kitchen_sink()`, « My App », ModulesTest, projets
+  importés) sont exportés et comparés fichier par fichier à leur export de référence. Toute différence est
+  soit corrigée, soit acceptée explicitement (mise à jour de la référence avec sa raison).
+- **T6 · Canevas de référence** : pour chaque widget et chaque réglage testé, l'image produite par
+  `flutter test` (golden) est comparée à l'image du canevas Rust. Score par widget, objectif 100 %.
+- **T7 · Banc d'essai IA** : une vingtaine de demandes types (« page de connexion », « liste de produits avec
+  filtre », « change la couleur du bouton »…) lancées avec un agent ; on mesure réussite, nombre d'essais ratés,
+  temps et tokens.
+
+---
+
+## Phase 0 · Préparation (2 à 3 jours)
+
+But : pouvoir tout mesurer et tout annuler avant de toucher au code.
+
+- ☐ Mettre `app/` sous git (avec un `.gitignore` pour `target/`, `shots/`, `evidence/` si trop lourd).
+- ☐ Enregistrer l'export de référence de chaque projet de test → `app/golden/code/<projet>/` (porte T5).
+- ☐ Ajouter un numéro de format à `project.json` (`format_version: 1`) et une fonction de conversion
+  `migrate(value, from, to)` appelée au chargement.
+- ☐ Mesurer : temps de `all_files` sur `kitchen_sink()`, temps de l'onglet Code par image, taille de
+  `project.json` et de `get_page` sur la plus grosse page.
+- ☐ Lancer une première fois le banc T7 sur l'état actuel (chiffres de départ).
+
+## Phase 1 · Correctifs rapides (option 2, ≈ 1 semaine)
+
+But : une IA plus fiable et une interface plus fluide tout de suite, sans changer l'architecture.
+
+- ☐ **Cache de génération** : `all_files` et `page_file` recalculés seulement quand le projet change (compteur
+  de révisions dans `FlowApp`), pour `dialogs.rs::code_view` et `right.rs::code_snippet`.
+- ☐ **`--check-project` complet** : il lance les mêmes vérifications que `export_report` (noms, inspecteur,
+  code personnalisé, sources) et liste toutes les erreurs.
+- ☐ **Propriétés inconnues signalées** : au chargement du projet de l'agent, toute clé de `props` inconnue
+  produit un avertissement (« Button #12 : `fontsize` n'existe pas, vouliez-vous `font_size` ? »).
+- ☐ **MCP** : `get_page` compact (seulement les valeurs différentes des défauts) ; nouveaux outils
+  `get_diagnostics` et `get_widget_code`.
+- ☐ `uses_kind` s'arrête au premier résultat ; un seul parcours du projet pour les fichiers d'aide.
+- Portes : T1, T2, T5 (aucune différence), T7 (comparé à la phase 0).
+
+## Phase 2 · Fondations communes (≈ 2 semaines)
+
+But : les trois briques que tout le reste utilise.
+
+### 2a · Diagnostics unifiés
+- ☐ Type `Diagnostic { gravité, page, widget_id, propriété, code, message, correction }`.
+- ☐ Fonction unique `validate(project) -> Vec<Diagnostic>` qui regroupe `document_names`, `inspector`,
+  `custom`, `sources`, `file_editor`, les règles des widgets (`projectErrorsInternal` de l'original) et des actions.
+- ☐ Utilisée par : l'éditeur (liste d'erreurs), l'export, `--check-project`, l'outil MCP `get_diagnostics`.
+
+### 2b · Couche de commandes
+- ☐ Commandes : `insert_widget`, `delete_widget`, `move_widget`, `set_props`, `set_actions`, `add_page`,
+  `delete_page`, `set_app_state`, `set_data_type`, `set_theme`.
+- ☐ Chaque commande est validée, annulable (pile annuler / rétablir commune) et produit un résumé lisible.
+- ☐ L'éditeur visuel passe par ces commandes (en commençant par l'arbre et le panneau de droite).
+- ☐ Le serveur MCP passe par ces mêmes commandes au lieu de réécrire `project.json`.
+
+### 2c · Versions et concurrence
+- ☐ Numéro de révision du projet ; une écriture de l'agent basée sur une révision dépassée est refusée et
+  l'agent relit (comme FlutterFlow).
+- ☐ Chaque tour d'agent est enregistré comme une version (historique local, retour en arrière en un clic).
+
+- Portes : T1 à T5, T7.
+
+## Phase 3 · Registre et arbre de code, pilote sur Text (≈ 2 semaines)
+
+But : valider la conception complète sur un seul widget avant de l'étendre.
+
+- ☐ **Interface d'un widget** (un module `widgets/<nom>.rs`), sur le modèle des classes `…CodeGen` de
+  l'original :
+  - `props()` : liste typée (nom Flutter, type, défaut, plage, liable à une variable, ligne du panneau) ;
+  - `rules()` : diagnostics propres au widget ;
+  - `code()` : construit l'arbre de code (pas de texte) ;
+  - `imports()` / `packages()` / `state_values()` ;
+  - `layout()` / `paint()` pour le canevas.
+- ☐ **Stockage des props** : valeurs typées rangées par nom (`BTreeMap<&str, Value>`), validées par le registre.
+  Conversion automatique depuis l'ancien `Props` + `spec` (format 1 → 2).
+- ☐ **Arbre de code Dart** (`dart_ir.rs`) : appels, arguments nommés, listes, fonctions, imports portés par les
+  nœuds ; une imprimante qui produit exactement la mise en forme actuelle (T5 identique).
+- ☐ **Panneau produit par le registre** pour Text, comparé à la capture de l'original (T4).
+- ☐ **Schéma** : `get_schema("Text")` en JSON, produit par le registre.
+- ☐ Le chemin de Text dans `Gen::widget()`, `right.rs`, `render.rs`, `inspector.rs`, `audit.rs` est supprimé.
+- Portes : T1 à T5. Décision écrite : on continue, ou on ajuste l'interface avant de l'étendre.
+
+## Phase 4 · Migration de tous les widgets, famille par famille (≈ 6 à 10 semaines)
+
+Pour chaque widget, la même liste :
+☐ module du registre · ☐ conversion de l'ancien format · ☐ panneau identique (T4) · ☐ export identique (T5) ·
+☐ règles en diagnostics · ☐ ancien code supprimé des 5 fichiers · ☐ schéma publié.
+
+Ordre (du plus utilisé et du plus structurant au plus rare) :
+
+1. ☐ **Mise en page** : Container, Padding, Row, Column, Stack, Align, Expanded / Flexible, Spacer, Wrap, Flex,
+   SizedBox, Divider, VerticalDivider.
+2. ☐ **Base** : RichText, Icon, Image, CircleImage, Button, IconButton, Card, ToggleIcon, Badge.
+3. ☐ **Formulaires** : TextField, Checkbox, CheckboxGroup, Switch, SwitchListTile, RadioButton, DropDown,
+   ChoiceChips, Slider, RatingBar, CountController, PinCode, CreditCardForm, Signature.
+4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
+   ListTile, SlidableListTile.
+5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
+6. ☐ **Spécialisés** : Calendar, Chart, GoogleMap, StaticMap, PlacePicker, lecteurs audio / vidéo / YouTube,
+   WebView, PDF, Barcode, Rive, Lottie, SwipeableStack, Draggable, MouseRegion, FlippableCard, Transform,
+   Tooltip, LanguageSelector, MediaDisplay.
+7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, emplacements Child Widget.
+
+À la fin de la phase :
+- ☐ `Gen::widget()`, `extra_widget()`, la table `spec` et l'ancien `Props` sont supprimés.
+- ☐ `codegen.rs` ne garde que l'assemblage des fichiers (main, thème, état, pubspec…), découpé en modules.
+- Portes : T1 à T5 après chaque famille.
+
+## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
+
+But : le canevas dessine exactement comme Flutter, à froid, sans moteur Flutter.
+
+- ☐ **Banc T6** : un petit projet Flutter (`app/golden/canvas/`) qui produit avec `flutter test` l'image de
+  chaque widget et réglage testé, avec les mêmes polices ; un outil qui compare ces images au canevas Rust et
+  donne un score par widget. Premier passage sur le canevas actuel = chiffres de départ.
+- ☐ **Moteur de mise en page** : contraintes de Flutter (`BoxConstraints` : le parent donne les contraintes,
+  l'enfant choisit sa taille, le parent le place), portées depuis le code source de Flutter : boîtes, Flex,
+  Stack, Padding, Align, défilement.
+- ☐ **Texte** : mise en page avec SkParagraph via `skia-safe` (vérifier d'abord que la version de Flutter
+  visée l'utilise aussi avec Impeller) ; mêmes polices que l'export.
+- ☐ Dessin final : rester sur egui en lui donnant les positions et les lignes de texte calculées, ou dessiner
+  avec Skia dans une texture ; décider après un essai mesuré (mémoire, vitesse).
+- ☐ Chaque famille migrée en phase 4 reçoit son `layout()` / `paint()` exact et doit atteindre 100 % en T6.
+- ☐ Code personnalisé, paquets tiers non portés et données réelles : emplacement réservé clair.
+
+## Phase 6 · Interface Dart pour l'IA (≈ 3 à 4 semaines)
+
+But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
+
+- ☐ **Définir le sous-ensemble Dart** : une page = une classe avec un `build` composé d'appels de widgets aux
+  arguments Flutter ; actions écrites comme des appels de la bibliothèque (`actions.navigateTo(...)`) ;
+  variables par leur nom. Exemples écrits dans `dsl/README.md`.
+- ☐ **Écrivain** : modèle → `dsl/<page>.dart`, produit par le registre.
+- ☐ **Lecteur** : `dsl/<page>.dart` → modèle, avec tree-sitter-dart en Rust, chaque widget validé par le
+  registre ; ce qui n'entre pas dans le sous-ensemble donne un diagnostic précis (ligne, colonne, correction).
+- ☐ **Aller-retour garanti** : pour chaque projet de test, modèle → Dart → modèle donne exactement le même
+  projet (test automatique).
+- ☐ **Commandes de l'agent** : `flowcraft check` (essai à blanc, diagnostics) et `flowcraft apply` (application
+  comme une seule commande annulable, avec contrôle de révision et version enregistrée).
+- ☐ **MCP** : `get_schema`, `get_page_dart`, `apply_page_dart`, `validate`, `get_diagnostics`,
+  `get_widget_code` ; les anciens outils JSON restent un temps pour compatibilité.
+- ☐ **Contexte de l'agent** : `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` réécrits ; `PROJECT_CONTEXT.md`
+  (pages, composants, état, thème) ; code généré fourni en lecture seule dans `generated_code/`.
+- Portes : T1 à T5, T7 (objectif : moins d'essais ratés et moins de tokens qu'en phase 1).
+
+## Phase 7 · Nettoyage et vitesse (≈ 1 à 2 semaines)
+
+- ☐ Cache de génération par fichier (empreinte de la page ou du composant) ; régénération partielle.
+- ☐ Les fichiers d'aide Dart passent dans une bibliothèque `flowcraft_runtime` pour que les pages exportées
+  restent courtes (décision à prendre : elle change le Dart exporté, donc la référence T5).
+- ☐ Les fichiers générés ne se modifient plus : une modification à la main est signalée comme une erreur
+  (le code personnalisé va dans `lib/custom_code/`).
+- ☐ Suppression des anciens outils MCP JSON et de la conversion de format la plus ancienne si plus utilisée.
+- ☐ Mise à jour de MECHANICS.md, INVENTORY.md, RESTE_A_FAIRE.md.
+
+---
+
+## Ordre et durée (estimations, à revoir à la fin de la phase 3)
+
+```
+Phase 0  ██                                             2–3 j
+Phase 1    ████                                         ~1 sem
+Phase 2        ████████                                 ~2 sem
+Phase 3                ████████                         ~2 sem   ← décision
+Phase 4                        ████████████████████████ 6–10 sem
+Phase 5                        ████████████████████     6–8 sem (en parallèle)
+Phase 6                                    ████████████ 3–4 sem (dès que les familles 1 et 2 sont migrées)
+Phase 7                                                ████ 1–2 sem
+```
+
+Total estimé : 4 à 6 mois pour une personne aidée d'agents ; les phases 0 et 1 apportent un gain dès la
+deuxième semaine.
+
+## Risques et parades
+
+| Risque | Parade |
+|---|---|
+| L'export change sans qu'on le voie | Porte T5 sur chaque modification ; la référence ne bouge que par décision écrite |
+| Les anciens projets ne s'ouvrent plus | Numéro de format + conversions testées sur tous les projets de test |
+| Le registre est mal conçu et coûte cher à corriger | Pilote Text complet en phase 3, avec décision avant d'étendre |
+| Le texte Skia ne correspond pas à Flutter | Vérification en tout début de phase 5 sur le banc T6, avant de porter la mise en page |
+| Le sous-ensemble Dart est trop limité pour l'IA | Banc T7 dès le début de la phase 6 ; élargir le sous-ensemble selon les échecs mesurés |
+| La migration traîne et deux systèmes coexistent trop longtemps | Liste de suppression par widget ; chaque famille terminée retire l'ancien code |
+
+## Critères de fin
+
+- Les 91 types de widgets passent par le registre ; plus de `Props` commun ni de table `spec`.
+- T1 à T5 au vert ; T6 à 100 % pour les widgets intégrés ; T7 meilleur que le départ sur réussite, essais,
+  temps et tokens.
+- L'IA écrit les pages en Dart, l'éditeur les montre et les édite à la souris, et l'aller-retour est exact.

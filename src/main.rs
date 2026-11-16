@@ -1,0 +1,348 @@
+//! FlowCraft Studio: an offline visual builder for Flutter apps.
+//! Run with `--screenshot <file.png>` to draw about 120 frames, save the window and quit.
+
+mod status_rules;
+mod light_editor;
+mod shader_canvas;
+mod audit;
+mod panel_parity;
+mod audit_browser;
+mod variable_icons;
+mod integration_pages;
+mod provider_pages;
+mod actions;
+mod ai_builder;
+mod ai_tool_groups;
+mod home_ai;
+mod home_ai_progress;
+mod dashboard;
+mod desktop_theme;
+mod agent_window;
+mod mcp;
+mod app;
+mod canvas;
+mod bindings;
+mod variable_sources;
+mod codegen;
+mod dialogs;
+mod extra;
+mod left;
+mod page_overview;
+mod palette_view;
+mod palette_search;
+mod localrun;
+mod model;
+mod shaders;
+mod settings_header;
+mod settings_ui;
+mod icon_picker;
+mod widget_specs;
+mod rive_file;
+mod lottie;
+mod video;
+mod codegen_helpers;
+mod widget_templates;
+mod marketplace;
+mod ff_import;
+mod panel_dump;
+mod custom_classes;
+mod document_names;
+mod widget_icons;
+mod render;
+mod responsive;
+mod media;
+mod right;
+mod inspector;
+mod animations_ui;
+mod custom_editor;
+mod render_check;
+mod yaml_edit;
+mod inspector_export;
+mod schema;
+mod screen;
+mod opacity;
+mod settings;
+mod skills;
+mod settings_visual;
+mod general_settings;
+mod nav_icons;
+mod languages;
+mod localization;
+mod translation_editor;
+mod project_settings;
+mod project_yaml;
+mod setup_pages;
+mod deployment_pages;
+mod platform_settings;
+mod storyboard;
+mod workspace;
+mod native_window;
+mod sound;
+mod color_sampler;
+#[cfg(target_os = "macos")]
+mod clipboard;
+mod values;
+mod theme;
+mod theme_presets;
+mod theme_widgets;
+mod test_pilot;
+mod versions;
+mod sources;
+mod custom;
+mod file_editor;
+mod dart_preview;
+
+use egui::{Color32, FontData, FontDefinitions, FontFamily};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+// Installed main (edca4544...) handler 0x100005cb8 defaults a missing/failed
+// Double cast to 1.0 at 0x1000065d0. Fresh reads: evidence/palette-view-deep20261111.
+use native_window::DEFAULT_INTERFACE_SCALE;
+
+/// Original scalar rules shared by the native renderer and generated code.
+/// Function/byte provenance remains in mechanics.json and MECHANICS.md.
+mod verified {
+    // Main 0x100003fd0, Double bits 0x3fd3333333333333 at
+    // 0x10000409c..0x1000040a8; accepted only when elapsed > interval.
+    pub const SYNTHETIC_PASTE_INTERVAL: f64 = 0.3;
+    pub const RADIANS_PER_DEGREE: f64 = 0.017453292519943295;
+    pub const STORYBOARD_ZOOM_MIN: f32 = 0.05;
+    pub const STORYBOARD_ARROW_HALF_WIDTH: f32 = 5.4;
+    pub const PALETTE_TILE_ASPECT: f32 = 1.15;
+}
+
+fn interface_scale(value: Option<&str>) -> f32 {
+    // The original method-channel handler casts to Swift Double (64-bit).
+    let requested = value.and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(DEFAULT_INTERFACE_SCALE);
+    let scale = native_window::interface_scale_update(DEFAULT_INTERFACE_SCALE, requested)
+        .unwrap_or(DEFAULT_INTERFACE_SCALE);
+    // This finite guard belongs to the egui renderer adapter. The original
+    // native closure only compares requested > 0 and requested != current.
+    let scale = if scale.is_finite() { scale } else { DEFAULT_INTERFACE_SCALE };
+    // egui consumes f32; reject overflow/underflow introduced by that conversion.
+    let renderer_scale = scale as f32;
+    if renderer_scale.is_finite() && renderer_scale > 0.0 {
+        renderer_scale
+    } else {
+        DEFAULT_INTERFACE_SCALE as f32
+    }
+}
+
+pub fn setup_style(ctx: &egui::Context) {
+    let args: Vec<String> = std::env::args().collect();
+    let scale = args.iter().position(|v| v == "--interface-scale")
+        .and_then(|i| args.get(i + 1)).map(String::as_str);
+    // Reconstruction UI zoom. The original closure updates interfaceScale and
+    // calls positionTrafficLights, so global egui zoom is a design choice.
+    ctx.set_zoom_factor(interface_scale(scale));
+    let mut fonts = FontDefinitions::default();
+    let try_font = |paths: &[&str]| paths.iter().find_map(|p| std::fs::read(p).ok());
+    let symbols = try_font(&["/System/Library/Fonts/Supplemental/Arial Unicode.ttf"]);
+    // Installed 7.2.41 ModernDarkModeTheme.primaryFontFamily at 0x296acd8
+    // returns Inter (PP+0x20538). Both faces are byte-identical to the bundle;
+    // see evidence/mission-parity-20261111/fonts.json.
+    fonts.font_data.insert("ui".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Inter-Regular.ttf"))));
+    fonts.families.get_mut(&FontFamily::Proportional).unwrap().insert(0, "ui".into());
+    if let Some(s) = symbols {
+        fonts.font_data.insert("symbols".into(), Arc::new(FontData::from_owned(s)));
+        fonts.families.get_mut(&FontFamily::Proportional).unwrap().push("symbols".into());
+    }
+    fonts.font_data.insert("ui-bold".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Inter-Bold.ttf"))));
+    let mut bold_list = vec!["ui-bold".to_string()];
+    bold_list.extend(fonts.families[&FontFamily::Proportional].iter().cloned());
+    // Material Icons (Apache-2.0), the icon font the original ships in flutter_assets/fonts
+    fonts.font_data.insert("material".into(), Arc::new(FontData::from_static(include_bytes!("../assets/MaterialIcons-Regular.otf"))));
+    fonts.families.insert(FontFamily::Name("material".into()), vec!["material".into()]);
+    fonts.font_data.insert("navigation-material".into(), Arc::new(FontData::from_static(include_bytes!("../assets/NavigationMaterialIcons.otf"))));
+    fonts.families.insert(FontFamily::Name("navigation-material".into()), vec!["navigation-material".into()]);
+    fonts.font_data.insert("flutterflow-icons".into(), Arc::new(FontData::from_static(include_bytes!("../assets/NewFFIcons.ttf"))));
+    fonts.families.insert(FontFamily::Name("flutterflow-icons".into()), vec!["flutterflow-icons".into()]);
+    fonts.font_data.insert("legacy-widget-icons".into(), Arc::new(FontData::from_static(include_bytes!("../assets/FFIcons.ttf"))));
+    fonts.families.insert(FontFamily::Name("legacy-widget-icons".into()), vec!["legacy-widget-icons".into()]);
+    fonts.font_data.insert("widget-tree-icons".into(), Arc::new(FontData::from_static(include_bytes!("../assets/WidgetTreeIcons.ttf"))));
+    fonts.families.insert(FontFamily::Name("widget-tree-icons".into()), vec!["widget-tree-icons".into()]);
+    widget_icons::register_fonts(&mut fonts);
+    icon_picker::register_fonts(&mut fonts);
+    fonts.font_data.insert("lucide-light".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Lucide300.ttf"))));
+    fonts.families.insert(FontFamily::Name("lucide-light".into()), vec!["lucide-light".into()]);
+    fonts.font_data.insert("storyboard".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Inter-Regular.ttf"))));
+    let mut inter_fallback = vec!["storyboard".into()];
+    inter_fallback.extend(fonts.families[&FontFamily::Proportional].iter().cloned());
+    fonts.families.insert(FontFamily::Name("storyboard".into()), inter_fallback);
+    fonts.font_data.insert("storyboard-bold".into(), Arc::new(FontData::from_static(include_bytes!("../assets/Inter-SemiBold.ttf"))));
+    let mut inter_bold_fallback = vec!["storyboard-bold".into()];
+    inter_bold_fallback.extend(fonts.families[&FontFamily::Proportional].iter().cloned());
+    fonts.families.insert(FontFamily::Name("storyboard-bold".into()), inter_bold_fallback);
+    fonts.families.insert(FontFamily::Name("bold".into()), bold_list);
+    ctx.set_fonts(fonts);
+
+    let mut style = (*ctx.style()).clone();
+    let v = &mut style.visuals;
+    *v = egui::Visuals::dark();
+    v.panel_fill = app::BG;
+    v.window_fill = app::PANEL;
+    v.extreme_bg_color = app::PANEL2;
+    v.faint_bg_color = app::PANEL2;
+    v.window_stroke = egui::Stroke::new(1.0, app::BORDER);
+    v.override_text_color = Some(app::TEXT);
+    v.selection.bg_fill = app::ACCENT;
+    v.hyperlink_color = app::ACCENT_HI;
+    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, app::BORDER);
+    v.widgets.inactive.weak_bg_fill = app::PANEL2;
+    v.widgets.inactive.bg_fill = app::PANEL2;
+    v.widgets.inactive.corner_radius = egui::CornerRadius::same(6);
+    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x2A, 0x2C, 0x33);
+    v.widgets.hovered.corner_radius = egui::CornerRadius::same(6);
+    v.widgets.active.weak_bg_fill = app::ACCENT;
+    v.widgets.active.corner_radius = egui::CornerRadius::same(6);
+    v.widgets.open.corner_radius = egui::CornerRadius::same(6);
+    v.window_corner_radius = egui::CornerRadius::same(12);
+    v.menu_corner_radius = egui::CornerRadius::same(8);
+    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+    style.spacing.button_padding = egui::vec2(8.0, 4.0);
+    style.spacing.interact_size.y = 24.0;
+    ctx.set_theme(egui::ThemePreference::Dark);
+    ctx.set_style_of(egui::Theme::Dark, style);
+}
+
+#[cfg(test)]
+mod interface_scale_tests {
+    #[test]
+    fn accepts_scale_and_defaults_missing_or_invalid_values() {
+        assert_eq!(super::interface_scale(Some("1.25")), 1.25);
+        for value in [None, Some("bad"), Some("NaN"), Some("inf"), Some("0"), Some("-1"), Some("1e100"), Some("1e-100")] {
+            assert_eq!(super::interface_scale(value), 1.0);
+        }
+    }
+}
+
+fn main() -> eframe::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    // Exercise the same compiler and local server used by the native preview.
+    if let Some(dir) = args.iter().position(|a| a == "--audit-browser").and_then(|i| args.get(i + 1)) {
+        audit_browser::run(std::path::Path::new(dir)).expect("browser validation adapter failed");
+        return Ok(());
+    }
+    if let Some(dir) = args.iter().position(|a| a == "--build-dart-preview").and_then(|i| args.get(i + 1)) {
+        let sdk = args.iter().position(|a| a == "--flutter-sdk").and_then(|i| args.get(i + 1))
+            .map(PathBuf::from).or_else(|| crate::localrun::detect_sdks("").first().map(|s| s.path.clone()))
+            .expect("Flutter SDK not found");
+        let project = args.iter().position(|a| a == "--project").and_then(|i| args.get(i + 1))
+            .and_then(|p| std::fs::read_to_string(p).ok()).map(|text| serde_json::from_str(&text).expect("Invalid project"))
+            .unwrap_or_else(custom::sample_project);
+        if let Err(error) = dart_preview::build(&project, &sdk, std::path::Path::new(dir), &std::sync::atomic::AtomicBool::new(false), &mut |line| println!("{line}")) {
+            eprintln!("{error}"); std::process::exit(1);
+        }
+        return Ok(());
+    }
+    if let Some(dir) = args.iter().position(|a| a == "--serve-dart-preview").and_then(|i| args.get(i + 1)) {
+        let server = dart_preview::PreviewServer::start(std::path::Path::new(dir)).expect("Cannot serve preview");
+        println!("{}", server.url);
+        loop { std::thread::sleep(std::time::Duration::from_secs(1)); }
+    }
+    // --export-yamls <zip> [--project <project.json>]: the archive "Download Project YAMLs" writes.
+    if let Some(out) = args.iter().position(|a| a == "--export-yamls").and_then(|i| args.get(i + 1)) {
+        let project = args.iter().position(|a| a == "--project").and_then(|i| args.get(i + 1))
+            .and_then(|p| std::fs::read_to_string(p).ok()).map(|text| serde_json::from_str(&text).expect("Invalid project"))
+            .unwrap_or_else(|| model::project_from_template("Travel App", "My App"));
+        std::fs::write(out, project_yaml::zip(&project_yaml::files(&project))).expect("Cannot write the archive");
+        return Ok(());
+    }
+    // --dump-flutterflow <archive> <page or component>: its imported widget tree, one widget a line.
+    if let Some(i) = args.iter().position(|a| a == "--dump-flutterflow") {
+        let (Some(path), Some(name)) = (args.get(i + 1), args.get(i + 2)) else { eprintln!("--dump-flutterflow <archive> <name>"); std::process::exit(2) };
+        let path = std::path::Path::new(path);
+        let (project, _) = ff_import::read_archive(path).and_then(|f| ff_import::project_from_at(&f, Some(path))).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
+        fn dump(n: &model::Node, depth: usize) {
+            let p = &n.props;
+            println!("{}{:?} {:?} w={:?}:{} h={:?}:{} pad={:?} flex={} cross={:?} main={:?} align={:?} self={:?} fill={:?} text={:?} img={:?} icon={:?}/{} color={:?} visible={} bindings={:?}",
+                "  ".repeat(depth), n.kind, n.name, p.width_mode, p.width, p.height_mode, p.height, p.padding, p.flex, p.cross_axis, p.main_axis, (p.align.x, p.align.y), p.spec.get("align_self"), p.fill, p.text, p.image_path,
+                p.icon, p.icon_size, p.color, p.visible, p.bindings.keys().collect::<Vec<_>>());
+            for c in &n.children { dump(c, depth + 1); }
+        }
+        for page in project.pages.iter().filter(|p| p.name == *name) { println!("page {} bar={:?}", page.name, page.app_bar.as_ref().map(|b| (&b.title, b.toolbar_height))); dump(&page.root, 1); }
+        for c in project.components.iter().filter(|c| c.name == *name) { println!("component {}", c.name); dump(&c.root, 1); }
+        for (k, v) in project.settings.iter().filter(|(k, _)| k.starts_with("theme.") || k.starts_with("navbar.")) { println!("setting {k} = {v}"); }
+        return Ok(());
+    }
+    // --read-flutterflow <archive>: what a FlutterFlow "Download Project YAMLs" archive holds;
+    // --import-flutterflow <archive>...: adds each to the local template marketplace.
+    for (flag, save) in [("--read-flutterflow", false), ("--import-flutterflow", true)] {
+        if let Some(i) = args.iter().position(|a| a == flag) {
+            for path in args[i + 1..].iter().take_while(|a| !a.starts_with("--")) {
+                let path = std::path::Path::new(path);
+                let result = if save { marketplace::import_flutterflow(path).map(|i| (i.report, i.added)) }
+                    else { ff_import::read_archive(path).and_then(|f| ff_import::project_from_at(&f, Some(path))).map(|(_, r)| (r, 0)) };
+                match result {
+                    Ok((r, added)) => {
+                        println!("{}: {} — {} pages, {} components, {} widgets, {} values shown as [name], {} actions ({} left out){}", path.display(), r.app_name, r.pages, r.components, r.widgets, r.placeholders, r.actions, r.actions_skipped,
+                            if save { format!(", {added} templates added") } else { String::new() });
+                        if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
+                    }
+                    Err(e) => { eprintln!("{}: {e}", path.display()); std::process::exit(1); }
+                }
+            }
+            return Ok(());
+        }
+    }
+    if let Some(dir) = args.iter().position(|a| a == "--audit").and_then(|i| args.get(i + 1)) {
+        audit::run(std::path::Path::new(dir)).expect("visual audit failed");
+        return Ok(());
+    }
+    let screenshot = args.iter().position(|a| a == "--screenshot").and_then(|i| args.get(i + 1)).map(PathBuf::from);
+    // --mcp-server <folder>: the flutterflow_ai MCP server the coding agents edit the project with (stdio).
+    if let Some(d) = args.iter().position(|a| a == "--mcp-server").and_then(|i| args.get(i + 1)) {
+        mcp::serve(std::path::Path::new(d));
+        return Ok(());
+    }
+    // --check-project <project.json>: what the AI agent runs to check the builder project it edited.
+    if let Some(f) = args.iter().position(|a| a == "--check-project").and_then(|i| args.get(i + 1)) {
+        let text = std::fs::read_to_string(f).unwrap_or_default();
+        match ai_builder::load_agent_project(&text, &model::Project::blank("Check")) {
+            Ok(p) => {
+                let files = codegen::all_files(&p);
+                fn count(n: &model::Node) -> usize {
+                    1 + n.children.iter().map(count).sum::<usize>()
+                }
+                let widgets: usize = p.pages.iter().map(|pg| count(&pg.root)).sum();
+                println!("OK: {} pages, {} widgets, {} generated files", p.pages.len(), widgets, files.len());
+            }
+            Err(e) => {
+                println!("ERROR: {e}");
+                std::process::exit(1);
+            }
+        }
+        return Ok(());
+    }
+    // --export <folder>: write the sample project's Flutter code and quit (no window).
+    if let Some(dir) = args.iter().position(|a| a == "--export").and_then(|i| args.get(i + 1)) {
+        // --project <file.json>: export a saved project instead of the sample
+        let saved = args.iter().position(|a| a == "--project").and_then(|i| args.get(i + 1)).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<model::Project>(&t).ok());
+        // --flutterflow <archive>: a FlutterFlow "Download Project YAMLs" archive, imported.
+        let imported = args.iter().position(|a| a == "--flutterflow").and_then(|i| args.get(i + 1)).and_then(|f| {
+            let path = std::path::Path::new(f);
+            ff_import::read_archive(path).and_then(|files| ff_import::project_from_at(&files, Some(path))).map(|(p, _)| p).map_err(|e| eprintln!("{e}")).ok()
+        });
+        let saved = saved.or(imported);
+        let p = if let Some(p) = saved { p } else if args.iter().any(|a| a == "--custom-sample") { custom::sample_project() } else if args.iter().any(|a| a == "--all") { codegen::kitchen_sink() } else { model::project_from_template("Travel App", "My App") };
+        match codegen::export(&p, std::path::Path::new(dir)) {
+            Ok(n) => println!("wrote {n} files to {dir}"),
+            Err(e) => { eprintln!("export failed: {e}"); std::process::exit(1); }
+        }
+        return Ok(());
+    }
+    // --window-size WxH: the inner size to draw at (for comparing with the original's captures).
+    let mut viewport = native_window::viewport();
+    if let Some((w, h)) = args.iter().position(|a| a == "--window-size").and_then(|i| args.get(i + 1))
+        .and_then(|s| s.split_once('x')).and_then(|(w, h)| Some((w.parse::<f32>().ok()?, h.parse::<f32>().ok()?))) {
+        viewport = viewport.with_inner_size([w, h]).with_min_inner_size([w, h]).with_max_inner_size([w, h]);
+    }
+    let options = eframe::NativeOptions {
+        viewport,
+        persist_window: screenshot.is_none(),
+        ..Default::default()
+    };
+    eframe::run_native("FlowCraft Studio", options, Box::new(move |cc| Ok(Box::new(app::FlowApp::new(cc, screenshot, args.iter().any(|a| a == "--preview"))))))
+}

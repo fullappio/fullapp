@@ -1,0 +1,3624 @@
+//! Project data: pages, widget trees, theme, app state, data types and actions.
+//! Values follow MECHANICS.md (sources and estimates are listed there).
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+pub fn new_id() -> u64 {
+    NEXT_ID.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Make sure freshly made ids never collide with ids loaded from disk.
+pub fn bump_ids(project: &Project) {
+    let mut max = 0;
+    for p in &project.pages {
+        max = max.max(p.id);
+        p.root.walk(&mut |n| max = max.max(n.id));
+    }
+    for c in &project.components {
+        max = max.max(c.id);
+        c.root.walk(&mut |n| max = max.max(n.id));
+    }
+    for style in &project.theme.widgets { max = max.max(style.id); }
+    let cur = NEXT_ID.load(Ordering::Relaxed);
+    if max + 1 > cur {
+        NEXT_ID.store(max + 1, Ordering::Relaxed);
+    }
+}
+
+// ---------------------------------------------------------------- widgets
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Kind {
+    // Layout
+    Container,
+    Row,
+    Column,
+    Stack,
+    Card,
+    ListView,
+    GridView,
+    Wrap,
+    Spacer,
+    PageView,
+    TabBar,
+    Expandable,
+    // Base elements
+    Text,
+    Image,
+    CircleImage,
+    Icon,
+    Button,
+    IconButton,
+    Divider,
+    VerticalDivider,
+    ProgressBar,
+    Badge,
+    // Form elements
+    TextField,
+    Checkbox,
+    CheckboxListTile,
+    Switch,
+    SwitchListTile,
+    Slider,
+    DropDown,
+    RadioButton,
+    ChoiceChips,
+    RatingBar,
+    CountController,
+    PinCode,
+    // Utility
+    Tooltip,
+    Timer,
+    ToggleIcon,
+    ListTile,
+    // A placed component instance
+    ComponentRef,
+    CustomWidget,
+    // Additional supported kinds; some legacy kinds are no longer offered in the palette.
+    Carousel,
+    StaggeredView,
+    SwipeableStack,
+    FlippableCard,
+    StickyHeader,
+    AspectRatio,
+    Transform,
+    Blur,
+    Form,
+    ConditionalBuilder,
+    MouseRegion,
+    Draggable,
+    DragTarget,
+    // Base elements
+    RichText,
+    /// FFRichTextSpanClass: one span of a RichText, never in the palette (allowedParents 0x121c778).
+    RichTextSpan,
+    Markdown,
+    HtmlView,
+    Chart,
+    Calendar,
+    DataTable,
+    PaginatedDataTable,
+    /// FFFlexClass: a Row or a Column chosen by "Is Horizontal" (0xd39f5c).
+    Flex,
+    /// FFShaderWrapperClass: a material_palette effect drawn over its child (0x473dfc).
+    ShaderWrapper,
+    /// FFShaderFillClass: a material_palette effect filling its size (0x46fee4).
+    ShaderFill,
+    /// FFTabClass: one tab of a TabBar, never in the palette (allowedParents 0x121c908).
+    Tab,
+    /// FFDataTableHeader: one column header of a Paginated Data Table (allowedParents 0x121c59c).
+    DataTableHeader,
+    /// FFSlidableActionWidget: one action revealed by sliding a ListTile (allowedParents 0x121c820).
+    SlidableActionWidget,
+    /// FFChildSlotClass: where a component shows one of its Child Widget parameters; its
+    /// `label` is the parameter's name.
+    ChildSlot,
+    Barcode,
+    LottieAnimation,
+    RiveAnimation,
+    MediaDisplay,
+    PlaceholderWidget,
+    SlidableListTile,
+    // Form elements
+    CheckboxGroup,
+    Signature,
+    CreditCardForm,
+    LanguageSelector,
+    PlacePicker,
+    // Media and maps
+    VideoPlayer,
+    AudioPlayer,
+    YoutubePlayer,
+    WebView,
+    PdfViewer,
+    GoogleMap,
+    StaticMap,
+    MuxBroadcast,
+    AdBanner,
+    // Chat and AI
+    ChatPage,
+    ChatPreview,
+    GenUIChat,
+}
+
+pub struct Category {
+    pub name: &'static str,
+    pub kinds: &'static [Kind],
+}
+
+/// Implemented entries from the original palette constructor lists, in their original order.
+/// See evidence/widget-catalog-alignment/catalog-reference.json.
+pub const PALETTE: &[Category] = &[
+    Category {
+        name: "Frequently Used Elements",
+        kinds: &[Kind::Text, Kind::Column, Kind::Row, Kind::Container, Kind::Image, Kind::Button],
+    },
+    Category {
+        name: "Layout Elements",
+        kinds: &[
+            Kind::Container,
+            Kind::Row,
+            Kind::Column,
+            Kind::Stack,
+            Kind::Card,
+            Kind::ListView,
+            Kind::GridView,
+            Kind::Spacer,
+            Kind::Divider,
+            Kind::VerticalDivider,
+            Kind::TabBar,
+            Kind::PageView,
+            Kind::Carousel,
+            Kind::Expandable,
+            Kind::Wrap,
+            Kind::Form,
+            Kind::StaggeredView,
+            Kind::FlippableCard,
+            Kind::SwipeableStack,
+            Kind::PaginatedDataTable,
+            Kind::Flex,
+        ],
+    },
+    Category {
+        name: "Base Elements",
+        kinds: &[
+            Kind::Text,
+            Kind::RichText,
+            Kind::Image,
+            Kind::CircleImage,
+            Kind::Icon,
+            Kind::Button,
+            Kind::IconButton,
+            Kind::ListTile,
+            Kind::SlidableListTile,
+            Kind::VideoPlayer,
+            Kind::YoutubePlayer,
+            Kind::Calendar,
+            Kind::ToggleIcon,
+            Kind::AudioPlayer,
+            Kind::WebView,
+            Kind::StaticMap,
+            Kind::GoogleMap,
+            Kind::AdBanner,
+            Kind::LottieAnimation,
+            Kind::Blur,
+            Kind::AspectRatio,
+            Kind::ShaderWrapper,
+            Kind::ShaderFill,
+            Kind::Transform,
+            Kind::MediaDisplay,
+            Kind::RiveAnimation,
+            Kind::PdfViewer,
+            Kind::ProgressBar,
+            Kind::LanguageSelector,
+            Kind::Badge,
+            Kind::Chart,
+            Kind::MuxBroadcast,
+            Kind::Timer,
+            Kind::MouseRegion,
+            Kind::Barcode,
+            Kind::PaginatedDataTable,
+            Kind::Tooltip,
+            Kind::ConditionalBuilder,
+            Kind::StickyHeader,
+            Kind::Markdown,
+            Kind::Draggable,
+            Kind::DragTarget,
+            Kind::GenUIChat,
+        ],
+    },
+    Category {
+        name: "Form Elements",
+        kinds: &[
+            Kind::TextField,
+            Kind::DropDown,
+            Kind::Checkbox,
+            Kind::CheckboxListTile,
+            Kind::Switch,
+            Kind::SwitchListTile,
+            Kind::RadioButton,
+            Kind::PinCode,
+            Kind::Slider,
+            Kind::RatingBar,
+            Kind::CreditCardForm,
+            Kind::CountController,
+            Kind::ChoiceChips,
+            Kind::PlacePicker,
+            Kind::Form,
+            Kind::CheckboxGroup,
+            Kind::Signature,
+        ],
+    },
+];
+
+pub const PAGE_ELEMENTS: &[&str] = &["AppBar", "FloatingActionButton", "Drawer", "End Drawer"];
+
+/// A widget's name on its palette tile, where the original's differs from the widget's own
+/// (panels/01-palette/18-list-scroll-*: "DataTable", "Counter Button").
+pub fn palette_label(kind: Kind) -> &'static str {
+    match kind {
+        Kind::PaginatedDataTable => "DataTable",
+        Kind::CountController => "Counter Button",
+        _ => kind.label(),
+    }
+}
+
+/// Count real available kinds once, including when they appear in multiple sections.
+/// The widget palette's search: the original's named-item text_search scorer (palette_search.rs:
+/// Jaro-Winkler over five terms, threshold 2.0). Lower is better; None when it doesn't match.
+/// The original also searches aliases this rebuild doesn't have (panels/01-palette/queries.json:
+/// "swit" tops ToggleIcon and Checkbox, "zzqx" finds MuxBroadcast).
+pub fn palette_score(label: &str, query: &str) -> Option<f64> {
+    let query = query.trim();
+    if query.is_empty() { return Some(0.0); }
+    let aliases = PALETTE_ALIASES.iter().find(|(l, _)| *l == label).map(|(_, a)| *a).unwrap_or(&[]);
+    let score = std::iter::once(label).chain(aliases.iter().copied())
+        .map(|term| crate::palette_search::named_score(term, query)).fold(f64::INFINITY, f64::min);
+    (score < crate::palette_search::MATCH_THRESHOLD).then_some(score)
+}
+
+/// Other names the original's palette search finds widgets by, inferred from 16 searches typed in
+/// it (panels/01-palette/queries.json: "switch" and "toggle" top Checkbox, Switch and ToggleIcon;
+/// "draw" finds Signature; "zzqx" and "mux" find MuxBroadcast; "mux" then ChoiceChips and
+/// CheckboxGroup; "list" CheckboxGroup; "imag" StaticMap; "but" Counter Button). With them the
+/// scorer gives the original's three top results on 14 of the 16 searches; "dr" and "live" differ
+/// only in how ties are ordered. Inferred: the original's own list of these names wasn't found.
+pub const PALETTE_ALIASES: &[(&str, &[&str])] = &[
+    ("Checkbox", &["switch", "toggle"]),
+    ("Switch", &["toggle", "checkbox"]),
+    ("ToggleIcon", &["toggle", "switch"]),
+    ("Signature", &["draw"]),
+    ("MuxBroadcast", &["mux"]),
+    ("Counter Button", &["button"]),
+    ("StaticMap", &["image"]),
+    ("CheckboxGroup", &["list", "multi select"]),
+    ("ChoiceChips", &["multi select"]),
+];
+
+pub fn palette_widget_count(query: &str) -> usize {
+    PALETTE.iter().flat_map(|section| section.kinds.iter().copied())
+        .filter(|kind| palette_score(palette_label(*kind), query).is_some())
+        .collect::<std::collections::HashSet<_>>().len()
+}
+
+pub fn page_element_matches(label: &str, query: &str) -> bool {
+    // The tiles read FAB and EndDrawer (panels/01-palette/39-search-fab); they are what's scored.
+    let tile = match label { "FloatingActionButton" => "FAB", "End Drawer" => "EndDrawer", other => other };
+    palette_score(tile, query).is_some()
+}
+
+pub fn palette_summary(query: &str) -> String {
+    let widgets = palette_widget_count(query);
+    let pages = PAGE_ELEMENTS.iter().filter(|label| page_element_matches(label, query)).count();
+    format!("{widgets} widget{} · {pages} page element{}",
+        if widgets == 1 { "" } else { "s" }, if pages == 1 { "" } else { "s" })
+}
+
+impl Kind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::Container => "Container",
+            Kind::Row => "Row",
+            Kind::Flex => "Flex",
+            Kind::ShaderWrapper => "ShaderWrapper",
+            Kind::ShaderFill => "ShaderFill",
+            Kind::Column => "Column",
+            Kind::Stack => "Stack",
+            Kind::Card => "Card",
+            Kind::ListView => "ListView",
+            Kind::GridView => "GridView",
+            Kind::Wrap => "Wrap",
+            Kind::Spacer => "Spacer",
+            Kind::PageView => "PageView",
+            Kind::TabBar => "TabBar",
+            Kind::Expandable => "Expandable",
+            Kind::Text => "Text",
+            Kind::Image => "Image",
+            Kind::CircleImage => "CircleImage",
+            Kind::Icon => "Icon",
+            Kind::Button => "Button",
+            Kind::IconButton => "IconButton",
+            Kind::Divider => "Divider",
+            Kind::VerticalDivider => "VerticalDivider",
+            Kind::ProgressBar => "ProgressBar",
+            Kind::Badge => "Badge",
+            Kind::TextField => "TextField",
+            Kind::Checkbox => "Checkbox",
+            Kind::CheckboxListTile => "CheckboxListTile",
+            Kind::Switch => "Switch",
+            Kind::SwitchListTile => "SwitchListTile",
+            Kind::Slider => "Slider",
+            Kind::DropDown => "DropDown",
+            Kind::RadioButton => "RadioButton",
+            Kind::ChoiceChips => "ChoiceChips",
+            Kind::RatingBar => "RatingBar",
+            Kind::CountController => "CountController",
+            Kind::PinCode => "PinCode",
+            Kind::Tooltip => "Tooltip",
+            Kind::Timer => "Timer",
+            Kind::ToggleIcon => "ToggleIcon",
+            Kind::ListTile => "ListTile",
+            Kind::ComponentRef => "Component",
+            Kind::CustomWidget => "Custom Widget",
+            other => crate::extra::label(other),
+        }
+    }
+
+    /// Original FlutterFlow glyph together with its required font family.
+    pub fn icon(self) -> crate::widget_icons::WidgetIcon {
+        crate::widget_icons::for_kind(self)
+    }
+
+    pub fn is_multi_child(self) -> bool {
+        matches!(
+            self,
+            Kind::Row
+                | Kind::Column
+                | Kind::Flex
+                | Kind::Stack
+                | Kind::ListView
+                | Kind::GridView
+                | Kind::Wrap
+                | Kind::PageView
+                | Kind::TabBar
+                | Kind::Expandable
+                | Kind::Carousel
+                | Kind::StaggeredView
+                | Kind::SwipeableStack
+                | Kind::FlippableCard
+                | Kind::StickyHeader
+                | Kind::Form
+                | Kind::ConditionalBuilder
+        )
+    }
+
+    pub fn is_single_child(self) -> bool {
+        matches!(
+            self,
+            Kind::Container | Kind::Card | Kind::Tooltip | Kind::AspectRatio | Kind::ShaderWrapper | Kind::Transform | Kind::Blur | Kind::MouseRegion | Kind::Draggable | Kind::DragTarget
+                | Kind::PlaceholderWidget
+                | Kind::DataTableHeader
+        )
+    }
+
+    pub fn accepts_children(self) -> bool {
+        self.is_multi_child() || self.is_single_child()
+    }
+
+    pub fn dart_name(self) -> &'static str {
+        self.label()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MainAxis {
+    Start,
+    Center,
+    End,
+    SpaceBetween,
+    SpaceAround,
+    SpaceEvenly,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CrossAxis {
+    Start,
+    Center,
+    End,
+    Stretch,
+}
+
+/// One of nine alignments (x, y) in -1..=1.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Align9 {
+    pub x: i8,
+    pub y: i8,
+}
+
+impl Align9 {
+    pub const TOP_LEFT: Align9 = Align9 { x: -1, y: -1 };
+    pub const CENTER: Align9 = Align9 { x: 0, y: 0 };
+    pub fn dart(self) -> String {
+        format!("AlignmentDirectional({}.0, {}.0)", self.x, self.y)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SizeMode {
+    Auto,
+    Fixed,
+    Fill,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextAlignment {
+    Start,
+    Center,
+    End,
+    Justify,
+}
+
+/// A colour: one of the theme's named colours, or a custom value.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum ColorRef {
+    Theme(String),
+    Custom([u8; 4]),
+    None,
+}
+
+impl ColorRef {
+    pub fn theme(name: &str) -> Self {
+        ColorRef::Theme(name.to_string())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ImageFit {
+    #[default]
+    Cover,
+    Contain,
+    Fill,
+    FitWidth,
+    FitHeight,
+    None,
+    ScaleDown,
+}
+
+impl ImageFit {
+    pub fn dart(self) -> &'static str {
+        match self {
+            Self::Cover => "cover", Self::Contain => "contain", Self::Fill => "fill", Self::FitWidth => "fitWidth",
+            Self::FitHeight => "fitHeight", Self::None => "none", Self::ScaleDown => "scaleDown",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Props {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bindings: crate::bindings::Bindings,
+    /// Named shared widget style; zero means independent styling.
+    #[serde(default)]
+    pub widget_theme: u64,
+    pub text: String,
+    pub style: String,
+    pub color: ColorRef,
+    pub fill: ColorRef,
+    pub border_color: ColorRef,
+    pub border_width: f32,
+    pub radius: f32,
+    pub elevation: f32,
+    pub gradient: bool,
+    pub gradient_to: ColorRef,
+    pub width_mode: SizeMode,
+    pub width: f32,
+    pub height_mode: SizeMode,
+    pub height: f32,
+    pub padding: [f32; 4],
+    pub main_axis: MainAxis,
+    pub cross_axis: CrossAxis,
+    pub spacing: f32,
+    pub align: Align9,
+    pub text_align: TextAlignment,
+    pub font_size: f32,
+    pub bold: bool,
+    pub icon: String,
+    pub icon_size: f32,
+    pub image_seed: u32,
+    /// Empty keeps the existing sample placeholder. Otherwise a local asset or HTTP(S) URL.
+    #[serde(default)]
+    pub image_path: String,
+    #[serde(default)]
+    pub image_fit: ImageFit,
+    pub hint: String,
+    pub label: String,
+    pub options: Vec<String>,
+    pub value: f32,
+    pub min: f32,
+    pub max: f32,
+    pub checked: bool,
+    pub obscure: bool,
+    pub columns: u32,
+    pub aspect: f32,
+    pub flex: u32,
+    /// Flexible instead of Expanded when the widget takes a share of its row or column.
+    #[serde(default)]
+    pub flexible: bool,
+    /// The Button's text and style settings beyond the shared ones.
+    #[serde(default)]
+    pub button: ButtonExtras,
+    /// The Container's settings beyond the shared ones.
+    #[serde(default)]
+    pub container: ContainerExtras,
+    pub max_lines: u32,
+    pub visible: bool,
+    pub visible_if: String,
+    #[serde(default)]
+    pub responsive_visibility: crate::responsive::Visibility,
+    #[serde(default)]
+    pub opacity: crate::opacity::Opacity,
+    #[serde(default = "enforce_custom_widget_dimensions")]
+    pub show_in_builder: bool,
+    pub circular: bool,
+    pub component: u64,
+    #[serde(default)]
+    pub custom_name: String,
+    /// Original custom widget inspector defaults to an explicit size wrapper.
+    #[serde(default = "enforce_custom_widget_dimensions")]
+    pub enforce_custom_widget_dimensions: bool,
+    #[serde(default)]
+    pub custom_args: BTreeMap<String, String>,
+    /// Count controller: amount added or removed per tap (template default stepSize = 1).
+    #[serde(default = "one")]
+    pub step: f32,
+    /// Count controller: stop at min/max (the template's optional minimum/maximum).
+    #[serde(default)]
+    pub limit: bool,
+    /// Flex "Is Horizontal"; the default proto (FFFlex(), 0xee5540) is vertical.
+    #[serde(default)]
+    pub flex_horizontal: bool,
+    /// Signature "Pen Stroke Width"; zero or less draws at 2.0 (FFSignatureClass 0xb8ca74).
+    #[serde(default)]
+    pub pen_stroke_width: f32,
+    /// Signature "Export Background Color"; the default proto uses white (0xeead3c).
+    #[serde(default = "white_color")]
+    pub export_background: ColorRef,
+    /// Text style "italic" (_createFFText 0xeea46c sets it on the RichText span "italics").
+    #[serde(default)]
+    pub italic: bool,
+    /// Text style "underline" (_createFFText 0xeea46c sets it on the RichText span "underline").
+    #[serde(default)]
+    pub underline: bool,
+    /// TabBar settings (FFTabBar); only TabBar nodes use them.
+    #[serde(default)]
+    pub tab_bar: TabBarSettings,
+    /// Tab "Align Horizontally": the icon sits left of the label instead of above it (0xe23714).
+    #[serde(default)]
+    pub icon_inline: bool,
+    /// Paginated Data Table settings (FFPaginatedDataTable); only those nodes use them.
+    #[serde(default)]
+    pub data_table: DataTableSettings,
+    /// Shader Wrapper / Shader Fill settings (FFShaderProperties); only those nodes use them.
+    #[serde(default)]
+    pub shader: crate::shaders::ShaderSettings,
+    /// DataTableHeader "Sortable" (FFDataTableHeaderClass 0xd07194).
+    #[serde(default)]
+    pub sortable: bool,
+    /// Text "Selectable" (FFTextClass.internalPropertyEditors 0xe28730).
+    #[serde(default)]
+    pub selectable: bool,
+    /// Text "Animate Changes" (FFTextStyleAnimation): duration in ms (600 when switched on,
+    /// 0xe29fb8) and the curve, unset by default.
+    #[serde(default)]
+    pub text_animation: Option<TextAnimation>,
+    /// Text "Gradient" (FFTextGradient) and "Auto Size" with "Min Font Size" (TextProperties 0x24bb58c).
+    #[serde(default)]
+    pub text_gradient: Option<TextGradient>,
+    #[serde(default)]
+    pub auto_size: bool,
+    #[serde(default)]
+    pub min_font_size: Option<f32>,
+    /// "Text Overflow Replacement" (FFText_OverflowReplacement); None is Unset.
+    #[serde(default)]
+    pub text_overflow: Option<TextOverflowMode>,
+    /// Text Field "Toggle Hide Password Icon": the eye icon that shows or hides a password.
+    #[serde(default)]
+    pub password_toggle: bool,
+    /// Its "Allow Keyboard Traversal" (FFTextField.passwordIconAllowKeyboardTraversal 0x480dfc);
+    /// unset counts as on (0x480ca4).
+    #[serde(default = "enforce_custom_widget_dimensions")]
+    pub password_icon_traversal: bool,
+    /// Slidable List Tile subtitle text style (LABEL_MEDIUM in its default proto 0xee7280).
+    #[serde(default = "label_medium")]
+    pub subtitle_style: String,
+    /// PageView settings (FFPageView); only PageView nodes use them.
+    #[serde(default)]
+    pub page_view: PageViewSettings,
+    /// Carousel settings (FFCarousel); only Carousel nodes use them.
+    #[serde(default)]
+    pub carousel: CarouselSettings,
+    /// Column / Row / Flex scrolling (FFColumn scrollable, primary, scrollPhysics).
+    #[serde(default)]
+    pub scroll: ScrollSettings,
+    /// ListView reordering and Start at End (FFListView); only ListView nodes use them.
+    #[serde(default)]
+    pub list_view: ListViewSettings,
+    #[serde(default)]
+    pub text_field: TextFieldExtras,
+    #[serde(default)]
+    pub chips: ChipsExtras,
+    #[serde(default)]
+    pub form: FormExtras,
+    /// Switch / Checkbox list tiles (round13/swlt, checkboxlisttile).
+    #[serde(default)]
+    pub list_tile: ListTileExtras,
+    /// The specialised widgets' settings (widget_specs.rs), as text by key.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub spec: BTreeMap<String, String>,
+}
+
+/// Settings of the captured form and display widgets (right/checkbox, switch, slider, divider,
+/// progressbar, image, circleimage, iconbutton, dropdown, radiobutton).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FormExtras {
+    // Checkbox
+    pub check_border_color: ColorRef,
+    pub check_color: ColorRef,
+    pub check_radius: f32,
+    pub circular_check: bool,
+    /// "Dense" or "Standard".
+    pub density: String,
+    // Switch
+    pub active_track_color: ColorRef,
+    pub inactive_track_color: ColorRef,
+    pub inactive_thumb_color: ColorRef,
+    // Slider
+    pub step: Option<f32>,
+    pub inactive_color: ColorRef,
+    pub show_value: bool,
+    pub round_value: bool,
+    pub decimals: u8,
+    pub disabled: bool,
+    // Divider
+    pub indent: Option<f32>,
+    pub end_indent: Option<f32>,
+    pub line_width: Option<f32>,
+    // ProgressBar
+    pub diameter: f32,
+    pub start_angle: Option<f32>,
+    pub animate: bool,
+    // Image
+    pub cached: bool,
+    pub error_image: bool,
+    pub expandable: bool,
+    pub hero: bool,
+    pub image_align: Align9,
+    // DropDown / RadioButton
+    pub initial_option: String,
+    // IconButton
+    pub loading: bool,
+    // RatingBar
+    pub interactive: bool,
+    pub unrated_color: ColorRef,
+    pub icon_padding: [f32; 4],
+    pub vertical: bool,
+    // CountController
+    pub count_min: Option<f32>,
+    pub count_max: Option<f32>,
+    pub decrement_icon: String,
+    pub decrement_color: ColorRef,
+    pub increment_icon: String,
+    pub increment_color: ColorRef,
+    pub control_icon_size: f32,
+    pub disabled_icon_color: ColorRef,
+    pub content_padding: [f32; 4],
+    // Badge
+    pub show_badge: bool,
+    pub badge_start: bool,
+    pub badge_padding: [f32; 4],
+    // Timer
+    pub count_up: bool,
+    pub timer_format: String,
+    pub update_interval_ms: f32,
+    // ToggleIcon: the off icon (empty = the on icon's outlined form), its size and colour.
+    pub off_icon: String,
+    pub off_icon_size: Option<f32>,
+    pub off_icon_color: ColorRef,
+    // Wrap
+    pub run_spacing: f32,
+    pub wrap_vertical: bool,
+    pub wrap_alignment: String,
+    pub run_alignment: String,
+    pub wrap_cross: String,
+    pub vertical_up: bool,
+    pub clip: String,
+    // GridView
+    pub main_spacing: Option<f32>,
+    pub grid_horizontal: bool,
+    // Blur
+    pub sigma_y: Option<f32>,
+    pub apply_blur: bool,
+    pub backdrop: bool,
+    // Tooltip
+    pub tooltip_trigger: String,
+    pub prefer_above: bool,
+    // Markdown
+    pub selectable: bool,
+    // Switch / Checkbox and their list tiles: "Switch / Checkbox Disable Options" (round13/switch,
+    // checkbox, checkboxlisttile, swlt). The condition is the "disabled" binding (Boolean).
+    pub disable_options: bool,
+    /// "Preview in UI Builder": the canvas draws the disabled look.
+    pub disable_preview: bool,
+    /// Switch: Disabled Active (Thumb) Color, Disabled Active Track Color, Disabled Inactive
+    /// Track Color, Disabled Inactive Thumb Color. Checkbox: [0] is the Disabled Check Color.
+    pub disabled_colors: [ColorRef; 4],
+    /// Switch, SwitchListTile, Slider: "Platform Type" Android (Material) instead of Adaptive
+    /// (the default, round13/platform).
+    pub platform_android: bool,
+}
+
+impl Default for FormExtras {
+    fn default() -> Self {
+        Self {
+            check_border_color: ColorRef::theme("Alternate"), check_color: ColorRef::theme("Info"), check_radius: 4.0,
+            circular_check: false, density: "Dense".into(),
+            active_track_color: ColorRef::theme("Primary"), inactive_track_color: ColorRef::theme("Alternate"),
+            inactive_thumb_color: ColorRef::theme("Secondary Background"),
+            step: None, inactive_color: ColorRef::theme("Alternate"), show_value: false, round_value: true, decimals: 2, disabled: false,
+            indent: None, end_indent: None, line_width: None,
+            diameter: 120.0, start_angle: None, animate: true,
+            cached: false, error_image: false, expandable: false, hero: false, image_align: Align9 { x: 0, y: 0 },
+            initial_option: String::new(), loading: false,
+            interactive: true, unrated_color: ColorRef::theme("Accent 1"), icon_padding: [0.0; 4], vertical: false,
+            count_min: None, count_max: None, decrement_icon: "remove_rounded".into(), decrement_color: ColorRef::theme("Secondary Text"),
+            increment_icon: "add_rounded".into(), increment_color: ColorRef::theme("Primary"), control_icon_size: 24.0,
+            disabled_icon_color: ColorRef::theme("Alternate"), content_padding: [12.0, 0.0, 12.0, 0.0],
+            show_badge: true, badge_start: false, badge_padding: [8.0; 4],
+            count_up: false, timer_format: "mm:ss".into(), update_interval_ms: 1000.0,
+            off_icon: String::new(), off_icon_size: None, off_icon_color: ColorRef::theme("Secondary Text"),
+            run_spacing: 0.0, wrap_vertical: false, wrap_alignment: "Start".into(), run_alignment: "Start".into(), wrap_cross: "Start".into(),
+            vertical_up: false, clip: "No clip".into(), main_spacing: None, grid_horizontal: false,
+            sigma_y: None, apply_blur: true, backdrop: false, tooltip_trigger: "Tap".into(), prefer_above: false, selectable: false,
+            disable_options: false, disable_preview: false,
+            disabled_colors: [ColorRef::None, ColorRef::None, ColorRef::None, ColorRef::None],
+            platform_android: false,
+        }
+    }
+}
+
+/// A text style edited in full (the list tiles' Title and Subtitle): theme style, family ("" =
+/// the style's: Primary Family for display, headline and title styles, Secondary Family for the
+/// others), weight (0 = the style's), styling, size (0 = the style's), colour, line height,
+/// letter spacing, align, shadows and overflow replacement.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TextLook {
+    pub style: String,
+    pub family: String,
+    pub weight: u16,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
+    pub size: f32,
+    pub color: ColorRef,
+    pub line_height: f32,
+    pub letter_spacing: f32,
+    pub align: TextAlignment,
+    pub shadows: Vec<[f32; 3]>,
+    pub overflow: Option<TextOverflowMode>,
+}
+
+impl TextLook {
+    pub fn new(style: &str, color: &str) -> Self {
+        TextLook { style: style.into(), color: ColorRef::theme(color), ..TextLook::default() }
+    }
+}
+
+impl Default for TextLook {
+    fn default() -> Self {
+        TextLook { style: "Body Medium".into(), family: String::new(), weight: 0, italic: false, underline: false, strike: false, size: 0.0,
+            color: ColorRef::None, line_height: 0.0, letter_spacing: 0.0, align: TextAlignment::Start, shadows: Vec::new(), overflow: None }
+    }
+}
+
+/// Switch / Checkbox list tiles (round13/swlt, right/checkboxlisttile): Content Padding, Border
+/// Radius (start-top, end-top, start-bottom, end-bottom), Dense, Leading, and the Title and
+/// Subtitle styles (Title Large / Primary Text, Label Medium / Secondary Text).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ListTileExtras {
+    pub content_padding: Option<[f32; 4]>,
+    pub radius: Option<[f32; 4]>,
+    pub dense: bool,
+    pub leading: bool,
+    pub title: TextLook,
+    pub subtitle: TextLook,
+}
+
+impl Default for ListTileExtras {
+    fn default() -> Self {
+        ListTileExtras { content_padding: None, radius: None, dense: false, leading: false,
+            title: TextLook::new("Title Large", "Primary Text"), subtitle: TextLook::new("Label Medium", "Secondary Text") }
+    }
+}
+
+/// One chip look of ChoiceChips ("Selected / Unselected Chip Style" on the capture).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChipLook {
+    pub color: ColorRef,
+    pub icon_color: ColorRef,
+    pub icon_size: Option<f32>,
+    pub elevation: f32,
+    pub border_color: ColorRef,
+    pub border_width: Option<f32>,
+    pub radius: f32,
+    /// Label Padding: start, top, end, bottom.
+    pub padding: [f32; 4],
+    /// "Selected / Unselected Text Style" (right/strips/choicechips).
+    pub text: TextLook,
+}
+
+impl Default for ChipLook {
+    fn default() -> Self {
+        Self { color: ColorRef::None, icon_color: ColorRef::None, icon_size: None, elevation: 0.0, border_color: ColorRef::None, border_width: None, radius: 8.0, padding: [12.0, 8.0, 12.0, 8.0],
+            text: TextLook::new("Body Medium", "Info") }
+    }
+}
+
+/// ChoiceChips settings of the capture besides the options and the selected colour (fill).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChipsExtras {
+    pub initial_option: String,
+    pub multiselect: bool,
+    pub require_selection: bool,
+    pub row_spacing: Option<f32>,
+    /// Wrap alignment: Start, Center, End, Space Between, Space Around, Space Evenly.
+    pub alignment: String,
+    pub disabled: bool,
+    pub selected: ChipLook,
+    pub unselected: ChipLook,
+}
+
+impl Default for ChipsExtras {
+    fn default() -> Self {
+        Self {
+            initial_option: String::new(), multiselect: false, require_selection: false, row_spacing: Some(8.0),
+            alignment: "Start".into(), disabled: false, selected: ChipLook::default(),
+            unselected: ChipLook { color: ColorRef::theme("Secondary Background"), border_color: ColorRef::theme("Alternate"), border_width: Some(1.0), text: TextLook::new("Body Medium", "Secondary Text"), ..ChipLook::default() },
+        }
+    }
+}
+
+/// TextField settings of the live capture (right/textfield): Initial Value, Align Label With
+/// Hint and the Input Decoration Properties.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TextFieldExtras {
+    pub initial_value: String,
+    pub align_label_with_hint: bool,
+    /// "Outline" (also empty), "Underline" or "None".
+    pub border_type: String,
+    /// Filled is on unless this is set (the capture's default).
+    pub not_filled: bool,
+    pub focus_border_color: ColorRef,
+    pub error_border_color: ColorRef,
+    pub hover_color: ColorRef,
+    /// Content Padding: start, top, end, bottom; all zero means Flutter's default.
+    pub content_padding: [f32; 4],
+    pub dense: bool,
+}
+
+impl Default for TextFieldExtras {
+    fn default() -> Self {
+        Self {
+            initial_value: String::new(), align_label_with_hint: false, border_type: String::new(), not_filled: false,
+            focus_border_color: ColorRef::None, error_border_color: ColorRef::None, hover_color: ColorRef::None,
+            content_padding: [0.0; 4], dense: false,
+        }
+    }
+}
+
+/// "ListView Properties" (FFListViewClass.internalPropertyEditors 0xd62f48): "Reorderable",
+/// "Drag Handle" with its component, and "Start at End".
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ListViewSettings {
+    pub reorderable: bool,
+    pub drag_handle: DragHandle,
+    /// The component used as the handle when the drag handle is Custom (0 = none).
+    pub drag_component: u64,
+    pub start_at_end: bool,
+    /// "List Separator Type" (FFListSeparatorType; COMPONENT = 1).
+    pub separator: SeparatorType,
+    /// The separator component and its "Width" / "Height" (None = null).
+    pub separator_component: u64,
+    pub separator_width: Option<f32>,
+    pub separator_height: Option<f32>,
+    /// "Apply to Start & End": the spacing also pads the start and end of the list.
+    pub apply_to_start_end: bool,
+    /// "Start Spacing" / "End Spacing", shown while Apply to Start & End is off.
+    pub start_spacing: Option<f32>,
+    pub end_spacing: Option<f32>,
+    /// "Empty List Widget" (capture right/listview/lv-empty*.png): shown instead of an empty
+    /// generated list. Widget Type is "Component" (empty string too) or "Image".
+    pub show_empty: bool,
+    pub empty_kind: String,
+    pub empty_component: u64,
+    pub empty_image: String,
+    pub empty_view_in_builder: bool,
+    pub empty_width: Option<f32>,
+    pub empty_height: Option<f32>,
+    pub empty_center: bool,
+}
+
+/// FFListView.FFListSeparatorType: fixed spacing or a component. The labels follow the help
+/// text "Whether to separate items with fixed spacing or with a custom component."
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SeparatorType {
+    #[default]
+    Spacing,
+    Component,
+}
+
+impl SeparatorType {
+    pub const ALL: [SeparatorType; 2] = [SeparatorType::Spacing, SeparatorType::Component];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SeparatorType::Spacing => "Spacing",
+            SeparatorType::Component => "Component",
+        }
+    }
+}
+
+/// A ListView's axis (Additional Properties "scrollDirection").
+pub fn list_horizontal(n: &Node) -> bool {
+    n.inspector.widget_fields.get("scrollDirection").is_some_and(|input| input.value == "horizontal")
+}
+
+/// _isSeparatorComponentSetAndValid (0x45e4e8): a list that isn't reorderable, set to a
+/// component separator whose component exists.
+pub fn list_separator_component<'a>(project: &'a Project, n: &Node) -> Option<&'a Component> {
+    let lv = &n.props.list_view;
+    if n.kind != Kind::ListView || lv.reorderable || lv.separator != SeparatorType::Component {
+        return None;
+    }
+    project.component(lv.separator_component)
+}
+
+/// The padding before the first and after the last item (ListViewCodeGen 0x45b400): the
+/// spacing on both ends with Apply to Start & End (unless a component separates the items),
+/// else Start Spacing and End Spacing.
+pub fn list_padding(project: &Project, n: &Node) -> (f32, f32) {
+    let lv = &n.props.list_view;
+    if lv.apply_to_start_end && list_separator_component(project, n).is_none() {
+        (n.props.spacing, n.props.spacing)
+    } else {
+        (lv.start_spacing.unwrap_or(0.0), lv.end_spacing.unwrap_or(0.0))
+    }
+}
+
+/// FFListViewDragMode: DEFAULT_HANDLE, WHOLE_ITEM, CUSTOM_WIDGET. The labels are the ones
+/// the "Drag Handle" help text uses.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DragHandle {
+    #[default]
+    Default,
+    EntireItem,
+    Custom,
+}
+
+impl DragHandle {
+    pub const ALL: [DragHandle; 3] = [DragHandle::Default, DragHandle::EntireItem, DragHandle::Custom];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            DragHandle::Default => "Default",
+            DragHandle::EntireItem => "Entire Item",
+            DragHandle::Custom => "Custom",
+        }
+    }
+}
+
+/// FFScrollPhysics (Unset, BOUNCING, CLAMPING, NEVER, ALWAYS).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ScrollPhysics {
+    #[default]
+    Unset,
+    Bouncing,
+    Clamping,
+    Never,
+    Always,
+}
+
+impl ScrollPhysics {
+    pub const ALL: [ScrollPhysics; 5] = [ScrollPhysics::Unset, ScrollPhysics::Bouncing, ScrollPhysics::Clamping, ScrollPhysics::Never, ScrollPhysics::Always];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ScrollPhysics::Unset => "Unset",
+            ScrollPhysics::Bouncing => "Bouncing",
+            ScrollPhysics::Clamping => "Clamping",
+            ScrollPhysics::Never => "Never",
+            ScrollPhysics::Always => "Always",
+        }
+    }
+
+    /// The physics class generateInternalCodeFlex writes (0x4457a0-0x445810).
+    pub fn dart(self) -> Option<&'static str> {
+        match self {
+            ScrollPhysics::Unset => None,
+            ScrollPhysics::Bouncing => Some("BouncingScrollPhysics"),
+            ScrollPhysics::Clamping => Some("ClampingScrollPhysics"),
+            ScrollPhysics::Never => Some("NeverScrollableScrollPhysics"),
+            ScrollPhysics::Always => Some("AlwaysScrollableScrollPhysics"),
+        }
+    }
+}
+
+/// "Scrollable" (ScrollableProperty 0x24bfb7c), Column "Primary", "Scroll Physics" and
+/// "Use Intrinsic Width / Height" (FFColumnClass 0xcebf74, FFRowClass 0xe12c10, FFFlexClass
+/// 0xd39f5c). A new Column is created with one switch on (defaultProto 0xee3340), taken as
+/// Primary since a new Column does not scroll.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScrollSettings {
+    pub scrollable: bool,
+    pub primary: bool,
+    pub physics: ScrollPhysics,
+    pub intrinsic: bool,
+}
+
+impl Default for ScrollSettings {
+    fn default() -> Self {
+        ScrollSettings { scrollable: false, primary: true, physics: ScrollPhysics::Unset, intrinsic: false }
+    }
+}
+
+/// Whether a widget is a primary scroll view (multi_child_util.hasPrimaryScroll 0x4ad9fc): a
+/// scrollable primary Column, or a list or grid whose Additional Properties set Primary.
+pub fn is_primary_scroll(n: &Node) -> bool {
+    match n.kind {
+        Kind::Column => n.props.scroll.scrollable && n.props.scroll.primary,
+        Kind::ListView | Kind::GridView => n.inspector.widget_fields.get("primary").is_some_and(|input| input.value == "true"),
+        _ => false,
+    }
+}
+
+/// FFCarousel fields (FFCarouselClass.internalPropertyEditors 0xccb064) with the defaults
+/// of its default proto (0xee1010): initial index 1, loop on, items not centred, auto play
+/// off with an 800 ms transition and a 4000 ms delay, no replay, horizontal. The viewport
+/// fraction and shrink factor are boxed pool Doubles (estimated).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CarouselSettings {
+    pub vertical: bool,
+    pub initial_index: u32,
+    pub loop_items: bool,
+    pub center_items: bool,
+    pub viewport_fraction: f32,
+    pub shrink_factor: f32,
+    pub auto_play: bool,
+    pub auto_play_duration_ms: u32,
+    pub auto_play_delay_ms: u32,
+    pub replay: bool,
+}
+
+impl Default for CarouselSettings {
+    fn default() -> Self {
+        CarouselSettings {
+            vertical: false,
+            initial_index: 1,
+            loop_items: true,
+            center_items: false,
+            viewport_fraction: 0.5,
+            shrink_factor: 0.25,
+            auto_play: false,
+            auto_play_duration_ms: 800,
+            auto_play_delay_ms: 4000,
+            replay: false,
+        }
+    }
+}
+
+/// FFPageView fields (FFPageViewClass.internalPropertyEditors 0xd6c26c). The indicator
+/// colours (ACCENT_1 inactive, PRIMARY active) and the horizontal axis come from the default
+/// proto (0xee8484); its sizes, alignment and paddings are boxed pool Doubles (estimated).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PageViewSettings {
+    pub vertical: bool,
+    /// "Allow swipe scrolling".
+    pub allow_swipe: bool,
+    /// "Keep Page State Alive".
+    pub keep_alive: bool,
+    /// "Update <PageView> on Swipe": rebuild the page when the page changes.
+    pub update_on_swipe: bool,
+    /// "Margin" around the pages.
+    pub margin: [f32; 4],
+    /// "Initial Page Index".
+    pub initial_index: u32,
+    /// Indicator Properties.
+    pub show_indicator: bool,
+    pub indicator_x: f32,
+    pub indicator_y: f32,
+    pub indicator_padding: [f32; 4],
+    pub active_color: ColorRef,
+    pub inactive_color: ColorRef,
+    pub dot_width: f32,
+    pub dot_height: f32,
+    pub expansion_factor: f32,
+    pub spacing: f32,
+    pub radius: f32,
+    /// "Outline": dots drawn as outlines (PaintingStyle.stroke).
+    pub outline: bool,
+}
+
+impl Default for PageViewSettings {
+    fn default() -> Self {
+        PageViewSettings {
+            vertical: false,
+            allow_swipe: true,
+            keep_alive: false,
+            // round14/pageview (a new PageView in the original): Update Page on Swipe off,
+            // Margin bottom 40, indicator at (0, 1) with 16 below, dots 8 × 8, expansion 1,
+            // spacing 8, radius 8.
+            update_on_swipe: false,
+            margin: [0.0, 0.0, 0.0, 40.0],
+            initial_index: 0,
+            show_indicator: true,
+            indicator_x: 0.0,
+            indicator_y: 1.0,
+            indicator_padding: [0.0, 0.0, 0.0, 16.0],
+            active_color: ColorRef::theme("Primary"),
+            inactive_color: ColorRef::theme("Accent 1"),
+            dot_width: 8.0,
+            dot_height: 8.0,
+            expansion_factor: 1.0,
+            spacing: 8.0,
+            radius: 8.0,
+            outline: false,
+        }
+    }
+}
+
+fn label_medium() -> String {
+    "Label Medium".into()
+}
+
+/// FFPaginatedDataTable fields. Colours, the column count and the divider switches come from
+/// FFPaginatedDataTableClass.defaultProto (0xee8874); its heights, spacing, radius and
+/// thicknesses are boxed pool Doubles that can't be read statically (estimated).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DataTableSettings {
+    /// "Number of Rows (Optional)": the total, when more rows load later.
+    pub num_rows: Option<u32>,
+    /// "UI Builder Number of Rows (Optional)": rows drawn in the builder (defaults to 4).
+    pub builder_rows: u32,
+    /// "UI Builder Number of Columns (Optional)" (displayNumColumns): columns drawn in the builder
+    /// when they come from a variable; unset, the variable's value is used.
+    pub builder_columns: Option<u32>,
+    /// Set while the canvas draws a resolved table: its "Number of Columns" was bound to a
+    /// variable (the binding itself is gone once resolved), and that variable's value.
+    #[serde(skip)]
+    pub columns_dynamic: bool,
+    #[serde(skip)]
+    pub variable_columns: Option<u32>,
+    pub paginated: bool,
+    pub selectable: bool,
+    pub rebuild_on_select: bool,
+    pub hide_paginator: bool,
+    pub show_first_last: bool,
+    /// Layout Properties: "Table Width", "Table Height", "Min Width" (unset by default).
+    pub table_width: Option<f32>,
+    pub table_height: Option<f32>,
+    pub min_width: Option<f32>,
+    pub heading_row_height: f32,
+    pub data_row_height: f32,
+    pub column_spacing: f32,
+    /// Style Properties.
+    pub heading_row_color: ColorRef,
+    pub row_color: ColorRef,
+    pub alternate_row_color: ColorRef,
+    pub sort_icon_color: ColorRef,
+    pub border_radius: f32,
+    pub add_horizontal_dividers: bool,
+    pub horizontal_divider_color: ColorRef,
+    pub horizontal_divider_thickness: f32,
+    pub add_bottom_divider: bool,
+    pub hide_default_dividers: bool,
+    pub add_vertical_dividers: bool,
+    pub vertical_divider_color: ColorRef,
+    pub vertical_divider_thickness: f32,
+    /// Selectable Checkbox Properties.
+    pub checkbox_selected_fill: ColorRef,
+    pub checkbox_unselected_fill: ColorRef,
+    pub checkbox_unselected_border: ColorRef,
+    pub checkbox_selected_border: ColorRef,
+    pub checkbox_check: ColorRef,
+}
+
+impl Default for DataTableSettings {
+    fn default() -> Self {
+        let black54 = ColorRef::Custom([0, 0, 0, 0x8A]);
+        DataTableSettings {
+            num_rows: None,
+            builder_rows: 4,
+            builder_columns: None,
+            columns_dynamic: false,
+            variable_columns: None,
+            paginated: true,
+            selectable: false,
+            rebuild_on_select: false,
+            hide_paginator: false,
+            show_first_last: false,
+            table_width: None,
+            table_height: None,
+            min_width: None,
+            heading_row_height: 56.0,
+            data_row_height: 48.0,
+            column_spacing: 20.0,
+            heading_row_color: ColorRef::theme("Primary"),
+            row_color: ColorRef::theme("Secondary Background"),
+            alternate_row_color: ColorRef::theme("Primary Background"),
+            sort_icon_color: ColorRef::theme("Primary"),
+            border_radius: 8.0,
+            add_horizontal_dividers: true,
+            horizontal_divider_color: ColorRef::theme("Secondary Background"),
+            horizontal_divider_thickness: 1.0,
+            add_bottom_divider: false,
+            hide_default_dividers: true,
+            add_vertical_dividers: false,
+            vertical_divider_color: ColorRef::theme("Secondary Background"),
+            vertical_divider_thickness: 1.0,
+            checkbox_selected_fill: ColorRef::Custom([0, 0, 0, 0]),
+            checkbox_unselected_fill: ColorRef::Custom([0, 0, 0, 0]),
+            checkbox_unselected_border: black54.clone(),
+            checkbox_selected_border: black54.clone(),
+            checkbox_check: black54,
+        }
+    }
+}
+
+/// A Paginated Data Table's column headers (DataTableHeader nodes, each holding its
+/// label) and the cells of one data row, in column order (createDefaultChildren
+/// 0xee8d70 keeps them as "headers" and "columns").
+pub fn data_table_parts(n: &Node) -> (Vec<&Node>, Vec<&Node>) {
+    n.children.iter().partition(|c| c.kind == Kind::DataTableHeader)
+}
+
+/// areDataTableColumnsDynamic (0x3f7c00): the columns are generated when "Number of Columns" is
+/// set from a variable (numColumnsValue.hasVariable, 0x185434).
+pub fn data_table_columns_dynamic(n: &Node) -> bool {
+    n.kind == Kind::PaginatedDataTable && (n.props.bindings.contains_key("num_columns") || n.props.data_table.columns_dynamic)
+}
+
+/// The builder's count of generated columns (0xb6b608): "UI Builder Number of Columns" when set,
+/// else the variable's value, else 4 (the setting's help text, 0xd6eb40). The rebuild stops
+/// drawing at 1000 columns, as it does for rows.
+pub fn builder_column_count(t: &DataTableSettings) -> u32 {
+    t.builder_columns.or(t.variable_columns).unwrap_or(4).min(1000)
+}
+
+/// FFText_OverflowReplacement, in the editor's order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TextOverflowMode {
+    Clip,
+    Ellipsis,
+    Fade,
+    Visible,
+}
+
+/// Button settings from the original's Button Text, Button Default Style, Disable / Hover and
+/// Icon Properties sections that the shared props don't hold.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ButtonExtras {
+    pub font_family: String,
+    /// 0 means the theme style's weight.
+    pub font_weight: u16,
+    pub strikethrough: bool,
+    /// 0 means unset.
+    pub line_height: f32,
+    pub letter_spacing: f32,
+    /// x, y, blur of black shadows at 25 %.
+    pub text_shadows: Vec<[f32; 3]>,
+    pub show_loading: bool,
+    pub disable_options: bool,
+    pub disabled_color: ColorRef,
+    pub disabled_text_color: ColorRef,
+    pub hover_style: bool,
+    pub hover_color: ColorRef,
+    pub hover_text_color: ColorRef,
+    /// Button Hover Style › Border Color and Elevation; Disable Options › Preview in UI Builder
+    /// (round13/button). The disabled condition is the "disabled" binding.
+    pub hover_border_color: ColorRef,
+    pub hover_elevation: Option<f32>,
+    pub disable_preview: bool,
+    pub icon_color: ColorRef,
+    pub icon_trailing: bool,
+    pub icon_padding: [f32; 4],
+}
+
+/// Container settings from the original's Container Properties, Box Shadow, Background Image,
+/// Implicit Animated and Safe Area rows.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ContainerExtras {
+    /// "Solid" (the others aren't exported: Flutter's Border has no dashes).
+    pub border_style: String,
+    /// Top, right, bottom, left.
+    pub border_sides: [bool; 4],
+    /// 0 means unset.
+    pub min_width: f32,
+    pub min_height: f32,
+    pub max_width: f32,
+    pub max_height: f32,
+    pub clip: bool,
+    pub box_shadow: bool,
+    pub background_image: String,
+    pub implicit_animated: bool,
+    pub safe_area: bool,
+}
+
+impl Default for ContainerExtras {
+    fn default() -> Self {
+        Self { border_style: "Solid".into(), border_sides: [true; 4], min_width: 0.0, min_height: 0.0, max_width: 0.0, max_height: 0.0,
+            clip: false, box_shadow: false, background_image: String::new(), implicit_animated: false, safe_area: false }
+    }
+}
+
+impl Default for ButtonExtras {
+    fn default() -> Self {
+        Self {
+            font_family: String::new(), font_weight: 400, strikethrough: false, line_height: 0.0, letter_spacing: 0.0,
+            text_shadows: vec![], show_loading: true, disable_options: false, disabled_color: ColorRef::None,
+            disabled_text_color: ColorRef::None, hover_style: false, hover_color: ColorRef::None, hover_text_color: ColorRef::None,
+            hover_border_color: ColorRef::None, hover_elevation: None, disable_preview: false,
+            icon_color: ColorRef::None, icon_trailing: false, icon_padding: [0.0; 4],
+        }
+    }
+}
+
+impl TextOverflowMode {
+    pub const ALL: [TextOverflowMode; 4] = [TextOverflowMode::Clip, TextOverflowMode::Ellipsis, TextOverflowMode::Fade, TextOverflowMode::Visible];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TextOverflowMode::Clip => "Clip",
+            TextOverflowMode::Ellipsis => "Ellipsis",
+            TextOverflowMode::Fade => "Fade",
+            TextOverflowMode::Visible => "Visible",
+        }
+    }
+
+    /// _maybeOverflowReplacementCode (0x41d310).
+    pub fn dart(self) -> &'static str {
+        match self {
+            TextOverflowMode::Clip => "TextOverflow.clip",
+            TextOverflowMode::Ellipsis => "TextOverflow.ellipsis",
+            TextOverflowMode::Fade => "TextOverflow.fade",
+            TextOverflowMode::Visible => "TextOverflow.visible",
+        }
+    }
+}
+
+/// FFTextGradient_FFGradientDirection (FFTextGradientDirectionExt 0x41d1e8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GradientDirection {
+    Rtl,
+    #[default]
+    Ltr,
+    Ttb,
+    Btt,
+}
+
+impl GradientDirection {
+    pub const ALL: [GradientDirection; 4] = [GradientDirection::Rtl, GradientDirection::Ltr, GradientDirection::Ttb, GradientDirection::Btt];
+
+    pub fn dart(self) -> &'static str {
+        match self {
+            GradientDirection::Rtl => "GradientDirection.rtl",
+            GradientDirection::Ltr => "GradientDirection.ltr",
+            GradientDirection::Ttb => "GradientDirection.ttb",
+            GradientDirection::Btt => "GradientDirection.btt",
+        }
+    }
+}
+
+/// FFTextGradient: colours, direction, linear or radial, radius (radial only).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TextGradient {
+    pub colors: Vec<ColorRef>,
+    pub direction: GradientDirection,
+    pub radial: bool,
+    pub radius: f32,
+}
+
+impl Default for TextGradient {
+    /// kTextLinearGradientTemplates (0xe2a4e0) "Primary to Secondary", used when the gradient is
+    /// switched on (0xe2a0f0), which then sets the radius to 1.0.
+    fn default() -> Self {
+        TextGradient { colors: vec![ColorRef::theme("Primary"), ColorRef::theme("Secondary")], direction: GradientDirection::Ltr, radial: false, radius: TEXT_GRADIENT_RADIUS }
+    }
+}
+
+/// The radius the gradient switch writes (0xe2a0f0: `fmov d0, #1.0`).
+pub const TEXT_GRADIENT_RADIUS: f32 = 1.0;
+
+/// The Text "Gradient" switch (0xe2a0f0): on copies the template and turns Auto Size off; off
+/// removes the gradient.
+pub fn set_text_gradient(p: &mut Props, on: bool) {
+    if on {
+        p.auto_size = false;
+        p.text_gradient = Some(TextGradient::default());
+    } else {
+        p.text_gradient = None;
+    }
+}
+
+/// FFTextStyleAnimation: what "Animate Changes" stores.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TextAnimation {
+    pub duration_ms: f32,
+    pub curve: Option<String>,
+}
+
+impl Default for TextAnimation {
+    /// The toggle's callback (0xe29fb8) starts at 600 ms with no curve.
+    fn default() -> Self {
+        TextAnimation { duration_ms: TEXT_ANIMATION_MS, curve: None }
+    }
+}
+
+/// FFTextClass "Animate Changes" default duration (0xe29fb8: 600 passed to IntToFFValue).
+pub const TEXT_ANIMATION_MS: f32 = 600.0;
+
+/// FFTabBar.tabBarStyle: INDICATOR, BUTTON or TOGGLE_BUTTON.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TabBarStyle {
+    #[default]
+    Indicator,
+    Button,
+    ToggleButton,
+}
+
+impl TabBarStyle {
+    pub const ALL: [TabBarStyle; 3] = [TabBarStyle::Indicator, TabBarStyle::Button, TabBarStyle::ToggleButton];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TabBarStyle::Indicator => "Indicator",
+            TabBarStyle::Button => "Button",
+            TabBarStyle::ToggleButton => "Toggle Button",
+        }
+    }
+}
+
+/// FFTabBar fields with the defaults of FFTabBarClass.defaultProto (0xeee874). The label
+/// colour and label style are the node's `color` (PRIMARY_TEXT) and `style` (TITLE_MEDIUM).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TabBarSettings {
+    pub style: TabBarStyle,
+    /// "Unselected Color": SECONDARY_TEXT.
+    pub unselected_label_color: ColorRef,
+    /// "Custom Unselected Label Style" and the style it picks (TITLE_MEDIUM).
+    pub custom_unselected_style: bool,
+    pub unselected_style: String,
+    /// The rest of "Unselected Label Style" (round13/tabbar): font family ("" = Primary Family),
+    /// weight (0 = the theme style's), size (0 = the theme style's), line height, letter spacing,
+    /// align, shadows and overflow replacement.
+    pub unselected_family: String,
+    pub unselected_weight: u16,
+    pub unselected_size: f32,
+    pub unselected_line_height: f32,
+    pub unselected_letter_spacing: f32,
+    pub unselected_align: TextAlignment,
+    pub unselected_shadows: Vec<[f32; 3]>,
+    pub unselected_overflow: Option<TextOverflowMode>,
+    /// "Label Padding"; None leaves Flutter's default.
+    pub label_padding: Option<[f32; 4]>,
+    /// Indicator style: "Color" (PRIMARY) and "Weight" (0 leaves Flutter's 2.0).
+    pub indicator_color: ColorRef,
+    pub indicator_weight: f32,
+    /// Button styles: "Fill Color" (ACCENT_1), "Idle Fill Color" (ALTERNATE),
+    /// "Border Color" (PRIMARY), "Idle Border Color" (ALTERNATE).
+    pub fill_color: ColorRef,
+    pub idle_fill_color: ColorRef,
+    pub border_color: ColorRef,
+    pub idle_border_color: ColorRef,
+    /// "Border Width" 2.0 and "Border Radius" 8.0 (fmov d0 at 0xeeeabc / 0xeeead4).
+    pub border_width: f32,
+    pub border_radius: f32,
+    pub elevation: f32,
+    /// "Button Margin" (start/end) and "Tab Bar Margin" (all sides): set by the default
+    /// proto from boxed pool Doubles PP+0x24c20 and PP+0x4558 whose values aren't read.
+    pub button_margin: [f32; 4],
+    pub padding: [f32; 4],
+    /// "Initial Tab Index".
+    pub initial_index: u32,
+    /// "Tab Bar Position": the bar under the pages instead of above.
+    pub at_bottom: bool,
+    /// "Tab Bar Scrollable".
+    pub scrollable: bool,
+    /// "Tab Bar Horizontal Alignment": Alignment(x, 0).
+    pub alignment: f32,
+    /// "Prevent Swiping To Switch Tabs".
+    pub prevent_swipe: bool,
+    /// "Keep Tab State Alive".
+    pub keep_alive: bool,
+    /// "Active Tab": the tab the editor shows (editor state, never saved).
+    #[serde(skip)]
+    pub active: usize,
+}
+
+impl Default for TabBarSettings {
+    fn default() -> Self {
+        TabBarSettings {
+            style: TabBarStyle::Indicator,
+            unselected_label_color: ColorRef::theme("Secondary Text"),
+            // On for a new Tab Bar on both captures (right/tabbar, round13/tabbar).
+            custom_unselected_style: true,
+            unselected_style: "Title Medium".into(),
+            unselected_family: String::new(),
+            unselected_weight: 0,
+            unselected_size: 0.0,
+            unselected_line_height: 0.0,
+            unselected_letter_spacing: 0.0,
+            unselected_align: TextAlignment::Start,
+            unselected_shadows: Vec::new(),
+            unselected_overflow: None,
+            label_padding: None,
+            indicator_color: ColorRef::theme("Primary"),
+            indicator_weight: 0.0,
+            fill_color: ColorRef::theme("Accent 1"),
+            idle_fill_color: ColorRef::theme("Alternate"),
+            border_color: ColorRef::theme("Primary"),
+            idle_border_color: ColorRef::theme("Alternate"),
+            border_width: 2.0,
+            border_radius: 8.0,
+            elevation: 0.0,
+            button_margin: [8.0, 0.0, 8.0, 0.0],
+            // "Tab Bar Margin" 0.0 on round13/tabbar.
+            padding: [0.0; 4],
+            initial_index: 0,
+            at_bottom: false,
+            scrollable: false,
+            alignment: 0.0,
+            prevent_swipe: false,
+            keep_alive: false,
+            active: 0,
+        }
+    }
+}
+
+/// A TabBar's children alternate tab and page (tabChildren 0x47c144 keeps even
+/// positions, tabViewChildren 0x47c040 odd ones). Each page is a PlaceholderWidget
+/// slot ("TabBar Page") holding the page content.
+/// Whether putting `node` under `parent` would put a TabBar inside another TabBar
+/// (FFTabBarClass.shouldBeAdded 0xc8d5b0).
+pub fn nests_tab_bar(root: &Node, parent: u64, node: &Node) -> bool {
+    let mut has_tab_bar = false;
+    node.walk(&mut |n| has_tab_bar |= n.kind == Kind::TabBar);
+    if !has_tab_bar {
+        return false;
+    }
+    let mut at = Some(parent);
+    while let Some(id) = at {
+        if root.find(id).is_some_and(|n| n.kind == Kind::TabBar) {
+            return true;
+        }
+        at = root.parent_of(id).map(|(p, _)| p);
+    }
+    false
+}
+
+pub fn tab_bar_parts(n: &Node) -> (Vec<&Node>, Vec<&Node>) {
+    let tabs = n.children.iter().step_by(2).collect();
+    let pages = n.children.iter().skip(1).step_by(2).collect();
+    (tabs, pages)
+}
+
+fn white_color() -> ColorRef {
+    ColorRef::Custom([255, 255, 255, 255])
+}
+
+/// Whether a node lays its children out in a row (Row, or a horizontal Flex).
+pub fn lays_out_horizontally(n: &Node) -> bool {
+    n.kind == Kind::Row || (n.kind == Kind::Flex && n.props.flex_horizontal)
+}
+
+/// Pen width a signature draws with: its own value, or 2.0 when unset (0xb8ca74).
+pub fn signature_pen_width(p: &Props) -> f32 {
+    if p.pen_stroke_width > 0.0 { p.pen_stroke_width } else { 2.0 }
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+fn enforce_custom_widget_dimensions() -> bool {
+    true
+}
+
+impl Default for Props {
+    fn default() -> Self {
+        Props {
+            bindings: BTreeMap::new(),
+            widget_theme: 0,
+            text: String::new(),
+            style: "Body Medium".into(),
+            color: ColorRef::None,
+            fill: ColorRef::None,
+            border_color: ColorRef::None,
+            border_width: 0.0,
+            radius: 0.0,
+            elevation: 0.0,
+            gradient: false,
+            gradient_to: ColorRef::theme("Secondary"),
+            width_mode: SizeMode::Auto,
+            width: 100.0,
+            height_mode: SizeMode::Auto,
+            height: 100.0,
+            padding: [0.0; 4],
+            main_axis: MainAxis::Start,
+            cross_axis: CrossAxis::Center,
+            spacing: 0.0,
+            align: Align9::CENTER,
+            text_align: TextAlignment::Start,
+            font_size: 0.0,
+            bold: false,
+            icon: "star".into(),
+            icon_size: 24.0,
+            image_seed: 1,
+            image_path: String::new(),
+            image_fit: ImageFit::Cover,
+            hint: String::new(),
+            label: String::new(),
+            options: vec![],
+            value: 0.0,
+            min: 0.0,
+            max: 1.0,
+            checked: false,
+            obscure: false,
+            password_toggle: false,
+            password_icon_traversal: true,
+            columns: 2,
+            aspect: 1.0,
+            flex: 0,
+            flexible: false,
+            button: ButtonExtras::default(),
+            container: ContainerExtras::default(),
+            max_lines: 0,
+            visible: true,
+            visible_if: String::new(),
+            responsive_visibility: Default::default(),
+            opacity: Default::default(),
+            show_in_builder: true,
+            circular: false,
+            component: 0,
+            custom_name: String::new(),
+            enforce_custom_widget_dimensions: true,
+            custom_args: BTreeMap::new(),
+            step: 1.0,
+            limit: false,
+            flex_horizontal: false,
+            pen_stroke_width: 0.0,
+            export_background: white_color(),
+            italic: false,
+            underline: false,
+            tab_bar: TabBarSettings::default(),
+            icon_inline: false,
+            data_table: DataTableSettings::default(),
+            shader: crate::shaders::ShaderSettings::default(),
+            sortable: false,
+            selectable: false,
+            text_animation: None,
+            text_gradient: None,
+            auto_size: false,
+            min_font_size: None,
+            text_overflow: None,
+            subtitle_style: label_medium(),
+            page_view: PageViewSettings::default(),
+            carousel: CarouselSettings::default(),
+            scroll: ScrollSettings::default(),
+            list_view: ListViewSettings::default(),
+            text_field: TextFieldExtras::default(),
+            chips: ChipsExtras::default(),
+            form: FormExtras::default(),
+            list_tile: ListTileExtras::default(),
+            spec: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Trigger {
+    OnTap,
+    OnDoubleTap,
+    OnLongPress,
+    OnChanged,
+    OnSubmit,
+    OnFocusChange,
+    OnSelected,
+    OnToggledOn,
+    OnToggledOff,
+    OnCompleted,
+    OnPageSwipe,
+    OnToggle,
+    /// ON_REORDER (ListViewCodeGen 0x45b400), "On Reorder".
+    OnReorder,
+    /// ON_SCROLLED_TO_END, ON_SCROLLED_TO_START, ON_SCROLL_DIRECTION_CHANGED (0x45b4c4-0x45b52c).
+    OnScrolledToEnd,
+    OnScrolledToStart,
+    OnScrollDirectionChanged,
+}
+
+impl Trigger {
+    pub const ALL: [Trigger; 16] = [Trigger::OnTap, Trigger::OnDoubleTap, Trigger::OnLongPress, Trigger::OnChanged,
+        Trigger::OnSubmit, Trigger::OnFocusChange, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff,
+        Trigger::OnCompleted, Trigger::OnPageSwipe, Trigger::OnToggle, Trigger::OnReorder,
+        Trigger::OnScrolledToEnd, Trigger::OnScrolledToStart, Trigger::OnScrollDirectionChanged];
+    pub fn label(self) -> &'static str {
+        match self {
+            Trigger::OnTap => "On Tap",
+            Trigger::OnDoubleTap => "On Double Tap",
+            Trigger::OnLongPress => "On Long Press",
+            Trigger::OnChanged => "On Change",
+            Trigger::OnSubmit => "On Submit",
+            Trigger::OnFocusChange => "On Focus Change",
+            Trigger::OnSelected => "On Selected",
+            Trigger::OnToggledOn => "On Toggled On",
+            Trigger::OnToggledOff => "On Toggled Off",
+            Trigger::OnCompleted => "On Completed",
+            Trigger::OnPageSwipe => "On Page Swipe",
+            Trigger::OnToggle => "On Toggle",
+            Trigger::OnReorder => "On Reorder",
+            Trigger::OnScrolledToEnd => "On Scrolled To End",
+            Trigger::OnScrolledToStart => "On Scrolled To Start",
+            Trigger::OnScrollDirectionChanged => "On Scroll Direction Changed",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StateOp {
+    Set,
+    Toggle,
+    Increment,
+    Decrement,
+    Clear,
+}
+
+impl StateOp {
+    pub const ALL: [StateOp; 5] = [StateOp::Set, StateOp::Toggle, StateOp::Increment, StateOp::Decrement, StateOp::Clear];
+    pub fn label(self) -> &'static str {
+        match self {
+            StateOp::Set => "Set Value",
+            StateOp::Toggle => "Toggle Value",
+            StateOp::Increment => "Increment Value",
+            StateOp::Decrement => "Decrement Value",
+            StateOp::Clear => "Reset Value",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Action {
+    NavigateTo { page: u64 },
+    NavigateBack,
+    ShowSnackBar { message: String, millis: u32 },
+    UpdateAppState { variable: String, op: StateOp, value: String },
+    LaunchUrl { url: String },
+    Wait { millis: u32 },
+    CopyToClipboard { text: String },
+    ShowAlertDialog { title: String, message: String },
+    ToggleDarkMode,
+    /// Any action of the catalogue in actions.rs, with its settings by name.
+    Do(ActionCall),
+    /// If / Else If… / Else (the original's FFConditionActions: a list of FFTrueConditionAction, then the false actions).
+    Conditional {
+        condition: Condition,
+        then: Vec<Action>,
+        #[serde(default)]
+        else_ifs: Vec<ElseIf>,
+        otherwise: Vec<Action>,
+    },
+    Loop { condition: Condition, body: Vec<Action> },
+    Parallel { branches: Vec<Vec<Action>> },
+    TryCatch { body: Vec<Action>, catch: Vec<Action> },
+    Terminate,
+    LoopBreak,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+pub struct ActionCall {
+    pub kind: String,
+    #[serde(default)]
+    pub params: BTreeMap<String, String>,
+    #[serde(default)]
+    pub disabled: bool,
+    #[serde(default)]
+    pub output: String,
+}
+
+impl ActionCall {
+    pub fn get(&self, key: &str) -> &str {
+        self.params.get(key).map(|s| s.as_str()).unwrap_or("")
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CondOp {
+    Equal,
+    NotEqual,
+    Greater,
+    Less,
+    GreaterOrEqual,
+    LessOrEqual,
+    IsTrue,
+    IsFalse,
+    IsSet,
+    IsEmpty,
+    Contains,
+}
+
+impl CondOp {
+    pub const ALL: [CondOp; 11] = [
+        CondOp::Equal,
+        CondOp::NotEqual,
+        CondOp::Greater,
+        CondOp::Less,
+        CondOp::GreaterOrEqual,
+        CondOp::LessOrEqual,
+        CondOp::IsTrue,
+        CondOp::IsFalse,
+        CondOp::IsSet,
+        CondOp::IsEmpty,
+        CondOp::Contains,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            CondOp::Equal => "Equal To",
+            CondOp::NotEqual => "Not Equal To",
+            CondOp::Greater => "Greater Than",
+            CondOp::Less => "Less Than",
+            CondOp::GreaterOrEqual => "Greater Than or Equal",
+            CondOp::LessOrEqual => "Less Than or Equal",
+            CondOp::IsTrue => "Is True",
+            CondOp::IsFalse => "Is False",
+            CondOp::IsSet => "Is Set and Not Empty",
+            CondOp::IsEmpty => "Is Empty",
+            CondOp::Contains => "Contains",
+        }
+    }
+    pub fn unary(self) -> bool {
+        matches!(self, CondOp::IsTrue | CondOp::IsFalse | CondOp::IsSet | CondOp::IsEmpty)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Condition {
+    pub left: String,
+    pub op: CondOp,
+    pub right: String,
+    /// More checks combined with this one (FFCombineConditions): all of them (AND) or any (OR).
+    #[serde(default)]
+    pub extra: Vec<Condition>,
+    #[serde(default)]
+    pub any: bool,
+}
+
+impl Default for Condition {
+    fn default() -> Self {
+        Condition { left: String::new(), op: CondOp::IsTrue, right: String::new(), extra: vec![], any: false }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+pub struct ElseIf {
+    pub condition: Condition,
+    pub actions: Vec<Action>,
+}
+
+impl Action {
+    pub fn title(&self) -> &'static str {
+        match self {
+            Action::NavigateTo { .. } => "Navigate To",
+            Action::NavigateBack => "Navigate Back",
+            Action::ShowSnackBar { .. } => "Show Snack Bar",
+            Action::UpdateAppState { .. } => "Update App State",
+            Action::LaunchUrl { .. } => "Launch URL",
+            Action::Wait { .. } => "Wait (Delay)",
+            Action::CopyToClipboard { .. } => "Copy to Clipboard",
+            Action::ShowAlertDialog { .. } => "Alert Dialog",
+            // Older projects' toggle shows under the original's name (the App's strings: "Set Dark Mode").
+            Action::ToggleDarkMode => "Set Dark Mode",
+            Action::Do(c) => crate::actions::def(&c.kind).map(|d| d.label).unwrap_or("Action"),
+            Action::Conditional { .. } => "Conditional",
+            Action::Loop { .. } => "Loop (While)",
+            Action::Parallel { .. } => "Parallel Actions",
+            Action::TryCatch { .. } => "Try/Catch",
+            Action::Terminate => "Terminate",
+            Action::LoopBreak => "Break Loop",
+        }
+    }
+
+    /// The nested action lists of a control-flow action (branch number -> list).
+    pub fn branches(&self) -> Vec<&Vec<Action>> {
+        match self {
+            Action::Conditional { then, else_ifs, otherwise, .. } => {
+                let mut v = vec![then];
+                v.extend(else_ifs.iter().map(|e| &e.actions));
+                v.push(otherwise);
+                v
+            }
+            Action::Loop { body, .. } => vec![body],
+            Action::Parallel { branches } => branches.iter().collect(),
+            Action::TryCatch { body, catch } => vec![body, catch],
+            _ => vec![],
+        }
+    }
+
+    pub fn branch_mut(&mut self, b: usize) -> Option<&mut Vec<Action>> {
+        match self {
+            Action::Conditional { then, else_ifs, otherwise, .. } => {
+                let n = else_ifs.len();
+                if b == 0 {
+                    Some(then)
+                } else if b <= n {
+                    else_ifs.get_mut(b - 1).map(|e| &mut e.actions)
+                } else if b == n + 1 {
+                    Some(otherwise)
+                } else {
+                    None
+                }
+            }
+            Action::Loop { body, .. } => (b == 0).then_some(body),
+            Action::Parallel { branches } => branches.get_mut(b),
+            Action::TryCatch { body, catch } => match b {
+                0 => Some(body),
+                1 => Some(catch),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    pub fn templates() -> Vec<Action> {
+        vec![
+            Action::NavigateTo { page: 0 },
+            Action::NavigateBack,
+            Action::ShowSnackBar { message: "Saved!".into(), millis: 4000 },
+            Action::UpdateAppState { variable: String::new(), op: StateOp::Set, value: String::new() },
+            Action::LaunchUrl { url: "https://example.com".into() },
+            Action::Wait { millis: 1000 },
+            Action::CopyToClipboard { text: String::new() },
+            Action::ShowAlertDialog { title: "Heads up".into(), message: "Something happened.".into() },
+            Action::ToggleDarkMode,
+        ]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ActionFlow {
+    pub trigger: Trigger,
+    pub actions: Vec<Action>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Effect {
+    Fade,
+    Scale,
+    Slide,
+    Shake,
+    Shimmer,
+    Blur,
+    Rotate,
+    Flip,
+    Tint,
+    Saturate,
+    Tilt,
+}
+
+impl Effect {
+    /// Animation effects the original offers (one source file per effect, observed).
+    pub const ALL: [Effect; 11] = [
+        Effect::Fade,
+        Effect::Scale,
+        Effect::Slide,
+        Effect::Shake,
+        Effect::Shimmer,
+        Effect::Blur,
+        Effect::Rotate,
+        Effect::Flip,
+        Effect::Tint,
+        Effect::Saturate,
+        Effect::Tilt,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Effect::Fade => "Fade",
+            Effect::Scale => "Scale",
+            Effect::Slide => "Move",
+            Effect::Shake => "Shake",
+            Effect::Shimmer => "Shimmer",
+            Effect::Blur => "Blur",
+            Effect::Rotate => "Rotate",
+            Effect::Flip => "Flip",
+            Effect::Tint => "Tint",
+            Effect::Saturate => "Saturate",
+            Effect::Tilt => "Tilt",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AnimTrigger {
+    OnPageLoad,
+    OnActionTrigger,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Animation {
+    pub trigger: AnimTrigger,
+    pub effect: Effect,
+    pub delay_ms: u32,
+    pub duration_ms: u32,
+    #[serde(default)]
+    pub settings: crate::inspector::AnimationSettings,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Node {
+    pub id: u64,
+    pub kind: Kind,
+    #[serde(default)]
+    pub name: String,
+    pub props: Props,
+    pub children: Vec<Node>,
+    #[serde(default)]
+    pub flows: Vec<ActionFlow>,
+    #[serde(default)]
+    pub animations: Vec<Animation>,
+    #[serde(default)]
+    pub inspector: crate::inspector::Inspector,
+}
+
+impl Node {
+    pub fn new(kind: Kind) -> Node {
+        let mut p = Props::default();
+        match kind {
+            Kind::Container => {
+                p.width_mode = SizeMode::Fixed;
+                p.width = 100.0;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 100.0;
+                p.fill = ColorRef::theme("Secondary Background");
+            }
+            // round19/code/Card.dart: elevation 0.0, radius 8.0, no padding.
+            Kind::Card => {
+                p.fill = ColorRef::theme("Secondary Background");
+                p.elevation = 0.0;
+                p.radius = 8.0;
+                p.padding = [0.0; 4];
+            }
+            Kind::Row => {
+                p.cross_axis = CrossAxis::Center;
+            }
+            Kind::Column | Kind::Flex => {
+                p.cross_axis = CrossAxis::Start;
+            }
+            Kind::Stack => p.align = Align9::TOP_LEFT,
+            Kind::ListView => {
+                p.spacing = 8.0;
+            }
+            Kind::GridView => {
+                p.columns = 2;
+                p.spacing = 10.0;
+                p.aspect = 1.0;
+            }
+            Kind::Wrap => p.spacing = 8.0,
+            Kind::Spacer => p.flex = 1,
+            // round14/pageview: Width inf, Height 500.
+            Kind::PageView => {
+                p.width_mode = SizeMode::Fill;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 500.0;
+            }
+            // FFTabBarClass.defaultProto (0xeee874).
+            Kind::TabBar => {
+                p.color = ColorRef::theme("Primary Text");
+                p.style = "Title Medium".into();
+            }
+            // FFTabClass.defaultProto (0xeee7bc).
+            Kind::Tab => {
+                p.text = "Example Tab".into();
+                p.icon = String::new();
+            }
+            Kind::Expandable => {
+                p.text = "Expandable header".into();
+            }
+            Kind::Text => {
+                p.text = "Hello World".into();
+                p.color = ColorRef::theme("Primary Text");
+            }
+            // The original drops a 200 x 200 photo from picsum.photos (its new-image template
+            // "https://picsum.photos/seed/${_random.nextInt(1000)}/600"; WidgetsTest captures).
+            Kind::Image => {
+                p.width_mode = SizeMode::Fixed;
+                p.width = 200.0;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 200.0;
+                p.radius = 8.0;
+                p.image_path = default_photo();
+            }
+            Kind::CircleImage => {
+                p.width = 200.0;
+                p.height = 200.0;
+                p.width_mode = SizeMode::Fixed;
+                p.height_mode = SizeMode::Fixed;
+                p.image_path = default_photo();
+            }
+            // WidgetsTest capture: a black arrow pointing back, 24.
+            Kind::Icon => {
+                p.icon = "arrow_back".into();
+                p.color = ColorRef::theme("Primary Text");
+            }
+            Kind::Button => {
+                p.text = "Button".into();
+                p.fill = ColorRef::theme("Primary");
+                p.color = ColorRef::Custom([255, 255, 255, 255]);
+                p.radius = 8.0;
+                p.width_mode = SizeMode::Auto;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 40.0;
+                p.padding = [16.0, 0.0, 16.0, 0.0];
+                p.style = "Title Small".into();
+                p.elevation = 0.0;
+                p.icon = String::new();
+            }
+            Kind::IconButton => {
+                // right/iconbutton: Arrow Back, Primary fill, Info icon, radius 8, size 40.
+                p.icon = "arrow_back".into();
+                p.fill = ColorRef::theme("Primary");
+                p.color = ColorRef::theme("Info");
+                p.radius = 8.0;
+                p.width = 40.0;
+                p.icon_size = 24.0;
+            }
+            Kind::Divider => {
+                p.height = 2.0;
+                p.border_width = 2.0;
+                p.color = ColorRef::theme("Alternate");
+            }
+            Kind::VerticalDivider => {
+                // right/verticaldivider: thickness 2, height 100.
+                p.width = 2.0;
+                p.border_width = 2.0;
+                p.color = ColorRef::theme("Alternate");
+                p.height_mode = SizeMode::Fixed;
+                p.height = 100.0;
+            }
+            Kind::ProgressBar => {
+                // right/progressbar: circular, 120 across, 12 thick, "50%" in Headline Small.
+                p.circular = true;
+                p.text = "50%".into();
+                p.style = "Headline Small".into();
+                // The weight follows the style ("600 - Semi Bold": right/strips/progressbar).
+                p.button.font_weight = 0;
+                p.value = 0.5;
+                p.fill = ColorRef::theme("Accent 4");
+                p.color = ColorRef::theme("Primary");
+                p.width_mode = SizeMode::Fill;
+                p.height = 12.0;
+            }
+            Kind::Badge => {
+                p.style = "Title Small".into();
+                p.elevation = 4.0;
+                p.text = "1".into();
+                p.fill = ColorRef::theme("Primary");
+                p.color = ColorRef::Custom([255, 255, 255, 255]);
+            }
+            Kind::TextField => {
+                p.label = "Label here...".into();
+                p.hint = "".into();
+                p.width_mode = SizeMode::Fill;
+                p.radius = 8.0;
+                p.border_color = ColorRef::theme("Alternate");
+                p.border_width = 2.0;
+                p.fill = ColorRef::theme("Secondary Background");
+                p.color = ColorRef::theme("Primary Text");
+            }
+            Kind::Checkbox => {
+                p.color = ColorRef::theme("Primary");
+                p.checked = true;
+            }
+            Kind::CheckboxListTile | Kind::SwitchListTile => {
+                p.text = "Title".into();
+                p.label = "Subtitle".into();
+                p.width_mode = SizeMode::Fill;
+                // Initial value ticked on both captures.
+                p.checked = true;
+                // Tile Color: Secondary Background on both captures.
+                p.fill = ColorRef::theme("Secondary Background");
+                if kind == Kind::SwitchListTile {
+                    // round13/swlt: Active Thumb Color Alternate, Track Color Primary, the
+                    // inactive colours Unset, Content Padding and Border Radius empty.
+                    p.color = ColorRef::theme("Alternate");
+                    p.form.inactive_thumb_color = ColorRef::None;
+                    p.form.inactive_track_color = ColorRef::None;
+                } else {
+                    // right/checkboxlisttile: Checked Color Primary, Content Padding 12 start
+                    // and end, Border Radius 8.
+                    p.color = ColorRef::theme("Primary");
+                    p.list_tile.content_padding = Some([12.0, 0.0, 12.0, 0.0]);
+                    p.list_tile.radius = Some([8.0; 4]);
+                }
+            }
+            Kind::Switch => {
+                p.color = ColorRef::theme("Primary");
+                p.checked = true;
+            }
+            Kind::Slider => {
+                p.min = 0.0;
+                p.max = 10.0;
+                p.value = 5.0;
+                p.color = ColorRef::theme("Primary");
+                p.width_mode = SizeMode::Fill;
+            }
+            Kind::DropDown => {
+                p.options = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+                // right/strips/dropdown: "Select...".
+                p.hint = "Select...".into();
+                p.width = 200.0;
+                p.width_mode = SizeMode::Fixed;
+                p.radius = 8.0;
+                p.border_color = ColorRef::theme("Alternate");
+                p.border_width = 2.0;
+                p.fill = ColorRef::theme("Secondary Background");
+                p.color = ColorRef::theme("Primary Text");
+            }
+            Kind::RadioButton => {
+                p.options = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+                // WidgetsTest capture: a new one shows Option 1 chosen.
+                p.form.initial_option = "Option 1".into();
+                p.color = ColorRef::theme("Primary");
+            }
+            Kind::ChoiceChips => {
+                p.options = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+                // WidgetsTest capture: a new one shows Option 1 chosen.
+                p.chips.initial_option = "Option 1".into();
+                p.fill = ColorRef::theme("Primary");
+                p.color = ColorRef::theme("Primary Text");
+                p.spacing = 8.0;
+            }
+            Kind::RatingBar => {
+                // round19/code/RatingBar.dart: star_rounded in Primary, 5 of them, 24.0.
+                p.value = 3.0;
+                p.max = 5.0;
+                p.color = ColorRef::theme("Primary");
+                p.icon = "star_rounded".into();
+                p.icon_size = 24.0;
+            }
+            Kind::CountController => {
+                p.style = "Title Large".into();
+                p.button.font_weight = 600;
+                p.value = 0.0;
+                p.step = 1.0;
+                p.min = 0.0;
+                p.max = 10.0;
+                p.fill = ColorRef::theme("Secondary Background");
+                p.color = ColorRef::theme("Primary");
+                p.radius = 8.0;
+                p.border_color = ColorRef::theme("Alternate");
+                p.border_width = 2.0;
+            }
+            Kind::PinCode => {
+                // right/pincode: Pin Length 6.
+                p.columns = 6;
+                p.border_color = ColorRef::theme("Alternate");
+                p.color = ColorRef::theme("Primary Text");
+                p.border_width = 2.0;
+                p.radius = 12.0;
+            }
+            // round19/code/Tooltip.dart: "Message..." in Body Large.
+            Kind::Tooltip => {
+                p.text = "Message...".into();
+                p.style = "Body Large".into();
+            }
+            Kind::Timer => {
+                p.value = 60.0;
+                p.style = "Headline Small".into();
+                p.color = ColorRef::theme("Primary Text");
+            }
+            Kind::ToggleIcon => {
+                // right/strips/toggleicon: Check Box in Primary, Check Box Outline Blank in
+                // Secondary Text, 24.0.
+                p.icon = "check_box".into();
+                p.color = ColorRef::theme("Primary");
+                p.icon_size = 24.0;
+                p.form.off_icon = "check_box_outline_blank".into();
+                p.form.off_icon_color = ColorRef::theme("Secondary Text");
+                p.checked = false;
+            }
+            // round19/code/ListTile.dart.
+            Kind::ListTile => {
+                p.text = "Title".into();
+                p.label = "Subtitle".into();
+                p.icon = "arrow_forward_ios_rounded".into();
+                p.icon_size = 24.0;
+                p.radius = 8.0;
+                p.fill = ColorRef::theme("Secondary Background");
+                p.color = ColorRef::theme("Secondary Text");
+                p.width_mode = SizeMode::Fill;
+            }
+            Kind::ComponentRef => {}
+            other => crate::extra::defaults(other, &mut p),
+        }
+        // round19/code: exported in Expanded when added to a page; a new Slider is the plain one.
+        if matches!(kind, Kind::GridView | Kind::Markdown | Kind::GoogleMap | Kind::PageView | Kind::StaggeredView | Kind::SwipeableStack | Kind::Expandable | Kind::TabBar) {
+            p.flex = 1;
+        }
+        if kind == Kind::Slider { p.form.platform_android = true; }
+        let children = crate::extra::default_children(kind);
+        Node { id: new_id(), kind, name: String::new(), props: p, children, flows: vec![], animations: vec![], inspector: Default::default() }
+    }
+
+    pub fn with(mut self, f: impl FnOnce(&mut Props)) -> Node {
+        f(&mut self.props);
+        self
+    }
+
+    pub fn kids(mut self, kids: Vec<Node>) -> Node {
+        self.children = kids;
+        self
+    }
+
+    pub fn on_tap(mut self, a: Action) -> Node {
+        self.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![a] });
+        self
+    }
+
+    pub fn display_name(&self) -> String {
+        if self.name.is_empty() {
+            self.kind.label().to_string()
+        } else {
+            self.name.clone()
+        }
+    }
+
+    pub fn walk(&self, f: &mut dyn FnMut(&Node)) {
+        f(self);
+        for c in &self.children {
+            c.walk(f);
+        }
+    }
+
+    pub fn walk_mut(&mut self, f: &mut dyn FnMut(&mut Node)) {
+        f(self);
+        for c in &mut self.children {
+            c.walk_mut(f);
+        }
+    }
+
+    pub fn find(&self, id: u64) -> Option<&Node> {
+        if self.id == id {
+            return Some(self);
+        }
+        self.children.iter().find_map(|c| c.find(id))
+    }
+
+    pub fn find_mut(&mut self, id: u64) -> Option<&mut Node> {
+        if self.id == id {
+            return Some(self);
+        }
+        self.children.iter_mut().find_map(|c| c.find_mut(id))
+    }
+
+    /// (parent id, index) of a node.
+    pub fn parent_of(&self, id: u64) -> Option<(u64, usize)> {
+        for (i, c) in self.children.iter().enumerate() {
+            if c.id == id {
+                return Some((self.id, i));
+            }
+            if let Some(r) = c.parent_of(id) {
+                return Some(r);
+            }
+        }
+        None
+    }
+
+    pub fn remove(&mut self, id: u64) -> Option<Node> {
+        if let Some(i) = self.children.iter().position(|c| c.id == id) {
+            return Some(self.children.remove(i));
+        }
+        for c in &mut self.children {
+            if let Some(n) = c.remove(id) {
+                return Some(n);
+            }
+        }
+        None
+    }
+
+    /// Deep copy with fresh ids.
+    pub fn cloned_fresh(&self) -> Node {
+        let mut n = self.clone();
+        let mut ids = std::collections::HashMap::new();
+        n.walk_mut(&mut |x| {let id=new_id(); ids.insert(x.id,id);x.id=id;});
+        crate::inspector::remap_references(&mut n,&ids);
+        n
+    }
+
+    /// Whether `kind` may be put inside this widget. A RichText takes only its spans
+    /// (shouldAddChildInternal 0xb9e500) and a span goes only in a RichText (0x121c778).
+    /// A TabBar gets its tabs and pages only from its "Active Tab" selector
+    /// (shouldAddChildInternal 0xb9eb1c) and a Tab only lives in a TabBar (0x121c908).
+    pub fn can_take(&self, kind: Kind) -> bool {
+        match self.kind {
+            Kind::RichText => kind == Kind::RichTextSpan,
+            Kind::TabBar | Kind::PaginatedDataTable | Kind::SlidableListTile => false,
+            _ => !matches!(kind, Kind::RichTextSpan | Kind::Tab | Kind::DataTableHeader | Kind::SlidableActionWidget) && self.can_take_child(),
+        }
+    }
+
+    /// The original's message when `kind` can't go inside this widget.
+    pub fn refusal(&self, kind: Kind) -> Option<String> {
+        if self.can_take(kind) {
+            None
+        } else if kind == Kind::RichTextSpan {
+            Some("Text span can not be added to other widgets.".into())
+        } else if self.kind == Kind::SlidableListTile || kind == Kind::SlidableActionWidget {
+            // FFListTileClass.shouldAddChildInternal (0xb9e424).
+            Some("Add a SlidableActionWidget in the ListTile \"Slidable Properties\"".into())
+        } else if self.kind == Kind::PaginatedDataTable || kind == Kind::DataTableHeader {
+            // FFPaginatedDataTableClass.shouldAddChildInternal (0xb9e4d4).
+            Some("Cannot add a widget directly to the Paginated Data Table widget.".into())
+        } else if self.kind == Kind::TabBar || kind == Kind::Tab {
+            Some("Add a tab in the \"Active Tab\" selector".into())
+        } else {
+            Some(format!("{} does not accept children.", self.kind.label()))
+        }
+    }
+
+    pub fn can_take_child(&self) -> bool {
+        if self.kind.is_multi_child() {
+            true
+        } else if self.kind.is_single_child() {
+            self.children.is_empty()
+        } else {
+            false
+        }
+    }
+}
+
+// ---------------------------------------------------------------- pages
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AppBar {
+    pub title: String,
+    pub fill: ColorRef,
+    pub text_color: ColorRef,
+    pub center_title: bool,
+    pub back_button: bool,
+    pub elevation: f32,
+    /// "Default Button Color" (None: the App Bar settings' icon colour).
+    #[serde(default = "color_none")]
+    pub button_color: ColorRef,
+    /// "AppBar Height" (PreferredSize) and "Toolbar Height"; None = unset.
+    #[serde(default)]
+    pub appbar_height: Option<f32>,
+    #[serde(default)]
+    pub toolbar_height: Option<f32>,
+    /// The title's theme text style (e.g. "Title Large"); empty = the App Bar settings' title.
+    #[serde(default)]
+    pub title_style: String,
+}
+
+fn color_none() -> ColorRef {
+    ColorRef::None
+}
+
+impl Default for AppBar {
+    fn default() -> Self {
+        AppBar {
+            title: "Page Title".into(),
+            fill: ColorRef::theme("Primary"),
+            text_color: ColorRef::Custom([255, 255, 255, 255]),
+            center_title: false,
+            back_button: false,
+            button_color: ColorRef::None,
+            appbar_height: None,
+            toolbar_height: None,
+            elevation: 2.0,
+            title_style: String::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NavItem {
+    pub label: String,
+    pub icon: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SafeAreaEdges {
+    pub left: bool,
+    pub top: bool,
+    pub right: bool,
+    pub bottom: bool,
+}
+
+impl SafeAreaEdges {
+    pub const fn all(enabled: bool) -> Self {
+        Self { left: enabled, top: enabled, right: enabled, bottom: enabled }
+    }
+
+    pub fn any(self) -> bool { self.left || self.top || self.right || self.bottom }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Page {
+    pub id: u64,
+    pub name: String,
+    pub route: String,
+    pub description: String,
+    pub background: ColorRef,
+    pub app_bar: Option<AppBar>,
+    pub nav_item: Option<NavItem>,
+    pub fab: Option<String>,
+    pub safe_area: bool,
+    #[serde(default)]
+    pub safe_area_edges: Option<SafeAreaEdges>,
+    #[serde(default)]
+    pub opacity: crate::opacity::Opacity,
+    pub hide_keyboard_on_tap: bool,
+    // Captured Scaffold controls; false preserves existing saved projects.
+    #[serde(default)]
+    pub exclude_background_dismiss_from_accessibility: bool,
+    #[serde(default)]
+    pub disable_android_back_button: bool,
+    #[serde(default)]
+    pub disable_resize_to_avoid_bottom_inset: bool,
+    pub root: Node,
+    #[serde(default)]
+    pub on_load: Vec<Action>,
+    #[serde(default)]
+    pub params: Vec<Variable>,
+    /// Page state variables (Update Page State changes them).
+    #[serde(default)]
+    pub state: Vec<Variable>,
+    #[serde(default)]
+    pub drawer: bool,
+    #[serde(default)]
+    pub end_drawer: bool,
+    /// Scaffold settings set from variables (Background Color ⚙: right/strips/page).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bindings: crate::bindings::Bindings,
+}
+
+/// A photo as the original's palette gives a new image: picsum.photos with a random seed.
+pub fn default_photo() -> String {
+    let seed = (new_id() % 1000) as u32;
+    format!("https://picsum.photos/seed/{seed}/600")
+}
+
+impl Page {
+    pub fn new(name: &str) -> Page {
+        Page {
+            id: new_id(),
+            name: name.to_string(),
+            route: route_for(name),
+            description: String::new(),
+            background: ColorRef::theme("Primary Background"),
+            app_bar: None,
+            nav_item: None,
+            fab: None,
+            safe_area: true,
+            safe_area_edges: None,
+            opacity: Default::default(),
+            hide_keyboard_on_tap: true,
+            exclude_background_dismiss_from_accessibility: false,
+            disable_android_back_button: false,
+            disable_resize_to_avoid_bottom_inset: false,
+            root: Node::new(Kind::Column).with(|p| {
+                p.width_mode = SizeMode::Fill;
+                p.height_mode = SizeMode::Fill;
+            }),
+            on_load: vec![],
+            params: vec![],
+            state: vec![],
+            drawer: false,
+            end_drawer: false,
+            bindings: Default::default(),
+        }
+    }
+
+    pub fn effective_safe_area_edges(&self) -> SafeAreaEdges {
+        self.safe_area_edges.unwrap_or_else(|| SafeAreaEdges::all(self.safe_area))
+    }
+
+    pub fn set_safe_area_enabled(&mut self, enabled: bool) {
+        if let Some(edges) = &mut self.safe_area_edges { *edges = SafeAreaEdges::all(enabled); }
+        else { self.safe_area = enabled; }
+    }
+
+    // Original onSelectMode 0x2063be4: independent mode preserves any enabled
+    // edges; a missing/empty mask starts with all four. Uniform mode enables
+    // Safe Area and removes the mask.
+    pub fn select_safe_area_mode(&mut self, independent: bool) {
+        if independent {
+            if !self.safe_area_edges.is_some_and(SafeAreaEdges::any) {
+                self.safe_area_edges = Some(SafeAreaEdges::all(true));
+            }
+        } else {
+            self.safe_area = true;
+            self.safe_area_edges = None;
+        }
+    }
+}
+
+pub fn route_for(name: &str) -> String {
+    let mut s = String::from("/");
+    let mut first = true;
+    for c in name.chars().filter(|c| c.is_alphanumeric()) {
+        if first {
+            s.extend(c.to_lowercase());
+            first = false;
+        } else {
+            s.push(c);
+        }
+    }
+    s
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Component {
+    pub id: u64,
+    pub name: String,
+    pub root: Node,
+}
+
+// ---------------------------------------------------------------- data
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VarType {
+    String,
+    Integer,
+    Double,
+    Boolean,
+    Color,
+    DateTime,
+    ImagePath,
+    DataType,
+    /// One of the project's enums (its name is in `data_type`); stored as the value's name.
+    Enum,
+    /// A component's "Child Widget" parameter (FFBaseDataType ChildSlotParam, title from
+    /// parameterTypeTitle 0x111e990): a widget the component shows where a ChildSlot is.
+    /// Offered for component parameters only (allowedWidgetClassParametersMap 0xbcc298).
+    ChildWidget,
+    /// "Custom Class" (round13/childwidget/custom-class-type.png): an instance of a class of the
+    /// project's custom code, its class name in `data_type` (Source / Class menus).
+    CustomClass,
+    /// A component's "Action" parameter (a callback), its arguments in `Variable.action_args`.
+    /// Offered for component parameters only.
+    Action,
+    /// A geographic point, written "lat, lng" (the original's LatLng type).
+    LatLng,
+    // The rest of the original's field types (rubriques20261114/orig/02-page-tabs/11..13).
+    VideoPath,
+    AudioPath,
+    DocumentReference,
+    Document,
+    Json,
+    TimestampRange,
+    GooglePlace,
+    SqliteRow,
+    UploadedFile,
+    CustomEnum,
+    BuiltInEnum,
+}
+
+impl VarType {
+    pub const ALL: [VarType; 11] = [
+        VarType::String,
+        VarType::Integer,
+        VarType::Double,
+        VarType::Boolean,
+        VarType::Color,
+        VarType::DateTime,
+        VarType::LatLng,
+        VarType::ImagePath,
+        VarType::DataType,
+        VarType::Enum,
+        VarType::CustomClass,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            VarType::String => "String",
+            VarType::Integer => "Integer",
+            VarType::Double => "Double",
+            VarType::Boolean => "Boolean",
+            VarType::Color => "Color",
+            VarType::DateTime => "DateTime",
+            VarType::ImagePath => "ImagePath",
+            VarType::DataType => "Data Type",
+            VarType::Enum => "Enum",
+            VarType::ChildWidget => "Child Widget",
+            VarType::CustomClass => "Custom Class",
+            VarType::Action => "Action",
+            VarType::LatLng => "LatLng",
+            VarType::VideoPath => "VideoPath",
+            VarType::AudioPath => "AudioPath",
+            VarType::DocumentReference => "DocumentReference",
+            VarType::Document => "Document",
+            VarType::Json => "JSON",
+            VarType::TimestampRange => "TimestampRange",
+            VarType::GooglePlace => "GooglePlace",
+            VarType::SqliteRow => "SQLite Row",
+            VarType::UploadedFile => "Uploaded File (Bytes)",
+            VarType::CustomEnum => "Custom Enum",
+            VarType::BuiltInEnum => "Built-in Enum",
+        }
+    }
+    /// The original's state field types, in its menu's order, with their Lucide icons.
+    pub const STATE_TYPES: [(VarType, char); 22] = [
+        (VarType::Integer, '\u{e0ef}'), (VarType::Double, '\u{e132}'), (VarType::String, '\u{e198}'), (VarType::ImagePath, '\u{e0f6}'),
+        (VarType::VideoPath, '\u{e1a5}'), (VarType::AudioPath, '\u{e55a}'), (VarType::Boolean, '\u{e18b}'), (VarType::Color, '\u{e1dd}'),
+        (VarType::DocumentReference, '\u{e0ad}'), (VarType::Document, '\u{e0ad}'), (VarType::DateTime, '\u{e087}'), (VarType::Json, '\u{e36a}'),
+        (VarType::TimestampRange, '\u{e2bd}'), (VarType::LatLng, '\u{e111}'), (VarType::GooglePlace, '\u{e468}'), (VarType::Enum, '\u{e36a}'),
+        (VarType::DataType, '\u{e36a}'), (VarType::SqliteRow, '\u{e58a}'), (VarType::UploadedFile, '\u{e32a}'), (VarType::CustomClass, '\u{e093}'),
+        (VarType::CustomEnum, '\u{e093}'), (VarType::BuiltInEnum, '\u{e36a}'),
+    ];
+    pub fn state_icon(self) -> char { Self::STATE_TYPES.iter().find(|(t, _)| *t == self).map(|(_, g)| *g).unwrap_or('\u{e198}') }
+    pub fn dart(self) -> &'static str {
+        match self {
+            VarType::String | VarType::ImagePath | VarType::Enum => "String",
+            VarType::Integer => "int",
+            VarType::Double => "double",
+            VarType::Boolean => "bool",
+            VarType::Color => "Color",
+            VarType::DateTime => "DateTime",
+            VarType::DataType | VarType::CustomClass => "dynamic",
+            VarType::Action => "Future Function()",
+            VarType::ChildWidget => "Widget",
+            VarType::LatLng => "LatLng",
+            VarType::VideoPath | VarType::AudioPath => "String",
+            VarType::TimestampRange => "DateTimeRange",
+            VarType::DocumentReference | VarType::Document | VarType::Json | VarType::GooglePlace | VarType::SqliteRow
+                | VarType::UploadedFile | VarType::CustomEnum | VarType::BuiltInEnum => "dynamic",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Variable {
+    pub name: String,
+    pub ty: VarType,
+    pub is_list: bool,
+    pub default: String,
+    pub persisted: bool,
+    #[serde(default)]
+    pub data_type: String,
+    /// Component parameters: "Required" (ticked for a new parameter, round13/childwidget) and
+    /// "Description".
+    #[serde(default = "variable_required")]
+    pub required: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// An Action parameter's arguments ("Action Parameter N"; `required` false = Nullable).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub action_args: Vec<Variable>,
+}
+
+fn variable_required() -> bool { true }
+
+impl Variable {
+    /// The Dart type of an Action parameter: `Future Function(int index)`.
+    pub fn action_dart(&self) -> String {
+        let args: Vec<String> = self.action_args.iter().map(|a| {
+            let base = if a.is_list { format!("List<{}>", a.ty.dart()) } else { a.ty.dart().to_string() };
+            format!("{base}{} {}", if a.required { "" } else { "?" }, a.name)
+        }).collect();
+        format!("Future Function({})", args.join(", "))
+    }
+}
+
+impl Variable {
+    pub fn new(name: &str, ty: VarType, default: &str) -> Variable {
+        Variable { name: name.into(), ty, is_list: false, default: default.into(), persisted: false, data_type: String::new(), required: true, description: String::new(), action_args: Vec::new() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DataType {
+    pub name: String,
+    pub fields: Vec<Variable>,
+    /// Data Schema folder; empty for none.
+    #[serde(default)]
+    pub folder: String,
+}
+
+// ---------------------------------------------------------------- theme
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThemeColor {
+    pub name: String,
+    pub light: [u8; 4],
+    pub dark: [u8; 4],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TextStyleDef {
+    pub name: String,
+    pub size: f32,
+    pub bold: bool,
+    pub heading_font: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Theme {
+    pub colors: Vec<ThemeColor>,
+    pub styles: Vec<TextStyleDef>,
+    pub heading_font: String,
+    pub body_font: String,
+    pub dark_mode_supported: bool,
+    #[serde(default)]
+    pub widgets: Vec<WidgetTheme>,
+    #[serde(default)]
+    pub breakpoints: crate::responsive::Breakpoints,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WidgetTheme {
+    pub id: u64,
+    pub name: String,
+    pub kind: Kind,
+    pub props: Props,
+}
+
+fn hex(v: u32) -> [u8; 4] {
+    [(v >> 16) as u8, (v >> 8) as u8, v as u8, 255]
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        // Colour roles observed in the program's strings; values see MECHANICS.md.
+        let c = |n: &str, l: u32, d: u32| ThemeColor { name: n.into(), light: hex(l), dark: hex(d) };
+        let mut colors = vec![
+            c("Primary", 0x4B39EF, 0x4B39EF),
+            c("Secondary", 0x39D2C0, 0x39D2C0),
+            c("Tertiary", 0xEE8B60, 0xEE8B60),
+            c("Alternate", 0xE0E3E7, 0x262D34),
+            c("Primary Text", 0x14181B, 0xFFFFFF),
+            c("Secondary Text", 0x57636C, 0x95A1AC),
+            c("Primary Background", 0xF1F4F8, 0x1D2428),
+            c("Secondary Background", 0xFFFFFF, 0x14181B),
+            c("Accent 1", 0x4B39EF, 0x4B39EF),
+            c("Accent 2", 0x39D2C0, 0x39D2C0),
+            c("Accent 3", 0xEE8B60, 0xEE8B60),
+            // round14/theme-colors-dark.png: #262D34 at 70 % in dark mode.
+            c("Accent 4", 0xFFFFFF, 0x262D34),
+            // Order and values of the original's Semantic Colors (theme/05-presets.png).
+            c("Success", 0x249689, 0x249689),
+            c("Error", 0xFF5963, 0xFF5963),
+            c("Warning", 0xF9CF58, 0xF9CF58),
+            c("Info", 0xFFFFFF, 0xFFFFFF),
+        ];
+        // Accents are translucent in the original's palette.
+        for (i, a) in [(8usize, 0x4C), (9, 0x4D), (10, 0x4D)] {
+            colors[i].light[3] = a;
+            colors[i].dark[3] = a;
+        }
+        // Accent 4 is white at 80 % (constant 0xCCFFFFFF in the snapshot).
+        colors[11].light = [0xFF, 0xFF, 0xFF, 0xCC];
+        colors[11].dark[3] = 0xB3;
+        let s = |n: &str, size: f32, bold: bool, h: bool| TextStyleDef { name: n.into(), size, bold, heading_font: h };
+        Theme {
+            colors,
+            styles: vec![
+                s("Display Large", 64.0, true, true),
+                s("Display Medium", 44.0, true, true),
+                s("Display Small", 36.0, true, true),
+                s("Headline Large", 32.0, true, true),
+                s("Headline Medium", 28.0, true, true),
+                s("Headline Small", 24.0, true, true),
+                s("Title Large", 20.0, true, true),
+                s("Title Medium", 18.0, true, true),
+                s("Title Small", 16.0, true, true),
+                s("Label Large", 16.0, false, false),
+                s("Label Medium", 14.0, false, false),
+                s("Label Small", 12.0, false, false),
+                s("Body Large", 16.0, false, false),
+                s("Body Medium", 14.0, false, false),
+                s("Body Small", 12.0, false, false),
+            ],
+            heading_font: "Inter Tight".into(),
+            body_font: "Inter".into(),
+            dark_mode_supported: true,
+            widgets: vec![],
+            breakpoints: Default::default(),
+        }
+    }
+}
+
+impl Theme {
+    pub fn color(&self, name: &str, dark: bool) -> [u8; 4] {
+        self.colors
+            .iter()
+            .find(|c| c.name == name)
+            .map(|c| if dark { c.dark } else { c.light })
+            .unwrap_or([255, 0, 255, 255])
+    }
+
+    pub fn style(&self, name: &str) -> TextStyleDef {
+        self.styles
+            .iter()
+            .find(|s| s.name == name)
+            .cloned()
+            .unwrap_or(TextStyleDef { name: name.into(), size: 14.0, bold: false, heading_font: false })
+    }
+
+    /// Secondary-text styles (labels) use the muted colour in the original's defaults.
+    pub fn style_default_color(name: &str) -> &'static str {
+        if name.starts_with("Label") {
+            "Secondary Text"
+        } else {
+            "Primary Text"
+        }
+    }
+}
+
+// ---------------------------------------------------------------- project
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Project {
+    pub name: String,
+    pub pages: Vec<Page>,
+    pub components: Vec<Component>,
+    pub initial_page: u64,
+    pub theme: Theme,
+    pub app_state: Vec<Variable>,
+    #[serde(default)]
+    pub constants: Vec<Variable>,
+    #[serde(default)]
+    pub design_tokens: Vec<Variable>,
+    #[serde(default)]
+    pub remote_config: Vec<Variable>,
+    pub data_types: Vec<DataType>,
+    #[serde(default)]
+    pub collections: Vec<DataType>,
+    #[serde(default)]
+    pub custom_code: Vec<crate::sources::SourceFile>,
+    pub show_nav_bar: bool,
+    pub package_name: String,
+    #[serde(default)]
+    pub assets: Vec<String>,
+    #[serde(default)]
+    pub updated: u64,
+    #[serde(default)]
+    pub enums: Vec<crate::schema::EnumDef>,
+    #[serde(default)]
+    pub api_calls: Vec<crate::schema::ApiCall>,
+    #[serde(default)]
+    pub api_groups: Vec<crate::schema::ApiGroup>,
+    #[serde(default)]
+    pub app_events: Vec<crate::schema::AppEvent>,
+    #[serde(default)]
+    pub ai_agents: Vec<crate::schema::AiAgent>,
+    #[serde(default)]
+    pub env_values: Vec<crate::schema::EnvValue>,
+    /// The environment the app is built for (Production when empty).
+    #[serde(default)]
+    pub current_env: String,
+    #[serde(default)]
+    pub test_groups: Vec<crate::schema::TestGroup>,
+    #[serde(default)]
+    pub test_parameters: Vec<crate::schema::KeyValue>,
+    /// Where each page or component card sits on the storyboard (cards never moved use the automatic layout).
+    #[serde(default)]
+    pub storyboard: BTreeMap<u64, [f32; 2]>,
+    /// Components added to the storyboard (one by one, as in the original).
+    #[serde(default)]
+    pub storyboard_components: Vec<u64>,
+    /// Data Schema folders, kept even while empty.
+    #[serde(default)]
+    pub schema_folders: Vec<String>,
+    /// App settings values (see settings.rs), by key.
+    #[serde(default)]
+    pub settings: BTreeMap<String, String>,
+    /// App action blocks: reusable action flows with their own parameters.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub action_blocks: Vec<ActionBlock>,
+}
+
+/// An app action block ("Action Block Name", "Action Block Description (Optional)", its
+/// "Action Block Parameter"s and the actions it runs).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+pub struct ActionBlock {
+    pub id: u64,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub params: Vec<Variable>,
+    #[serde(default)]
+    pub actions: Vec<Action>,
+    /// A Page Level block belongs to this page (Action Blocks › Scope: orig/04-actions/09).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<u64>,
+}
+
+impl Project {
+    pub fn blank(name: &str) -> Project {
+        let mut home = Page::new("HomePage");
+        home.app_bar = Some(AppBar::default());
+        Project {
+            name: name.into(),
+            initial_page: home.id,
+            pages: vec![home],
+            components: vec![],
+            theme: Theme::default(),
+            app_state: vec![],
+            constants: vec![],
+            design_tokens: vec![],
+            remote_config: vec![],
+            data_types: vec![],
+            collections: vec![],
+            custom_code: vec![],
+            show_nav_bar: false,
+            package_name: package_for(name),
+            assets: vec![],
+            updated: 0,
+            enums: vec![],
+            api_calls: vec![],
+            api_groups: vec![],
+            app_events: vec![],
+            ai_agents: vec![],
+            env_values: vec![],
+            current_env: String::new(),
+            test_groups: vec![],
+            test_parameters: vec![],
+            storyboard: BTreeMap::new(),
+            storyboard_components: vec![],
+            action_blocks: vec![],
+            schema_folders: vec![],
+            settings: BTreeMap::new(),
+        }
+    }
+
+    pub fn page(&self, id: u64) -> Option<&Page> {
+        self.pages.iter().find(|p| p.id == id)
+    }
+
+    pub fn page_index(&self, id: u64) -> Option<usize> {
+        self.pages.iter().position(|p| p.id == id)
+    }
+
+    pub fn component(&self, id: u64) -> Option<&Component> {
+        self.components.iter().find(|c| c.id == id)
+    }
+}
+
+/// App Details › Package Name: "app.package_id", by default "com.mycompany." and the project
+/// name's letters and digits in lower case ("My App" → com.mycompany.myapp, round13/app-details.png;
+/// the fallback "myapp" for a name without any is estimated).
+pub fn bundle_id(project: &Project) -> String {
+    let tail: String = project.name.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_lowercase()).collect();
+    let tail = if tail.is_empty() { "myapp".to_string() } else { tail };
+    crate::settings::get(project, "app.package_id", &format!("com.mycompany.{tail}"))
+}
+
+pub fn package_for(name: &str) -> String {
+    let s: String = name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' })
+        .collect();
+    let s = s.trim_matches('_').to_string();
+    if s.is_empty() {
+        "my_app".into()
+    } else {
+        s
+    }
+}
+
+// ---------------------------------------------------------------- templates
+
+pub const PAGE_TEMPLATES: &[&str] = &["Blank", "Sign In", "Profile", "List", "Settings", "Detail", "Dashboard"];
+
+fn txt(t: &str, style: &str) -> Node {
+    Node::new(Kind::Text).with(|p| {
+        p.text = t.into();
+        p.style = style.into();
+        p.color = ColorRef::theme(Theme::style_default_color(style));
+    })
+}
+
+fn pad(n: Node, l: f32, t: f32, r: f32, b: f32) -> Node {
+    n.with(|p| p.padding = [l, t, r, b])
+}
+
+fn col(spacing: f32, kids: Vec<Node>) -> Node {
+    Node::new(Kind::Column)
+        .with(|p| {
+            p.spacing = spacing;
+            p.width_mode = SizeMode::Fill;
+            p.cross_axis = CrossAxis::Stretch;
+        })
+        .kids(kids)
+}
+
+fn row(kids: Vec<Node>) -> Node {
+    Node::new(Kind::Row).with(|p| p.width_mode = SizeMode::Fill).kids(kids)
+}
+
+fn button(t: &str) -> Node {
+    Node::new(Kind::Button).with(|p| {
+        p.text = t.into();
+        p.width_mode = SizeMode::Fill;
+        p.height = 48.0;
+        p.radius = 12.0;
+    })
+}
+
+fn tile(title: &str, sub: &str, icon: &str) -> Node {
+    Node::new(Kind::ListTile).with(|p| {
+        p.text = title.into();
+        p.label = sub.into();
+        p.icon = icon.into();
+        p.radius = 12.0;
+    })
+}
+
+/// Builds a page from one of the page templates (sample copy is ours, short and neutral).
+pub fn page_from_template(template: &str, name: &str) -> Page {
+    let mut page = Page::new(name);
+    page.app_bar = Some(AppBar { title: name.into(), ..AppBar::default() });
+    let body = match template {
+        "Sign In" => {
+            page.app_bar = None;
+            pad(
+                col(
+                    16.0,
+                    vec![
+                        txt("Welcome back", "Headline Medium"),
+                        txt("Sign in to continue.", "Label Medium"),
+                        Node::new(Kind::TextField).with(|p| p.label = "Email".into()),
+                        Node::new(Kind::TextField).with(|p| {
+                            p.label = "Password".into();
+                            p.obscure = true;
+                        }),
+                        button("Sign In").on_tap(Action::ShowSnackBar { message: "Signed in".into(), millis: 3000 }),
+                        txt("Forgot password?", "Label Medium").with(|p| p.text_align = TextAlignment::Center),
+                    ],
+                ),
+                24.0,
+                80.0,
+                24.0,
+                24.0,
+            )
+        }
+        "Profile" => pad(
+            col(
+                12.0,
+                vec![
+                    Node::new(Kind::CircleImage).with(|p| {
+                        p.width = 96.0;
+                        p.height = 96.0;
+                        p.image_seed = 5;
+                    }),
+                    txt("Alex Doe", "Headline Small"),
+                    txt("alex@example.com", "Label Medium"),
+                    Node::new(Kind::Divider),
+                    tile("Edit profile", "Name, photo and bio", "person"),
+                    tile("Notifications", "Choose what you hear about", "notifications"),
+                    tile("Log out", "", "logout"),
+                ],
+            )
+            .with(|p| p.cross_axis = CrossAxis::Center),
+            16.0,
+            24.0,
+            16.0,
+            16.0,
+        ),
+        "List" => pad(
+            Node::new(Kind::ListView)
+                .with(|p| {
+                    p.spacing = 12.0;
+                    p.width_mode = SizeMode::Fill;
+                })
+                .kids(
+                    (1..=5)
+                        .map(|i| {
+                            Node::new(Kind::Card)
+                                .with(|p| {
+                                    p.width_mode = SizeMode::Fill;
+                                    p.radius = 12.0;
+                                })
+                                .kids(vec![row(vec![
+                                    Node::new(Kind::Image).with(|p| {
+                                        p.width = 64.0;
+                                        p.height = 64.0;
+                                        p.image_seed = i;
+                                    }),
+                                    pad(
+                                        Node::new(Kind::Column)
+                                            .with(|p| {
+                                                p.flex = 1;
+                                                p.spacing = 4.0;
+                                            })
+                                            .kids(vec![
+                                                txt(&format!("Item {i}"), "Title Medium"),
+                                                txt("A short description", "Label Medium"),
+                                            ]),
+                                        12.0,
+                                        0.0,
+                                        0.0,
+                                        0.0,
+                                    ),
+                                    Node::new(Kind::Icon).with(|p| p.icon = "chevron_right".into()),
+                                ])])
+                        })
+                        .collect(),
+                ),
+            16.0,
+            16.0,
+            16.0,
+            16.0,
+        ),
+        "Settings" => pad(
+            col(
+                8.0,
+                vec![
+                    txt("Preferences", "Title Medium"),
+                    Node::new(Kind::SwitchListTile).with(|p| {
+                        p.text = "Dark mode".into();
+                        p.label = "Use the dark theme".into();
+                        p.checked = false;
+                    }),
+                    Node::new(Kind::SwitchListTile).with(|p| {
+                        p.text = "Notifications".into();
+                        p.label = "Get updates".into();
+                        p.checked = true;
+                    }),
+                    Node::new(Kind::CheckboxListTile).with(|p| {
+                        p.text = "Newsletter".into();
+                        p.label = "Once a month".into();
+                    }),
+                    Node::new(Kind::Slider),
+                ],
+            ),
+            16.0,
+            16.0,
+            16.0,
+            16.0,
+        ),
+        "Detail" => col(
+            0.0,
+            vec![
+                Node::new(Kind::Image).with(|p| {
+                    p.width_mode = SizeMode::Fill;
+                    p.height = 260.0;
+                    p.radius = 0.0;
+                    p.image_seed = 3;
+                }),
+                pad(
+                    col(
+                        8.0,
+                        vec![
+                            txt("Lakeside cabin", "Headline Medium"),
+                            Node::new(Kind::RatingBar).with(|p| p.value = 4.0),
+                            txt("A quiet place by the water with room for four.", "Body Medium"),
+                            button("Book now"),
+                        ],
+                    ),
+                    16.0,
+                    16.0,
+                    16.0,
+                    16.0,
+                ),
+            ],
+        ),
+        "Dashboard" => pad(
+            col(
+                16.0,
+                vec![
+                    txt("Overview", "Headline Small"),
+                    Node::new(Kind::GridView)
+                        .with(|p| {
+                            p.columns = 2;
+                            p.spacing = 12.0;
+                            p.aspect = 1.4;
+                            p.width_mode = SizeMode::Fill;
+                        })
+                        .kids(
+                            ["Sales", "Visits", "Orders", "Returns"]
+                                .iter()
+                                .enumerate()
+                                .map(|(i, t)| {
+                                    Node::new(Kind::Container)
+                                        .with(|p| {
+                                            p.width_mode = SizeMode::Fill;
+                                            p.height_mode = SizeMode::Fill;
+                                            p.radius = 12.0;
+                                            p.padding = [12.0; 4];
+                                            p.align = Align9::TOP_LEFT;
+                                        })
+                                        .kids(vec![col(
+                                            4.0,
+                                            vec![
+                                                txt(t, "Label Medium"),
+                                                txt(&format!("{}", (i + 1) * 128), "Headline Small"),
+                                            ],
+                                        )])
+                                })
+                                .collect(),
+                        ),
+                    Node::new(Kind::ProgressBar).with(|p| p.value = 0.7),
+                ],
+            ),
+            16.0,
+            16.0,
+            16.0,
+            16.0,
+        ),
+        _ => {
+            let mut c = Node::new(Kind::Column);
+            c.props.width_mode = SizeMode::Fill;
+            c.props.height_mode = SizeMode::Fill;
+            c
+        }
+    };
+    page.root = body;
+    page.root.props.width_mode = SizeMode::Fill;
+    if template != "Blank" {
+        page.root.props.height_mode = SizeMode::Fill;
+    }
+    page
+}
+
+pub const PROJECT_TEMPLATES: &[&str] = &["Blank", "Travel App", "Task List", "Shop"];
+
+/// A starter project. "Travel App" is the sample the editor opens for screenshots.
+pub fn project_from_template(template: &str, name: &str) -> Project {
+    let mut p = Project::blank(name);
+    match template {
+        "Travel App" => {
+            p.app_state = vec![
+                Variable::new("favoriteCount", VarType::Integer, "0"),
+                Variable { persisted: true, ..Variable::new("userName", VarType::String, "Traveler") },
+                Variable::new("isBooked", VarType::Boolean, "false"),
+            ];
+            p.data_types = vec![DataType {
+                name: "Destination".into(),
+                fields: vec![
+                    Variable::new("title", VarType::String, ""),
+                    Variable::new("nights", VarType::Integer, "1"),
+                    Variable::new("price", VarType::Double, "0"),
+                    Variable::new("photo", VarType::ImagePath, ""),
+                ],
+                folder: String::new(),
+            }];
+            let mut detail = Page::new("DestinationDetails");
+            let detail_id = detail.id;
+            let mut home = Page::new("HomePage");
+            home.app_bar = Some(AppBar { title: "Explore".into(), ..AppBar::default() });
+            home.nav_item = Some(NavItem { label: "Home".into(), icon: "home".into() });
+            home.root = pad(
+                col(
+                    14.0,
+                    vec![
+                        txt("Hi {{userName}}, where to next?", "Title Large"),
+                        Node::new(Kind::TextField).with(|p| {
+                            p.label = "Search destinations".into();
+                            p.icon = "search".into();
+                        }),
+                        Node::new(Kind::ChoiceChips).with(|p| {
+                            p.options = vec!["Beaches".into(), "Cities".into(), "Mountains".into()];
+                        }),
+                        Node::new(Kind::ListView)
+                            .with(|p| {
+                                p.spacing = 12.0;
+                                p.width_mode = SizeMode::Fill;
+                            })
+                            .kids(
+                                [("Harbor town", "3 nights", 2u32), ("Alpine lodge", "5 nights", 4), ("Old quarter", "2 nights", 6)]
+                                    .iter()
+                                    .map(|(t, s, seed)| {
+                                        Node::new(Kind::Card)
+                                            .with(|p| {
+                                                p.width_mode = SizeMode::Fill;
+                                                p.radius = 16.0;
+                                                p.padding = [10.0; 4];
+                                            })
+                                            .kids(vec![row(vec![
+                                                Node::new(Kind::Image).with(|p| {
+                                                    p.width = 72.0;
+                                                    p.height = 72.0;
+                                                    p.radius = 12.0;
+                                                    p.image_seed = *seed;
+                                                }),
+                                                pad(
+                                                    Node::new(Kind::Column)
+                                                        .with(|p| {
+                                                            p.flex = 1;
+                                                            p.spacing = 4.0;
+                                                        })
+                                                        .kids(vec![txt(t, "Title Medium"), txt(s, "Label Medium")]),
+                                                    12.0,
+                                                    0.0,
+                                                    0.0,
+                                                    0.0,
+                                                ),
+                                                Node::new(Kind::Icon).with(|p| p.icon = "chevron_right".into()),
+                                            ])])
+                                            .on_tap(Action::NavigateTo { page: detail_id })
+                                    })
+                                    .collect(),
+                            ),
+                    ],
+                ),
+                16.0,
+                16.0,
+                16.0,
+                16.0,
+            );
+            home.root.props.height_mode = SizeMode::Fill;
+
+            detail.root = Node::new(Kind::Column)
+                .with(|p| {
+                    p.width_mode = SizeMode::Fill;
+                    p.height_mode = SizeMode::Fill;
+                    p.cross_axis = CrossAxis::Stretch;
+                })
+                .kids(vec![
+                    Node::new(Kind::Stack)
+                        .with(|p| {
+                            p.width_mode = SizeMode::Fill;
+                        })
+                        .kids(vec![
+                            Node::new(Kind::Image).with(|p| {
+                                p.width_mode = SizeMode::Fill;
+                                p.height = 340.0;
+                                p.radius = 0.0;
+                                p.image_seed = 4;
+                            }),
+                            pad(
+                                row(vec![
+                                    Node::new(Kind::IconButton)
+                                        .with(|p| {
+                                            p.icon = "arrow_back".into();
+                                            p.fill = ColorRef::Custom([0, 0, 0, 80]);
+                                        })
+                                        .on_tap(Action::NavigateBack),
+                                    Node::new(Kind::Spacer),
+                                    Node::new(Kind::IconButton)
+                                        .with(|p| {
+                                            p.icon = "favorite_border".into();
+                                            p.fill = ColorRef::Custom([0, 0, 0, 80]);
+                                        })
+                                        .on_tap(Action::UpdateAppState {
+                                            variable: "favoriteCount".into(),
+                                            op: StateOp::Increment,
+                                            value: "1".into(),
+                                        }),
+                                ]),
+                                16.0,
+                                48.0,
+                                16.0,
+                                0.0,
+                            ),
+                        ]),
+                    pad(
+                        col(
+                            10.0,
+                            vec![
+                                row(vec![
+                                    txt("Alpine lodge", "Headline Medium").with(|p| p.flex = 1),
+                                    Node::new(Kind::Badge).with(|p| p.text = "$220".into()),
+                                ]),
+                                txt("5 night stay", "Title Medium"),
+                                Node::new(Kind::RatingBar).with(|p| p.value = 4.0),
+                                txt("Description", "Label Medium"),
+                                txt(
+                                    "Wake up to quiet hills, walk the trails and come back to a warm fire. Saved {{favoriteCount}} times.",
+                                    "Body Medium",
+                                ),
+                                button("Reserve").on_tap(Action::UpdateAppState {
+                                    variable: "isBooked".into(),
+                                    op: StateOp::Set,
+                                    value: "true".into(),
+                                }),
+                            ],
+                        ),
+                        20.0,
+                        20.0,
+                        20.0,
+                        20.0,
+                    ),
+                ]);
+            detail.root.walk_mut(&mut |n| {
+                if n.kind == Kind::Button && n.props.text == "Reserve" {
+                    n.flows[0].actions.push(Action::ShowSnackBar { message: "Booked!".into(), millis: 3000 });
+                }
+            });
+            let mut profile = page_from_template("Profile", "ProfilePage");
+            profile.nav_item = Some(NavItem { label: "Profile".into(), icon: "person".into() });
+            let mut saved = page_from_template("List", "SavedPage");
+            saved.nav_item = Some(NavItem { label: "Saved".into(), icon: "favorite".into() });
+            p.initial_page = home.id;
+            p.pages = vec![home, saved, profile, detail];
+            p.show_nav_bar = true;
+            p.components = vec![Component {
+                id: new_id(),
+                name: "PriceTag".into(),
+                root: Node::new(Kind::Container)
+                    .with(|p| {
+                        p.width_mode = SizeMode::Auto;
+                        p.height_mode = SizeMode::Auto;
+                        p.radius = 8.0;
+                        p.padding = [10.0, 6.0, 10.0, 6.0];
+                    })
+                    .kids(vec![txt("$99", "Label Large")]),
+            }];
+        }
+        "Task List" => {
+            p.app_state = vec![Variable::new("doneCount", VarType::Integer, "0")];
+            let mut home = page_from_template("Settings", "TasksPage");
+            home.app_bar = Some(AppBar { title: "My Tasks".into(), ..AppBar::default() });
+            home.root = pad(
+                col(
+                    8.0,
+                    vec![
+                        txt("{{doneCount}} done today", "Title Medium"),
+                        Node::new(Kind::CheckboxListTile).with(|p| {
+                            p.text = "Buy groceries".into();
+                            p.label = "Today".into();
+                        }),
+                        Node::new(Kind::CheckboxListTile).with(|p| {
+                            p.text = "Call the plumber".into();
+                            p.label = "Tomorrow".into();
+                        }),
+                        Node::new(Kind::CheckboxListTile).with(|p| {
+                            p.text = "Plan weekend".into();
+                            p.label = "Friday".into();
+                        }),
+                        button("Mark one done").on_tap(Action::UpdateAppState {
+                            variable: "doneCount".into(),
+                            op: StateOp::Increment,
+                            value: "1".into(),
+                        }),
+                    ],
+                ),
+                16.0,
+                16.0,
+                16.0,
+                16.0,
+            );
+            home.root.props.height_mode = SizeMode::Fill;
+            p.initial_page = home.id;
+            p.pages = vec![home];
+        }
+        "Shop" => {
+            let home = page_from_template("Dashboard", "ShopHome");
+            let list = page_from_template("List", "Products");
+            let detail = page_from_template("Detail", "ProductDetail");
+            p.initial_page = home.id;
+            p.pages = vec![home, list, detail];
+        }
+        _ => {}
+    }
+    p
+}

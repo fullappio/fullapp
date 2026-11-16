@@ -1,0 +1,2205 @@
+//! The centre: the editable canvas with its device frame, and Preview mode (the app running).
+
+use crate::app::*;
+use crate::model::*;
+use crate::render::{chip_rects, Renderer, Runtime};
+use crate::screen::*;
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
+
+#[cfg(test)]
+mod editor_interaction_tests {
+    use super::*;
+    use crate::audit::ui_test::{click, frame};
+
+    #[test]
+    fn device_menu_lists_the_original_groups_and_custom_size() {
+        let ctx = egui::Context::default();
+        let (mut app, _, _) = fixture(&ctx);
+        let size = [1600.0, 1100.0];
+        click(&ctx, &mut app, size, "iPhone 18 Pro");
+        let output = frame(&ctx, &mut app, size, vec![]);
+        fn texts(s: &egui::Shape, v: &mut Vec<String>) { match s { egui::Shape::Text(t) => v.push(t.galley.job.text.clone()), egui::Shape::Vec(ss) => for s in ss { texts(s, v) }, _ => {} } }
+        let mut seen = vec![];
+        for s in &output.shapes { texts(&s.shape, &mut seen); }
+        for expected in ["Frequently used", "Phones", "Pixel 11", "2026 · 1170 × 2532", "Apply"] {
+            assert!(seen.iter().any(|t| t == expected), "missing {expected}");
+        }
+        click(&ctx, &mut app, size, "Pixel 11");
+        assert_eq!(app.current_device().name, "Pixel 11");
+        app.custom_device = Some([500.0, 900.0]);
+        assert_eq!(app.current_device().w, 500.0);
+    }
+
+    fn fixture(ctx: &egui::Context) -> (FlowApp, u64, u64) {
+        let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut button = Node::new(Kind::Button).with(|p| p.text = "Drag this button".into());
+        button.name = "CanvasButton".into();
+        let id = button.id;
+        let mut target = Node::new(Kind::Text).with(|p| p.text = "Drop below me".into());
+        target.name = "DropTarget".into();
+        let parent = Node::new(Kind::Column).kids(vec![button, target]);
+        let parent_id = parent.id;
+        let mut project = Project::blank("Selection fixture");
+        project.pages[0].root.children = vec![parent];
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.collapsed.insert(parent_id);
+        (app, id, parent_id)
+    }
+
+    #[test]
+    fn canvas_selection_reveals_the_selected_widget_in_the_tree() {
+        let ctx = egui::Context::default();
+        let (mut app, id, parent) = fixture(&ctx);
+        click(&ctx, &mut app, [1600.0, 1000.0], "Drag this button");
+        frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
+        assert_eq!(app.selected, Some(id));
+        assert!(ctx.data_mut(|d| d.get_temp::<bool>(egui::Id::new("widget_tree_only"))).unwrap_or(false), "Canvas selection must reveal Widget Tree");
+        assert!(!app.collapsed.contains(&parent), "Selected widget's ancestors must expand");
+    }
+
+    #[test]
+    fn locked_tree_keeps_selection_without_requesting_a_scroll() {
+        let ctx = egui::Context::default();
+        let (mut app, id, parent) = fixture(&ctx);
+        app.select_canvas_widget(&ctx, id);
+        assert_eq!(ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("reveal_widget"))), Some(id));
+        click(&ctx, &mut app, [1600.0, 1000.0], "\u{e10c}");
+        assert!(crate::left::tree_scroll_locked(&ctx));
+        // Stale requests must also be cancelled when the lock is enabled.
+        assert_eq!(ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("reveal_widget"))), None);
+        click(&ctx, &mut app, [1600.0, 1000.0], "Drag this button");
+        assert_eq!(app.selected, Some(id));
+        assert!(!app.collapsed.contains(&parent));
+        assert_eq!(ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("reveal_widget"))), None);
+        let saved = ctx.data(|data| serde_json::to_string(data).unwrap());
+        let restored = egui::Context::default();
+        restored.data_mut(|data| *data = serde_json::from_str(&saved).unwrap());
+        assert!(crate::left::tree_scroll_locked(&restored));
+        click(&ctx, &mut app, [1600.0, 1000.0], "\u{e10b}");
+        app.select_canvas_widget(&ctx, id);
+        assert!(!crate::left::tree_scroll_locked(&ctx));
+        assert_eq!(ctx.data_mut(|d| d.get_temp::<u64>(egui::Id::new("reveal_widget"))), Some(id));
+    }
+
+    /// Presses at `from`, moves to `to` in steps and releases there.
+    fn drag(ctx: &egui::Context, app: &mut FlowApp, size: [f32; 2], from: egui::Pos2, to: egui::Pos2) {
+        let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        frame(ctx, app, size, vec![egui::Event::PointerMoved(from)]);
+        frame(ctx, app, size, vec![button(from, true)]);
+        for step in 1..=8 {
+            frame(ctx, app, size, vec![egui::Event::PointerMoved(from + (to - from) * (step as f32 / 8.0))]);
+        }
+        frame(ctx, app, size, vec![button(to, false)]);
+        for _ in 0..3 { frame(ctx, app, size, vec![]); }
+    }
+
+    fn text_at(ctx: &egui::Context, app: &mut FlowApp, size: [f32; 2], label: &str) -> egui::Pos2 {
+        fn locate(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos + t.galley.size() / 2.0),
+                egui::Shape::Vec(shapes) => shapes.iter().find_map(|s| locate(s, label)),
+                _ => None,
+            }
+        }
+        let out = frame(ctx, app, size, vec![]);
+        out.shapes.iter().find_map(|s| locate(&s.shape, label)).unwrap_or_else(|| panic!("no {label}"))
+    }
+
+    #[test]
+    fn preview_slides_tiles_and_reorders_lists() {
+        use crate::bindings::{Binding, Source};
+        let size = [1600.0, 1000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Drag fixture");
+        // A slidable tile whose action shows a snack bar (ListTileCodeGen 0x45ab84).
+        let mut tile = Node::new(Kind::SlidableListTile);
+        tile.children[0] = tile.children[0].clone().on_tap(Action::ShowSnackBar { message: "archived".into(), millis: 4000 });
+        let tile_id = tile.id;
+        // A reorderable list picked up anywhere on an item, telling where an item moved.
+        let mut items = Variable::new("items", VarType::String, "[\"Alpha\",\"Beta\",\"Gamma\"]");
+        items.is_list = true;
+        project.app_state.push(items);
+        let mut list = Node::new(Kind::ListView);
+        list.children.push(Node::new(Kind::Text));
+        let mut value = Binding::new(Source::AppState, "items");
+        value.ty = Some(VarType::String);
+        list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+        let mut item = Binding::new(Source::DynamicItem, "item");
+        item.page = Some(list.id);
+        item.ty = Some(VarType::String);
+        list.children[0].props.bindings.insert("text".into(), item);
+        list.props.list_view = ListViewSettings { reorderable: true, drag_handle: DragHandle::EntireItem, ..Default::default() };
+        list.flows.push(ActionFlow { trigger: Trigger::OnReorder, actions: vec![Action::ShowSnackBar { message: "Moved {{reorderableOldIndex}} to {{reorderableNewIndex}}".into(), millis: 4000 }] });
+        project.pages[0].root.children = vec![tile, list];
+        app.open_project(project, None);
+        app.start_preview();
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        // Dragging the tile left opens it; its action runs when tapped, then the tile closes.
+        let title = text_at(&ctx, &mut app, size, "Title");
+        drag(&ctx, &mut app, size, title + vec2(150.0, 0.0), title + vec2(-60.0, 0.0));
+        assert_eq!(app.preview.as_ref().unwrap().rt.vals.get(&tile_id).and_then(|v| v.on), Some(true));
+        let delete = text_at(&ctx, &mut app, size, "Delete");
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, delete);
+        for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+        let pv = app.preview.as_ref().unwrap();
+        assert_eq!(pv.snack.as_ref().map(|s| s.0.as_str()), Some("archived"));
+        assert_eq!(pv.rt.vals.get(&tile_id).and_then(|v| v.on), Some(false));
+        // Dragging "Alpha" below "Gamma": onReorder(0, 3), as Flutter counts it.
+        let alpha = text_at(&ctx, &mut app, size, "Alpha");
+        let gamma = text_at(&ctx, &mut app, size, "Gamma");
+        drag(&ctx, &mut app, size, alpha, gamma + vec2(0.0, 12.0));
+        let pv = app.preview.as_ref().unwrap();
+        assert_eq!(pv.snack.as_ref().map(|s| s.0.as_str()), Some("Moved 0 to 3"));
+        assert!(pv.reorder.is_none());
+    }
+
+    #[test]
+    fn preview_opens_menus_tooltips_and_ranges() {
+        let size = [1600.0, 1000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Menu fixture");
+        // A DropDown opens its menu; picking an option closes it.
+        let mut dd = Node::new(Kind::DropDown);
+        dd.props.options = vec!["One".into(), "Two".into(), "Three".into()];
+        dd.props.hint = "Pick".into();
+        let dd_id = dd.id;
+        // A Tooltip shows its message when its child is tapped.
+        let mut tip = Node::new(Kind::Tooltip);
+        tip.props.text = "Helpful".into();
+        let mut child = Node::new(Kind::Text);
+        child.props.text = "Tap me".into();
+        tip.children = vec![child];
+        let tip_id = tip.id;
+        // A Date Range calendar keeps its first and last tapped days.
+        let mut cal = Node::new(Kind::Calendar);
+        cal.props.spec.insert("selection".into(), "Date Range".into());
+        cal.props.spec.insert("initial".into(), "2026-03-01".into());
+        let cal_id = cal.id;
+        project.pages[0].root.children = vec![dd, tip, cal];
+        app.open_project(project, None);
+        app.start_preview();
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let pick = text_at(&ctx, &mut app, size, "Pick");
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, pick);
+        assert_eq!(app.preview.as_ref().unwrap().menu, Some(dd_id));
+        let two = text_at(&ctx, &mut app, size, "Two");
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, two);
+        let pv = app.preview.as_ref().unwrap();
+        assert_eq!(pv.rt.vals.get(&dd_id).and_then(|v| v.sel), Some(1));
+        assert!(pv.menu.is_none());
+        let tap = text_at(&ctx, &mut app, size, "Tap me");
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, tap);
+        assert_eq!(app.preview.as_ref().unwrap().tooltip.map(|t| t.0), Some(tip_id));
+        text_at(&ctx, &mut app, size, "Helpful");
+        let (d10, d14) = (text_at(&ctx, &mut app, size, "10"), text_at(&ctx, &mut app, size, "14"));
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, d10);
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, d14);
+        let v = app.preview.as_ref().unwrap().rt.vals.get(&cal_id).cloned().unwrap_or_default();
+        assert_eq!((v.sel, v.num), (Some(10), Some(14.0)));
+    }
+
+    #[test]
+    fn project_ages_follow_format_relative_timestamp() {
+        // formatRelativeTimestamp 0x28996d4.
+        use crate::app::format_relative_timestamp as age;
+        assert_eq!(age(59), "just now");
+        assert_eq!(age(60), "1m ago");
+        assert_eq!(age(59 * 60), "59m ago");
+        assert_eq!(age(5 * 3600 + 120), "5h ago");
+        assert_eq!(age(86_400), "1d ago");
+        assert_eq!(age(13 * 86_400), "1w ago");
+        assert_eq!(age(29 * 86_400), "4w ago");
+        assert_eq!(age(90 * 86_400), "3mo ago");
+        assert_eq!(age(800 * 86_400), "2y ago");
+        assert!(crate::app::project_meta_line(1).starts_with("Edited ") && crate::app::project_meta_line(1).ends_with("y ago by you"));
+        assert_eq!(crate::app::project_meta_line(0), "Edited just now by you");
+    }
+
+    #[test]
+    fn overflow_pixels_follow_format_pixels() {
+        // _formatPixels 0xfe9bf0: toStringAsFixed(0) / (1) / toStringAsPrecision(3).
+        assert_eq!(crate::render::overflow_pixels(80.0), "80");
+        assert_eq!(crate::render::overflow_pixels(2.5), "2.5");
+        assert_eq!(crate::render::overflow_pixels(1.0), "1.00");
+        assert_eq!(crate::render::overflow_pixels(0.5), "0.500");
+        assert_eq!(crate::render::overflow_pixels(0.05), "0.0500");
+    }
+
+    #[test]
+    fn canvas_settings_show_overflows_and_scale_text() {
+        let size = [1600.0, 1000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Overflow fixture");
+        let mut column = Node::new(Kind::Column);
+        column.props.height_mode = SizeMode::Fixed;
+        column.props.height = 100.0;
+        for _ in 0..3 {
+            let mut boxed = Node::new(Kind::Container);
+            boxed.props.height_mode = SizeMode::Fixed;
+            boxed.props.height = 60.0;
+            column.children.push(boxed);
+        }
+        project.pages[0].root.children = vec![column];
+        app.open_project(project, None);
+        let texts = |out: &egui::FullOutput| -> Vec<String> {
+            fn walk(shape: &egui::Shape, v: &mut Vec<String>) {
+                match shape {
+                    egui::Shape::Text(t) => v.push(t.galley.job.text.clone()),
+                    egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| walk(s, v)),
+                    _ => {}
+                }
+            }
+            let mut v = vec![];
+            out.shapes.iter().for_each(|s| walk(&s.shape, &mut v));
+            v
+        };
+        for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+        assert!(!texts(&frame(&ctx, &mut app, size, vec![])).iter().any(|t| t.contains("OVERFLOWED")));
+        // Show Overflows (0x1e710e0): Flutter's band, 3 × 60 = 180 in a 100 high column.
+        app.canvas_settings.show_overflows = true;
+        let shown = texts(&frame(&ctx, &mut app, size, vec![]));
+        assert!(shown.iter().any(|t| t == "BOTTOM OVERFLOWED BY 80 PIXELS"), "{shown:?}");
+        // Adjust Text Sizing: the Default step keeps the scale, Biggest enlarges.
+        assert_eq!(app.canvas_settings.text_scale(), 1.0);
+        app.canvas_settings.adjust_text = true;
+        assert_eq!(app.canvas_settings.text_scale(), 1.0);
+        app.canvas_settings.text_step = TEXT_STEPS.len() - 1;
+        assert!(app.canvas_settings.text_scale() > 1.0);
+        // The button opens the menu with the original's sections.
+        for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+        let rect = ctx.read_response(egui::Id::new("canvas_settings_button")).unwrap().rect;
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, rect.center());
+        let shown = texts(&frame(&ctx, &mut app, size, vec![]));
+        for label in ["PREVIEW", "Adjust Text Sizing", "CANVAS", "Enable Snapping", "Show Resize Bars", "Show Overflows", "Display Language", "PROPERTIES PANEL", "Keep Common Properties Collapsed"] {
+            assert!(shown.iter().any(|t| t == label), "{label} missing");
+        }
+    }
+
+    #[test]
+    fn resize_handles_and_bars_resize_the_widget_and_the_screen() {
+        let ctx = egui::Context::default();
+        let size = [1500.0, 1000.0];
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Resize");
+        let mut boxed = Node::new(Kind::Container);
+        boxed.props.width = 100.0;
+        let id = boxed.id;
+        project.pages[0].root.props.cross_axis = CrossAxis::Center;
+        project.pages[0].root.children = vec![boxed];
+        app.open_project(project, None);
+        app.selected = Some(id);
+        app.zoom = Some(1.0);
+        for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+        // The width handle of a centred, fixed-width Container: both sides follow the pointer.
+        let handle = ctx.read_response(egui::Id::new(("widget-resize-handle", id, 0usize))).expect("width handle").rect.center();
+        drag(&ctx, &mut app, size, handle, handle + vec2(20.0, 0.0));
+        let width = app.root().unwrap().find(id).unwrap().props.width;
+        assert!((width - 140.0).abs() < 6.0, "{width}");
+        // Enable Snapping with ↳ Width 25: the width goes to a multiple of 25.
+        app.canvas_settings.snapping = true;
+        app.canvas_settings.snap = [25.0, 25.0];
+        for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
+        let handle = ctx.read_response(egui::Id::new(("widget-resize-handle", id, 0usize))).expect("width handle").rect.center();
+        drag(&ctx, &mut app, size, handle, handle + vec2(9.0, 0.0));
+        let width = app.root().unwrap().find(id).unwrap().props.width;
+        assert_eq!(width % 25.0, 0.0, "{width}");
+        // Show Resize Bars: the right bar makes the device Custom and wider about its centre.
+        app.canvas_settings.resize_bars = true;
+        let before = app.current_device().w;
+        for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
+        let bar = ctx.read_response(egui::Id::new(("screen-resize-bar", 0usize))).expect("right bar").rect.center();
+        drag(&ctx, &mut app, size, bar, bar + vec2(30.0, 0.0));
+        assert_eq!(app.current_device().name, "Custom");
+        assert!(app.current_device().w > before + 40.0, "{} -> {}", before, app.current_device().w);
+    }
+
+    #[test]
+    fn canvas_controls_change_the_preview_without_editing_project_or_device() {
+        for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
+            let ctx = egui::Context::default();
+            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+            app.screenshot = None;
+            let project = app.project.clone();
+            let device = app.device;
+            // "status" first: it is only offered while the frame is on (0x28090cc).
+            for key in ["status", "frame", "safe_area", "keyboard", "dark"] {
+                for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+                let rect = ctx.read_response(egui::Id::new(("canvas_preview_control", key))).unwrap().rect;
+                crate::audit::ui_test::click_at(&ctx, &mut app, size, rect.center());
+            }
+            assert!(!app.canvas_frame && !app.canvas_status_bar && !app.canvas_safe_area && app.canvas_keyboard && app.canvas_dark);
+            for _ in 0..2 { frame(&ctx, &mut app, size, vec![]); }
+            assert!(ctx.read_response(egui::Id::new(("canvas_preview_control", "status"))).is_none());
+            assert_eq!(app.device, device);
+            assert_eq!(app.project, project);
+            app.device = 6;
+            app.landscape = true;
+            frame(&ctx, &mut app, size, vec![]);
+            let texture = ctx.data_mut(|data| data.get_temp::<egui::TextureHandle>(
+                egui::Id::new(("original-preview-keyboard", "ipad-landscape")))).unwrap();
+            assert!(texture.size()[0] <= ctx.input(|input| input.max_texture_side));
+            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/canvas-capture");
+            std::fs::create_dir_all(&dir).unwrap();
+            let image = egui::ColorImage::filled([200, 100], Color32::from_rgb(40, 80, 120));
+            let path = dir.join(format!("capture-{}.png", size[0]));
+            save_capture(&image, Rect::from_min_max(pos2(5.0, 10.0), pos2(35.0, 40.0)), 2.0, &path).unwrap();
+            let png = image::open(path).unwrap();
+            assert_eq!((png.width(), png.height()), (60, 60));
+            assert!(save_capture(&image, Rect::from_min_max(pos2(500.0, 500.0), pos2(600.0, 600.0)), 1.0, &dir.join("invalid.png")).is_err());
+        }
+    }
+
+    #[test]
+    fn searched_tree_disables_both_drag_start_and_drop() {
+        let ctx = egui::Context::default();
+        let (mut app, id, parent) = fixture(&ctx);
+        app.select_canvas_widget(&ctx, id);
+        let size = [1600.0, 1000.0];
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("widget_tree_query"), "CanvasButton".to_string()));
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let out = frame(&ctx, &mut app, size, vec![]);
+        assert!(out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t)
+            if t.galley.job.text == "Drag and drop is disabled when searching for widgets.")));
+        let start = out.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.job.text == "CanvasButton" => Some(t.pos + t.galley.size() / 2.0), _ => None,
+        }).unwrap();
+        let pointer = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start), pointer(start, true)]);
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start + vec2(15.0, 0.0))]);
+        assert!(egui::DragAndDrop::payload::<DragItem>(&ctx).is_none());
+        frame(&ctx, &mut app, size, vec![pointer(start, false)]);
+        egui::DragAndDrop::set_payload(&ctx, DragItem::New(Kind::Text));
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start), pointer(start, false)]);
+        assert_eq!(app.root().unwrap().find(parent).unwrap().children.len(), 2);
+        assert_eq!(app.selected, Some(id));
+    }
+
+    #[test]
+    fn dragging_a_canvas_widget_starts_a_move() {
+        let ctx = egui::Context::default();
+        let (mut app, id, _) = fixture(&ctx);
+        for _ in 0..4 { frame(&ctx, &mut app, [1600.0, 1000.0], vec![]); }
+        let output = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
+        let pos = output.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.job.text == "Drag this button" => Some(t.pos + t.galley.size() / 2.0),
+            _ => None,
+        }).unwrap();
+        frame(&ctx, &mut app, [1600.0, 1000.0], vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton {
+            pos, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE,
+        }]);
+        frame(&ctx, &mut app, [1600.0, 1000.0], vec![egui::Event::PointerMoved(pos + vec2(15.0, 20.0))]);
+        assert!(matches!(egui::DragAndDrop::payload::<DragItem>(&ctx).as_deref(), Some(DragItem::Move(moving)) if *moving == id), "Dragging an existing canvas widget must move it");
+        let output = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
+        let target = output.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.job.text == "Drop below me" => Some(t.pos + t.galley.size() / 2.0 + vec2(0.0, 3.0)),
+            _ => None,
+        }).unwrap();
+        frame(&ctx, &mut app, [1600.0, 1000.0], vec![egui::Event::PointerMoved(target)]);
+        frame(&ctx, &mut app, [1600.0, 1000.0], vec![egui::Event::PointerButton {
+            pos: target, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE,
+        }]);
+        assert_eq!(app.root().unwrap().children[0].children.last().unwrap().id, id, "Dropping below the text must reorder the existing button");
+        assert_eq!(app.selected, Some(id));
+    }
+
+    #[test]
+    fn canvas_to_tree_and_tree_reordering_move_the_same_widget() {
+        let ctx = egui::Context::default();
+        let (mut app, id, parent) = fixture(&ctx);
+        let size = [1600.0, 1000.0];
+        fn locate(output: &egui::FullOutput, label: &str) -> egui::Pos2 {
+            output.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos + t.galley.size() / 2.0), _ => None,
+            }).unwrap_or_else(|| panic!("Missing {label}"))
+        }
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let output = frame(&ctx, &mut app, size, vec![]);
+        let start = locate(&output, "Drag this button");
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start), egui::Event::PointerButton {
+            pos: start, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE,
+        }]);
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start + vec2(15.0, 20.0))]);
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let output = frame(&ctx, &mut app, size, vec![]);
+        let target = locate(&output, "DropTarget") + vec2(0.0, 10.0);
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(target)]);
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerButton {
+            pos: target, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE,
+        }]);
+        assert_eq!(app.root().unwrap().find(parent).unwrap().children.last().unwrap().id, id);
+        let output = frame(&ctx, &mut app, size, vec![]);
+        let start = locate(&output, "CanvasButton");
+        let target = locate(&output, "DropTarget") - vec2(0.0, 10.0);
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start), egui::Event::PointerButton {
+            pos: start, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE,
+        }]);
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(target)]);
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerButton {
+            pos: target, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE,
+        }]);
+        assert_eq!(app.root().unwrap().find(parent).unwrap().children.first().unwrap().id, id);
+        assert_eq!(app.root().unwrap().find(parent).unwrap().children.len(), 2);
+        assert_eq!(app.selected, Some(id));
+    }
+}
+
+pub(crate) fn editor_runtime(p: &Project) -> Runtime {
+    let mut rt = Runtime::from_project(p);
+    rt.constants.insert("__random_seed".into(), p.initial_page.to_string());
+    rt
+}
+
+fn fit_scale(avail: Rect, dev: egui::Vec2) -> f32 {
+    let s = ((avail.width() - 80.0) / (dev.x + 30.0)).min((avail.height() - 110.0) / (dev.y + 30.0));
+    s.clamp(0.15, 2.0)
+}
+
+fn pill(ui: &mut Ui, rect: Rect) {
+    ui.painter().rect(rect, CornerRadius::same(10), PANEL, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+}
+
+fn draw_keyboard(ui: &Ui, screen: Rect, device: &Device, landscape: bool, dark: bool) {
+    // These are the original keyboard bitmaps, not a fabricated keyboard UI.
+    // Selection and fitting are egui adapters; no OS keyboard input is claimed.
+    let (name, bytes): (&str, &[u8]) = if device.kind == DeviceKind::Desktop { return; }
+    else if device.name.starts_with("iPad") {
+        if landscape { ("ipad-landscape", include_bytes!("../assets/keyboards/ipad_landscape_keyboard.png")) }
+        else { ("ipad-portrait", include_bytes!("../assets/keyboards/ipad_portrait_keyboard.png")) }
+    } else if device.name.starts_with("iPhone") {
+        if dark { ("ios-dark", include_bytes!("../assets/keyboards/ios_keyboard_dark.png")) }
+        else { ("ios", include_bytes!("../assets/keyboards/ios_keyboard.png")) }
+    } else { ("android", include_bytes!("../assets/keyboards/android_keyboard.png")) };
+    let key = egui::Id::new(("original-preview-keyboard", name));
+    let texture = ui.ctx().data_mut(|data| data.get_temp::<egui::TextureHandle>(key)).unwrap_or_else(|| {
+        let source = image::load_from_memory(bytes).expect("original keyboard PNG");
+        let maximum = ui.ctx().input(|input| input.max_texture_side) as u32;
+        // Keep the source artifact unchanged. Downsample only the in-memory
+        // texture when a renderer cannot accept the original iPad bitmap.
+        let image = if source.width() > maximum || source.height() > maximum {
+            source.resize(maximum, maximum, image::imageops::FilterType::Lanczos3)
+        } else { source }.into_rgba8();
+        let texture = ui.ctx().load_texture(name,
+            egui::ColorImage::from_rgba_unmultiplied([image.width() as usize, image.height() as usize], image.as_raw()),
+            egui::TextureOptions::LINEAR);
+        ui.ctx().data_mut(|data| data.insert_temp(key, texture.clone()));
+        texture
+    });
+    let height = (screen.width() * texture.size()[1] as f32 / texture.size()[0] as f32).min(screen.height());
+    let rect = Rect::from_min_max(pos2(screen.left(), screen.bottom() - height), screen.max);
+    ui.painter().with_clip_rect(screen.intersect(ui.clip_rect())).image(texture.id(), rect,
+        Rect::from_min_max(egui::Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
+}
+
+pub(crate) fn save_capture(image: &egui::ColorImage, rect: Rect, scale: f32, path: &std::path::Path) -> Result<(), String> {
+    let width = image.size[0] as u32;
+    let height = image.size[1] as u32;
+    let min_x = (rect.left() * scale).max(0.0).round().min(width as f32) as u32;
+    let min_y = (rect.top() * scale).max(0.0).round().min(height as f32) as u32;
+    let max_x = (rect.right() * scale).max(0.0).round().min(width as f32) as u32;
+    let max_y = (rect.bottom() * scale).max(0.0).round().min(height as f32) as u32;
+    if max_x <= min_x || max_y <= min_y { return Err("Canvas is outside the captured window".into()); }
+    let bytes: Vec<u8> = image.pixels.iter().flat_map(|pixel| pixel.to_srgba_unmultiplied()).collect();
+    let full = image::RgbaImage::from_raw(width, height, bytes).ok_or("Invalid window pixels")?;
+    image::imageops::crop_imm(&full, min_x, min_y, max_x-min_x, max_y-min_y).to_image()
+        .save(path).map_err(|error| error.to_string())
+}
+
+pub fn finish_capture(app: &mut FlowApp, ctx: &egui::Context) {
+    if app.canvas_capture.is_none() { return; }
+    let captured = ctx.input(|input| input.events.iter().find_map(|event| match event {
+        egui::Event::Screenshot { image, .. } => Some(image.clone()), _ => None,
+    }));
+    if let Some(image) = captured {
+        let (path, rect, scale) = app.canvas_capture.take().unwrap();
+        match save_capture(&image, rect, scale, &path) {
+            Ok(()) => app.toast("Screenshot downloaded"),
+            Err(error) => app.toast(format!("Couldn't save the screenshot: {error}")),
+        }
+    }
+}
+
+pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
+    let full = ui.max_rect();
+    let dev = &app.current_device();
+    let dsize = device_size(dev, app.landscape);
+    let compact_toolbar = full.width() < 412.0;
+    let canvas_area = if compact_toolbar { Rect::from_min_max(full.min + vec2(0.0, 44.0), full.max) } else { full };
+    let fit = fit_scale(canvas_area, dsize);
+    let s = app.zoom.unwrap_or(fit);
+
+    // Background dots
+    let painter = ui.painter().clone();
+    painter.rect_filled(full, CornerRadius::ZERO, app.canvas_settings.canvas_color.unwrap_or(BG));
+
+    // A component is shown on its own, in a box of its own size (at most the device's width) on
+    // the canvas, no phone around it: the original's "Custom" canvas (VocoStar Header 390x60,
+    // ButtonSettings, CardVocalList, Paycreditv1 captures, 2026-11-15).
+    let component_size = if let Editing::Component(_) = app.editing {
+        app.root().cloned().map(|root| {
+            let rt = editor_runtime(&app.project);
+            let mut r = Renderer::new(&app.project, &rt, painter.clone(), app.canvas_dark, 1.0, false, app.time);
+            r.viewport = dsize;
+            let sz = r.size(&root, dsize.x, f32::INFINITY);
+            vec2(sz.x.clamp(1.0, dsize.x), sz.y.max(1.0))
+        })
+    } else { None };
+
+    // Device and screen
+    let center = pos2(canvas_area.center().x, canvas_area.top() + 50.0 + (canvas_area.height() - 110.0) / 2.0 + 10.0);
+    let screen_size = component_size.unwrap_or(dsize) * s;
+    let screen_rect = if app.canvas_frame && component_size.is_none() { draw_frame(&painter, center, screen_size, dev, s) }
+        else { Rect::from_center_size(center, screen_size) };
+    ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new("canvas_capture_rect"), screen_rect));
+    ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(crate::light_editor::KEEP_RECT), screen_rect));
+    let mut rt = editor_runtime(&app.project);
+    if let Some(page) = app.page() { rt.page_state = page_state_defaults(page); }
+    rt.text_scale = Some(app.canvas_settings.text_scale());
+    rt.show_overflows = app.canvas_settings.show_overflows;
+    let root = match app.root() {
+        Some(r) => r.clone(),
+        None => return,
+    };
+    let page = app.page().cloned();
+    let args = ScreenArgs {
+        chrome: Some(ScreenChrome { frame: app.canvas_frame, status_bar: app.canvas_status_bar, safe_area: app.canvas_safe_area }),
+        project: &app.project,
+        root: &root,
+        page: page.as_ref(),
+        rt: &rt,
+        dark: app.canvas_dark,
+        preview: false,
+        viewport: dsize,
+        time: app.time,
+        anim_t0: 0.0,
+        s,
+        scroll: app.canvas_scroll,
+        can_go_back: false,
+        device: dev,
+    };
+    let out = draw_screen(&painter, screen_rect, &args);
+    if app.canvas_keyboard { draw_keyboard(ui, screen_rect, dev, app.landscape, app.canvas_dark); }
+
+    // scroll the canvas content with the wheel when it is taller than the screen
+    let canvas_resp = ui.interact(screen_rect, ui.id().with("screen"), Sense::click_and_drag());
+    if canvas_resp.hovered() {
+        let (dy, zoom_delta) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+        if zoom_delta != 1.0 {
+            app.zoom = Some((s * zoom_delta).clamp(ZOOM_LEVELS[0], ZOOM_LEVELS[ZOOM_LEVELS.len() - 1]));
+        } else if dy != 0.0 {
+            let max = (out.content_h - out.body.height()).max(0.0);
+            app.canvas_scroll = (app.canvas_scroll - dy).clamp(0.0, max);
+        }
+    }
+    // FLOWCRAFT_LAYOUT_DUMP=<file>: every widget's box in screen dp, to measure a rebuild against
+    // the original's captures instead of guessing.
+    if let Ok(path) = std::env::var("FLOWCRAFT_LAYOUT_DUMP") {
+        let rows: Vec<_> = out.placed.iter().map(|p| {
+            let r = p.rect.translate(-screen_rect.min.to_vec2()) / s;
+            serde_json::json!([p.id, p.kind.label(), p.depth, (r.min.x * 10.0).round() / 10.0, (r.min.y * 10.0).round() / 10.0, (r.width() * 10.0).round() / 10.0, (r.height() * 10.0).round() / 10.0])
+        }).collect();
+        let _ = std::fs::write(path, serde_json::to_string(&rows).unwrap_or_default());
+    }
+    // One input surface, with explicit deepest-first hit testing. Nested boxes
+    // must not steal a button's click or the origin of its drag.
+    let hit = |pos: egui::Pos2| out.placed.iter().enumerate()
+        .filter(|(_, p)| p.in_component.is_none() && p.rect.intersect(out.body).contains(pos))
+        .max_by_key(|(index, p)| (p.depth, *index)).map(|(_, p)| p);
+    let hovered = canvas_resp.hover_pos().and_then(hit).map(|p| (p.id, p.rect));
+    if canvas_resp.clicked() || canvas_resp.secondary_clicked() {
+        if let Some(node) = canvas_resp.interact_pointer_pos().and_then(hit) {
+            app.select_canvas_widget(ui.ctx(), node.id);
+        } else {
+            app.selected = None;
+        }
+    }
+    if canvas_resp.drag_started() {
+        if let Some(node) = ui.input(|i| i.pointer.press_origin()).and_then(hit) {
+            if node.id != root.id {
+                app.select_canvas_widget(ui.ctx(), node.id);
+                egui::DragAndDrop::set_payload(ui.ctx(), DragItem::Move(node.id));
+            }
+        }
+    }
+    if let Some(id) = app.selected {
+        canvas_resp.context_menu(|ui| crate::left::widget_menu(app, ui, id));
+    }
+    if let Some(app_bar) = out.app_bar {
+        let resp = ui.interact(app_bar, ui.id().with("appbar"), Sense::click());
+        if resp.clicked() {
+            app.selected = None;
+            app.right = RightTab::Properties;
+        }
+    }
+
+    // Outlines: tree hover, canvas hover, selection
+    let outline = |r: Rect, col: Color32, w: f32| painter.rect_stroke(r, CornerRadius::same(2), Stroke::new(w, col), StrokeKind::Outside);
+    let body_clip = painter.with_clip_rect(out.body.expand(2.0));
+    if let Some(h) = app.hovered_tree.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
+        body_clip.rect_stroke(h.rect, CornerRadius::same(2), Stroke::new(1.0, ACCENT_HI), StrokeKind::Outside);
+    }
+    app.hovered_tree = None;
+    if let Some((_, r)) = hovered {
+        body_clip.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, Color32::from_rgb(0x8C, 0x82, 0xF8)), StrokeKind::Outside);
+    }
+    // A span has no box of its own: its RichText is outlined (generateOverlay 0xc9a8d8).
+    let outlined = app.selected.map(|id| match app.root().and_then(|r| r.find(id)) {
+        // Tabs and tab pages have no box of their own either: their TabBar is outlined.
+        Some(n) if matches!(n.kind, crate::model::Kind::RichTextSpan | crate::model::Kind::Tab | crate::model::Kind::PlaceholderWidget | crate::model::Kind::SlidableActionWidget) => app.root().and_then(|r| r.parent_of(id)).map(|(p, _)| p).unwrap_or(id),
+        _ => id,
+    });
+    if let Some(sel) = outlined.and_then(|id| out.placed.iter().find(|p| p.id == id)) {
+        // round13/canvas-settings.png, image-selected.png: a 1 px outline and a tag in SELECTION_TEAL.
+        body_clip.rect_stroke(sel.rect, CornerRadius::same(2), Stroke::new(1.0, SELECTION_TEAL), StrokeKind::Outside);
+        let node = app.root().and_then(|r| r.find(app.selected.unwrap_or(sel.id)));
+        if let Some(node) = node {
+            let label = node.display_name();
+            let g = painter.layout_no_wrap(label, FontId::proportional(11.0), Color32::WHITE);
+            let tag = Rect::from_min_size(pos2(sel.rect.left(), sel.rect.top() - g.size().y - 6.0), g.size() + vec2(10.0, 4.0));
+            let tag = if tag.top() < out.body.top() { tag.translate(vec2(0.0, sel.rect.height() + g.size().y + 8.0).min(vec2(0.0, 30.0))) } else { tag };
+            body_clip.rect_filled(tag, CornerRadius::same(3), SELECTION_TEAL);
+            body_clip.galley(tag.min + vec2(5.0, 2.0), g, Color32::WHITE);
+        }
+    }
+    let _ = outline;
+    widget_resize_handles(app, ui, &out.placed, s);
+    if app.canvas_settings.resize_bars { screen_resize_bars(app, ui, screen_rect, dsize, s); }
+
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_body"), out.body));
+    // Drop from the palette / tree / components
+    if let Some(item) = egui::DragAndDrop::payload::<DragItem>(ui.ctx()) {
+        let pointer = ui.input(|i| i.pointer.hover_pos());
+        if let Some(pos) = pointer {
+            // ghost label
+            let (icon, label) = match &*item {
+                DragItem::New(k) => (Some(k.icon()), k.label().to_string()),
+                DragItem::Component(c) => (Some(crate::widget_icons::COMPONENT), app.project.component(*c).map(|c| c.name.clone()).unwrap_or_default()),
+                DragItem::CustomWidget(name) => (Some(crate::widget_icons::CUSTOM), name.clone()),
+                DragItem::Move(id) => app.root().and_then(|r| r.find(*id)).map(|n| (Some(n.kind.icon()), n.display_name())).unwrap_or_default(),
+                DragItem::PageElement(key) => (crate::widget_icons::page_element(key), key.to_string()),
+            };
+            let fg = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("drag_ghost")));
+            let job = icon.map(|icon| icon.text(&label, 13.0, Color32::WHITE))
+                .unwrap_or_else(|| egui::text::LayoutJob::simple(label, FontId::proportional(13.0), Color32::WHITE, f32::INFINITY));
+            let g = fg.layout_job(job);
+            let r = Rect::from_min_size(pos + vec2(12.0, 8.0), g.size() + vec2(16.0, 8.0));
+            fg.rect_filled(r, CornerRadius::same(6), ACCENT);
+            fg.galley(r.min + vec2(8.0, 4.0), g, Color32::WHITE);
+
+            if out.body.contains(pos) {
+                // deepest widget under the pointer that can hold children, else insert after the deepest one
+                let moving = match &*item { DragItem::Move(id) => root.find(*id), _ => None };
+                let under: Vec<&crate::render::Placed> = out.placed.iter().filter(|p| p.rect.contains(pos)
+                    && p.in_component.is_none() && !moving.is_some_and(|node| node.find(p.id).is_some())).collect();
+                let deepest = under.iter().max_by_key(|p| p.depth).copied();
+                let root_now = app.root().cloned();
+                let target = deepest.and_then(|d| {
+                    let root = root_now.as_ref()?;
+                    let n = root.find(d.id)?;
+                    if n.can_take_child() {
+                        // place among children by pointer position
+                        let idx = n
+                            .children
+                            .iter()
+                            .position(|c| {
+                                out.placed.iter().find(|p| p.id == c.id).map(|p| if crate::model::lays_out_horizontally(n) || n.kind == Kind::Wrap { pos.x < p.rect.center().x } else { pos.y < p.rect.center().y }).unwrap_or(false)
+                            })
+                            .unwrap_or(n.children.len());
+                        Some((d.id, idx, d.rect))
+                    } else {
+                        let (parent, i) = root.parent_of(d.id)?;
+                        let horizontal = root.find(parent).is_some_and(|n| crate::model::lays_out_horizontally(n) || n.kind == Kind::Wrap);
+                        let after = if horizontal { pos.x > d.rect.center().x } else { pos.y > d.rect.center().y };
+                        let prect = out.placed.iter().find(|p| p.id == parent).map(|p| p.rect).unwrap_or(d.rect);
+                        Some((parent, if after { i + 1 } else { i }, prect))
+                    }
+                });
+                if let Some((_, _, r)) = target {
+                    body_clip.rect_stroke(r, CornerRadius::same(3), Stroke::new(2.0, Color32::from_rgb(0x3C, 0xD6, 0xC0)), StrokeKind::Outside);
+                }
+                if ui.input(|i| i.pointer.any_released()) {
+                    if let (Some(item), Some((parent, idx, _))) = (egui::DragAndDrop::take_payload::<DragItem>(ui.ctx()), target) {
+                        match (*item).clone() {
+                            DragItem::New(k) => app.add_kind(k, Some((parent, idx))),
+                            DragItem::Component(c) => app.add_component(c, Some((parent, idx))),
+                            DragItem::CustomWidget(name) => crate::custom::insert_named_widget(app, &name, Some((parent, idx))),
+                            DragItem::Move(id) => app.move_node(id, parent, idx),
+                            DragItem::PageElement(key) => crate::left::add_page_element(app, key),
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Top toolbar: zoom and device
+    let tb = Rect::from_min_size(full.min + vec2(16.0, 4.0), vec2(150.0, 36.0));
+    pill(ui, tb);
+    let mut x = tb.left() + 8.0;
+    let btn = |ui: &mut Ui, x: &mut f32, w: f32, text: &str, tip: &str| -> bool {
+        let r = Rect::from_min_size(pos2(*x, tb.top() + 4.0), vec2(w, 28.0));
+        *x += w + 2.0;
+        let resp = ui.interact(r, ui.id().with(("tb", text)), Sense::click());
+        if resp.hovered() {
+            ui.painter().rect_filled(r, CornerRadius::same(6), PANEL2);
+        }
+        let font = if text == "\u{e257}" { FontId::new(16.0, egui::FontFamily::Name("lucide-light".into())) } else { FontId::new(14.0, crate::render::bold_family()) };
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, font, TEXT);
+        let resp = if tip.is_empty() { resp } else { resp.on_hover_text(tip) };
+        resp.clicked()
+    };
+    if btn(ui, &mut x, 28.0, "−", "") {
+        app.zoom = Some(zoom_step(s, false));
+    }
+    let zl = if app.zoom.is_none() { "Fit".to_string() } else { format!("{:.0}%", s * 100.0) };
+    // The label only shows the zoom (clicking it does nothing in the original).
+    let _ = btn(ui, &mut x, 50.0, &zl, "");
+    if btn(ui, &mut x, 28.0, "+", "") {
+        app.zoom = Some(zoom_step(s, true));
+    }
+    if btn(ui, &mut x, 28.0, "\u{e257}", "") {
+        app.zoom = None;
+    }
+
+    // Device pill as in the builder tour videos: phone icon, name, chevron, a
+    // divider, then the rotate control.
+    let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
+    let name_w = ui.painter().layout_no_wrap(dev.name.to_string(), FontId::new(13.5, crate::render::bold_family()), TEXT).size().x;
+    let db = Rect::from_min_size(if compact_toolbar { pos2(tb.left(), tb.bottom() + 6.0) } else { pos2(tb.right() + 10.0, tb.top()) }, vec2(name_w + 112.0, 36.0));
+    pill(ui, db);
+    let dresp = ui.interact(Rect::from_min_size(db.min, vec2(db.width() - 44.0, 36.0)), ui.id().with("devsel"), Sense::click());
+    ui.painter().text(db.left_center() + vec2(20.0, 0.0), Align2::CENTER_CENTER, '\u{e163}'.to_string(), lucide(17.0), TEXT);
+    ui.painter().text(db.left_center() + vec2(36.0, 0.0), Align2::LEFT_CENTER, dev.name, FontId::new(13.5, crate::render::bold_family()), TEXT);
+    ui.painter().text(db.left_center() + vec2(48.0 + name_w, 0.0), Align2::CENTER_CENTER, crate::app::LUCIDE_CHEVRON_DOWN.to_string(), lucide(14.0), TEXT);
+    ui.painter().line_segment([pos2(db.right() - 44.0, db.top() + 8.0), pos2(db.right() - 44.0, db.bottom() - 8.0)], Stroke::new(1.0, BORDER));
+    egui::Popup::menu(&dresp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| device_menu(app, ui));
+    // Canvas Settings (WorkspaceOptionsBar closure 0x1fa5de8: NewFFIcons 0xe9c1) beside the device.
+    let cs = Rect::from_center_size(pos2(full.right() - 31.0, tb.center().y), vec2(36.0, 36.0));
+    ui.painter().circle(cs.center(), 18.0, PANEL, Stroke::new(1.0, BORDER));
+    let cresp = ui.interact(cs, egui::Id::new("canvas_settings_button"), Sense::click());
+    ui.painter().text(cs.center(), Align2::CENTER_CENTER, LUCIDE_SLIDERS_HORIZONTAL.to_string(), FontId::new(17.0, egui::FontFamily::Name("lucide-light".into())), if cresp.hovered() { Color32::WHITE } else { TEXT });
+    let cresp = cresp.on_hover_text("Canvas Settings");
+    egui::Popup::menu(&cresp).show(|ui| canvas_settings_menu(ui, &mut app.canvas_settings, &mut app.project));
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("keep_common_properties_collapsed"), app.canvas_settings.keep_collapsed));
+    let rot = Rect::from_center_size(pos2(db.right() - 20.0, db.center().y), vec2(28.0, 28.0));
+    let rresp = ui.interact(rot, ui.id().with("rotate"), Sense::click());
+    ui.painter().text(rot.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("screen_rotation"), crate::nav_icons::font(18.0), TEXT);
+    if rresp.on_hover_text("Rotate").clicked() {
+        app.landscape = !app.landscape;
+        app.zoom = None;
+    }
+
+    // Editing a component banner
+    if let Editing::Component(_) = app.editing {
+        let r = Rect::from_center_size(pos2(full.center().x, full.top() + 30.0), vec2(260.0, 30.0));
+        ui.painter().rect_filled(r.translate(vec2(160.0, 0.0)), CornerRadius::same(8), Color32::from_rgb(0x26, 0x22, 0x4A));
+        ui.painter().text(r.translate(vec2(160.0, 0.0)).center(), Align2::CENTER_CENTER, format!("Editing component  ◇ {}", app.editing_name()), FontId::proportional(13.0), TEXT);
+    }
+
+    // PreviewQuickToggles.build (0x2808cc0): device frame ("bezel", Lucide 0xe163), system UI
+    // ("system_ui", 0xe435) and safe area ("safe_area", 0xe1cb); a divider; the keyboard
+    // ("keyboard", 0xe284); a divider; light or dark ("app_brightness": sun 0xe178 while dark,
+    // moon 0xe11e while light). Download screenshot is the older bar's (0x3fa6c00). These are
+    // view preferences, not project edits.
+    // "system UI" is only offered while the frame is on (0x28090cc).
+    let buttons = if app.canvas_frame { 6.0 } else { 5.0 };
+    let bb = Rect::from_center_size(pos2(full.center().x, full.bottom() - 30.0), vec2(buttons * 32.0 + 3.0 * 9.0 + 14.0, 36.0));
+    pill(ui, bb);
+    let mut bx = bb.left() + 8.0;
+    let lucide = |glyph: char| (glyph.to_string(), FontId::new(18.0, egui::FontFamily::Name("lucide-light".into())));
+    let bottom_btn = |ui: &mut Ui, bx: &mut f32, key: &str, (glyph, font): (String, FontId), on: bool, tip: &str| -> bool {
+        let r = Rect::from_min_size(pos2(*bx, bb.top() + 4.0), vec2(30.0, 28.0));
+        *bx += 32.0;
+        let resp = ui.interact(r, egui::Id::new(("canvas_preview_control", key)), Sense::click());
+        if on { ui.painter().rect_filled(r, 6, PANEL2); }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, font, if on { Color32::WHITE } else { MUTED });
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, tip));
+        resp.on_hover_text(tip).clicked()
+    };
+    // BuilderCapsuleDivider between the groups.
+    let divider = |ui: &mut Ui, bx: &mut f32| {
+        let x = *bx + 3.0;
+        ui.painter().line_segment([pos2(x, bb.top() + 10.0), pos2(x, bb.bottom() - 10.0)], Stroke::new(1.0, BORDER));
+        *bx += 9.0;
+    };
+    if bottom_btn(ui, &mut bx, "frame", lucide('\u{e163}'), app.canvas_frame,
+        if app.canvas_frame { "Hide device frame" } else { "Show device frame" }) {
+        app.canvas_frame = !app.canvas_frame;
+    }
+    if app.canvas_frame && bottom_btn(ui, &mut bx, "status", lucide('\u{e435}'), app.canvas_status_bar,
+        if app.canvas_status_bar { "Hide system UI" } else { "Show system UI" }) {
+        app.canvas_status_bar = !app.canvas_status_bar;
+    }
+    if bottom_btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), app.canvas_safe_area,
+        if app.canvas_safe_area { "Disable safe area" } else { "Enable safe area" }) {
+        app.canvas_safe_area = !app.canvas_safe_area;
+    }
+    divider(ui, &mut bx);
+    if bottom_btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), app.canvas_keyboard,
+        if app.canvas_keyboard { "Hide keyboard" } else { "Show keyboard" }) {
+        app.canvas_keyboard = !app.canvas_keyboard;
+    }
+    divider(ui, &mut bx);
+    if bottom_btn(ui, &mut bx, "dark", lucide(if app.canvas_dark { '\u{e178}' } else { '\u{e11e}' }), app.canvas_dark,
+        if app.canvas_dark { "Switch to light mode" } else { "Switch to dark mode" }) {
+        app.canvas_dark = !app.canvas_dark;
+    }
+    divider(ui, &mut bx);
+    if bottom_btn(ui, &mut bx, "screenshot", (crate::nav_icons::glyph("photo_camera").to_string(), crate::nav_icons::font(18.0)), false, "Download screenshot") {
+        if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.png", app.editing_name()))
+            .add_filter("PNG image", &["png"]).save_file() {
+            app.canvas_capture = Some((path, screen_rect, ui.ctx().pixels_per_point()));
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+        }
+    }
+
+    // side buttons near the device
+    let sb = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.top() + 14.0), vec2(30.0, 30.0));
+    let resp = ui.interact(sb, ui.id().with("sidebtn1"), Sense::click());
+    ui.painter().circle(sb.center(), 15.0, PANEL, Stroke::new(1.0, BORDER));
+    ui.painter().text(sb.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("web_asset"), crate::nav_icons::font(17.0), MUTED);
+    if resp.on_hover_text("Page settings").clicked() {
+        app.selected = None;
+        app.right = RightTab::Properties;
+    }
+    let sb2 = Rect::from_center_size(pos2((screen_rect.right() + 52.0).min(full.right() - 18.0), screen_rect.bottom() - 14.0), vec2(30.0, 30.0));
+    let resp2 = ui.interact(sb2, ui.id().with("sidebtn2"), Sense::click());
+    ui.painter().circle(sb2.center(), 15.0, PANEL, Stroke::new(1.0, BORDER));
+    ui.painter().text(sb2.center(), Align2::CENTER_CENTER, crate::nav_icons::glyph("call_to_action"), crate::nav_icons::font(17.0), MUTED);
+    if resp2.on_hover_text("Preview").clicked() {
+        app.start_preview();
+    }
+}
+
+/// Canvas Settings (CanvasSettingsMenuWidgetState 0x1e6f4e8, modern layout).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CanvasSettings {
+    pub adjust_text: bool,
+    /// Index into TEXT_STEPS.
+    pub text_step: usize,
+    pub snapping: bool,
+    pub snap: [f32; 2],
+    pub resize_bars: bool,
+    pub canvas_color: Option<Color32>,
+    pub show_overflows: bool,
+    pub keep_collapsed: bool,
+}
+
+impl Default for CanvasSettings {
+    fn default() -> Self {
+        Self { adjust_text: false, text_step: 3, snapping: false, snap: [SNAP_DEFAULT; 2], resize_bars: false, canvas_color: None, show_overflows: false, keep_collapsed: false }
+    }
+}
+
+/// The "Scale:" slider's steps (_buildTextScalerSlider 0x1e72a00 names them; the factors are
+/// estimated from the platforms' accessibility text sizes).
+pub const TEXT_STEPS: [(&str, f32); 7] = [("Smallest", 0.8), ("Smaller", 0.85), ("Small", 0.9), ("Default", 1.0), ("Big", 1.15), ("Bigger", 1.3), ("Biggest", 1.5)];
+/// Show Overflows draws the App's DebugOverflowIndicatorMixin: the last tenth of the box
+/// (_calculateOverflowRegions 0xfeacc0, PP+0x4978), the label 8.5 from the edge (PP+0x1b2a58),
+/// stripes repeating every Offset(10, 10) (_indicatorPaint 0xfeb4ec); label size 7.5 estimated.
+pub const OVERFLOW_BAND_SHARE: f32 = 0.1;
+pub const OVERFLOW_STRIPE_END: f32 = 10.0;
+/// Distance of the label from the overflowing edge (Offset(0, 8.5) PP+0x1b2a58, Offset(8.5, 0) PP+0x1b2a20).
+pub static OVERFLOW_LABEL_OFFSET: f64 = 8.5;
+pub const OVERFLOW_LABEL_SIZE: f32 = 7.5;
+
+/// The canvas selection's outline and name tag (measured on the live captures, converted from the
+/// display profile to sRGB: #239689, the theme's Success #249689).
+pub const SELECTION_TEAL: Color32 = Color32::from_rgb(0x24, 0x96, 0x89);
+
+/// Snap grid width and height: ↳ Width / ↳ Height 1.0 on round13/snapping-on.png.
+pub const SNAP_DEFAULT: f32 = 1.0;
+
+impl CanvasSettings {
+    pub fn text_scale(&self) -> f32 {
+        if self.adjust_text { TEXT_STEPS[self.text_step.min(TEXT_STEPS.len() - 1)].1 } else { 1.0 }
+    }
+}
+
+/// The canvas device menu as the original's (theme/20-devices.png): "Search devices...",
+/// "Frequently used", the Phones / Foldables / Tablets / Desktop groups with year and physical
+/// pixels under each name, and "Custom size (px)" with Apply.
+fn device_menu(app: &mut FlowApp, ui: &mut egui::Ui) {
+    let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
+    let search_id = egui::Id::new("device-menu-search");
+    let recent_id = egui::Id::new("device-menu-recent");
+    let mut query = ui.data(|d| d.get_temp::<String>(search_id).unwrap_or_default());
+    let current = app.current_device().name.to_string();
+    let mut recent: Vec<String> = ui.data(|d| d.get_temp(recent_id)).unwrap_or_else(|| vec![current.clone()]);
+    ui.set_width(300.0);
+    let field = ui.add_sized([300.0, 32.0], egui::TextEdit::singleline(&mut query).hint_text("Search devices...")
+        .vertical_align(egui::Align::Center).margin(egui::Margin { left: 30, right: 8, top: 0, bottom: 0 }));
+    ui.painter().text(field.rect.left_center() + vec2(15.0, 0.0), Align2::CENTER_CENTER, '\u{e151}'.to_string(), lucide(13.0), MUTED);
+    let needle = query.trim().to_lowercase();
+    let mut chosen: Option<usize> = None;
+    let mut forget: Option<String> = None;
+    let item = |ui: &mut egui::Ui, group: &str, name: &str, detail: &str, selected: bool, removable: bool, chosen: &mut Option<usize>, forget: &mut Option<String>| {
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::click());
+        if response.hovered() || selected { ui.painter().rect_filled(rect, 6, PANEL2); }
+        let glyph = match group { "Foldables" => '\u{e05f}', "Tablets" => '\u{e17e}', "Desktop" => '\u{e11d}', _ => '\u{e163}' };
+        ui.painter().text(rect.left_center() + vec2(14.0, 0.0), Align2::CENTER_CENTER, glyph.to_string(), lucide(14.0), TEXT);
+        ui.painter().text(rect.left_center() + vec2(30.0, -8.0), Align2::LEFT_CENTER, name, FontId::new(13.0, crate::render::bold_family()), TEXT);
+        ui.painter().text(rect.left_center() + vec2(30.0, 9.0), Align2::LEFT_CENTER, detail, FontId::proportional(12.0), MUTED);
+        if selected { ui.painter().text(rect.right_center() - vec2(if removable { 40.0 } else { 16.0 }, 0.0), Align2::CENTER_CENTER, '\u{e06c}'.to_string(), lucide(13.0), ACCENT_HI); }
+        let mut removed = false;
+        if removable {
+            let x = Rect::from_center_size(rect.right_center() - vec2(16.0, 0.0), vec2(18.0, 18.0));
+            ui.painter().text(x.center(), Align2::CENTER_CENTER, crate::app::LUCIDE_X.to_string(), lucide(11.0), MUTED);
+            if ui.interact(x, ui.id().with(("forget-device", name)), Sense::click()).clicked() { *forget = Some(name.to_string()); removed = true; }
+        }
+        if response.clicked() && !removed { *chosen = crate::screen::device_index(name); }
+    };
+    let detail = |name: &str| -> (String, String) {
+        for (group, list) in crate::screen::DEVICE_MENU {
+            if let Some((_, year, w, h)) = list.iter().find(|(n, ..)| *n == name) {
+                return (group.to_string(), if *year == 0 { format!("{w} × {h}") } else { format!("{year} · {w} × {h}") });
+            }
+        }
+        ("Phones".into(), String::new())
+    };
+    egui::ScrollArea::vertical().id_salt("device-menu-list").max_height(440.0).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        if needle.is_empty() && !recent.is_empty() {
+            ui.add_space(8.0);
+            ui.label(RichText::new("Frequently used").size(12.0).color(MUTED));
+            ui.add_space(4.0);
+            for name in recent.clone() {
+                let (group, text) = detail(&name);
+                ui.push_id(("recent", &name), |ui| item(ui, &group, &name, &text, name == current, true, &mut chosen, &mut forget));
+            }
+        }
+        for (group, list) in crate::screen::DEVICE_MENU {
+            let shown: Vec<_> = list.iter().filter(|(n, ..)| needle.is_empty() || n.to_lowercase().contains(&needle)).collect();
+            if shown.is_empty() { continue; }
+            ui.add_space(10.0);
+            ui.label(RichText::new(*group).size(12.0).color(MUTED));
+            ui.add_space(4.0);
+            for (name, year, w, h) in shown {
+                let text = if *year == 0 { format!("{w} × {h}") } else { format!("{year} · {w} × {h}") };
+                ui.push_id((group, name), |ui| item(ui, group, name, &text, *name == current, false, &mut chosen, &mut forget));
+            }
+        }
+    });
+    if let Some(name) = forget { recent.retain(|n| *n != name); }
+    ui.add_space(8.0);
+    let size_id = egui::Id::new("device-menu-custom-size");
+    let dev = app.current_device();
+    let mut size: [f32; 2] = ui.data(|d| d.get_temp(size_id)).unwrap_or([dev.w, dev.h]);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.label(RichText::new("Custom\nsize (px)").size(12.0).color(TEXT));
+        ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[0]).range(200.0..=4000.0).max_decimals(0));
+        ui.label(RichText::new("×").color(MUTED));
+        ui.add_sized([62.0, 28.0], egui::DragValue::new(&mut size[1]).range(200.0..=4000.0).max_decimals(0));
+        if crate::settings_ui::primary(ui, None, "Apply").clicked() {
+            app.custom_device = Some(size);
+            app.zoom = None;
+            ui.close();
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(size_id, size));
+    if let Some(index) = chosen {
+        app.device = index;
+        app.custom_device = None;
+        app.zoom = None;
+        let name = crate::screen::DEVICES[index].name.to_string();
+        recent.retain(|n| *n != name);
+        recent.insert(0, name);
+        recent.truncate(4);
+        ui.data_mut(|d| d.remove::<[f32; 2]>(size_id));
+        ui.close();
+    }
+    ui.data_mut(|d| { d.insert_temp(search_id, query); d.insert_temp(recent_id, recent); });
+}
+
+/// Canvas Settings as the live menu (round13/canvas-settings.png, snapping-on.png): CANVAS (Enable
+/// Snapping with ↳ Width / ↳ Height, Show Resize Bars, Set Canvas Color), PREVIEW (Show Overflows,
+/// Adjust Text Sizing, Display Language) and PROPERTIES PANEL. The builder's light look is a
+/// command ("Light Mode" / "Dark Mode") of the search bar, not an item of this menu.
+fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crate::model::Project) {
+    ui.set_min_width(300.0);
+    // _buildSectionHeader 0x1e733d8.
+    let header = |ui: &mut Ui, text: &str| {
+        ui.add_space(6.0);
+        ui.label(RichText::new(text).size(12.0).color(MUTED).strong());
+    };
+    let toggle = |ui: &mut Ui, value: &mut bool, label: &str, help: &str| {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(label).size(13.0).color(TEXT)).on_hover_text(help);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { crate::right::toggle(ui, value).on_hover_text(help); });
+        });
+    };
+    header(ui, "CANVAS");
+    toggle(ui, &mut cs.snapping, "Enable Snapping", "Widget width/height will be snapped to multiples of the value specified below.");
+    if cs.snapping {
+        for (label, slot) in [("↳  Width", 0usize), ("↳  Height", 1)] {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(label).size(13.0).color(TEXT));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add_sized([130.0, 28.0], egui::DragValue::new(&mut cs.snap[slot]).range(0.1..=500.0).speed(0.5).min_decimals(1));
+                });
+            });
+        }
+    }
+    toggle(ui, &mut cs.resize_bars, "Show Resize Bars", "Enables the handlebars allowing you to resize the preview screen to any custom size.");
+    // _buildCanvasColorRow (0x1e7129c): CanvasSettingsLabelWithTooltip.
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Set Canvas Color").size(13.0).color(TEXT)).on_hover_text("Change the background color of the canvas.");
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let mut colour = cs.canvas_color.unwrap_or(BG);
+            if ui.color_edit_button_srgba(&mut colour).changed() { cs.canvas_color = Some(colour); }
+        });
+    });
+    ui.separator();
+    header(ui, "PREVIEW");
+    toggle(ui, &mut cs.show_overflows, "Show Overflows", "Whether to show overflow errors as they will appear in Test Mode.");
+    toggle(ui, &mut cs.adjust_text, "Adjust Text Sizing", "Preview the app with different text scale settings.");
+    if cs.adjust_text {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("Scale: {}", TEXT_STEPS[cs.text_step.min(6)].0)).size(12.5).color(TEXT));
+            // _buildTextScalerSlider (0x1e72a00): 116 wide, 6 divisions from 0 to 6.
+            ui.spacing_mut().slider_width = 116.0;
+            ui.add(egui::Slider::new(&mut cs.text_step, 0..=TEXT_STEPS.len() - 1).show_value(false));
+        });
+    }
+    // The language the canvas shows (App Settings › Languages › Display Language, "lang.preview").
+    let languages: Vec<String> = crate::settings::rows(project, "lang.list").into_iter().filter_map(|r| r.first().cloned()).collect();
+    let primary = crate::settings::get(project, "lang.default", "en");
+    let display = crate::settings::get(project, "lang.preview", &primary);
+    let name = |code: &str| crate::languages::CATALOG.iter().find(|(c, _)| *c == code).map(|(_, n)| n.to_string()).unwrap_or_else(|| code.to_string());
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Display Language").size(13.0).color(TEXT)).on_hover_text("Language displayed in the app builder canvas.");
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            egui::ComboBox::from_id_salt("canvas-display-language").width(110.0).selected_text(name(&display)).show_ui(ui, |ui| {
+                for code in &languages {
+                    if ui.selectable_label(*code == display, name(code)).clicked() { project.settings.insert("lang.preview".into(), code.clone()); }
+                }
+            });
+        });
+    });
+    ui.separator();
+    header(ui, "PROPERTIES PANEL");
+    toggle(ui, &mut cs.keep_collapsed, "Keep Common Properties Collapsed", "When enabled, the Visibility, Padding, and Alignment sections in the property panel will remain collapsed by default.");
+}
+
+/// The widget resize handles (round13/image-selected.png): on the selected widget, a pill on the
+/// right edge when its width is fixed and one on the bottom edge when its height is fixed, filled
+/// #C8E5E2 with a #324E4B edge (sRGB). Dragging resizes the widget (both sides move for a centred
+/// widget, as image-resized.png: 200 → 273.9 for a 37 px pull); with Enable Snapping the size
+/// goes to multiples of ↳ Width / ↳ Height.
+fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render::Placed], s: f32) {
+    let Some(id) = app.selected else { return };
+    let Some(sel) = placed.iter().find(|p| p.id == id) else { return };
+    let Some(root) = app.root() else { return };
+    if root.id == id { return; }
+    let Some(node) = root.find(id) else { return };
+    let fixed = [node.props.width_mode == SizeMode::Fixed, node.props.height_mode == SizeMode::Fixed];
+    let parent_rect = root.parent_of(id).and_then(|(pid, _)| placed.iter().find(|p| p.id == pid)).map(|p| p.rect);
+    let centred = [parent_rect.is_some_and(|r| (r.center().x - sel.rect.center().x).abs() < 1.0), parent_rect.is_some_and(|r| (r.center().y - sel.rect.center().y).abs() < 1.0)];
+    let rect = sel.rect;
+    let (snapping, snap) = (app.canvas_settings.snapping, app.canvas_settings.snap);
+    for axis in 0..2 {
+        if !fixed[axis] { continue; }
+        let (center, size) = if axis == 0 { (rect.right_center(), vec2(8.0, 24.0)) } else { (rect.center_bottom(), vec2(24.0, 8.0)) };
+        let handle = Rect::from_center_size(center, size);
+        let response = ui.interact(handle.expand(4.0), egui::Id::new(("widget-resize-handle", id, axis)), Sense::drag());
+        let response = response.on_hover_cursor(if axis == 0 { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical });
+        ui.painter().rect(handle, CornerRadius::same(4), Color32::from_rgb(0xC8, 0xE5, 0xE2), Stroke::new(1.0, Color32::from_rgb(0x32, 0x4E, 0x4B)), StrokeKind::Inside);
+        let start_id = egui::Id::new(("widget-resize-start", id, axis));
+        let Some(node) = app.selected_node_mut() else { return };
+        let value = if axis == 0 { &mut node.props.width } else { &mut node.props.height };
+        if response.drag_started() { ui.data_mut(|d| d.insert_temp(start_id, (*value, 0.0f32))); }
+        if response.dragged() {
+            let (start, pulled) = ui.data(|d| d.get_temp::<(f32, f32)>(start_id)).unwrap_or((*value, 0.0));
+            let pulled = pulled + response.drag_delta()[axis] / s.max(0.01);
+            ui.data_mut(|d| d.insert_temp(start_id, (start, pulled)));
+            let mut next = (start + pulled * if centred[axis] { 2.0 } else { 1.0 }).max(0.0);
+            if snapping && snap[axis] > 0.0 { next = (next / snap[axis]).round() * snap[axis]; }
+            *value = (next * 10.0).round() / 10.0;
+        }
+    }
+}
+
+/// Show Resize Bars (round13/resize-bars-on.png, resize-dragged.png): grips 4 × 20 (#636A72) 9
+/// from the right and bottom edges of the screen and a corner grip; dragging resizes the preview
+/// screen about its centre and the device becomes "Custom" (the scale stays while dragging).
+fn screen_resize_bars(app: &mut FlowApp, ui: &mut Ui, screen: Rect, dsize: egui::Vec2, s: f32) {
+    let grip = Color32::from_rgb(0x63, 0x6A, 0x72);
+    let bars = [
+        (0usize, Rect::from_center_size(screen.right_center() + vec2(9.0, 0.0), vec2(4.0, 20.0)), egui::CursorIcon::ResizeHorizontal),
+        (1, Rect::from_center_size(screen.center_bottom() + vec2(0.0, 9.0), vec2(20.0, 4.0)), egui::CursorIcon::ResizeVertical),
+        (2, Rect::from_center_size(screen.right_bottom() + vec2(6.0, 6.0), vec2(12.0, 12.0)), egui::CursorIcon::ResizeNwSe),
+    ];
+    for (which, rect, cursor) in bars {
+        let response = ui.interact(rect.expand(5.0), egui::Id::new(("screen-resize-bar", which)), Sense::drag()).on_hover_cursor(cursor);
+        let colour = if response.hovered() || response.dragged() { ACCENT_HI } else { grip };
+        if which == 2 {
+            for k in [0.0, 4.0] {
+                ui.painter().line_segment([rect.right_top() + vec2(-k, 2.0 + k), rect.left_bottom() + vec2(2.0 + k, -k)], Stroke::new(1.5, colour));
+            }
+        } else {
+            ui.painter().rect_filled(rect, CornerRadius::same(2), colour);
+        }
+        let start_id = egui::Id::new(("screen-resize-start", which));
+        if response.drag_started() {
+            ui.data_mut(|d| d.insert_temp(start_id, (dsize, egui::Vec2::ZERO)));
+            app.zoom = Some(s);
+        }
+        if response.dragged() {
+            let (start, pulled) = ui.data(|d| d.get_temp::<(egui::Vec2, egui::Vec2)>(start_id)).unwrap_or((dsize, egui::Vec2::ZERO));
+            let pulled = pulled + response.drag_delta() / s.max(0.01);
+            ui.data_mut(|d| d.insert_temp(start_id, (start, pulled)));
+            let w = if which != 1 { (start.x + 2.0 * pulled.x).round().max(200.0) } else { start.x };
+            let h = if which != 0 { (start.y + 2.0 * pulled.y).round().max(200.0) } else { start.y };
+            app.custom_device = Some(if app.landscape { [h, w] } else { [w, h] });
+        }
+    }
+}
+
+// ---------------------------------------------------------------- preview
+
+/// A Mouse Region's Mouse Cursor as egui's (Automatic leaves the cursor alone).
+fn mouse_cursor(name: &str) -> Option<egui::CursorIcon> {
+    use egui::CursorIcon as C;
+    Some(match name {
+        "Basic" => C::Default, "Click" => C::PointingHand, "Text" => C::Text, "Forbidden" => C::NotAllowed,
+        "Grab" => C::Grab, "Grabbing" => C::Grabbing, "Move" => C::Move, "Help" => C::Help, "Wait" => C::Wait,
+        "Precise" => C::Crosshair, "None" => C::None, _ => return None,
+    })
+}
+
+pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
+    let full = ui.max_rect();
+    ui.painter().rect_filled(full, CornerRadius::ZERO, Color32::from_rgb(0x10, 0x11, 0x14));
+    let dev = &app.current_device();
+    let dsize = device_size(dev, app.landscape);
+    let s = fit_scale(full, dsize).min(1.2);
+
+    // header
+    let hb = Rect::from_center_size(pos2(full.center().x, full.top() + 30.0), vec2(470.0, 38.0));
+    pill(ui, hb);
+    let hbtn = |ui: &mut Ui, x: f32, w: f32, text: &str| -> bool {
+        let r = Rect::from_min_size(pos2(x, hb.top() + 5.0), vec2(w, 28.0));
+        let resp = ui.interact(r, ui.id().with(("pvh", text)), Sense::click());
+        if resp.hovered() {
+            ui.painter().rect_filled(r, CornerRadius::same(6), PANEL2);
+        }
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, text, FontId::proportional(13.0), TEXT);
+        resp.clicked()
+    };
+    let x = hb.left() + 10.0;
+    ui.painter().text(pos2(x + 8.0, hb.center().y), Align2::LEFT_CENTER, "●", FontId::proportional(12.0), GREEN);
+    ui.painter().text(pos2(x + 22.0, hb.center().y), Align2::LEFT_CENTER, "Preview Mode", FontId::new(13.5, crate::render::bold_family()), TEXT);
+    let x = x + 132.0;
+    let dark = app.preview.as_ref().map(|p| p.dark).unwrap_or(false);
+    if hbtn(ui, x, 86.0, if dark { "☾ Dark" } else { "☀ Light" }) {
+        if let Some(p) = app.preview.as_mut() {
+            p.dark = !p.dark;
+        }
+    }
+    if hbtn(ui, x + 90.0, 86.0, "⟳ Restart") {
+        app.start_preview();
+    }
+    if hbtn(ui, x + 180.0, 120.0, "✕ Exit Preview") {
+        app.preview = None;
+        return;
+    }
+
+    let center = pos2(full.center().x, full.top() + 60.0 + (full.height() - 110.0) / 2.0 + 10.0);
+    let painter = ui.painter().clone();
+    let screen_rect = draw_frame(&painter, center, dsize * s, dev, s);
+    ui.ctx().data_mut(|data| data.insert_temp(egui::Id::new(crate::light_editor::KEEP_RECT), screen_rect));
+
+    let Some(mut pv) = app.preview.take() else { return };
+    pv.rt.text_scale = Some(app.canvas_settings.text_scale());
+    let page_id = *pv.stack.last().unwrap_or(&app.project.initial_page);
+    let Some(page) = app.project.page(page_id).cloned() else {
+        app.preview = None;
+        return;
+    };
+    let args = ScreenArgs {
+        chrome: None,
+        project: &app.project,
+        root: &page.root,
+        page: Some(&page),
+        rt: &pv.rt,
+        dark: pv.dark,
+        preview: true,
+        viewport: dsize,
+        time: app.time,
+        anim_t0: pv.t0,
+        s,
+        scroll: pv.scroll,
+        can_go_back: pv.stack.len() > 1,
+        device: dev,
+    };
+    // page transition (TransitionInfo: fade by default, 300 ms)
+    let (tkind, tms) = pv.transition.clone();
+    let tt = if tms > 0.0 { (((app.time - pv.t0) * 1000.0) as f32 / tms).clamp(0.0, 1.0) } else { 1.0 };
+    let ease = 1.0 - (1.0 - tt).powi(3);
+    let mut screen_painter = painter.with_clip_rect(screen_rect);
+    let mut shown = screen_rect;
+    if tt < 1.0 {
+        let (w, h) = (screen_rect.width(), screen_rect.height());
+        match tkind.as_str() {
+            "Right to Left" => shown = shown.translate(vec2(w * (1.0 - ease), 0.0)),
+            "Left to Right" => shown = shown.translate(vec2(-w * (1.0 - ease), 0.0)),
+            "Top to Bottom" => shown = shown.translate(vec2(0.0, -h * (1.0 - ease))),
+            "Bottom to Top" => shown = shown.translate(vec2(0.0, h * (1.0 - ease))),
+            "Scale" => shown = Rect::from_center_size(screen_rect.center(), screen_rect.size() * (0.6 + 0.4 * ease)),
+            "None" => {}
+            _ => screen_painter.multiply_opacity(ease),
+        }
+        ui.ctx().request_repaint();
+    }
+    let out = draw_screen(&screen_painter, shown, &args);
+    pv.scrollables = out.placed.iter().filter(|p| p.scroll_extent > 0.0).map(|p| p.id).collect();
+    // The wheel over a scrollable moves it (its deepest one), not the page.
+    let (wheel, pointer) = ui.input(|i| (i.smooth_scroll_delta.y, i.pointer.hover_pos()));
+    let mut wheel_used = false;
+    if wheel != 0.0 {
+        if let Some(area) = pointer.and_then(|at| out.placed.iter().filter(|p| p.scroll_extent > 0.0 && p.rect.contains(at)).max_by_key(|p| p.depth)) {
+            let state = pv.rt.vals.entry(area.id).or_default();
+            let current = state.scroll_fraction.take().map(|f| f * area.scroll_extent).unwrap_or(state.scroll);
+            state.scroll = (current - wheel / s.max(0.01)).clamp(0.0, area.scroll_extent);
+            wheel_used = true;
+            ui.ctx().request_repaint();
+        }
+    }
+    let _ = wheel_used;
+    let furthest = (out.content_h - out.body.height()).max(0.0);
+    // Theme › Scrollbar: the thumb on the page and on each scrollable, always when "Thumb always
+    // visible" is on, otherwise while it scrolls.
+    {
+        let get = |k: &str| crate::settings::get(&app.project, &format!("theme.scrollbar.{k}"), "");
+        let num = |k: &str, d: f32| get(k).trim().parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(d);
+        let always = get("always") == "true";
+        let thumb = app.project.theme.colors.iter().find(|c| c.name == get("thumb")).map(|c| crate::render::c32(if pv.dark { c.dark } else { c.light }))
+            .unwrap_or(if pv.dark { Color32::from_white_alpha(120) } else { Color32::from_black_alpha(110) });
+        let (thick, radius, min_len, main_m, cross_m) = (num("thickness", 4.0) * s, num("radius", 8.0) * s, num("min_thumb", 18.0) * s, num("main_margin", 0.0) * s, num("cross_margin", 2.0) * s);
+        let moving = wheel != 0.0;
+        let mut bars: Vec<(Rect, f32, f32)> = Vec::new();
+        if furthest > 0.0 { bars.push((out.body, pv.scroll / furthest.max(1.0), out.body.height() / out.content_h.max(1.0))); }
+        for area in out.placed.iter().filter(|p| p.scroll_extent > 0.0) {
+            let state = pv.rt.vals.get(&area.id);
+            let offset = state.and_then(|v| v.scroll_fraction).unwrap_or_else(|| state.map(|v| v.scroll).unwrap_or(0.0) / area.scroll_extent.max(1.0));
+            let visible = area.rect.height() / (area.rect.height() + area.scroll_extent * s).max(1.0);
+            bars.push((area.rect, offset.clamp(0.0, 1.0), visible));
+        }
+        if always || moving {
+            for (rect, at, visible) in bars {
+                let track = rect.height() - 2.0 * main_m;
+                let len = (track * visible).max(min_len).min(track);
+                let top = rect.top() + main_m + (track - len) * at;
+                let bar = Rect::from_min_size(pos2(rect.right() - cross_m - thick, top), vec2(thick, len));
+                screen_painter.rect_filled(bar, CornerRadius::same(radius.min(255.0) as u8), thumb);
+            }
+        }
+    }
+    if let Some(fraction) = pv.scroll_fraction.take() {
+        pv.scroll = furthest * fraction;
+    }
+    // Scroll To Index: the page moves so the generated item's top sits at the alignment.
+    if let Some((list, index, alignment)) = pv.scroll_to_item.take() {
+        let template = crate::app::find_node(&app.project, list).and_then(|n| n.children.first()).map(|t| t.id);
+        if let (Some(area), Some(template)) = (out.placed.iter().find(|p| p.id == list).map(|p| p.rect), template) {
+            let items: Vec<Rect> = out.placed.iter().filter(|p| p.id == template && area.contains(p.rect.center())).map(|p| p.rect).collect();
+            if let Some(item) = items.get(index) {
+                pv.scroll = (pv.scroll + item.top() - out.body.top() - alignment * out.body.height()).max(0.0);
+            }
+        }
+    }
+    pv.scroll = pv.scroll.min(furthest);
+    let renderer_for_chips = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
+    let chip_layout: Vec<(u64, Vec<Rect>)> = out
+        .placed
+        .iter()
+        .filter(|p| p.kind == Kind::ChoiceChips)
+        .filter_map(|p| crate::app::find_node(&app.project, p.id).map(|n| (p.id, chip_rects(&renderer_for_chips, n, p.rect))))
+        .collect();
+    let calendar_layout: Vec<(u64, Vec<(u32, Rect)>)> =
+        out.placed.iter().filter(|p| p.kind == Kind::Calendar).map(|p| (p.id, crate::extra::calendar_days_for(&renderer_for_chips, p.rect, crate::app::find_node(&app.project, p.id).map(|n| &n.props)))).collect();
+    drop(renderer_for_chips);
+
+    // scrolling
+    let body_resp = ui.interact(out.body, ui.id().with("pvbody"), Sense::hover());
+    if body_resp.hovered() {
+        let dy = ui.input(|i| i.smooth_scroll_delta.y);
+        let max = (out.content_h - out.body.height()).max(0.0);
+        pv.scroll = (pv.scroll - dy).clamp(0.0, max);
+    }
+
+    let mut to_run: Vec<Action> = vec![];
+    let pointer = ui.input(|i| i.pointer.interact_pos());
+    // Reorderable ListViews: each generated item and where it can be picked up (the default
+    // drag_handle icon at the end, the whole item, or the custom handle at the item's end).
+    let reorder_lists: Vec<(u64, Vec<Rect>, Vec<Rect>)> = out
+        .placed
+        .iter()
+        .filter(|p| p.kind == Kind::ListView)
+        .filter_map(|p| {
+            let n = crate::app::find_node(&app.project, p.id)?;
+            let lv = &n.props.list_view;
+            if !lv.reorderable {
+                return None;
+            }
+            let template = n.children.first()?.id;
+            let items: Vec<Rect> = out.placed.iter().filter(|q| q.id == template && p.rect.contains(q.rect.center())).map(|q| q.rect).collect();
+            let zones = items
+                .iter()
+                .map(|item| match lv.drag_handle {
+                    DragHandle::EntireItem => *item,
+                    DragHandle::Default => Rect::from_min_max(pos2(p.rect.right() - 40.0 * s, item.top()), pos2(p.rect.right(), item.bottom())),
+                    DragHandle::Custom => Rect::from_min_max(pos2(item.right() - crate::extra::CUSTOM_HANDLE_ZONE * s, item.top()), item.max),
+                })
+                .collect();
+            Some((p.id, items, zones))
+        })
+        .collect();
+    for pl in &out.placed {
+        let Some(node) = crate::app::find_node(&app.project, pl.id) else { continue };
+        let r = pl.rect.intersect(out.body);
+        if !r.is_positive() {
+            continue;
+        }
+        let k = node.kind;
+        let input = matches!(
+            k,
+            Kind::TextField
+                | Kind::Checkbox
+                | Kind::CheckboxListTile
+                | Kind::Switch
+                | Kind::SwitchListTile
+                | Kind::Slider
+                | Kind::DropDown
+                | Kind::RadioButton
+                | Kind::ChoiceChips
+                | Kind::RatingBar
+                | Kind::CountController
+                | Kind::PinCode
+                | Kind::TabBar
+                | Kind::PageView
+                | Kind::Expandable
+                | Kind::ToggleIcon
+                | Kind::Timer
+                | Kind::Carousel
+                | Kind::SwipeableStack
+                | Kind::FlippableCard
+                | Kind::SlidableListTile
+                | Kind::CheckboxGroup
+                | Kind::Signature
+                | Kind::LanguageSelector
+                | Kind::PlacePicker
+                | Kind::VideoPlayer
+                | Kind::AudioPlayer
+                | Kind::YoutubePlayer
+                | Kind::MuxBroadcast
+                | Kind::Calendar
+                | Kind::PaginatedDataTable
+                | Kind::PdfViewer
+                | Kind::GoogleMap
+                | Kind::ChatPage
+                | Kind::GenUIChat
+        );
+        // A Mouse Region's Mouse Cursor while the pointer is over it (a child's own cursor, set
+        // after, wins as in Flutter).
+        if k == Kind::MouseRegion && ui.input(|i| i.pointer.hover_pos()).is_some_and(|q| r.contains(q)) {
+            if let Some(icon) = mouse_cursor(&crate::widget_specs::text(&node.props, k, "cursor")) { ui.ctx().set_cursor_icon(icon); }
+        }
+        // A Tooltip shows on its Trigger Mode: a tap, or a long press (a secondary click here),
+        // for its Show Duration (1.5 s until set).
+        if k == Kind::Tooltip {
+            let (tap, long, at) = ui.input(|i| (i.pointer.primary_clicked(), i.pointer.secondary_clicked(), i.pointer.interact_pos()));
+            let trigger = node.props.form.tooltip_trigger.as_str();
+            if at.is_some_and(|q| r.contains(q)) && ((trigger == "Tap" && tap) || (trigger == "Long Press" && long)) {
+                let ms = crate::widget_specs::opt(&node.props, k, "show").unwrap_or(1500.0);
+                pv.tooltip = Some((pl.id, app.time + ms as f64 / 1000.0));
+            }
+        }
+        if !input && node.flows.is_empty() {
+            continue;
+        }
+        let key = (pl.id, pl.in_component);
+        if k == Kind::TextField {
+            // A failed field's message line stays under the box.
+            let field = if pv.rt.constants.contains_key(&format!("error.{}", pl.id)) { Rect::from_min_size(pl.rect.min, vec2(pl.rect.width(), pl.rect.height() - 22.0 * s)) } else { pl.rect };
+            let v = pv.rt.vals.entry(pl.id).or_default();
+            let mut inner = field.shrink2(vec2(14.0 * s, 8.0 * s));
+            if !node.props.icon.is_empty() && node.props.icon != "star" {
+                inner.min.x += 24.0 * s;
+            }
+            let te = egui::TextEdit::singleline(&mut v.text)
+                .hint_text(RichText::new(&node.props.label).color(crate::render::c32(app.project.theme.color("Secondary Text", pv.dark))))
+                .password(node.props.obscure)
+                .frame(false)
+                .font(FontId::proportional(14.0 * s))
+                .text_color(crate::render::c32(app.project.theme.color("Primary Text", pv.dark)))
+                .vertical_align(egui::Align::Center);
+            let resp = ui.put(inner, te);
+            pv.rt.constants.insert(format!("focus.{}", pl.id), resp.has_focus().to_string());
+            for flow in &node.flows {
+                if (flow.trigger == Trigger::OnFocusChange && (resp.gained_focus() || resp.lost_focus())) ||
+                    (flow.trigger == Trigger::OnSubmit && resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+                    to_run.extend(flow.actions.clone());
+                }
+            }
+            if resp.changed() {
+                pv.rt.constants.remove(&format!("error.{}", pl.id));
+                for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnChanged) {
+                    to_run.extend(f.actions.clone());
+                }
+            }
+            continue;
+        }
+        if matches!(k, Kind::ChatPage | Kind::GenUIChat) {
+            let input = Rect::from_min_max(pos2(pl.rect.left() + 26.0 * s, pl.rect.bottom() - 54.0 * s), pl.rect.max - vec2(48.0 * s, 10.0 * s));
+            let v = pv.rt.vals.entry(pl.id).or_default();
+            let te = egui::TextEdit::singleline(&mut v.draft)
+                .hint_text(RichText::new(&node.props.hint).color(Color32::TRANSPARENT))
+                .frame(false)
+                .font(FontId::proportional(14.0 * s))
+                .text_color(crate::render::c32(app.project.theme.color("Primary Text", pv.dark)))
+                .vertical_align(egui::Align::Center);
+            let resp = ui.put(input, te);
+            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !v.draft.trim().is_empty() {
+                v.text = std::mem::take(&mut v.draft);
+            }
+            continue;
+        }
+        let resp = ui.interact(r, ui.id().with(("pv", key)), Sense::click_and_drag());
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        let mut changed = false;
+        // A tap on a slid-open tile's action runs that action instead of the tile's On Tap.
+        let mut pane_tap = false;
+        let p = &node.props;
+        let local = pointer.map(|q| q - pl.rect.min).unwrap_or_default();
+        let v = pv.rt.vals.entry(pl.id).or_default();
+        match k {
+            Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::ToggleIcon => {
+                if resp.clicked() {
+                    v.on = Some(!v.on.unwrap_or(p.checked));
+                    changed = true;
+                }
+            }
+            Kind::Timer => {
+                if resp.clicked() {
+                    if v.num.is_none() {
+                        v.num = Some(p.value);
+                    }
+                    v.on = Some(!v.on.unwrap_or(false));
+                }
+            }
+            Kind::Slider => {
+                if resp.dragged() || resp.clicked() {
+                    let t = ((local.x - 10.0 * s) / (pl.rect.width() - 20.0 * s)).clamp(0.0, 1.0);
+                    v.num = Some(p.min + (p.max - p.min) * t);
+                    changed = true;
+                }
+            }
+            // A DropDown or Language Selector opens its menu; a second tap closes it.
+            Kind::DropDown | Kind::LanguageSelector => {
+                if resp.clicked() {
+                    pv.menu = if pv.menu == Some(pl.id) { None } else { Some(pl.id) };
+                    pv.menu_search.clear();
+                }
+            }
+            Kind::RadioButton => {
+                if resp.clicked() {
+                    let i = (local.y / (36.0 * s)) as usize;
+                    if i < p.options.len() {
+                        v.sel = Some(i);
+                        changed = true;
+                    }
+                }
+            }
+            Kind::ChoiceChips => {
+                if resp.clicked() {
+                    if let (Some(q), Some((_, rects))) = (pointer, chip_layout.iter().find(|c| c.0 == pl.id)) {
+                        if let Some(i) = rects.iter().position(|r| r.contains(q)) {
+                            v.sel = Some(i);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            Kind::RatingBar => {
+                if resp.clicked() {
+                    let step = (p.icon_size + 4.0) * s;
+                    v.num = Some(((local.x / step).floor() + 1.0).clamp(0.0, p.max));
+                    changed = true;
+                }
+            }
+            Kind::CountController => {
+                if resp.clicked() {
+                    // canDecrement / canIncrement: minimum == null || count -/+ step stays within it
+                    let cur = v.num.unwrap_or(p.value);
+                    let step = if p.step > 0.0 { p.step } else { 1.0 };
+                    let next = if local.x < pl.rect.width() / 3.0 {
+                        Some(cur - step)
+                    } else if local.x > pl.rect.width() * 2.0 / 3.0 {
+                        Some(cur + step)
+                    } else {
+                        None
+                    };
+                    if let Some(n) = next {
+                        if !p.limit || (n >= p.min && n <= p.max) {
+                            v.num = Some(n);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            Kind::PinCode => {
+                if resp.clicked() {
+                    pv.focus_pin = Some(pl.id);
+                }
+            }
+            Kind::TabBar => {
+                let (_, tabs, _) = crate::render::tab_bar_geometry(node, pl.rect, s);
+                if let Some(i) = resp.interact_pointer_pos().filter(|_| resp.clicked()).and_then(|at| tabs.iter().position(|r| r.contains(at))) {
+                    v.sel = Some(i);
+                }
+            }
+            Kind::PageView => {
+                if resp.clicked() {
+                    let n = node.children.len().max(1);
+                    v.sel = Some((v.sel.unwrap_or(0) + 1) % n);
+                }
+            }
+            // Tap Header to Toggle; Tap Body to Expand (when collapsed) or to Collapse (when open).
+            Kind::Expandable => {
+                if resp.clicked() {
+                    use crate::widget_specs as ws;
+                    let open = v.on.unwrap_or_else(|| ws::on(p, k, "initial"));
+                    let toggle = if local.y < 48.0 * s { ws::on(p, k, "tap_header") } else if open { ws::on(p, k, "tap_collapse") } else { ws::on(p, k, "tap_expand") };
+                    if toggle {
+                        v.on = Some(!open);
+                        changed = true;
+                    }
+                }
+            }
+            // Allowed Swipe Direction, Swipe Threshold (a percentage of the card's width) and Loop:
+            // without it the stack ends once every card has gone.
+            Kind::SwipeableStack => {
+                use crate::widget_specs as ws;
+                let n = node.children.len().max(1);
+                let direction = ws::text(p, k, "direction");
+                let looping = ws::on(p, k, "loop");
+                let ended = !looping && v.sel.unwrap_or(0) >= n;
+                if resp.dragged() && !ended {
+                    let d = resp.drag_delta() / s;
+                    if direction != "Vertical" { v.num = Some(v.num.unwrap_or(0.0) + d.x); }
+                    if direction != "Horizontal" { v.drag_y += d.y; }
+                }
+                if resp.drag_stopped() {
+                    let width = (pl.rect.width() - 2.0 * crate::extra::SWIPE_PAD_X * s) / s;
+                    let threshold = ws::opt(p, k, "threshold").map(|t| t / 100.0).unwrap_or(crate::extra::SWIPE_THRESHOLD);
+                    if !ended && vec2(v.num.unwrap_or(0.0), v.drag_y).length() > width * threshold {
+                        v.sel = Some(v.sel.unwrap_or(0) + 1);
+                        changed = true;
+                    }
+                    v.num = Some(0.0);
+                    v.drag_y = 0.0;
+                } else if resp.clicked() && !ended {
+                    v.sel = Some(v.sel.unwrap_or(0) + 1);
+                    changed = true;
+                }
+                if looping { v.sel = v.sel.map(|i| i % n); }
+            }
+            Kind::Carousel => {
+                if resp.clicked() {
+                    let n = node.children.len().max(1);
+                    v.sel = Some((v.sel.unwrap_or(0) + 1) % n);
+                    changed = true;
+                }
+            }
+            // Slidable: dragging left opens the action pane, right closes it; it settles open
+            // past half the pane (estimated). A tapped action runs and closes the tile
+            // (SlidableAction autoClose); a tap elsewhere opens or closes it.
+            Kind::SlidableListTile => {
+                let actions: Vec<&Node> = node.children.iter().filter(|c| c.kind == Kind::SlidableActionWidget).collect();
+                let pane_w = (pl.rect.width() * 0.25 * actions.len() as f32).min(pl.rect.width());
+                let open = v.on.unwrap_or(false);
+                if resp.dragged() && !actions.is_empty() {
+                    v.num = Some(v.num.unwrap_or(0.0) + resp.drag_delta().x / s);
+                }
+                if resp.drag_stopped() {
+                    let offset = (if open { pane_w } else { 0.0 }) - v.num.unwrap_or(0.0) * s;
+                    v.on = Some(offset > pane_w * crate::extra::SLIDABLE_OPEN_THRESHOLD);
+                    v.num = Some(0.0);
+                } else if resp.clicked() {
+                    let left = pl.rect.right() - pane_w;
+                    if let (true, Some(q)) = (open && !actions.is_empty(), pointer) {
+                        if q.x >= left {
+                            let index = (((q.x - left) / (pane_w / actions.len() as f32)) as usize).min(actions.len() - 1);
+                            for f in actions[index].flows.iter().filter(|f| f.trigger == Trigger::OnTap) {
+                                to_run.extend(f.actions.clone());
+                            }
+                            pane_tap = true;
+                        }
+                    }
+                    v.on = Some(!open);
+                    changed = true;
+                }
+            }
+            // Flip on Tap turns the card over (the start of the flip kept for its animation).
+            Kind::FlippableCard => {
+                if resp.clicked() && crate::widget_specs::on(p, k, "flip_tap") {
+                    v.on = Some(!v.on.unwrap_or(false));
+                    v.num = Some(app.time as f32);
+                    changed = true;
+                }
+            }
+            // A tap plays or pauses; an Auto Play video starts playing.
+            Kind::VideoPlayer | Kind::AudioPlayer | Kind::YoutubePlayer | Kind::MuxBroadcast => {
+                if resp.clicked() {
+                    let auto = k == Kind::VideoPlayer && crate::widget_specs::on(p, k, "autoplay");
+                    v.on = Some(!v.on.unwrap_or(auto));
+                    changed = true;
+                }
+            }
+            Kind::CheckboxGroup => {
+                if resp.clicked() {
+                    let i = (local.y / (36.0 * s)) as usize;
+                    if i < p.options.len() {
+                        if let Some(pos) = v.multi.iter().position(|x| *x == i) {
+                            v.multi.remove(pos);
+                        } else {
+                            v.multi.push(i);
+                        }
+                        changed = true;
+                    }
+                }
+            }
+            Kind::Signature => {
+                let norm = |q: egui::Pos2| (((q.x - pl.rect.left()) / pl.rect.width()).clamp(0.0, 1.0), ((q.y - pl.rect.top()) / pl.rect.height()).clamp(0.0, 1.0));
+                if resp.double_clicked() {
+                    v.points.clear();
+                } else if resp.drag_started() {
+                    v.points.push(vec![]);
+                }
+                if resp.dragged() {
+                    if let Some(q) = pointer {
+                        if v.points.is_empty() {
+                            v.points.push(vec![]);
+                        }
+                        v.points.last_mut().unwrap().push(norm(q));
+                    }
+                }
+                if resp.drag_stopped() {
+                    changed = true;
+                }
+            }
+            Kind::PlacePicker => {
+                if resp.clicked() {
+                    v.text = "Location picked".into();
+                    changed = true;
+                }
+            }
+            Kind::Calendar => {
+                if resp.clicked() {
+                    if let (Some(q), Some((_, days))) = (pointer, calendar_layout.iter().find(|c| c.0 == pl.id)) {
+                        if let Some((d, _)) = days.iter().find(|(_, r)| r.contains(q)) {
+                            // Date Range: the first tap starts the range, the next later day ends it.
+                            let range = crate::widget_specs::text(p, k, "selection") == "Date Range";
+                            match (range, v.sel, v.num) {
+                                (true, Some(start), None) if *d as usize > start => v.num = Some(*d as f32),
+                                _ => { v.sel = Some(*d as usize); v.num = None; }
+                            }
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            Kind::PaginatedDataTable | Kind::PdfViewer => {
+                if resp.clicked() {
+                    let pages = if k == Kind::PdfViewer { 3 } else { 4 };
+                    v.sel = Some((v.sel.unwrap_or(0) + 1) % pages);
+                }
+            }
+            Kind::GoogleMap => {
+                if resp.clicked() {
+                    let z = v.num.unwrap_or(p.value);
+                    v.num = Some(if local.y < pl.rect.height() / 2.0 { (z + 1.0).min(20.0) } else { (z - 1.0).max(3.0) });
+                }
+            }
+            _ => {}
+        }
+        if changed {
+            for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnChanged || f.trigger == Trigger::OnSelected ||
+                (f.trigger == Trigger::OnToggledOn && v.on.unwrap_or(p.checked)) || (f.trigger == Trigger::OnToggledOff && !v.on.unwrap_or(p.checked)) ||
+                (f.trigger == Trigger::OnPageSwipe && k == Kind::PageView) || (f.trigger == Trigger::OnToggle && k == Kind::ToggleIcon)) {
+                to_run.extend(f.actions.clone());
+            }
+        }
+        for f in &node.flows {
+            let fire = match f.trigger {
+                Trigger::OnTap => resp.clicked() && !pane_tap,
+                Trigger::OnDoubleTap => resp.double_clicked(),
+                Trigger::OnLongPress => resp.secondary_clicked() || resp.long_touched(),
+                _ => false,
+            };
+            if fire {
+                to_run.extend(f.actions.clone());
+            }
+        }
+    }
+
+    // Reorderable ListView: an item picked up at its drag zone follows the pointer; dropped
+    // elsewhere it runs On Reorder with Flutter's onReorder indices (the new index counts the
+    // dragged item when it moves down). The list itself changes only through those actions.
+    let hover = ui.input(|i| i.pointer.hover_pos());
+    for (list, items, zones) in &reorder_lists {
+        for (index, zone) in zones.iter().enumerate() {
+            if !zone.is_positive() {
+                continue;
+            }
+            let resp = ui.interact(zone.intersect(out.body), ui.id().with(("pv-reorder", *list, index)), Sense::drag());
+            if resp.hovered() || resp.dragged() {
+                ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+            }
+            if resp.drag_started() {
+                pv.reorder = Some((*list, index, hover.map(|q| q.y).unwrap_or(zone.center().y)));
+            }
+            let Some((dragging, from, start_y)) = pv.reorder.filter(|r| r.0 == *list && r.1 == index) else { continue };
+            let y = hover.map(|q| q.y).unwrap_or(start_y);
+            let moved = items[from].translate(vec2(0.0, y - start_y));
+            // Where it lands: the number of other items whose middle is above the dragged one's.
+            let to = items.iter().enumerate().filter(|(i, r)| *i != from && r.center().y < moved.center().y).count();
+            if resp.dragged() {
+                // The item as generated, with its own values.
+                let item = crate::app::find_node(&app.project, dragging).and_then(|n| {
+                    crate::inspector::expand_dynamic(n, &app.project, &pv.rt).and_then(|e| e.children.get(from).cloned()).or_else(|| n.children.first().cloned())
+                });
+                if let Some(item) = item {
+                    let mut r = Renderer::new(&app.project, &pv.rt, screen_painter.clone(), pv.dark, s, true, app.time);
+                    r.draw(&item, moved, 0);
+                }
+                let others: Vec<&Rect> = items.iter().enumerate().filter(|(i, _)| *i != from).map(|(_, r)| r).collect();
+                let line_y = others.get(to).map(|r| r.top()).or(others.last().map(|r| r.bottom())).unwrap_or(moved.top());
+                let colour = crate::render::c32(app.project.theme.color("Primary", pv.dark));
+                screen_painter.line_segment([pos2(moved.left(), line_y), pos2(moved.right(), line_y)], Stroke::new(2.0, colour));
+                ui.ctx().request_repaint();
+            }
+            if resp.drag_stopped() {
+                pv.reorder = None;
+                if to != from {
+                    let new_index = if to > from { to + 1 } else { to };
+                    pv.rt.page_state.insert("reorderableOldIndex".into(), from.to_string());
+                    pv.rt.page_state.insert("reorderableNewIndex".into(), new_index.to_string());
+                    if let Some(n) = crate::app::find_node(&app.project, *list) {
+                        for f in n.flows.iter().filter(|f| f.trigger == Trigger::OnReorder) {
+                            to_run.extend(f.actions.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // pin code typing
+    if let Some(pid) = pv.focus_pin {
+        let len = crate::app::find_node(&app.project, pid).map(|n| n.props.columns as usize).unwrap_or(4);
+        let events = ui.input(|i| i.events.clone());
+        let v = pv.rt.vals.entry(pid).or_default();
+        let previous = v.text.clone();
+        for e in events {
+            match e {
+                egui::Event::Text(t) => {
+                    for c in t.chars().filter(|c| c.is_ascii_alphanumeric()) {
+                        if v.text.chars().count() < len {
+                            v.text.push(c);
+                        }
+                    }
+                }
+                egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
+                    v.text.pop();
+                }
+                _ => {}
+            }
+        }
+        if previous != v.text {
+            if let Some(node)=crate::app::find_node(&app.project,pid) {
+                for flow in &node.flows {if flow.trigger==Trigger::OnChanged || (flow.trigger==Trigger::OnCompleted && v.text.chars().count()==len) {to_run.extend(flow.actions.clone());}}
+            }
+        }
+    }
+
+    // An open DropDown / Language Selector menu over the page (FlutterFlowDropDown's
+    // DropdownButton2): Fill Color, Menu Elevation, Max Height, the Horizontal / Vertical offset,
+    // Is Searchable's field and Search Hint Text, Allow Multi Select's ticks. A tap elsewhere closes it.
+    if let Some(id) = pv.menu {
+        match out.placed.iter().find(|q| q.id == id).map(|q| q.rect).zip(crate::app::find_node(&app.project, id).cloned()) {
+            None => pv.menu = None,
+            Some((anchor, node)) => {
+                use crate::widget_specs as ws;
+                let (p, k) = (&node.props, node.kind);
+                let dd = k == Kind::DropDown;
+                let renderer = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
+                let fill = if dd { renderer.sc(p, k, "fill") } else { renderer.sc(p, k, "background") };
+                let text_col = if dd {
+                    if p.color == ColorRef::None { renderer.tc("Primary Text") } else { renderer.color(&p.color) }
+                } else {
+                    match ws::color(p, k, "items") { ColorRef::None => renderer.tc("Primary Text"), c => renderer.color(&c) }
+                };
+                let (accent, line) = (renderer.tc("Primary"), renderer.tc("Alternate"));
+                drop(renderer);
+                let elevation = if dd { ws::num(p, k, "elevation") } else { 8.0 };
+                let search = dd && ws::on(p, k, "search");
+                let multi = dd && ws::on(p, k, "multi");
+                let item_h = 48.0 * s;
+                let search_h = if search { 52.0 * s } else { 0.0 };
+                let query = pv.menu_search.to_lowercase();
+                let items: Vec<(usize, String)> = p.options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
+                let offset = if dd { vec2(ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)) * s } else { egui::Vec2::ZERO };
+                let natural = search_h + item_h * items.len().max(1) as f32 + 16.0 * s;
+                let max_h = if dd { ws::opt(p, k, "max_h").map(|h| h * s).unwrap_or(f32::INFINITY) } else { f32::INFINITY };
+                let room = (screen_rect.bottom() - anchor.bottom() - offset.y - 12.0 * s).max(item_h + search_h);
+                let menu = Rect::from_min_size(anchor.left_bottom() + vec2(0.0, 4.0 * s) + offset, vec2(anchor.width(), natural.min(max_h).min(room).max(item_h * 0.5)));
+                let clip = painter.with_clip_rect(screen_rect);
+                if elevation > 0.0 {
+                    let shadow = egui::epaint::Shadow { offset: [0, (elevation * s).round().min(40.0) as i8], blur: (elevation * 3.0 * s).min(60.0) as u8, spread: 0, color: Color32::from_black_alpha(if pv.dark { 90 } else { 40 }) };
+                    clip.add(shadow.as_shape(menu, CornerRadius::same((8.0 * s) as u8)));
+                }
+                clip.rect_filled(menu, CornerRadius::same((8.0 * s) as u8), fill);
+                let list = clip.with_clip_rect(menu.intersect(screen_rect));
+                let resp = ui.interact(menu, ui.id().with(("pv-menu", id)), Sense::click());
+                if search {
+                    let field = Rect::from_min_size(menu.min + vec2(8.0 * s, 8.0 * s), vec2(menu.width() - 16.0 * s, 36.0 * s));
+                    list.rect_stroke(field, CornerRadius::same((8.0 * s) as u8), Stroke::new(1.0 * s, line), StrokeKind::Inside);
+                    let te = egui::TextEdit::singleline(&mut pv.menu_search)
+                        .hint_text(RichText::new(ws::text(p, k, "search_hint")).color(text_col.gamma_multiply(0.6)))
+                        .frame(false)
+                        .font(FontId::proportional(14.0 * s))
+                        .text_color(text_col)
+                        .vertical_align(egui::Align::Center);
+                    ui.put(field.shrink2(vec2(10.0 * s, 4.0 * s)), te);
+                }
+                let first = menu.top() + 8.0 * s + search_h;
+                let v = pv.rt.vals.entry(id).or_default();
+                let mut picked = false;
+                for (row, (i, o)) in items.iter().enumerate() {
+                    let item = Rect::from_min_size(pos2(menu.left(), first + item_h * row as f32), vec2(menu.width(), item_h));
+                    let chosen = if multi { v.multi.contains(i) } else { v.sel == Some(*i) };
+                    if chosen && !multi { list.rect_filled(item, CornerRadius::ZERO, accent.gamma_multiply(0.12)); }
+                    let mut x = item.left() + 16.0 * s;
+                    if multi {
+                        let b = Rect::from_center_size(pos2(x + 9.0 * s, item.center().y), egui::Vec2::splat(18.0 * s));
+                        if chosen {
+                            list.rect_filled(b, CornerRadius::same((3.0 * s) as u8), accent);
+                            list.text(b.center(), Align2::CENTER_CENTER, "✔", FontId::proportional(12.0 * s), Color32::WHITE);
+                        } else {
+                            list.rect_stroke(b, CornerRadius::same((3.0 * s) as u8), Stroke::new(2.0 * s, text_col.gamma_multiply(0.6)), StrokeKind::Inside);
+                        }
+                        x += 30.0 * s;
+                    }
+                    list.text(pos2(x, item.center().y), Align2::LEFT_CENTER, o, FontId::proportional(if p.font_size > 0.0 { p.font_size } else { 14.0 } * s), text_col);
+                    if resp.clicked() && pointer.is_some_and(|q| item.contains(q) && menu.contains(q)) {
+                        if multi {
+                            match v.multi.iter().position(|x| x == i) { Some(at) => { v.multi.remove(at); } None => v.multi.push(*i) }
+                        } else {
+                            v.sel = Some(*i);
+                            picked = true;
+                        }
+                        for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnChanged || f.trigger == Trigger::OnSelected) {
+                            pv.queue.extend(f.actions.clone());
+                        }
+                    }
+                }
+                let outside = ui.input(|i| i.pointer.any_click()) && pointer.is_some_and(|q| !menu.contains(q) && !anchor.contains(q));
+                if picked || outside { pv.menu = None; }
+            }
+        }
+    }
+    // The menu's widget draws its Focus Border Color while open.
+    pv.rt.constants.retain(|key, _| !key.starts_with("menu."));
+    if let Some(id) = pv.menu { pv.rt.constants.insert(format!("menu.{id}"), "true".into()); }
+
+    // A Tooltip's bubble (AlignedTooltip): Background Color, Border Radius, Elevation, the tail
+    // (Tail Width, Tail Length) and Offset, below its widget or above it (Prefer Above, or when
+    // there's no room below).
+    if let Some((id, until)) = pv.tooltip {
+        match out.placed.iter().find(|q| q.id == id).map(|q| q.rect).zip(crate::app::find_node(&app.project, id).cloned()) {
+            Some((target, node)) if app.time < until => {
+                use crate::widget_specs as ws;
+                let (p, k) = (&node.props, node.kind);
+                let renderer = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
+                let background = renderer.sc(p, k, "background");
+                let style = app.project.theme.style(if p.style.is_empty() { "Body Large" } else { &p.style });
+                let colour = renderer.text_color(&p.color, if p.style.is_empty() { "Body Large" } else { &p.style });
+                let text = renderer.resolve(&p.text);
+                drop(renderer);
+                let g = painter.layout(text, FontId::proportional(style.size * s), colour, screen_rect.width() - 40.0 * s);
+                let (tail_w, tail_l, gap) = (ws::num(p, k, "tail_w") * s, ws::num(p, k, "tail_l") * s, ws::num(p, k, "offset") * s);
+                let size = g.size() + vec2(16.0 * s, 16.0 * s);
+                let above = (p.form.prefer_above && target.top() - gap - tail_l - size.y > screen_rect.top()) || target.bottom() + gap + tail_l + size.y > screen_rect.bottom();
+                let x = (target.center().x - size.x / 2.0).clamp(screen_rect.left() + 8.0 * s, (screen_rect.right() - 8.0 * s - size.x).max(screen_rect.left()));
+                let tip = if above { pos2(target.center().x, target.top() - gap) } else { pos2(target.center().x, target.bottom() + gap) };
+                let bubble = if above { Rect::from_min_size(pos2(x, tip.y - tail_l - size.y), size) } else { Rect::from_min_size(pos2(x, tip.y + tail_l), size) };
+                let clip = painter.with_clip_rect(screen_rect);
+                let radius = CornerRadius::same((ws::num(p, k, "radius") * s).clamp(0.0, 255.0) as u8);
+                let elevation = ws::num(p, k, "elevation");
+                if elevation > 0.0 {
+                    let shadow = egui::epaint::Shadow { offset: [0, (elevation * s).round().min(40.0) as i8], blur: (elevation * 3.0 * s).min(60.0) as u8, spread: 0, color: Color32::from_black_alpha(40) };
+                    clip.add(shadow.as_shape(bubble, radius));
+                }
+                clip.rect_filled(bubble, radius, background);
+                let base_y = if above { bubble.bottom() } else { bubble.top() };
+                clip.add(egui::Shape::convex_polygon(vec![pos2(tip.x - tail_w / 2.0, base_y), pos2(tip.x + tail_w / 2.0, base_y), tip], background, Stroke::NONE));
+                clip.galley(bubble.min + vec2(8.0 * s, 8.0 * s), g, colour);
+                ui.ctx().request_repaint();
+            }
+            _ => pv.tooltip = None,
+        }
+    }
+
+    // app bar back, nav bar, fab
+    if let Some(b) = out.back_button {
+        if ui.interact(b, ui.id().with("pvback"), Sense::click()).clicked() {
+            to_run.push(Action::NavigateBack);
+        }
+    }
+    for (pid, r) in &out.nav {
+        if ui.interact(*r, ui.id().with(("pvnav", *pid)), Sense::click()).clicked() && *pid != page_id {
+            to_run.push(Action::NavigateTo { page: *pid });
+        }
+    }
+    if let Some(b) = out.drawer_button {
+        if ui.interact(b, ui.id().with("pvdrawer"), Sense::click()).clicked() {
+            pv.drawer = Some(false);
+        }
+    }
+    if let Some(b) = out.end_drawer_button {
+        if ui.interact(b, ui.id().with("pvenddrawer"), Sense::click()).clicked() {
+            pv.drawer = Some(true);
+        }
+    }
+    if let Some(f) = out.fab {
+        if ui.interact(f, ui.id().with("pvfab"), Sense::click()).clicked() {
+            pv.snack = Some(("Floating button tapped".into(), app.time + 2.0));
+        }
+    }
+    // Keyboard focus: Tab / Shift+Tab through the widgets that take focus (Focus Order first, then
+    // reading order), Enter or Space runs On Tap; the focus border as FFFocusIndicator draws it.
+    {
+        let typing = ui.ctx().wants_keyboard_input();
+        let (tab, back, enter) = ui.input(|i| (i.key_pressed(egui::Key::Tab), i.modifiers.shift, i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space)));
+        let mut order: Vec<(f32, f32, f32, u64)> = out.placed.iter().filter(|pl| pl.in_component.is_none()).filter_map(|pl| {
+            let node = crate::app::find_node(&app.project, pl.id)?;
+            crate::inspector::allow_focus_border(node).then(|| (node.inspector.focus_order.filter(|o| *o > 0.0).unwrap_or(f32::MAX), pl.rect.top().round(), pl.rect.left(), pl.id))
+        }).collect();
+        order.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        order.dedup_by_key(|o| o.3);
+        if tab && !typing && !order.is_empty() {
+            let at = pv.key_focus.and_then(|id| order.iter().position(|o| o.3 == id));
+            let next = match (at, back) {
+                (None, false) => 0,
+                (None, true) => order.len() - 1,
+                (Some(i), false) => (i + 1) % order.len(),
+                (Some(i), true) => (i + order.len() - 1) % order.len(),
+            };
+            pv.key_focus = Some(order[next].3);
+        }
+        if let Some(id) = pv.key_focus {
+            if let (Some(pl), Some(node)) = (out.placed.iter().find(|p| p.id == id), crate::app::find_node(&app.project, id)) {
+                if enter && !typing {
+                    for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnTap) { to_run.extend(f.actions.clone()); }
+                }
+                if let Some(f) = node.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(node)) {
+                    let renderer = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
+                    let colour = renderer.color(&f.color);
+                    drop(renderer);
+                    let border = pl.rect.expand(f.padding * s);
+                    let stroke = Stroke::new(f.width.unwrap_or(0.0) * s, colour);
+                    let clip = painter.with_clip_rect(screen_rect);
+                    if f.style == crate::inspector::FocusBorderStyle::Dashed {
+                        let (dash, gap) = (f.dash_length.unwrap_or(4.0) * s, f.dash_gap.unwrap_or(4.0) * s);
+                        for (a, b) in [(border.left_top(), border.right_top()), (border.right_top(), border.right_bottom()), (border.right_bottom(), border.left_bottom()), (border.left_bottom(), border.left_top())] {
+                            clip.extend(egui::Shape::dashed_line(&[a, b], stroke, dash.max(1.0), gap.max(1.0)));
+                        }
+                    } else {
+                        clip.rect_stroke(border, CornerRadius::same((f.radius * s).clamp(0.0, 255.0) as u8), stroke, StrokeKind::Outside);
+                    }
+                }
+            } else {
+                pv.key_focus = None;
+            }
+        }
+    }
+    pv.queue.extend(to_run);
+
+    // snack bar and alert dialog
+    let clip = painter.with_clip_rect(screen_rect);
+    if let Some(end) = pv.drawer {
+        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(dev, s) as u8), Color32::from_black_alpha(110));
+        let w = screen_rect.width() * 0.75;
+        let panel = if end { Rect::from_min_max(pos2(screen_rect.right() - w, screen_rect.top()), screen_rect.max) } else { Rect::from_min_size(screen_rect.min, vec2(w, screen_rect.height())) };
+        let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
+        let fg = crate::render::c32(app.project.theme.color("Primary Text", pv.dark));
+        clip.rect_filled(panel, CornerRadius::same((16.0 * s) as u8), bg);
+        clip.text(panel.left_top() + vec2(24.0 * s, 70.0 * s), Align2::LEFT_CENTER, &app.project.name, FontId::new(22.0 * s, crate::render::bold_family()), fg);
+        let block = ui.interact(screen_rect, ui.id().with("pvdrawerbg"), Sense::click());
+        let mut picked = None;
+        for (i, pg) in app.project.pages.iter().enumerate() {
+            let item = Rect::from_min_size(panel.left_top() + vec2(12.0 * s, 110.0 * s + i as f32 * 48.0 * s), vec2(panel.width() - 24.0 * s, 44.0 * s));
+            let on = pg.id == page_id;
+            if on {
+                clip.rect_filled(item, CornerRadius::same((10.0 * s) as u8), crate::render::c32(app.project.theme.color("Accent 1", pv.dark)));
+            }
+            clip.text(item.left_center() + vec2(14.0 * s, 0.0), Align2::LEFT_CENTER, &pg.name, FontId::proportional(15.0 * s), fg);
+            if block.clicked() && pointer.map(|q| item.contains(q)).unwrap_or(false) {
+                picked = Some(pg.id);
+            }
+        }
+        if block.clicked() {
+            if let Some(id) = picked {
+                if id != page_id {
+                    pv.queue.push_back(Action::NavigateTo { page: id });
+                }
+                pv.drawer = None;
+            } else if !pointer.map(|q| panel.contains(q)).unwrap_or(false) {
+                pv.drawer = None;
+            }
+        }
+    }
+    if let Some((msg, _)) = &pv.snack {
+        let r = Rect::from_min_max(pos2(out.body.left() + 12.0 * s, out.body.bottom() - 62.0 * s), pos2(out.body.right() - 12.0 * s, out.body.bottom() - 12.0 * s));
+        clip.rect_filled(r, CornerRadius::same((6.0 * s) as u8), Color32::from_rgb(0x32, 0x33, 0x38));
+        clip.text(r.left_center() + vec2(14.0 * s, 0.0), Align2::LEFT_CENTER, msg, FontId::proportional(14.0 * s), Color32::WHITE);
+    }
+    if let Some((title, msg)) = pv.dialog.clone() {
+        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(dev, s) as u8), Color32::from_black_alpha(120));
+        let r = Rect::from_center_size(screen_rect.center(), vec2(screen_rect.width() * 0.78, 170.0 * s));
+        let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
+        let fg = crate::render::c32(app.project.theme.color("Primary Text", pv.dark));
+        clip.rect_filled(r, CornerRadius::same((20.0 * s) as u8), bg);
+        clip.text(r.left_top() + vec2(22.0 * s, 26.0 * s), Align2::LEFT_TOP, &title, FontId::new(20.0 * s, crate::render::bold_family()), fg);
+        clip.text(r.left_top() + vec2(22.0 * s, 64.0 * s), Align2::LEFT_TOP, &msg, FontId::proportional(14.0 * s), fg);
+        let ok = Rect::from_min_size(r.right_bottom() - vec2(70.0 * s, 46.0 * s), vec2(50.0 * s, 30.0 * s));
+        clip.text(ok.center(), Align2::CENTER_CENTER, "Ok", FontId::new(15.0 * s, crate::render::bold_family()), crate::render::c32(app.project.theme.color("Primary", pv.dark)));
+        let block = ui.interact(screen_rect, ui.id().with("pvdialog"), Sense::click());
+        if block.clicked() && pointer.map(|q| ok.expand(10.0).contains(q) || !r.contains(q)).unwrap_or(false) {
+            pv.dialog = None;
+        }
+    }
+
+    // confirm dialog (awaited by the action flow)
+    if let Some(cf) = pv.confirm.clone() {
+        clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(dev, s) as u8), Color32::from_black_alpha(120));
+        let r = Rect::from_center_size(screen_rect.center(), vec2(screen_rect.width() * 0.8, 180.0 * s));
+        let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
+        let fg = crate::render::c32(app.project.theme.color("Primary Text", pv.dark));
+        let primary = crate::render::c32(app.project.theme.color("Primary", pv.dark));
+        clip.rect_filled(r, CornerRadius::same((20.0 * s) as u8), bg);
+        clip.text(r.left_top() + vec2(22.0 * s, 26.0 * s), Align2::LEFT_TOP, &cf.title, FontId::new(20.0 * s, crate::render::bold_family()), fg);
+        clip.text(r.left_top() + vec2(22.0 * s, 64.0 * s), Align2::LEFT_TOP, &cf.message, FontId::proportional(14.0 * s), fg);
+        let ok = Rect::from_min_size(r.right_bottom() - vec2(110.0 * s, 46.0 * s), vec2(90.0 * s, 30.0 * s));
+        let cancel = ok.translate(vec2(-100.0 * s, 0.0));
+        clip.text(ok.center(), Align2::CENTER_CENTER, &cf.ok, FontId::new(15.0 * s, crate::render::bold_family()), primary);
+        clip.text(cancel.center(), Align2::CENTER_CENTER, &cf.cancel, FontId::new(15.0 * s, crate::render::bold_family()), primary);
+        let block = ui.interact(screen_rect, ui.id().with("pvconfirm"), Sense::click());
+        if block.clicked() {
+            if let Some(q) = pointer {
+                let answer = if ok.expand(8.0).contains(q) {
+                    Some(true)
+                } else if cancel.expand(8.0).contains(q) || !r.contains(q) {
+                    Some(false)
+                } else {
+                    None
+                };
+                if let Some(yes) = answer {
+                    pv.rt.app_state.insert(cf.output.clone(), yes.to_string());
+                    pv.log.push(format!("{} = {}", cf.output, yes));
+                    pv.confirm = None;
+                }
+            }
+        }
+    }
+    // bottom sheet / custom dialog showing a component
+    if let Some((cid, centred, dismissible)) = pv.sheet {
+        if let Some(comp) = app.project.component(cid) {
+            clip.rect_filled(screen_rect, CornerRadius::same(screen_radius(dev, s) as u8), Color32::from_black_alpha(110));
+            let bg = crate::render::c32(app.project.theme.color("Secondary Background", pv.dark));
+            let rt_copy = pv.rt.clone();
+            let mut rd = Renderer::new(&app.project, &rt_copy, clip.clone(), pv.dark, s, true, app.time);
+            rd.viewport = dsize;
+            let inner_w = screen_rect.width() * if centred { 0.8 } else { 1.0 } - 32.0 * s;
+            let sz = rd.size(&comp.root, inner_w, screen_rect.height() * 0.7);
+            let panel = if centred {
+                Rect::from_center_size(screen_rect.center(), vec2(inner_w + 32.0 * s, sz.y + 40.0 * s))
+            } else {
+                Rect::from_min_max(pos2(screen_rect.left(), screen_rect.bottom() - (sz.y + 56.0 * s).min(screen_rect.height() * 0.8)), screen_rect.max)
+            };
+            clip.rect_filled(panel, CornerRadius::same((20.0 * s) as u8), bg);
+            if !centred {
+                clip.rect_filled(Rect::from_center_size(pos2(panel.center().x, panel.top() + 10.0 * s), vec2(40.0 * s, 4.0 * s)), CornerRadius::same(2), Color32::from_gray(160));
+            }
+            rd.draw(&comp.root, Rect::from_min_size(panel.min + vec2(16.0 * s, if centred { 20.0 } else { 28.0 } * s), sz), 0);
+            let block = ui.interact(screen_rect, ui.id().with("pvsheet"), Sense::click());
+            if block.clicked() && dismissible && !pointer.map(|q| panel.contains(q)).unwrap_or(false) {
+                pv.sheet = None;
+            }
+        } else {
+            pv.sheet = None;
+        }
+    }
+
+    // side info: app state values
+    let info = Rect::from_min_size(pos2(full.right() - 260.0, full.top() + 70.0), vec2(240.0, 30.0 + 24.0 * app.project.app_state.len().max(1) as f32));
+    if full.width() > 900.0 {
+        ui.painter().rect(info, CornerRadius::same(10), PANEL, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+        ui.painter().text(info.left_top() + vec2(12.0, 10.0), Align2::LEFT_TOP, "App State", FontId::new(13.0, crate::render::bold_family()), TEXT);
+        if app.project.app_state.is_empty() {
+            ui.painter().text(info.left_top() + vec2(12.0, 32.0), Align2::LEFT_TOP, "none", FontId::proportional(12.0), MUTED);
+        }
+        for (i, v) in app.project.app_state.iter().enumerate() {
+            let val = pv.rt.app_state.get(&v.name).cloned().unwrap_or_default();
+            ui.painter().text(info.left_top() + vec2(12.0, 34.0 + 24.0 * i as f32), Align2::LEFT_TOP, format!("{} = {}", v.name, val), FontId::monospace(12.0), MUTED);
+        }
+        let lg = Rect::from_min_size(pos2(full.left() + 20.0, full.top() + 70.0), vec2(240.0, 200.0));
+        ui.painter().rect(lg, CornerRadius::same(10), PANEL, Stroke::new(1.0, BORDER), StrokeKind::Inside);
+        ui.painter().text(lg.left_top() + vec2(12.0, 10.0), Align2::LEFT_TOP, "Activity", FontId::new(13.0, crate::render::bold_family()), TEXT);
+        for (i, l) in pv.log.iter().rev().take(7).enumerate() {
+            ui.painter().text(lg.left_top() + vec2(12.0, 34.0 + 22.0 * i as f32), Align2::LEFT_TOP, l, FontId::proportional(12.0), MUTED);
+        }
+    }
+    app.preview = Some(pv);
+    ui.ctx().request_repaint();
+}
+
+/// The original's canvas zoom levels (round20: read from its label while pressing − and +).
+pub const ZOOM_LEVELS: [f32; 13] = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+
+/// The next zoom level above (or below) a scale, stopping at both ends.
+pub fn zoom_step(scale: f32, up: bool) -> f32 {
+    if up {
+        ZOOM_LEVELS.iter().copied().find(|z| *z > scale + 0.005).unwrap_or(ZOOM_LEVELS[ZOOM_LEVELS.len() - 1])
+    } else {
+        ZOOM_LEVELS.iter().rev().copied().find(|z| *z < scale - 0.005).unwrap_or(ZOOM_LEVELS[0])
+    }
+}
+
+#[cfg(test)]
+mod zoom_levels {
+    #[test]
+    fn zoom_follows_the_original_levels() {
+        use super::zoom_step;
+        assert_eq!(zoom_step(1.0, true), 1.1);
+        assert_eq!(zoom_step(1.1, true), 1.25);
+        assert_eq!(zoom_step(1.0, false), 0.9);
+        assert_eq!(zoom_step(0.25, false), 0.25);
+        assert_eq!(zoom_step(2.0, true), 2.0);
+        assert_eq!(zoom_step(0.33, true), 0.5);
+        assert_eq!(zoom_step(1.03, true), 1.1);
+    }
+}

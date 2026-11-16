@@ -1,0 +1,2401 @@
+//! The editor application: dashboard, builder, preview and their shared state.
+
+use crate::model::*;
+use crate::render::Runtime;
+use crate::screen::DEVICES;
+use egui::{vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
+use std::collections::{HashSet, VecDeque};
+use std::path::PathBuf;
+
+// ---------------------------------------------------------------- editor palette (dark builder chrome)
+
+pub const BG: Color32 = Color32::from_rgb(0x13, 0x14, 0x16);
+pub const PANEL: Color32 = Color32::from_rgb(0x17, 0x18, 0x1C);
+pub const PANEL2: Color32 = Color32::from_rgb(0x1E, 0x20, 0x24);
+pub const BORDER: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x31);
+pub const TEXT: Color32 = Color32::from_rgb(0xE6, 0xE7, 0xEA);
+pub const MUTED: Color32 = Color32::from_rgb(0x96, 0x9A, 0xA1);
+pub const ACCENT: Color32 = Color32::from_rgb(0x4B, 0x39, 0xEF);
+pub const ACCENT_HI: Color32 = Color32::from_rgb(0x6A, 0x5C, 0xF5);
+pub const GREEN: Color32 = Color32::from_rgb(0x3C, 0xC2, 0x7A);
+pub const RED: Color32 = Color32::from_rgb(0xF0, 0x5A, 0x63);
+pub const YELLOW: Color32 = Color32::from_rgb(0xF2, 0xC5, 0x4B);
+
+// The original toolbar uses line icons (reference 001). Resolve their names
+// through the map for the exact bundled font instead of platform emoji.
+fn chrome_icon(name: &str, size: f32) -> RichText {
+    RichText::new(crate::nav_icons::glyph(name).to_string()).font(crate::nav_icons::font(size))
+}
+
+// Codepoints in the original's Lucide300.ttf, identified on rendered glyph sheets
+// (evidence/original-capture20261112/tools/lucide-*.png) and matched to the
+// icons in the original's builder tour videos.
+pub const LUCIDE_GIT_BRANCH: char = '\u{e0e2}';
+pub const LUCIDE_WRENCH: char = '\u{e1b1}';
+pub const LUCIDE_TERMINAL: char = '\u{e181}';
+pub const LUCIDE_CLOUD: char = '\u{e66e}';
+pub const LUCIDE_CIRCLE_CHECK: char = '\u{e226}';
+pub const LUCIDE_ROTATE_CW: char = '\u{e149}';
+pub const LUCIDE_HEADPHONES: char = '\u{e0f1}';
+pub const LUCIDE_CIRCLE_ALERT: char = '\u{e077}';
+pub const LUCIDE_TRIANGLE_ALERT: char = '\u{e193}';
+pub const LUCIDE_LIGHTBULB: char = '\u{e1c2}';
+pub const LUCIDE_MESSAGE_SQUARE: char = '\u{e117}';
+pub const LUCIDE_CODE: char = '\u{e093}';
+pub const LUCIDE_EXTERNAL_LINK: char = '\u{e0b9}';
+pub const LUCIDE_EYE: char = '\u{e0ba}';
+pub const LUCIDE_ZAP: char = '\u{e1b4}';
+pub const LUCIDE_CHEVRON_DOWN: char = '\u{e06d}';
+pub const LUCIDE_CHEVRONS_UP_DOWN: char = '\u{e211}';
+pub const LUCIDE_SLIDERS_HORIZONTAL: char = '\u{e29a}';
+pub const LUCIDE_BRAIN: char = '\u{e3c6}';
+pub const LUCIDE_PENCIL: char = '\u{e1f9}';
+pub const LUCIDE_SCAN: char = '\u{e257}';
+pub const LUCIDE_SQUARE: char = '\u{e167}';
+pub const LUCIDE_X: char = '\u{e1b2}';
+pub const LUCIDE_CHEVRON_RIGHT: char = '\u{e06f}';
+pub const LUCIDE_COPY: char = '\u{e09e}';
+pub const LUCIDE_TRASH: char = '\u{e18e}';
+
+pub fn lucide(glyph: char, size: f32) -> RichText {
+    RichText::new(glyph.to_string()).font(FontId::new(size, egui::FontFamily::Name("lucide-light".into())))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    Dashboard,
+    Editor,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LeftTab {
+    Palette,
+    Pages,
+    Search,
+    Components,
+    Storyboard,
+    TestMode,
+    DataTypes,
+    Firestore,
+    CloudFunctions,
+    CustomCode,
+    AppState,
+    Media,
+    Theme,
+    Settings,
+    ApiCalls,
+    AppEvents,
+    AiAgents,
+    TestPilot,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RightTab {
+    Properties,
+    Actions,
+    BackendQuery,
+    DynamicChildren,
+    Animations,
+    LocalState,
+    Documentation,
+    Code,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Editing {
+    Page(u64),
+    Component(u64),
+}
+
+/// What is being dragged: a new widget from the palette, a component, or an existing widget.
+#[derive(Clone, Debug)]
+pub enum DragItem {
+    New(Kind),
+    Component(u64),
+    CustomWidget(String),
+    Move(u64),
+    /// AppBar, FloatingActionButton, Drawer or End Drawer from the palette's PAGE ELEMENTS.
+    PageElement(&'static str),
+}
+
+pub struct Preview {
+    pub rt: Runtime,
+    pub stack: Vec<u64>,
+    pub t0: f64,
+    pub snack: Option<(String, f64)>,
+    pub dialog: Option<(String, String)>,
+    pub queue: VecDeque<Action>,
+    pub wait_until: f64,
+    pub dark: bool,
+    pub scroll: f32,
+    /// A Scroll To action's fraction of the furthest offset, applied once the page is measured.
+    pub scroll_fraction: Option<f32>,
+    /// The widgets drawn as scrollables on the last frame (they scroll on their own).
+    pub scrollables: Vec<u64>,
+    /// A Scroll To Index action's list, item index and alignment, applied once the page is drawn.
+    pub scroll_to_item: Option<(u64, usize, f32)>,
+    pub focus_pin: Option<u64>,
+    /// The widget with keyboard focus (Tab / Shift+Tab), drawn with its focus border.
+    pub key_focus: Option<u64>,
+    pub last_tick: f64,
+    pub log: Vec<String>,
+    /// An open side menu: Some(false) the drawer, Some(true) the end drawer.
+    pub drawer: Option<bool>,
+    pub confirm: Option<crate::actions::Confirm>,
+    /// An open bottom sheet or custom dialog: (component, centred, closes when tapped outside).
+    pub sheet: Option<(u64, bool, bool)>,
+    pub loop_guard: u32,
+    /// Transition of the page change in progress (type, milliseconds).
+    pub transition: (String, f32),
+    /// Set by a Navigate To action for the navigation it queues: (type, ms, allow back).
+    pub next_nav: Option<(String, f32, bool)>,
+    /// An item of a Reorderable ListView being dragged: (list, item index, pointer y at the start).
+    pub reorder: Option<(u64, usize, f32)>,
+    /// An open DropDown or Language Selector menu, and the search typed in it.
+    pub menu: Option<u64>,
+    pub menu_search: String,
+    /// A Tooltip showing: its widget and when it hides.
+    pub tooltip: Option<(u64, f64)>,
+}
+
+pub struct NewProjectDialog {
+    pub name: String,
+    pub template: usize,
+}
+
+pub struct NewPageDialog {
+    pub name: String,
+    pub template: usize,
+    pub component: bool,
+    pub description: String,
+    /// Opened from "Use Template" (shows the templates) rather than "Create Blank …".
+    pub templates: bool,
+    /// The marketplace template picked in the gallery (its id), if any.
+    pub item: Option<String>,
+}
+
+pub struct ProjectEntry {
+    pub path: PathBuf,
+    pub project: Project,
+}
+
+pub struct FlowApp {
+    pub view: View,
+    pub projects: Vec<ProjectEntry>,
+    pub project: Project,
+    pub path: Option<PathBuf>,
+    pub editing: Editing,
+    pub selected: Option<u64>,
+    pub hovered_tree: Option<u64>,
+    pub left: LeftTab,
+    pub right: RightTab,
+    pub device: usize,
+    /// "Custom size (px)" in the device menu: a logical width and height instead of a device.
+    pub custom_device: Option<[f32; 2]>,
+    pub landscape: bool,
+    pub zoom: Option<f32>,
+    pub canvas_dark: bool,
+    pub canvas_frame: bool,
+    pub canvas_status_bar: bool,
+    /// The canvas pill's "Disable safe area" / "Enable safe area" (PreviewQuickToggles 0x2808cc0).
+    pub canvas_safe_area: bool,
+    /// A fixed width for the right panel (comparison states matching an original capture taken
+    /// with a narrower panel); None leaves it to the person.
+    pub right_panel_width: Option<f32>,
+    /// The Canvas Settings menu's choices (CanvasSettingsMenuWidgetState 0x1e6f4e8).
+    pub canvas_settings: crate::canvas::CanvasSettings,
+    pub canvas_keyboard: bool,
+    pub canvas_capture: Option<(PathBuf, egui::Rect, f32)>,
+    pub undo: Vec<Project>,
+    pub redo: Vec<Project>,
+    pending: Option<Project>,
+    frame_start: Option<Project>,
+    pub dirty_at: Option<f64>,
+    /// Last outcome of writing the project (`SyncStatus`, 0x272e6c4).
+    pub sync_status: crate::status_rules::SyncStatus,
+    pub clipboard: Option<Node>,
+    pub preview: Option<Preview>,
+    pub show_code: bool,
+    pub code_file: usize,
+    pub file_editor: crate::file_editor::EditorState,
+    pub command_open: bool,
+    pub command_query: String,
+    pub palette_query: String,
+    pub tree_query: String,
+    pub search_query: String,
+    pub prop_query: String,
+    pub media_query: String,
+    pub toasts: Vec<(String, f64)>,
+    /// "Download code?" asked with this many project errors (round18/download-code.png).
+    pub download_warning: Option<usize>,
+    pub new_project: Option<NewProjectDialog>,
+    pub new_page: Option<NewPageDialog>,
+    pub rename_project: Option<String>,
+    pub collapsed: HashSet<u64>,
+    pub selected_type: usize,
+    pub canvas_scroll: f32,
+    pub screenshot: Option<(PathBuf, u32)>,
+    pub no_save: bool,
+    pub palette_list: bool,
+    pub palette_preferences: crate::palette_view::Preferences,
+    pub theme_tab: usize,
+    pub show_logs: bool,
+    pub time: f64,
+    pub flow_editor: Option<crate::actions::FlowEditor>,
+    pub local: crate::localrun::LocalRun,
+    pub ai: crate::ai_builder::AiBuilder,
+    pub home_ai: crate::home_ai::HomeAi,
+    pub dashboard: crate::dashboard::Dashboard,
+    pub schema: crate::schema::SchemaUi,
+    pub story: crate::storyboard::StoryUi,
+    pub dart_preview: crate::dart_preview::DartPreview,
+    pub versions: crate::versions::VersionsUi,
+    pub page_overview: crate::page_overview::PageOverview,
+}
+
+pub fn page_state_defaults(p: &Page) -> std::collections::HashMap<String, String> {
+    p.state.iter().map(|v| (v.name.clone(), v.default.clone())).collect()
+}
+
+pub fn projects_dir() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+    let base = if cfg!(target_os = "macos") {
+        PathBuf::from(home).join("Library/Application Support/FlowCraft Studio/projects")
+    } else {
+        PathBuf::from(home).join(".flowcraft-studio/projects")
+    };
+    let _ = std::fs::create_dir_all(&base);
+    base
+}
+
+pub fn now_secs_pub() -> u64 {
+    now_secs()
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+pub fn ago(t: u64) -> String {
+    let d = now_secs().saturating_sub(t);
+    if t == 0 {
+        "never".into()
+    } else if d < 60 {
+        "just now".into()
+    } else if d < 3600 {
+        format!("{} min ago", d / 60)
+    } else if d < 86400 {
+        format!("{} h ago", d / 3600)
+    } else {
+        format!("{} days ago", d / 86400)
+    }
+}
+
+/// formatRelativeTimestamp (0x28996d4): the dashboard's age of a project, from whole minutes, hours
+/// and days (weeks of 7, months of 30 and years of 365 days).
+pub fn format_relative_timestamp(elapsed_secs: u64) -> String {
+    let minutes = elapsed_secs / 60;
+    if minutes < 1 {
+        return "just now".into();
+    }
+    if minutes < 60 {
+        return format!("{minutes}m ago");
+    }
+    let hours = elapsed_secs / 3600;
+    if hours < 24 {
+        return format!("{hours}h ago");
+    }
+    let days = elapsed_secs / 86400;
+    if days < 7 {
+        format!("{days}d ago")
+    } else if days < 30 {
+        format!("{}w ago", days / 7)
+    } else if days < 365 {
+        format!("{}mo ago", days / 30)
+    } else {
+        format!("{}y ago", days / 365)
+    }
+}
+
+/// projectMetaLine (0x28995a4) for a project of the person's own: "Edited <time> by you".
+pub fn project_meta_line(updated: u64) -> String {
+    // A project without a saved time (a demo) was made now.
+    let updated = if updated == 0 { now_secs() } else { updated };
+    format!("Edited {} by you", format_relative_timestamp(now_secs().saturating_sub(updated)))
+}
+
+/// Find a widget anywhere in the project (pages, then components).
+pub fn find_node(p: &Project, id: u64) -> Option<&Node> {
+    p.pages.iter().find_map(|pg| pg.root.find(id)).or_else(|| p.components.iter().find_map(|c| c.root.find(id)))
+}
+
+impl FlowApp {
+    /// The device the canvas shows: the menu's choice, or a custom size.
+    pub fn current_device(&self) -> crate::screen::Device {
+        match self.custom_device {
+            Some([w, h]) => crate::screen::Device {
+                name: "Custom", w, h,
+                kind: if w < 600.0 { crate::screen::DeviceKind::Phone } else if w < 1100.0 { crate::screen::DeviceKind::Tablet } else { crate::screen::DeviceKind::Desktop },
+                island: false,
+            },
+            None => DEVICES[self.device.min(DEVICES.len() - 1)],
+        }
+    }
+
+    pub fn new(cc: &eframe::CreationContext, screenshot: Option<PathBuf>, start_preview: bool) -> Self {
+        let mut app = Self::new_with_context(&cc.egui_ctx, screenshot, start_preview);
+        if app.screenshot.is_none() {
+            if let Some(storage) = cc.storage {
+                app.ai.window_geometry = crate::agent_window::Geometry::load(storage);
+                app.dashboard.light = crate::desktop_theme::load_light(storage);
+                app.page_overview.load(storage);
+                app.palette_list = app.palette_preferences.restore(storage, app.path.as_deref());
+            }
+        }
+        let args: Vec<_> = std::env::args().collect();
+        if args.iter().any(|a| a == "--agent-window") {
+            app.ai.open = true;
+            app.ai.window = true;
+        }
+        if let Some(web) = args.iter().position(|a| a == "--open-dart-preview").and_then(|i| args.get(i + 1)) {
+            if let Err(error) = app.dart_preview.open_compiled(std::path::Path::new(web)) { app.toast(error); }
+        }
+        app
+    }
+
+    pub fn new_with_context(ctx: &egui::Context, screenshot: Option<PathBuf>, start_preview: bool) -> Self {
+        if screenshot.is_some() {
+            ctx.memory_mut(|m| *m = egui::Memory::default());
+        }
+        crate::setup_style(ctx);
+        let mut app = FlowApp {
+            view: View::Dashboard,
+            projects: vec![],
+            project: Project::blank("My App"),
+            path: None,
+            editing: Editing::Page(0),
+            selected: None,
+            hovered_tree: None,
+            left: LeftTab::Palette,
+            right: RightTab::Properties,
+            device: 0,
+            custom_device: None,
+            landscape: false,
+            zoom: None,
+            canvas_dark: false,
+            canvas_frame: true,
+            canvas_status_bar: true,
+            canvas_safe_area: true,
+            right_panel_width: None,
+            canvas_settings: Default::default(),
+            canvas_keyboard: false,
+            canvas_capture: None,
+            undo: vec![],
+            redo: vec![],
+            pending: None,
+            frame_start: None,
+            dirty_at: None,
+            sync_status: Default::default(),
+            clipboard: None,
+            preview: None,
+            show_code: false,
+            code_file: 0,
+            file_editor: Default::default(),
+            command_open: false,
+            command_query: String::new(),
+            palette_query: String::new(),
+            tree_query: String::new(),
+            search_query: String::new(),
+            prop_query: String::new(),
+            media_query: String::new(),
+            toasts: vec![],
+            download_warning: None,
+            new_project: None,
+            new_page: None,
+            rename_project: None,
+            collapsed: HashSet::new(),
+            selected_type: 0,
+            canvas_scroll: 0.0,
+            screenshot: screenshot.map(|p| (p, 0)),
+            no_save: false,
+            palette_list: false,
+            palette_preferences: Default::default(),
+            theme_tab: 0,
+            show_logs: false,
+            time: 0.0,
+            flow_editor: None,
+            local: Default::default(),
+            schema: Default::default(),
+            ai: Default::default(),
+            home_ai: Default::default(),
+            dashboard: Default::default(),
+            story: Default::default(),
+            dart_preview: Default::default(),
+            versions: Default::default(),
+            page_overview: Default::default(),
+        };
+        if app.screenshot.is_some() {
+            // A fixed, offline scene: the sample project open in the builder.
+            app.no_save = true;
+            let args: Vec<String> = std::env::args().collect();
+            let p = args.iter().position(|a| a == "--project").and_then(|i| args.get(i+1))
+                .and_then(|path| std::fs::read_to_string(path).ok()).and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_else(|| if args.iter().any(|a| a == "--custom-sample") { crate::custom::sample_project() } else { project_from_template("Travel App", "My App") });
+            app.open_project(p, None);
+            app.left = LeftTab::Pages;
+            if start_preview {
+                app.start_preview();
+            }
+            if args.iter().any(|a| a == "--schema-sample") {
+                // test scene: every left-rail section filled in
+                crate::schema::fill_sample(&mut app.project);
+                if args.iter().any(|a| a == "--api-open") {
+                    app.schema.api_open = Some(0);
+                }
+                if args.iter().any(|a| a == "--agent-open") {
+                    app.schema.agent_open = Some(0);
+                }
+                app.schema.test_sel = Some((0, 0));
+            }
+            // Review aid: select the first widget of a kind ("Button") for screenshots.
+            if let Some(kind) = args.iter().position(|a| a == "--select-kind").and_then(|i| args.get(i + 1)) {
+                fn find(node: &Node, kind: &str) -> Option<u64> {
+                    if node.kind.label() == kind { return Some(node.id); }
+                    node.children.iter().find_map(|c| find(c, kind))
+                }
+                app.selected = app.root().and_then(|r| find(r, kind));
+            }
+            // Review aid: the builder's light look ("Light Mode").
+            if args.iter().any(|a| a == "--builder-light") { app.dashboard.light = true; }
+            if let Some(query) = args.iter().position(|a| a == "--prop-query").and_then(|i| args.get(i + 1)) {
+                app.prop_query = query.clone();
+            }
+            // Review aid: open the first icon picker drawn on a tab ("--icon-picker Material").
+            if let Some(tab) = args.iter().position(|a| a == "--icon-picker").and_then(|i| args.get(i + 1)) {
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::icon_picker::REVIEW_OPEN), tab.clone()));
+            }
+            // Review aid: open the first icon picker drawn on a tab ("--icon-picker Material").
+            if let Some(tab) = args.iter().position(|a| a == "--icon-picker").and_then(|i| args.get(i + 1)) {
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new(crate::icon_picker::REVIEW_OPEN), tab.clone()));
+            }
+            if let Some(tab) = args.iter().position(|a| a == "--left").and_then(|i| args.get(i + 1)) {
+                app.left = match tab.as_str() {
+                    "palette" => LeftTab::Palette,
+                    "theme" => LeftTab::Theme,
+                    "search" => LeftTab::Search,
+                    "components" => LeftTab::Components,
+                    "media" => LeftTab::Media,
+                    "settings" => {
+                        if let Some(n) = args.iter().position(|a| a == "--settings-section").and_then(|i| args.get(i + 1)).and_then(|v| v.parse().ok()) {
+                            app.schema.settings_sel = n;
+                        }
+                        LeftTab::Settings
+                    }
+                    "state" => LeftTab::AppState,
+                    "test-mode" => LeftTab::TestMode,
+                    "types" => LeftTab::DataTypes,
+                    "firestore" => LeftTab::Firestore,
+                    "cloud" => LeftTab::CloudFunctions,
+                    "custom" => LeftTab::CustomCode,
+                    "story" => LeftTab::Storyboard,
+                    "api" => LeftTab::ApiCalls,
+                    "events" => LeftTab::AppEvents,
+                    "agents" => LeftTab::AiAgents,
+                    "tests" => LeftTab::TestPilot,
+                    "ai" => {
+                        app.ai.open = true;
+                        app.left
+                    }
+                    "enums" => {
+                        app.schema.schema_tab = 1;
+                        LeftTab::DataTypes
+                    }
+                    "env" => {
+                        app.schema.values_tab = 1;
+                        LeftTab::AppState
+                    }
+                    _ => LeftTab::Pages,
+                };
+            }
+            if args.iter().any(|a| a == "--select-button") {
+                if let Some(pg) = app.project.pages.iter().find(|p| p.name == "DestinationDetails") {
+                    let mut found = None;
+                    pg.root.walk(&mut |n| {
+                        if n.kind == Kind::Button {
+                            found = Some(n.id)
+                        }
+                    });
+                    app.editing = Editing::Page(pg.id);
+                    app.selected = found;
+                    app.right = RightTab::Actions;
+                }
+            }
+            if let Some(i) = args.iter().position(|a| a == "--gallery").and_then(|i| args.get(i + 1)).and_then(|v| v.parse::<usize>().ok()) {
+                // A test page holding a slice of the palette (checks how the widgets draw).
+                let all: Vec<Kind> = PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
+                let mut seen = std::collections::HashSet::new();
+                let all: Vec<Kind> = all.into_iter().filter(|k| seen.insert(*k)).collect();
+                let mut page = Page::new("Gallery");
+                page.app_bar = Some(AppBar { title: "Gallery".into(), ..AppBar::default() });
+                page.drawer = true;
+                page.root.props.spacing = 12.0;
+                page.root.props.padding = [12.0; 4];
+                page.root.props.cross_axis = CrossAxis::Stretch;
+                for k in all.into_iter().skip(i).take(7) {
+                    let mut node = Node::new(k);
+                    // A wrapper effect shows over a child: give the gallery's one an image.
+                    if k == Kind::ShaderWrapper && node.children.is_empty() { node.children.push(Node::new(Kind::Image)); }
+                    page.root.children.push(node);
+                }
+                let id = page.id;
+                // --select-kind <label>: select the first gallery widget of that kind (T4 captures).
+                let wanted = args.iter().position(|a| a == "--select-kind").and_then(|i| args.get(i + 1));
+                if let Some(wanted) = wanted {
+                    let mut found = None;
+                    page.root.walk(&mut |n| if found.is_none() && n.kind.label() == wanted.as_str() { found = Some(n.id) });
+                    app.selected = found;
+                    // --spec key=value;key=value: panel values of the selected widget (captures of a state).
+                    if let (Some(id), Some(spec)) = (found, args.iter().position(|a| a == "--spec").and_then(|i| args.get(i + 1))) {
+                        if let Some(n) = page.root.find_mut(id) {
+                            for pair in spec.split(';') {
+                                if let Some((k, v)) = pair.split_once('=') { n.props.spec.insert(k.trim().into(), v.trim().into()); }
+                            }
+                        }
+                    }
+                }
+                app.project.pages.push(page);
+                app.editing = Editing::Page(id);
+                app.left = LeftTab::Palette;
+            }
+            if args.iter().any(|a| a == "--nav-component") {
+                // Review scene: two Nav Bar pages and a created Custom Nav Bar Component.
+                let first = app.project.pages[0].id;
+                app.project.pages[0].nav_item = Some(NavItem { label: "Home".into(), icon: "home".into() });
+                if app.project.pages.len() < 2 { app.project.pages.push(Page::new("SecondTab")); }
+                app.project.pages[1].nav_item = Some(NavItem { label: "Saved".into(), icon: "favorite".into() });
+                app.project.show_nav_bar = true;
+                app.project.settings.insert("navbar.style".into(), "Custom Nav Bar Component".into());
+                let _ = crate::general_settings::create_nav_bar_component(&mut app.project);
+                app.editing = Editing::Page(first);
+            }
+            if args.iter().any(|a| a == "--flow" || a == "--flow-pick") {
+                // test scene: the Action Flow Editor on the sample "Reserve" button
+                let pid = app.project.pages.iter().find(|p| p.name == "DestinationDetails").map(|p| p.id);
+                if let Some(pid) = pid {
+                    app.editing = Editing::Page(pid);
+                    let mut bid = None;
+                    if let Some(pg) = app.project.pages.iter_mut().find(|p| p.id == pid) {
+                        pg.root.walk_mut(&mut |n| {
+                            if n.kind == Kind::Button {
+                                let mut confirm = crate::actions::new_call(crate::actions::def("confirm_dialog").unwrap());
+                                confirm.params.insert("title".into(), "Book this stay?".into());
+                                let rest = std::mem::take(&mut n.flows[0].actions);
+                                n.flows[0].actions = vec![
+                                    Action::Do(confirm),
+                                    Action::Conditional {
+                                        condition: Condition { left: "confirmDialogResponse".into(), op: CondOp::IsTrue, right: String::new(), ..Default::default() },
+                                        then: rest,
+                                        else_ifs: vec![],
+                                        otherwise: vec![
+                                            Action::Do(crate::actions::new_call(crate::actions::def("haptic_feedback").unwrap())),
+                                            Action::Conditional {
+                                                condition: Condition { left: "favoriteCount".into(), op: CondOp::Greater, right: "2".into(), ..Default::default() },
+                                                then: vec![Action::Do(crate::actions::new_call(crate::actions::def("informational_dialog").unwrap()))],
+                                                else_ifs: vec![ElseIf {
+                                                    condition: Condition { left: "favoriteCount".into(), op: CondOp::Equal, right: "1".into(), ..Default::default() },
+                                                    actions: vec![Action::Do(crate::actions::new_call(crate::actions::def("debug_log").unwrap()))],
+                                                }],
+                                                otherwise: vec![],
+                                            },
+                                        ],
+                                    },
+                                    Action::Loop {
+                                        condition: Condition { left: "favoriteCount".into(), op: CondOp::Less, right: "3".into(), ..Default::default() },
+                                        body: vec![Action::UpdateAppState { variable: "favoriteCount".into(), op: StateOp::Increment, value: "1".into() }],
+                                    },
+                                    Action::Parallel { branches: vec![vec![Action::Do(crate::actions::new_call(crate::actions::def("api_call").unwrap()))], vec![Action::Do(crate::actions::new_call(crate::actions::def("debug_log").unwrap()))]] },
+                                ];
+                                bid = Some(n.id);
+                            }
+                        });
+                    }
+                    if let Some(bid) = bid {
+                        app.selected = Some(bid);
+                        app.right = RightTab::Actions;
+                        let mut ed = crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(bid), Trigger::OnTap);
+                        ed.sel = Some(crate::actions::Sel { path: vec![], idx: 0 });
+                        if args.iter().any(|a| a == "--flow-pick") {
+                            ed.picking = Some((crate::actions::Sel { path: vec![], idx: 2 }, false));
+                        }
+                        app.flow_editor = Some(ed);
+                    }
+                }
+            }
+            if args.iter().any(|a| a == "--custom-sample") {
+                app.schema.code_tab = args.iter().position(|a| a == "--custom-tab").and_then(|i| args.get(i + 1)).and_then(|v| v.parse().ok()).unwrap_or(0);
+                if args.iter().any(|a| a == "--custom-flow") {
+                    let id = app.project.pages[0].root.children[2].id;
+                    app.selected = Some(id);
+                    let mut ed = crate::actions::FlowEditor::new(crate::actions::FlowTarget::Widget(id), Trigger::OnTap);
+                    ed.sel = Some(crate::actions::Sel { path: vec![], idx: 0 });
+                    app.flow_editor = Some(ed);
+                    app.left = LeftTab::Pages;
+                }
+            }
+            if args.iter().any(|a| a == "--localrun") {
+                // test scene: the Local Run window drawn inside the editor so the screenshot shows it
+                // (detection only, no commands run); it opens on Setup, or on Run with sample devices and runs
+                app.local.panel = true;
+                app.local.embed = true;
+                app.local.tab = 1;
+                if args.iter().any(|a| a == "--localrun-panel" || a == "--localrun-devices") {
+                    app.local.tab = 0;
+                    app.local.demo_run();
+                }
+                if args.iter().any(|a| a == "--localrun-logs") {
+                    // test scene: the debug logs popped out into their own window
+                    app.local.tab = 0;
+                    app.local.demo_run();
+                    app.local.logs_popped = true;
+                }
+                if args.iter().any(|a| a == "--localrun-window") {
+                    // the real separate window, with sample devices and runs
+                    app.local.embed = false;
+                    app.local.tab = 0;
+                    app.local.demo_run();
+                }
+            }
+            if std::env::args().any(|a| a == "--dashboard") {
+                app.view = View::Dashboard;
+                app.projects = PROJECT_TEMPLATES
+                    .iter()
+                    .map(|t| ProjectEntry { path: PathBuf::new(), project: project_from_template(t, &format!("{t} demo")) })
+                    .collect();
+                let args: Vec<String> = std::env::args().collect();
+                match args.iter().position(|a| a == "--dashboard-page").and_then(|i| args.get(i + 1)).map(String::as_str) {
+                    Some("templates") => app.dashboard.page = crate::dashboard::Page::Templates,
+                    Some("resources") => app.dashboard.page = crate::dashboard::Page::Resources,
+                    Some("list") => app.dashboard.list = true,
+                    _ => {}
+                }
+            }
+        } else {
+            app.reload_projects();
+            if app.projects.is_empty() {
+                let p = project_from_template("Travel App", "My App");
+                let path = projects_dir().join(format!("{}.json", now_secs()));
+                if let Err(error) = save_project(&path, &p) { app.toast(format!("Could not create project: {error}")); }
+                app.reload_projects();
+            }
+        }
+        app
+    }
+
+    pub fn reload_projects(&mut self) {
+        let mut v = vec![];
+        if let Ok(rd) = std::fs::read_dir(projects_dir()) {
+            for e in rd.flatten() {
+                let path = e.path();
+                if path.extension().map(|x| x == "json").unwrap_or(false) {
+                    if let Ok(text) = std::fs::read_to_string(&path) {
+                        if let Ok(project) = serde_json::from_str::<Project>(&text) {
+                            v.push(ProjectEntry { path, project });
+                        }
+                    }
+                }
+            }
+        }
+        v.sort_by(|a, b| b.project.updated.cmp(&a.project.updated));
+        self.projects = v;
+    }
+
+    pub fn open_project(&mut self, p: Project, path: Option<PathBuf>) {
+        self.file_editor = Default::default();
+        self.schema.skills = Default::default();
+        self.dart_preview.stop();
+        bump_ids(&p);
+        let mut p = p;
+        crate::extra::upgrade_rich_text_spans(&mut p);
+        crate::extra::upgrade_tab_bars(&mut p);
+        crate::extra::upgrade_data_tables(&mut p);
+        crate::extra::upgrade_slidable_tiles(&mut p);
+        crate::extra::sync_child_slots(&mut p);
+        let first = p.page(p.initial_page).map(|x| x.id).or(p.pages.first().map(|x| x.id)).unwrap_or(0);
+        self.project = p;
+        self.sync_status = crate::status_rules::SyncStatus::Synced;
+        self.canvas_status_bar = crate::settings::get(&self.project, "display.status_bar", "true") == "true";
+        self.canvas_capture = None;
+        self.path = path;
+        self.palette_list = self.palette_preferences.cached(self.path.as_deref());
+        self.editing = Editing::Page(first);
+        self.selected = None;
+        self.media_query.clear();
+        self.undo.clear();
+        self.redo.clear();
+        self.pending = None;
+        self.frame_start = None;
+        self.preview = None;
+        self.story = Default::default();
+        self.page_overview.close_for_project_change();
+        self.view = View::Editor;
+    }
+
+    pub fn toast(&mut self, msg: impl Into<String>) {
+        self.toasts.push((msg.into(), self.time + 3.0));
+    }
+
+    pub fn select_palette_view(&mut self, list: bool) {
+        self.palette_list = list;
+        self.palette_preferences.select(self.path.as_deref(), list);
+    }
+
+    pub fn sync_palette_view(&mut self, storage: &mut dyn eframe::Storage) {
+        self.palette_list = self.palette_preferences.restore(storage, self.path.as_deref());
+        self.palette_preferences.flush(storage);
+    }
+
+    // ------------------------------------------------------------ editing helpers
+
+    pub fn root(&self) -> Option<&Node> {
+        match self.editing {
+            Editing::Page(id) => self.project.page(id).map(|p| &p.root),
+            Editing::Component(id) => self.project.component(id).map(|c| &c.root),
+        }
+    }
+
+    pub fn root_mut(&mut self) -> Option<&mut Node> {
+        match self.editing {
+            Editing::Page(id) => self.project.pages.iter_mut().find(|p| p.id == id).map(|p| &mut p.root),
+            Editing::Component(id) => self.project.components.iter_mut().find(|c| c.id == id).map(|c| &mut c.root),
+        }
+    }
+
+    pub fn page(&self) -> Option<&Page> {
+        match self.editing {
+            Editing::Page(id) => self.project.page(id),
+            _ => None,
+        }
+    }
+
+    pub fn page_mut(&mut self) -> Option<&mut Page> {
+        match self.editing {
+            Editing::Page(id) => self.project.pages.iter_mut().find(|p| p.id == id),
+            _ => None,
+        }
+    }
+
+    pub fn selected_node(&self) -> Option<&Node> {
+        let id = self.selected?;
+        self.root()?.find(id)
+    }
+
+    pub fn selected_node_mut(&mut self) -> Option<&mut Node> {
+        let id = self.selected?;
+        self.root_mut()?.find_mut(id)
+    }
+
+    /// Reveal a canvas selection in the same tree used for editing its hierarchy.
+    pub fn select_canvas_widget(&mut self, ctx: &egui::Context, id: u64) {
+        self.selected = Some(id);
+        self.left = LeftTab::Pages;
+        ctx.data_mut(|data| {
+            data.insert_temp(egui::Id::new("widget_tree_only"), true);
+            data.insert_temp(egui::Id::new("widget_tree_query"), String::new());
+            if !data.get_persisted::<bool>(egui::Id::new("lock_widget_tree_scroll_position")).unwrap_or(false) {
+                data.insert_temp(egui::Id::new("reveal_widget"), id);
+            } else {
+                data.remove::<u64>(egui::Id::new("reveal_widget"));
+            }
+        });
+        let mut ancestor = id;
+        while let Some((parent, _)) = self.root().and_then(|root| root.parent_of(ancestor)) {
+            self.collapsed.remove(&parent);
+            ancestor = parent;
+        }
+        ctx.request_repaint();
+    }
+
+    pub fn editing_name(&self) -> String {
+        match self.editing {
+            Editing::Page(id) => self.project.page(id).map(|p| p.name.clone()).unwrap_or_default(),
+            Editing::Component(id) => self.project.component(id).map(|c| c.name.clone()).unwrap_or_default(),
+        }
+    }
+
+    /// Where a new widget goes: into the selected widget if it can hold one, else after it.
+    pub fn insert_target(&self) -> Option<(u64, usize)> {
+        let root = self.root()?;
+        if let Some(sel) = self.selected.and_then(|id| root.find(id)) {
+            if sel.can_take_child() {
+                return Some((sel.id, sel.children.len()));
+            }
+            if let Some((parent, i)) = root.parent_of(sel.id) {
+                return Some((parent, i + 1));
+            }
+        }
+        if root.can_take_child() {
+            Some((root.id, root.children.len()))
+        } else {
+            None
+        }
+    }
+
+    pub fn insert_node(&mut self, node: Node, target: Option<(u64, usize)>) {
+        let target = target.or_else(|| self.insert_target());
+        let Some((parent, idx)) = target else {
+            self.toast("Select a widget that can hold children first");
+            return;
+        };
+        let id = node.id;
+        let mut refused = None;
+        if self.root().is_some_and(|root| crate::model::nests_tab_bar(root, parent, &node)) {
+            refused = Some("Cannot place a Tab Bar inside another Tab Bar".to_string());
+        }
+        if let Some(root) = self.root_mut().filter(|_| refused.is_none()) {
+            if let Some(p) = root.find_mut(parent) {
+                if let Some(why) = p.refusal(node.kind) {
+                    refused = Some(why);
+                } else {
+                    let idx = idx.min(p.children.len());
+                    p.children.insert(idx, node);
+                }
+            }
+        }
+        if let Some(why) = refused {
+            self.toast(why);
+            return;
+        }
+        self.selected = Some(id);
+    }
+
+    pub fn add_kind(&mut self, kind: Kind, target: Option<(u64, usize)>) {
+        let mut node = Node::new(kind);
+        crate::theme::apply_widget_defaults(&self.project, &mut node);
+        self.insert_node(node, target);
+    }
+
+    pub fn add_component(&mut self, comp: u64, target: Option<(u64, usize)>) {
+        if self.editing == Editing::Component(comp) {
+            self.toast("A component can't contain itself");
+            return;
+        }
+        let mut n = Node::new(Kind::ComponentRef).with(|p| p.component = comp);
+        if let Some(component) = self.project.component(comp) {
+            for name in crate::extra::child_slot_names(component) {
+                let mut slot = Node::new(Kind::PlaceholderWidget);
+                slot.name = name;
+                n.children.push(slot);
+            }
+        }
+        self.insert_node(n, target);
+    }
+
+    pub fn delete_selected(&mut self) {
+        let Some(id) = self.selected else { return };
+        let is_root = self.root().map(|r| r.id == id).unwrap_or(false);
+        if is_root {
+            self.toast("The page's top widget can't be deleted");
+            return;
+        }
+        let parent = self.root().and_then(|r| r.parent_of(id));
+        // FFPageViewClass.deleteChild (0xba0bd8) / FFCarouselClass.deleteChild (0xba0770).
+        if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| matches!(n.kind, Kind::PageView | Kind::Carousel) && n.children.len() == 1)) {
+            self.toast("Cannot delete the only page");
+            return;
+        }
+        // childSlotDeleteMessage (0xba1710): an instance's child slot stays.
+        if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| n.kind == Kind::ComponentRef)) {
+            self.toast("Can only delete child widgets by navigating inside the component");
+            return;
+        }
+        // FFListTileClass.deleteChild (0xba0ac8): a slidable tile keeps at least one action.
+        if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| n.kind == Kind::SlidableListTile && n.children.len() <= 1)) {
+            self.toast("Cannot delete the only SlidableActionWidget. If you do not want this ListTile to be slidable, uncheck the slidable box in the ListTile \"Slidable Properties\"");
+            return;
+        }
+        // FFPaginatedDataTableClass.deleteChild (0xba0ce4): headers and cells stay.
+        if parent.is_some_and(|(p, _)| self.root().and_then(|r| r.find(p)).is_some_and(|n| n.kind == Kind::PaginatedDataTable)) {
+            self.toast("Cannot delete header or cell data widgets. You are free, however, to modify their contents.");
+            return;
+        }
+        // FFTabBarClass.deleteChild (0xba12fc): a tab goes with its page; the last tab and a
+        // page on its own can't be deleted.
+        if let Some((bar, index)) = parent.filter(|(p, _)| self.root().and_then(|r| r.find(*p)).is_some_and(|n| n.kind == Kind::TabBar)) {
+            let count = self.root().and_then(|r| r.find(bar)).map(|n| n.children.len()).unwrap_or(0);
+            if count <= 2 {
+                self.toast("Cannot delete the only tab");
+                return;
+            }
+            if index % 2 == 1 {
+                self.toast("Cannot delete a tab view, only tabs.");
+                return;
+            }
+            if let Some(n) = self.root_mut().and_then(|r| r.find_mut(bar)) {
+                let end = (index + 2).min(n.children.len());
+                n.children.drain(index..end);
+                let tabs = crate::model::tab_bar_parts(n).0.len();
+                n.props.tab_bar.active = n.props.tab_bar.active.min(tabs.saturating_sub(1));
+            }
+            self.selected = Some(bar);
+            return;
+        }
+        if let Some(root) = self.root_mut() {
+            root.remove(id);
+        }
+        self.selected = parent.map(|(p, _)| p);
+    }
+
+    pub fn duplicate_selected(&mut self) {
+        let Some(id) = self.selected else { return };
+        let Some(node) = self.root().and_then(|r| r.find(id)).cloned() else { return };
+        let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
+        let copy = node.cloned_fresh();
+        let cid = copy.id;
+        if let Some(p) = self.root_mut().and_then(|r| r.find_mut(parent)) {
+            if p.kind.is_single_child() || !p.can_take(copy.kind) {
+                return;
+            }
+            p.children.insert(i + 1, copy);
+        }
+        self.selected = Some(cid);
+    }
+
+    pub fn move_selected(&mut self, delta: i32) {
+        let Some(id) = self.selected else { return };
+        let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
+        if let Some(p) = self.root_mut().and_then(|r| r.find_mut(parent)) {
+            let j = i as i32 + delta;
+            if j >= 0 && (j as usize) < p.children.len() {
+                p.children.swap(i, j as usize);
+            }
+        }
+    }
+
+    /// Move an existing widget into `parent` at `idx` (refuses moving into itself).
+    pub fn move_node(&mut self, id: u64, parent: u64, idx: usize) {
+        let Some(root) = self.root() else { return };
+        if root.id == id {
+            return;
+        }
+        if root.find(id).and_then(|n| n.find(parent)).is_some() {
+            return;
+        }
+        if root.find(id).is_some_and(|n| crate::model::nests_tab_bar(root, parent, n)) {
+            return;
+        }
+        let old = root.parent_of(id);
+        let Some(root) = self.root_mut() else { return };
+        let Some(node) = root.remove(id) else { return };
+        let mut idx = idx;
+        if let Some((op, oi)) = old {
+            if op == parent && oi < idx {
+                idx -= 1;
+            }
+        }
+        if let Some(p) = root.find_mut(parent) {
+            if p.can_take(node.kind) {
+                let idx = idx.min(p.children.len());
+                p.children.insert(idx, node);
+                self.selected = Some(id);
+                return;
+            }
+        }
+        // put it back where it was if the target refused it
+        if let Some((op, oi)) = old {
+            if let Some(p) = root.find_mut(op) {
+                p.children.insert(oi.min(p.children.len()), node);
+            }
+        }
+    }
+
+    pub fn wrap_selected(&mut self, kind: Kind) {
+        let Some(id) = self.selected else { return };
+        let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
+        let Some(root) = self.root_mut() else { return };
+        let Some(node) = root.remove(id) else { return };
+        let mut w = Node::new(kind);
+        if kind == Kind::Container {
+            w.props.width_mode = SizeMode::Auto;
+            w.props.height_mode = SizeMode::Auto;
+            w.props.fill = ColorRef::None;
+        }
+        let wid = w.id;
+        w.children.push(node);
+        if let Some(p) = root.find_mut(parent) {
+            p.children.insert(i, w);
+        }
+        self.selected = Some(wid);
+    }
+
+    pub fn convert_to_component(&mut self) {
+        let Some(id) = self.selected else { return };
+        let Some(node) = self.selected_node().cloned() else { return };
+        if self.root().map(|r| r.id == id).unwrap_or(true) {
+            return;
+        }
+        let name = crate::document_names::unique(&self.project, &format!("{}Component", node.kind.label()), "Component", false);
+        let comp = Component { id: new_id(), name, root: node.cloned_fresh() };
+        let cid = comp.id;
+        self.project.components.push(comp);
+        let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
+        if let Some(root) = self.root_mut() {
+            root.remove(id);
+            if let Some(p) = root.find_mut(parent) {
+                let inst = Node::new(Kind::ComponentRef).with(|p| p.component = cid);
+                let iid = inst.id;
+                p.children.insert(i, inst);
+                self.selected = Some(iid);
+            }
+        }
+        self.toast("Converted to a component");
+    }
+
+    pub fn copy_selected(&mut self) {
+        if let Some(n) = self.selected_node().cloned() {
+            self.clipboard = Some(n);
+            self.toast("Widget copied");
+        }
+    }
+
+    pub fn save_selected_as_theme_widget(&mut self) {
+        let Some(node) = self.selected_node().cloned() else { return };
+        let style = crate::theme_widgets::from_node(&self.project, &node);
+        let (id, name) = (style.id, style.name.clone());
+        self.project.theme.widgets.push(style);
+        if let Some(n) = self.selected_node_mut() { n.props.widget_theme = id; }
+        self.toast(format!("Saved theme widget {name}"));
+    }
+
+    pub fn paste(&mut self) {
+        if let Some(n) = self.clipboard.clone() {
+            self.insert_node(n.cloned_fresh(), None);
+        }
+    }
+
+    pub fn add_page(&mut self, name: &str, template: &str) {
+        let name = crate::document_names::unique(&self.project, name, &format!("Page{}", self.project.pages.len() + 1), true);
+        let mut page = page_from_template(template, &name);
+        crate::settings_visual::apply_app_bar_default(&self.project, &mut page);
+        let id = page.id;
+        self.project.pages.push(page);
+        self.editing = Editing::Page(id);
+        self.selected = None;
+        self.story.fitted = false;
+    }
+
+    pub fn duplicate_page(&mut self, id: u64) {
+        let Some(mut page) = self.project.page(id).cloned() else { return };
+        page.id = new_id();
+        page.root = page.root.cloned_fresh();
+        page.name = crate::document_names::unique(&self.project, &format!("{}Copy", page.name), "Page", true);
+        page.route = route_for(&page.name);
+        let copy_id = page.id;
+        self.project.pages.push(page);
+        // Keep the copy in the same explorer folder as its source.
+        let mut folders = crate::file_editor::configuration(&self.project);
+        for folder in &mut folders.folders {
+            if folder.pages.contains(&id) { folder.pages.push(copy_id); }
+        }
+        if folders.folders.iter().any(|folder| folder.pages.contains(&copy_id)) {
+            crate::file_editor::store(&mut self.project, &folders);
+        }
+        self.editing = Editing::Page(copy_id);
+        self.selected = None;
+        self.story.fitted = false;
+    }
+
+    pub fn delete_page(&mut self, id: u64) {
+        if self.project.pages.len() <= 1 {
+            self.toast("A project needs at least one page");
+            return;
+        }
+        self.project.pages.retain(|p| p.id != id);
+        if self.project.initial_page == id {
+            self.project.initial_page = self.project.pages[0].id;
+        }
+        if self.editing == Editing::Page(id) {
+            self.editing = Editing::Page(self.project.pages[0].id);
+            self.selected = None;
+        }
+    }
+
+    // ------------------------------------------------------------ undo, save
+
+    fn track_changes(&mut self, ctx: &egui::Context) {
+        let busy = ctx.input(|i| i.pointer.any_down()) || ctx.wants_keyboard_input();
+        if let Some(start) = self.frame_start.take() {
+            if start != self.project {
+                if self.pending.is_none() {
+                    self.pending = Some(start);
+                }
+                self.dirty_at = Some(self.time);
+            }
+        }
+        if !busy {
+            if let Some(p) = self.pending.take() {
+                self.undo.push(p);
+                if self.undo.len() > 200 {
+                    self.undo.remove(0);
+                }
+                self.redo.clear();
+            }
+        }
+        if let Some(t) = self.dirty_at {
+            if self.time - t > 0.8 && !busy {
+                if self.save() { self.dirty_at = None; }
+                else { self.dirty_at = Some(self.time); }
+            }
+        }
+    }
+
+    pub fn do_undo(&mut self) {
+        if let Some(p) = self.pending.take().or_else(|| self.undo.pop()) {
+            let cur = std::mem::replace(&mut self.project, p);
+            crate::file_editor::reconcile_source_history(&mut self.file_editor, &cur, &self.project);
+            self.redo.push(cur);
+            self.frame_start = None;
+            self.fix_editing();
+            self.dirty_at = Some(self.time);
+        }
+    }
+
+    pub fn do_redo(&mut self) {
+        if let Some(p) = self.redo.pop() {
+            let cur = std::mem::replace(&mut self.project, p);
+            crate::file_editor::reconcile_source_history(&mut self.file_editor, &cur, &self.project);
+            self.undo.push(cur);
+            self.frame_start = None;
+            self.fix_editing();
+            self.dirty_at = Some(self.time);
+        }
+    }
+
+    pub fn fix_editing(&mut self) {
+        let ok = match self.editing {
+            Editing::Page(id) => self.project.page(id).is_some(),
+            Editing::Component(id) => self.project.component(id).is_some(),
+        };
+        if !ok {
+            self.editing = Editing::Page(self.project.pages[0].id);
+        }
+        if let Some(s) = self.selected {
+            if self.root().and_then(|r| r.find(s)).is_none() {
+                self.selected = None;
+            }
+        }
+    }
+
+    pub fn save(&mut self) -> bool {
+        if self.no_save {
+            return true;
+        }
+        self.project.updated = now_secs();
+        let path = self.path.clone().unwrap_or_else(|| projects_dir().join(format!("{}.json", now_secs())));
+        match save_project(&path, &self.project) {
+            Ok(()) => {
+                if self.path.is_none() { self.palette_preferences.bind_new_file(&path); }
+                self.path = Some(path);
+                self.sync_status = crate::status_rules::SyncStatus::Sent;
+                true
+            }
+            Err(error) => {
+                self.sync_status = crate::status_rules::SyncStatus::TimedOut;
+                self.toast(format!("Could not save project: {error}"));
+                false
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ analyzer
+
+    /// Problems the builder points out in the status bar (errors, warnings, suggestions).
+    pub fn issues(&self) -> Vec<(u8, String, Option<(u64, u64)>)> {
+        let mut v = vec![];
+        let p = &self.project;
+        for error in crate::inspector::project_errors(p) { v.push((2,error,None)); }
+        // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone.
+        for component in &p.components {
+            let names = crate::extra::child_slot_names(component);
+            component.root.walk(&mut |n| {
+                if n.kind == Kind::ChildSlot && !names.contains(&n.props.label) {
+                    v.push((2, format!("Child Widget \"{}\" references a parameter that no longer exists. Delete this node or re-add the parameter.", n.props.label), None));
+                }
+            });
+        }
+        if let Some(error) = crate::sources::cloud_package_error(p) { v.push((2, error, None)); }
+        for agent in &p.ai_agents {
+            if let Some(error) = crate::schema::agent_name_error(&agent.name) {
+                v.push((2, format!("AI Agent {}: {error}", agent.name), None));
+            }
+        }
+        for group in &p.test_groups {
+            if let Some(error) = crate::test_pilot::group_name_error(&group.name) {
+                v.push((2, format!("Test Pilot {}: {error}", group.name), None));
+            }
+        }
+        for error in crate::custom::project_errors(p) { v.push((2, error, None)); }
+        for error in crate::file_editor::project_errors(p) { v.push((2, error, None)); }
+        for source in &p.custom_code {
+            if let Some(error) = crate::sources::source_error(source, &p.custom_code) { v.push((2, format!("{}: {error}", source.name), None)); }
+        }
+        let vars: HashSet<&str> = p.app_state.iter().map(|v| v.name.as_str()).collect();
+        let mut check_actions = |acts: &[Action], page: u64, node: u64, v: &mut Vec<(u8, String, Option<(u64, u64)>)>| {
+            let mut all = vec![];
+            crate::actions::walk(acts, &mut |a| all.push(a));
+            for a in all {
+                // ScrollToIndexActionCodeGen.projectErrorsInternal (0x11cc2bc).
+                if let Action::Do(c) = a {
+                    if c.kind == "scroll_to_index" && !c.disabled {
+                        let owner = p.page(page).map(|pg| &pg.root).or_else(|| p.component(page).map(|component| &component.root));
+                        if let Some(error) = owner.and_then(|root| crate::actions::scroll_to_index_error(c, p, root)) {
+                            v.push((2, error.into(), Some((page, node))));
+                        }
+                    }
+                }
+                for msg in crate::actions::problems(a, p) {
+                    let owner = p.page(page).map(|pg| pg.name.clone()).or_else(|| p.component(page).map(|c| c.name.clone())).unwrap_or_else(|| "This widget".into());
+                    v.push((2, msg.replace("{owner}", &owner), Some((page, node))));
+                }
+                match a {
+                    Action::NavigateTo { page: target } if p.page(*target).is_none() => {
+                        v.push((2, "Navigate To has no page selected".into(), Some((page, node))))
+                    }
+                    Action::UpdateAppState { variable, .. } if !vars.contains(variable.as_str()) => {
+                        v.push((2, format!("Update App State uses an unknown variable \"{variable}\""), Some((page, node))))
+                    }
+                    _ => {}
+                }
+            }
+        };
+        for pg in &p.pages {
+            check_actions(&pg.on_load, pg.id, 0, &mut v);
+            pg.root.walk(&mut |n| {
+                for f in &n.flows {
+                    check_actions(&f.actions, pg.id, n.id, &mut v);
+                }
+                let mut rest = if crate::custom::decode(&n.props.text).is_some() { "" } else { n.props.text.as_str() };
+                while let Some(i) = rest.find("{{") {
+                    if let Some(j) = rest[i..].find("}}") {
+                        let key = rest[i + 2..i + j].trim();
+                        if !vars.contains(key) {
+                            v.push((2, format!("\"{key}\" isn't an app state variable"), Some((pg.id, n.id))));
+                        }
+                        rest = &rest[i + j + 2..];
+                    } else {
+                        break;
+                    }
+                }
+                if matches!(n.kind, Kind::Button | Kind::IconButton) && n.flows.iter().all(|f| f.actions.is_empty()) {
+                    v.push((0, format!("{} on {} has no action", n.display_name(), pg.name), Some((pg.id, n.id))));
+                }
+                if n.kind == Kind::ComponentRef && p.component(n.props.component).is_none() {
+                    v.push((2, "A component instance points to a deleted component".into(), Some((pg.id, n.id))));
+                }
+                if !n.props.visible_if.is_empty() && !vars.contains(n.props.visible_if.as_str()) {
+                    v.push((1, format!("Visibility uses an unknown variable \"{}\"", n.props.visible_if), Some((pg.id, n.id))));
+                }
+                // _orphanedChildSlotErrors (0x13f546c): an instance slot whose parameter is gone.
+                if n.kind == Kind::ComponentRef {
+                    if let Some(component) = p.component(n.props.component) {
+                        let names = crate::extra::child_slot_names(component);
+                        for slot in n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget && !names.contains(&c.name)) {
+                            v.push((2, format!("Component \"{}\" on {} references child widget slot \"{}\" that no longer exists.", component.name, pg.name, slot.name), Some((pg.id, slot.id))));
+                        }
+                    }
+                }
+                // ListTileCodeGen.projectErrorsInternal (0x4df14c).
+                if n.kind == Kind::SlidableListTile && !n.children.iter().any(|c| c.kind == Kind::SlidableActionWidget) {
+                    v.push((2, "ListTile is slidable but has no Slidable Actions".into(), Some((pg.id, n.id))));
+                }
+                // hasPrimaryScroll / hasPrimaryScrollDescendant (0x4ad9fc / 0x4ad5e0, FlexCodeGen 0x4b2a10).
+                if crate::model::is_primary_scroll(n) {
+                    let mut nested = false;
+                    for c in &n.children {
+                        c.walk(&mut |d| nested |= crate::model::is_primary_scroll(d));
+                    }
+                    if nested {
+                        v.push((1, "Multiple primary scrollable widgets nested within each other. Typically only one should be set as primary.".into(), Some((pg.id, n.id))));
+                    }
+                }
+                // ListViewCodeGen.projectErrorsInternal (0x4df278), in the original's order.
+                if n.kind == Kind::ListView {
+                    let lv = &n.props.list_view;
+                    let dynamic = n.inspector.dynamic.as_ref().is_some_and(|d| d.value.is_some());
+                    let paginated = n.inspector.backend.as_ref().is_some_and(|q| q.infinite_scroll);
+                    let mut error = |text: &str| v.push((2, text.to_string(), Some((pg.id, n.id))));
+                    if lv.reorderable && paginated {
+                        error("Reorderable List View cannot use Infinite Scrolling.");
+                    }
+                    if lv.start_at_end && paginated {
+                        error("Start at End isn't supported on infinite-scrolling lists.");
+                    }
+                    if lv.reorderable && !dynamic {
+                        error("Reorderable List View must have dynamic children.");
+                    }
+                    if lv.reorderable && lv.drag_handle == crate::model::DragHandle::Custom {
+                        if lv.drag_component == 0 {
+                            error("Custom drag handle requires a component to be selected.");
+                        } else if p.component(lv.drag_component).is_none() {
+                            error("ListView's drag handle is set to a non-existent component.");
+                        }
+                    }
+                    // 0x4dfc24-0x4dfd8c: a generated list that shrink-wraps (Shrink Wrap on, or left
+                    // unset) gets an optimisation hint (listViewShrinkWrap, class "optimization").
+                    let shrink_wraps = n.inspector.widget_fields.get("shrinkWrap").map_or(true, |input| input.variable.is_none() && input.value == "true");
+                    if dynamic && shrink_wraps {
+                        v.push((0, format!("Go to {}.", n.display_name()), Some((pg.id, n.id))));
+                    }
+                    let mut error = |text: &str| v.push((2, text.to_string(), Some((pg.id, n.id))));
+                    if !lv.reorderable && lv.separator == crate::model::SeparatorType::Component {
+                        if lv.separator_component == 0 {
+                            error("List View separator requires a component to be selected.");
+                        } else if p.component(lv.separator_component).is_none() {
+                            error("ListView's separator is set to a non-existent component.");
+                        }
+                    }
+                }
+                // paginatedDataTableErrors (0x4e058c): at least one header, rows generated from a
+                // list, and as many cells as headers.
+                if n.kind == Kind::PaginatedDataTable {
+                    let (headers, cells) = crate::model::data_table_parts(n);
+                    if headers.is_empty() {
+                        v.push((2, "Data Table must have at least 1 header.".into(), Some((pg.id, n.id))));
+                    }
+                    if !n.inspector.dynamic.as_ref().is_some_and(|d| d.value.is_some()) {
+                        v.push((2, "Data Table rows must be generated dynamically.".into(), Some((pg.id, n.id))));
+                    }
+                    if headers.len() != cells.len() {
+                        v.push((2, "Column headers and data are not properly set in Data Table.".into(), Some((pg.id, n.id))));
+                    }
+                }
+                // ActionInputsModule.baseVariableErrorMessage (0x23f1868).
+                for error in crate::actions::action_input_errors(n) {
+                    v.push((2, error.to_string(), Some((pg.id, n.id))));
+                }
+                // TabBarCodeGen.projectErrorsInternal (0x4e4544).
+                if n.kind == Kind::TabBar {
+                    let (tabs, pages) = crate::model::tab_bar_parts(n);
+                    if n.children.is_empty() {
+                        v.push((2, "TabBar has no tabs".into(), Some((pg.id, n.id))));
+                    } else if tabs.iter().any(|t| t.kind != Kind::Tab) || pages.iter().any(|p| p.kind != Kind::PlaceholderWidget) {
+                        v.push((2, "TabBar is improperly configured. You may need to delete and rebuild it.".into(), Some((pg.id, n.id))));
+                    }
+                }
+                // _misconfiguredFocusBorderErrors (0x13f5db4).
+                for error in crate::inspector::focus_border_errors(n) {
+                    v.push((2, error.into(), Some((pg.id, n.id))));
+                }
+                // "Add Warnings for Semantic Widgets" (0x13fa3c8, a warning).
+                if let Some(warning) = crate::inspector::missing_semantic_label_warning(&self.project, n) {
+                    v.push((1, warning, Some((pg.id, n.id))));
+                }
+                // TextCodeGen.projectErrorsInternal (0x4e4800).
+                if n.kind == Kind::Text && n.props.selectable && n.flows.iter().any(|f| !f.actions.is_empty()) {
+                    v.push((2, "Text widget cannot have actions when selectable.".into(), Some((pg.id, n.id))));
+                }
+                // RichTextSpanCodeGen.projectErrorsInternal (0x4e1204).
+                for c in n.children.iter().filter(|c| c.kind == Kind::RichTextSpan && n.kind != Kind::RichText) {
+                    v.push((2, "RichTextSpan can only be used as a child of RichText.".into(), Some((pg.id, c.id))));
+                }
+                // multi_child_util.hasOverlyNestedDynamicChildren 0x4adb58: more than 3 nested
+                // levels of dynamic children below a multi-child widget (message per widget).
+                if let Some(name) = crate::inspector::nested_dynamic_label(n.kind) {
+                    if crate::inspector::nested_dynamic_levels(n) > crate::inspector::NESTED_DYNAMIC_LIMIT {
+                        v.push((1, format!("{name} has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues."), Some((pg.id, n.id))));
+                    }
+                }
+                if n.kind == Kind::Image && n.props.width_mode == SizeMode::Fixed && n.props.width > 1000.0 {
+                    v.push((1, "Image is wider than most screens".into(), Some((pg.id, n.id))));
+                }
+                let source = n.props.image_path.trim();
+                if matches!(n.kind,Kind::Image | Kind::CircleImage) && !source.is_empty() && !crate::media::is_remote(source) && !std::path::Path::new(source).is_file() {
+                    v.push((2,format!("Image file is missing: {}",crate::media::name(source)),Some((pg.id,n.id))));
+                }
+            });
+            if pg.root.children.is_empty() {
+                v.push((1, format!("{} is empty", pg.name), Some((pg.id, 0))));
+            }
+        }
+        v
+    }
+
+    // ------------------------------------------------------------ preview
+
+    pub fn start_preview(&mut self) {
+        let first = match self.editing {
+            Editing::Page(id) => id,
+            _ => self.project.initial_page,
+        };
+        let mut rt = Runtime::from_project(&self.project);
+        for v in &self.project.app_state {
+            rt.app_state.insert(v.name.clone(), v.default.clone());
+        }
+        let mut pv = Preview {
+            rt,
+            stack: vec![first],
+            t0: self.time,
+            snack: None,
+            dialog: None,
+            queue: VecDeque::new(),
+            wait_until: 0.0,
+            dark: self.canvas_dark,
+            scroll: 0.0,
+            scroll_fraction: None,
+            scrollables: Vec::new(),
+            scroll_to_item: None,
+            focus_pin: None,
+            menu: None,
+            menu_search: String::new(),
+            tooltip: None,
+            key_focus: None,
+            last_tick: self.time,
+            log: vec!["Preview started".into()],
+            drawer: None,
+            confirm: None,
+            sheet: None,
+            loop_guard: 0,
+            transition: ("None".into(), 0.0),
+            next_nav: None,
+            reorder: None,
+        };
+        if let Some(p) = self.project.page(first) {
+            pv.queue.extend(p.on_load.iter().cloned());
+            pv.rt.page_state = page_state_defaults(p);
+        }
+        self.preview = Some(pv);
+    }
+
+    pub fn run_preview_actions(&mut self, ctx: &egui::Context) {
+        let time = self.time;
+        let Some(pv) = self.preview.as_mut() else { return };
+        // count down running timers
+        if time - pv.last_tick >= 1.0 {
+            pv.last_tick = time;
+            for v in pv.rt.vals.values_mut() {
+                if v.on == Some(true) {
+                    if let Some(n) = v.num.as_mut() {
+                        if *n > 0.0 {
+                            *n -= 1.0;
+                        }
+                    }
+                }
+            }
+        }
+        while time >= pv.wait_until {
+            // dialogs, sheets and confirmations are awaited before the next action
+            if pv.dialog.is_some() || pv.confirm.is_some() || pv.sheet.is_some() {
+                break;
+            }
+            let Some(a) = pv.queue.pop_front() else { break };
+            if !matches!(a, Action::Do(_) | Action::Conditional { .. } | Action::Loop { .. } | Action::Parallel { .. } | Action::TryCatch { .. }) {
+                pv.log.push(format!("Action: {}", a.title()));
+            }
+            match a {
+                Action::NavigateTo { page } => {
+                    if let Some(pg) = self.project.page(page) {
+                        let (kind, ms, allow_back) = pv.next_nav.take().unwrap_or((crate::actions::TRANSITION_DEFAULT.into(), crate::actions::TRANSITION_DEFAULT_MS, true));
+                        pv.transition = (kind, ms);
+                        let is_nav = self.project.show_nav_bar && pg.nav_item.is_some();
+                        if is_nav || !allow_back {
+                            pv.stack = vec![page];
+                        } else {
+                            pv.stack.push(page);
+                        }
+                        pv.t0 = time;
+                        pv.scroll = 0.0;
+                        pv.queue.extend(pg.on_load.iter().cloned());
+                        pv.rt.page_state = page_state_defaults(pg);
+                    }
+                }
+                Action::NavigateBack => {
+                    // safePop (generator template at 0x3f65bb8): pop if possible, else go('/')
+                    if pv.stack.len() > 1 {
+                        pv.stack.pop();
+                    } else {
+                        let home = self.project.initial_page;
+                        if let Some(pg) = self.project.page(home) {
+                            pv.rt.page_state = page_state_defaults(pg);
+                        }
+                        if pv.stack.last() == Some(&home) {
+                            continue;
+                        }
+                        pv.stack = vec![home];
+                        if let Some(pg) = self.project.page(home) {
+                            pv.queue.extend(pg.on_load.iter().cloned());
+                        }
+                    }
+                    pv.t0 = time;
+                    pv.scroll = 0.0;
+                }
+                Action::ShowSnackBar { message, millis } => {
+                    let msg = pv.rt.resolve(&message);
+                    pv.snack = Some((msg, time + millis as f64 / 1000.0));
+                }
+                Action::UpdateAppState { variable, op, value } => {
+                    let ty = self.project.app_state.iter().find(|v| v.name == variable).map(|v| (v.ty, v.default.clone()));
+                    if let Some((ty, default)) = ty {
+                        let cur = pv.rt.app_state.get(&variable).cloned().unwrap_or_default();
+                        let num = |s: &str| s.trim().parse::<f64>().unwrap_or(0.0);
+                        let fmt = |x: f64| if ty == VarType::Integer { format!("{}", x.round() as i64) } else { format!("{x}") };
+                        let new = match op {
+                            StateOp::Set => pv.rt.resolve(&value),
+                            StateOp::Toggle => (cur.trim() != "true").to_string(),
+                            StateOp::Increment => fmt(num(&cur) + if value.is_empty() { 1.0 } else { num(&value) }),
+                            StateOp::Decrement => fmt(num(&cur) - if value.is_empty() { 1.0 } else { num(&value) }),
+                            StateOp::Clear => default,
+                        };
+                        pv.rt.app_state.insert(variable, new);
+                    }
+                }
+                Action::LaunchUrl { url } => ctx.open_url(egui::OpenUrl::new_tab(url)),
+                Action::Wait { millis } => pv.wait_until = time + millis as f64 / 1000.0,
+                Action::CopyToClipboard { text } => {
+                    ctx.copy_text(pv.rt.resolve(&text));
+                    pv.snack = Some(("Copied to clipboard".into(), time + 2.0));
+                }
+                Action::ShowAlertDialog { title, message } => {
+                    pv.dialog = Some((title, pv.rt.resolve(&message)));
+                }
+                Action::ToggleDarkMode => pv.dark = !pv.dark,
+                Action::Do(call) => {
+                    if call.disabled {
+                        continue;
+                    }
+                    if let Some(old) = crate::actions::to_legacy(&call) {
+                        if call.kind == "navigate_to" {
+                            let ms = call.get("duration").trim().parse::<f32>().unwrap_or(crate::actions::TRANSITION_DEFAULT_MS);
+                            pv.next_nav = Some((call.get("transition").to_string(), ms, call.get("allow_back") != "false"));
+                        }
+                        pv.queue.push_front(old);
+                        continue;
+                    }
+                    crate::actions::run_call(&call, pv, &self.project, ctx, time);
+                }
+                Action::Conditional { condition, then, else_ifs, otherwise } => {
+                    // the first check that passes wins; otherwise the Else actions run
+                    let (label, list) = if crate::actions::eval(&condition, &pv.rt) {
+                        ("TRUE".to_string(), then)
+                    } else if let Some((k, e)) = else_ifs.iter().enumerate().find(|(_, e)| crate::actions::eval(&e.condition, &pv.rt)) {
+                        (format!("ELSE IF {}", k + 1), e.actions.clone())
+                    } else {
+                        (if else_ifs.is_empty() { "FALSE" } else { "ELSE" }.to_string(), otherwise)
+                    };
+                    pv.log.push(format!("Conditional: {} → {label}", crate::actions::cond_text(&condition)));
+                    for x in list.into_iter().rev() {
+                        pv.queue.push_front(x);
+                    }
+                }
+                Action::Loop { condition, body } => {
+                    pv.loop_guard += 1;
+                    if pv.loop_guard < 1000 && crate::actions::eval(&condition, &pv.rt) {
+                        pv.queue.push_front(Action::Loop { condition, body: body.clone() });
+                        for x in body.into_iter().rev() {
+                            pv.queue.push_front(x);
+                        }
+                    }
+                }
+                Action::LoopBreak => {
+                    while let Some(x) = pv.queue.pop_front() {
+                        if matches!(x, Action::Loop { .. }) {
+                            break;
+                        }
+                    }
+                }
+                Action::Terminate => pv.queue.clear(),
+                Action::Parallel { branches } => {
+                    for x in branches.into_iter().flatten().collect::<Vec<_>>().into_iter().rev() {
+                        pv.queue.push_front(x);
+                    }
+                }
+                Action::TryCatch { body, catch } => {
+                    let fails = crate::actions::would_fail(&body, &self.project);
+                    pv.log.push(format!("Try/Catch → {}", if fails { "CATCH" } else { "TRY" }));
+                    for x in (if fails { catch } else { body }).into_iter().rev() {
+                        pv.queue.push_front(x);
+                    }
+                }
+            }
+        }
+        if pv.snack.as_ref().map(|s| time > s.1).unwrap_or(false) {
+            pv.snack = None;
+        }
+    }
+
+    // ------------------------------------------------------------ chrome
+
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        // Let an open menu/picker handle its own keys. In particular, Escape
+        // must close the picker before it can deselect the canvas widget, and
+        // Delete must not remove a widget behind the picker.
+        if egui::Popup::is_any_open(ctx) || self.schema.skills.editor.is_some() || self.schema.skills.deleting.is_some() { return; }
+        let typing = ctx.wants_keyboard_input();
+        let (z, shift_z, y, k, d, c, v, del, esc, p, up, down) = ctx.input(|i| {
+            let cmd = i.modifiers.command;
+            (
+                cmd && !i.modifiers.shift && i.key_pressed(egui::Key::Z),
+                cmd && i.modifiers.shift && i.key_pressed(egui::Key::Z),
+                cmd && i.key_pressed(egui::Key::Y),
+                cmd && i.key_pressed(egui::Key::K),
+                cmd && !i.modifiers.shift && i.key_pressed(egui::Key::D),
+                cmd && i.key_pressed(egui::Key::C),
+                cmd && i.key_pressed(egui::Key::V),
+                i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace),
+                i.key_pressed(egui::Key::Escape),
+                cmd && i.key_pressed(egui::Key::P),
+                i.modifiers.alt && i.key_pressed(egui::Key::ArrowUp),
+                i.modifiers.alt && i.key_pressed(egui::Key::ArrowDown),
+            )
+        });
+        if k {
+            self.command_open = !self.command_open;
+            self.command_query.clear();
+        }
+        // ⌘⇧D: the builder's light / dark look (project menu "Light Mode ⌘⇧D", round13/home).
+        if ctx.input(|i| i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::D)) {
+            self.dashboard.light = !self.dashboard.light;
+        }
+        if esc && self.flow_editor.is_some() {
+            // the Action Flow Editor closes itself
+        } else if esc {
+            if self.command_open {
+                self.command_open = false;
+            } else if self.show_code {
+                self.show_code = false;
+            } else if self.preview.is_some() {
+                self.preview = None;
+            } else {
+                self.selected = None;
+            }
+        }
+        if self.view != View::Editor || self.preview.is_some() {
+            return;
+        }
+        if let Some(tab) = ctx.input(|input| {
+            if !input.key_down(egui::Key::Tab) { return None; }
+            [(egui::Key::Num1, LeftTab::Palette), (egui::Key::Num2, LeftTab::Pages),
+                (egui::Key::Num3, LeftTab::Search)].into_iter()
+                .find_map(|(key, tab)| input.key_pressed(key).then_some(tab))
+        }) {
+            self.left = tab;
+            if tab == LeftTab::Pages {
+                ctx.data_mut(|data| data.insert_temp(egui::Id::new("widget_tree_only"), false));
+            }
+        }
+        if p {
+            self.start_preview();
+        }
+        if typing {
+            return;
+        }
+        if z {
+            self.do_undo();
+        }
+        if shift_z || y {
+            self.do_redo();
+        }
+        // These commands edit the canvas selection. File workspaces and full
+        // pages keep that selection for when the person returns, but must not
+        // delete, duplicate or move a widget that is no longer on screen.
+        if !crate::workspace::is_builder_tab(self.left)
+            || crate::file_editor::active(self)
+            || self.page_overview.open || self.show_code || self.command_open
+            || self.flow_editor.is_some()
+        {
+            return;
+        }
+        if d {
+            self.duplicate_selected();
+        }
+        if c {
+            self.copy_selected();
+        }
+        if v {
+            self.paste();
+        }
+        if del {
+            self.delete_selected();
+        }
+        if up {
+            self.move_selected(-1);
+        }
+        if down {
+            self.move_selected(1);
+        }
+    }
+
+    fn top_bar(&mut self, ui: &mut Ui) {
+        ui.horizontal_centered(|ui| {
+            ui.add_space(8.0 + crate::native_window::title_bar_inset(ui.ctx()));
+            // FlutterFlowHomeButton (0x1cd1ad8): the mark leaves the project for the dashboard
+            // (closure 0x1cd20e8 → exitProject 0x18bb3d4); hovering swaps it for its filled
+            // form (setState closure 0x16a05b4), shown here brighter.
+            let home = ui.add(egui::Label::new(RichText::new("\u{e9ba}").color(ACCENT_HI).font(FontId::new(23.0, egui::FontFamily::Name("flutterflow-icons".into())))).sense(egui::Sense::click()));
+            if home.hovered() {
+                ui.painter().text(home.rect.center(), egui::Align2::CENTER_CENTER, "\u{e9ba}", FontId::new(23.0, egui::FontFamily::Name("flutterflow-icons".into())), Color32::WHITE);
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if home.clicked() {
+                self.dart_preview.stop();
+                self.save();
+                self.reload_projects();
+                self.view = View::Dashboard;
+            }
+            let name = self.project.name.clone();
+            let r = ui.add(egui::Button::new((RichText::new(name).strong().size(14.0), lucide(LUCIDE_CHEVRONS_UP_DOWN, 13.0).color(MUTED))).frame(false));
+            egui::Popup::menu(&r).show(|ui| {
+                ui.set_min_width(200.0);
+                if ui.button("⌂  Back to Dashboard").clicked() {
+                    self.dart_preview.stop();
+                    self.save();
+                    self.reload_projects();
+                    self.view = View::Dashboard;
+                }
+                if ui.button("✏  Rename project").clicked() {
+                    self.rename_project = Some(self.project.name.clone());
+                }
+                if ui.button("⚙  Project settings").clicked() {
+                    self.left = LeftTab::Settings;
+                }
+                if ui.button("Version history").clicked() {
+                    if self.path.is_none() { self.save(); }
+                    self.versions.open = true;
+                    ui.close();
+                }
+                if ui.button("⬇  Download code…").clicked() {
+                    self.download_code();
+                }
+                // round13/home/project-menu.png: "Light Mode  ⌘⇧D" ("Dark Mode" while light).
+                if ui.button(format!("{}    ⌘⇧D", if self.dashboard.light { "☾  Dark Mode" } else { "☀  Light Mode" })).clicked() {
+                    self.dashboard.light = !self.dashboard.light;
+                    ui.close();
+                }
+                crate::native_window::appearance_menu(ui);
+                ui.separator();
+                if ui.button("+  New page").clicked() {
+                    self.new_page = Some(NewPageDialog { name: String::new(), template: 0, component: false, description: String::new(), templates: true, item: None });
+                }
+            });
+            ui.add_space(6.0);
+            let can_undo = !self.undo.is_empty() || self.pending.is_some();
+            if ui.add_enabled(can_undo, egui::Button::new(chrome_icon("undo_outlined", 17.0)).frame(false)).on_hover_text("Undo (⌘Z)").clicked() {
+                self.do_undo();
+            }
+            if ui.add_enabled(!self.redo.is_empty(), egui::Button::new(chrome_icon("redo_outlined", 17.0)).frame(false)).on_hover_text("Redo (⇧⌘Z)").clicked() {
+                self.do_redo();
+            }
+            ui.add_space(10.0);
+            let label = match self.editing {
+                Editing::Page(_) => self.editing_name(),
+                Editing::Component(_) => format!("◇ {}", self.editing_name()),
+            };
+            ui.label(RichText::new(label).color(TEXT).size(14.0));
+            if let Some(pg) = self.page() {
+                ui.label(chrome_icon("link_outlined", 16.0).color(MUTED)).on_hover_text(format!("Route: {}", pg.route));
+            }
+
+            // centre search
+            // The command palette field is centred on the window (tour videos: 312 px wide at 1600).
+            let search_w = 312.0;
+            let centred = ui.max_rect().center().x - search_w / 2.0 - ui.cursor().min.x;
+            ui.add_space(centred.max(8.0));
+            let (rect, resp) = ui.allocate_exact_size(vec2(search_w, 32.0), egui::Sense::click());
+            let p = ui.painter();
+            p.rect(rect, CornerRadius::same(8), PANEL2, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+            p.text(rect.left_center() + vec2(12.0, 0.0), egui::Align2::LEFT_CENTER,
+                crate::nav_icons::glyph("search_outlined"), crate::nav_icons::font(15.0), MUTED);
+            p.text(rect.left_center() + vec2(33.0, 0.0), egui::Align2::LEFT_CENTER,
+                "Search or run a command…", FontId::proportional(13.0), MUTED);
+            p.text(rect.right_center() - vec2(12.0, 0.0), egui::Align2::RIGHT_CENTER, "⌘K", FontId::proportional(12.0), MUTED);
+            if resp.clicked() {
+                self.command_open = true;
+                self.command_query.clear();
+            }
+            // "Open it from the brain button beside the command palette"
+            // (changelog.d/20260711-061410-ai-agent-panel.md; tooltips 0x4183890 / 0x3e6a240).
+            ui.add_space(8.0);
+            let on = self.ai.open;
+            let brain = egui::Button::new(lucide(LUCIDE_BRAIN, 19.0).color(if on { Color32::WHITE } else { TEXT }))
+                .fill(if on { ACCENT } else { Color32::TRANSPARENT }).frame(on).corner_radius(8.0).min_size(vec2(30.0, 30.0));
+            if ui.add(brain).on_hover_text(if on { "Close AI Agent Panel" } else { "Open AI Agent Panel" }).clicked() {
+                self.ai.open = !on;
+            }
+
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(10.0);
+                // Purple split button: run icon and a separate menu chevron, as in the
+                // builder tour videos. Both open the run menu.
+                ui.spacing_mut().item_spacing.x = 0.0;
+                let running = self.local.running_count();
+                let chevron = egui::Button::new(lucide(LUCIDE_CHEVRON_DOWN, 16.0).color(Color32::WHITE)).fill(ACCENT)
+                    .corner_radius(CornerRadius { nw: 0, sw: 0, ne: 8, se: 8 }).min_size(vec2(30.0, 30.0));
+                let chevron = ui.add(chevron);
+                let (sep, _) = ui.allocate_exact_size(vec2(1.0, 30.0), egui::Sense::hover());
+                ui.painter().rect_filled(sep, 0.0, ACCENT);
+                ui.painter().rect_filled(sep.shrink2(vec2(0.0, 7.0)), 0.0, Color32::from_white_alpha(70));
+                let zap = egui::Button::new(chrome_icon("bolt", 19.0).color(Color32::WHITE)).fill(ACCENT)
+                    .corner_radius(CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }).min_size(vec2(36.0, 30.0));
+                let zap = ui.add(zap).on_hover_text(if running > 0 { format!("Run your app ({running} running)") } else { "Run your app".into() });
+                let r = zap.union(chevron);
+                ui.spacing_mut().item_spacing.x = 8.0;
+                egui::Popup::menu(&r).show(|ui| {
+                    // RunModeMenuState.build (0x1d0d3a8): the title, one caption per mode, the
+                    // Test / Run / Publish buttons, the web platform notice and "Project Run
+                    // Versions". Test opens the preview, Run the Local Run panel and Publish
+                    // the Web Deployment page (the hosted builds are online-only).
+                    ui.set_min_width(340.0);
+                    ui.label(RichText::new("Test, Run & Publish").size(15.0).strong().color(TEXT));
+                    ui.add_space(2.0);
+                    for caption in ["Use test mode for faster iteration.", "Use run mode to share stable version.", "Publish your app to the web."] {
+                        ui.label(RichText::new(caption).size(12.5).color(MUTED));
+                    }
+                    ui.add_space(8.0);
+                    let web = self.project.settings.get("platform.web").map(String::as_str).unwrap_or("true") == "true";
+                    ui.horizontal(|ui| {
+                        // _LargeRunModeMenuButtonState (0x1d11920): "Test".
+                        if ui.button("Test").clicked() {
+                            self.start_preview();
+                            ui.close();
+                        }
+                        if ui.button("Run").clicked() {
+                            self.local.panel = true;
+                            ui.close();
+                        }
+                        if ui.add_enabled(web, egui::Button::new("Publish")).clicked() {
+                            self.left = LeftTab::Settings;
+                            self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Web Deployment").unwrap_or(0);
+                            ui.close();
+                        }
+                    });
+                    if !web {
+                        ui.add_space(6.0);
+                        ui.label(RichText::new("You must enable the web platform in settings in order to publish to the web.").size(12.0).color(MUTED));
+                        // Closure 0x1d100b4: App Settings › Platforms.
+                        if ui.button("Go to Settings").clicked() {
+                            self.left = LeftTab::Settings;
+                            self.schema.settings_sel = crate::settings::SECTIONS.iter().position(|s| s.name == "Platforms").unwrap_or(0);
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                    ui.label(RichText::new("Project Run Versions").size(13.5).strong().color(TEXT));
+                    ui.label(RichText::new("Below are the versions of your past builds or “run modes”. You can copy and share links.").size(12.0).color(MUTED));
+                    ui.label(RichText::new("No builds yet. Use Run to create one.").size(12.0).color(MUTED));
+                    // Rebuild additions: custom Dart code runs in Dart Preview; local runs stop here.
+                    ui.separator();
+                    if ui.button("Dart Preview").clicked() {
+                        self.dart_preview.show(&self.local.custom_sdk);
+                        ui.close();
+                    }
+                    if self.local.running_count() > 0 && ui.button("■  Stop all local runs").clicked() {
+                        self.local.stop_all();
+                        ui.close();
+                    }
+                });
+                ui.add_space(8.0);
+                // Local Run's top bar controls (_localRunTopBarControls 0x414e490) only
+                // while it is open or running; the tour videos show none otherwise.
+                if self.local.panel || self.local.running_count() > 0 {
+                    crate::localrun::top_bar_controls(self, ui);
+                    ui.add_space(4.0);
+                }
+                // _PreviewProjectButtonState::build 0x14a0784: Lucide eye at size 19;
+                // without a valid project (blocking errors, 0x18e4808) it is disabled.
+                let blocking = self.issues().iter().any(|issue| issue.0 == 2);
+                let preview = ui.add_enabled(!blocking, egui::Button::new(lucide(LUCIDE_EYE, 19.0).color(TEXT)).frame(false));
+                let preview = if blocking { preview.on_disabled_hover_text("Make sure your project is valid before previewing.") } else { preview.on_hover_text("Preview App") };
+                if preview.clicked() {
+                    self.start_preview();
+                }
+                ui.add_space(4.0);
+                // Share Project (closure 0x1cb964c, NewFFIcons 0xe999) opens the sharing dialog
+                // (ShareProjectDialogState._buildV2 0x1d5362c).
+                let share = ui.add(egui::Button::new(RichText::new("\u{e999}").font(FontId::new(18.0, egui::FontFamily::Name("flutterflow-icons".into()))).color(TEXT)).frame(false)).on_hover_text("Share Project");
+                egui::Popup::menu(&share).show(|ui| {
+                    ui.set_min_width(280.0);
+                    ui.label(RichText::new("Share Project").strong().color(TEXT));
+                    ui.label(RichText::new("Let others view and clone this project.").size(12.5).color(MUTED));
+                    ui.add_space(6.0);
+                    // Public projects and their share URL live on FlutterFlow's servers.
+                    ui.add_enabled(false, egui::Button::new("Make public"));
+                });
+                ui.add_space(4.0);
+                // DeveloperMenuButton (0x2702f84) opens _buildDeveloperOptionsMenu
+                // (0x22f4208): "Developer Menu" with View Code and Download Code. Its
+                // GitHub-backed items (Open in VS Code, Refactor Project, Download
+                // Project YAMLs) need the online project and are not rebuilt.
+                let dev = ui.add(egui::Button::new(lucide(LUCIDE_CODE, 18.0).color(TEXT)).frame(false)).on_hover_text("Developer Menu");
+                // round14/developer-menu.png: View Code, Connect GitHub Repo, Download Code, Open in
+                // VS Code, Refactor Project (BETA), Download Project YAMLs, Download APK, then the
+                // FlutterFlow CLI command (account-bound items are shown disabled here).
+                egui::Popup::menu(&dev).show(|ui| {
+                    ui.set_min_width(240.0);
+                    if ui.button("View Code").clicked() {
+                        self.show_code = true;
+                        self.code_file = 0;
+                        ui.close();
+                    }
+                    ui.add_enabled(false, egui::Button::new("Connect GitHub Repo"));
+                    if ui.button("Download Code").clicked() {
+                        self.download_code();
+                        ui.close();
+                    }
+                    if ui.button("Open in VS Code").clicked() {
+                        self.open_in_vscode();
+                        ui.close();
+                    }
+                    if ui.button(RichText::new("Refactor Project  BETA")).clicked() {
+                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("create-commit"), String::new()));
+                        ui.close();
+                    }
+                    // "Project YAMLs": view, validate and edit the YAML files (yaml_edit.rs).
+                    if ui.button("Project YAMLs").clicked() {
+                        crate::yaml_edit::open(ui.ctx());
+                        ui.close();
+                    }
+                    if ui.button("Download Project YAMLs").clicked() {
+                        self.download_yamls();
+                        ui.close();
+                    }
+                    ui.add_enabled(false, egui::Button::new("Download APK"));
+                });
+                self.create_commit_dialog(ui.ctx());
+                crate::yaml_edit::window(self, ui.ctx());
+            });
+        });
+    }
+
+    /// Download Project YAMLs:  in Downloads (project_yaml.rs).
+    pub fn download_yamls(&mut self) {
+        let dir = std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Downloads")).unwrap_or_else(std::env::temp_dir);
+        let path = dir.join(crate::project_yaml::archive_name(&self.project));
+        match std::fs::write(&path, crate::project_yaml::zip(&crate::project_yaml::files(&self.project))) {
+            Ok(()) => self.toast("YAMLs downloaded!"),
+            Err(e) => self.toast(format!("Couldn't save the YAMLs: {e}")),
+        }
+    }
+
+    /// Open in VS Code: the project's code, exported next to the saved project (or in a temporary
+    /// folder), opened in Visual Studio Code.
+    pub fn open_in_vscode(&mut self) {
+        let dir = self.path.as_ref().and_then(|p| p.parent().map(|d| d.join(format!("{}-code", self.project.package_name))))
+            .unwrap_or_else(|| std::env::temp_dir().join(format!("{}-code", self.project.package_name)));
+        match crate::codegen::export(&self.project, &dir) {
+            Ok(_) => {
+                let opened = std::process::Command::new("open").args(["-a", "Visual Studio Code"]).arg(&dir).status().map(|s| s.success()).unwrap_or(false);
+                if opened { self.toast(format!("Opened {} in VS Code", dir.display())); } else { self.toast("Visual Studio Code isn't installed on this computer."); }
+            }
+            Err(e) => self.toast(format!("Couldn't export the code: {e}")),
+        }
+    }
+
+    /// Refactor Project starts with "Create Commit" on the branch (round14/refactor.png): a commit
+    /// message and Commit, which keeps a version of the project with that message.
+    fn create_commit_dialog(&mut self, ctx: &egui::Context) {
+        let id = egui::Id::new("create-commit");
+        let Some(mut message) = ctx.data(|d| d.get_temp::<String>(id)) else { return };
+        let mut close = false;
+        let mut commit = false;
+        egui::Modal::new(egui::Id::new("create-commit-modal")).frame(egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(egui::Margin::same(20))).show(ctx, |ui| {
+            ui.set_width(420.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Create Commit").strong().size(16.0).color(TEXT));
+                ui.label(RichText::new(" main ").size(11.5).color(MUTED).background_color(PANEL2));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if ui.add(egui::Button::new("×").frame(false)).clicked() { close = true; } });
+            });
+            ui.add_space(10.0);
+            ui.add_sized([ui.available_width(), 32.0], egui::TextEdit::singleline(&mut message).hint_text("Commit message here...").vertical_align(egui::Align::Center));
+            ui.add_space(10.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                commit = ui.add_enabled(!message.trim().is_empty(), egui::Button::new(RichText::new("Commit").color(Color32::WHITE)).fill(ACCENT)).clicked();
+            });
+        });
+        if commit {
+            if self.path.is_none() { self.save(); }
+            let result = self.path.clone().map(|path| crate::versions::capture(&path, &self.project, message.trim(), false));
+            match result {
+                Some(Ok(())) => self.toast(format!("Committed: {}", message.trim())),
+                Some(Err(e)) => self.toast(format!("Couldn't commit: {e}")),
+                None => self.toast("Save the project first"),
+            }
+            close = true;
+        }
+        if close { ctx.data_mut(|d| d.remove::<String>(id)); } else { ctx.data_mut(|d| d.insert_temp(id, message)); }
+    }
+
+    pub fn download_code(&mut self) {
+        // With project errors the original asks first ("Download code?", "Download anyway").
+        let errors = self.issues().iter().filter(|i| i.0 == 2).count();
+        if errors > 0 {
+            self.download_warning = Some(errors);
+            return;
+        }
+        self.download_code_now();
+    }
+
+    pub fn download_code_now(&mut self) {
+        if let Some(dir) = rfd::FileDialog::new().set_title("Choose where to save the Flutter project").pick_folder() {
+            let dir = dir.join(&self.project.package_name);
+            match crate::codegen::export(&self.project, &dir) {
+                Ok(n) => self.toast(format!("Saved {n} files to {}", dir.display())),
+                Err(e) => self.toast(format!("Couldn't save the code: {e}")),
+            }
+        }
+    }
+
+    fn status_bar(&mut self, ui: &mut Ui) {
+        let issues = self.issues();
+        let errors = issues.iter().filter(|i| i.0 == 2).count();
+        let warnings = issues.iter().filter(|i| i.0 == 1).count();
+        let suggestions = issues.iter().filter(|i| i.0 == 0).count();
+        // Items, icons and zero-count states follow the original's status bar in
+        // builder_v2_tour_status_bar_dark.mp4 / ff_studio_showcase_agent_dark.mp4
+        // (evidence/original-capture20261112). Tooltips are App strings.
+        ui.horizontal_centered(|ui| {
+            ui.add_space(8.0);
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let small = |t: &str| RichText::new(t).size(12.5).color(MUTED);
+            let item = |ui: &mut Ui, glyph: char, text: &str, color: Color32| {
+                let icon = if glyph == LUCIDE_CIRCLE_CHECK { GREEN } else { color };
+                ui.add(egui::Button::new((lucide(glyph, 14.0).color(icon), RichText::new(text).size(12.5).color(color))).frame(false))
+            };
+            if item(ui, LUCIDE_GIT_BRANCH, "main", MUTED).on_hover_text("Version control").clicked() {
+                if self.path.is_none() { self.save(); }
+                self.versions.open = true;
+            }
+            ui.add_space(6.0);
+            let env = crate::schema::env_name(&self.project.current_env).to_string();
+            if item(ui, LUCIDE_WRENCH, &env, MUTED).on_hover_text("Switch environment").clicked() {
+                self.project.current_env = if env == crate::schema::ENVIRONMENTS[0] { crate::schema::ENVIRONMENTS[1].into() } else { crate::schema::ENVIRONMENTS[0].into() };
+            }
+            ui.add_space(6.0);
+            if item(ui, LUCIDE_TERMINAL, "Logs", MUTED).clicked() {
+                self.show_logs = !self.show_logs;
+            }
+            ui.add_space(6.0);
+            // SyncIndicator::build 0x272e6c4: label, tooltip and icon by SyncStatus.
+            use crate::status_rules::{AnalysisIcon, AnalysisStatus, SyncStatus};
+            let sync = if self.dirty_at.is_some() { SyncStatus::Pending } else { self.sync_status };
+            let color = if sync == SyncStatus::TimedOut { YELLOW } else { MUTED };
+            let response = match sync.icon() {
+                Some(glyph) => item(ui, glyph, sync.label(), color),
+                None => ui.horizontal(|ui| { ui.add(egui::Spinner::new().size(12.0).color(MUTED)); ui.label(RichText::new(sync.label()).size(12.5).color(MUTED)) }).inner,
+            };
+            response.on_hover_text(sync.tooltip());
+            ui.add_space(6.0);
+            // _analyzerLabel 0x270b320 / toStatusWidget 0x1cd3d20. The rebuild analyses
+            // locally, so it is ready unless its code export is running.
+            let analysis = if self.local.export_task.lock().unwrap().running { AnalysisStatus::ProjectGenerating } else { AnalysisStatus::Ready };
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), egui::Sense::hover());
+                match analysis.icon() {
+                    AnalysisIcon::Ready => {
+                        ui.painter().circle_stroke(r.center(), 6.5, Stroke::new(1.6, GREEN));
+                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, '\u{e06c}'.to_string(), FontId::new(9.0, egui::FontFamily::Name("lucide-light".into())), GREEN);
+                    }
+                    AnalysisIcon::Progress => { ui.put(r, egui::Spinner::new().size(12.0).color(MUTED)); }
+                    AnalysisIcon::Failed => { ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), RED); }
+                    AnalysisIcon::Unsupported => {
+                        let [r8, g, b] = crate::status_rules::WARNING_COLOR;
+                        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, LUCIDE_CIRCLE_ALERT.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), Color32::from_rgb(r8, g, b));
+                    }
+                }
+                ui.label(RichText::new(analysis.label()).size(12.5).color(MUTED));
+            });
+            ui.label(lucide(LUCIDE_ROTATE_CW, 14.0).color(MUTED)).on_hover_text(crate::status_rules::REFRESH_ANALYZER);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(8.0);
+                item(ui, LUCIDE_HEADPHONES, "Help", MUTED);
+                ui.add_space(6.0);
+                let menu_for = |ui: &mut Ui, glyph: char, label: String, color: Color32, level: u8, this: &mut FlowApp| -> egui::Response {
+                    let r = ui.add(egui::Button::new((lucide(glyph, 14.0).color(color), RichText::new(label).size(12.5).color(color))).frame(false));
+                    egui::Popup::menu(&r).show(|ui| {
+                        ui.set_min_width(320.0);
+                        let list: Vec<_> = issues.iter().filter(|i| i.0 == level).collect();
+                        if list.is_empty() {
+                            ui.label("Nothing here.");
+                        }
+                        for (_, msg, loc) in list {
+                            if ui.button(msg).clicked() {
+                                if let Some((pg, node)) = loc {
+                                    this.editing = Editing::Page(*pg);
+                                    this.selected = if *node == 0 { None } else { Some(*node) };
+                                }
+                            }
+                        }
+                    });
+                    r
+                };
+                // ProjectErrorsButton::build 0x270be84: no warnings and no errors give
+                // one "No issues" item (Lucide 0xe226); otherwise Warnings in
+                // Color(0xFFFB8C00) and Errors in the error colour, singular for one.
+                use crate::status_rules::issue_label;
+                let [r8, g8, b8] = crate::status_rules::WARNING_COLOR;
+                if errors == 0 && warnings == 0 {
+                    item(ui, LUCIDE_CIRCLE_CHECK, "No issues", MUTED).on_hover_text("Project Issues");
+                } else {
+                    menu_for(ui, LUCIDE_CIRCLE_ALERT, issue_label(errors, "Error", "Errors"), if errors > 0 { RED } else { MUTED }, 2, self)
+                        .on_hover_text("Project Errors");
+                    ui.add_space(6.0);
+                    menu_for(ui, LUCIDE_TRIANGLE_ALERT, issue_label(warnings, "Warning", "Warnings"), if warnings > 0 { Color32::from_rgb(r8, g8, b8) } else { MUTED }, 1, self)
+                        .on_hover_text("Project Warnings");
+                }
+                ui.add_space(6.0);
+                // _ProjectWarningsButtonState::build 0x1d061f8.
+                menu_for(ui, LUCIDE_LIGHTBULB, issue_label(suggestions, "Suggestion", "Suggestions"), MUTED, 0, self)
+                    .on_hover_text("Optimizations & Enhancements");
+                ui.add_space(6.0);
+                item(ui, LUCIDE_MESSAGE_SQUARE, "Comments", MUTED);
+                let _ = small;
+            });
+        });
+    }
+
+    fn toasts_ui(&mut self, ctx: &egui::Context) {
+        let t = self.time;
+        self.toasts.retain(|x| x.1 > t);
+        for (i, (msg, _)) in self.toasts.iter().enumerate() {
+            egui::Area::new(egui::Id::new(("toast", i)))
+                .anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -48.0 - i as f32 * 44.0))
+                .order(egui::Order::Tooltip)
+                .show(ctx, |ui| {
+                    egui::Frame::new().fill(PANEL2).stroke(Stroke::new(1.0, BORDER)).corner_radius(8).inner_margin(egui::Margin::symmetric(14, 9)).show(ui, |ui| {
+                        ui.label(RichText::new(msg).color(TEXT));
+                    });
+                });
+        }
+    }
+
+    fn handle_screenshot(&mut self, ctx: &egui::Context) {
+        let Some((path, frames)) = self.screenshot.as_mut() else { return };
+        *frames += 1;
+        if *frames == 118 {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+        }
+        let path = path.clone();
+        let shot = ctx.input(|i| {
+            i.raw.events.iter().find_map(|e| match e {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        });
+        if let Some(img) = shot {
+            let [w, h] = img.size;
+            let mut buf = Vec::with_capacity(w * h * 4);
+            for p in &img.pixels {
+                buf.extend_from_slice(&p.to_srgba_unmultiplied());
+            }
+            let saved = (|| -> Result<(), Box<dyn std::error::Error>> {
+                if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+                    std::fs::create_dir_all(parent)?;
+                }
+                let im = image::RgbaImage::from_raw(w as u32, h as u32, buf)
+                    .ok_or("Invalid screenshot pixel buffer")?;
+                im.save(&path)?;
+                Ok(())
+            })();
+            match saved {
+                Ok(()) => println!("Screenshot saved: {} ({w}×{h})", path.display()),
+                Err(error) => {
+                    eprintln!("Screenshot failed for {}: {error}", path.display());
+                    std::process::exit(1);
+                }
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        ctx.request_repaint();
+    }
+}
+
+pub fn resolve_vars(text: &str, vars: &std::collections::HashMap<String, String>) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("{{") {
+        out.push_str(&rest[..i]);
+        if let Some(j) = rest[i..].find("}}") {
+            let key = rest[i + 2..i + j].trim();
+            out.push_str(vars.get(key).map(|s| s.as_str()).unwrap_or(""));
+            rest = &rest[i + j + 2..];
+        } else {
+            out.push_str(&rest[i..]);
+            rest = "";
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+pub fn save_project(path: &std::path::Path, p: &Project) -> std::io::Result<()> {
+    let text = serde_json::to_string_pretty(p)?;
+    crate::versions::before_save(path, p)?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(tmp, path)
+}
+
+impl FlowApp {
+    pub fn draw_ui(&mut self, ctx: &egui::Context) {
+        crate::icon_picker::register_project_fonts(ctx, &self.project);
+        self.time = ctx.input(|i| i.time);
+        self.frame_start = Some(self.project.clone());
+        if !self.home_ai.creation.as_ref().is_some_and(|creation| creation.visible) {
+            self.shortcuts(ctx);
+        }
+        self.run_preview_actions(ctx);
+
+        // Import completed generations even when the person has returned to the home page.
+        let imported = crate::ai_builder::apply_pending(self);
+        if let Some(creation) = &mut self.home_ai.creation { creation.imported |= imported; }
+        if imported && self.view == View::Dashboard && !self.no_save {
+            if self.save() { self.reload_projects(); }
+            else { self.dirty_at = Some(self.time); }
+        }
+
+        match self.view {
+            View::Dashboard => crate::dialogs::dashboard(self, ctx),
+            View::Editor => {
+                // The original's panels start 45 px down with no rule under the bar (search box at
+                // y 8..39 either way; rubriques orig/06-animations, orig/09-finish captures).
+                egui::TopBottomPanel::top("top").exact_height(45.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 0, top: 2, bottom: 0 })).show(ctx, |ui| {
+                    // The top bar is also the window's title bar: its background drags the
+                    // window and a double click zooms (or minimizes) it.
+                    let title = ui.interact(ui.max_rect(), ui.id().with("title_bar_drag"), egui::Sense::click_and_drag());
+                    if title.double_clicked() {
+                        crate::native_window::title_double_click(ui.ctx());
+                    } else if title.drag_started() {
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
+                    self.top_bar(ui)
+                });
+                egui::TopBottomPanel::bottom("status").exact_height(28.0).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| self.status_bar(ui));
+                if self.preview.is_some() {
+                    egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::preview(self, ui));
+                } else {
+                    egui::SidePanel::left("rail").exact_width(48.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::left::rail(self, ui));
+                    // the AI Agent panel docks beside the editor, whatever page is open
+                    crate::ai_builder::dock(self, ctx);
+                    if !crate::workspace::is_builder_tab(self.left) {
+                        // a full page (API Calls, Data Schema, App Values, Storyboard...): no side panels, no canvas
+                        egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::workspace::page(self, ui));
+                    } else {
+                    // A custom function, action or widget narrows the explorer (orig/08-custom-items/03: its
+                    // edge at 373 instead of 421).
+                    let code_open = self.file_editor.path.as_ref().is_some_and(|path| self.project.custom_code.iter()
+                        .any(|f| f.category != "Cloud Functions" && crate::sources::source_path(f) == *path));
+                    egui::SidePanel::left(if code_open { "left_code" } else { "left" }).default_width(if code_open { 332.0 } else { 380.0 }).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
+                        let bounds = ui.available_rect_before_wrap();
+                        let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
+                        content.set_clip_rect(bounds);
+                        crate::left::panel(self, &mut content);
+                        ui.allocate_rect(bounds, egui::Sense::hover());
+                    });
+                    if crate::file_editor::active(self) {
+                        egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 0, right: 8, top: 0, bottom: 6 })).show(ctx, |ui| crate::file_editor::workspace(self, ui));
+                    } else {
+                    egui::SidePanel::right("right").default_width(self.right_panel_width.unwrap_or(370.0)).width_range(self.right_panel_width.map(|w| w..=w).unwrap_or(270.0..=460.0)).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 6, right: 10, top: 0, bottom: 6 })).show(ctx, |ui| {
+                        let bounds = ui.available_rect_before_wrap();
+                        let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));
+                        content.set_clip_rect(bounds);
+                        crate::right::panel(self, &mut content);
+                        ui.allocate_rect(bounds, egui::Sense::hover());
+                    });
+                    egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ctx, |ui| crate::canvas::editor(self, ui));
+                    }
+                    }
+                }
+                crate::dialogs::code_view(self, ctx);
+                crate::dialogs::download_warning(self, ctx);
+                crate::dialogs::command_palette(self, ctx);
+                crate::dialogs::new_page(self, ctx);
+                crate::left::folder_dialog(self, ctx);
+                crate::left::explorer_dialogs(self, ctx);
+                crate::left::widget_picker_dialog(self, ctx);
+                crate::left::request_widget_dialog(ctx);
+                crate::left::floating_palette(self, ctx);
+                crate::page_overview::show(self, ctx);
+                crate::dialogs::rename_project(self, ctx);
+                crate::dialogs::logs(self, ctx);
+                crate::theme::editor(self, ctx);
+                crate::versions::window(self, ctx);
+                crate::actions::editor(self, ctx);
+                crate::localrun::window(self, ctx);
+            }
+        }
+        crate::dialogs::new_project(self, ctx);
+        crate::dart_preview::window(self, ctx);
+        self.toasts_ui(ctx);
+        crate::home_ai_progress::show(self, ctx);
+        crate::canvas::finish_capture(self, ctx);
+        self.track_changes(ctx);
+        crate::localrun::tick(self, ctx);
+        self.handle_screenshot(ctx);
+        if self.preview.is_some() || self.dirty_at.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(30));
+        }
+    }
+
+}
+
+impl eframe::App for FlowApp {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        if self.screenshot.is_none() {
+            if let Some(storage) = frame.storage_mut() { self.sync_palette_view(storage); }
+        }
+        crate::sound::update(ctx);
+        crate::native_window::update(frame, ctx, matches!(self.view, View::Editor | View::Dashboard));
+        ctx.data_mut(|d| d.remove::<egui::Rect>(egui::Id::new(crate::light_editor::KEEP_RECT)));
+        self.draw_ui(ctx);
+        // One theme preference for the dashboard and the builder ("Light Mode" / "Dark Mode").
+        if self.dashboard.light && self.view != View::Dashboard {
+            let keep = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(crate::light_editor::KEEP_RECT)));
+            crate::light_editor::apply(ctx, keep);
+        }
+        crate::desktop_theme::apply(frame, ctx, self.dashboard.light);
+        if self.screenshot.is_none() {
+            if let Some(storage) = frame.storage_mut() {
+                self.ai.window_geometry.flush_changes(storage);
+            }
+        }
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        if self.screenshot.is_none() {
+            self.ai.window_geometry.save(storage);
+            crate::desktop_theme::save_light(storage, self.dashboard.light);
+            self.page_overview.save(storage);
+            self.palette_preferences.flush(storage);
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.local.stop_all();
+        self.dart_preview.stop();
+        self.ai.stop();
+        if self.view == View::Editor {
+            self.save();
+        }
+    }
+}
+
+/// Section header used in both side panels.
+pub fn section_title(ui: &mut Ui, t: &str) {
+    ui.add_space(6.0);
+    ui.label(RichText::new(t.to_uppercase()).size(11.5).color(MUTED).strong());
+    ui.add_space(2.0);
+}
+
+pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    egui::Frame::new()
+        .fill(PANEL)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(10)
+        .inner_margin(egui::Margin::same(10))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui)
+        })
+        .inner
+}
+
+pub fn device_name(i: usize) -> &'static str {
+    DEVICES.get(i).map(|d| d.name).unwrap_or("iPhone 18 Pro")
+}

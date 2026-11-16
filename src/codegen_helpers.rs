@@ -1,0 +1,524 @@
+//! Dart helpers of the specialised widgets, written into flutter_flow_widgets.dart only when a
+//! project uses the widget (their packages come with them). Settings follow the live captures
+//! (evidence/original-screens20261113/right/<widget>/, widget_specs.rs).
+
+pub const VIDEO_HELPER: &str = r#"
+/// Video Player (right/videoplayer): video_player with chewie's controls.
+class FFVideoPlayer extends StatefulWidget {
+  const FFVideoPlayer({super.key, required this.path, this.isAsset = false, this.width, this.height, this.aspectRatio, this.autoPlay = false, this.looping = true, this.showControls = true, this.allowFullScreen = true, this.allowPlaybackSpeedChanging = false});
+  final String path;
+  final bool isAsset;
+  final double? width;
+  final double? height;
+  final double? aspectRatio;
+  final bool autoPlay;
+  final bool looping;
+  final bool showControls;
+  final bool allowFullScreen;
+  final bool allowPlaybackSpeedChanging;
+
+  @override
+  State<FFVideoPlayer> createState() => _FFVideoPlayerState();
+}
+
+class _FFVideoPlayerState extends State<FFVideoPlayer> {
+  late final VideoPlayerController video = widget.isAsset ? VideoPlayerController.asset(widget.path) : VideoPlayerController.networkUrl(Uri.parse(widget.path));
+  ChewieController? chewie;
+
+  @override
+  void initState() {
+    super.initState();
+    video.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => chewie = ChewieController(
+            videoPlayerController: video,
+            autoPlay: widget.autoPlay,
+            looping: widget.looping,
+            showControls: widget.showControls,
+            allowFullScreen: widget.allowFullScreen,
+            allowPlaybackSpeedChanging: widget.allowPlaybackSpeedChanging,
+            aspectRatio: widget.aspectRatio ?? video.value.aspectRatio,
+          ));
+    });
+  }
+
+  @override
+  void dispose() {
+    chewie?.dispose();
+    video.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: chewie == null ? const Center(child: CircularProgressIndicator()) : Chewie(controller: chewie!),
+      );
+}
+"#;
+
+pub const AUDIO_HELPER: &str = r#"
+/// Audio Player (right/audioplayer): assets_audio_player with a play button and a seek bar.
+class FFAudioPlayer extends StatefulWidget {
+  const FFAudioPlayer({super.key, required this.url, this.isAsset = false, this.title = '', this.titleStyle, this.fillColor, this.playbackButtonColor, this.activeTrackColor, this.inactiveTrackColor, this.elevation = 0, this.durationTextStyle});
+  final TextStyle? durationTextStyle;
+  final String url;
+  final bool isAsset;
+  final String title;
+  final TextStyle? titleStyle;
+  final Color? fillColor;
+  final Color? playbackButtonColor;
+  final Color? activeTrackColor;
+  final Color? inactiveTrackColor;
+  final double elevation;
+
+  @override
+  State<FFAudioPlayer> createState() => _FFAudioPlayerState();
+}
+
+class _FFAudioPlayerState extends State<FFAudioPlayer> {
+  final player = AssetsAudioPlayer.newPlayer();
+
+  @override
+  void initState() {
+    super.initState();
+    player.open(widget.isAsset ? Audio(widget.url) : Audio.network(widget.url), autoStart: false, showNotification: false).catchError((_) => null);
+  }
+
+  @override
+  void dispose() {
+    player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: widget.fillColor,
+        elevation: widget.elevation,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (widget.title.isNotEmpty) Text(widget.title, style: widget.titleStyle),
+            Row(children: [
+              StreamBuilder<bool>(
+                stream: player.isPlaying,
+                builder: (context, state) {
+                  final playing = state.data ?? false;
+                  return IconButton(
+                    iconSize: 40,
+                    icon: Icon(playing ? Icons.pause_circle_filled : Icons.play_circle_fill, color: widget.playbackButtonColor),
+                    onPressed: player.playOrPause,
+                  );
+                },
+              ),
+              Expanded(
+                child: StreamBuilder<Duration>(
+                  stream: player.currentPosition,
+                  builder: (context, position) {
+                    final total = player.current.valueOrNull?.audio.duration ?? Duration.zero;
+                    final max = total.inMilliseconds == 0 ? 1.0 : total.inMilliseconds.toDouble();
+                    final value = (position.data ?? Duration.zero).inMilliseconds.toDouble().clamp(0.0, max);
+                    String fmt(Duration d) => '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+                    return Row(children: [
+                      Expanded(child: Slider(value: value, max: max, activeColor: widget.activeTrackColor, inactiveColor: widget.inactiveTrackColor, onChanged: (v) => player.seek(Duration(milliseconds: v.round())))),
+                      Text('${fmt(position.data ?? Duration.zero)} / ${fmt(total)}', style: widget.durationTextStyle),
+                    ]);
+                  },
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      );
+}
+"#;
+
+pub const YOUTUBE_HELPER: &str = r#"
+/// YouTube Player (right/youtubeplayer): youtube_player_iframe.
+class FFYoutubePlayer extends StatefulWidget {
+  const FFYoutubePlayer({super.key, required this.url, this.width, this.height, this.mute = false, this.showControls = true, this.showFullScreen = true, this.strictRelatedVideos = true});
+  final String url;
+  final double? width;
+  final double? height;
+  final bool mute;
+  final bool showControls;
+  final bool showFullScreen;
+  final bool strictRelatedVideos;
+
+  @override
+  State<FFYoutubePlayer> createState() => _FFYoutubePlayerState();
+}
+
+class _FFYoutubePlayerState extends State<FFYoutubePlayer> {
+  late final YoutubePlayerController controller = YoutubePlayerController.fromVideoId(
+    videoId: YoutubePlayerController.convertUrlToId(widget.url) ?? '',
+    params: YoutubePlayerParams(mute: widget.mute, showControls: widget.showControls, showFullscreenButton: widget.showFullScreen, strictRelatedVideos: widget.strictRelatedVideos),
+  );
+
+  @override
+  void dispose() {
+    controller.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(width: widget.width, height: widget.height, child: YoutubePlayer(controller: controller, aspectRatio: 16 / 9));
+}
+"#;
+
+pub const WEBVIEW_HELPER: &str = r#"
+/// WebView (right/webview): webview_flutter, a URL or HTML, optional forced scrolling.
+class FFWebView extends StatefulWidget {
+  const FFWebView({super.key, required this.url, this.html, this.width, this.height, this.verticalScroll = false, this.horizontalScroll = false});
+  final String url;
+  final String? html;
+  final double? width;
+  final double? height;
+  final bool verticalScroll;
+  final bool horizontalScroll;
+
+  @override
+  State<FFWebView> createState() => _FFWebViewState();
+}
+
+class _FFWebViewState extends State<FFWebView> {
+  late final WebViewController controller = WebViewController()..setJavaScriptMode(JavaScriptMode.unrestricted);
+
+  @override
+  void initState() {
+    super.initState();
+    final html = widget.html;
+    if (html != null && html.isNotEmpty) {
+      controller.loadHtmlString(html);
+    } else {
+      controller.loadRequest(Uri.parse(widget.url));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: WebViewWidget(controller: controller, gestureRecognizers: {
+          if (widget.verticalScroll) Factory<VerticalDragGestureRecognizer>(() => VerticalDragGestureRecognizer()),
+          if (widget.horizontalScroll) Factory<HorizontalDragGestureRecognizer>(() => HorizontalDragGestureRecognizer()),
+        }),
+      );
+}
+"#;
+
+/// Calendar (right/calendar): a month grid with the captured settings (no table_calendar
+/// package offline). Always present in flutter_flow_widgets.dart (no package).
+pub const CALENDAR_HELPER: &str = r#"
+class FFCalendar extends StatefulWidget {
+  const FFCalendar({super.key, this.color, this.iconColor, this.rangeSelection = false, this.weekView = false, this.startOnMonday = false, this.rowHeight = 40, this.showHeader = true, this.monthsShown = 1, this.cellRadius = 8, this.showOutsideDays = true, this.fixedWeeks = false, this.showNavigation = true, this.showWeekNumbers = false, this.bookedDates = const [], this.initialDate, this.titleStyle, this.dayOfWeekStyle, this.dateStyle, this.selectedDateStyle, this.todayDateStyle, this.bookedDateStyle, this.inactiveDateStyle, this.onChange, this.classic = false});
+  final bool classic;
+  final Color? color;
+  final Color? iconColor;
+  final bool rangeSelection;
+  final bool weekView;
+  final bool startOnMonday;
+  final double rowHeight;
+  final bool showHeader;
+  final int monthsShown;
+  final double cellRadius;
+  final bool showOutsideDays;
+  final bool fixedWeeks;
+  final bool showNavigation;
+  final bool showWeekNumbers;
+  final List<DateTime> bookedDates;
+  final DateTime? initialDate;
+  final TextStyle? titleStyle;
+  final TextStyle? dayOfWeekStyle;
+  final TextStyle? dateStyle;
+  final TextStyle? selectedDateStyle;
+  final TextStyle? todayDateStyle;
+  final TextStyle? bookedDateStyle;
+  final TextStyle? inactiveDateStyle;
+  final void Function(List<DateTime>)? onChange;
+
+  @override
+  State<FFCalendar> createState() => _FFCalendarState();
+}
+
+class _FFCalendarState extends State<FFCalendar> {
+  static const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  static const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  late DateTime focused = widget.initialDate ?? DateTime.now();
+  DateTime? start;
+  DateTime? end;
+
+  bool _same(DateTime a, DateTime? b) => b != null && a.year == b.year && a.month == b.month && a.day == b.day;
+
+  bool _selected(DateTime d) {
+    if (_same(d, start) || _same(d, end)) return true;
+    return start != null && end != null && d.isAfter(start!) && d.isBefore(end!);
+  }
+
+  bool _booked(DateTime d) => widget.bookedDates.any((b) => _same(d, b));
+
+  /// ISO 8601 week number.
+  int _week(DateTime d) {
+    final thursday = d.add(Duration(days: 4 - d.weekday));
+    final firstThursday = DateTime(thursday.year, 1, 4);
+    return 1 + thursday.difference(firstThursday.add(Duration(days: 4 - firstThursday.weekday))).inDays ~/ 7;
+  }
+
+  void _tap(DateTime d) {
+    if (_booked(d)) return;
+    setState(() {
+      if (!widget.rangeSelection || start == null || end != null) {
+        start = d;
+        end = null;
+      } else if (d.isBefore(start!)) {
+        start = d;
+      } else {
+        end = d;
+      }
+      focused = d;
+    });
+    widget.onChange?.call([if (start != null) start!, if (end != null) end!]);
+  }
+
+  Widget _month(DateTime month, bool first) {
+    final firstDay = DateTime(month.year, month.month, 1);
+    final count = DateTime(month.year, month.month + 1, 0).day;
+    final offset = widget.startOnMonday ? (firstDay.weekday + 6) % 7 : firstDay.weekday % 7;
+    var weeks = ((offset + count) / 7).ceil();
+    if (widget.fixedWeeks) weeks = 6;
+    var startCell = 0;
+    if (widget.weekView) {
+      startCell = ((focused.day - 1 + offset) ~/ 7) * 7;
+      weeks = 1;
+    }
+    final labels = widget.startOnMonday ? [...days.sublist(1), days.first] : days;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (widget.showHeader)
+        Row(children: [
+          if (widget.showNavigation && first) IconButton(icon: Icon(Icons.chevron_left, color: widget.iconColor), onPressed: () => setState(() => focused = DateTime(focused.year, focused.month - 1, 1))),
+          Expanded(child: Text('${months[month.month - 1]} ${month.year}', textAlign: TextAlign.center, style: widget.titleStyle)),
+          if (widget.showNavigation && first) IconButton(icon: Icon(Icons.chevron_right, color: widget.iconColor), onPressed: () => setState(() => focused = DateTime(focused.year, focused.month + 1, 1))),
+        ]),
+      Row(children: [
+        if (widget.showWeekNumbers) const SizedBox(width: 28),
+        for (final l in labels) Expanded(child: Center(child: Text(l, style: widget.dayOfWeekStyle))),
+      ]),
+      for (var w = 0; w < weeks; w++)
+        Row(children: [
+          if (widget.showWeekNumbers)
+            SizedBox(width: 28, child: Center(child: Text('${_week(DateTime(month.year, month.month, 1 + startCell + w * 7 - offset + 3))}', style: widget.dayOfWeekStyle))),
+          for (var i = 0; i < 7; i++)
+            Expanded(child: Builder(builder: (context) {
+              final day = DateTime(month.year, month.month, 1 + startCell + w * 7 + i - offset);
+              final inMonth = day.month == month.month;
+              if (!inMonth && !widget.showOutsideDays) return SizedBox(height: widget.rowHeight);
+              final selected = _selected(day);
+              // A range's ends are filled; the days between it on a lighter band.
+              final edge = _same(day, start) || _same(day, end);
+              final today = _same(day, DateTime.now());
+              final booked = _booked(day);
+              return GestureDetector(
+                onTap: () => _tap(day),
+                child: Container(
+                  height: widget.rowHeight,
+                  margin: const EdgeInsets.all(2),
+                  // Classic: round marks and today in a lighter one; Modern: the Cell Radius.
+                  decoration: BoxDecoration(
+                    color: edge ? widget.color : (selected ? (widget.color ?? Colors.blue).withOpacity(0.25) : (widget.classic && today ? (widget.color ?? Colors.blue).withOpacity(0.45) : null)),
+                    border: !widget.classic && today && !selected ? Border.all(color: widget.color ?? Colors.blue) : null,
+                    shape: widget.classic ? BoxShape.circle : BoxShape.rectangle,
+                    borderRadius: widget.classic ? null : BorderRadius.circular(widget.cellRadius),
+                  ),
+                  child: Center(child: booked ? Text('${day.day}', style: widget.bookedDateStyle ?? (widget.dateStyle ?? const TextStyle()).copyWith(decoration: TextDecoration.lineThrough, color: Colors.grey)) : Text('${day.day}', style: edge ? widget.selectedDateStyle : (!inMonth ? (widget.inactiveDateStyle ?? widget.dateStyle?.copyWith(color: Colors.grey)) : (_same(day, DateTime.now()) ? (widget.todayDateStyle ?? widget.dateStyle) : widget.dateStyle)))),
+                ),
+              );
+            })),
+        ]),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var m = 0; m < widget.monthsShown; m++) _month(DateTime(focused.year, focused.month + m, 1), m == 0),
+      ]);
+}
+"#;
+
+pub const GOOGLE_MAP_HELPER: &str = r##"
+/// Google Map (right/googlemap): google_maps_flutter with the panel's settings; the map styles
+/// are the original's (Silver, Retro, Dark, Night, Aubergine).
+class FFGoogleMap extends StatefulWidget {
+  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.centerOnMarkerTap = true});
+  final double lat;
+  final double lng;
+  final double zoom;
+  final gm.MapType mapType;
+  final String? style;
+  final double? width;
+  final double? height;
+  final bool interactive;
+  final bool zooming;
+  final bool zoomButtons;
+  final bool gesturePreference;
+  final bool myLocation;
+  final bool compass;
+  final bool toolbar;
+  final bool traffic;
+  final List<LatLng> markers;
+  final double markerHue;
+  final bool centerOnMarkerTap;
+
+  @override
+  State<FFGoogleMap> createState() => _FFGoogleMapState();
+}
+
+class _FFGoogleMapState extends State<FFGoogleMap> {
+  gm.GoogleMapController? _controller;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: gm.GoogleMap(
+          onMapCreated: (controller) => _controller = controller,
+          initialCameraPosition: gm.CameraPosition(target: gm.LatLng(widget.lat, widget.lng), zoom: widget.zoom),
+          mapType: widget.mapType,
+          style: widget.style == null ? null : kFFMapStyles[widget.style],
+          markers: {
+            for (var i = 0; i < widget.markers.length; i++)
+              gm.Marker(
+                markerId: gm.MarkerId('marker_$i'),
+                position: gm.LatLng(widget.markers[i].latitude, widget.markers[i].longitude),
+                icon: gm.BitmapDescriptor.defaultMarkerWithHue(widget.markerHue),
+                onTap: widget.centerOnMarkerTap ? () => _controller?.animateCamera(gm.CameraUpdate.newLatLng(gm.LatLng(widget.markers[i].latitude, widget.markers[i].longitude))) : null,
+              ),
+          },
+          scrollGesturesEnabled: widget.interactive,
+          rotateGesturesEnabled: widget.interactive,
+          tiltGesturesEnabled: widget.interactive,
+          zoomGesturesEnabled: widget.interactive && widget.zooming,
+          zoomControlsEnabled: widget.zoomButtons,
+          myLocationEnabled: widget.myLocation,
+          myLocationButtonEnabled: widget.myLocation,
+          compassEnabled: widget.compass,
+          mapToolbarEnabled: widget.toolbar,
+          trafficEnabled: widget.traffic,
+          gestureRecognizers: widget.gesturePreference
+              ? <Factory<OneSequenceGestureRecognizer>>{Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())}
+              : const <Factory<OneSequenceGestureRecognizer>>{},
+        ),
+      );
+}
+
+const Map<String, String> kFFMapStyles = {
+  'Silver': r'''[{"elementType":"geometry","stylers":[{"color":"#f5f5f5"}]},{"elementType":"labels.icon","stylers":[{"visibility":"off"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#f5f5f5"}]},{"featureType":"administrative.land_parcel","elementType":"labels.text.fill","stylers":[{"color":"#bdbdbd"}]},{"featureType":"poi","elementType":"geometry","stylers":[{"color":"#eeeeee"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#e5e5e5"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#ffffff"}]},{"featureType":"road.arterial","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#dadada"}]},{"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},{"featureType":"road.local","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]},{"featureType":"transit.line","elementType":"geometry","stylers":[{"color":"#e5e5e5"}]},{"featureType":"transit.station","elementType":"geometry","stylers":[{"color":"#eeeeee"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#c9c9c9"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]}]''',
+  'Retro': r'''[{"elementType":"geometry","stylers":[{"color":"#ebe3cd"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#523735"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#f5f1e6"}]},{"featureType":"administrative","elementType":"geometry.stroke","stylers":[{"color":"#c9b2a6"}]},{"featureType":"administrative.land_parcel","elementType":"geometry.stroke","stylers":[{"color":"#dcd2be"}]},{"featureType":"administrative.land_parcel","elementType":"labels.text.fill","stylers":[{"color":"#ae9e90"}]},{"featureType":"landscape.natural","elementType":"geometry","stylers":[{"color":"#dfd2ae"}]},{"featureType":"poi","elementType":"geometry","stylers":[{"color":"#dfd2ae"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#93817c"}]},{"featureType":"poi.park","elementType":"geometry.fill","stylers":[{"color":"#a5b076"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#447530"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#f5f1e6"}]},{"featureType":"road.arterial","elementType":"geometry","stylers":[{"color":"#fdfcf8"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#f8c967"}]},{"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#e9bc62"}]},{"featureType":"road.highway.controlled_access","elementType":"geometry","stylers":[{"color":"#e98d58"}]},{"featureType":"road.highway.controlled_access","elementType":"geometry.stroke","stylers":[{"color":"#db8555"}]},{"featureType":"road.local","elementType":"labels.text.fill","stylers":[{"color":"#806b63"}]},{"featureType":"transit.line","elementType":"geometry","stylers":[{"color":"#dfd2ae"}]},{"featureType":"transit.line","elementType":"labels.text.fill","stylers":[{"color":"#8f7d77"}]},{"featureType":"transit.line","elementType":"labels.text.stroke","stylers":[{"color":"#ebe3cd"}]},{"featureType":"transit.station","elementType":"geometry","stylers":[{"color":"#dfd2ae"}]},{"featureType":"water","elementType":"geometry.fill","stylers":[{"color":"#b9d3c2"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#92998d"}]}]''',
+  'Night': r'''[{"elementType":"geometry","stylers":[{"color":"#242f3e"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#746855"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#242f3e"}]},{"featureType":"administrative.locality","elementType":"labels.text.fill","stylers":[{"color":"#d59563"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#d59563"}]},{"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#263c3f"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#6b9a76"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#38414e"}]},{"featureType":"road","elementType":"geometry.stroke","stylers":[{"color":"#212a37"}]},{"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#9ca5b3"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#746855"}]},{"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#1f2835"}]},{"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#f3d19c"}]},{"featureType":"transit","elementType":"geometry","stylers":[{"color":"#2f3948"}]},{"featureType":"transit.station","elementType":"labels.text.fill","stylers":[{"color":"#d59563"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#17263c"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#515c6d"}]},{"featureType":"water","elementType":"labels.text.stroke","stylers":[{"color":"#17263c"}]}]''',
+  'Dark': r'''[{"elementType":"geometry","stylers":[{"color":"#212121"}]},{"elementType":"labels.icon","stylers":[{"visibility":"off"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#212121"}]},{"featureType":"administrative","elementType":"geometry","stylers":[{"color":"#757575"}]},{"featureType":"administrative.country","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]},{"featureType":"administrative.land_parcel","stylers":[{"visibility":"off"}]},{"featureType":"administrative.locality","elementType":"labels.text.fill","stylers":[{"color":"#bdbdbd"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#181818"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},{"featureType":"poi.park","elementType":"labels.text.stroke","stylers":[{"color":"#1b1b1b"}]},{"featureType":"road","elementType":"geometry.fill","stylers":[{"color":"#2c2c2c"}]},{"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#8a8a8a"}]},{"featureType":"road.arterial","elementType":"geometry","stylers":[{"color":"#373737"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#3c3c3c"}]},{"featureType":"road.highway.controlled_access","elementType":"geometry","stylers":[{"color":"#4e4e4e"}]},{"featureType":"road.local","elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},{"featureType":"transit","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#000000"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#3d3d3d"}]}]''',
+  'Aubergine': r'''[{"elementType":"geometry","stylers":[{"color":"#1d2c4d"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#8ec3b9"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#1a3646"}]},{"featureType":"administrative.country","elementType":"geometry.stroke","stylers":[{"color":"#4b6878"}]},{"featureType":"administrative.land_parcel","elementType":"labels.text.fill","stylers":[{"color":"#64779e"}]},{"featureType":"administrative.province","elementType":"geometry.stroke","stylers":[{"color":"#4b6878"}]},{"featureType":"landscape.man_made","elementType":"geometry.stroke","stylers":[{"color":"#334e87"}]},{"featureType":"landscape.natural","elementType":"geometry","stylers":[{"color":"#023e58"}]},{"featureType":"poi","elementType":"geometry","stylers":[{"color":"#283d6a"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#6f9ba5"}]},{"featureType":"poi","elementType":"labels.text.stroke","stylers":[{"color":"#1d2c4d"}]},{"featureType":"poi.park","elementType":"geometry.fill","stylers":[{"color":"#023e58"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#3C7680"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#304a7d"}]},{"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#98a5be"}]},{"featureType":"road","elementType":"labels.text.stroke","stylers":[{"color":"#1d2c4d"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#2c6675"}]},{"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#255763"}]},{"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#b0d5ce"}]},{"featureType":"road.highway","elementType":"labels.text.stroke","stylers":[{"color":"#023e58"}]},{"featureType":"transit","elementType":"labels.text.fill","stylers":[{"color":"#98a5be"}]},{"featureType":"transit","elementType":"labels.text.stroke","stylers":[{"color":"#1d2c4d"}]},{"featureType":"transit.line","elementType":"geometry.fill","stylers":[{"color":"#283d6a"}]},{"featureType":"transit.station","elementType":"geometry","stylers":[{"color":"#3a4762"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#0e1626"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#4e6d70"}]}]'''
+};
+"##;
+
+/// lib/flutter_flow/lat_lng.dart: the project's LatLng type (written for the rebuild).
+pub const LAT_LNG_FILE: &str = r#"/// A point on the map: latitude and longitude in degrees.
+class LatLng {
+  const LatLng(this.latitude, this.longitude);
+
+  final double latitude;
+  final double longitude;
+
+  @override
+  bool operator ==(Object other) => other is LatLng && other.latitude == latitude && other.longitude == longitude;
+
+  @override
+  int get hashCode => Object.hash(latitude, longitude);
+
+  @override
+  String toString() => 'LatLng(lat: $latitude, lng: $longitude)';
+}
+
+/// A LatLng from a LatLng, "lat, lng" text or a map with lat / lng; null otherwise.
+LatLng? ffLatLngOf(dynamic value) {
+  if (value is LatLng) return value;
+  if (value is String) {
+    final parts = value.split(',').map((s) => double.tryParse(s.trim())).toList();
+    if (parts.length == 2 && parts[0] != null && parts[1] != null) return LatLng(parts[0]!, parts[1]!);
+  }
+  if (value is Map) {
+    final lat = value['lat'] ?? value['latitude'];
+    final lng = value['lng'] ?? value['longitude'];
+    if (lat is num && lng is num) return LatLng(lat.toDouble(), lng.toDouble());
+  }
+  return null;
+}
+"#;
+
+pub const TOOLTIP_FOCUS_HELPER: &str = r#"
+/// Show Tooltip on Focus: an AlignedTooltipController shown while the tooltip's child has focus.
+class FFTooltipOnFocus extends StatefulWidget {
+  const FFTooltipOnFocus({super.key, required this.builder});
+  final Widget Function(AlignedTooltipController controller) builder;
+
+  @override
+  State<FFTooltipOnFocus> createState() => _FFTooltipOnFocusState();
+}
+
+class _FFTooltipOnFocusState extends State<FFTooltipOnFocus> {
+  final _controller = AlignedTooltipController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (focused) => focused ? _controller.showTooltip() : _controller.hideTooltip(),
+        child: widget.builder(_controller),
+      );
+}
+"#;
+
+pub const PDF_HELPER: &str = r#"
+/// PDF Viewer (right/pdfviewer): pdfx's PdfViewPinch on the network file (internet_file) or the
+/// asset; Horizontal Scroll turns the pages sideways. A custom proxy URL goes before the file's
+/// URL on the web.
+class FFPdfViewer extends StatefulWidget {
+  const FFPdfViewer({super.key, required this.path, this.isAsset = false, this.width, this.height, this.horizontal = false, this.proxyUrl});
+  final String path;
+  final bool isAsset;
+  final double? width;
+  final double? height;
+  final bool horizontal;
+  final String? proxyUrl;
+
+  @override
+  State<FFPdfViewer> createState() => _FFPdfViewerState();
+}
+
+class _FFPdfViewerState extends State<FFPdfViewer> {
+  late final PdfControllerPinch controller = PdfControllerPinch(
+    document: widget.isAsset
+        ? PdfDocument.openAsset(widget.path)
+        : PdfDocument.openData(InternetFile.get(kIsWeb && (widget.proxyUrl ?? '').isNotEmpty ? '${widget.proxyUrl}${Uri.encodeComponent(widget.path)}' : widget.path)),
+  );
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: PdfViewPinch(controller: controller, scrollDirection: widget.horizontal ? Axis.horizontal : Axis.vertical),
+      );
+}
+"#;

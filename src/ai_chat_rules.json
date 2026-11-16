@@ -1,0 +1,14 @@
+{
+  "minimum_group_size": 2,
+  "path_tail_segments": 2,
+  "tile_left_padding": 14,
+  "tile_top_padding": 6,
+  "commands": ["Bash", "Run command"],
+  "exploration": ["Grep", "Glob", "LS", "ToolSearch", "WebFetch", "WebSearch", "Search", "Fetch", "TodoWrite", "Todowrite", "todowrite"],
+  "reads": ["Read", "Read file"],
+  "edits": ["Edit", "Write", "Edit file", "Delete file", "Move file"],
+  "inspection": ["query_nodes", "search", "describe", "open_screen", "open_tab"],
+  "screen_keys": ["screen", "name", "target"],
+  "path_keys": ["filePath", "file_path", "path", "file"],
+  "edit_kinds": {"edit_widgets":"widget", "edit_actions":"action", "edit_pages":"page", "edit_schema":"schema", "edit_state":"state", "edit_theme":"theme", "edit_custom_code":"code"}
+}

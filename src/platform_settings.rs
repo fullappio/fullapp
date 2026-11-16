@@ -1,0 +1,197 @@
+//! Platform export rules from FlutterFlow's Project Setup documentation and AOT strings.
+use crate::{model::Project, settings::get};
+use std::path::Path;
+
+// Original App data 0x41859f0 gives both bounds explicitly. The Dart
+// function entry remains unresolved. Shared by manifest and action export.
+pub const ANDROID_LEGACY_PHOTO_MAX_API: u32 = 32;
+pub const ANDROID_BROAD_PHOTO_MIN_API: u32 = 33;
+
+pub fn enabled(p: &Project) -> Vec<&'static str> {
+    ["android", "ios", "web", "macos", "windows", "linux"].into_iter()
+        .filter(|name| get(p, &format!("platform.{name}"), if matches!(*name, "android" | "ios" | "web") { "true" } else { "false" }) == "true")
+        .collect()
+}
+
+fn version(value: &str) -> Option<Vec<u32>> {
+    value.trim().split('.').map(str::parse).collect::<Result<Vec<u32>, _>>().ok()
+        .filter(|parts| !parts.is_empty() && parts.len() <= 3)
+}
+
+pub fn kotlin(p: &Project) -> String {
+    let value = get(p, "android.kotlin", "");
+    match version(&value) {
+        Some(mut parts) => {
+            parts.resize(3, 0);
+            if parts.as_slice() >= [2, 2, 20].as_slice() { value.trim().into() } else { "2.2.20".into() }
+        }
+        None => "2.2.20".into(),
+    }
+}
+
+pub fn minimum_ios(p: &Project) -> String {
+    let value = get(p, "ios.deployment_target", "15.0");
+    match version(&value) {
+        Some(parts) if parts[0] >= 15 => value.trim().into(),
+        _ => "15.0".into(),
+    }
+}
+
+pub fn minimum_android(p: &Project) -> u32 {
+    get(p, "android.min_sdk", "24").trim().parse::<u32>().unwrap_or(24).max(24)
+}
+
+pub fn warnings(p: &Project) -> Vec<String> {
+    let mut warnings = vec![];
+    for (key, effective) in [
+        ("android.kotlin", kotlin(p)), ("android.min_sdk", minimum_android(p).to_string()),
+        ("ios.deployment_target", minimum_ios(p)),
+    ] {
+        let value = get(p, key, "");
+        if !value.trim().is_empty() && value.trim() != effective {
+            warnings.push(format!("{value} is below the supported minimum or invalid. Export uses {effective}."));
+        }
+    }
+    if enabled(p).is_empty() { warnings.push("Enable at least one platform before running the app.".into()); }
+    warnings
+}
+
+/// Replace a complete setting value on its line, preserving indentation and trailing syntax.
+fn assignment(source: &str, names: &[&str], value: &str) -> String {
+    source.split_inclusive('\n').map(|line| {
+        let trimmed = line.trim_start();
+        for name in names {
+            if let Some(rest) = trimmed.strip_prefix(name) {
+                if !(rest.starts_with(' ') || rest.starts_with('=') || rest.starts_with('\t')) { continue; }
+                let prefix = &line[..line.len() - trimmed.len()];
+                let delimiter = if rest.trim_start().starts_with('=') { " = " } else { " " };
+                let ending = if line.trim_end().ends_with(';') { ";" } else { "" };
+                return format!("{prefix}{name}{delimiter}{value}{ending}{}", if line.ends_with('\n') { "\n" } else { "" });
+            }
+        }
+        line.to_string()
+    }).collect()
+}
+
+pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
+    let mut files = Vec::<(String, Vec<u8>)>::new();
+    for relative in ["android/app/build.gradle", "android/app/build.gradle.kts"] {
+        if let Ok(source) = std::fs::read_to_string(dir.join(relative)) {
+            let mut updated = assignment(&source, &["minSdkVersion", "minSdk"], &minimum_android(p).to_string());
+            for (key, names, default) in [
+                ("android.compile_sdk", vec!["compileSdkVersion", "compileSdk"], "flutter.compileSdkVersion"),
+                ("android.target_sdk", vec!["targetSdkVersion", "targetSdk"], "flutter.targetSdkVersion"),
+            ] {
+                let value = get(p, key, "").trim().parse::<u32>().ok().filter(|n| *n > 0)
+                    .map(|n| n.to_string()).unwrap_or_else(|| default.into());
+                updated = assignment(&updated, &names, &value);
+            }
+            files.push((relative.into(), updated.into_bytes()));
+        }
+    }
+    for relative in ["android/settings.gradle", "android/settings.gradle.kts", "android/build.gradle"] {
+        if let Ok(source) = std::fs::read_to_string(dir.join(relative)) {
+            let mut updated = String::new();
+            for line in source.split_inclusive('\n') {
+                if (line.contains("org.jetbrains.kotlin.android") || line.contains("kotlin-android")) && line.contains("version") {
+                    let start = line.find("version").unwrap() + "version".len();
+                    let rest = &line[start..];
+                    if let Some(quote) = rest.find(['\'', '"']) {
+                        let delimiter = rest.as_bytes()[quote] as char;
+                        if let Some(end) = rest[quote + 1..].find(delimiter) {
+                            updated.push_str(&line[..start + quote + 1]);
+                            updated.push_str(&kotlin(p));
+                            updated.push_str(&rest[quote + 1 + end..]);
+                            continue;
+                        }
+                    }
+                }
+                updated.push_str(&assignment(line, &["ext.kotlin_version"], &format!("'{}'", kotlin(p))));
+            }
+            files.push((relative.into(), updated.into_bytes()));
+        }
+    }
+    let ios = minimum_ios(p);
+    if let Ok(source) = std::fs::read_to_string(dir.join("ios/Podfile")) {
+        let mut found = false;
+        let mut updated = source.split_inclusive('\n').map(|line| {
+            if line.trim_start().trim_start_matches('#').trim_start().starts_with("platform :ios,") {
+                found = true;
+                format!("platform :ios, '{ios}'\n")
+            } else { line.to_string() }
+        }).collect::<String>();
+        if !found { updated.insert_str(0, &format!("platform :ios, '{ios}'\n")); }
+        // Permission macros in this file are reconciled separately on every export.
+        // Change only this declaration so unrelated hooks retain their contents.
+        if updated != source { std::fs::write(dir.join("ios/Podfile"), updated)?; }
+    }
+    if let Ok(source) = std::fs::read_to_string(dir.join("ios/Runner.xcodeproj/project.pbxproj")) {
+        let updated = assignment(&source, &["IPHONEOS_DEPLOYMENT_TARGET"], &ios);
+        let devices = if get(p, "ios.ipad", "true") == "true" { "\"1,2\"" } else { "1" };
+        let updated = assignment(&updated, &["TARGETED_DEVICE_FAMILY"], devices);
+        files.push(("ios/Runner.xcodeproj/project.pbxproj".into(), updated.into_bytes()));
+    }
+    if let Ok(source) = std::fs::read_to_string(dir.join("ios/Flutter/AppFrameworkInfo.plist")) {
+        let marker = "<key>MinimumOSVersion</key>";
+        let mut updated = source.clone();
+        if let Some(pos) = source.find(marker).and_then(|pos| source[pos + marker.len()..].find("<string>").map(|i| pos + marker.len() + i + 8)) {
+            if let Some(end) = source[pos..].find("</string>") { updated.replace_range(pos..pos + end, &ios); }
+        }
+        files.push(("ios/Flutter/AppFrameworkInfo.plist".into(), updated.into_bytes()));
+    }
+    let refs = files.iter().map(|(path, bytes)| (path.as_str(), bytes.as_slice())).collect::<Vec<_>>();
+    let (_, kept) = crate::codegen::write_generated_bytes(dir, &refs)?;
+    Ok(kept)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn export_uses_selected_platforms_minimums_and_keeps_user_edits() {
+        let mut project = Project::blank("Platforms");
+        assert_eq!(enabled(&project), vec!["android", "ios", "web"]);
+        for (key, value) in [("platform.windows", "true"), ("platform.web", "false"),
+            ("android.min_sdk", "21"), ("android.kotlin", "1.9.0"),
+            ("android.target_sdk", "36"), ("android.compile_sdk", "36"),
+            ("ios.deployment_target", "12.0"), ("ios.ipad", "false"), ("ios.disable_spm", "true")] {
+            project.settings.insert(key.into(), value.into());
+        }
+        assert_eq!(minimum_android(&project), 24);
+        assert_eq!(kotlin(&project), "2.2.20");
+        assert_eq!(minimum_ios(&project), "15.0");
+        assert_eq!(warnings(&project).len(), 3);
+        assert!(enabled(&project).contains(&"windows"));
+        assert!(!enabled(&project).contains(&"web"));
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/platform-rules");
+        let _ = std::fs::remove_dir_all(&dir);
+        for (path, contents) in [
+            ("android/app/build.gradle.kts", "android {\n    compileSdk = flutter.compileSdkVersion\n    defaultConfig {\n        minSdk = flutter.minSdkVersion\n        targetSdk = flutter.targetSdkVersion\n    }\n}\n"),
+            ("android/settings.gradle.kts", "plugins {\n    id(\"org.jetbrains.kotlin.android\") version \"1.9.0\" apply false\n}\n"),
+            ("ios/Podfile", "# platform :ios, '13.0'\npost_install do |installer|\n  puts 'Custom hook'\nend\n"),
+            ("ios/Runner.xcodeproj/project.pbxproj", "\tIPHONEOS_DEPLOYMENT_TARGET = 13.0;\n\tTARGETED_DEVICE_FAMILY = \"1,2\";\n"),
+        ] {
+            let file = dir.join(path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, contents).unwrap();
+        }
+        assert!(patch(&project, &dir).unwrap().is_empty());
+        let android = std::fs::read_to_string(dir.join("android/app/build.gradle.kts")).unwrap();
+        assert!(android.contains("minSdk = 24"));
+        assert!(android.contains("targetSdk = 36"));
+        assert!(std::fs::read_to_string(dir.join("android/settings.gradle.kts")).unwrap().contains("version \"2.2.20\" apply false"));
+        let podfile = std::fs::read_to_string(dir.join("ios/Podfile")).unwrap();
+        assert!(podfile.contains("platform :ios, '15.0'"));
+        assert!(podfile.contains("Custom hook"));
+        assert!(std::fs::read_to_string(dir.join("ios/Runner.xcodeproj/project.pbxproj")).unwrap().contains("TARGETED_DEVICE_FAMILY = 1;"));
+        assert!(crate::codegen::pubspec(&project).text.contains("enable-swift-package-manager: false"));
+        assert!(patch(&project, &dir).unwrap().is_empty());
+        std::fs::write(dir.join("android/app/build.gradle.kts"), format!("{android}// User edit\n")).unwrap();
+        project.settings.insert("android.min_sdk".into(), "26".into());
+        assert_eq!(patch(&project, &dir).unwrap(), vec!["android/app/build.gradle.kts"]);
+        assert!(std::fs::read_to_string(dir.join("android/app/build.gradle.kts")).unwrap().ends_with("// User edit\n"));
+        project.settings.insert("android.kotlin".into(), "2.3.0".into());
+        assert_eq!(kotlin(&project), "2.3.0");
+    }
+}
