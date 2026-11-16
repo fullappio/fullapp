@@ -638,7 +638,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 6. ☐ **Spécialisés** (liste complète relevée le 16/11 dans `Kind` : le plan en oubliait 17), par groupes :
    ☑ 6A ProgressBar, Timer, Tooltip, AspectRatio, Blur, Transform (registre, 16/11) ;
    ☑ 6B Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack, FlippableCard (registre, 16/11) ;
-   6C Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation ;
+   ☑ 6C Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation (registre, 16/11) ;
    6D VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView, PdfViewer ;
    6E GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar ;
    6F Chart ;
@@ -710,6 +710,39 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    5 MouseRegion, 9 Draggable, 4 DragTarget, 6 SwipeableStack, 5 FlippableCard et trois boutons d'action) ;
    diagnostics : `specialised_b_widget_issues_come_as_before` ; relecture de l'agent :
    `specialised_b_widgets_with_their_props_read_back_the_same`.
+   6C (16/11) : `widgets/markdown.rs` (deux SPEC : `SPEC`, `HTML`), `barcode.rs`, `animation.rs` (deux SPEC : `LOTTIE`, `RIVE`).
+   Markdown : `data` (champ stocké `text`, ⚙ « text »), `selectableText` (et non `selectable` : le champ stocké `selectable`
+   est celui d'un Text ; ici `form.selectable`). HtmlView : `html` (champ stocké `text`, clé de variable « text » que l'export
+   lit, sans ⚙ dans le panneau). Barcode, aux noms de BarcodeWidget : `dimensions` (2D / 1D), `barcode2D` (qrCode, dataMatrix,
+   pdf417, aztec) et `barcode1D` (code128 … itf), les constructeurs de Barcode, `data` (Barcode Value, spec « value » ; le champ
+   stocké `text`, la Data des anciens projets, reste un champ stocké que l'export lit tant qu'aucune valeur n'est tapée),
+   `barcodeWidth` / `barcodeHeight`, `foregroundColor` (la `color` de BarcodeWidget : le champ stocké `color` n'est pas
+   exporté), `backgroundColor`, `drawText`. LottieAnimation, aux noms de lottie : `source` (network / asset), `path` (le
+   champ stocké `label`, chemin des anciens projets, reste un champ stocké lu tant qu'aucun Path n'est tapé), `animate` (Auto
+   Animate), `repeat` (Animation Type : true pour Loop, false pour Once, le texte stocké sinon), `frameRate`,
+   `animationWidth` / `animationHeight`, `fit` (les noms de BoxFit). RiveAnimation : `source`, `path`, `artboard`,
+   `animations` (liste de noms, ou le texte stocké quand la liste ne le redonnerait pas : « A,B » sans l'espace du panneau),
+   `animationType` (once / loop), `animate`, `previewAnimations` (le canevas, non exporté), `animationWidth` /
+   `animationHeight`, `fit`. Les tailles des lignes de spec (spec « w » / « h » et leur unité « w_unit » / « h_unit ») sont
+   lues par `widgets::spec_size_value` (un nombre, « <n>% », « inf », null tant qu'elles ne sont pas rangées) et
+   `spec_size_prop!`, qui serviront aux lecteurs de 6D. Les tables BARCODE, LOTTIE et RIVE de widget_specs.rs deviennent
+   `barcode::ROWS`, `animation::LOTTIE_ROWS` et `animation::RIVE_ROWS` (`widget_specs::SOURCE` partagé). Code en arbre : les
+   cinq sur une ligne (`Call::one_line`), le Rive en `Container(…, child: RiveAnimation.network(…))` (`arg_call`) ;
+   `codegen::fit_dart` devient `pub(crate)`. Les paquets (flutter_markdown, flutter_widget_from_html_core, barcode_widget,
+   lottie, rive) restent dans codegen.rs, les actions Lottie Animation et Rive Animation dans actions.rs, la lecture des
+   fichiers dans `rive_file.rs` et `lottie.rs`, l'export des médias inchangé. Panneaux : les mêmes appels ; Markdown et
+   HtmlView sont des `Editor::Custom` (la branche d'`extra_props`), Barcode, Lottie et Rive l'éditeur partagé
+   `panel::spec_rows` ; les éditeurs de lignes propres à ces widgets (Show Text grisé d'un code 2D, taille sans ∞ d'un Lottie,
+   Artboard et Animations lus dans le fichier .riv, case Auto Animate) restent dans `right::spec_cell`, partagé. Supprimés de
+   right.rs : la branche Markdown / HtmlView d'`extra_props` et deux branches mortes (Barcode : Data et Color ; Lottie / Rive :
+   Animation URL et Color, jamais dessinées, la branche des lignes de spec passant avant). Aucune règle propre
+   (`project_issues` inchangé) ; `variable_sources`, `extra.rs`, `ff_import.rs` et le canevas inchangés. Signatures T4 :
+   Markdown 5 états, HtmlView 4, Barcode 7, LottieAnimation 6, RiveAnimation 9 (le contenu du fichier .riv donné d'avance au
+   chemin par `rive_file::preset`, pour les tests : chargement, prêt, introuvable) ; export :
+   `specialised_c_widgets_export_as_before` (page entière, un composant, flutter_flow_widgets.dart et pubspec.yaml,
+   `golden/widgets/specialised_c*`, 6 Markdown, 4 HtmlView, 23 Barcode, 13 Lottie, 14 Rive et deux boutons d'action) ;
+   diagnostics : `specialised_c_widget_issues_come_as_before` ; relecture de l'agent :
+   `specialised_c_widgets_with_their_props_read_back_the_same`.
 7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, ComponentRef, ChildSlot
    (emplacements Child Widget), PlaceholderWidget.
 
@@ -867,6 +900,14 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | SwipeableStack | Card Padding est affiché et enregistré, jamais exporté ; les ⚙ de Card Display Count, Swipe Threshold, Max Angle et Back Card Offset sont affichées et enregistrées, jamais exportées (vu dans la référence T5) | Réglages sans effet |
 | FlippableCard | Les ⚙ de Flip on Tap et de la durée sont affichées et enregistrées, jamais exportées ; la largeur et la hauteur (100 × 100 sur une carte neuve, dessinées ainsi sur le canevas) ne sont pas exportées (vu dans la référence T5) | Réglages sans effet ; carte de la taille de ses faces dans l'app |
 | Form, SwipeableStack, FlippableCard | Les actions Validate Form, Swipeable Stack / Reset Swipeable Stack et Flippable Card sont exportées comme des commentaires (`// Validate Form(widget: …)  — needs its online service…`, puis `dynamic formValid;`) (vu dans la référence T5) | Actions sans effet : le formulaire n'est jamais validé, la pile et la carte ne bougent qu'au geste |
+| Markdown | La ⚙ de Selectable est affichée et enregistrée, jamais exportée : `selectable: true` (vu dans la référence T5) | Réglage sans effet |
+| HtmlView, Barcode | Une variable sur le HTML (clé « text ») ou sur Show Text (« show_text ») (agent, import) est exportée, mais ces lignes du panneau n'ont pas de ⚙ : rien ne montre ni n'enlève la variable (vu dans la référence T5 et la signature T4 « bound »), comme AspectRatio | Modifier la valeur dans l'éditeur ne change pas l'app |
+| Barcode | Un Barcode neuf exporte son texte stocké `'123456789012'` alors que le panneau et le canevas montrent la Barcode Value par défaut `https://flutterflow.io/` ; la ⚙ de Barcode Value n'est exportée qu'une fois une valeur tapée (sinon le texte stocké) (vu dans la référence T5) | Le code de l'app n'est pas celui de l'éditeur |
+| Barcode, LottieAnimation, RiveAnimation | Les ⚙ de Width et Height sont affichées et enregistrées, jamais exportées ; une largeur ou une hauteur vidée dans le panneau est exportée `0.0` (vu dans la référence T5) | Réglages sans effet ; widget invisible |
+| LottieAnimation, RiveAnimation | La ⚙ de Path est affichée et enregistrée, jamais exportée (vu dans la référence T5) | Réglage sans effet |
+| RiveAnimation | Animation Type et Auto Animate (et sa ⚙) sont affichés et enregistrés, jamais exportés : `RiveAnimation` joue toujours ses animations (vu dans la référence T5) | Réglages sans effet |
+| LottieAnimation, RiveAnimation | Les actions Lottie Animation (Play, Pause, Stop) et Rive Animation (Play, Pause) sont exportées comme des commentaires (`// Lottie Animation(action: Play, widget: …)  — needs its online service set up…`) et aucun contrôleur n'est créé (vu dans la référence T5) | Actions sans effet |
+| LottieAnimation | L'import FlutterFlow range la taille d'un Lottie dans la largeur / hauteur communes (`ff_import::dimensions`), que l'export n'écrit pas (il lit les lignes Width / Height, 200 × 200 par défaut) (lu dans le code) | Taille perdue à l'import |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
