@@ -22,7 +22,9 @@ fn tools() -> Value {
     let widget = json!({ "type": "object", "description": "A widget: {\"kind\": \"Column\", \"props\": {...}, \"children\": [...]}. kind is a builder widget name (Column, Row, Container, Card, Stack, ListView, Text, Image, Icon, Button, TextField, Checkbox, Switch, DropDown, Calendar, ListTile...). Props left out get their defaults; copy the props of an existing widget of the same kind (get_page)." });
     json!([
         { "name": "get_project", "description": "Summary of the builder project the person is working on: pages, components, app state, data types, theme colours, start page.", "inputSchema": { "type": "object", "properties": {} } },
-        { "name": "get_page", "description": "One page or component with its whole widget tree (ids, kinds, props). Each widget lists only what differs from a new widget of its kind; send it back the same way.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
+        { "name": "get_page_dart", "description": "One page or component as Dart, the file flowcraft/dsl/ has for it (see flowcraft/dsl/README.md): Page(id:, name:, route:, root: Column(...)) with every widget as Kind(id:, props under their Flutter names: fontSize, mainAxisAlignment..., children: [...]), each listing only what differs from a new widget. Edit it and send it back whole with apply_page_dart.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
+        { "name": "apply_page_dart", "description": "Replace a page or component by its Dart text (as get_page_dart gives it, edited), in one step. Keep the id of every widget you keep; a new widget has no id. A page that doesn't exist yet is added (page: its name). Any problem refuses the whole text and changes nothing: each one is said with its line:column, widget and fix. Returns the warnings and the project's diagnostics.", "inputSchema": { "type": "object", "properties": { "page": page, "dart": { "type": "string", "description": "The whole Dart text of the page or component" } }, "required": ["page", "dart"] } },
+        { "name": "get_page", "description": "One page or component with its whole widget tree as JSON (ids, kinds, props). Each widget lists only what differs from a new widget of its kind; send it back the same way. get_page_dart gives the same page as Dart.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
         { "name": "get_schema", "description": format!("The props a widget kind takes (name, type, default, choices, help), for the kinds described so far ({}). Use these names in get_page, insert_widget and set_props.", crate::widgets::described_kinds()), "inputSchema": { "type": "object", "properties": { "kind": { "type": "string" } }, "required": ["kind"] } },
         { "name": "get_diagnostics", "description": "Check the project like the builder does: every error to fix with the page and widget it is on, warnings, and the problems that were there before your changes.", "inputSchema": { "type": "object", "properties": {} } },
         { "name": "get_widget_code", "description": "The Flutter code the builder generates for one widget (and its children).", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" } }, "required": ["page", "widget_id"] } },
@@ -48,8 +50,14 @@ fn load(dir: &Path) -> Result<Project, String> {
     Ok(base)
 }
 
-fn save(dir: &Path, p: &Project) -> Result<(), String> {
-    std::fs::write(file(dir), crate::model::project_to_json(p)).map_err(|e| e.to_string())
+/// Write the project the tools changed (from `before`): project.json, and the Dart files of flowcraft/dsl/ that
+/// follow it (those the agent isn't editing).
+fn save(dir: &Path, before: &Project, p: &Project) -> Result<(), String> {
+    std::fs::write(file(dir), crate::model::project_to_json(p)).map_err(|e| e.to_string())?;
+    if dir.join(crate::dsl::workspace::DIR).is_dir() {
+        crate::dsl::workspace::refresh(dir, before, p, &[]).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// A widget the agent described, completed with defaults and given fresh ids.
@@ -93,6 +101,8 @@ fn s<'a>(a: &'a Value, k: &str) -> &'a str {
 /// Run one tool against the project in `dir`.
 pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
     let mut p = load(dir)?;
+    let before = p.clone();
+    let mut after = String::new();
     let out = match name {
         "get_project" => {
             let mut o = format!("Project \"{}\" (package {})\nStart page: {}\nPages:\n", p.name, p.package_name, p.pages.iter().find(|pg| pg.id == p.initial_page).map(|pg| pg.name.as_str()).unwrap_or("?"));
@@ -113,6 +123,25 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             let mut o = String::new();
             outline(&r, 0, &mut o);
             return Ok(format!("{o}\nFull tree:\n{}", crate::ai_builder::compact_node(&r)));
+        }
+        "get_page_dart" => return crate::dsl::workspace::text_of(&p, s(a, "page")).ok_or(format!("no page or component named {}", s(a, "page"))),
+        "apply_page_dart" => {
+            let dart = s(a, "dart");
+            if dart.trim().is_empty() {
+                return Err("dart is missing: the whole Dart text of the page (get_page_dart)".into());
+            }
+            let target = Some(s(a, "page")).filter(|t| !t.trim().is_empty());
+            let read = crate::dsl::workspace::read(&p, dart, target).map_err(|errors| {
+                let n = errors.len();
+                format!("Nothing was changed: {n} problem{} in the Dart:\n{}", if n == 1 { "" } else { "s" }, errors.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n"))
+            })?;
+            if !read.warnings.is_empty() {
+                after.push_str(&format!("\nWarnings:\n{}", read.warnings.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")));
+            }
+            if !read.changed {
+                return Ok(format!("Nothing to change: this Dart is the {} as it is.{after}", read.what));
+            }
+            commands::apply(&mut p, read.command)?
         }
         "get_diagnostics" => return Ok(crate::ai_builder::check_report(&file(dir)).1),
         "get_schema" => {
@@ -174,8 +203,11 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
     };
     // the generated code must still build from it
     let _ = crate::codegen::all_files(&p);
-    save(dir, &p)?;
-    Ok(format!("{out}. The builder shows it after this turn."))
+    save(dir, &before, &p)?;
+    if name == "apply_page_dart" {
+        after.push_str(&format!("\nDiagnostics:\n{}", crate::ai_builder::check_report(&file(dir)).1));
+    }
+    Ok(format!("{out}. The builder shows it after this turn.{after}"))
 }
 
 /// Serve MCP over stdin/stdout until the agent closes it.
@@ -265,5 +297,53 @@ mod tests {
         let loaded = crate::ai_builder::load_agent_project(&saved, &p).unwrap();
         assert!(loaded == load(&dir).unwrap());
         assert_eq!(loaded.pages.iter().find(|x| x.name == "Booking").unwrap().root.find(button).unwrap().props.text, "Book now");
+    }
+
+    /// get_page_dart, then apply_page_dart: unchanged, nothing changes; with a mistake, nothing changes and the
+    /// problem is said where it is; edited, the page is replaced in one step (one write of project.json, which the
+    /// builder takes as one change: one undo).
+    #[test]
+    fn pages_go_back_and_forth_as_dart() {
+        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-dart-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tasks.json").unwrap()).unwrap();
+        crate::ai_builder::write_project_file(&dir, &p).unwrap();
+        let before = load(&dir).unwrap();
+        let saved = std::fs::read(file(&dir)).unwrap();
+        let dsl_file = dir.join(crate::dsl::workspace::DIR).join("pages/tasks_page.dart");
+        let dart = call(&dir, "get_page_dart", &json!({ "page": "taskspage" })).unwrap();
+        assert_eq!(dart, std::fs::read_to_string(&dsl_file).unwrap());
+        let out = call(&dir, "apply_page_dart", &json!({ "page": "TasksPage", "dart": dart })).unwrap();
+        assert!(out.starts_with("Nothing to change: this Dart is the page TasksPage (id "), "{out}");
+        assert!(load(&dir).unwrap() == before && std::fs::read(file(&dir)).unwrap() == saved);
+        let e = call(&dir, "apply_page_dart", &json!({ "page": "TasksPage", "dart": dart.replacen("Text(", "Txt(", 1) })).unwrap_err();
+        assert!(e.starts_with("Nothing was changed: 1 problem in the Dart:\n") && e.ends_with(": unknown widget Txt; did you mean Text?"), "{e}");
+        assert!(std::fs::read(file(&dir)).unwrap() == saved, "a refused text changed the project");
+        let page = before.pages.iter().find(|pg| pg.name == "TasksPage").unwrap();
+        let mut text = None;
+        page.root.walk(&mut |n| if n.kind == crate::model::Kind::Text && text.is_none() { text = Some((n.id, n.props.text.clone())) });
+        let (text_id, old) = text.unwrap();
+        let edited = dart.replacen(&format!("text: {}", crate::dsl::string(&old)), "text: 'Edited with MCP'", 1);
+        let out = call(&dir, "apply_page_dart", &json!({ "page": "TasksPage", "dart": edited })).unwrap();
+        assert!(out.starts_with(&format!("Replaced page TasksPage (id {}). ", page.id)) && out.contains("\nDiagnostics:\nOK: 2 pages"), "{out}");
+        let after = load(&dir).unwrap();
+        let changed = after.pages.iter().find(|pg| pg.id == page.id).unwrap();
+        assert_eq!(changed.root.find(text_id).unwrap().props.text, "Edited with MCP");
+        let mut expected = before.clone();
+        *expected.pages.iter_mut().find(|pg| pg.id == page.id).unwrap() = changed.clone();
+        assert!(after == expected, "more than the page changed");
+        // What the builder does with it: one change, so one undo brings `before` back.
+        assert!(crate::ai_builder::merge_agent(Some(&before), &before, &after).unwrap().0 == after);
+        // The page's Dart file, untouched by the agent, follows.
+        assert_eq!(std::fs::read_to_string(&dsl_file).unwrap(), crate::dsl::page_to_dart(&after, changed));
+        // A component, and a new page.
+        let component = call(&dir, "get_page_dart", &json!({ "page": "Component1" })).unwrap();
+        assert!(component.starts_with("// FlowCraft component \"Component1\""), "{component}");
+        assert!(call(&dir, "apply_page_dart", &json!({ "page": "Component1", "dart": component })).unwrap().starts_with("Nothing to change"));
+        let out = call(&dir, "apply_page_dart", &json!({ "page": "Login", "dart": "Page(name: 'Login', root: Column(children: [Text(text: 'Hi')]))" })).unwrap();
+        assert!(out.starts_with("Added page Login (id "), "{out}");
+        assert!(dir.join(crate::dsl::workspace::DIR).join("pages/login.dart").exists());
+        assert!(call(&dir, "get_page_dart", &json!({ "page": "Nope" })).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
