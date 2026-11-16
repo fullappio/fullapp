@@ -891,8 +891,8 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    pubspec.yaml, `golden/widgets/specialised_g*`, 4 MuxBroadcast, 2 AdBanner, 3 ChatPage, 2 GenUIChat, 6 ChatPreview, AdMob et
    Mux activés dans les réglages) ; diagnostics : `specialised_g_widget_issues_come_as_before` ; relecture de l'agent :
    `specialised_g_widgets_with_their_props_read_back_the_same`.
-7. ☐ **Shaders et composants** : ☑ ShaderWrapper, ☑ ShaderFill (38 effets) (registre, 16/11), CustomWidget, ComponentRef, ChildSlot
-   (emplacements Child Widget), PlaceholderWidget.
+7. ☑ **Shaders et composants** (terminée le 16/11) : ☑ 7A ShaderWrapper, ShaderFill (38 effets) (registre, 16/11) ;
+   ☑ 7B CustomWidget, ComponentRef, ChildSlot (emplacements Child Widget), PlaceholderWidget (registre, 16/11).
    7A (16/11) : `widgets/shader.rs` (deux SPEC : `WRAPPER`, `FILL`), 26 props chacun aux noms de material_palette :
    `shaderMode` (preset / asset, champ stocké `shader.custom`), `shaderPath` (Shader Asset, le fichier .frag), `uniforms` (liste de
    nombres), `preset` (le nom de l'enum, les 19 du type dans le schéma ; l'agent peut aussi écrire un des 38 ou « » (Unset), qu'un
@@ -920,8 +920,55 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    export : `shaders_export_as_before` (page entière, un composant, flutter_flow_widgets.dart et pubspec.yaml,
    `golden/widgets/shaders*`, 13 ShaderWrapper, 9 ShaderFill, trois boutons Start / Stop / Reset Shader Animation) ; diagnostics :
    `shader_issues_come_as_before` ; relecture de l'agent : `shaders_with_their_props_read_back_the_same`.
+   7B (16/11) : `widgets/component_ref.rs`, `custom_widget.rs`, `child_slot.rs`, `placeholder_widget.rs`. Les paramètres d'une
+   instance ou d'un widget de code sont des valeurs par instance dont les noms viennent du composant / du code : l'agent les
+   voit dans un objet `parameters` (le champ stocké `custom_args`, le texte de chaque valeur par nom de paramètre ; un objet
+   change les valeurs qu'il nomme, null en retire une, null les retire toutes ; un nombre, un booléen ou une liste écrits par
+   l'agent sont rangés comme leur texte JSON) : relecture exacte. ComponentRef : `component` (l'id du composant, le même champ
+   stocké), `parameters` (les valeurs d'un import, `custom_args`) ; les valeurs que donne le panneau restent le champ stocké
+   `inspector.component_arguments` (hors `Props` : une entrée par paramètre, littéral ou variable, prioritaire sur
+   `parameters`), la description le dit ; les paramètres Child Widget sont les enfants PlaceholderWidget nommés d'après eux.
+   CustomWidget : `widgetName` (champ stocké `custom_name` ; pas `name`, le nom du nœud), `parameters` (la valeur d'un
+   paramètre Action est le déclencheur, « On Tap »…), `enforceWidthAndHeight` (champ stocké
+   `enforce_custom_widget_dimensions`) ; width / height restent des champs stockés communs. ChildSlot : `parameterName` (champ
+   stocké `label`) ; sa taille d'aperçu est la largeur / hauteur stockées communes. PlaceholderWidget : `color` (le même champ
+   stocké, ⚙ « color », la boîte vide du canevas, non exportée). Code : l'instance en `Call::one_line` (`<Nom>Widget(…)`, le
+   widget d'un emplacement écrit d'abord par `Gen::node` à la marge et donné tel quel), le widget de code en `Call`
+   (`custom_widgets.<Nom>(width:, height:, …` en arguments en ligne, chaque callback en `Arg::Lines` de `Gen::block` ou
+   `null`, sur une ligne sans callback) ou `custom_widget::MISSING` (définition exclue ou absente), le ChildSlot en
+   expression (`child_slot::code`), le PlaceholderWidget par `placeholder_widget::code` (son enfant par `Gen::node`, sinon
+   `Container()` en appel) : TabBar, PageView, Carousel et ConditionalBuilder l'écrivent toujours par `Gen::node`, à
+   l'identique. Le Container d'Enforce Width and Height reste une enveloppe de `Gen::node_inner`, sa ligne donnée par
+   `custom_widget::enforced_size` (`codegen::dim` devient pub(crate)) ; le geste On Tap laissé au callback est
+   `custom_widget::tap_is_a_callback`. `component_default_args` devient `component_ref::default_args` (ListView s'en sert
+   pour ses séparateurs et son Empty List Widget) ; l'import d'un composant est `component_ref::import` (page_file et
+   component_file), celui de `custom_widgets` `custom_widget::IMPORT`. `codegen::current_component` (le composant en cours
+   de génération, lu par Execute Callback) appartient au fichier du composant, pas à ses instances : il reste dans
+   codegen.rs ; `extra::child_slot_names` (modèle de données) reste dans extra.rs. Aucune extension de `dart.rs`. Panneaux :
+   les mêmes appels ; `PanelCtx` gagne `custom_code`, `component_definitions`, `component_arguments` et deux demandes que
+   right.rs applique après le dessin (`open_custom` : ouvrir le code, `open_flow` : éditer le flux d'un callback) ; la
+   section « Custom Widget » (Width | Height et Enforce Width and Height) est la `sections` de CustomWidget ; le panneau d'un
+   ChildSlot remplace tout le panneau (`child_slot::panel`, la section Preview Dimensions). Supprimés de right.rs les
+   branches CustomWidget et ComponentRef, `child_slot_props`, la section Custom Widget et `extra_props` (plus aucun type
+   n'y passait) (−75 lignes, +17) ; de codegen.rs les branches CustomWidget, ComponentRef, ChildSlot et PlaceholderWidget et
+   `component_default_args` (−77, +27) ; d'app.rs (−17, +10) et custom.rs (−25, +8) les règles devenues des fonctions du
+   registre. Règles, à leur place (l'ordre de `FlowApp::issues()` ne change pas) : `child_slot::orphaned` (_orphanedChildSlotErrors,
+   après les erreurs de l'inspecteur), `component_ref::missing_component` et `component_ref::orphaned_slots` (dans le parcours
+   des pages), `custom_widget::missing_definition` et `custom_widget::dimension_error` (dans `custom::project_errors`, triées
+   avec les autres erreurs du code personnalisé). `variable_sources`, `extra.rs` (emplacements des instances, défauts),
+   left.rs, actions.rs et le canevas inchangés. ComponentRef, CustomWidget, ChildSlot et PlaceholderWidget, hors palette,
+   rejoignent la liste du test des noms. Signatures T4 : ComponentRef 8 états, CustomWidget 10, ChildSlot 4, PlaceholderWidget 10
+   (le harnais donne aux deux premiers deux composants, trois widgets de code et deux variables ; les menus Component et
+   Custom Widget ne peuvent pas être ouverts par le harnais : leur libellé est aussi celui de la liste de gauche) ; export :
+   `components_export_as_before` (page entière, trois composants, flutter_flow_widgets.dart et pubspec.yaml,
+   `golden/widgets/components*`, 10 CustomWidget, 7 instances, 2 ChildSlot, 17 PlaceholderWidget dont les pages d'un PageView,
+   d'un TabBar, d'un Carousel et les branches d'un ConditionalBuilder) ; diagnostics : `component_issues_come_as_before` ;
+   relecture de l'agent : `components_with_their_props_read_back_the_same`.
 
 À la fin de la phase :
+- ☑ **Tous les types de widgets passent par le registre** (16/11 : 91 SPEC dans `widgets::ALL`, les familles 1 à 7
+  terminées). Étape suivante : le passage du stockage au format 2 (props par type, conversion automatique depuis
+  l'ancien `Props` et `spec`), pas encore fait.
 - ☐ `Gen::widget()`, `extra_widget()`, la table `spec` et l'ancien `Props` sont supprimés.
 - ☐ `codegen.rs` ne garde que l'assemblage des fichiers (main, thème, état, pubspec…), découpé en modules.
 - Portes : T1 à T5 après chaque famille.
@@ -937,6 +984,10 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
   et revenait comme une autre photo. Les modèles de comparaison sont maintenant fixes (`widgets::template`) ; test
   `seeded_photos_and_emptied_children_read_back_the_same` (échoue sans la correction). Au passage : un StaggeredView
   sans enfants récupérait ses 6 photos d'exemple après un aller-retour ; corrigé aussi.
+
+- `cargo test panel_fingerprint` (16/11, groupe 7B) : une exécution sur 110 a donné « 101 passed; 1 failed » juste après
+  la suite complète et T5, sans que le message soit gardé ; 108 exécutions suivantes toutes vertes. Cause non trouvée ; à
+  garder à l'œil (garder la sortie complète la prochaine fois).
 
 ### Bugs trouvés pendant la migration (non corrigés : l'export reste identique, à décider)
 
@@ -1123,6 +1174,15 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | ShaderFill | La taille ne lit ni % ni sa ⚙ : 50 % est exporté `width: 50.0` ; une hauteur liée à une variable met un `SizedBox` autour et le ShaderFill garde `height: 200.0` ; le panneau n'a pas de lignes Width / Height (l'original en a, MECHANICS.md 0xc9bec0) (vu dans les références T4 et T5) | Taille fausse ; réglage inaccessible dans le panneau |
 | ShaderWrapper, ShaderFill | Time et le range d'Explicit sont écrits avec deux décimales (7.125 → `time: 7.12`, 0.825 → `rangeEnd: 0.82`), le range de Tap Animation avec tous les chiffres du f32 stocké (`rangeStart: 0.20000000298023224`) (vu dans la référence T5) | Valeur arrondie ; cosmétique |
 | ShaderWrapper, ShaderFill | Un fichier .frag manquant est signalé « Image unavailable (no file at …) » (vu dans `shader_issues_come_as_before`) | Message trompeur |
+| ChildSlot | Un ChildSlot dont le paramètre Child Widget a été supprimé est exporté `widget.oldFooter ?? const SizedBox.shrink()`, un champ que la classe du composant n'a plus ; l'erreur listée par le projet ne bloque pas l'export (elle n'est pas dans `diagnostics::export_groups`) (vu dans la référence T5) | **Le Dart ne compile pas** |
+| ComponentRef | Une instance d'un composant supprimé est exportée `MissingWidget()`, une classe qui n'existe pas ; l'erreur listée ne bloque pas l'export (vu dans la référence T5) | **Le Dart ne compile pas** |
+| ComponentRef | Un paramètre Action d'une instance est toujours exporté `onBuy: null` : le panneau montre pourtant une ligne « onBuy [Action] » avec un champ et « Set from Variable » (vu dans les références T4 et T5) | Réglage sans effet |
+| ComponentRef | Les valeurs qu'un import range dans `custom_args` sont exportées (quand le panneau n'en donne pas) mais le panneau ne les montre pas : il affiche les défauts du composant (vu dans les références T4 et T5) | Le panneau ne montre pas ce qui est exporté |
+| ComponentRef | Le widget qui remplit un emplacement Child Widget est écrit à la marge, au milieu de la ligne de l'instance (`content: Text('Inside',` puis `  style: …` en colonne 0) (vu dans la référence T5) | Cosmétique |
+| CustomWidget | Le Container d'Enforce Width and Height ne lit ni % ni la ⚙ : `Container(width: 50.0, height: 100.0, child:` autour d'un widget de `MediaQuery.sizeOf(context).width * 0.50` de large et d'une hauteur venue d'une variable (vu dans la référence T5) | Taille fausse |
+| CustomWidget | Un flux branché sur un callback autre que On Tap (On Long Press…) est aussi écrit dans le geste autour du widget (`InkWell(onLongPress: …)` et `onClear: () async {…}` avec les mêmes actions) (vu dans la référence T5) | Actions en double possibles |
+| CustomWidget | Une définition exclue de la compilation (« Exclude from compilation ») est exportée `const SizedBox.shrink()` sans aucun diagnostic (vu dans la référence T5 et `component_issues_come_as_before`) | Widget absent de l'app sans avertissement |
+| CustomWidget | Dessiner le panneau écrit une valeur vide pour chaque paramètre sans valeur (`custom::arguments_ui`, `entry().or_default()`) : sélectionner le widget modifie le projet (lu dans le code) | Projet modifié par une simple sélection |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
