@@ -2810,6 +2810,64 @@ mod compact_tests {
             assert!(back == n, "{:?} changed", n.kind);
         }
     }
+
+    /// Checkbox, CheckboxListTile, Switch and SwitchListTile with their registry props changed (a density, the
+    /// disabled colours, an unset inactive colour, each corner or all of them, no padding, the title and subtitle
+    /// looks, the platform) and other fields of the same stored structs come back the same.
+    #[test]
+    fn form_toggles_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, TextAlignment, TextOverflowMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| {
+            n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap());
+        };
+        let mut check = Node::new(Kind::Checkbox);
+        check.props.checked = false;
+        check.props.color = ColorRef::Custom([1, 2, 3, 4]);
+        check.props.form.check_radius = 6.5;
+        check.props.form.circular_check = true;
+        check.props.form.density = "Standard".into();
+        check.props.form.disable_options = true;
+        check.props.form.disable_preview = true;
+        check.props.form.disabled_colors[0] = ColorRef::theme("Alternate");
+        check.props.form.step = Some(2.0);
+        bind(&mut check, "disabled", "Boolean");
+        bind(&mut check, "radius", "Double");
+        let mut tile = Node::new(Kind::CheckboxListTile);
+        tile.props.label.clear();
+        tile.props.fill = ColorRef::None;
+        tile.props.list_tile.radius = Some([4.0, 8.0, 12.0, 16.0]);
+        tile.props.list_tile.content_padding = None;
+        tile.props.list_tile.leading = true;
+        tile.props.list_tile.dense = true;
+        tile.props.list_tile.title.align = TextAlignment::Justify;
+        tile.props.list_tile.title.overflow = Some(TextOverflowMode::Visible);
+        tile.props.list_tile.title.shadows = vec![[1.0, 2.0, 3.5]];
+        tile.props.list_tile.subtitle.color = ColorRef::None;
+        tile.props.list_tile.subtitle.weight = 300;
+        tile.props.form.check_border_color = ColorRef::None;
+        bind(&mut tile, "title_text_color", "Color");
+        let mut switch = Node::new(Kind::Switch);
+        switch.props.form.platform_android = true;
+        switch.props.form.inactive_thumb_color = ColorRef::None;
+        switch.props.form.disable_options = true;
+        switch.props.form.disabled_colors = [ColorRef::theme("Alternate"), ColorRef::None, ColorRef::Custom([4, 5, 6, 255]), ColorRef::theme("Primary")];
+        let mut switch_tile = Node::new(Kind::SwitchListTile);
+        switch_tile.props.checked = false;
+        switch_tile.props.list_tile.radius = Some([12.0; 4]);
+        switch_tile.props.list_tile.content_padding = Some([16.0, 0.0, 16.0, 0.0]);
+        switch_tile.props.list_tile.subtitle.italic = true;
+        switch_tile.props.list_tile.subtitle.style = "Body Small".into();
+        switch_tile.props.form.inactive_track_color = ColorRef::theme("Alternate");
+        switch_tile.props.form.disabled_colors[3] = ColorRef::theme("Secondary Text");
+        let mut zero = Node::new(Kind::SwitchListTile);
+        zero.props.list_tile.radius = Some([0.0; 4]);
+        for n in [check, tile, switch, switch_tile, zero] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed", n.kind);
+        }
+    }
 }
 
 #[cfg(test)]

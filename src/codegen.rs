@@ -122,16 +122,6 @@ fn percent_encode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
-/// A Switch's colours through WidgetStateProperty when a disabled colour is set (round13/switch,
-/// swlt): disabled states take the "Disabled …" colours, the others the usual ones.
-fn switch_state_colors(f: &crate::model::FormExtras, active: &str) -> Option<String> {
-    if !f.disable_options || f.disabled_colors.iter().all(|c| *c == ColorRef::None) { return None; }
-    let opt = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(c) };
-    let [d_thumb, d_track, d_itrack, d_ithumb] = &f.disabled_colors;
-    Some(format!("thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? {} : {}) : (states.contains(WidgetState.selected) ? {active} : {})), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? (states.contains(WidgetState.selected) ? {} : {}) : (states.contains(WidgetState.selected) ? {} : {}))",
-        opt(d_thumb), opt(d_ithumb), opt(&f.inactive_thumb_color), opt(d_track), opt(d_itrack), opt(&f.active_track_color), opt(&f.inactive_track_color)))
-}
-
 /// A TextLook's style expression alone (chip labels).
 fn text_look_style(look: &crate::model::TextLook) -> String {
     let full = text_look_widget("''", look);
@@ -292,7 +282,7 @@ impl<'a> Gen<'a> {
 
     /// A list tile's Title / Subtitle with the variables set on its Font Size, Text Color, Line
     /// Height and Letter Spacing.
-    fn bound_look(&self, p: &Props, text: &str, look: &crate::model::TextLook, text_key: &str) -> String {
+    pub(crate) fn bound_look(&self, p: &Props, text: &str, look: &crate::model::TextLook, text_key: &str) -> String {
         let keys = crate::right::look_keys(text_key);
         let names = ["fontSize", "color", "lineHeight", "letterSpacing"];
         let extra: Vec<String> = keys.iter().zip(names).filter_map(|(k, n)| crate::bindings::dart_value(self.project, p, k).map(|v| format!("{n}: {v}"))).collect();
@@ -726,7 +716,9 @@ impl<'a> Gen<'a> {
         }
     }
 
-    fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
+    /// The body of a callback (`variable` set to the new value, kept in `_ffValues`; the actions of `triggers`, On
+    /// Toggled On / Off under their test), written at the margin on a generator of its own.
+    pub(crate) fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
         let mut g=Gen{project:self.project,out:String::new(),uses_state:false,imports:Default::default()};
         if !variable.is_empty() {g.line(0,&format!("safeSetState(() {{ _ffValues['{}'] = {variable}; }});",n.id));}
         for flow in &n.flows {if triggers.contains(&flow.trigger) {
@@ -920,16 +912,6 @@ impl<'a> Gen<'a> {
             extra.push_str(&format!("shadows: [{}], ", shadows.join(", ")));
         }
         if extra.is_empty() { style(base) } else { format!("{}.override({})", style(base), extra.trim_end_matches(", ")) }
-    }
-
-    /// `onChanged` of a Switch / Checkbox: null while its disabled condition (… Disable Options,
-    /// the "disabled" binding) holds.
-    fn disabled_or(&self, p: &Props, on_changed: &str) -> String {
-        if !p.form.disable_options { return on_changed.to_string(); }
-        match crate::bindings::dart_value(self.project, p, "disabled") {
-            Some(condition) => format!("({condition}) ? null : {on_changed}"),
-            None => on_changed.to_string(),
-        }
     }
 
     /// The ListView's Empty List Widget as code, with the generated list it watches.
@@ -1749,80 +1731,20 @@ impl<'a> Gen<'a> {
                 self.line(ind, "),");
             }
             Kind::Checkbox => {
-                // right/checkbox: colours, border radius or circular check, density.
-                let f = &p.form;
-                let shape = if f.circular_check { "const CircleBorder()".to_string() } else { format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", self.number(p, "radius", f.check_radius)) };
-                let density = if f.density == "Standard" { "VisualDensity.standard" } else { "VisualDensity.compact" };
-                // round13/checkbox: Checkbox Disable Options (condition, Disabled Check Color).
-                let on_changed = self.disabled_or(p, &format!("(v) => safeSetState(() {{ _ffValues['{widget_id}'] = v; }})"));
-                let active = self.bound_color(p, "color", &p.color);
-                let fill = if f.disable_options && f.disabled_colors[0] != ColorRef::None {
-                    format!(" fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? {} : states.contains(WidgetState.selected) ? {active} : null),", color(&f.disabled_colors[0]))
-                } else { String::new() };
-                self.line(ind, &format!("Checkbox(value: {}, onChanged: {on_changed}, activeColor: {active},{fill} checkColor: {}, side: BorderSide(width: 2, color: {}), shape: {shape}, visualDensity: {density}, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),",
-                    crate::bindings::dart_value(self.project, p, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, p.checked)),
-                    self.bound_color(p, "check_color", &f.check_color), self.bound_color(p, "check_border", &f.check_border_color)));
+                let c = crate::widgets::checkbox::code(self, n);
+                self.call(&c, ind);
+            }
+            Kind::CheckboxListTile => {
+                let c = crate::widgets::checkbox::tile_code(self, n);
+                self.call(&c, ind);
             }
             Kind::Switch => {
-                let f = &p.form;
-                let on_changed = self.disabled_or(p, &format!("(v) => safeSetState(() {{ _ffValues['{widget_id}'] = v; }})"));
-                let active = self.bound_color(p, "color", &p.color);
-                let colors = switch_state_colors(f, &active).unwrap_or_else(|| format!("activeColor: {active}, activeTrackColor: {}, inactiveTrackColor: {}, inactiveThumbColor: {}",
-                    self.bound_color(p, "active_track", &f.active_track_color), self.bound_color(p, "inactive_track", &f.inactive_track_color), self.bound_color(p, "inactive_thumb", &f.inactive_thumb_color)));
-                self.line(ind, &format!("Switch{}(value: {}, onChanged: {on_changed}, {colors}),", if f.platform_android { "" } else { ".adaptive" },
-                    crate::bindings::dart_value(self.project, p, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, p.checked))));
+                let c = crate::widgets::switch::code(self, n);
+                self.call(&c, ind);
             }
-            Kind::CheckboxListTile | Kind::SwitchListTile => {
-                // round13/swlt and right/checkboxlisttile.
-                let f = &p.form;
-                let lt = &p.list_tile;
-                let w = if n.kind == Kind::CheckboxListTile { "CheckboxListTile" } else if f.platform_android { "SwitchListTile" } else { "SwitchListTile.adaptive" };
-                // round19/code: list tiles sit in a transparent Material.
-                self.line(ind, "Material(color: Colors.transparent, child:");
-                self.line(ind, &format!("{w}("));
-                self.line(ind + 1, &format!("value: {},", crate::bindings::dart_value(self.project, p, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, p.checked))));
-                let on_changed = self.disabled_or(p, &format!("(v) => safeSetState(() {{ _ffValues['{}'] = v; }})", n.id));
-                self.line(ind + 1, &format!("onChanged: {on_changed},"));
-                // Title and Subtitle with their size, colour and spacing variables (right/strips/switchlisttile).
-                self.line(ind + 1, &format!("title: {},", self.bound_look(p, &self.bound_text(p, "text", &p.text), &lt.title, "text")));
-                if !p.label.is_empty() || p.bindings.contains_key("label") {
-                    self.line(ind + 1, &format!("subtitle: {},", self.bound_look(p, &self.bound_text(p, "label", &p.label), &lt.subtitle, "label")));
-                }
-                if p.fill != ColorRef::None || p.bindings.contains_key("fill") { self.line(ind + 1, &format!("tileColor: {},", self.bound_color(p, "fill", &p.fill))); }
-                let active = self.bound_color(p, "color", &p.color);
-                if n.kind == Kind::SwitchListTile {
-                    match switch_state_colors(f, &active) {
-                        Some(colors) => self.line(ind + 1, &format!("{colors},")),
-                        None => {
-                            self.line(ind + 1, &format!("activeThumbColor: {active},"));
-                            self.line(ind + 1, &format!("activeTrackColor: {},", self.bound_color(p, "active_track", &f.active_track_color)));
-                            if f.inactive_thumb_color != ColorRef::None || p.bindings.contains_key("inactive_thumb") { self.line(ind + 1, &format!("inactiveThumbColor: {},", self.bound_color(p, "inactive_thumb", &f.inactive_thumb_color))); }
-                            if f.inactive_track_color != ColorRef::None || p.bindings.contains_key("inactive_track") { self.line(ind + 1, &format!("inactiveTrackColor: {},", self.bound_color(p, "inactive_track", &f.inactive_track_color))); }
-                        }
-                    }
-                } else {
-                    self.line(ind + 1, &format!("activeColor: {active},"));
-                    self.line(ind + 1, &format!("checkColor: {},", self.bound_color(p, "check_color", &f.check_color)));
-                    self.line(ind + 1, &format!("side: BorderSide(width: 2, color: {}),", self.bound_color(p, "check_border", &f.check_border_color)));
-                    let shape = if f.circular_check { "const CircleBorder()".to_string() } else { format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", f.check_radius) };
-                    self.line(ind + 1, &format!("checkboxShape: {shape},"));
-                    self.line(ind + 1, &format!("visualDensity: {},", if f.density == "Standard" { "VisualDensity.standard" } else { "VisualDensity.compact" }));
-                    if f.disable_options && f.disabled_colors[0] != ColorRef::None {
-                        self.line(ind + 1, &format!("fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? {} : states.contains(WidgetState.selected) ? {active} : null),", color(&f.disabled_colors[0])));
-                    }
-                }
-                self.line(ind + 1, &format!("dense: {},", lt.dense));
-                self.line(ind + 1, &format!("controlAffinity: ListTileControlAffinity.{},", if lt.leading { "leading" } else { "trailing" }));
-                if let Some(pad) = &lt.content_padding { self.line(ind + 1, &format!("contentPadding: {},", edge(pad))); }
-                // Each corner, or its variable (⚙ in the corner editor).
-                let corner_bound = crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
-                if lt.radius.is_some() || corner_bound {
-                    let r = lt.radius.unwrap_or([0.0; 4]);
-                    let k = crate::right::RADIUS_KEYS;
-                    self.line(ind + 1, &format!("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1}))),",
-                        self.number(p, k[0], r[0]), self.number(p, k[1], r[1]), self.number(p, k[2], r[2]), self.number(p, k[3], r[3])));
-                }
-                self.line(ind, ")),");
+            Kind::SwitchListTile => {
+                let c = crate::widgets::switch::tile_code(self, n);
+                self.call(&c, ind);
             }
             Kind::ListTile => {
                 // round19/code/ListTile.dart: in Material, dense, 12 / 0 / 12 / 0 padding.

@@ -8,8 +8,8 @@ use crate::dart::Call;
 use crate::model::{ColorRef, Node, Project, Props, TextAlignment, TextOverflowMode, VarType};
 use serde_json::json;
 
-const ALIGNS: &[&str] = &["start", "center", "end", "justify"];
-const OVERFLOWS: &[&str] = &["clip", "ellipsis", "fade", "visible"];
+pub(super) const ALIGNS: &[&str] = &["start", "center", "end", "justify"];
+pub(super) const OVERFLOWS: &[&str] = &["clip", "ellipsis", "fade", "visible"];
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: crate::model::Kind::Text,

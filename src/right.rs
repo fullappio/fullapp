@@ -1594,34 +1594,6 @@ fn tab_label_style(ui: &mut Ui, salt: (&str, u64), theme: &Theme, style: &mut St
     });
 }
 
-/// "… Disable Options" of a Switch, a Checkbox or their list tiles: the title, its tooltip (the
-/// original's text) and the disabled colours with the slot of FormExtras.disabled_colors each edits.
-type DisableSpec = (&'static str, &'static str, &'static [(&'static str, usize)]);
-const SWITCH_DISABLE: DisableSpec = ("Switch Disable Options", "Turn on to set the disabled condition below. When true, the switch will not be clickable.",
-    &[("Disabled Active Color", 0), ("Disabled Active Track Color", 1), ("Disabled Inactive Track Color", 2), ("Disabled Inactive Thumb Color", 3)]);
-const SWITCH_TILE_DISABLE: DisableSpec = ("Switch Disable Options", "Turn on to set the disabled condition below. When true, the switch will not be clickable.",
-    &[("Disabled Active Thumb Color", 0), ("Disabled Active Track Color", 1), ("Disabled Inactive Thumb Color", 3), ("Disabled Inactive Track Color", 2)]);
-const CHECK_DISABLE: DisableSpec = ("Checkbox Disable Options", "Turn on to set the disabled condition below. When true, the checkbox will not be clickable.",
-    &[("Disabled Check Color", 0)]);
-
-/// round13/switch, checkbox, checkboxlisttile, swlt: a bold switch row; on, the condition box
-/// (red "Unset" until a Boolean is bound), "Preview in UI Builder" and the disabled colours.
-fn disable_block(ui: &mut Ui, id: u64, f: &mut crate::model::FormExtras, spec: DisableSpec, theme: &Theme,
-    bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
-    let (title, tip, colors) = spec;
-    ui.separator();
-    switch_line(ui, title, true, &mut f.disable_options).on_hover_text(tip);
-    if !f.disable_options { return; }
-    crate::bindings::condition_box(ui, id, "disabled", bindings, choices);
-    ui.checkbox(&mut f.disable_preview, RichText::new("Preview in UI Builder").color(MUTED).size(12.5));
-    for (label, slot) in colors {
-        ui.columns(2, |cols| {
-            cols[0].label(RichText::new(*label).color(MUTED).size(12.5));
-            color_chip(&mut cols[0], ("disabled-color", id, *slot), &mut f.disabled_colors[*slot], theme, ColorRef::None);
-        });
-    }
-}
-
 /// A full text style (the list tiles' Title and Subtitle on round13/swlt): Theme Text Style, Font
 /// Family, Font Weight | Styling, Font Size | Text Color, Line Height | Letter Spacing, Text Align,
 /// Shadows and Text Overflow Replacement; empty values show the theme style's.
@@ -1629,6 +1601,15 @@ fn disable_block(ui: &mut Ui, id: u64, f: &mut crate::model::FormExtras, spec: D
 pub(crate) fn look_keys(text_key: &str) -> [&'static str; 4] {
     if text_key == "label" { ["subtitle_font_size", "subtitle_text_color", "subtitle_line_height", "subtitle_letter_spacing"] }
     else { ["title_font_size", "title_text_color", "title_line_height", "title_letter_spacing"] }
+}
+
+/// A list tile's Title (`text_key` "text") or Subtitle ("label"): Text ⚙ 文A, then its full text look whose size,
+/// colour and spacing carry ⚙ (right/strips/listtile, switchlisttile).
+pub(crate) fn list_tile_text(ui: &mut Ui, id: u64, text_key: &'static str, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
+    let title = text_key == "text";
+    text_with_translate(ui, id, text_key, bindings, choices, if title { &mut p.text } else { &mut p.label });
+    let look = if title { &mut p.list_tile.title } else { &mut p.list_tile.subtitle };
+    text_look_block_bound(ui, ("lt-look", id, text_key), look, theme, Some((bindings, choices)));
 }
 
 fn text_look_block(ui: &mut Ui, salt: (&str, u64, &str), look: &mut crate::model::TextLook, theme: &Theme) {
@@ -1760,7 +1741,7 @@ pub(crate) const RADIUS_KEYS: [&str; 4] = ["radius_tl", "radius_tr", "radius_bl"
 
 /// The corner editor with ⚙ inside each corner's field and beside the all-corners value
 /// (right/strips/container, placepicker), when `bound` gives the widget's variables.
-fn corner_radius_editor_bound(ui: &mut Ui, salt: (&str, u64), radius: &mut Option<[f32; 4]>,
+pub(crate) fn corner_radius_editor_bound(ui: &mut Ui, salt: (&str, u64), radius: &mut Option<[f32; 4]>,
     mut bound: Option<(u64, &mut crate::bindings::Bindings, &[crate::bindings::Choice])>) {
     let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
     let mode_id = ui.make_persistent_id((salt, "locked"));
@@ -2480,7 +2461,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         }
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
-        | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText => {
+        | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
+        | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2796,98 +2778,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 text_with_translate(ui, id, "text", &mut bindings, &binding_choices, &mut p.text);
                 text_block(ui, k, id, p, &theme, &mut bindings, &binding_choices, None);
             }
-        }
-        Kind::Checkbox => {
-            // right/checkbox: Checkbox Initial Value, Checked Color | Check Border Color, Check
-            // Color, Border Radius, Circular Check, Density.
-            // Every row with ⚙, a square check, the radius in the corner editor (right/strips/checkbox).
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let checked = &mut p.checked;
-            crate::bindings::row_keyed(ui, "Checkbox Initial Value", id, "checked", VarType::Boolean, b, ch, |ui| { square_check(ui, checked, "Checkbox Initial Value", TEXT); });
-            let f = &mut p.form;
-            let color = &mut p.color;
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Checked Color", id, "color", VarType::Color, b, ch, |ui| color_chip(ui, ("cc", id), color, &theme, ColorRef::None));
-                crate::bindings::row_keyed(&mut cols[1], "Check Border Color", id, "check_border", VarType::Color, b, ch, |ui| color_chip(ui, ("cbc", id), &mut f.check_border_color, &theme, ColorRef::None));
-            });
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Check Color", id, "check_color", VarType::Color, b, ch, |ui| color_chip(ui, ("ckc", id), &mut f.check_color, &theme, ColorRef::None));
-            });
-            let mut radius = Some([f.check_radius; 4]);
-            corner_radius_editor_bound(ui, ("check-radius", id), &mut radius, Some((id, b, ch)));
-            f.check_radius = radius.map(|r| r[0]).unwrap_or(0.0);
-            switch_line(ui, "Circular Check", false, &mut f.circular_check);
-            ui.label(RichText::new("Density").color(MUTED).size(12.5));
-            let current = f.density.clone();
-            dropdown(ui, &current, |ui| {
-                for d in ["Standard", "Dense"] { if ui.selectable_label(current == d, d).clicked() { f.density = d.into(); ui.close(); } }
-            });
-            disable_block(ui, id, &mut p.form, CHECK_DISABLE, &theme, &mut bindings, &binding_choices);
-        }
-        Kind::Switch => {
-            // right/switch: Switch Initial Value, Active Color, Active / Inactive Track Color,
-            // Inactive Thumb Color; round13/switch: Switch Disable Options.
-            // The value and each colour with ⚙, a square check (right/strips/switch).
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let checked = &mut p.checked;
-            crate::bindings::row_keyed(ui, "Switch Initial Value", id, "checked", VarType::Boolean, b, ch, |ui| { square_check(ui, checked, "Switch Initial Value", TEXT); });
-            let f = &mut p.form;
-            let color = &mut p.color;
-            ui.columns(2, |cols| { crate::bindings::row_keyed(&mut cols[0], "Active Color", id, "color", VarType::Color, b, ch, |ui| color_chip(ui, ("swa", id), color, &theme, ColorRef::None)); });
-            for (label, value, salt, key) in [("Active Track Color", &mut f.active_track_color, "swat", "active_track"), ("Inactive Track Color", &mut f.inactive_track_color, "swit", "inactive_track"), ("Inactive Thumb Color", &mut f.inactive_thumb_color, "swth", "inactive_thumb")] {
-                ui.columns(2, |cols| {
-                    crate::bindings::row_keyed(&mut cols[0], label, id, key, VarType::Color, b, ch, |ui| color_chip(ui, (salt, id), value, &theme, ColorRef::None));
-                });
-            }
-            disable_block(ui, id, &mut p.form, SWITCH_DISABLE, &theme, &mut bindings, &binding_choices);
-        }
-        Kind::CheckboxListTile | Kind::SwitchListTile => {
-            // round13/swlt and right/checkboxlisttile: the value, Tile Color, the control's
-            // colours, Content Padding, Border Radius, the switches, Disable Options, then the
-            // Title and Subtitle with their own full text styles.
-            // The value, Tile Color and the control's colours carry ⚙ (right/strips/switchlisttile);
-            // the keys are those the export reads.
-            let value_label = if k == Kind::SwitchListTile { "Switch Initial Value" } else { "Checkbox Initial Value" };
-            let checked = &mut p.checked;
-            crate::bindings::row_keyed(ui, value_label, id, "checked", VarType::Boolean, &mut bindings, &binding_choices, |ui| { square_check(ui, checked, value_label, TEXT); });
-            let (fill, active) = (&mut p.fill, &mut p.color);
-            let (b, ch) = (&mut bindings, &binding_choices);
-            ui.columns(2, |cols| { crate::bindings::row_keyed(&mut cols[0], "Tile Color", id, "fill", VarType::Color, b, ch, |ui| color_chip(ui, ("ltc", id), fill, &theme, ColorRef::None)); });
-            let f = &mut p.form;
-            let rows: [(&str, &'static str, &mut ColorRef, &str); 4] = if k == Kind::SwitchListTile {
-                [("Active Thumb Color", "color", active, "lt-thumb"), ("Track Color", "active_track", &mut f.active_track_color, "lt-track"),
-                 ("Inactive Thumb Color", "inactive_thumb", &mut f.inactive_thumb_color, "lt-ithumb"), ("Inactive Track Color", "inactive_track", &mut f.inactive_track_color, "lt-itrack")]
-            } else {
-                [("Checked Color", "color", active, "lc"), ("Unchecked Color", "check_border", &mut f.check_border_color, "lt-unchecked"),
-                 ("Check Color", "check_color", &mut f.check_color, "lt-check"), ("", "", &mut ColorRef::None.clone(), "")]
-            };
-            let mut rows = rows.into_iter().filter(|r| !r.0.is_empty()).collect::<Vec<_>>();
-            while !rows.is_empty() {
-                let pair: Vec<_> = rows.drain(..rows.len().min(2)).collect();
-                ui.columns(2, |cols| {
-                    for (col, (label, key, value, salt)) in cols.iter_mut().zip(pair) {
-                        crate::bindings::row_keyed(col, label, id, key, VarType::Color, b, ch, |ui| color_chip(ui, (salt, id), value, &theme, ColorRef::None));
-                    }
-                });
-            }
-            let lt = &mut p.list_tile;
-            let mut pad = lt.content_padding.unwrap_or([0.0; 4]);
-            padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, &spacing_tokens);
-            if pad != lt.content_padding.unwrap_or([0.0; 4]) { lt.content_padding = Some(pad); }
-            // ⚙ in each corner (right/strips/switchlisttile).
-            corner_radius_editor_bound(ui, ("lt-radius", id), &mut lt.radius, Some((id, &mut bindings, &binding_choices)));
-            if k == Kind::CheckboxListTile { switch_line(ui, "Circular Check", false, &mut f.circular_check); }
-            switch_line(ui, "Dense", false, &mut lt.dense);
-            switch_line(ui, "Leading", false, &mut lt.leading);
-            if k == Kind::CheckboxListTile {
-                ui.label(RichText::new("Checkbox Density").color(MUTED).size(12.5));
-                let current = f.density.clone();
-                dropdown(ui, &current, |ui| {
-                    for d in ["Standard", "Dense"] { if ui.selectable_label(current == d, d).clicked() { f.density = d.into(); ui.close(); } }
-                });
-            }
-            disable_block(ui, id, &mut p.form, if k == Kind::SwitchListTile { SWITCH_TILE_DISABLE } else { CHECK_DISABLE }, &theme, &mut bindings, &binding_choices);
-            // Title and Subtitle follow as their own sections, as the ListTile's.
         }
         Kind::ListTile => {
             // right/strips/listtile: Color, Content Padding, Border Radius, Dense; Title, Subtitle,
@@ -3299,15 +3189,11 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 .on_hover_text("Wrap this custom widget in a Container with the specified width and height. Disable this when the widget handles its own dimensions.");
         });
     }
-    if matches!(k, Kind::ListTile | Kind::CheckboxListTile | Kind::SwitchListTile) {
-        // right/strips/listtile, switchlisttile: "Title ⌄" and "Subtitle ⌄" with Text ⚙ 文A and a
-        // full text style whose size, colour and spacing carry ⚙.
-        for (title, look, text_key) in [("Title", 0usize, "text"), ("Subtitle", 1, "label")] {
-            section(ui, &q, title, "text style font", |ui| {
-                text_with_translate(ui, id, text_key, &mut bindings, &binding_choices, if look == 0 { &mut p.text } else { &mut p.label });
-                let look = if look == 0 { &mut p.list_tile.title } else { &mut p.list_tile.subtitle };
-                text_look_block_bound(ui, ("lt-look", id, text_key), look, &theme, Some((&mut bindings, &binding_choices)));
-            });
+    if k == Kind::ListTile {
+        // right/strips/listtile: "Title ⌄" and "Subtitle ⌄" with Text ⚙ 文A and a full text style whose size, colour
+        // and spacing carry ⚙ (the registry's list tiles have the same: crate::widgets::list_tile::SECTIONS).
+        for (title, text_key) in [("Title", "text"), ("Subtitle", "label")] {
+            section(ui, &q, title, "text style font", |ui| list_tile_text(ui, id, text_key, p, &theme, &mut bindings, &binding_choices));
         }
     }
     if k == Kind::ListTile {

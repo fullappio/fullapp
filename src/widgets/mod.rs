@@ -1,8 +1,8 @@
 //! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
 //! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4, family 1),
-//! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button, Card, RichText and its RichTextSpan children (family 2);
-//! the other widgets still go through codegen.rs,
+//! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button, Card, RichText and its RichTextSpan children (family 2),
+//! then Checkbox, CheckboxListTile, Switch and SwitchListTile (family 3); the other widgets still go through codegen.rs,
 //! right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
@@ -11,18 +11,22 @@
 pub mod badge;
 pub mod button;
 pub mod card;
+pub mod checkbox;
 pub mod container;
 pub mod divider;
 pub mod flex;
 pub mod icon;
 pub mod icon_button;
 pub mod image;
+pub mod list_tile;
 pub mod panel;
 pub mod rich_text;
 pub mod rules;
 pub mod spacer;
 pub mod stack;
+pub mod switch;
 pub mod text;
+pub mod toggle;
 pub mod toggle_icon;
 pub mod vertical_divider;
 pub mod wrap;
@@ -95,6 +99,10 @@ pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
         Kind::Card => Some(&card::SPEC),
         Kind::RichText => Some(&rich_text::SPEC),
         Kind::RichTextSpan => Some(&rich_text::SPAN),
+        Kind::Checkbox => Some(&checkbox::SPEC),
+        Kind::CheckboxListTile => Some(&checkbox::LIST_TILE),
+        Kind::Switch => Some(&switch::SPEC),
+        Kind::SwitchListTile => Some(&switch::LIST_TILE),
         _ => None,
     }
 }

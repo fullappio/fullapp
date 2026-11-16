@@ -39,6 +39,10 @@ pub enum Arg {
     Lines(Block),
     /// A list of calls: `children: [`, each call one level in, `],` (a RichText's spans).
     List(Vec<Call>),
+    /// A callback whose body the generator wrote at the margin (`Gen::callback_body`): `onChanged: (v) async {` on
+    /// the argument's line, the body's lines at the margin, then `}` there too. A call on one line goes on after it
+    /// (`}, activeColor: …`): the head and the body's lines.
+    Callback(String, Vec<String>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +54,9 @@ pub enum Child {
     /// `Name(…, child:` then the child at the call's own level, the closing `),` there too: SafeArea around a
     /// Container, as the export has always written it.
     Same(Box<Call>),
+    /// As `Same`, but the two close on the child's last line (`)),`): a list tile in its transparent Material, as the
+    /// export has always written it.
+    SameJoined(Box<Call>),
     /// Code the generator wrote for child nodes (`children: <Widget>[…],`, a generated list…), after the arguments
     /// and at their level (see `block`).
     Lines(Block),
@@ -114,6 +121,12 @@ impl Call {
         self
     }
 
+    /// A callback whose body sits at the margin (`Arg::Callback`): its head (`(v) async {`) and the body's lines.
+    pub fn arg_callback(mut self, name: &str, head: String, body: Vec<String>) -> Call {
+        self.args.push((name.into(), Arg::Callback(head, body)));
+        self
+    }
+
     /// An argument written by the generator at the arguments' level, its name included (`Arg::Lines`).
     pub fn arg_block(mut self, lines: Block) -> Call {
         self.args.push((String::new(), Arg::Lines(lines)));
@@ -136,6 +149,12 @@ impl Call {
 
     pub fn child_same(mut self, child: Call) -> Call {
         self.child = Some(Child::Same(Box::new(child)));
+        self
+    }
+
+    /// The child at the call's level, the two closing together (`Child::SameJoined`).
+    pub fn child_same_joined(mut self, child: Call) -> Call {
+        self.child = Some(Child::SameJoined(Box::new(child)));
         self
     }
 
@@ -191,6 +210,7 @@ impl Call {
             Arg::Call(c) => c.flat(),
             Arg::Lines(block) => flat_block(&block),
             Arg::List(calls) => flat_list(&calls),
+            Arg::Callback(head, body) => flat_callback(&head, &body),
         })
     }
 
@@ -201,10 +221,10 @@ impl Call {
             match arg {
                 Arg::Call(c) => v.extend(c.all_imports()),
                 Arg::List(calls) => calls.iter().for_each(|c| v.extend(c.all_imports())),
-                Arg::Code(_) | Arg::Lines(_) => {}
+                Arg::Code(_) | Arg::Lines(_) | Arg::Callback(..) => {}
             }
         }
-        if let Some(Child::Inline(c) | Child::Line(c) | Child::Same(c) | Child::Open(c) | Child::Continued(_, c)) = &self.child {
+        if let Some(Child::Inline(c) | Child::Line(c) | Child::Same(c) | Child::SameJoined(c) | Child::Open(c) | Child::Continued(_, c)) = &self.child {
             v.extend(c.all_imports());
         }
         v
@@ -230,6 +250,20 @@ impl Call {
                 out.push((ind, head));
                 self.arg_lines(ind + 1, out);
                 c.lines(ind, out);
+            }
+            Some(Child::SameJoined(c)) => {
+                head.push_str(if self.inline.is_empty() { "child:" } else { ", child:" });
+                out.push((ind, head));
+                self.arg_lines(ind + 1, out);
+                let start = out.len();
+                c.lines(ind, out);
+                // The child's `),` closes this call too: `)),`.
+                if out.len() > start {
+                    if let Some((_, last)) = out.last_mut() {
+                        *last = format!("{}){end}", last.trim_end_matches([',', ';']));
+                    }
+                }
+                return;
             }
             Some(Child::Line(c)) => {
                 if !self.inline.is_empty() { head.push(','); }
@@ -299,9 +333,10 @@ impl Call {
             Arg::Call(c) => format!("{name}: {}", c.flat()),
             Arg::Lines(block) => flat_block(block),
             Arg::List(calls) => format!("{name}: {}", flat_list(calls)),
+            Arg::Callback(head, body) => format!("{name}: {}", flat_callback(head, body)),
         }));
         match &self.child {
-            Some(Child::Inline(c) | Child::Line(c) | Child::Same(c) | Child::Open(c)) => parts.push(format!("child: {}", c.flat())),
+            Some(Child::Inline(c) | Child::Line(c) | Child::Same(c) | Child::SameJoined(c) | Child::Open(c)) => parts.push(format!("child: {}", c.flat())),
             Some(Child::Lines(block)) => parts.push(flat_block(block)),
             // The last inline code runs on into the lines, without a comma.
             Some(Child::Continued(block, c)) => {
@@ -338,6 +373,11 @@ impl Call {
                     }
                     out.push((ind, "],".into()));
                 }
+                Arg::Callback(head, body) => {
+                    out.push((ind, format!("{name}: {head}")));
+                    out.extend(body.iter().map(|line| (0, line.clone())));
+                    out.push((0, "},".into()));
+                }
             }
         }
     }
@@ -346,6 +386,12 @@ impl Call {
 /// Lines of a block on one line, joined by a space, without the last comma.
 fn flat_block(block: &Block) -> String {
     block.iter().map(|(_, l)| l.trim()).collect::<Vec<_>>().join(" ").trim_end_matches(',').to_string()
+}
+
+/// A callback whose body sits at the margin, as a call on one line writes it: the head, then each line of the body and
+/// `}` on lines of their own at the margin.
+fn flat_callback(head: &str, body: &[String]) -> String {
+    format!("{head}\n{}}}", body.iter().map(|line| format!("{line}\n")).collect::<String>())
 }
 
 /// Calls as a list on one line: `[a, b]`.
@@ -435,6 +481,17 @@ mod tests {
         assert_eq!(print(&builder), "Builder(builder: (context) {\n  return x;\nmargin();\n}),\n");
         assert_eq!(builder.flat(), "Builder(builder: (context) { return x; margin(); })");
         assert_eq!(print(&Call::new("B").inline("key: k").function("builder: (c)", body).statement("return ")), "return B(key: k, builder: (c) {\n  return x;\nmargin();\n});\n");
+    }
+
+    #[test]
+    fn a_callback_at_the_margin_and_a_child_closing_with_its_parent() {
+        let body = vec!["go();".to_string(), "if (v) {".to_string(), "  stop();".to_string(), "}".to_string()];
+        let check = Call::new("Checkbox").one_line().arg("value", "v").arg_callback("onChanged", "(v) async {".into(), body.clone()).arg("activeColor", "c");
+        assert_eq!(print(&check), "Checkbox(value: v, onChanged: (v) async {\ngo();\nif (v) {\n  stop();\n}\n}, activeColor: c),\n");
+        let tile = Call::new("CheckboxListTile").arg("value", "v").arg_callback("onChanged", "(c) ? null : (v) async {".into(), body).arg("dense", "false");
+        let material = Call::new("Material").inline("color: Colors.transparent").child_same_joined(tile.clone());
+        assert_eq!(print(&material), "Material(color: Colors.transparent, child:\nCheckboxListTile(\n  value: v,\n  onChanged: (c) ? null : (v) async {\ngo();\nif (v) {\n  stop();\n}\n},\n  dense: false,\n)),\n");
+        assert_eq!(material.flat(), format!("Material(color: Colors.transparent, child: {})", tile.flat()));
     }
 
     #[test]
