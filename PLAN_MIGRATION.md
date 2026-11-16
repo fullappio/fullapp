@@ -639,7 +639,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    ☑ 6A ProgressBar, Timer, Tooltip, AspectRatio, Blur, Transform (registre, 16/11) ;
    ☑ 6B Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack, FlippableCard (registre, 16/11) ;
    ☑ 6C Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation (registre, 16/11) ;
-   6D VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView, PdfViewer ;
+   ☑ 6D VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView, PdfViewer (registre, 16/11) ;
    6E GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar ;
    6F Chart ;
    6G MuxBroadcast, AdBanner, ChatPage, ChatPreview, GenUIChat.
@@ -743,6 +743,46 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `golden/widgets/specialised_c*`, 6 Markdown, 4 HtmlView, 23 Barcode, 13 Lottie, 14 Rive et deux boutons d'action) ;
    diagnostics : `specialised_c_widget_issues_come_as_before` ; relecture de l'agent :
    `specialised_c_widgets_with_their_props_read_back_the_same`.
+   6D (16/11) : `widgets/video_player.rs` (deux SPEC : `SPEC` pour VideoPlayer, `MEDIA` pour MediaDisplay, qui partagent
+   FFVideoPlayer), `audio_player.rs`, `youtube_player.rs`, `web_view.rs`, `pdf_viewer.rs`, aux noms des arguments des classes
+   d'aide de flutter_flow_widgets.dart. VideoPlayer : `aspectRatio` (spec « aspect »), `isAsset` (Video Type : true pour Asset,
+   false pour Network, le texte stocké sinon ; partagé par AudioPlayer et PdfViewer, `video_player::IS_ASSET`), `path`,
+   `autoPlay`, `looping`, `showControls`, `allowFullScreen`, `allowPlaybackSpeedChanging`, `loadOnPageLoad` et
+   `pauseOnForwardNavigation` (non exportés). AudioPlayer : `title`, `isAsset` (Audio Type), `url` (Path), `pauseOnForwardNavigation`,
+   `playInBackground` (disabledRestoreOnForeground / disabled / enabled, non exporté), `fillColor`, `playbackButtonColor`,
+   `activeTrackColor`, `inactiveTrackColor` (« » : Unset, l'argument est omis), `playerElevation` (et non `elevation` : le champ
+   stocké est un autre champ), le bloc de texte de Text (Title Text Style ; `themeStyle` vide : Title Large ; Text Align et Text
+   Overflow non exportés) et `durationThemeStyle` / `durationFontSize` / `durationColor` (clés de spec à point « duration.… »).
+   YoutubePlayer : `url`, `mute`, `showControls`, `showFullScreen`, `pauseOnForwardNavigation`, `strictRelatedVideos`.
+   MediaDisplay : `path` (Media Path), `uiBuilderView` (image / video, le canevas seul), `borderRadius` (spec « radius » ; le champ
+   stocké `radius` est un autre champ), `fit` (les noms de BoxFit), `cached`, puis les props vidéo de VideoPlayer (sans
+   `isAsset` : la vidéo d'un MediaDisplay est toujours réseau). WebView : `url`, `loadFromHtml` (« html_on »), `html`,
+   `bypassDomainRestrictions` (non exporté), `verticalScroll`, `horizontalScroll`. PdfViewer : `isAsset` (PDF Source), `path`
+   (Network Path), `horizontal`, `useProxy` (non exporté), `useCustomProxyUrl`, `proxyUrl`. Width / Height de ces widgets sont la
+   paire de tailles du widget (`F::Size`) : la largeur / hauteur stockées communes (⚙ « width » / « height », unité % dans spec
+   « width_unit » / « height_unit »), pas des lignes de spec « w » / « h » : `spec_size_prop!` ne sert pas ici. Les tables
+   VIDEO, AUDIO, YOUTUBE, MEDIA, PDF et WEB_VIEW de widget_specs.rs deviennent `video_player::ROWS` / `MEDIA_ROWS`,
+   `audio_player::ROWS`, `youtube_player::ROWS`, `web_view::ROWS`, `pdf_viewer::ROWS` ; `widget_specs::title`, `VARIABLE_SWITCHES`
+   et `PLAIN_HALF` restent partagés. Code en arbre : les six sur une ligne (`Call::one_line`), l'image de MediaDisplay en
+   `ClipRRect(…, child: Image.network(…))` (`arg_call`) ; `Gen::video` est remplacé par `video_player::video_code`,
+   `codegen::local_time_zone` devient `pub(crate)` (le proxy régional du PdfViewer). Les classes d'aide (`VIDEO_HELPER`,
+   `AUDIO_HELPER`, `YOUTUBE_HELPER`, `WEBVIEW_HELPER`, `PDF_HELPER`), leurs imports et leurs paquets (video_player, chewie,
+   assets_audio_player et sa version web, youtube_player_iframe, webview_flutter, pdfx, internet_file) restent écrits par
+   codegen.rs quand le projet a ces widgets (fichiers identiques) ; Play Sound / Stop Sound (just_audio) restent dans actions.rs.
+   Panneaux : les mêmes appels (`panel::spec_rows`) ; le titre caché de la section AudioPlayer, l'aide des titres et les cellules
+   propres (taille sans ∞ d'une WebView, bloc de texte sans Styling de l'AudioPlayer) restent dans right.rs, partagés. Supprimés de
+   right.rs : trois branches mortes d'`extra_props` (MediaDisplay : Media path et Corner radius ; VideoPlayer / YoutubePlayer /
+   WebView / PdfViewer : URL ; AudioPlayer : Title, Audio URL et Color, jamais dessinées, la branche des lignes de spec passant
+   avant) et la fermeture `url` qu'elles seules utilisaient ; un `use` inutilisé de codegen.rs disparaît (41 avertissements au
+   lieu de 42). Aucune règle propre (`project_issues` inchangé) ; `variable_sources`, `extra.rs`, `ff_import.rs`, `video.rs` et
+   le canevas inchangés. Limite de la relecture de l'agent (commune aux props `spec_prop!` à choix) : un choix stocké hors de la
+   liste du panneau (écrit à la main, « Sometimes ») est relu comme texte puis refusé à l'écriture. Signatures T4 : VideoPlayer
+   6 états, AudioPlayer 7 (Audio Options et Audio Player Properties repliées), YoutubePlayer 6, MediaDisplay 7 (Image et Video
+   Player Properties repliées), WebView 7, PdfViewer 8 (Proxy Settings repliée) ; export : `specialised_d_widgets_export_as_before`
+   (page entière, un composant, flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/specialised_d*`, 7 VideoPlayer,
+   7 AudioPlayer, 6 YoutubePlayer, 18 MediaDisplay, 9 WebView, 8 PdfViewer ; le proxy régional, qui dépend du fuseau horaire de
+   l'ordinateur, est remplacé par « <region proxy> » avant la comparaison) ; diagnostics :
+   `specialised_d_widget_issues_come_as_before` ; relecture de l'agent : `specialised_d_widgets_with_their_props_read_back_the_same`.
 7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, ComponentRef, ChildSlot
    (emplacements Child Widget), PlaceholderWidget.
 
@@ -908,6 +948,15 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | RiveAnimation | Animation Type et Auto Animate (et sa ⚙) sont affichés et enregistrés, jamais exportés : `RiveAnimation` joue toujours ses animations (vu dans la référence T5) | Réglages sans effet |
 | LottieAnimation, RiveAnimation | Les actions Lottie Animation (Play, Pause, Stop) et Rive Animation (Play, Pause) sont exportées comme des commentaires (`// Lottie Animation(action: Play, widget: …)  — needs its online service set up…`) et aucun contrôleur n'est créé (vu dans la référence T5) | Actions sans effet |
 | LottieAnimation | L'import FlutterFlow range la taille d'un Lottie dans la largeur / hauteur communes (`ff_import::dimensions`), que l'export n'écrit pas (il lit les lignes Width / Height, 200 × 200 par défaut) (lu dans le code) | Taille perdue à l'import |
+| VideoPlayer, YoutubePlayer, AudioPlayer, MediaDisplay | Pause on Forward Navigation (et sa ⚙), Load on Page Load (VideoPlayer), Play in Background (AudioPlayer) et Cached (MediaDisplay) sont affichés et enregistrés, jamais exportés (vu dans la référence T5) | Réglages sans effet |
+| VideoPlayer, YoutubePlayer | Une variable sur Auto Play (VideoPlayer, clé « autoplay ») ou sur Show Full Screen Control (YoutubePlayer, « fullscreen ») (agent, import) est exportée, mais ces interrupteurs du panneau n'ont pas de ⚙ : rien ne montre ni n'enlève la variable (vu dans la référence T5), comme HtmlView | Modifier la valeur dans l'éditeur ne change pas l'app |
+| MediaDisplay | Une image est toujours `Image.network`, même pour un chemin d'asset (`Image.network('assets/images/photo.png', …)`), et une vidéo toujours `isAsset: false` (`VideoPlayerController.networkUrl` sur `assets/videos/loop.webm`) (vu dans la référence T5) | Média introuvable dans l'app |
+| MediaDisplay | La taille d'une image ignore ∞ et % : une largeur de 50 % est exportée `width: 50.0`, une hauteur ∞ `height: 300.0` (le nombre stocké) ; la ⚙ de Media Path n'est exportée que pour une vidéo (une image liée montre la photo d'exemple) (vu dans la référence T5) | Taille fausse ; réglage sans effet |
+| MediaDisplay | Sans chemin, l'export montre la photo `picsum.photos/seed/7` (le `image_seed` stocké) alors que le canevas montre la photo du `label` stocké (une graine tirée au hasard pour chaque widget neuf) ; le canevas dessine toujours Box Fit Cover et le rayon stocké tant que Border Radius n'est pas réglé (lu dans le code) | Le code de l'app n'est pas celui de l'éditeur |
+| AudioPlayer | Text Align et Text Overflow Replacement du Title Text Style sont affichés et enregistrés, jamais exportés ; italique, souligné et barré sont exportés mais le panneau n'a pas de ligne Styling pour les voir ou les enlever (vu dans la référence T5) | Réglages sans effet ou invisibles |
+| WebView | Bypass Domain Restrictions (et sa ⚙) est affiché et enregistré, jamais exporté (vu dans la référence T5) | Réglage sans effet |
+| PdfViewer | Use Proxy éteint n'est pas exporté : un proxy est toujours donné (sur le web, le fichier passe par le proxy) ; la ⚙ de Proxy URL est affichée et enregistrée, jamais exportée (vu dans la référence T5) | Réglages sans effet |
+| PdfViewer | Sans proxy personnalisé, l'export choisit le proxy FlutterFlow d'après le fuseau horaire de l'ordinateur qui exporte (`codegen::local_time_zone`), pas d'après les utilisateurs de l'app : deux ordinateurs exportent deux codes différents (le test de 6D masque ce proxy) (lu dans le code) | Export non reproductible |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
