@@ -10,8 +10,8 @@
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Initial Value (bound to "value") and of the custom styles'
 //! Font Size are shown and saved, never exported; a fixed width isn't exported (only a width from a variable is);
-//! mask and filter together write `inputFormatters` twice; with On Focus Change, the Additional Properties go into
-//! the first `Text(` of its actions; Additional Flutter Properties are never written.
+//! with On Focus Change, the Additional Properties go into the first `Text(` of its actions; Additional Flutter
+//! Properties are never written.
 
 use super::panel::{Cell, Editor, PanelCtx, Row, Section};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_FAMILY_ROW, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, OVERFLOW_ROW, SHADOWS, SIZE_COLOR_ROW,
@@ -374,6 +374,19 @@ pub(crate) fn special_argument(key: &str, value: &str, code: &mut String) -> Opt
         }
         _ => None,
     }
+}
+
+/// A Mask and a Filter together (each its own `inputFormatters` from `special_argument`) as one list where the first
+/// one stood: the filter, then the mask (Dart refuses the argument twice).
+pub(crate) fn join_formatters(arguments: &mut Vec<String>) {
+    const MASK: &str = "inputFormatters: [MaskTextInputFormatter(";
+    const FILTER: &str = "inputFormatters: [FilteringTextInputFormatter.";
+    let (Some(mask), Some(filter)) = (arguments.iter().position(|a| a.starts_with(MASK)), arguments.iter().position(|a| a.starts_with(FILTER))) else { return };
+    let item = |a: &str| a["inputFormatters: [".len()..a.len() - "],".len()].to_string();
+    let joined = format!("inputFormatters: [{}, {}],", item(&arguments[filter]), item(&arguments[mask]));
+    let (first, second) = (mask.min(filter), mask.max(filter));
+    arguments[first] = joined;
+    arguments.remove(second);
 }
 
 /// The Additional Properties' `arguments` before the TextFormField's closing parenthesis: found as a Text's would be

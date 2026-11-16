@@ -1666,6 +1666,7 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         if let Some(default)=default{let old=format!("{key}: {default},");if code.contains(&old){code=code.replacen(&old,&format!("{key}: {value},"),1);continue;}}
         arguments.push(format!("{key}: {value},"));
     }
+    if node.kind==Kind::TextField{crate::widgets::text_field::join_formatters(&mut arguments);}
     if arguments.is_empty(){code}
     // TextField uses TextFormField (crate::widgets::text_field::insert_advanced).
     else if node.kind==Kind::TextField{crate::widgets::text_field::insert_advanced(&code,&arguments.join("\n"))}

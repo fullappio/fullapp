@@ -1828,6 +1828,22 @@ mod tests {
         assert!(!got.contains("fontSize: 14.0") && !got.contains("lineHeight: 1.50") && !got.contains("letterSpacing: 0.5"), "\n{got}");
     }
 
+    /// A TextField with a Mask and a Filter: one inputFormatters, the filter then the mask.
+    #[test]
+    fn a_text_field_with_mask_and_filter_writes_one_input_formatters() {
+        use crate::bindings::Input;
+        use crate::model::VarType;
+        let mut p = bug_project();
+        let mut n = Node::new(Kind::TextField);
+        n.id = 9510;
+        n.inspector.widget_fields.insert("mask".into(), Input::literal(VarType::String, "(###) ###-####"));
+        n.inspector.widget_fields.insert("filter".into(), Input::literal(VarType::String, "[0-9]"));
+        p.pages[0].root.children = vec![n];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
+        assert!(got.contains("\ninputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9]')), MaskTextInputFormatter(mask: '(###) ###-####')],\n"), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {
