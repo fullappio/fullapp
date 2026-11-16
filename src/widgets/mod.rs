@@ -452,6 +452,100 @@ mod tests {
         assert_eq!(got, expected, "\n{got}");
     }
 
+    /// Icons, icon buttons, toggle icons and badges in their main states: a new Icon; an Icon with its size and
+    /// colour from variables (and an icon from a String variable, which the code doesn't use); a Font Awesome icon;
+    /// an IconButton with an action, a focus border (not allowed on it), border, Disable, hover colours and the
+    /// loading indicator; an IconButton with its rows from variables; an IconButton sized in %; a ToggleIcon bound to a
+    /// variable with an On Toggle action; a ToggleIcon whose off icon follows the on icon, with the off icon, size and
+    /// colour from variables; a Badge holding a child (not exported), hidden, at the start, with its padding and text
+    /// from a variable; a new Badge. The code the generator wrote before they moved to the registry.
+    #[test]
+    fn icons_and_badges_export_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let mut p = Project::blank("Icons");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "home"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let plain_icon = Node::new(Kind::Icon);
+        let mut bound_icon = Node::new(Kind::Icon);
+        bound_icon.props.icon = "favorite".into();
+        bind(&mut bound_icon.props, "icon", "name", "String");
+        bind(&mut bound_icon.props, "icon_size", "value", "Double");
+        bind(&mut bound_icon.props, "color", "tint", "Color");
+        let mut brand = Node::new(Kind::Icon);
+        brand.props.icon = "fa:house".into();
+        brand.props.icon_size = 18.0;
+        brand.props.color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        let mut button = Node::new(Kind::IconButton);
+        button.id = 9001;
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Tapped".into(), millis: 4000 }, Action::NavigateBack] });
+        button.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
+        button.props.border_color = ColorRef::theme("Secondary");
+        button.props.border_width = 2.5;
+        button.props.radius = 12.0;
+        button.props.width = 48.0;
+        button.props.icon = "star".into();
+        button.props.button.disable_options = true;
+        button.props.button.disabled_color = ColorRef::theme("Alternate");
+        button.props.button.disabled_text_color = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+        button.props.button.hover_style = true;
+        button.props.button.hover_color = ColorRef::theme("Accent 1");
+        button.props.button.hover_text_color = ColorRef::theme("Primary Text");
+        button.props.form.loading = true;
+        let mut bound_button = Node::new(Kind::IconButton);
+        bound_button.id = 9002;
+        for (key, name, ty) in [("width", "value", "Double"), ("fill", "tint", "Color"), ("border_color", "tint", "Color"), ("border_width", "value", "Double"), ("radius", "value", "Double"), ("icon_size", "value", "Double"), ("color", "tint", "Color"), ("show_loading", "flag", "Boolean")] {
+            bind(&mut bound_button.props, key, name, ty);
+        }
+        let mut percent = Node::new(Kind::IconButton);
+        percent.id = 9003;
+        percent.props.width = 20.0;
+        percent.props.spec.insert("width_unit".into(), "%".into());
+        let mut toggle = Node::new(Kind::ToggleIcon);
+        toggle.id = 9004;
+        bind(&mut toggle.props, "checked", "flag", "Boolean");
+        toggle.flows.push(ActionFlow { trigger: Trigger::OnToggle, actions: vec![Action::ShowSnackBar { message: "Toggled".into(), millis: 4000 }] });
+        let mut derived = Node::new(Kind::ToggleIcon);
+        derived.id = 9005;
+        derived.props.checked = true;
+        derived.props.icon = "star".into();
+        derived.props.form.off_icon = String::new();
+        derived.props.icon_size = 30.0;
+        let mut bound_off = Node::new(Kind::ToggleIcon);
+        bound_off.id = 9006;
+        bind(&mut bound_off.props, "off_icon", "name", "String");
+        bind(&mut bound_off.props, "off_icon_size", "value", "Double");
+        bind(&mut bound_off.props, "off_icon_color", "tint", "Color");
+        let mut badge = Node::new(Kind::Badge);
+        badge.id = 9007;
+        badge.props.form.show_badge = false;
+        badge.props.form.badge_start = true;
+        badge.props.form.badge_padding = [4.0, 2.0, 4.0, 2.0];
+        badge.props.style = "Body Small".into();
+        badge.props.font_size = 11.0;
+        badge.props.elevation = 2.5;
+        badge.props.form.animate = true;
+        bind(&mut badge.props, "text", "value", "Double");
+        let mut child = Node::new(Kind::Text);
+        child.props.text = "Inside".into();
+        badge.children.push(child);
+        let plain_badge = Node::new(Kind::Badge);
+        p.pages[0].root.children = vec![plain_icon, bound_icon, brand, button, bound_button, percent, toggle, derived, bound_off, badge, plain_badge];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let start = code.find("Icon(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
+        let end = start + code[start..].find("\n          ],").unwrap();
+        let got = &code[start..end];
+        // Bindings on Border Color and Border Width are left out while the colour is unset or the width 0; the % size
+        // is written as a number; the off icon from a String variable is written as it is; the Badge's child, elevation
+        // and Animate aren't exported.
+        let expected = "            Icon(Icons.arrow_back, color: FlutterFlowTheme.of(context).primaryText, size: 24.0),\n            Icon(Icons.favorite, color: FFAppState().tint, size: (FFAppState().value).toDouble()),\n            Icon(FontAwesomeIcons.house.data, color: Color(0x80112233), size: 18.0),\n            FlutterFlowIconButton(\n              borderColor: FlutterFlowTheme.of(context).secondary,\n              borderWidth: 2.5,\n              disabledColor: FlutterFlowTheme.of(context).alternate,\n              disabledIconColor: Color(0xFF112233),\n              hoverColor: FlutterFlowTheme.of(context).accent1,\n              hoverIconColor: FlutterFlowTheme.of(context).primaryText,\n              showLoadingIndicator: true,\n              disabled: true,\n              borderRadius: 12.0,\n              buttonSize: 48.0,\n              fillColor: FlutterFlowTheme.of(context).primary,\n              icon: Icon(Icons.star, color: FlutterFlowTheme.of(context).info, size: 24.0),\n              onPressed: () async {\n                ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                ScaffoldMessenger.of(context).showSnackBar(\n                  SnackBar(content: Text('Tapped'), duration: Duration(milliseconds: 4000)),\n                );\n                context.safePop();\n              },\n            ),\n            SizedBox(width: (FFAppState().value).toDouble(), height: null, child:\n              FlutterFlowIconButton(\n                showLoadingIndicator: FFAppState().flag,\n                borderRadius: (FFAppState().value).toDouble(),\n                buttonSize: (FFAppState().value).toDouble(),\n                fillColor: FFAppState().tint,\n                icon: Icon(Icons.arrow_back, color: FFAppState().tint, size: (FFAppState().value).toDouble()),\n                onPressed: () async {\n                },\n              ),\n            ),\n            FlutterFlowIconButton(\n              borderRadius: 8.0,\n              buttonSize: 20.0,\n              fillColor: FlutterFlowTheme.of(context).primary,\n              icon: Icon(Icons.arrow_back, color: FlutterFlowTheme.of(context).info, size: 24.0),\n              onPressed: () async {\n              },\n            ),\n            ToggleIcon(\n              value: FFAppState().flag,\n              onPressed: () async {\n                safeSetState(() { _ffValues['9004'] = !(_ffValues['9004'] as bool? ?? false); });\n                ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                ScaffoldMessenger.of(context).showSnackBar(\n                  SnackBar(content: Text('Toggled'), duration: Duration(milliseconds: 4000)),\n                );\n              },\n              onIcon: Icon(Icons.check_box, color: FlutterFlowTheme.of(context).primary, size: 24.0),\n              offIcon: Icon(Icons.check_box_outline_blank, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),\n            ),\n            ToggleIcon(\n              value: (_ffValues['9005'] as bool? ?? true),\n              onPressed: () async {\n                safeSetState(() { _ffValues['9005'] = !(_ffValues['9005'] as bool? ?? true); });\n              },\n              onIcon: Icon(Icons.star, color: FlutterFlowTheme.of(context).primary, size: 30.0),\n              offIcon: Icon(Icons.star_border, color: FlutterFlowTheme.of(context).secondaryText, size: 30.0),\n            ),\n            ToggleIcon(\n              value: (_ffValues['9006'] as bool? ?? false),\n              onPressed: () async {\n                safeSetState(() { _ffValues['9006'] = !(_ffValues['9006'] as bool? ?? false); });\n              },\n              onIcon: Icon(Icons.check_box, color: FlutterFlowTheme.of(context).primary, size: 24.0),\n              offIcon: Icon(FFAppState().name, color: FFAppState().tint, size: (FFAppState().value).toDouble()),\n            ),\n            Badge(isLabelVisible: false, label: Text((FFAppState().value).toString(), style: FlutterFlowTheme.of(context).bodySmall.override(color: Color(0xFFFFFFFF), fontSize: 11.0)), backgroundColor: FlutterFlowTheme.of(context).primary, textColor: Color(0xFFFFFFFF), padding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0), alignment: AlignmentDirectional.topStart),\n            Badge(isLabelVisible: true, label: Text('1', style: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), backgroundColor: FlutterFlowTheme.of(context).primary, textColor: Color(0xFFFFFFFF), padding: EdgeInsets.all(8.0), alignment: AlignmentDirectional.topEnd),";
+        assert_eq!(got, expected, "\n{got}");
+    }
+
     /// The layout widgets' problems, in the order the issues list gives them: nested dynamic children below a
     /// Column, Row, Flex, Stack, Wrap, ListView and GridView, nested primary scrollables, a Row whose children hold
     /// a RichTextSpan. The list FlowApp::issues gave before Row, Column and Flex moved to the registry.

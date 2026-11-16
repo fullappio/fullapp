@@ -418,6 +418,140 @@ mod tests {
         ]
     }
 
+    /// The Icon panel: new; another icon, size and colour; a Font Awesome icon; Icon, Icon Size and Icon Color from
+    /// variables.
+    fn icon_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Icon, |_| {})),
+            ("styled", node(Kind::Icon, |p| {
+                p.icon = "favorite".into();
+                p.icon_size = 32.5;
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            })),
+            ("no_color", node(Kind::Icon, |p| { p.icon = "home".into(); p.color = ColorRef::None; p.icon_size = 18.0; })),
+            ("bound", node(Kind::Icon, |p| { bind(p, "icon", "String"); bind(p, "icon_size", "Double"); bind(p, "color", "Color"); })),
+        ]
+    }
+
+    /// The IconButton panel: new; every style row changed; a % size; Show Loading Indicator; Disable with its
+    /// colours; Button Hover Style with its colours; a focus border and an action (the inspector's sections);
+    /// every ⚙ row from a variable.
+    fn icon_button_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::IconButton, |_| {})),
+            ("styled", node(Kind::IconButton, |p| {
+                p.width = 48.0;
+                p.fill = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.border_color = ColorRef::theme("Secondary");
+                p.border_width = 2.5;
+                p.radius = 12.0;
+                p.icon = "star".into();
+                p.icon_size = 30.0;
+                p.color = ColorRef::theme("Primary Text");
+            })),
+            ("percent", node(Kind::IconButton, |p| { p.width = 20.0; p.spec.insert("width_unit".into(), "%".into()); })),
+            ("loading", node(Kind::IconButton, |p| p.form.loading = true)),
+            ("disabled", node(Kind::IconButton, |p| {
+                p.button.disable_options = true;
+                p.button.disabled_color = ColorRef::theme("Alternate");
+                p.button.disabled_text_color = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+            })),
+            ("hover", node(Kind::IconButton, |p| {
+                p.button.hover_style = true;
+                p.button.hover_color = ColorRef::theme("Accent 1");
+                p.button.hover_text_color = ColorRef::Custom([0x44, 0x55, 0x66, 0xFF]);
+            })),
+            ("focus_border", {
+                let mut n = node(Kind::IconButton, |_| {});
+                n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
+                n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
+                n
+            }),
+            ("bound", node(Kind::IconButton, |p| {
+                for (key, ty) in [("width", "Double"), ("fill", "Color"), ("border_color", "Color"), ("border_width", "Double"), ("radius", "Double"), ("icon", "String"), ("icon_size", "Double"), ("color", "Color"), ("show_loading", "Boolean")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The ToggleIcon panel: new; shown on, other icons, sizes and colours; an off icon left empty (derived from
+    /// the on icon) with no off size; every ⚙ from a variable.
+    fn toggle_icon_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::ToggleIcon, |_| {})),
+            ("styled", node(Kind::ToggleIcon, |p| {
+                p.checked = true;
+                p.icon = "favorite".into();
+                p.icon_size = 28.0;
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.form.off_icon = "favorite_border".into();
+                p.form.off_icon_size = Some(20.5);
+                p.form.off_icon_color = ColorRef::theme("Alternate");
+            })),
+            ("derived_off", node(Kind::ToggleIcon, |p| { p.icon = "star".into(); p.form.off_icon = String::new(); p.form.off_icon_size = None; })),
+            ("bound", node(Kind::ToggleIcon, |p| {
+                for (key, ty) in [("checked", "Boolean"), ("icon", "String"), ("icon_size", "Double"), ("color", "Color"), ("off_icon", "String"), ("off_icon_size", "Double"), ("off_icon_color", "Color")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The Badge panel: new; every text block row and badge setting changed (hidden, colour, elevation, at the
+    /// start, padding, animated); the text, its colour, size, line height, letter spacing and the elevation from
+    /// variables.
+    fn badge_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Badge, |_| {})),
+            ("styled", node(Kind::Badge, |p| {
+                p.text = "99+".into();
+                p.style = "Body Small".into();
+                p.button.font_family = "Inter".into();
+                p.button.font_weight = 700;
+                p.font_size = 11.0;
+                p.color = ColorRef::theme("Primary Text");
+                p.button.line_height = 1.2;
+                p.button.letter_spacing = 0.5;
+                p.text_align = TextAlignment::Center;
+                p.button.text_shadows = vec![[1.0, 1.0, 2.0]];
+                p.text_overflow = Some(TextOverflowMode::Clip);
+                p.form.show_badge = false;
+                p.fill = ColorRef::Custom([0xE5, 0x39, 0x35, 0xFF]);
+                p.elevation = 2.5;
+                p.form.badge_start = true;
+                p.form.badge_padding = [4.0, 2.0, 4.0, 2.0];
+                p.form.animate = true;
+            })),
+            ("uniform_padding", node(Kind::Badge, |p| { p.form.badge_padding = [6.0; 4]; p.form.show_badge = true; })),
+            ("bound", node(Kind::Badge, |p| {
+                for (key, ty) in [("text", "String"), ("color", "Color"), ("font_size", "Double"), ("line_height", "Double"), ("letter_spacing", "Double"), ("elevation", "Double")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_icon() {
+        compare("icon", icon_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_icon_button() {
+        compare("icon_button", icon_button_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_toggle_icon() {
+        compare("toggle_icon", toggle_icon_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_badge() {
+        compare("badge", badge_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_row() {
         compare("row", row_configurations());
