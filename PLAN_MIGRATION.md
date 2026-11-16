@@ -360,7 +360,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    La vérification « RichTextSpan can only be used as a child of RichText » est `rules::misplaced_spans`, appelée
    par `project_issues` à sa place (sur le parent, avant ses règles). Signatures T4 : Card 8 états, RichText 7,
    RichTextSpan 5 (le span choisi dans sa RichText) ; export : `cards_and_rich_texts_export_as_before`.
-3. ☐ **Formulaires** : TextField, ☑ Checkbox, ☑ CheckboxListTile, ☑ CheckboxGroup, ☑ Switch, ☑ SwitchListTile,
+3. ☐ **Formulaires** : ☑ TextField, ☑ Checkbox, ☑ CheckboxListTile, ☑ CheckboxGroup, ☑ Switch, ☑ SwitchListTile,
    ☑ RadioButton, ☑ DropDown, ☑ ChoiceChips (registre, 16/11), Slider, RatingBar, CountController, PinCode,
    CreditCardForm, Signature.
    Checkbox, CheckboxListTile, Switch, SwitchListTile (16/11) : `widgets/checkbox.rs` et `widgets/switch.rs` (deux
@@ -407,6 +407,24 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `sections`. Aucune règle propre dans `project_issues` ; `variable_sources` inchangé. Signatures T4 : DropDown 7
    états, RadioButton 6, ChoiceChips 6, CheckboxGroup 5 ; export : `form_options_export_as_before` (page entière,
    `golden/widgets/form_options.dart`).
+   TextField (16/11) : `widgets/text_field.rs`, 45 props. `initialValue` (pas `value` : champ stocké d'un nombre, auquel
+   sa ⚙ est liée), le bloc de texte de Text, `labelText` / `hintText` (champs stockés `label` / `hint`),
+   `alignLabelWithHint`, les styles personnalisés en lignes de spec (`customLabelStyle`, `labelThemeStyle`,
+   `labelFontSize`, `labelColor`, de même `hint…` et `error…` ; la table TEXT_FIELD devient `text_field::ROWS`),
+   `borderType` (outline / underline / none ; null : outline), `filled`, `borderColor`, `fillColor`, `focusBorderColor`,
+   `errorBorderColor`, `borderWidth`, `borderRadius`, `hoverColor`, `contentPadding`, `isDense`, `prefixIcon` (« star »,
+   celle d'un champ neuf, n'est pas exportée), `obscureText` (champ stocké `obscure`), `showPasswordToggle`,
+   `passwordIconAllowKeyboardTraversal`. Le type de clavier, Max Length, Min / Max Lines, le masque, le filtre, l'icône
+   d'effacement… restent des champs des Additional Properties (`inspector.widget_fields`, comme Main Axis Size) :
+   leur table (`text_field::ADVANCED`), les lignes du mot de passe, les arguments « special » et l'insertion
+   TextFormField ↔ Text sont dans le module, `inspector.rs` les appelle à leur place. onFieldSubmitted est un argument
+   en ligne (`TextFormField(onFieldSubmitted: (value) async {` sur la première ligne, comme la réécriture de texte qu'il
+   remplace), onChanged un `Arg::Callback` ; On Focus Change reste le Focus de `widget_callbacks`, la bordure de focus
+   entoure l'œil du mot de passe (TextField reste exclu du FFFocusIndicator de `node_inner`). Le panneau partage les lignes du
+   bloc de texte de Text (`text.rs` : THEME_STYLE_ROW…OVERFLOW_ROW) ; le groupe sans titre Width / Min Lines / Max Lines
+   avant la section est `text_field::LEAD`, dessiné par right.rs. Aucune règle propre ; `variable_sources` inchangé
+   (valeur et nœud de focus de la page). Signature T4 : 21 états (le harnais clique une section repliée par défaut,
+   Icon Properties) ; export : `text_fields_export_as_before` (page entière, `golden/widgets/text_fields.dart`).
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
    ListTile, SlidableListTile.
 5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
@@ -430,6 +448,10 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 - 16/11 (Card, RichText) : `dart_preview::tests::serves_flutter_assets_without_traversal_or_host_rebinding` a échoué
   une fois sur 4 passages complets (`assertion failed: TcpStream::connect(&address).is_err()`, dart_preview.rs:877 :
   le port répondait encore après l'arrêt du serveur) ; passé au passage suivant.
+- 16/11 (TextField) : `integration_pages::tests::supabase_schema_button_imports_the_current_environments_real_response`
+  a échoué une fois sur 3 passages complets (`called Result::unwrap() on an Err value: Os { code: 35, kind: WouldBlock,
+  message: "Resource temporarily unavailable" }`, integration_pages.rs:1279, puis `Any { .. }` à la ligne 1320) ; passé au
+  passage suivant.
 
 ### Bugs trouvés pendant la migration (non corrigés : l'export reste identique, à décider)
 
@@ -490,6 +512,13 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | RadioButton | Les ⚙ de Font Size du style sélectionné et d'Option Spacing sont affichées et enregistrées, jamais exportées ; celles d'Option Height et Option Width (clés « height » / « width », celles de la taille du widget) ajoutent un `SizedBox` autour du widget (lu dans le code) | Réglages sans effet, ou boîte autour de tous les choix au lieu de la taille d'un choix |
 | CheckboxGroup | La ⚙ de Font Size du style non coché est affichée et enregistrée, jamais exportée (lu dans le code) | Réglage sans effet |
 | ChoiceChips | Row Spacing non réglé suit la valeur écrite de Chip Spacing, pas sa variable (vu dans le test) | Espacement des lignes différent de celui des puces |
+| TextField | La ⚙ d'Initial Value (liée à « value », un Double) est affichée et enregistrée, jamais exportée : `initialValue` écrit le texte du panneau (vu dans `text_fields_export_as_before`) | Valeur initiale liée sans effet dans l'app |
+| TextField | La ⚙ de Font Size des styles personnalisés du label, du hint et de l'erreur (« label.size »…) est affichée et enregistrée, jamais exportée (vu dans le test) | Réglage sans effet |
+| TextField | Une largeur fixe n'est jamais exportée ; seule une largeur liée à une variable l'est (SizedBox de `node_inner`) (vu dans le test ; en %, lu dans le code) | Champ de la largeur de son parent au lieu de la sienne |
+| TextField | Mask et Filter ensemble écrivent `inputFormatters:` deux fois (vu dans le test) | Le Dart ne compile pas |
+| TextField | Avec des actions On Focus Change, les Additional Properties (Max Length…) vont dans le premier `Text(` du code, celui d'une action (une SnackBar) : `SnackBar(content: TextFormField('Focus', maxLength: 10,)…`, et le champ devient `Text(onFieldSubmitted: …` (vu dans le test) | Le Dart ne compile pas |
+| TextField | Les Additional Flutter Properties ne sont jamais écrites : `insert_additional` cherche « TextField », absent du code (`TextFormField(`) (vu dans le test) | Réglage sans effet, sans avertissement |
+| TextField | Un label vide écrit `labelText: ''` (vu dans le test) | Cosmétique |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
