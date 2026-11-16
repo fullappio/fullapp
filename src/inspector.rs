@@ -1687,6 +1687,8 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         if key=="maxLength"&&input.variable.is_none()&&input.value=="0"{continue;}
         // ScrollablePositionedList has no `primary` argument.
         if key=="primary"&&code.contains("ScrollablePositionedList."){continue;}
+        // Row, Column and Flex write Main Axis Size themselves (crate::widgets::flex): adding it here wrote it twice.
+        if key=="mainAxisSize"&&matches!(node.kind,Kind::Row|Kind::Column|Kind::Flex){continue;}
         let value=if !options.is_empty(){
             if !options.iter().any(|o| o.split('|').next()==Some(input.value.as_str())){continue;}
             if prefix=="constructor"{if input.value=="Default"{continue;}format!("const {}()",input.value)}else{format!("{prefix}.{}",input.value)}

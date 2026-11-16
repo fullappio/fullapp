@@ -449,3 +449,22 @@ mod tests {
         assert!(e.contains("\"direction\" is one of horizontal, vertical"), "{e}");
     }
 }
+
+#[cfg(test)]
+mod export_bug_tests {
+    use crate::model::{Kind, Node, Project, VarType};
+
+    /// Main Axis Size = min used to be written twice (`mainAxisSize: MainAxisSize.min,` by the widget, then again by
+    /// the Additional Properties), and the exported Dart didn't compile.
+    #[test]
+    fn main_axis_size_min_is_written_once() {
+        for kind in [Kind::Row, Kind::Column, Kind::Flex] {
+            let mut n = Node::new(kind);
+            n.children.push(Node::new(Kind::Text));
+            n.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
+            let code = crate::codegen::widget_code(&Project::blank("Axis"), &n);
+            assert_eq!(code.matches("mainAxisSize:").count(), 1, "{kind:?}:\n{code}");
+            assert!(code.contains("mainAxisSize: MainAxisSize.min,"), "{kind:?}:\n{code}");
+        }
+    }
+}
