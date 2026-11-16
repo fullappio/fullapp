@@ -1481,6 +1481,144 @@ mod tests {
         assert_eq!(got, expected, "\n{got}");
     }
 
+    /// Sliders, RatingBars and CountControllers in their main states, on a whole page (its `_ffValues` lines): new
+    /// with On Selected actions (Round Value on); Round Value off with On Selected and On Changed actions, Show Value,
+    /// a step, Adaptive; disabled with a fixed width; every ⚙ from a variable (the value, the limits, the colours, a
+    /// fixed width); a width in %; Additional Flutter Properties. A RatingBar new with actions; styled (icon, not
+    /// interactive, padding, vertical, a half rating); its ⚙ from variables and no icon. A CountController new with
+    /// On Changed actions; its count, step and limits; the older projects' limits; icons, colours, the text style
+    /// and the container changed; every ⚙ from variables. The code the generator wrote before they moved to the
+    /// registry.
+    #[test]
+    fn form_values_export_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, SizeMode, TextAlignment, TextOverflowMode, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let flow = |n: &mut Node, trigger: Trigger, actions: Vec<Action>| n.flows.push(ActionFlow { trigger, actions });
+        let snack = |m: &str| vec![Action::ShowSnackBar { message: m.into(), millis: 4000 }];
+        let node = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
+        let mut p = Project::blank("Values");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "3"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "add"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+
+        let mut slider = node(Kind::Slider, 9501);
+        flow(&mut slider, Trigger::OnSelected, snack("Slid"));
+        let mut free = node(Kind::Slider, 9502);
+        free.props.form.round_value = false;
+        free.props.form.show_value = true;
+        free.props.form.decimals = 1;
+        free.props.form.step = Some(0.5);
+        free.props.form.platform_android = false;
+        free.props.min = -5.0;
+        free.props.max = 20.0;
+        free.props.value = 2.5;
+        flow(&mut free, Trigger::OnSelected, vec![Action::NavigateBack]);
+        flow(&mut free, Trigger::OnChanged, snack("Changed"));
+        let mut disabled = node(Kind::Slider, 9503);
+        disabled.props.form.disabled = true;
+        disabled.props.width_mode = SizeMode::Fixed;
+        disabled.props.width = 240.0;
+        disabled.props.form.step = Some(3.0);
+        disabled.props.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        disabled.props.form.inactive_color = ColorRef::None;
+        let mut bound_slider = node(Kind::Slider, 9504);
+        bound_slider.props.width_mode = SizeMode::Fixed;
+        for (key, name, ty) in [("value", "value", "Double"), ("min", "value", "Double"), ("max", "value", "Double"), ("width", "value", "Double"), ("color", "tint", "Color"), ("inactive_color", "tint", "Color")] {
+            bind(&mut bound_slider.props, key, name, ty);
+        }
+        bound_slider.props.form.show_value = true;
+        let mut percent = node(Kind::Slider, 9505);
+        percent.props.width_mode = SizeMode::Fixed;
+        percent.props.width = 50.0;
+        percent.props.spec.insert("width_unit".into(), "%".into());
+        percent.props.form.round_value = false;
+        percent.inspector.additional_properties = "secondaryTrackValue: 0.5,".into();
+
+        let mut rating = node(Kind::RatingBar, 9511);
+        flow(&mut rating, Trigger::OnSelected, snack("Rated"));
+        let mut styled_rating = node(Kind::RatingBar, 9512);
+        let s = &mut styled_rating.props;
+        s.value = 2.5;
+        s.form.interactive = false;
+        s.max = 7.0;
+        s.icon_size = 32.0;
+        s.icon = "favorite".into();
+        s.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        s.form.unrated_color = ColorRef::None;
+        s.form.icon_padding = [4.0, 0.0, 4.0, 0.0];
+        s.form.vertical = true;
+        styled_rating.inspector.additional_properties = "allowHalfRating: true,".into();
+        let mut bound_rating = node(Kind::RatingBar, 9513);
+        bound_rating.props.icon.clear();
+        bound_rating.props.form.icon_padding = [2.0; 4];
+        for (key, name, ty) in [("value", "value", "Double"), ("max", "count", "Integer"), ("icon_size", "value", "Double"), ("color", "tint", "Color"), ("unrated_color", "tint", "Color")] {
+            bind(&mut bound_rating.props, key, name, ty);
+        }
+        flow(&mut bound_rating, Trigger::OnSelected, vec![Action::NavigateBack]);
+
+        let mut counter = node(Kind::CountController, 9521);
+        flow(&mut counter, Trigger::OnChanged, snack("Counted"));
+        let mut limited = node(Kind::CountController, 9522);
+        limited.props.value = 3.0;
+        limited.props.step = 2.0;
+        limited.props.form.count_min = Some(1.0);
+        limited.props.form.count_max = Some(9.0);
+        let mut legacy = node(Kind::CountController, 9523);
+        legacy.props.limit = true;
+        legacy.props.min = 2.0;
+        legacy.props.max = 8.0;
+        legacy.props.step = 0.0;
+        let mut styled_counter = node(Kind::CountController, 9524);
+        let s = &mut styled_counter.props;
+        s.form.decrement_icon = "arrow_back".into();
+        s.form.increment_icon = "arrow_forward".into();
+        s.form.control_icon_size = 18.0;
+        s.form.decrement_color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        s.form.increment_color = ColorRef::theme("Secondary");
+        s.form.disabled_icon_color = ColorRef::None;
+        s.style = "Title Medium".into();
+        s.button.font_family = "Inter".into();
+        s.button.font_weight = 700;
+        s.italic = true;
+        s.underline = true;
+        s.button.strikethrough = true;
+        s.font_size = 18.0;
+        s.color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        s.button.line_height = 1.4;
+        s.button.letter_spacing = 0.5;
+        s.text_align = TextAlignment::Center;
+        s.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+        s.text_overflow = Some(TextOverflowMode::Ellipsis);
+        s.width_mode = SizeMode::Fixed;
+        s.width = 160.0;
+        s.height_mode = SizeMode::Fixed;
+        s.height = 48.0;
+        s.fill = ColorRef::None;
+        s.border_color = ColorRef::None;
+        s.radius = 12.0;
+        s.elevation = 3.0;
+        s.border_width = 1.5;
+        s.form.content_padding = [8.0, 2.0, 8.0, 2.0];
+        let mut bound_counter = node(Kind::CountController, 9525);
+        bound_counter.props.style.clear();
+        bound_counter.props.color = ColorRef::None;
+        for (key, name, ty) in [("value", "count", "Integer"), ("count_min", "count", "Integer"), ("count_max", "count", "Integer"), ("decrement_icon", "name", "String"),
+            ("increment_icon", "name", "String"), ("control_icon_size", "value", "Double"), ("decrement_color", "tint", "Color"), ("increment_color", "tint", "Color"),
+            ("disabled_icon_color", "tint", "Color"), ("font_size", "value", "Double"), ("color", "tint", "Color"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double"),
+            ("fill", "tint", "Color"), ("border_color", "tint", "Color"), ("elevation", "value", "Double"), ("width", "value", "Double"), ("height", "value", "Double")] {
+            bind(&mut bound_counter.props, key, name, ty);
+        }
+        flow(&mut bound_counter, Trigger::OnChanged, vec![Action::NavigateBack]);
+
+        p.pages[0].root.children = vec![slider, free, disabled, bound_slider, percent, rating, styled_rating, bound_rating, counter, limited, legacy, styled_counter, bound_counter];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let expected = include_str!("../../golden/widgets/form_values.dart");
+        assert_eq!(got, expected, "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

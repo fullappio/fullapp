@@ -1290,6 +1290,123 @@ mod tests {
         ]
     }
 
+    /// The Slider panel before it moved to the registry (phase 4): new (Android, as a new Slider is); its values,
+    /// limits, step and a fixed width; colours (one unset); an automatic width; Show Value with Round Value off; more
+    /// decimal places; disabled; every ⚙ from a variable; the Platform section (folded by default) opened, Android
+    /// then Adaptive.
+    fn slider_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let slider = |f: fn(&mut Props)| node(Kind::Slider, f);
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", slider(|_| {}), &[]),
+            ("values", slider(|p| {
+                p.value = 2.5;
+                p.min = -5.0;
+                p.max = 20.0;
+                p.form.step = Some(0.5);
+                p.width_mode = SizeMode::Fixed;
+                p.width = 240.0;
+            }), &[]),
+            ("colors", slider(|p| { p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]); p.form.inactive_color = ColorRef::None; }), &[]),
+            ("auto_width", slider(|p| p.width_mode = SizeMode::Auto), &[]),
+            ("show_value", slider(|p| { p.form.show_value = true; p.form.round_value = false; }), &[]),
+            ("decimals", slider(|p| { p.form.show_value = true; p.form.decimals = 4; }), &[]),
+            ("disabled", slider(|p| p.form.disabled = true), &[]),
+            ("bound", slider(|p| {
+                for (key, ty) in [("value", "Double"), ("min", "Double"), ("max", "Double"), ("width", "Double"), ("color", "Color"), ("inactive_color", "Color")] {
+                    bind(p, key, ty);
+                }
+            }), &[]),
+            ("platform_android", slider(|_| {}), &["Platform"]),
+            ("platform_adaptive", slider(|p| p.form.platform_android = false), &["Platform"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
+    }
+
+    /// The RatingBar panel before it moved to the registry: new; every setting changed (rating, not interactive, icon
+    /// count and size, icon, colours, icon padding, vertical axis); no icon chosen (the star shows); every ⚙ from a
+    /// variable.
+    fn rating_bar_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::RatingBar, |_| {})),
+            ("styled", node(Kind::RatingBar, |p| {
+                p.value = 2.5;
+                p.form.interactive = false;
+                p.max = 7.0;
+                p.icon_size = 32.0;
+                p.icon = "favorite".into();
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.form.unrated_color = ColorRef::None;
+                p.form.icon_padding = [4.0, 0.0, 4.0, 0.0];
+                p.form.vertical = true;
+            })),
+            ("no_icon", node(Kind::RatingBar, |p| p.icon.clear())),
+            ("bound", node(Kind::RatingBar, |p| {
+                for (key, ty) in [("value", "Double"), ("max", "Integer"), ("icon_size", "Double"), ("color", "Color"), ("unrated_color", "Color")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The CountController panel before it moved to the registry: new; the count, step and limits; the older
+    /// projects' limits (min / max behind `limit`); the icons, their size and colours; the Count Text Style changed;
+    /// the Container Properties changed (size, colours, corners, elevation, border); the content padding; every ⚙
+    /// from a variable; Style Properties, Count Text Style and Container Properties folded.
+    fn count_controller_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let counter = |f: fn(&mut Props)| node(Kind::CountController, f);
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", counter(|_| {}), &[]),
+            ("values", counter(|p| { p.value = 3.0; p.step = 2.0; p.form.count_min = Some(1.0); p.form.count_max = Some(9.0); }), &[]),
+            ("legacy_limits", counter(|p| { p.limit = true; p.min = 2.0; p.max = 8.0; }), &[]),
+            ("icons", counter(|p| {
+                p.form.decrement_icon = "arrow_back".into();
+                p.form.increment_icon = String::new();
+                p.form.control_icon_size = 18.0;
+                p.form.decrement_color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.form.increment_color = ColorRef::None;
+                p.form.disabled_icon_color = ColorRef::theme("Secondary");
+            }), &[]),
+            ("text_style", counter(|p| { styled_text_block(p); p.button.strikethrough = true; }), &[]),
+            ("container", counter(|p| {
+                p.width_mode = SizeMode::Fixed;
+                p.width = 160.0;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 48.0;
+                p.fill = ColorRef::None;
+                p.border_color = ColorRef::theme("Secondary");
+                p.radius = 12.0;
+                p.elevation = 3.0;
+                p.border_width = 1.5;
+                p.form.content_padding = [8.0, 2.0, 8.0, 2.0];
+            }), &[]),
+            ("bound", counter(|p| {
+                for (key, ty) in [("value", "Integer"), ("count_min", "Integer"), ("count_max", "Integer"), ("decrement_icon", "String"), ("increment_icon", "String"),
+                    ("control_icon_size", "Double"), ("decrement_color", "Color"), ("increment_color", "Color"), ("disabled_icon_color", "Color"), ("font_size", "Double"),
+                    ("color", "Color"), ("line_height", "Double"), ("letter_spacing", "Double"), ("fill", "Color"), ("border_color", "Color"), ("elevation", "Double"),
+                    ("width", "Double"), ("height", "Double")] {
+                    bind(p, key, ty);
+                }
+            }), &[]),
+            ("folded", counter(|_| {}), &["Style Properties", "Count Text Style", "Container Properties"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| { let id = node.id; (name, node, id, clicks) }).collect()
+    }
+
+    #[test]
+    fn panel_fingerprint_slider() {
+        compare_clicked("slider", slider_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_rating_bar() {
+        compare("rating_bar", rating_bar_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_count_controller() {
+        compare_clicked("count_controller", count_controller_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_drop_down() {
         compare("drop_down", drop_down_configurations());
