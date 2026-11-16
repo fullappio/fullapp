@@ -275,6 +275,78 @@ mod tests {
         assert!(code.contains(&format!("import '{}';", crate::widgets::text::AUTO_SIZE_IMPORT)));
     }
 
+    /// Containers in their main states: a child with padding, alignment, % width and limits; a circle with a gradient,
+    /// animated; a border on some sides with its own corners and variables; a shadow, a background image and the
+    /// safe area on some edges around another Container; the safe area on every edge. The code the generator wrote
+    /// before Container moved to the registry.
+    #[test]
+    fn containers_export_as_before() {
+        use crate::model::{Align9, ColorRef, SizeMode};
+        let bind = |p: &mut Props, key: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap());
+        };
+        let mut p = Project::blank("Containers");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        let mut boxed = Node::new(Kind::Container);
+        boxed.props.padding = [8.0, 4.0, 8.0, 4.0];
+        boxed.props.align = Align9 { x: 0, y: 1 };
+        boxed.props.width = 50.0;
+        boxed.props.spec.insert("width_unit".into(), "%".into());
+        boxed.props.height_mode = SizeMode::Auto;
+        boxed.props.fill = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        boxed.props.container.min_width = 40.0;
+        boxed.props.container.min_height = 25.0;
+        boxed.props.spec.insert("min_height_unit".into(), "%".into());
+        boxed.props.container.max_width = f32::INFINITY;
+        boxed.props.container.clip = true;
+        boxed.props.radius = 12.0;
+        let mut hello = Node::new(Kind::Text);
+        hello.props.text = "Hello".into();
+        boxed.children.push(hello);
+        p.pages[0].root.children.push(boxed);
+        let mut circle = Node::new(Kind::Container);
+        circle.props.circular = true;
+        circle.props.radius = 8.0;
+        circle.props.gradient = true;
+        circle.props.gradient_to = ColorRef::theme("Secondary");
+        bind(&mut circle.props, "gradient_to", "Color");
+        circle.props.container.implicit_animated = true;
+        circle.props.width_mode = SizeMode::Fill;
+        p.pages[0].root.children.push(circle);
+        let mut bordered = Node::new(Kind::Container);
+        bordered.props.border_width = 2.0;
+        bordered.props.border_color = ColorRef::theme("Primary");
+        bordered.props.container.border_sides = [true, false, true, false];
+        bordered.props.spec.insert("radii".into(), "4,8,12,16".into());
+        bordered.props.radius = 16.0;
+        bind(&mut bordered.props, "radius_tl", "Double");
+        bind(&mut bordered.props, "border_width", "Double");
+        bind(&mut bordered.props, "width", "Double");
+        bind(&mut bordered.props, "max_height", "Double");
+        p.pages[0].root.children.push(bordered);
+        let mut shadow = Node::new(Kind::Container);
+        shadow.props.container.box_shadow = true;
+        shadow.props.container.background_image = "assets/images/it's.png".into();
+        shadow.props.container.safe_area = true;
+        shadow.props.spec.insert("safe_edges".into(), "1,0,1,1".into());
+        shadow.props.border_width = 1.0;
+        let mut inner = Node::new(Kind::Container);
+        inner.props.elevation = 3.0;
+        bind(&mut inner.props, "elevation", "Double");
+        bind(&mut inner.props, "fill", "Color");
+        let mut safe = Node::new(Kind::Container);
+        safe.props.container.safe_area = true;
+        inner.children.push(safe);
+        shadow.children.push(inner);
+        p.pages[0].root.children.push(shadow);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let start = code.find("Container(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
+        let end = start + code[start..].find("\n          ],").unwrap();
+        let got = &code[start..end];
+        let expected = "            Container(\n              width: MediaQuery.sizeOf(context).width * 0.50,\n              constraints: BoxConstraints(minWidth: 40.0, minHeight: MediaQuery.sizeOf(context).height * 0.25, maxWidth: double.infinity),\n              clipBehavior: Clip.antiAlias,\n              decoration: BoxDecoration(\n                color: Color(0xFFFF5722),\n                borderRadius: BorderRadius.circular(12.0),\n              ),\n              padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n              alignment: AlignmentDirectional(0.0, 1.0),\n              child:\n                Text('Hello',\n                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),\n                ),\n            ),\n            AnimatedContainer(\n              duration: const Duration(milliseconds: 100),\n              curve: Curves.easeInOut,\n              width: double.infinity,\n              height: 100.0,\n              decoration: BoxDecoration(\n                shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [FlutterFlowTheme.of(context).secondaryBackground, FFAppState().value], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),\n              ),\n            ),\n            SizedBox(width: (FFAppState().value).toDouble(), height: null, child:\n              Container(\n                width: (FFAppState().value).toDouble(),\n                height: 100.0,\n                constraints: BoxConstraints(maxHeight: FFAppState().value),\n                decoration: BoxDecoration(\n                  color: FlutterFlowTheme.of(context).secondaryBackground,\n                  borderRadius: BorderRadius.only(topLeft: Radius.circular((FFAppState().value).toDouble()), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),\n                  border: Border(top: BorderSide(color: FlutterFlowTheme.of(context).primary, width: (FFAppState().value).toDouble()), bottom: BorderSide(color: FlutterFlowTheme.of(context).primary, width: (FFAppState().value).toDouble())),\n                ),\n              ),\n            ),\n            SafeArea(top: true, left: false, right: true, bottom: true, child:\n            Container(\n              width: 100.0,\n              height: 100.0,\n              decoration: BoxDecoration(\n                image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/its.png').image),\n                color: FlutterFlowTheme.of(context).secondaryBackground,\n                boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0.0, 2.0))],\n                border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 1.0)),\n              ),\n              alignment: AlignmentDirectional(0.0, 0.0),\n              child:\n                Container(\n                  width: 100.0,\n                  height: 100.0,\n                  decoration: BoxDecoration(\n                    color: FFAppState().value,\n                    boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, (FFAppState().value).toDouble()))],\n                  ),\n                  alignment: AlignmentDirectional(0.0, 0.0),\n                  child:\n                    SafeArea(child:\n                    Container(\n                      width: 100.0,\n                      height: 100.0,\n                      decoration: BoxDecoration(\n                        color: FlutterFlowTheme.of(context).secondaryBackground,\n                      ),\n                    ),\n                    ),\n                ),\n            ),\n            ),";
+        assert_eq!(got, expected, "\n{got}");
+    }
+
     /// A registry name that is also a stored field must be that same field: the agent's project.json carries stored
     /// fields, and the registry would read a field of another meaning as the prop (`width` on VerticalDivider).
     #[test]

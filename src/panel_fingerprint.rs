@@ -248,6 +248,71 @@ mod tests {
         ]
     }
 
+    /// The Container panel in each of its states: new; fill and border colours; the gradient; a border on some
+    /// sides, dashed; each corner its own radius; a shadow; a background image (open); a circle; fixed, % and ∞
+    /// sizes with min / max limits; clip, animation and the safe area on some edges; variables on Fill Color,
+    /// Border Width, a corner, Gradient To and Min W.
+    fn container_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Container, |_| {})),
+            ("colors", node(Kind::Container, |p| {
+                p.fill = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.border_color = ColorRef::theme("Primary");
+            })),
+            ("gradient", node(Kind::Container, |p| {
+                p.gradient = true;
+                p.gradient_to = ColorRef::theme("Secondary");
+            })),
+            ("border", node(Kind::Container, |p| {
+                p.border_width = 2.5;
+                p.border_color = ColorRef::Custom([0x22, 0x33, 0x44, 0xFF]);
+                p.container.border_style = "Dashed".into();
+                p.container.border_sides = [true, false, true, false];
+            })),
+            ("corners", node(Kind::Container, |p| {
+                p.radius = 16.0;
+                p.spec.insert("radii".into(), "4,8,12,16".into());
+            })),
+            ("radius", node(Kind::Container, |p| p.radius = 12.0)),
+            ("shadow", node(Kind::Container, |p| { p.elevation = 3.0; p.container.box_shadow = true; })),
+            ("image", node(Kind::Container, |p| p.container.background_image = "assets/images/photo.png".into())),
+            ("circle", node(Kind::Container, |p| p.circular = true)),
+            ("sizes", node(Kind::Container, |p| {
+                p.width_mode = SizeMode::Fixed;
+                p.width = 50.0;
+                p.spec.insert("width_unit".into(), "%".into());
+                p.height_mode = SizeMode::Fill;
+                p.container.min_width = 40.0;
+                p.container.min_height = 25.0;
+                p.spec.insert("min_height_unit".into(), "%".into());
+                p.container.max_width = f32::INFINITY;
+                p.container.max_height = 300.0;
+            })),
+            ("auto_size", node(Kind::Container, |p| { p.width_mode = SizeMode::Auto; p.height_mode = SizeMode::Auto; })),
+            ("switches", node(Kind::Container, |p| {
+                p.container.clip = true;
+                p.container.implicit_animated = true;
+                p.container.safe_area = true;
+                p.spec.insert("safe_edges".into(), "1,0,1,1".into());
+                p.align = Align9 { x: 1, y: 0 };
+            })),
+            ("safe_area_all", node(Kind::Container, |p| p.container.safe_area = true)),
+            ("bound", node(Kind::Container, |p| {
+                bind(p, "fill", "Color");
+                bind(p, "border_width", "Double");
+                bind(p, "radius_tl", "Double");
+                bind(p, "min_width", "Double");
+                bind(p, "width", "Double");
+            })),
+            ("bound_gradient", node(Kind::Container, |p| { p.gradient = true; bind(p, "gradient_to", "Color"); bind(p, "elevation", "Double"); bind(p, "radius", "Double"); })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_container() {
+        compare("container", container_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_wrap() {
         compare("wrap", wrap_configurations());
