@@ -221,6 +221,8 @@ pub struct ProjectEntry {
 pub struct FlowApp {
     pub view: View,
     pub projects: Vec<ProjectEntry>,
+    /// Saved projects that couldn't be read, with why: shown on the dashboard instead of vanishing.
+    pub unreadable_projects: Vec<(PathBuf, String)>,
     pub project: Project,
     pub path: Option<PathBuf>,
     pub editing: Editing,
@@ -414,6 +416,7 @@ impl FlowApp {
         let mut app = FlowApp {
             view: View::Dashboard,
             projects: vec![],
+            unreadable_projects: vec![],
             project: Project::blank("My App"),
             path: None,
             editing: Editing::Page(0),
@@ -738,18 +741,20 @@ impl FlowApp {
 
     pub fn reload_projects(&mut self) {
         let mut v = vec![];
+        let mut unreadable = vec![];
         if let Ok(rd) = std::fs::read_dir(projects_dir()) {
             for e in rd.flatten() {
                 let path = e.path();
-                if path.extension().map(|x| x == "json").unwrap_or(false) {
-                    if let Ok(text) = std::fs::read_to_string(&path) {
-                        if let Ok(project) = crate::model::project_from_json(&text) {
-                            v.push(ProjectEntry { path, project });
-                        }
+                // dashboard.json keeps the dashboard's own state next to the projects.
+                if path.extension().map(|x| x == "json").unwrap_or(false) && path.file_name().is_some_and(|n| n != "dashboard.json") {
+                    match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|text| crate::model::project_from_json(&text)) {
+                        Ok(project) => v.push(ProjectEntry { path, project }),
+                        Err(error) => unreadable.push((path, error)),
                     }
                 }
             }
         }
+        self.unreadable_projects = unreadable;
         v.sort_by(|a, b| b.project.updated.cmp(&a.project.updated));
         self.projects = v;
     }
@@ -1258,8 +1263,10 @@ impl FlowApp {
     // ------------------------------------------------------------ analyzer
 
     /// Problems the builder points out in the status bar (errors, warnings, suggestions).
+    /// Since PLAN_MIGRATION.md phase 2 it also lists what blocks the export (names, missing images…), so the
+    /// person sees why a download would fail.
     pub fn issues(&self) -> Vec<(u8, String, Option<(u64, u64)>)> {
-        Self::project_issues(&self.project)
+        crate::diagnostics::of_project(&self.project).into_iter().map(|d| (d.severity as u8, d.message, d.at)).collect()
     }
 
     /// The same problems for any project: severity (2 error, 1 warning, 0 suggestion), message and, when it has

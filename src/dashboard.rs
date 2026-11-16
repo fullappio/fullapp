@@ -454,6 +454,15 @@ fn projects_page(app: &mut FlowApp, ui: &mut Ui, generating: bool, p: Palette, a
     ui.painter().text(pos2(content.left(), y), Align2::LEFT_CENTER, "Projects", bold(17.0), p.text);
     let w = ui.painter().layout_no_wrap("Projects".into(), bold(17.0), p.text).size().x;
     ui.painter().text(pos2(content.left() + w + 13.0, y), Align2::LEFT_CENTER, app.projects.len().to_string(), FontId::proportional(14.0), p.muted);
+    if !app.unreadable_projects.is_empty() {
+        // Not in the original: a project file that can't be read used to disappear from the list without a word.
+        let count = ui.painter().layout_no_wrap(app.projects.len().to_string(), FontId::proportional(14.0), p.muted).size().x;
+        let n = app.unreadable_projects.len();
+        let label = format!("⚠ {n} unreadable");
+        let at = ui.painter().text(pos2(content.left() + w + 13.0 + count + 12.0, y), Align2::LEFT_CENTER, label, FontId::proportional(13.0), Color32::from_rgb(0xE5, 0x48, 0x4D));
+        let details: Vec<String> = app.unreadable_projects.iter().map(|(path, error)| format!("{}: {error}", path.display())).collect();
+        ui.interact(at, egui::Id::new("dashboard_unreadable"), Sense::hover()).on_hover_text(details.join("\n\n"));
+    }
     let toggle = Rect::from_min_max(pos2(content.right() - 66.0, y - 16.0), pos2(content.right(), y + 16.0));
     ui.painter().rect(toggle, 8, p.background, Stroke::new(1.0, p.border), StrokeKind::Inside);
     for (k, (g, label, list)) in [(glyph::GRID, "Grid view", false), (glyph::LIST, "List view", true)].into_iter().enumerate() {

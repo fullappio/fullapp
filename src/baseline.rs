@@ -33,11 +33,12 @@ fn median(runs: usize, mut f: impl FnMut()) -> Duration {
 #[test]
 #[ignore]
 fn baseline_frame_tracking() {
-    println!("| projet | copie + comparaison du projet, par image |");
-    println!("|---|---|");
+    println!("| projet | copie + comparaison du projet, par image | erreurs de la barre d'état (×2 par image) |");
+    println!("|---|---|---|");
     for (name, p) in projects() {
         let t = median(7, || { let start = p.clone(); std::hint::black_box(start != p); });
-        println!("| {name} | {:.1} ms |", t.as_secs_f64() * 1e3);
+        let issues = median(7, || { std::hint::black_box(crate::app::FlowApp::project_issues(&p)); });
+        println!("| {name} | {:.1} ms | {:.1} ms |", t.as_secs_f64() * 1e3, issues.as_secs_f64() * 1e3);
     }
 }
 

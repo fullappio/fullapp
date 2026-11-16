@@ -146,29 +146,47 @@ But : une IA plus fiable et une interface plus fluide tout de suite, sans change
   `compact_node` peut aussi l'alléger, à condition que tout ce qui lit ce fichier passe par
   `load_agent_project` : à faire en phase 2.
 
-## Phase 2 · Fondations communes (≈ 2 semaines)
+## Phase 2 · Fondations communes (faite le 16/11/2026, sauf ce qui est reporté ci-dessous)
 
 But : les trois briques que tout le reste utilise.
 
 ### 2a · Diagnostics unifiés
-- ☐ Type `Diagnostic { gravité, page, widget_id, propriété, code, message, correction }`.
-- ☐ Fonction unique `validate(project) -> Vec<Diagnostic>` qui regroupe `document_names`, `inspector`,
-  `custom`, `sources`, `file_editor`, les règles des widgets (`projectErrorsInternal` de l'original) et des actions.
-- ☐ Utilisée par : l'éditeur (liste d'erreurs), l'export, `--check-project`, l'outil MCP `get_diagnostics`.
+- ☑ `src/diagnostics.rs` : `Diagnostic { severity, message, at (page ou composant, widget), blocks_export }` et
+  `of_project(project)`, une seule liste : ce qui bloque l'export (`export_groups` : noms, fichiers, requêtes,
+  paquets, code personnalisé, sources ; plus `missing_media`), puis les vérifications de l'éditeur
+  (`FlowApp::project_issues`), sans doublon.
+- ☑ Utilisée par : la barre d'état (`issues()`, qui montre maintenant aussi pourquoi l'export échouerait),
+  l'export (`export_report` prend le premier groupe bloquant, messages identiques : T5), `--check-project` et
+  `get_diagnostics` (`describe` : « Page › Kind #id : message »).
+- ☐ Reporté à la phase 3/4 : `code` et `correction` dans chaque diagnostic. Ils viendront des règles de chaque
+  widget dans le registre ; les ajouter maintenant voudrait dire reprendre des centaines de messages deux fois.
+- Mesure : la liste coûte au plus 0,4 ms (medica), calculée deux fois par image : pas besoin de cache.
 
 ### 2b · Couche de commandes
-- ☐ Commandes : `insert_widget`, `delete_widget`, `move_widget`, `set_props`, `set_actions`, `add_page`,
-  `delete_page`, `set_app_state`, `set_data_type`, `set_theme`.
-- ☐ Chaque commande est validée, annulable (pile annuler / rétablir commune) et produit un résumé lisible.
-- ☐ L'éditeur visuel passe par ces commandes (en commençant par l'arbre et le panneau de droite).
-- ☐ Le serveur MCP passe par ces mêmes commandes au lieu de réécrire `project.json`.
+- ☑ `src/commands.rs` : `AddPage`, `DeletePage`, `InsertWidget`, `ReplaceWidget`, `DeleteWidget`, `MoveWidget`,
+  `SetProps`, `SetAppState`, `SetDataType`. Chaque commande vérifie ce qu'on lui donne et ne change rien si elle
+  refuse (un widget ne peut plus être déplacé dans lui-même ; avant, il disparaissait de la copie en mémoire).
+- ☑ Le serveur MCP passe par ces commandes ; nouvel outil `set_props` (quelques props d'un widget, les autres
+  restent ; prop inexistante refusée avec le bon nom).
+- ☐ Reporté à la phase 4 : faire passer les panneaux de l'éditeur par les commandes. Ces panneaux
+  (`right.rs`, 6 000 lignes) seront remplacés par ceux du registre : les convertir maintenant serait du travail
+  jeté. L'annulation de l'éditeur marche déjà (instantanés), et les commandes de l'agent y entrent aussi.
+- ☐ `SetActions` et `SetTheme` : avec le registre (le format des actions et du thème y sera décrit).
 
 ### 2c · Versions et concurrence
-- ☐ Numéro de révision du projet ; une écriture de l'agent basée sur une révision dépassée est refusée et
-  l'agent relit (comme FlutterFlow).
-- ☐ Chaque tour d'agent est enregistré comme une version (historique local, retour en arrière en un clic).
+- ☑ **Fusion au lieu d'écrasement** : avant, à la fin d'un tour, le projet de l'agent remplaçait celui de
+  l'éditeur, et tout ce que la personne avait changé pendant le tour était perdu. Maintenant
+  (`ai_builder::merge_agent`, fusion à trois versions `project_settings::merge_json`) : base = projet au début du
+  tour puis dernier import de l'agent ; ce que chacun a changé est gardé ; si les deux ont changé la même
+  valeur, la version de la personne reste et celle de l'agent est enregistrée dans Versions.
+- ☑ Une version « Before AI: <demande> » est enregistrée au début de chaque tour (`versions::capture`).
+- ☑ Projets illisibles : listés sur le tableau de bord (« ⚠ n unreadable », détail au survol) au lieu de
+  disparaître ; `dashboard.json` n'est plus pris pour un projet.
 
-- Portes : T1 à T5, T7.
+- Portes : T1 ✓ (378 tests), T5 ✓ (identique), T7 non lancé.
+- Reste noté : `flowcraft/project.json` encore complet pour l'agent sans MCP (≈ 10 M tokens sur medica) ; la
+  phase 6 le remplace par les fichiers Dart. Les instantanés de `versions.rs` se lisent sans
+  `project_from_json` : à brancher avant le premier changement de format (phase 3).
 
 ## Phase 3 · Registre et arbre de code, pilote sur Text (≈ 2 semaines)
 

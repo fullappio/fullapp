@@ -206,6 +206,9 @@ pub struct AiBuilder {
     /// The project.json written for the agent this turn (its hash) and, after the turn, what the agent left there.
     pub project_hash: Shared<String>,
     pub pending_project: Shared<Option<String>>,
+    /// What the agent's project.json was based on: the project when the turn started, then the agent's last import.
+    /// Changes the person made meanwhile are merged with the agent's instead of being overwritten.
+    pub agent_base: Option<crate::model::Project>,
     /// The project the conversation belongs to: another project starts a new conversation.
     pub for_project: String,
     /// The AI Agent panel is open ("Open AI Agent Panel" / "Close AI Agent Panel", 0x4183890 / 0x3e6a240).
@@ -245,6 +248,7 @@ impl Default for AiBuilder {
             kept: vec![],
             project_hash: Default::default(),
             pending_project: Default::default(),
+            agent_base: None,
             for_project: String::new(),
         }
     }
@@ -968,7 +972,7 @@ fn fill_missing(v: &mut serde_json::Value, template: &serde_json::Value) {
 }
 
 /// Fields `fill_missing` takes whole, never field by field.
-const WHOLE_FIELDS: [&str; 4] = ["color", "fill", "border_color", "background"];
+pub(crate) const WHOLE_FIELDS: [&str; 4] = ["color", "fill", "border_color", "background"];
 
 /// A widget tree as the agent reads it: only what differs from a new widget of the same kind. Reading it back
 /// (`fix_node`) gives the same widgets: on travel_app, a widget goes from ≈ 10 KB to a few hundred bytes.
@@ -1036,23 +1040,14 @@ pub fn load_agent_project(text: &str, current: &crate::model::Project) -> Result
 
 pub const KNOWN_ISSUES_FILE: &str = "known-issues.txt";
 
-/// Errors and warnings of a project, each said with where it is: the builder's status bar (FlowApp::project_issues),
-/// the names the export refuses, and images missing on disk.
+/// Errors and warnings of a project (crate::diagnostics), each said with where it is.
 fn check_problems(p: &crate::model::Project) -> (Vec<String>, Vec<String>) {
-    let place = |owner: u64, node: u64| -> Option<String> {
-        let (name, root) = p.page(owner).map(|pg| (&pg.name, &pg.root)).or_else(|| p.component(owner).map(|c| (&c.name, &c.root)))?;
-        let mut kind = None;
-        root.walk(&mut |n| if n.id == node { kind = Some(n.kind) });
-        Some(match kind { Some(kind) => format!("{name} › {kind:?} #{node}"), None => name.clone() })
-    };
-    let (mut errors, mut warnings) = (crate::document_names::project_errors(p), vec![]);
-    for (severity, message, at) in crate::app::FlowApp::project_issues(p) {
-        let line = match at.and_then(|(owner, node)| place(owner, node)) { Some(at) => format!("{at}: {message}"), None => message };
-        match severity { 2 => errors.push(line), 1 => warnings.push(line), _ => {} }
-    }
-    for source in crate::media::sources(p) {
-        if !crate::media::is_remote(&source) && !Path::new(&source).exists() {
-            errors.push(format!("{}: Image unavailable (no file at {source})", crate::media::name(&source)));
+    let (mut errors, mut warnings) = (vec![], vec![]);
+    for d in crate::diagnostics::of_project(p) {
+        match d.severity {
+            crate::diagnostics::Severity::Error => errors.push(crate::diagnostics::describe(p, &d)),
+            crate::diagnostics::Severity::Warning => warnings.push(crate::diagnostics::describe(p, &d)),
+            crate::diagnostics::Severity::Suggestion => {}
         }
     }
     (errors, warnings)
@@ -1167,7 +1162,7 @@ fn unknown_field_message(p: &crate::model::Project, path: &str) -> String {
 }
 
 /// The known name nearest to `name`, when it is close enough to be a typo.
-fn closest<'a>(name: &str, known: &'a [String]) -> Option<&'a String> {
+pub(crate) fn closest<'a>(name: &str, known: &'a [String]) -> Option<&'a String> {
     fn plain(s: &str) -> String { s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect() }
     fn distance(a: &str, b: &str) -> usize {
         let b: Vec<char> = b.chars().collect();
@@ -1233,9 +1228,12 @@ pub fn write_agent_files_for(dir: &Path, project_name: &str, flutter: Option<(&P
         "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
 the builder, so build what they ask *in the builder's project*:\n\n\
 - **Use the `flutterflow_ai` MCP tools**: get_project, get_page, add_page, insert_widget, replace_widget,\n\
-  delete_widget, move_widget, delete_page, update_app_state, create_data_type, get_diagnostics, get_widget_code.\n\
-  Start with get_project. Your pages then appear in the builder like pages the person made, and lib/ is\n\
-  regenerated from them. get_page lists only what differs from a new widget; a prop that doesn't exist is refused.\n\
+  set_props, delete_widget, move_widget, delete_page, update_app_state, create_data_type, get_diagnostics,\n\
+  get_widget_code. Start with get_project. Your pages then appear in the builder like pages the person made, and\n\
+  lib/ is regenerated from them. get_page lists only what differs from a new widget; to change a few props use\n\
+  set_props rather than replace_widget. A prop that doesn't exist is refused.\n\
+- The person may keep editing while you work: their changes and yours are merged. If you both changed the same\n\
+  value, theirs is kept and yours is saved in Versions.\n\
 - Without those tools, edit `{PROJECT_FILE}` (the same project as a file; see flowcraft/README.md).\n\
 - Add to the existing project; never replace or remove what's there unless asked.\n\
 - Check it before you finish: `\"{exe}\" --check-project {PROJECT_FILE}` (or get_diagnostics). It prints OK or each\n\
@@ -1456,6 +1454,14 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
     let stop_requested = app.ai.stop_requested.clone();
     let activity = app.ai.activity.clone();
     let base_project = app.project.clone();
+    app.ai.agent_base = Some(base_project.clone());
+    // A version to go back to, whatever the agent does.
+    if let Some(path) = &app.path {
+        let label = format!("Before AI: {}", prompt.chars().take(60).collect::<String>());
+        if let Err(e) = crate::versions::capture(path, &base_project, &label, true) {
+            chat.lock().unwrap().push(line(Role::Error, format!("Couldn't save a version before the agent's turn: {e}")));
+        }
+    }
     std::thread::spawn(move || {
         let before = snapshot(&dir);
         let mut cmd = Command::new(&bin);
@@ -2243,21 +2249,42 @@ fn dock_body(app: &mut FlowApp, ui: &mut Ui, in_window: bool) {
 
 /// The AI Agent panel, docked beside the editor (right by default) or in its own window. Opened from the top bar.
 /// Load what the agent did to the project into the builder (undo brings the previous version back).
+/// The agent's project combined with the person's: when the person changed nothing since `base`, the agent's
+/// project as is; otherwise a three-way merge, so both keep their changes. A value both changed differently is a
+/// conflict (its place is returned). The bool says whether a merge was needed.
+pub fn merge_agent(base: Option<&crate::model::Project>, current: &crate::model::Project, incoming: &crate::model::Project) -> Result<(crate::model::Project, bool), String> {
+    let Some(base) = base.filter(|base| *base != current) else { return Ok((incoming.clone(), false)) };
+    let value = |p: &crate::model::Project| serde_json::to_value(p).map_err(|e| e.to_string());
+    let merged = crate::project_settings::merge_json(&value(base)?, &value(current)?, &value(incoming)?, "")
+        .map_err(|path| path.replace('"', ""))?;
+    crate::model::project_from_value(merged).map(|p| (p, true))
+}
+
 pub fn apply_pending(app: &mut FlowApp) -> bool {
     let pending = app.ai.pending_project.lock().unwrap().take();
     let Some(text) = pending else { return false };
     let dir = project_dir(app);
     let mut changed = false;
     let msg = match load_agent_project(&text, &app.project) {
-        Ok(p) if p == app.project => None,
-        Ok(p) => {
-            changed = true;
-            let what = project_diff(&app.project, &p);
-            app.project = p;
-            app.fix_editing();
-            let _ = crate::codegen::export_report(&app.project, &dir);
-            Some(line(Role::Info, format!("✦ Applied to the builder: {what}. Undo (⌘Z) brings the previous version back.")))
-        }
+        Ok(p) if p == app.project => { app.ai.agent_base = Some(p); None }
+        Ok(incoming) => match merge_agent(app.ai.agent_base.as_ref(), &app.project, &incoming) {
+            Ok((p, merged)) => {
+                changed = true;
+                let what = project_diff(&app.project, &p);
+                app.ai.agent_base = Some(incoming);
+                app.project = p;
+                app.fix_editing();
+                let _ = crate::codegen::export_report(&app.project, &dir);
+                let kept = if merged { " Your own changes made meanwhile are kept." } else { "" };
+                Some(line(Role::Info, format!("✦ Applied to the builder: {what}.{kept} Undo (⌘Z) brings the previous version back.")))
+            }
+            Err(at) => {
+                // Keep the person's version; the agent's is saved, and its later changes merge on top of it.
+                let saved = app.path.as_ref().map(|path| crate::versions::capture(path, &incoming, "AI version (not applied: conflict)", false).is_ok()).unwrap_or(false);
+                app.ai.agent_base = Some(incoming);
+                Some(line(Role::Error, format!("You and the agent changed the same thing ({at}) while it worked: your version is kept{}.", if saved { "; the agent's is in Versions" } else { "" })))
+            }
+        },
         Err(e) => Some(line(Role::Error, format!("The agent's changes to the project couldn't be loaded, nothing was changed: {e}"))),
     };
     if let Some(m) = msg {
@@ -2697,5 +2724,44 @@ mod compact_tests {
         }
         // The point of it: far less to read.
         assert!(short * 10 < full, "{short} vs {full}");
+    }
+}
+
+#[cfg(test)]
+mod merge_tests {
+    use super::*;
+
+    #[test]
+    fn the_persons_changes_during_a_turn_are_kept() {
+        let base = crate::codegen::kitchen_sink();
+        let mut person = base.clone();
+        person.pages[0].name = "Renamed by the person".into();
+        let mut agent = base.clone();
+        agent.pages.push(crate::model::Page::new("AddedByAgent"));
+        let (merged, was_merged) = merge_agent(Some(&base), &person, &agent).unwrap();
+        assert!(was_merged);
+        assert_eq!(merged.pages[0].name, "Renamed by the person");
+        assert!(merged.pages.iter().any(|p| p.name == "AddedByAgent"));
+    }
+
+    #[test]
+    fn the_same_value_changed_by_both_is_a_conflict() {
+        let base = crate::codegen::kitchen_sink();
+        let mut person = base.clone();
+        person.pages[0].name = "Person".into();
+        let mut agent = base.clone();
+        agent.pages[0].name = "Agent".into();
+        let at = merge_agent(Some(&base), &person, &agent).unwrap_err();
+        assert!(at.contains("name"), "{at}");
+    }
+
+    #[test]
+    fn without_changes_from_the_person_the_agents_project_is_taken() {
+        let base = crate::codegen::kitchen_sink();
+        let mut agent = base.clone();
+        agent.pages[0].name = "Agent".into();
+        let (merged, was_merged) = merge_agent(Some(&base), &base, &agent).unwrap();
+        assert!(!was_merged);
+        assert_eq!(merged, agent);
     }
 }

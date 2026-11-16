@@ -1097,6 +1097,17 @@ fn merge_value(
     incoming: &Value,
     path: &str,
 ) -> Result<Value, String> {
+    merge_json(base, current, incoming, path).map_err(|path| format!("Merge conflict at {path}. Both branches changed this value; keep both branches and resolve it before merging."))
+}
+
+/// Three-way merge of JSON values: what only one side changed is taken, lists of objects with an `id` are merged
+/// item by item. A value both sides changed differently is a conflict: its path is returned.
+pub(crate) fn merge_json(
+    base: &Value,
+    current: &Value,
+    incoming: &Value,
+    path: &str,
+) -> Result<Value, String> {
     if current == incoming || incoming == base {
         return Ok(current.clone());
     }
@@ -1111,7 +1122,7 @@ fn merge_value(
         keys.dedup();
         let mut out = serde_json::Map::new();
         for key in keys {
-            let value = merge_value(
+            let value = merge_json(
                 b.get(&key).unwrap_or(&Value::Null),
                 c.get(&key).unwrap_or(&Value::Null),
                 i.get(&key).unwrap_or(&Value::Null),
@@ -1129,7 +1140,7 @@ fn merge_value(
             let map = |a: &Vec<Value>| -> Value {
                 Value::Object(a.iter().map(|v| (v["id"].to_string(), v.clone())).collect())
             };
-            let merged = merge_value(&map(b), &map(c), &map(i), path)?;
+            let merged = merge_json(&map(b), &map(c), &map(i), path)?;
             let mut order: Vec<_> = c.iter().chain(i).map(|v| v["id"].to_string()).collect();
             let mut seen = std::collections::BTreeSet::new();
             order.retain(|v| seen.insert(v.clone()));
@@ -1141,7 +1152,7 @@ fn merge_value(
             ));
         }
     }
-    Err(format!("Merge conflict at {path}. Both branches changed this value; keep both branches and resolve it before merging."))
+    Err(path.to_string())
 }
 
 pub fn merge_branch(p: &mut Project, name: &str) -> Result<(), String> {

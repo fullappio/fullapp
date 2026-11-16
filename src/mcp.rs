@@ -9,7 +9,8 @@
 //! It runs as `flowcraft-studio --mcp-server <folder>` over stdio (JSON-RPC, one message per line) and edits
 //! <folder>/flowcraft/project.json; FlowCraft loads that file back into the builder after the agent's turn.
 
-use crate::model::{DataType, Kind, Node, Page, Project, VarType, Variable};
+use crate::commands::{self, find_mut, root_mut, Command};
+use crate::model::{DataType, Node, Project, VarType, Variable};
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -28,6 +29,7 @@ fn tools() -> Value {
         { "name": "delete_page", "description": "Delete a page.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
         { "name": "insert_widget", "description": "Insert a widget (with its children) into a page, under parent_id (default: the page's root) at index (default: last).", "inputSchema": { "type": "object", "properties": { "page": page, "parent_id": { "type": "integer" }, "index": { "type": "integer" }, "widget": widget }, "required": ["page", "widget"] } },
         { "name": "replace_widget", "description": "Replace a widget (and its children) by a new one.", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" }, "widget": widget }, "required": ["page", "widget_id", "widget"] } },
+        { "name": "set_props", "description": "Change some props of one widget; the others stay. props is a part of the widget's props as get_page shows them, e.g. {\"font_size\": 28, \"bold\": true}. A prop that doesn't exist is refused with the nearest real name.", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" }, "props": { "type": "object" } }, "required": ["page", "widget_id", "props"] } },
         { "name": "delete_widget", "description": "Delete a widget and its children.", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" } }, "required": ["page", "widget_id"] } },
         { "name": "move_widget", "description": "Move a widget under another parent.", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" }, "parent_id": { "type": "integer" }, "index": { "type": "integer" } }, "required": ["page", "widget_id", "parent_id"] } },
         { "name": "update_app_state", "description": "Add or change an app state variable.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "type": { "type": "string", "enum": ["String", "Integer", "Double", "Boolean", "Color", "DateTime", "ImagePath", "DataType", "Enum"] }, "is_list": { "type": "boolean" }, "default": { "type": "string" }, "persisted": { "type": "boolean" }, "data_type": { "type": "string" } }, "required": ["name", "type"] } },
@@ -72,37 +74,16 @@ fn widget(v: &Value) -> Result<Node, String> {
     Ok(p.pages[0].root.clone())
 }
 
-fn root_mut<'a>(p: &'a mut Project, page: &str) -> Result<&'a mut Node, String> {
-    let id: Option<u64> = page.parse().ok();
-    if let Some(pg) = p.pages.iter_mut().find(|pg| pg.name.eq_ignore_ascii_case(page) || Some(pg.id) == id) {
-        return Ok(&mut pg.root);
-    }
-    if let Some(c) = p.components.iter_mut().find(|c| c.name.eq_ignore_ascii_case(page) || Some(c.id) == id) {
-        return Ok(&mut c.root);
-    }
-    Err(format!("no page or component named {page}"))
-}
-
-fn find_mut(n: &mut Node, id: u64) -> Option<&mut Node> {
-    if n.id == id {
-        return Some(n);
-    }
-    n.children.iter_mut().find_map(|c| find_mut(c, id))
-}
-
-fn take(n: &mut Node, id: u64) -> Option<Node> {
-    if let Some(i) = n.children.iter().position(|c| c.id == id) {
-        return Some(n.children.remove(i));
-    }
-    n.children.iter_mut().find_map(|c| take(c, id))
-}
-
 fn outline(n: &Node, depth: usize, out: &mut String) {
     let label = if n.props.text.is_empty() { String::new() } else { format!(" \"{}\"", n.props.text.chars().take(40).collect::<String>()) };
     out.push_str(&format!("{}- {:?} #{}{}{}\n", "  ".repeat(depth), n.kind, n.id, if n.name.is_empty() { String::new() } else { format!(" ({})", n.name) }, label));
     for c in &n.children {
         outline(c, depth + 1, out);
     }
+}
+
+fn id(a: &Value, k: &str) -> Result<u64, String> {
+    a.get(k).and_then(|x| x.as_u64()).ok_or(format!("{k} is missing"))
 }
 
 fn s<'a>(a: &'a Value, k: &str) -> &'a str {
@@ -140,95 +121,40 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             return Ok(crate::codegen::widget_code(&p, &n));
         }
         "add_page" => {
-            let nm = s(a, "name");
-            if nm.is_empty() {
-                return Err("a page needs a name".into());
-            }
-            let mut pg = Page::new(nm);
-            pg.id = crate::model::new_id();
-            if !s(a, "route").is_empty() {
-                pg.route = s(a, "route").to_string();
-            }
-            if let Some(r) = a.get("root") {
-                pg.root = widget(r)?;
-            }
-            let id = pg.id;
-            p.pages.push(pg);
-            if a.get("set_initial").and_then(|x| x.as_bool()).unwrap_or(false) {
-                p.initial_page = id;
-            }
-            format!("Added page {nm} (id {id})")
+            let root = a.get("root").map(widget).transpose()?;
+            let route = Some(s(a, "route").to_string());
+            let set_initial = a.get("set_initial").and_then(|x| x.as_bool()).unwrap_or(false);
+            commands::apply(&mut p, Command::AddPage { name: s(a, "name").to_string(), route, root, set_initial })?
         }
-        "delete_page" => {
-            let before = p.pages.len();
-            let pg = s(a, "page").to_string();
-            p.pages.retain(|x| !x.name.eq_ignore_ascii_case(&pg) && x.id.to_string() != pg);
-            if p.pages.len() == before {
-                return Err(format!("no page named {pg}"));
-            }
-            if p.pages.is_empty() {
-                return Err("the project needs at least one page".into());
-            }
-            if !p.pages.iter().any(|x| x.id == p.initial_page) {
-                p.initial_page = p.pages[0].id;
-            }
-            format!("Deleted page {pg}")
-        }
+        "delete_page" => commands::apply(&mut p, Command::DeletePage { page: s(a, "page").to_string() })?,
         "insert_widget" => {
-            let w = widget(a.get("widget").ok_or("widget is missing")?)?;
-            let id = w.id;
-            let root = root_mut(&mut p, s(a, "page"))?;
-            let parent = match a.get("parent_id").and_then(|x| x.as_u64()) {
-                Some(pid) => find_mut(root, pid).ok_or(format!("no widget #{pid} on that page"))?,
-                None => root,
-            };
-            let i = a.get("index").and_then(|x| x.as_u64()).map(|i| (i as usize).min(parent.children.len())).unwrap_or(parent.children.len());
-            parent.children.insert(i, w);
-            format!("Inserted widget #{id}")
+            let widget = widget(a.get("widget").ok_or("widget is missing")?)?;
+            let parent_id = a.get("parent_id").and_then(|x| x.as_u64());
+            let index = a.get("index").and_then(|x| x.as_u64()).map(|i| i as usize);
+            commands::apply(&mut p, Command::InsertWidget { page: s(a, "page").to_string(), parent_id, index, widget })?
         }
         "replace_widget" => {
-            let mut w = widget(a.get("widget").ok_or("widget is missing")?)?;
-            let wid = a.get("widget_id").and_then(|x| x.as_u64()).ok_or("widget_id is missing")?;
-            let root = root_mut(&mut p, s(a, "page"))?;
-            let n = find_mut(root, wid).ok_or(format!("no widget #{wid} on that page"))?;
-            w.id = wid;
-            *n = w;
-            format!("Replaced widget #{wid}")
+            let widget = widget(a.get("widget").ok_or("widget is missing")?)?;
+            commands::apply(&mut p, Command::ReplaceWidget { page: s(a, "page").to_string(), widget_id: id(a, "widget_id")?, widget })?
         }
-        "delete_widget" => {
-            let wid = a.get("widget_id").and_then(|x| x.as_u64()).ok_or("widget_id is missing")?;
-            let root = root_mut(&mut p, s(a, "page"))?;
-            if root.id == wid {
-                return Err("the page's root widget can't be deleted; replace it instead".into());
-            }
-            take(root, wid).ok_or(format!("no widget #{wid} on that page"))?;
-            format!("Deleted widget #{wid}")
+        "set_props" => {
+            let props = a.get("props").cloned().ok_or("props is missing")?;
+            commands::apply(&mut p, Command::SetProps { page: s(a, "page").to_string(), widget_id: id(a, "widget_id")?, props })?
         }
+        "delete_widget" => commands::apply(&mut p, Command::DeleteWidget { page: s(a, "page").to_string(), widget_id: id(a, "widget_id")? })?,
         "move_widget" => {
-            let wid = a.get("widget_id").and_then(|x| x.as_u64()).ok_or("widget_id is missing")?;
-            let pid = a.get("parent_id").and_then(|x| x.as_u64()).ok_or("parent_id is missing")?;
-            let root = root_mut(&mut p, s(a, "page"))?;
-            let n = take(root, wid).ok_or(format!("no widget #{wid} on that page"))?;
-            let parent = find_mut(root, pid).ok_or(format!("no widget #{pid} on that page"))?;
-            let i = a.get("index").and_then(|x| x.as_u64()).map(|i| (i as usize).min(parent.children.len())).unwrap_or(parent.children.len());
-            parent.children.insert(i, n);
-            format!("Moved widget #{wid}")
+            let index = a.get("index").and_then(|x| x.as_u64()).map(|i| i as usize);
+            commands::apply(&mut p, Command::MoveWidget { page: s(a, "page").to_string(), widget_id: id(a, "widget_id")?, parent_id: id(a, "parent_id")?, index })?
         }
         "update_app_state" => {
-            let nm = s(a, "name");
             let ty: VarType = serde_json::from_value(json!(s(a, "type"))).map_err(|_| format!("unknown type {}", s(a, "type")))?;
-            let mut v = Variable::new(nm, ty, s(a, "default"));
+            let mut v = Variable::new(s(a, "name"), ty, s(a, "default"));
             v.is_list = a.get("is_list").and_then(|x| x.as_bool()).unwrap_or(false);
             v.persisted = a.get("persisted").and_then(|x| x.as_bool()).unwrap_or(false);
             v.data_type = s(a, "data_type").to_string();
-            match p.app_state.iter_mut().find(|x| x.name == nm) {
-                Some(x) => *x = v,
-                None => p.app_state.push(v),
-            }
-            format!("App state {nm} saved")
+            commands::apply(&mut p, Command::SetAppState(v))?
         }
         "create_data_type" => {
-            let nm = s(a, "name");
             let mut fields = vec![];
             for f in a.get("fields").and_then(|x| x.as_array()).cloned().unwrap_or_default() {
                 let ty: VarType = serde_json::from_value(json!(s(&f, "type"))).map_err(|_| format!("unknown type {}", s(&f, "type")))?;
@@ -236,12 +162,7 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
                 v.is_list = f.get("is_list").and_then(|x| x.as_bool()).unwrap_or(false);
                 fields.push(v);
             }
-            let d = DataType { name: nm.to_string(), fields, folder: String::new() };
-            match p.data_types.iter_mut().find(|x| x.name == nm) {
-                Some(x) => *x = d,
-                None => p.data_types.push(d),
-            }
-            format!("Data type {nm} saved")
+            commands::apply(&mut p, Command::SetDataType(DataType { name: s(a, "name").to_string(), fields, folder: String::new() }))?
         }
         other => return Err(format!("unknown tool {other}")),
     };
@@ -319,6 +240,11 @@ mod tests {
         assert!(page.contains("\"text\":\"Book\"") && page.len() < 4000, "{page}");
         let button = load(&dir).unwrap().pages.iter().find(|x| x.name == "Booking").unwrap().root.children[1].id;
         assert!(call(&dir, "get_widget_code", &json!({ "page": "Booking", "widget_id": button })).unwrap().contains("Save"));
+        call(&dir, "set_props", &json!({ "page": "Booking", "widget_id": button, "props": { "text": "Book now" } })).unwrap();
+        let after = load(&dir).unwrap();
+        let b = after.pages.iter().find(|x| x.name == "Booking").unwrap().root.find(button).unwrap().clone();
+        assert_eq!(b.props.text, "Book now");
+        assert!(call(&dir, "set_props", &json!({ "page": "Booking", "widget_id": button, "props": { "txt": "x" } })).unwrap_err().contains("did you mean \"text\"?"));
         assert!(call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("OK:") || call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("ERROR:"));
         assert!(call(&dir, "delete_page", &json!({ "page": "Nope" })).is_err());
     }

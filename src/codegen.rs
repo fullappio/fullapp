@@ -5534,21 +5534,9 @@ pub fn lock_file(project: &Project, dir: &std::path::Path, path: &str) -> std::i
 
 /// Export, saying which files were kept because someone changed them.
 pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Result<(usize, Vec<String>)> {
-    let name_errors = crate::document_names::project_errors(project);
-    if !name_errors.is_empty() { return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, name_errors.join("\n"))); }
-    let file_errors = crate::file_editor::project_errors(project);
-    if !file_errors.is_empty() { return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, file_errors.join("\n"))); }
-    let inspector_errors = crate::inspector::project_errors(project);
-    if !inspector_errors.is_empty() {return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput,inspector_errors.join("\n")));}
-    if let Some(error) = crate::sources::cloud_package_error(project) {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, error));
-    }
-    let missing = crate::custom::project_errors(project);
-    if !missing.is_empty() { return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, missing.join("\n"))); }
-    for file in &project.custom_code {
-        if let Some(error) = crate::sources::source_error(file, &project.custom_code) {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("{}: {error}", file.name)));
-        }
+    // The first group of problems that blocks the export (crate::diagnostics::export_groups).
+    if let Some(group) = crate::diagnostics::export_groups(project).into_iter().find(|group| !group.is_empty()) {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, group.join("\n")));
     }
     let files = all_files(project);
     let mut images = crate::media::export_files(project)?;

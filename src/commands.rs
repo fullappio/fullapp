@@ -1,0 +1,218 @@
+//! Edits of a project as commands (PLAN_MIGRATION.md, phase 2). The agent's MCP tools go through them; the
+//! editor's panels will as their widgets move to the registry (phase 4). Each command checks what it is given and
+//! changes nothing when it refuses.
+
+use crate::model::{DataType, Node, Page, Project, Props, Variable};
+use serde_json::Value;
+
+pub enum Command {
+    AddPage { name: String, route: Option<String>, root: Option<Node>, set_initial: bool },
+    DeletePage { page: String },
+    InsertWidget { page: String, parent_id: Option<u64>, index: Option<usize>, widget: Node },
+    ReplaceWidget { page: String, widget_id: u64, widget: Node },
+    DeleteWidget { page: String, widget_id: u64 },
+    MoveWidget { page: String, widget_id: u64, parent_id: u64, index: Option<usize> },
+    /// Change some props of a widget; the others stay. `props` is a part of the widget's props, as get_page shows them.
+    SetProps { page: String, widget_id: u64, props: Value },
+    SetAppState(Variable),
+    SetDataType(DataType),
+}
+
+/// Apply a command; the result says what changed.
+pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
+    match c {
+        Command::AddPage { name, route, root, set_initial } => {
+            if name.trim().is_empty() {
+                return Err("a page needs a name".into());
+            }
+            let mut pg = Page::new(&name);
+            pg.id = crate::model::new_id();
+            if let Some(route) = route.filter(|r| !r.is_empty()) {
+                pg.route = route;
+            }
+            if let Some(root) = root {
+                pg.root = root;
+            }
+            let id = pg.id;
+            p.pages.push(pg);
+            if set_initial {
+                p.initial_page = id;
+            }
+            Ok(format!("Added page {name} (id {id})"))
+        }
+        Command::DeletePage { page } => {
+            let i = p.pages.iter().position(|x| x.name.eq_ignore_ascii_case(&page) || x.id.to_string() == page).ok_or(format!("no page named {page}"))?;
+            if p.pages.len() == 1 {
+                return Err("the project needs at least one page".into());
+            }
+            p.pages.remove(i);
+            if !p.pages.iter().any(|x| x.id == p.initial_page) {
+                p.initial_page = p.pages[0].id;
+            }
+            Ok(format!("Deleted page {page}"))
+        }
+        Command::InsertWidget { page, parent_id, index, widget } => {
+            let id = widget.id;
+            let root = root_mut(p, &page)?;
+            let parent = match parent_id {
+                Some(pid) => find_mut(root, pid).ok_or(format!("no widget #{pid} on that page"))?,
+                None => root,
+            };
+            let i = index.map(|i| i.min(parent.children.len())).unwrap_or(parent.children.len());
+            parent.children.insert(i, widget);
+            Ok(format!("Inserted widget #{id}"))
+        }
+        Command::ReplaceWidget { page, widget_id, mut widget } => {
+            let n = find_mut(root_mut(p, &page)?, widget_id).ok_or(format!("no widget #{widget_id} on that page"))?;
+            widget.id = widget_id;
+            *n = widget;
+            Ok(format!("Replaced widget #{widget_id}"))
+        }
+        Command::DeleteWidget { page, widget_id } => {
+            let root = root_mut(p, &page)?;
+            if root.id == widget_id {
+                return Err("the page's root widget can't be deleted; replace it instead".into());
+            }
+            take(root, widget_id).ok_or(format!("no widget #{widget_id} on that page"))?;
+            Ok(format!("Deleted widget #{widget_id}"))
+        }
+        Command::MoveWidget { page, widget_id, parent_id, index } => {
+            let root = root_mut(p, &page)?;
+            let moved = root.find(widget_id).ok_or(format!("no widget #{widget_id} on that page"))?;
+            if moved.find(parent_id).is_some() {
+                return Err(format!("widget #{widget_id} can't go inside itself (#{parent_id} is in it)"));
+            }
+            if root.find(parent_id).is_none() {
+                return Err(format!("no widget #{parent_id} on that page"));
+            }
+            let n = take(root, widget_id).ok_or(format!("widget #{widget_id} is the page's root; it can't move"))?;
+            let parent = find_mut(root, parent_id).expect("checked above");
+            let i = index.map(|i| i.min(parent.children.len())).unwrap_or(parent.children.len());
+            parent.children.insert(i, n);
+            Ok(format!("Moved widget #{widget_id}"))
+        }
+        Command::SetProps { page, widget_id, props } => {
+            let n = find_mut(root_mut(p, &page)?, widget_id).ok_or(format!("no widget #{widget_id} on that page"))?;
+            n.props = patched_props(&n.props, &props).map_err(|e| format!("Nothing was changed: {e}"))?;
+            let keys: Vec<String> = props.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+            Ok(format!("Set {} on widget #{widget_id}", keys.join(", ")))
+        }
+        Command::SetAppState(v) => {
+            let name = v.name.clone();
+            match p.app_state.iter_mut().find(|x| x.name == name) {
+                Some(x) => *x = v,
+                None => p.app_state.push(v),
+            }
+            Ok(format!("App state {name} saved"))
+        }
+        Command::SetDataType(d) => {
+            let name = d.name.clone();
+            match p.data_types.iter_mut().find(|x| x.name == name) {
+                Some(x) => *x = d,
+                None => p.data_types.push(d),
+            }
+            Ok(format!("Data type {name} saved"))
+        }
+    }
+}
+
+/// `props` with `patch` laid over it (objects field by field, colours and other whole values replaced). A field
+/// that doesn't exist is refused, with the nearest real name.
+fn patched_props(props: &Props, patch: &Value) -> Result<Props, String> {
+    if !patch.is_object() {
+        return Err("props must be an object".into());
+    }
+    let before = serde_json::to_value(props).map_err(|e| e.to_string())?;
+    let mut v = before.clone();
+    lay_over(&mut v, patch);
+    let mut unknown = vec![];
+    let next: Props = serde_ignored::deserialize(v, |path| unknown.push(path.to_string())).map_err(|e: serde_json::Error| e.to_string())?;
+    if let Some(path) = unknown.first() {
+        let (parent, field) = path.rsplit_once('.').unwrap_or(("", path));
+        let known: Vec<String> = parent.split('.').filter(|s| !s.is_empty()).try_fold(&before, |v, k| v.get(k))
+            .and_then(|v| v.as_object()).map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        let hint = crate::ai_builder::closest(field, &known).map(|k| format!("; did you mean \"{k}\"?")).unwrap_or_default();
+        return Err(format!("\"{path}\" doesn't exist{hint}"));
+    }
+    Ok(next)
+}
+
+fn lay_over(v: &mut Value, patch: &Value) {
+    let (Some(o), Some(patch)) = (v.as_object_mut(), patch.as_object()) else { return };
+    for (k, pv) in patch {
+        match o.get_mut(k) {
+            Some(cur) if cur.is_object() && pv.is_object() && !crate::ai_builder::WHOLE_FIELDS.contains(&k.as_str()) => lay_over(cur, pv),
+            _ => { o.insert(k.clone(), pv.clone()); }
+        }
+    }
+}
+
+/// The root widget of a page or component, found by name (any case) or id.
+pub fn root_mut<'a>(p: &'a mut Project, page: &str) -> Result<&'a mut Node, String> {
+    let id: Option<u64> = page.parse().ok();
+    if let Some(pg) = p.pages.iter_mut().find(|pg| pg.name.eq_ignore_ascii_case(page) || Some(pg.id) == id) {
+        return Ok(&mut pg.root);
+    }
+    if let Some(c) = p.components.iter_mut().find(|c| c.name.eq_ignore_ascii_case(page) || Some(c.id) == id) {
+        return Ok(&mut c.root);
+    }
+    Err(format!("no page or component named {page}"))
+}
+
+pub fn find_mut(n: &mut Node, id: u64) -> Option<&mut Node> {
+    if n.id == id {
+        return Some(n);
+    }
+    n.children.iter_mut().find_map(|c| find_mut(c, id))
+}
+
+fn take(n: &mut Node, id: u64) -> Option<Node> {
+    if let Some(i) = n.children.iter().position(|c| c.id == id) {
+        return Some(n.children.remove(i));
+    }
+    n.children.iter_mut().find_map(|c| take(c, id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn page_with_text() -> (Project, u64) {
+        let mut p = Project::blank("Commands");
+        let mut text = Node::new(crate::model::Kind::Text);
+        text.props.text = "Hello".into();
+        let id = text.id;
+        p.pages[0].root.children.push(text);
+        (p, id)
+    }
+
+    #[test]
+    fn set_props_changes_only_what_it_is_given() {
+        let (mut p, id) = page_with_text();
+        apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "font_size": 28.0, "bold": true }) }).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.text.as_str(), n.props.font_size, n.props.bold), ("Hello", 28.0, true));
+    }
+
+    #[test]
+    fn set_props_refuses_a_field_that_does_not_exist() {
+        let (mut p, id) = page_with_text();
+        let before = p.clone();
+        let e = apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "fontsize": 28 }) }).unwrap_err();
+        assert_eq!(e, "Nothing was changed: \"fontsize\" doesn't exist; did you mean \"font_size\"?");
+        assert_eq!(p, before);
+    }
+
+    #[test]
+    fn a_widget_cannot_move_inside_itself() {
+        let mut p = Project::blank("Move");
+        let mut outer = Node::new(crate::model::Kind::Column);
+        let inner = Node::new(crate::model::Kind::Row);
+        let (outer_id, inner_id) = (outer.id, inner.id);
+        outer.children.push(inner);
+        p.pages[0].root.children.push(outer);
+        let before = p.clone();
+        assert!(apply(&mut p, Command::MoveWidget { page: "HomePage".into(), widget_id: outer_id, parent_id: inner_id, index: None }).is_err());
+        assert_eq!(p, before);
+    }
+}

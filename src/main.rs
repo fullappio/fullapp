@@ -82,6 +82,8 @@ mod color_sampler;
 #[cfg(target_os = "macos")]
 mod clipboard;
 mod values;
+mod diagnostics;
+mod commands;
 #[cfg(test)]
 mod baseline;
 mod theme;
