@@ -979,7 +979,7 @@ pub(crate) const WHOLE_FIELDS: [&str; 4] = ["color", "fill", "border_color", "ba
 /// (`fix_node`) gives the same widgets: on travel_app, a widget goes from ≈ 10 KB to a few hundred bytes.
 pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
     let mut v = serde_json::to_value(n).unwrap_or_default();
-    let template = serde_json::to_value(crate::model::Node::new(n.kind)).unwrap_or_default();
+    let template = serde_json::to_value(crate::widgets::template(n.kind)).unwrap_or_default();
     strip_defaults(&mut v, &template);
     v["id"] = serde_json::json!(n.id);
     v["kind"] = serde_json::to_value(n.kind).unwrap_or_default();
@@ -992,7 +992,11 @@ pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
             false => v["props"] = serde_json::Value::Object(props),
         }
     }
+    // No children left: said so when a new widget of the kind comes with some (StaggeredView's photos), or reading
+    // it back gave them again.
+    let template_children = template.get("children").and_then(|c| c.as_array()).is_some_and(|c| !c.is_empty());
     match n.children.is_empty() {
+        true if template_children => v["children"] = serde_json::json!([]),
         true => { v.as_object_mut().map(|o| o.remove("children")); }
         false => v["children"] = serde_json::Value::Array(n.children.iter().map(compact_node).collect()),
     }
@@ -1027,7 +1031,7 @@ fn strip_defaults(v: &mut serde_json::Value, template: &serde_json::Value) {
 fn fix_node(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
     let kind_v = v.get("kind").cloned().ok_or("a widget has no \"kind\"")?;
     let kind: crate::model::Kind = serde_json::from_value(kind_v.clone()).map_err(|_| format!("unknown widget kind {kind_v}"))?;
-    let template = serde_json::to_value(crate::model::Node::new(kind)).unwrap_or_default();
+    let template = serde_json::to_value(crate::widgets::template(kind)).unwrap_or_default();
     // Props under the registry's names (crate::widgets: fontSize, textAlign…) are set through it once the rest is
     // complete; stored names are read as they are.
     let names = crate::widgets::agent_names(kind);
@@ -2757,6 +2761,30 @@ mod check_tests {
 #[cfg(test)]
 mod compact_tests {
     use super::*;
+
+    /// A stored photo with the seed a new widget would get, and a StaggeredView with no children left, read back as
+    /// they were (the seed was left out and came back as another photo; the children came back as the 6 defaults).
+    #[test]
+    fn seeded_photos_and_emptied_children_read_back_the_same() {
+        use crate::model::{Kind, Node};
+        let read_back = |n: &Node| {
+            let mut v = compact_node(n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            serde_json::from_value::<Node>(v).unwrap()
+        };
+        let mut image = Node::new(Kind::Image);
+        // The seed a new photo gets comes from the next ids (model::default_photo), and compact_node / fix_node make
+        // new widgets to compare with: a photo with one of the next few seeds used to come back as another one.
+        for offset in 1..=8 {
+            for _ in 0..10 {
+                image.props.image_path = format!("https://picsum.photos/seed/{}/600", (crate::model::new_id() + offset) % 1000);
+                assert!(read_back(&image) == image, "the photo changed (seed offset {offset})");
+            }
+        }
+        let mut empty = Node::new(Kind::StaggeredView);
+        empty.children.clear();
+        assert!(read_back(&empty) == empty, "the emptied StaggeredView got children back");
+    }
 
     /// Every widget of every test project comes back the same after compact_node → fix_node.
     #[test]

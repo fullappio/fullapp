@@ -722,19 +722,13 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 
 - `integration_pages::…supabase_schema_button…` et `dart_preview::serves_flutter_assets…` : petits serveurs locaux,
   échecs rares de délai ; passent seuls.
-- `ai_builder::compact_tests::compact_widgets_read_back_the_same` : 1 échec vu sur 23 passages complets (et un
-  autre échec non identifié), jamais seul (3 sur 3). Cause non trouvée : aucun état global dans les lectures et
-  écritures du registre. À la prochaine occurrence, garder le message complet (projet, type et numéro du widget).
-- 16/11 (Card, RichText) : `dart_preview::tests::serves_flutter_assets_without_traversal_or_host_rebinding` a échoué
-  une fois sur 4 passages complets (`assertion failed: TcpStream::connect(&address).is_err()`, dart_preview.rs:877 :
-  le port répondait encore après l'arrêt du serveur) ; passé au passage suivant.
-- 16/11 (TextField) : `integration_pages::tests::supabase_schema_button_imports_the_current_environments_real_response`
-  a échoué une fois sur 3 passages complets (`called Result::unwrap() on an Err value: Os { code: 35, kind: WouldBlock,
-  message: "Resource temporarily unavailable" }`, integration_pages.rs:1279, puis `Any { .. }` à la ligne 1320) ; passé au
-  passage suivant.
-- 16/11 (6A) : le même test `supabase_schema_button_imports_the_current_environments_real_response` a échoué une fois
-  (premier passage complet, sur le commit des références T4 / T5 ; mêmes messages : `Os { code: 35, kind:
-  WouldBlock, … }` à integration_pages.rs:1279, puis `Any { .. }` à la ligne 1320) ; passé au passage suivant.
+- `ai_builder::compact_tests::compact_widgets_read_back_the_same` (et `grids_with_their_props_read_back_the_same`) :
+  **cause trouvée et corrigée le 16/11** — un vrai bug, pas un défaut de test. Un widget neuf reçoit une photo
+  d'exemple à graine variable (`model::default_photo`, tirée du compteur d'identifiants) ; la vue de l'agent comparait
+  aux widgets neufs, donc une photo stockée qui tombait sur la graine du moment (≈ 1 / 1 000) disparaissait de la vue
+  et revenait comme une autre photo. Les modèles de comparaison sont maintenant fixes (`widgets::template`) ; test
+  `seeded_photos_and_emptied_children_read_back_the_same` (échoue sans la correction). Au passage : un StaggeredView
+  sans enfants récupérait ses 6 photos d'exemple après un aller-retour ; corrigé aussi.
 
 ### Bugs trouvés pendant la migration (non corrigés : l'export reste identique, à décider)
 

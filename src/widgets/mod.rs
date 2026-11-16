@@ -132,6 +132,27 @@ pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
     ALL.iter().copied().find(|s| s.kind == kind)
 }
 
+/// A new widget of the kind, to compare the agent's view with and to complete what the agent left out. Node::new
+/// gives each new photo a varying seed (model::default_photo); here the seed is fixed. Otherwise a stored photo that
+/// happened to have the template's seed was left out of the agent's view and came back as another photo.
+pub fn template(kind: Kind) -> Node {
+    fn fix(v: &mut Value) {
+        match v {
+            Value::String(s) if s.strip_prefix("https://picsum.photos/seed/").and_then(|r| r.strip_suffix("/600")).is_some_and(|n| n.parse::<u64>().is_ok()) => {
+                *s = TEMPLATE_PHOTO.into();
+            }
+            Value::Object(o) => o.values_mut().for_each(fix),
+            Value::Array(a) => a.iter_mut().for_each(fix),
+            _ => {}
+        }
+    }
+    let mut v = serde_json::to_value(Node::new(kind)).unwrap_or_default();
+    fix(&mut v);
+    serde_json::from_value(v).unwrap_or_else(|_| Node::new(kind))
+}
+
+const TEMPLATE_PHOTO: &str = "https://picsum.photos/seed/0/600";
+
 /// The kinds the registry describes, for the agent: "Text, Divider, …".
 pub fn described_kinds() -> String {
     ALL.iter().map(|s| format!("{:?}", s.kind)).collect::<Vec<_>>().join(", ")
@@ -321,7 +342,7 @@ pub fn normalize_hex_colors(v: &mut Value) {
 /// stored props, each only when it differs from a new widget of the kind. `stored` is the compact stored props.
 pub fn agent_props(n: &Node, stored: &mut Map<String, Value>) {
     let Some(spec) = spec(n.kind) else { return };
-    let fresh = Node::new(n.kind);
+    let fresh = template(n.kind);
     for prop in spec.props {
         for field in prop.fields {
             stored.remove(field.split('.').next().unwrap_or(field));
@@ -370,7 +391,7 @@ pub fn agent_names(kind: Kind) -> Vec<String> {
 /// What the agent is told about a kind: its props with type, default, choices and help.
 pub fn schema(kind: Kind) -> Option<Value> {
     let spec = spec(kind)?;
-    let fresh = Node::new(kind);
+    let fresh = template(kind);
     let props: Map<String, Value> = spec
         .props
         .iter()
