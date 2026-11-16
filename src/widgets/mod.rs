@@ -678,6 +678,96 @@ mod tests {
         ]);
     }
 
+    /// Buttons in their main states: a new Button with an action; an icon at the end with its padding and colour,
+    /// Disable (with its condition from a variable, its colours) and the hover style, without the loading indicator,
+    /// sized in %; a focus border, with the padding around it and an alignment; a theme widget style applied; the
+    /// text and most rows from variables; a translated text with every text style setting, ∞ wide, its own corners.
+    /// The code the generator wrote before Button moved to the registry.
+    #[test]
+    fn buttons_export_as_before() {
+        use crate::model::{Action, ActionFlow, Align9, ColorRef, SizeMode, Trigger, VarType};
+        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+            p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        };
+        let mut p = Project::blank("Buttons");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "home"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let plain = Node::new(Kind::Button).on_tap(Action::ShowSnackBar { message: "Tapped".into(), millis: 4000 });
+        let mut icon = Node::new(Kind::Button).on_tap(Action::NavigateBack);
+        icon.props.icon = "star".into();
+        icon.props.icon_size = 18.0;
+        icon.props.button.icon_color = ColorRef::theme("Primary Text");
+        icon.props.button.icon_trailing = true;
+        icon.props.button.icon_padding = [4.0, 0.0, 0.0, 0.0];
+        icon.props.button.disable_options = true;
+        bind(&mut icon.props, "disabled", "flag", "Boolean");
+        icon.props.button.disabled_color = ColorRef::theme("Alternate");
+        icon.props.button.disabled_text_color = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+        icon.props.button.hover_style = true;
+        icon.props.button.hover_color = ColorRef::theme("Accent 1");
+        icon.props.button.hover_text_color = ColorRef::theme("Primary Text");
+        icon.props.button.hover_border_color = ColorRef::theme("Secondary");
+        icon.props.button.hover_elevation = Some(2.0);
+        icon.props.button.show_loading = false;
+        icon.props.width_mode = SizeMode::Fixed;
+        icon.props.width = 50.0;
+        icon.props.spec.insert("width_unit".into(), "%".into());
+        let mut focused = Node::new(Kind::Button);
+        focused.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
+        focused.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, padding: 2.0, ..Default::default() });
+        focused.props.spec.insert("outer_padding".into(), "4,8,4,8".into());
+        focused.props.align = Align9 { x: 0, y: 0 };
+        let mut style = crate::theme_widgets::create(&p, Kind::Button);
+        style.props.fill = ColorRef::theme("Secondary");
+        style.props.border_color = ColorRef::theme("Primary");
+        style.props.border_width = 1.5;
+        style.props.radius = 20.0;
+        style.props.elevation = 3.0;
+        style.props.padding = [24.0, 4.0, 24.0, 4.0];
+        style.props.style = "Body Large".into();
+        p.theme.widgets.push(style.clone());
+        let mut themed = Node::new(Kind::Button).on_tap(Action::NavigateBack);
+        crate::theme_widgets::apply(&style, &mut themed);
+        let mut bound = Node::new(Kind::Button);
+        for (key, name, ty) in [("text", "name", "String"), ("color", "tint", "Color"), ("fill", "tint", "Color"), ("font_size", "value", "Double"), ("line_height", "value", "Double"),
+            ("letter_spacing", "value", "Double"), ("elevation", "value", "Double"), ("border_color", "tint", "Color"), ("border_width", "value", "Double"), ("radius", "value", "Double"),
+            ("width", "value", "Double"), ("height", "value", "Double"), ("icon", "name", "String"), ("icon_size", "value", "Double"), ("icon_color", "tint", "Color"), ("show_loading", "flag", "Boolean")] {
+            bind(&mut bound.props, key, name, ty);
+        }
+        bound.props.icon = "add".into();
+        let mut translated = Node::new(Kind::Button).on_tap(Action::NavigateBack);
+        translated.props.text = "Réserver".into();
+        translated.props.style = "Label Large".into();
+        translated.props.button.font_family = "Inter".into();
+        translated.props.button.font_weight = 700;
+        translated.props.font_size = 18.0;
+        translated.props.italic = true;
+        translated.props.underline = true;
+        translated.props.button.strikethrough = true;
+        translated.props.button.letter_spacing = 0.5;
+        translated.props.button.line_height = 1.4;
+        translated.props.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+        translated.props.width_mode = SizeMode::Fill;
+        translated.props.height = 48.0;
+        translated.props.spec.insert("radii".into(), "4,8,12,16".into());
+        translated.props.padding = [8.0; 4];
+        p.pages[0].root.children = vec![plain, icon, focused, themed, bound, translated];
+        crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
+        let source = crate::localization::sources(&p).into_iter().find(|s| s.text == "Réserver").unwrap();
+        crate::settings::set_rows(&mut p, "lang.translations", &[vec![source.key.clone(), "fr".into(), "Réserver (fr)".into()]]);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let start = code.find("FFButtonWidget(").map(|i| code[..i].rfind('\n').unwrap() + 1).unwrap();
+        let end = start + code[start..].find("\n          ],").unwrap();
+        let got = &code[start..end];
+        // The variable on the width (and height) adds a SizedBox around the button as well as its own size; the icon
+        // from a String variable keeps the icon chosen; the padding is FFButtonOptions' own, the padding around it is
+        // spec "outer_padding"; the focus border wraps the button, outside its alignment and padding.
+        let expected = "            FFButtonWidget(\n              onPressed: () async {\n                ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                ScaffoldMessenger.of(context).showSnackBar(\n                  SnackBar(content: Text(FFLocalizations.of(context).getText('txt_d1a50e852b3314b7', fallback: 'Tapped', variables: {})), duration: Duration(milliseconds: 4000)),\n                );\n              },\n              text: FFLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),\n              options: FFButtonOptions(\n                iconPadding: EdgeInsets.all(0.0),\n                height: 40.0,\n                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n                color: FlutterFlowTheme.of(context).primary,\n                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),\n                elevation: 0.0,\n                borderRadius: BorderRadius.circular(8.0),\n              ),\n            ),\n            FFButtonWidget(\n              onPressed: (FFAppState().flag) ? null : () async {\n                context.safePop();\n              },\n              text: FFLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),\n              icon: Icon(Icons.star, size: 18.0),\n              showLoadingIndicator: false,\n              options: FFButtonOptions(\n                iconColor: FlutterFlowTheme.of(context).primaryText,\n                iconPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 0.0, 0.0),\n                iconAlignment: IconAlignment.end,\n                disabledColor: FlutterFlowTheme.of(context).alternate,\n                disabledTextColor: Color(0xFF112233),\n                hoverColor: FlutterFlowTheme.of(context).accent1,\n                hoverTextColor: FlutterFlowTheme.of(context).primaryText,\n                hoverBorderSide: BorderSide(color: FlutterFlowTheme.of(context).secondary, width: 1.0),\n                hoverElevation: 2.0,\n                width: MediaQuery.sizeOf(context).width * 0.50,\n                height: 40.0,\n                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n                color: FlutterFlowTheme.of(context).primary,\n                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),\n                elevation: 0.0,\n                borderRadius: BorderRadius.circular(8.0),\n              ),\n            ),\n            FFFocusIndicator(\n              border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0),\n              borderRadius: BorderRadius.circular(8.0),\n              padding: EdgeInsets.all(2.0),\n              child:\n              Padding(padding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), child:\n                FFButtonWidget(\n                  onPressed: () async {\n                    context.safePop();\n                  },\n                  text: FFLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),\n                  options: FFButtonOptions(\n                    iconPadding: EdgeInsets.all(0.0),\n                    height: 40.0,\n                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n                    color: FlutterFlowTheme.of(context).primary,\n                    textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),\n                    elevation: 0.0,\n                    borderRadius: BorderRadius.circular(8.0),\n                  ),\n                ),\n              ),\n            ),\n            FFButtonWidget(\n              onPressed: () async {\n                context.safePop();\n              },\n              text: FFLocalizations.of(context).getText('txt_0312976fe9da5951', fallback: 'Button', variables: {}),\n              options: FFButtonOptions(\n                iconPadding: EdgeInsets.all(0.0),\n                height: 40.0,\n                padding: EdgeInsetsDirectional.fromSTEB(24.0, 4.0, 24.0, 4.0),\n                color: FlutterFlowTheme.of(context).secondary,\n                textStyle: FlutterFlowTheme.of(context).bodyLarge.override(color: Color(0xFFFFFFFF)),\n                elevation: 3.0,\n                borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 1.5),\n                borderRadius: BorderRadius.circular(20.0),\n              ),\n            ),\n            SizedBox(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), child:\n              FFButtonWidget(\n                onPressed: () async {\n                },\n                text: FFAppState().name,\n                icon: Icon(Icons.add, size: (FFAppState().value).toDouble()),\n                showLoadingIndicator: FFAppState().flag,\n                options: FFButtonOptions(\n                  iconColor: FFAppState().tint,\n                  iconPadding: EdgeInsets.all(0.0),\n                  width: (FFAppState().value).toDouble(),\n                  height: (FFAppState().value).toDouble(),\n                  padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),\n                  color: FFAppState().tint,\n                  textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble(), letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble()),\n                  elevation: (FFAppState().value).toDouble(),\n                  borderSide: BorderSide(color: FFAppState().tint, width: (FFAppState().value).toDouble()),\n                  borderRadius: BorderRadius.circular((FFAppState().value).toDouble()),\n                ),\n              ),\n            ),\n            FFButtonWidget(\n              onPressed: () async {\n                context.safePop();\n              },\n              text: FFLocalizations.of(context).getText('txt_cbd20f75d75e6136', fallback: 'Réserver', variables: {}),\n              options: FFButtonOptions(\n                iconPadding: EdgeInsets.all(0.0),\n                width: double.infinity,\n                height: 48.0,\n                padding: EdgeInsets.all(8.0),\n                color: FlutterFlowTheme.of(context).primary,\n                textStyle: FlutterFlowTheme.of(context).labelLarge.override(color: Color(0xFFFFFFFF), fontFamily: 'Inter', fontWeight: FontWeight.w700, fontSize: 18.0, fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),\n                elevation: 0.0,\n                borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),\n              ),\n            ),";
+        assert_eq!(got, expected, "\n{got}");
+    }
+
     /// The layout widgets' problems, in the order the issues list gives them: nested dynamic children below a
     /// Column, Row, Flex, Stack, Wrap, ListView and GridView, nested primary scrollables, a Row whose children hold
     /// a RichTextSpan. The list FlowApp::issues gave before Row, Column and Flex moved to the registry.

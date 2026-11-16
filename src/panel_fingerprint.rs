@@ -28,6 +28,15 @@ mod tests {
                 crate::media::preset(&ctx, &source, state);
             }
         }
+        // A theme widget style the widget uses (its Widget Styling row names it).
+        if node.props.widget_theme != 0 {
+            let mut style = crate::theme_widgets::create(&project, node.kind);
+            style.id = node.props.widget_theme;
+            style.name = "PrimaryButton".into();
+            style.props = node.props.clone();
+            style.props.widget_theme = 0;
+            project.theme.widgets.push(style);
+        }
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -612,6 +621,86 @@ mod tests {
             ("bound", image(Kind::CircleImage, |p| { bind(p, "width", "Double"); bind(p, "error_image", "Boolean"); })),
             ("other_height", image(Kind::CircleImage, |p| { p.width = 120.0; p.height = 80.0; p.image_fit = ImageFit::Contain; })),
         ]
+    }
+
+    /// The Button panel: new; every text style row set; an icon at the start, then at the end with its padding; fill,
+    /// border, elevation and each corner its own radius; the button's padding; fixed, % and ∞ sizes; Disable with its
+    /// condition, colours and preview; the hover style with every row; no loading indicator; an action with a focus
+    /// border; a theme widget style; the text and the other ⚙ from variables.
+    fn button_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::Button, |_| {})),
+            ("text_style", node(Kind::Button, |p| {
+                p.text = "Buy now".into();
+                p.style = "Body Large".into();
+                p.button.font_family = "Inter".into();
+                p.button.font_weight = 700;
+                p.italic = true;
+                p.underline = true;
+                p.button.strikethrough = true;
+                p.font_size = 18.0;
+                p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+                p.button.line_height = 1.4;
+                p.button.letter_spacing = 0.5;
+                p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+                p.text_overflow = Some(TextOverflowMode::Ellipsis);
+            })),
+            ("icon_leading", node(Kind::Button, |p| { p.icon = "star".into(); p.icon_size = 20.0; p.button.icon_color = ColorRef::theme("Primary Text"); })),
+            ("icon_trailing", node(Kind::Button, |p| { p.icon = "add".into(); p.button.icon_trailing = true; p.button.icon_padding = [4.0, 0.0, 0.0, 0.0]; })),
+            ("style", node(Kind::Button, |p| {
+                p.fill = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+                p.border_color = ColorRef::theme("Secondary");
+                p.border_width = 2.0;
+                p.elevation = 3.0;
+                p.radius = 16.0;
+                p.spec.insert("radii".into(), "4,8,12,16".into());
+            })),
+            ("padding", node(Kind::Button, |p| p.padding = [8.0, 4.0, 8.0, 4.0])),
+            ("size_fixed", node(Kind::Button, |p| { p.width_mode = SizeMode::Fixed; p.width = 200.0; p.height = 50.0; })),
+            ("size_percent", node(Kind::Button, |p| {
+                p.width_mode = SizeMode::Fixed;
+                p.width = 50.0;
+                p.spec.insert("width_unit".into(), "%".into());
+                p.height = 10.0;
+                p.spec.insert("height_unit".into(), "%".into());
+            })),
+            ("size_infinite", node(Kind::Button, |p| p.width_mode = SizeMode::Fill)),
+            ("disabled", node(Kind::Button, |p| {
+                p.button.disable_options = true;
+                p.button.disabled_color = ColorRef::theme("Alternate");
+                p.button.disabled_text_color = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+                p.button.disable_preview = true;
+                bind(p, "disabled", "Boolean");
+            })),
+            ("hover", node(Kind::Button, |p| {
+                p.button.hover_style = true;
+                p.button.hover_color = ColorRef::theme("Accent 1");
+                p.button.hover_border_color = ColorRef::theme("Secondary");
+                p.button.hover_text_color = ColorRef::Custom([0x44, 0x55, 0x66, 0xFF]);
+                p.button.hover_elevation = Some(2.5);
+            })),
+            ("no_loading", node(Kind::Button, |p| p.button.show_loading = false)),
+            ("focus_border", {
+                let mut n = node(Kind::Button, |_| {});
+                n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
+                n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
+                n
+            }),
+            ("theme_style", node(Kind::Button, |p| { p.widget_theme = 777; p.fill = ColorRef::theme("Secondary"); p.radius = 20.0; })),
+            ("bound", node(Kind::Button, |p| {
+                p.icon = "add".into();
+                for (key, ty) in [("text", "String"), ("color", "Color"), ("font_size", "Double"), ("line_height", "Double"), ("letter_spacing", "Double"), ("width", "Double"), ("height", "Double"),
+                    ("fill", "Color"), ("elevation", "Double"), ("border_color", "Color"), ("border_width", "Double"), ("radius", "Double"), ("show_loading", "Boolean"), ("icon", "String"),
+                    ("icon_size", "Double"), ("icon_color", "Color")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_button() {
+        compare("button", button_configurations());
     }
 
     #[test]
