@@ -1450,9 +1450,11 @@ impl FlowApp {
                 if let Some(warning) = crate::inspector::missing_semantic_label_warning(p, n) {
                     v.push((1, warning, Some((pg.id, n.id))));
                 }
-                // TextCodeGen.projectErrorsInternal (0x4e4800).
-                if n.kind == Kind::Text && n.props.selectable && n.flows.iter().any(|f| !f.actions.is_empty()) {
-                    v.push((2, "Text widget cannot have actions when selectable.".into(), Some((pg.id, n.id))));
+                // The rules of the widget's kind in the registry (crate::widgets).
+                if let Some(spec) = crate::widgets::spec(n.kind) {
+                    for (severity, message) in (spec.rules)(p, n) {
+                        v.push((severity, message, Some((pg.id, n.id))));
+                    }
                 }
                 // RichTextSpanCodeGen.projectErrorsInternal (0x4e1204).
                 for c in n.children.iter().filter(|c| c.kind == Kind::RichTextSpan && n.kind != Kind::RichText) {

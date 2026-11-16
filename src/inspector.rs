@@ -1775,7 +1775,16 @@ pub fn insert_additional(code: &str, kind: Kind, arguments: &str) -> String {
         Kind::ListView if code.contains("ScrollablePositionedList.") => "ScrollablePositionedList.",
         _ => kind.dart_name(),
     };
-    let Some(start) = code.find(constructor).and_then(|start| code[start..].find('(').map(|i|start+i)) else { return code.into() };
+    // A Text's constructor is Text, AutoSizeText or GradientText, maybe inside a SelectionArea or an
+    // AnimatedDefaultTextStyle: the first one standing as a word (not the "Text" of "TextStyle").
+    let found = if kind == Kind::Text {
+        code.match_indices("Text(").map(|(i, _)| i)
+            .find(|&i| { let before = &code[..i]; before.is_empty() || before.ends_with("AutoSize") || before.ends_with("Gradient") || !before.ends_with(|c: char| c.is_alphanumeric() || c == '_') })
+            .map(|i| i + "Text".len())
+    } else {
+        code.find(constructor).and_then(|start| code[start..].find('(').map(|i|start+i))
+    };
+    let Some(start) = found else { return code.into() };
     let mut depth = 0; let mut quote = None; let mut escaped = false;
     for (i, c) in code[start..].char_indices() {
         if escaped { escaped = false; continue; }

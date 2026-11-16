@@ -89,7 +89,7 @@ pub fn app_text_selection(project: &Project) -> bool {
     crate::settings::get(project, "app.text_selection", "false") == "true"
 }
 
-fn color(c: &ColorRef) -> String {
+pub(crate) fn color(c: &ColorRef) -> String {
     match c {
         ColorRef::Theme(n) => format!("FlutterFlowTheme.of(context).{}", camel(n)),
         ColorRef::Custom(v) => format!("Color(0x{:02X}{:02X}{:02X}{:02X})", v[3], v[0], v[1], v[2]),
@@ -176,7 +176,7 @@ fn text_look_widget(text: &str, look: &crate::model::TextLook) -> String {
     format!("Text({text}, style: {style}{rest})")
 }
 
-fn style(name: &str) -> String {
+pub(crate) fn style(name: &str) -> String {
     format!("FlutterFlowTheme.of(context).{}", camel(name))
 }
 
@@ -283,10 +283,12 @@ fn cross_axis(c: CrossAxis) -> &'static str {
     }
 }
 
-struct Gen<'a> {
-    project: &'a Project,
-    out: String,
-    uses_state: bool,
+pub(crate) struct Gen<'a> {
+    pub(crate) project: &'a Project,
+    pub(crate) out: String,
+    pub(crate) uses_state: bool,
+    /// Imports the code written so far needs, declared where it is built (crate::dart::Call::imports).
+    pub(crate) imports: std::collections::BTreeSet<&'static str>,
 }
 
 impl<'a> Gen<'a> {
@@ -300,7 +302,7 @@ impl<'a> Gen<'a> {
         crate::bindings::dart_value(self.project, p, "icon").unwrap_or_else(|| icon(&p.icon))
     }
 
-    fn bound_text(&self, p: &Props, key: &str, value: &str) -> String {
+    pub(crate) fn bound_text(&self, p: &Props, key: &str, value: &str) -> String {
         match crate::bindings::dart_value(self.project, p, key) {
             // A text showing a value that isn't text (a date, a number) writes it as text.
             Some(v) if p.bindings.get(key).and_then(|b| b.ty).is_some_and(|t| t != VarType::String) => format!("({v}).toString()"),
@@ -329,15 +331,15 @@ impl<'a> Gen<'a> {
         crate::bindings::dart_value(self.project, p, "options").unwrap_or_else(|| format!("[{}]", written.join(", ")))
     }
 
-    fn bound_color(&self, p: &Props, key: &str, value: &ColorRef) -> String {
+    pub(crate) fn bound_color(&self, p: &Props, key: &str, value: &ColorRef) -> String {
         crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| color(value))
     }
 
-    fn number<T: std::fmt::Display>(&self, p: &Props, key: &str, value: T) -> crate::bindings::Number<T> {
+    pub(crate) fn number<T: std::fmt::Display>(&self, p: &Props, key: &str, value: T) -> crate::bindings::Number<T> {
         crate::bindings::number(self.project, p, key, value)
     }
 
-    fn integer<T: std::fmt::Display>(&self, p: &Props, key: &str, value: T) -> String {
+    pub(crate) fn integer<T: std::fmt::Display>(&self, p: &Props, key: &str, value: T) -> String {
         crate::bindings::dart_value(self.project, p, key).map(|v| format!("({v}).toInt()")).unwrap_or_else(|| value.to_string())
     }
 
@@ -366,6 +368,16 @@ impl<'a> Gen<'a> {
             Some(format!("MediaQuery.sizeOf(context).{key} * {:.2}", value / 100.0))
         }
         else { dim(mode, value) }
+    }
+
+    /// Write a call built as a tree (crate::dart).
+    pub(crate) fn call(&mut self, c: &crate::dart::Call, ind: usize) {
+        self.imports.extend(c.all_imports());
+        let mut lines = vec![];
+        c.lines(ind, &mut lines);
+        for (i, l) in lines {
+            self.line(i, &l);
+        }
     }
 
     fn line(&mut self, ind: usize, s: &str) {
@@ -794,7 +806,7 @@ impl<'a> Gen<'a> {
     }
 
     fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
-        let mut g=Gen{project:self.project,out:String::new(),uses_state:false};
+        let mut g=Gen{project:self.project,out:String::new(),uses_state:false,imports:Default::default()};
         if !variable.is_empty() {g.line(0,&format!("safeSetState(() {{ _ffValues['{}'] = {variable}; }});",n.id));}
         for flow in &n.flows {if triggers.contains(&flow.trigger) {
             let conditional=match flow.trigger {Trigger::OnToggledOn=>Some(format!("{variable} == true")),Trigger::OnToggledOff=>Some(format!("{variable} == false")),_=>None};
@@ -1353,104 +1365,10 @@ impl<'a> Gen<'a> {
         let p = &n.props;
         let widget_id = n.id;
         match n.kind {
-            // textCodeBuild (0x41c35c): a selectable text sits in a SelectionArea unless the whole
-            // app already is one (projectHasAppWideTextSelection 0x41d0a4).
-            Kind::Text if p.selectable && !app_text_selection(self.project) => {
-                self.line(ind, "SelectionArea(child:");
-                let mut plain = n.clone();
-                plain.props.selectable = false;
-                self.node(&plain, ind + 1);
-                self.line(ind, "),");
-            }
-            // textCodeBuild (0x41ccc4-0x41cea4): "Animate Changes" puts the text style in an
-            // AnimatedDefaultTextStyle with the duration and, when set, the curve.
-            Kind::Text if p.text_animation.is_some() && p.text_gradient.is_none() && !p.auto_size => {
-                let animation = p.text_animation.clone().unwrap_or_default();
-                let mut plain = n.clone();
-                plain.props.text_animation = None;
-                let inner = {
-                    let mut g = Gen { project: self.project, out: String::new(), uses_state: false };
-                    g.node(&plain, 0);
-                    self.uses_state |= g.uses_state;
-                    g.out
-                };
-                let style_line = inner.lines().find(|l| l.trim_start().starts_with("style: ")).map(|l| l.trim().to_string());
-                self.line(ind, "AnimatedDefaultTextStyle(");
-                if let Some(style) = &style_line {
-                    self.line(ind + 1, style);
-                }
-                self.line(ind + 1, &format!("duration: Duration(milliseconds: {}),", animation.duration_ms.round() as i64));
-                if let Some(curve) = &animation.curve {
-                    self.line(ind + 1, &format!("curve: Curves.{},", crate::actions::curve_name(curve)));
-                }
-                self.line(ind + 1, "child:");
-                for line in inner.lines().filter(|l| !l.trim_start().starts_with("style: ")) {
-                    self.line(ind + 2, line);
-                }
-                self.line(ind, "),");
-            }
+            // The registry's Text (crate::widgets::text): the widget itself, without the wrappers above.
             Kind::Text => {
-                // textCodeBuild (0x41c35c): GradientText, else AutoSizeText, else Text.
-                let widget = if p.text_gradient.is_some() { "GradientText" } else if p.auto_size { "AutoSizeText" } else { "Text" };
-                self.line(ind, &format!("{widget}({},", self.bound_text(p, "text", &p.text)));
-                if p.text_align != TextAlignment::Start {
-                    self.line(ind + 1, &format!("textAlign: TextAlign.{},", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
-                }
-                // A gradient doesn't allow Max Lines (0xe28730); Max Lines can be a variable.
-                if (p.max_lines > 0 || p.bindings.contains_key("max_lines")) && p.text_gradient.is_none() {
-                    self.line(ind + 1, &format!("maxLines: {},", self.integer(p, "max_lines", p.max_lines as i32)));
-                }
-                // _maybeOverflowReplacementCode (0x41d310): only when set.
-                if let Some(mode) = p.text_overflow {
-                    self.line(ind + 1, &format!("overflow: {},", mode.dart()));
-                }
-                if let Some(min) = p.min_font_size.filter(|_| p.auto_size && p.text_gradient.is_none()) {
-                    self.line(ind + 1, &format!("minFontSize: {min:.1},"));
-                }
-                if let Some(gradient) = &p.text_gradient {
-                    self.line(ind + 1, &format!("colors: [{}],", gradient.colors.iter().map(color).collect::<Vec<_>>().join(",")));
-                    if !gradient.radial {
-                        self.line(ind + 1, &format!("gradientDirection: {},", gradient.direction.dart()));
-                    }
-                    self.line(ind + 1, &format!("gradientType: {},", if gradient.radial { "GradientType.radial" } else { "GradientType.linear" }));
-                    if gradient.radial {
-                        // The radius as Dart prints the double (0x41c8b0).
-                        self.line(ind + 1, &format!("radius: {},", crate::shaders::dart_double(gradient.radius as f64)));
-                    }
-                }
-                let mut extra = String::new();
-                if p.color != ColorRef::None || p.bindings.contains_key("color") {
-                    extra.push_str(&format!("color: {}, ", self.bound_color(p, "color", &p.color)));
-                }
-                if p.font_size > 0.0 || p.bindings.contains_key("font_size") {
-                    extra.push_str(&format!("fontSize: {:.1}, ", self.number(p, "font_size", p.font_size)));
-                }
-                let b = &p.button;
-                if p.bold {
-                    extra.push_str("fontWeight: FontWeight.w600, ");
-                } else if b.font_weight != 400 {
-                    extra.push_str(&format!("fontWeight: FontWeight.w{}, ", b.font_weight));
-                }
-                if !b.font_family.is_empty() { extra.push_str(&format!("fontFamily: '{}', ", b.font_family.replace('\'', ""))); }
-                if p.italic { extra.push_str("fontStyle: FontStyle.italic, "); }
-                match (p.underline, b.strikethrough) {
-                    (true, true) => extra.push_str("decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), "),
-                    (true, false) => extra.push_str("decoration: TextDecoration.underline, "),
-                    (false, true) => extra.push_str("decoration: TextDecoration.lineThrough, "),
-                    _ => {}
-                }
-                if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") { extra.push_str(&format!("letterSpacing: {:.1}, ", self.number(p, "letter_spacing", b.letter_spacing))); }
-                if b.line_height > 0.0 || p.bindings.contains_key("line_height") { extra.push_str(&format!("lineHeight: {:.2}, ", self.number(p, "line_height", b.line_height))); }
-                if !b.text_shadows.is_empty() {
-                    let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
-                    extra.push_str(&format!("shadows: [{}], ", shadows.join(", ")));
-                }
-                if extra.is_empty() {
-                    self.line(ind + 1, &format!("style: {},", style(&p.style)));
-                } else {
-                    self.line(ind + 1, &format!("style: {}.override({}),", style(&p.style), extra.trim_end_matches(", ")));
-                }
-                self.line(ind, "),");
+                let c = crate::widgets::text::code(self, n);
+                self.call(&c, ind);
             }
             Kind::Timer => {
                 let f = &p.form;
@@ -3505,7 +3423,7 @@ fn hex(c: [u8; 4]) -> String {
 }
 
 pub fn page_file(project: &Project, page: &Page) -> CodeFile {
-    let mut g = Gen { project, out: String::new(), uses_state: false };
+    let mut g = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
     let class = pascal(&page.name);
     let body_start = g.out.len();
     g.node(&page.root, 4);
@@ -3537,12 +3455,11 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     if uses_focus_border(&page.root) {
         t.push_str("import '/flutter_flow/flutter_flow_focusable_action_detector.dart';\nimport '/flutter_flow/flutter_flow_styled_border.dart';\n");
     }
-    // TextCodeGen.requiredImportsInternal (0x40a73c).
-    if uses_text(&page.root, |p| p.auto_size && p.text_gradient.is_none()) {
-        t.push_str("import 'package:auto_size_text/auto_size_text.dart';\n");
-    }
-    if uses_text(&page.root, |p| p.text_gradient.is_some()) {
-        t.push_str("import 'package:simple_gradient_text/simple_gradient_text.dart';\n");
+    // TextCodeGen.requiredImportsInternal (0x40a73c): declared by the Text's code (crate::widgets::text).
+    for import in [crate::widgets::text::AUTO_SIZE_IMPORT, crate::widgets::text::GRADIENT_IMPORT] {
+        if g.imports.contains(import) {
+            t.push_str(&format!("import '{import}';\n"));
+        }
     }
     // ShaderWrapperCodeGen.requiredImportsInternal (0x40a0dc).
     if uses_kind(&page.root, Kind::ShaderWrapper) || uses_kind(&page.root, Kind::ShaderFill) {
@@ -3583,7 +3500,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
         t.push('\n');
     }
     {
-        let mut lg = Gen { project, out: String::new(), uses_state: false };
+        let mut lg = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
         lg.actions(3, &page.on_load);
         t.push_str("  @override\n  void initState() {\n    super.initState();\n    ffVariableServices.addListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }\n    SchedulerBinding.instance.addPostFrameCallback((_) async {\n");
         t.push_str(&lg.out);
@@ -3772,7 +3689,7 @@ thread_local! {
 pub fn current_component() -> Option<u64> { CURRENT_COMPONENT.with(|c| c.get()) }
 
 pub fn component_file(project: &Project, c: &Component) -> CodeFile {
-    let mut g = Gen { project, out: String::new(), uses_state: false };
+    let mut g = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
     CURRENT_COMPONENT.with(|cell| cell.set(Some(c.id)));
     g.node(&c.root, 2);
     CURRENT_COMPONENT.with(|cell| cell.set(None));
@@ -3801,16 +3718,12 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     } else {
         text
     };
-    let text = if uses_text(&c.root, |p| p.auto_size && p.text_gradient.is_none()) {
-        text.replacen("import 'package:flutter/material.dart';", "import 'package:auto_size_text/auto_size_text.dart';\nimport 'package:flutter/material.dart';", 1)
-    } else {
-        text
-    };
-    let text = if uses_text(&c.root, |p| p.text_gradient.is_some()) {
-        text.replacen("import 'package:flutter/material.dart';", "import 'package:simple_gradient_text/simple_gradient_text.dart';\nimport 'package:flutter/material.dart';", 1)
-    } else {
-        text
-    };
+    let mut text = text;
+    for import in [crate::widgets::text::AUTO_SIZE_IMPORT, crate::widgets::text::GRADIENT_IMPORT] {
+        if g.imports.contains(import) {
+            text = text.replacen("import 'package:flutter/material.dart';", &format!("import '{import}';\nimport 'package:flutter/material.dart';"), 1);
+        }
+    }
     let text = if uses_kind(&c.root, Kind::ShaderWrapper) || uses_kind(&c.root, Kind::ShaderFill) {
         text.replacen("import 'package:flutter/material.dart';", "import 'package:material_palette/material_palette.dart';\nimport 'package:flutter/material.dart';", 1)
     } else {
@@ -5441,7 +5354,7 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
             let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
             format!("{ty}? {}, ", crate::actions::ident(&v.name))
         }).collect();
-        let mut g = Gen { project, out: String::new(), uses_state: false };
+        let mut g = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
         g.actions(1, &block.actions);
         if !block.description.trim().is_empty() { b.push_str(&format!("\n/// {}", block.description.trim().replace('\n', "\n/// "))); }
         b.push_str(&format!("\nFuture {name}(BuildContext context, {{{params}dynamic data}}) async {{\n{}}}\n", g.out));
@@ -5564,7 +5477,7 @@ pub fn export(project: &Project, dir: &std::path::Path) -> std::io::Result<usize
 
 /// One widget's exported code (for comparing with the original's "Copy Widget Code").
 pub fn widget_code(project: &Project, node: &Node) -> String {
-    let mut g = Gen { project, out: String::new(), uses_state: false };
+    let mut g = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
     g.node(node, 0);
     g.out
 }

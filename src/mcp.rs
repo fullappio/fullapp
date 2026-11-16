@@ -23,6 +23,7 @@ fn tools() -> Value {
     json!([
         { "name": "get_project", "description": "Summary of the builder project the person is working on: pages, components, app state, data types, theme colours, start page.", "inputSchema": { "type": "object", "properties": {} } },
         { "name": "get_page", "description": "One page or component with its whole widget tree (ids, kinds, props). Each widget lists only what differs from a new widget of its kind; send it back the same way.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
+        { "name": "get_schema", "description": "The props a widget kind takes (name, type, default, choices, help), for the kinds described so far (Text). Use these names in get_page, insert_widget and set_props.", "inputSchema": { "type": "object", "properties": { "kind": { "type": "string" } }, "required": ["kind"] } },
         { "name": "get_diagnostics", "description": "Check the project like the builder does: every error to fix with the page and widget it is on, warnings, and the problems that were there before your changes.", "inputSchema": { "type": "object", "properties": {} } },
         { "name": "get_widget_code", "description": "The Flutter code the builder generates for one widget (and its children).", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" } }, "required": ["page", "widget_id"] } },
         { "name": "add_page", "description": "Add a page to the project, optionally with its widget tree.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "route": { "type": "string" }, "root": widget, "set_initial": { "type": "boolean", "description": "Make it the page the app opens on" } }, "required": ["name"] } },
@@ -115,6 +116,12 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             return Ok(format!("{o}\nFull tree:\n{}", crate::ai_builder::compact_node(&r)));
         }
         "get_diagnostics" => return Ok(crate::ai_builder::check_report(&file(dir)).1),
+        "get_schema" => {
+            let kind: crate::model::Kind = serde_json::from_value(json!(s(a, "kind"))).map_err(|_| format!("unknown widget kind {}", s(a, "kind")))?;
+            return crate::widgets::schema(kind)
+                .map(|schema| serde_json::to_string_pretty(&schema).unwrap_or_default())
+                .ok_or(format!("{kind:?} isn't described in the registry yet: its props are the stored fields get_page shows"));
+        }
         "get_widget_code" => {
             let wid = a.get("widget_id").and_then(|x| x.as_u64()).ok_or("widget_id is missing")?;
             let n = find_mut(root_mut(&mut p, s(a, "page"))?, wid).ok_or(format!("no widget #{wid} on that page"))?.clone();
@@ -245,6 +252,9 @@ mod tests {
         let b = after.pages.iter().find(|x| x.name == "Booking").unwrap().root.find(button).unwrap().clone();
         assert_eq!(b.props.text, "Book now");
         assert!(call(&dir, "set_props", &json!({ "page": "Booking", "widget_id": button, "props": { "txt": "x" } })).unwrap_err().contains("did you mean \"text\"?"));
+        let schema = call(&dir, "get_schema", &json!({ "kind": "Text" })).unwrap();
+        assert!(schema.contains("\"fontSize\"") && schema.contains("\"textAlign\""), "{schema}");
+        assert!(call(&dir, "get_schema", &json!({ "kind": "Spaceship" })).is_err());
         assert!(call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("OK:") || call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("ERROR:"));
         assert!(call(&dir, "delete_page", &json!({ "page": "Nope" })).is_err());
     }

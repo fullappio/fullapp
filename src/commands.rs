@@ -93,7 +93,13 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
         }
         Command::SetProps { page, widget_id, props } => {
             let n = find_mut(root_mut(p, &page)?, widget_id).ok_or(format!("no widget #{widget_id} on that page"))?;
-            n.props = patched_props(&n.props, &props).map_err(|e| format!("Nothing was changed: {e}"))?;
+            // Props under the registry's names (fontSize, textAlign…) go through it; the others are stored fields.
+            let names = crate::widgets::agent_names(n.kind);
+            let mut rest = props.as_object().cloned().ok_or("Nothing was changed: props must be an object")?;
+            let mut named: serde_json::Map<String, Value> = names.iter().filter_map(|k| rest.remove(k).map(|v| (k.clone(), v))).collect();
+            let mut next = patched_props(&n.props, &Value::Object(rest), &names).map_err(|e| format!("Nothing was changed: {e}"))?;
+            crate::widgets::set_agent_props(n.kind, &mut next, &mut named).map_err(|e| format!("Nothing was changed: {e}"))?;
+            n.props = next;
             let keys: Vec<String> = props.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
             Ok(format!("Set {} on widget #{widget_id}", keys.join(", ")))
         }
@@ -117,11 +123,8 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
 }
 
 /// `props` with `patch` laid over it (objects field by field, colours and other whole values replaced). A field
-/// that doesn't exist is refused, with the nearest real name.
-fn patched_props(props: &Props, patch: &Value) -> Result<Props, String> {
-    if !patch.is_object() {
-        return Err("props must be an object".into());
-    }
+/// that doesn't exist is refused, with the nearest real name (a stored field or one of `names`).
+fn patched_props(props: &Props, patch: &Value, names: &[String]) -> Result<Props, String> {
     let before = serde_json::to_value(props).map_err(|e| e.to_string())?;
     let mut v = before.clone();
     lay_over(&mut v, patch);
@@ -129,8 +132,12 @@ fn patched_props(props: &Props, patch: &Value) -> Result<Props, String> {
     let next: Props = serde_ignored::deserialize(v, |path| unknown.push(path.to_string())).map_err(|e: serde_json::Error| e.to_string())?;
     if let Some(path) = unknown.first() {
         let (parent, field) = path.rsplit_once('.').unwrap_or(("", path));
-        let known: Vec<String> = parent.split('.').filter(|s| !s.is_empty()).try_fold(&before, |v, k| v.get(k))
+        let mut known: Vec<String> = parent.split('.').filter(|s| !s.is_empty()).try_fold(&before, |v, k| v.get(k))
             .and_then(|v| v.as_object()).map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        // The registry's names first: on a tie the first nearest name is suggested.
+        if parent.is_empty() {
+            known.splice(0..0, names.iter().cloned());
+        }
         let hint = crate::ai_builder::closest(field, &known).map(|k| format!("; did you mean \"{k}\"?")).unwrap_or_default();
         return Err(format!("\"{path}\" doesn't exist{hint}"));
     }
@@ -199,7 +206,7 @@ mod tests {
         let (mut p, id) = page_with_text();
         let before = p.clone();
         let e = apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "fontsize": 28 }) }).unwrap_err();
-        assert_eq!(e, "Nothing was changed: \"fontsize\" doesn't exist; did you mean \"font_size\"?");
+        assert_eq!(e, "Nothing was changed: \"fontsize\" doesn't exist; did you mean \"fontSize\"?");
         assert_eq!(p, before);
     }
 
@@ -214,5 +221,26 @@ mod tests {
         let before = p.clone();
         assert!(apply(&mut p, Command::MoveWidget { page: "HomePage".into(), widget_id: outer_id, parent_id: inner_id, index: None }).is_err());
         assert_eq!(p, before);
+    }
+}
+
+#[cfg(test)]
+mod registry_tests {
+    use super::*;
+
+    #[test]
+    fn set_props_takes_flutter_names_for_a_text() {
+        let mut p = Project::blank("Names");
+        let text = Node::new(crate::model::Kind::Text);
+        let id = text.id;
+        p.pages[0].root.children.push(text);
+        apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "fontSize": 28, "textAlign": "center", "color": "#FF5722", "maxLines": 2 }) }).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.font_size, n.props.text_align, n.props.max_lines), (28.0, crate::model::TextAlignment::Center, 2));
+        assert_eq!(n.props.color, crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]));
+        let e = apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "fontSze": 12 }) }).unwrap_err();
+        assert!(e.contains("did you mean \"fontSize\"?"), "{e}");
+        let e = apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "textAlign": "middle" }) }).unwrap_err();
+        assert!(e.contains("one of start, center, end, justify"), "{e}");
     }
 }

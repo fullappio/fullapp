@@ -84,6 +84,8 @@ mod clipboard;
 mod values;
 mod diagnostics;
 mod commands;
+mod dart;
+mod widgets;
 #[cfg(test)]
 mod baseline;
 mod theme;

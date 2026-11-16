@@ -720,10 +720,8 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     if get(p, "state.secure_persisted", "false") == "true" {
         add("flutter_secure_storage", "any", "Secure persisted app state".into());
     }
-    // TextCodeGen.requiredPackagesInternal (0x40c4a0); auto_size_text pinned as in round16/deps,
-    // simple_gradient_text's version estimated (not in that table).
-    if crate::codegen::project_uses_text(p, |t| t.auto_size && t.text_gradient.is_none()) { add("auto_size_text", "3.0.0", "Text Auto Size".into()); }
-    if crate::codegen::project_uses_text(p, |t| t.text_gradient.is_some()) { add("simple_gradient_text", "^1.3.0", "Text Gradient".into()); }
+    // TextCodeGen.requiredPackagesInternal (0x40c4a0), from the registry.
+    for (name, version, label) in crate::widgets::text::packages(p) { add(name, version, label.into()); }
     for (name, version) in crate::codegen::widget_dependencies(p) {
         add(&name, &version, "Widgets / action flows / API calls".into());
     }

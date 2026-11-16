@@ -952,7 +952,8 @@ regenerates the Flutter code under lib/ from it.\n\n\
   IconButton, TextField, Checkbox, Switch, DropDown, ChoiceChips, Calendar, ListTile, Divider, Spacer…). Copy the\n\
   shape of an existing widget of the same kind; props you leave out get their defaults.\n\
 - Use `\"id\": 0` for new pages and widgets: FlowCraft gives them unique ids.\n\
-- Colours: `{\"Theme\": \"primary\"}` (theme colour names from `theme`) or `{\"Hex\": \"#FF5722\"}`, as elsewhere in the file.\n\
+- Colours: `{\"Theme\": \"Primary\"}` (a theme colour name from `theme`), `{\"Custom\": [r, g, b, a]}` or `{\"Hex\": \"#FF5722\"}`.\n\
+  In the props of a Text (and the kinds get_schema describes), a colour is simply \"Primary\" or \"#FF5722\".\n\
 - Keep what is there: change or add, don't rebuild the project from scratch.\n\
 - Check the file with the command in AGENTS.md before you finish.\n";
 
@@ -982,6 +983,15 @@ pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
     strip_defaults(&mut v, &template);
     v["id"] = serde_json::json!(n.id);
     v["kind"] = serde_json::to_value(n.kind).unwrap_or_default();
+    // A widget in the registry shows its props under their names (fontSize, textAlign…).
+    if crate::widgets::spec(n.kind).is_some() {
+        let mut props = v.get("props").and_then(|p| p.as_object()).cloned().unwrap_or_default();
+        crate::widgets::agent_props(n, &mut props);
+        match props.is_empty() {
+            true => { v.as_object_mut().map(|o| o.remove("props")); }
+            false => v["props"] = serde_json::Value::Object(props),
+        }
+    }
     match n.children.is_empty() {
         true => { v.as_object_mut().map(|o| o.remove("children")); }
         false => v["children"] = serde_json::Value::Array(n.children.iter().map(compact_node).collect()),
@@ -1018,7 +1028,17 @@ fn fix_node(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>
     let kind_v = v.get("kind").cloned().ok_or("a widget has no \"kind\"")?;
     let kind: crate::model::Kind = serde_json::from_value(kind_v.clone()).map_err(|_| format!("unknown widget kind {kind_v}"))?;
     let template = serde_json::to_value(crate::model::Node::new(kind)).unwrap_or_default();
+    // Props under the registry's names (crate::widgets: fontSize, textAlign…) are set through it once the rest is
+    // complete; stored names are read as they are.
+    let names = crate::widgets::agent_names(kind);
+    let named: serde_json::Map<String, serde_json::Value> = match v.get_mut("props").and_then(|p| p.as_object_mut()) {
+        Some(props) => names.iter().filter_map(|n| props.remove(n).map(|value| (n.clone(), value))).collect(),
+        None => Default::default(),
+    };
     fill_missing(v, &template);
+    if !named.is_empty() {
+        set_named_props(kind, v, named)?;
+    }
     let id = v.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
     if id == 0 || !seen.insert(id) {
         let n = crate::model::new_id();
@@ -1029,6 +1049,25 @@ fn fix_node(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>
         for c in children {
             fix_node(c, seen)?;
         }
+    }
+    Ok(())
+}
+
+/// Set props given under the registry's names on a widget's JSON, writing back only the fields those props are
+/// stored in (anything else, even a misspelt field, stays for the unknown-field check).
+fn set_named_props(kind: crate::model::Kind, v: &mut serde_json::Value, mut named: serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
+    let mut props: crate::model::Props = serde_json::from_value(v["props"].clone()).map_err(|e| format!("{kind:?}: {e}"))?;
+    crate::widgets::set_agent_props(kind, &mut props, &mut named).map_err(|e| format!("{kind:?}: {e}"))?;
+    let stored = serde_json::to_value(&props).map_err(|e| e.to_string())?;
+    for field in crate::widgets::spec(kind).map(|s| s.props).unwrap_or_default().iter().flat_map(|p| p.fields) {
+        let path: Vec<&str> = field.split('.').collect();
+        let value = path.iter().try_fold(&stored, |at, k| at.get(k)).cloned().unwrap_or(serde_json::Value::Null);
+        let (last, parents) = path.split_last().expect("a field has a name");
+        let mut at = &mut v["props"];
+        for k in parents {
+            at = &mut at[*k];
+        }
+        at[*last] = value;
     }
     Ok(())
 }
@@ -1086,6 +1125,7 @@ pub fn check_report(file: &Path) -> (bool, String) {
 /// `load_agent_project`, also saying which fields the agent wrote that don't exist (they were dropped).
 pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -> Result<(crate::model::Project, Vec<String>), String> {
     let mut v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("project.json isn't valid JSON: {e}"))?;
+    crate::widgets::normalize_hex_colors(&mut v);
     let cur = serde_json::to_value(current).map_err(|e| e.to_string())?;
     fill_missing(&mut v, &cur);
     let mut seen = std::collections::HashSet::new();
@@ -1229,7 +1269,9 @@ pub fn write_agent_files_for(dir: &Path, project_name: &str, flutter: Option<(&P
 the builder, so build what they ask *in the builder's project*:\n\n\
 - **Use the `flutterflow_ai` MCP tools**: get_project, get_page, add_page, insert_widget, replace_widget,\n\
   set_props, delete_widget, move_widget, delete_page, update_app_state, create_data_type, get_diagnostics,\n\
-  get_widget_code. Start with get_project. Your pages then appear in the builder like pages the person made, and\n\
+  get_widget_code, get_schema. Start with get_project. get_schema tells a kind's props (Text so far: fontSize,\n\
+  textAlign, maxLines…, named as in Flutter); use those names. Your pages then appear in the builder like pages\n\
+  the person made, and\n\
   lib/ is regenerated from them. get_page lists only what differs from a new widget; to change a few props use\n\
   set_props rather than replace_widget. A prop that doesn't exist is refused.\n\
 - The person may keep editing while you work: their changes and yours are merged. If you both changed the same\n\

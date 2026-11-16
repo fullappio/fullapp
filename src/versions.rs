@@ -37,10 +37,17 @@ pub fn list(path: &Path) -> io::Result<Vec<Snapshot>> {
         let file = entry?.path();
         if file.extension().and_then(|s| s.to_str()) != Some("json") { continue; }
         // A malformed snapshot does not hide the remaining usable versions.
-        if let Ok(snapshot) = serde_json::from_slice::<Snapshot>(&std::fs::read(file)?) { out.push(snapshot); }
+        if let Some(snapshot) = read_snapshot(&std::fs::read(file)?) { out.push(snapshot); }
     }
     out.sort_by_key(|s| std::cmp::Reverse(s.created_ms));
     Ok(out)
+}
+
+/// A saved snapshot, its project brought up to the current format like any project file (model::project_from_value).
+fn read_snapshot(bytes: &[u8]) -> Option<Snapshot> {
+    let mut v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let project = project_from_value(v.get_mut("project")?.take()).ok()?;
+    Some(Snapshot { created_ms: v.get("created_ms")?.as_u64()?, label: v.get("label")?.as_str()?.into(), automatic: v.get("automatic")?.as_bool()?, project })
 }
 
 pub fn capture(path: &Path, project: &Project, label: &str, automatic: bool) -> io::Result<()> {
