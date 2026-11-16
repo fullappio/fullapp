@@ -1953,6 +1953,26 @@ mod tests {
         assert!(!got.contains("FFAppState().name"), "\n{got}");
     }
 
+    /// A font weight of 0 (the style's, from the agent or an import) writes no fontWeight, on every widget: a Button
+    /// and a Text wrote `FontWeight.w0`.
+    #[test]
+    fn a_zero_font_weight_writes_no_font_weight() {
+        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).collect();
+        let mut nodes = vec![];
+        for (i, kind) in kinds.iter().enumerate() {
+            let mut n = Node::new(*kind);
+            n.id = 9600 + i as u64;
+            n.props.button.font_weight = 0;
+            n.props.bold = false;
+            n.props.list_tile.title.weight = 0;
+            n.props.list_tile.subtitle.weight = 0;
+            nodes.push(n);
+        }
+        assert!(kinds.contains(&Kind::Button) && kinds.contains(&Kind::Text) && kinds.contains(&Kind::RichText));
+        let got = bug_page(nodes);
+        assert!(!got.contains("FontWeight.w0"), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

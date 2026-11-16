@@ -321,7 +321,8 @@ fn text_style(g: &Gen, n: &Node) -> String {
     }
     if p.bold {
         extra.push("fontWeight: FontWeight.w600".into());
-    } else if b.font_weight != 400 {
+    } else if b.font_weight != 400 && b.font_weight != 0 {
+        // 0 is the style's weight, as 400.
         extra.push(format!("fontWeight: FontWeight.w{}", b.font_weight));
     }
     if !b.font_family.is_empty() {

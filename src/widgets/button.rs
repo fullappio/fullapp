@@ -338,13 +338,14 @@ fn options(g: &Gen, n: &Node) -> Call {
 }
 
 /// The theme style with the button's text settings over it, the colour always written (Text's leaves an unset
-/// colour out and writes Bold; a weight of 0 is written as it is).
+/// colour out and writes Bold).
 fn text_style(g: &Gen, n: &Node) -> String {
     let p = &n.props;
     let b = &p.button;
     let mut extra = String::new();
     if !b.font_family.is_empty() { extra.push_str(&format!(", fontFamily: '{}'", b.font_family.replace('\'', ""))); }
-    if b.font_weight != 400 { extra.push_str(&format!(", fontWeight: FontWeight.w{}", b.font_weight)); }
+    // 0 is the style's weight, as 400.
+    if b.font_weight != 400 && b.font_weight != 0 { extra.push_str(&format!(", fontWeight: FontWeight.w{}", b.font_weight)); }
     if p.font_size > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!(", fontSize: {:.1}", g.number(p, "font_size", p.font_size))); }
     if p.italic { extra.push_str(", fontStyle: FontStyle.italic"); }
     match (p.underline, b.strikethrough) {
