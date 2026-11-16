@@ -564,7 +564,39 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    T4 : PaginatedDataTable 12 états, DataTableHeader 5, DataTable 3 ; export : `data_tables_export_as_before` (page
    entière, un composant, pubspec.yaml et le fichier de support, `golden/widgets/data_tables*`, 10 PaginatedDataTable
    et 3 DataTable) ; diagnostics : `data_table_issues_come_as_before`.
-5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
+5. ☐ **Navigation et pages** : ☑ TabBar et ses enfants Tab (registre, 16/11), ☐ PageView, ☐ Carousel, ☐ Expandable,
+   ☐ StickyHeader. AppBar et NavBar ne sont pas des types de widgets dans FlowCraft : ce sont des réglages de la page
+   (Scaffold, barre de navigation de l'app), traités avec les enveloppes communes en phase 7.
+   TabBar, Tab (16/11) : `widgets/tab_bar.rs`, deux SPEC (`SPEC`, `TAB`). TabBar, 44 props aux noms de TabBar /
+   FlutterFlowButtonTabBar : `tabBarStyle` (indicator / button / toggleButton), `labelColor` (champ stocké `color`, ⚙
+   « color »), `unselectedLabelColor` (⚙ « unselected_color »), `labelPadding` (null : défaut de Flutter), le style du
+   libellé sur les champs d'un Text (`labelThemeStyle`, `labelFontFamily`, `labelFontWeight`, `labelBold`,
+   `labelFontSize`, `labelLineHeight`, `labelLetterSpacing` avec leurs ⚙, `labelTextAlign` et `labelOverflow` non
+   exportés, `labelShadows`, et `labelItalic` / `labelUnderline` / `labelLineThrough`, sans ligne du panneau mais
+   exportés), `customUnselectedLabelStyle` et les `unselectedLabel…` (⚙ « unselected_size », « unselected_line_height »,
+   « unselected_letter_spacing »), `indicatorColor`, `indicatorWeight` (⚙), `backgroundColor`, `unselectedBackgroundColor`,
+   `borderColor`, `unselectedBorderColor`, `borderWidth`, `borderRadius`, `buttonElevation` (pas `elevation` : champ
+   stocké d'une ombre), `buttonMargin`, `tabBarMargin` (le `padding` de TabBar ; le champ stocké `padding` est la
+   marge du widget), `initialIndex` (⚙ « initial_tab_index »), `tabBarPosition` (top / bottom), `isScrollable`,
+   `tabBarAlignment`, `preventSwipe` (⚙), `keepAlive`. Les onglets ne sont pas un prop : ce sont les enfants Tab et
+   leurs pages PlaceholderWidget (« TabBar Page ») alternés, que la description explique ; l'onglet actif de
+   l'éditeur (`tab_bar.active`, jamais enregistré) non plus. Tab : `text` (⚙ « text », lue par l'export sans ⚙ au
+   panneau), `icon`, `iconSize`, `iconColor` (champ stocké `color`), `alignHorizontally` (`icon_inline`), `iconMargin`
+   (champ stocké `padding`). Code en arbre : `DefaultTabController(` et `Column(` en appels, la barre `Align(` /
+   `TabBar(` ou `FlutterFlowButtonTabBar(` en `Arg::Call`, les onglets en `Arg::List` (`Tab(` sur plusieurs lignes, ou
+   `Row(` avec l'icône et `Tab(text: …,)` sur une ligne), onTap et les pages (KeepAliveWidgetWrapper, `Container()`
+   pour une page manquante) écrits par `Gen::block`. Le contrôleur d'onglets n'est pas dans l'état de la page : le
+   `DefaultTabController` le tient (l'original le garde dans le modèle de la page). `uses_button_tab_bar` et l'import
+   du fichier de support sont dans le module ; `flutter_flow_button_tabbar.dart` reste ajouté par `all_files`.
+   Panneau : les mêmes appels ; Label, Tab et General Properties sont ses `sections` (la section commune est sautée,
+   rien ne s'intercale) ; Active Tab (avec « + Add Tab ») est `tab_bar::active_tab`, appelée par right.rs à sa place ;
+   le panneau d'un onglet remplace tout le panneau (`tab_bar::tab_panel`) et « Edit Label Style » passe par
+   `PanelCtx::select_parent` (nouveau), que l'appelant applique après le dessin. Règles : « TabBar has no tabs » et
+   « TabBar is improperly configured… » sont `tab_bar::issues`, appelée par `project_issues` à sa place (après les
+   entrées d'actions, avant la bordure de focus). `extra.rs` (onglets par défaut, conversion des anciennes barres), la
+   suppression d'un onglet avec sa page (app.rs), left.rs et le canevas inchangés. Signatures T4 : TabBar 12 états,
+   Tab 6 ; export : `tab_bars_export_as_before` (page entière, un composant, pubspec.yaml et le fichier de support,
+   `golden/widgets/tab_bars*`, 12 TabBar) ; diagnostics : `tab_bar_issues_come_as_before`.
 6. ☐ **Spécialisés** : Calendar, Chart, GoogleMap, StaticMap, PlacePicker, lecteurs audio / vidéo / YouTube,
    WebView, PDF, Barcode, Rive, Lottie, SwipeableStack, Draggable, MouseRegion, FlippableCard, Transform,
    Tooltip, LanguageSelector, MediaDisplay.
@@ -694,6 +726,10 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | PaginatedDataTable | Number of Columns lié à une variable sans aucune cellule : les en-têtes sont écrits un à un et la ligne a `cells: []` (vu dans `data_tables_export_as_before`) ; `project_issues` signale déjà en-têtes et cellules différents | Erreur d'assertion à l'exécution (DataRow sans le nombre de cellules des colonnes) |
 | DataTable | La ⚙ de Rows (clé « columns ») est affichée et enregistrée, jamais exportée : `List.generate` écrit le nombre du panneau (lu dans le code) | Réglage sans effet |
 | DataTable | Sans aucune colonne (toutes supprimées dans le panneau) : `columns: []` et des lignes d'une cellule (vu dans `data_tables_export_as_before`) | Erreur d'assertion à l'exécution (DataTable exige des colonnes et autant de cellules) |
+| TabBar | Text Align et Text Overflow Replacement de Label Style et d'Unselected Label Style sont affichés et enregistrés, jamais exportés (vu dans `tab_bars_export_as_before`) | Réglages sans effet |
+| TabBar | Letter Spacing des deux styles de libellé est écrit avec une décimale : 0,25 devient `letterSpacing: 0.2` (vu dans le test ; même code que le style d'un Text) | Espacement arrondi dans l'app |
+| TabBar | Initial Tab Index lié à une variable n'est pas borné au dernier onglet (`initialIndex: (FFAppState().count).toInt()`), alors que la valeur du panneau l'est (lu dans le code, export vu dans le test) | Erreur d'assertion de DefaultTabController à l'exécution quand la variable dépasse le nombre d'onglets |
+| Tab | Un texte d'onglet lié à une variable (import FlutterFlow, agent) est exporté avec la variable, mais le panneau de l'onglet n'a aucune ⚙ : il montre et modifie le texte écrit, rien ne montre ni n'enlève la variable (vu dans le test et la signature T4 « bound_text »), comme RichTextSpan | Modifier le texte dans l'éditeur ne change pas l'app |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
