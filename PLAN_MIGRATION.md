@@ -360,8 +360,8 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    La vérification « RichTextSpan can only be used as a child of RichText » est `rules::misplaced_spans`, appelée
    par `project_issues` à sa place (sur le parent, avant ses règles). Signatures T4 : Card 8 états, RichText 7,
    RichTextSpan 5 (le span choisi dans sa RichText) ; export : `cards_and_rich_texts_export_as_before`.
-3. ☐ **Formulaires** : TextField, ☑ Checkbox, ☑ CheckboxListTile, CheckboxGroup, ☑ Switch, ☑ SwitchListTile
-   (registre, 16/11), RadioButton, DropDown, ChoiceChips, Slider, RatingBar, CountController, PinCode,
+3. ☐ **Formulaires** : TextField, ☑ Checkbox, ☑ CheckboxListTile, ☑ CheckboxGroup, ☑ Switch, ☑ SwitchListTile,
+   ☑ RadioButton, ☑ DropDown, ☑ ChoiceChips (registre, 16/11), Slider, RatingBar, CountController, PinCode,
    CreditCardForm, Signature.
    Checkbox, CheckboxListTile, Switch, SwitchListTile (16/11) : `widgets/checkbox.rs` et `widgets/switch.rs` (deux
    SPEC chacun), avec ce qu'ils partagent dans `widgets/toggle.rs` (valeur, onChanged, Disable Options) et
@@ -387,6 +387,26 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    sans effet sur une Checkbox, que seul un project.json écrit à la main peut poser) ne reviennent pas. Signatures
    T4 : Checkbox 8 états, Switch 7, CheckboxListTile 8, SwitchListTile 8, ListTile 3 ; export :
    `form_toggles_export_as_before` (page entière, `golden/widgets/form_toggles.dart`).
+   DropDown, RadioButton, ChoiceChips, CheckboxGroup (16/11) : un module chacun (`widgets/drop_down.rs`,
+   `radio_button.rs`, `choice_chips.rs`, `checkbox_group.rs`) et ce qu'ils partagent dans `widgets/options.rs`
+   (`options`, ⚙ « options » pour une variable liste, « Define Options », onChanged en `Arg::Callback` avec les
+   actions On Selected). Les lignes de spec (`Props.spec`, widget_specs.rs) deviennent des props aux noms Flutter
+   par `widgets::spec_prop!` / `SpecValue` : null tant que l'entrée n'est pas écrite (le défaut de la ligne), la
+   valeur typée quand le texte stocké est sa forme, sinon le texte tel quel (« 40.0 » tapé, « » vidé) : relecture
+   exacte, sauf une couleur écrite à la main sous une autre forme que celle du panneau (même couleur, forme du
+   panneau). Les tables de lignes de DropDown, RadioButton et CheckboxGroup sont les `ROWS` de leurs modules
+   (`widget_specs::rows` y renvoie ; `right::spec_ui` les dessine toujours). Noms : `menuElevation` (le champ stocké
+   `elevation` est une ombre), `dropdownIcon` (champ stocké `icon`), `optionSpacing` (champ stocké `spacing`),
+   `initialValue` (champ stocké `value`), `chipSpacing` (rangé dans `spacing`), `selectedChipColor` (rangé dans
+   `fill`), `buttonPosition` (left / right : Flutter `buttonOnRight`), `fixPosition` (`isOverButton: false`) ; les
+   styles de puce sont des objets (`backgroundColor`, `iconColor`, …, `textStyle` comme le `titleStyle` d'une
+   tuile), le style sélectionné du RadioButton et le style non coché du CheckboxGroup des props à plat
+   (`selectedThemeStyle`, `uncheckedFontSize`…). `dart::Call::trailing_comma` : `FlutterFlowRadioButton(…,
+   buttonOnRight: false,),`. La relecture de l'agent écrit une clé de spec contenant des points (« selected.size »)
+   comme une seule entrée. Les sections Layout, Disable et Selected / Unselected Chip Style de ChoiceChips sont ses
+   `sections`. Aucune règle propre dans `project_issues` ; `variable_sources` inchangé. Signatures T4 : DropDown 7
+   états, RadioButton 6, ChoiceChips 6, CheckboxGroup 5 ; export : `form_options_export_as_before` (page entière,
+   `golden/widgets/form_options.dart`).
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
    ListTile, SlidableListTile.
 5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
@@ -459,6 +479,17 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Checkbox | Border Radius en mode « chaque coin » : seul le coin haut gauche est gardé (les autres reviennent à sa valeur), et les ⚙ des coins (`radius_tl`…) sont enregistrées mais jamais exportées (l'export lit « radius ») (lu dans le code) | Réglages sans effet |
 | CheckboxListTile, SwitchListTile | La ⚙ de Border Radius en mode « tous les coins » (clé « radius », le mode affiché par défaut sur une CheckboxListTile) est enregistrée mais jamais exportée : l'export ne lit que les ⚙ des coins (lu dans le code) | Réglage sans effet |
 | CheckboxListTile | Le rayon de la case (`form.check_radius`, 4 par défaut) est exporté dans `checkboxShape` mais n'a aucune ligne dans le panneau (lu dans le code) | Réglable seulement par l'agent |
+| DropDown | La ⚙ d'Initial Option Value (« initial_option ») est affichée et enregistrée, jamais exportée (vu dans `form_options_export_as_before`) | Valeur initiale absente dans l'app |
+| DropDown | En multi sélection, les actions On Selected ne sont jamais lancées : seul onChanged les porte, onMultiChanged ne fait que garder les valeurs (vu dans le test) | Actions perdues sans avertissement |
+| DropDown | La ⚙ de Text Color du panneau est rangée sous « text_color », l'export lit « color » (lu dans le code) | Couleur liée sans effet dans l'app |
+| DropDown | Les ⚙ de Max Height, Hides Underline, du décalage du menu (Horizontal / Vertical) et de l'icône, et Max Height en %, sont affichées et enregistrées, jamais exportées (Max Height en % est écrite en pixels) (lu dans le code) | Réglages sans effet |
+| DropDown | La largeur en %, ∞ ou automatique (Width du panneau) est exportée comme un nombre : `width: 50.0` (lu dans le code) | Menu de 50 px au lieu de 50 % de l'écran |
+| DropDown | « Primary Family » dans Font Family de son style de texte est enregistré comme un nom de police : `fontFamily: 'Primary Family'` (lu dans le code) ; le panneau écrit « Body Medium » dans un style de thème vide à chaque dessin | Police par défaut au lieu de la principale dans l'app ; changement sans action de la personne |
+| DropDown | « Add Shadow » et Text Overflow Replacement de son style de texte ne font rien ; des ombres posées par l'agent sont exportées (lu dans le code) | Réglages sans effet dans le panneau |
+| DropDown, RadioButton, CheckboxGroup | La ⚙ de chaque option (« option_0 »…) est affichée et enregistrée, jamais exportée (seule ChoiceChips la lit) (lu dans le code) | Option liée sans effet dans l'app |
+| RadioButton | Les ⚙ de Font Size du style sélectionné et d'Option Spacing sont affichées et enregistrées, jamais exportées ; celles d'Option Height et Option Width (clés « height » / « width », celles de la taille du widget) ajoutent un `SizedBox` autour du widget (lu dans le code) | Réglages sans effet, ou boîte autour de tous les choix au lieu de la taille d'un choix |
+| CheckboxGroup | La ⚙ de Font Size du style non coché est affichée et enregistrée, jamais exportée (lu dans le code) | Réglage sans effet |
+| ChoiceChips | Row Spacing non réglé suit la valeur écrite de Chip Spacing, pas sa variable (vu dans le test) | Espacement des lignes différent de celui des puces |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
