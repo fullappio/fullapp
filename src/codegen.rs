@@ -235,8 +235,14 @@ impl<'a> Gen<'a> {
     /// component by name (an imported widget-property parameter, typed String) can't become
     /// IconData in Dart, so the generated widget keeps the icon set on it.
     pub(crate) fn icon_code(&self, p: &Props) -> String {
-        if p.bindings.get("icon").is_some_and(|b| b.ty == Some(VarType::String)) { return icon(&p.icon); }
-        crate::bindings::dart_value(self.project, p, "icon").unwrap_or_else(|| icon(&p.icon))
+        self.bound_icon(p, "icon", &p.icon)
+    }
+
+    /// The IconData of the icon `name` or of the variable on `key`, as `icon_code` (an icon from a String variable
+    /// keeps `name`).
+    pub(crate) fn bound_icon(&self, p: &Props, key: &str, name: &str) -> String {
+        if p.bindings.get(key).is_some_and(|b| b.ty == Some(VarType::String)) { return icon(name); }
+        crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| icon(name))
     }
 
     pub(crate) fn bound_text(&self, p: &Props, key: &str, value: &str) -> String {

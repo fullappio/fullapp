@@ -118,10 +118,10 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.actions(at + 1, &actions);
         g.line(at, "},");
     });
-    // An off icon from a variable is written as the variable (the on icon's keeps the icon set when it is a String).
+    // An off icon from a String variable keeps the icon set, as the on icon's (Gen::icon_code).
     let off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&p.icon) } else { f.off_icon.clone() };
     let off_icon = Call::new("Icon").one_line()
-        .inline(crate::bindings::dart_value(g.project, p, "off_icon").unwrap_or_else(|| crate::icon_picker::dart(&off)))
+        .inline(g.bound_icon(p, "off_icon", &off))
         .arg("color", g.bound_color(p, "off_icon_color", &f.off_icon_color))
         .arg("size", format!("{:.1}", g.number(p, "off_icon_size", f.off_icon_size.unwrap_or(p.icon_size))));
     Call::new("ToggleIcon")
