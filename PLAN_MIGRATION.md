@@ -295,8 +295,8 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `project_issues` pour tous les widgets, à sa place (avant les vérifications propres au widget : la mettre dans
    les règles de Column changerait l'ordre). La vérification RichTextSpan passe avant les règles du registre pour
    garder l'ordre (`layout_issues_come_as_before`).
-2. ☐ **Base** : ☐ RichText, ☑ Icon, ☑ Image, ☑ CircleImage, ☑ Button, ☑ IconButton, ☐ Card, ☑ ToggleIcon, ☑ Badge
-   (registre, 16/11).
+2. ☑ **Base** (terminée le 16/11) : ☑ RichText (et ses enfants RichTextSpan), ☑ Icon, ☑ Image, ☑ CircleImage,
+   ☑ Button, ☑ IconButton, ☑ Card, ☑ ToggleIcon, ☑ Badge (registre, 16/11).
    Icon, IconButton, ToggleIcon (16/11) : `widgets/icon.rs` donne `Icon(icon, color:, size:)` sur une ligne aux trois ;
    props `icon`, `size`, `color` (Icon), `iconSize` / `iconColor` / `buttonSize` (nombre ou « <n>% »), `fillColor`,
    `borderColor`, `borderWidth`, `borderRadius`, `showLoadingIndicator`, `disabled`, `disabledColor`,
@@ -338,6 +338,28 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    lignes de Disable et de survol quelle que soit la recherche, comme avant ; le ⚙ d'Icon Properties est dessiné
    après la section, à la place qu'il avait. Signature T4 : la configuration crée le style de widget du thème
    choisi.
+   Card (16/11) : `widgets/card.rs`. Props `fillColor` (libellé Color, ⚙ `fill` ; pas `color`, le champ stocké d'un
+   texte, comme Container), `elevation`, `borderRadius` (la const de Container, ses coins et leurs ⚙) ; panneau
+   Color ⚙ | Elevation ⚙ (`Editor::Value`) et l'éditeur des coins (`Editor::Radius`). Le code écrit le premier enfant
+   dans un Padding quand la Card en a un (`Gen::padded_child_block` ; `child_block` en est le cas sans padding).
+   Tooltip, qui partageait la branche de Card, garde la sienne dans `Gen::widget` (famille 6).
+   RichText, RichTextSpan (16/11) : `widgets/rich_text.rs`, deux SPEC (`SPEC`, `SPAN`). Props de la RichText :
+   `themeStyle`, `fontFamily`, `fontWeight`, `bold`, `fontSize`, `color` (⚙ `text_color`), `lineHeight`,
+   `letterSpacing`, `textAlign`, `maxLines` (consts de `widgets/text.rs`, aide « not exported » là où l'export les
+   ignore) ; du span : `text`, `themeStyle`, `color` (sa couleur, le même champ stocké), `fontSize`, `bold` (w700),
+   `italic`, `underline`, avec les clés de variable que l'export lit (`text`, `color`, `font_size`) bien que le
+   panneau du span n'ait pas de ⚙. Le code construit les spans en appels (`TextSpan`, `recognizer` en `Arg::Lines`,
+   `WidgetSpan` / `FFFocusIndicator` pour une bordure de focus) ; `dart.rs` gagne `Arg::List` (`children: [`…`],`),
+   `Child::Function` (`Builder(builder: (context) {`…`}),`) et `Call::statement` (`final richText = RichText(`…`);`,
+   `return MouseRegion(`…`);`) pour la RichText de l'app sélectionnable. L'import `package:flutter/gestures.dart`
+   reste posé par `page_file` / `component_file` quand l'arbre a une RichText (`rich_text::GESTURES_IMPORT`) : un
+   `Call::import` ne verrait pas les RichText écrites par un autre `Gen`. Le span est un type enfant : son panneau
+   remplace tout le panneau (`rich_text::span_panel` : « Back to RichText », puis `SPAN.panel` et `SPAN.sections`
+   Text Style et Testing ; `PanelCtx::testing_key`) ; l'éditeur des spans (« Rich Text Content », au-dessus de
+   Visibility) est `rich_text::spans_editor` ; tous deux prennent l'éditeur (sélection, insertion annulable).
+   La vérification « RichTextSpan can only be used as a child of RichText » est `rules::misplaced_spans`, appelée
+   par `project_issues` à sa place (sur le parent, avant ses règles). Signatures T4 : Card 8 états, RichText 7,
+   RichTextSpan 5 (le span choisi dans sa RichText) ; export : `cards_and_rich_texts_export_as_before`.
 3. ☐ **Formulaires** : TextField, Checkbox, CheckboxGroup, Switch, SwitchListTile, RadioButton, DropDown,
    ChoiceChips, Slider, RatingBar, CountController, PinCode, CreditCardForm, Signature.
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
@@ -360,6 +382,9 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 - `ai_builder::compact_tests::compact_widgets_read_back_the_same` : 1 échec vu sur 23 passages complets (et un
   autre échec non identifié), jamais seul (3 sur 3). Cause non trouvée : aucun état global dans les lectures et
   écritures du registre. À la prochaine occurrence, garder le message complet (projet, type et numéro du widget).
+- 16/11 (Card, RichText) : `dart_preview::tests::serves_flutter_assets_without_traversal_or_host_rebinding` a échoué
+  une fois sur 4 passages complets (`assertion failed: TcpStream::connect(&address).is_err()`, dart_preview.rs:877 :
+  le port répondait encore après l'arrêt du serveur) ; passé au passage suivant.
 
 ### Bugs trouvés pendant la migration (non corrigés : l'export reste identique, à décider)
 
@@ -401,6 +426,10 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Button | La section commune « Padding » modifie le padding intérieur (le même champ que Button Padding) ; le padding autour du bouton (`spec.outer_padding`, posé par l'import) n'a aucune ligne dans le panneau (lu dans le code) | « Padding » agit à l'intérieur du bouton, pas autour |
 | Button | Une largeur ou une hauteur liée à une variable ajoute un `SizedBox(width: …, height: …)` extérieur en plus de celles de FFButtonOptions (vu dans `buttons_export_as_before`) | Double boîte inutile dans le Dart, comme Container |
 | Text | « Min Font Size » affichait `10.100000381469727` pour 10.1 (f32 affiché en f64) ; le registre affiche `10.1` | Corrigé de fait par le passage au registre (affichage seulement) |
+| RichText | Font Size, Text Color, Font Family, Font Weight, Line Height et Letter Spacing (et leurs ⚙) sont affichés et enregistrés, jamais exportés : le TextSpan racine n'a que le style du thème (vu dans `cards_and_rich_texts_export_as_before`) | Réglages sans effet dans l'app |
+| RichText | La ⚙ de Max Lines est affichée et enregistrée, jamais exportée : `maxLines` écrit la valeur du panneau (vu dans le test) | Réglage sans effet |
+| RichText | Le panneau écrit « Body Medium » dans un style de thème vide à chaque dessin (lu dans le code) ; « Primary Family » est enregistré comme un nom de police | Changement sans action de la personne (sans effet sur l'export) |
+| RichTextSpan | Un span lié à une variable (texte, couleur, taille : import FlutterFlow, agent) est exporté avec la variable, mais son panneau n'a aucune ⚙ : il montre et modifie le texte écrit, rien ne montre ni n'enlève la variable (lu dans le code, export vu dans le test) | Modifier le texte dans l'éditeur ne change pas l'app |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
