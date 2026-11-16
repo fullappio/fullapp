@@ -143,7 +143,7 @@ physics: const BouncingScrollPhysics(),
               ],
             ),
             ListView(
-              padding: EdgeInsets.fromLTRB(0, FFAppState().value, 0, 4.0),
+              padding: EdgeInsets.fromLTRB(0, (FFAppState().value).toDouble(), 0, 4.0),
               primary: false,
               shrinkWrap: true,
               scrollDirection: Axis.vertical,

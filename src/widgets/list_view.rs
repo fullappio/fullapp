@@ -399,11 +399,12 @@ fn padding_code(g: &Gen, n: &Node) -> String {
         }
         return format!("EdgeInsets.symmetric({}: {:.1})", if horizontal { "horizontal" } else { "vertical" }, g.number(p, "spacing", p.spacing));
     }
-    let (start_var, end_var) = (crate::bindings::dart_value(g.project, p, "start_spacing"), crate::bindings::dart_value(g.project, p, "end_spacing"));
+    // A spacing set from a variable (its ⚙) is the variable, as a double (an Integer one too), as Items Spacing.
+    let bound = |key: &str| crate::bindings::dart_value(g.project, p, key).map(|v| format!("({v}).toDouble()"));
+    let (start_var, end_var) = (bound("start_spacing"), bound("end_spacing"));
     if lv.start_spacing.is_none() && lv.end_spacing.is_none() && start_var.is_none() && end_var.is_none() {
         return "EdgeInsets.zero".into();
     }
-    // A spacing set from a variable (its ⚙) is the variable.
     let value = |var: &Option<String>, v: Option<f32>, on: bool| if !on { "0".to_string() } else if let Some(e) = var { e.clone() } else { v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "0".into()) };
     format!("EdgeInsets.fromLTRB({}, {}, {}, {})", value(&start_var, lv.start_spacing, horizontal), value(&start_var, lv.start_spacing, !horizontal), value(&end_var, lv.end_spacing, horizontal), value(&end_var, lv.end_spacing, !horizontal))
 }

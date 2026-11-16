@@ -2685,6 +2685,23 @@ mod tests {
         assert!(!got.contains("FFAppState().name"), "\n{got}");
     }
 
+    /// The page code of `n` with an Integer variable `count` on its Start and End Spacing.
+    fn integer_start_end_spacing(mut n: Node) -> String {
+        let mut p = bug_project();
+        p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "3"));
+        bind_var(&mut n.props, "start_spacing", "count", "Integer");
+        bind_var(&mut n.props, "end_spacing", "count", "Integer");
+        p.pages[0].root.children = vec![n];
+        crate::codegen::page_file(&p, &p.pages[0]).text
+    }
+
+    /// A ListView's Start / End Spacing from an Integer variable is a double in EdgeInsets, as Items Spacing.
+    #[test]
+    fn a_list_view_integer_start_end_spacing_is_a_double() {
+        let got = integer_start_end_spacing(list_view(9534));
+        assert!(got.contains("padding: EdgeInsets.fromLTRB(0, (FFAppState().count).toDouble(), 0, (FFAppState().count).toDouble()),"), "\n{got}");
+    }
+
     /// A font weight of 0 (the style's, from the agent or an import) writes no fontWeight, on every widget: a Button
     /// and a Text wrote `FontWeight.w0`.
     #[test]
