@@ -3734,6 +3734,284 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// The project of `specialised_d_widgets_export_as_before`: VideoPlayers, AudioPlayers, YoutubePlayers,
+    /// MediaDisplays, WebViews and PdfViewers in their main states, and a component holding one of each.
+    fn specialised_d_project() -> Project {
+        use crate::model::{Component, SizeMode, VarType};
+        let mut p = Project::blank("SpecialisedD");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "0.4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "1"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let spec = |n: &mut Node, entries: &[(&str, &str)]| { for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); } };
+        let with = |kind: Kind, id: u64, entries: &[(&str, &str)]| { let mut n = numbered(kind, id); spec(&mut n, entries); n };
+        // The widget's own Width and Height as the size pair stores them (None: unset, ∞: Fill), in % when `percent`.
+        let sized = |n: &mut Node, width: Option<f32>, height: Option<f32>, percent: bool| {
+            let mode = |v: Option<f32>| match v { None => SizeMode::Auto, Some(x) if x.is_infinite() => SizeMode::Fill, Some(_) => SizeMode::Fixed };
+            n.props.width_mode = mode(width);
+            n.props.height_mode = mode(height);
+            if let Some(w) = width.filter(|w| w.is_finite()) { n.props.width = w; }
+            if let Some(h) = height.filter(|h| h.is_finite()) { n.props.height = h; }
+            if percent {
+                n.props.spec.insert("width_unit".into(), "%".into());
+                n.props.spec.insert("height_unit".into(), "%".into());
+            }
+        };
+        let mut kids = vec![];
+
+        // VideoPlayer: new; every option changed (an asset path with a quote); a fixed width and an infinite height;
+        // sizes in %; an emptied path and aspect ratio; another aspect ratio; every ⚙ (Load on Page Load and Pause on
+        // Forward Navigation aren't exported).
+        kids.push(numbered(Kind::VideoPlayer, 9101));
+        kids.push(with(Kind::VideoPlayer, 9102, &[("aspect", "1.78"), ("source", "Asset"), ("path", "assets/videos/it's.mp4"), ("autoplay", "true"), ("loop", "false"),
+            ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("preload", "false"), ("pause_nav", "false")]));
+        let mut video = numbered(Kind::VideoPlayer, 9103);
+        sized(&mut video, Some(320.0), Some(f32::INFINITY), false);
+        kids.push(video);
+        let mut video = numbered(Kind::VideoPlayer, 9104);
+        sized(&mut video, Some(80.0), Some(40.0), true);
+        kids.push(video);
+        kids.push(with(Kind::VideoPlayer, 9105, &[("path", ""), ("aspect", "")]));
+        kids.push(with(Kind::VideoPlayer, 9106, &[("aspect", "0.5625")]));
+        let mut video = numbered(Kind::VideoPlayer, 9107);
+        for (key, name, ty) in [("width", "value", "Double"), ("height", "count", "Integer"), ("path", "name", "String"), ("autoplay", "flag", "Boolean"), ("loop", "flag", "Boolean"),
+            ("controls", "flag", "Boolean"), ("fullscreen", "flag", "Boolean"), ("speed", "flag", "Boolean"), ("preload", "flag", "Boolean"), ("pause_nav", "flag", "Boolean")] {
+            bind_var(&mut video.props, key, name, ty);
+        }
+        kids.push(video);
+
+        // AudioPlayer: new; every option changed (a title with a quote, an asset, colours, an elevation; Pause on Forward
+        // Navigation and Play in Background aren't exported); the Title Text Style changed; no theme style; the
+        // Playback Duration Text Style changed; emptied colours, size, title and path; every ⚙.
+        kids.push(numbered(Kind::AudioPlayer, 9111));
+        kids.push(with(Kind::AudioPlayer, 9112, &[("title", "It's on"), ("source", "Asset"), ("path", "assets/audios/morning.mp3"), ("pause_nav", "false"), ("background", "Enabled"),
+            ("fill", "#123456ff"), ("button", "Secondary"), ("active", "Tertiary"), ("inactive", "#00ff0080"), ("elevation", "4")]));
+        let mut audio = numbered(Kind::AudioPlayer, 9113);
+        {
+            let p = &mut audio.props;
+            p.style = "Title Medium".into();
+            p.button.font_family = "Inter".into();
+            p.button.font_weight = 700;
+            p.italic = true;
+            p.underline = true;
+            p.button.strikethrough = true;
+            p.font_size = 18.0;
+            p.color = crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            p.button.line_height = 1.4;
+            p.button.letter_spacing = 0.5;
+            p.text_align = crate::model::TextAlignment::Center;
+            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+            p.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        }
+        kids.push(audio);
+        let mut audio = numbered(Kind::AudioPlayer, 9114);
+        audio.props.style.clear();
+        audio.props.color = crate::model::ColorRef::None;
+        audio.props.bold = true;
+        kids.push(audio);
+        kids.push(with(Kind::AudioPlayer, 9115, &[("duration.style", "Body Small"), ("duration.size", "13"), ("duration.color", "Primary")]));
+        kids.push(with(Kind::AudioPlayer, 9116, &[("fill", ""), ("button", ""), ("active", ""), ("inactive", ""), ("duration.size", ""), ("title", ""), ("path", "")]));
+        let mut audio = numbered(Kind::AudioPlayer, 9117);
+        for (key, name, ty) in [("title", "name", "String"), ("path", "name", "String"), ("pause_nav", "flag", "Boolean"), ("fill", "tint", "Color"), ("button", "tint", "Color"),
+            ("active", "tint", "Color"), ("inactive", "tint", "Color"), ("elevation", "value", "Double"), ("font_size", "value", "Double"), ("color", "tint", "Color"),
+            ("line_height", "value", "Double"), ("letter_spacing", "value", "Double"), ("duration.size", "value", "Double"), ("duration.color", "tint", "Color")] {
+            bind_var(&mut audio.props, key, name, ty);
+        }
+        kids.push(audio);
+
+        // YoutubePlayer: new; every option changed (Pause on Forward Navigation isn't exported); an infinite width and a
+        // fixed height; sizes in %; an emptied URL; every ⚙.
+        kids.push(numbered(Kind::YoutubePlayer, 9121));
+        kids.push(with(Kind::YoutubePlayer, 9122, &[("url", "https://youtu.be/it's"), ("mute", "true"), ("controls", "false"), ("fullscreen", "false"), ("pause_nav", "false"),
+            ("strict", "false")]));
+        let mut youtube = numbered(Kind::YoutubePlayer, 9123);
+        sized(&mut youtube, Some(f32::INFINITY), Some(220.0), false);
+        kids.push(youtube);
+        let mut youtube = numbered(Kind::YoutubePlayer, 9124);
+        sized(&mut youtube, Some(90.0), Some(30.0), true);
+        kids.push(youtube);
+        kids.push(with(Kind::YoutubePlayer, 9125, &[("url", "")]));
+        let mut youtube = numbered(Kind::YoutubePlayer, 9126);
+        for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("url", "name", "String"), ("mute", "flag", "Boolean"), ("controls", "flag", "Boolean"),
+            ("fullscreen", "flag", "Boolean"), ("pause_nav", "flag", "Boolean"), ("strict", "flag", "Boolean")] {
+            bind_var(&mut youtube.props, key, name, ty);
+        }
+        kids.push(youtube);
+
+        // MediaDisplay: new (no path: the sample photo); a picture with a quote, a size, a radius, Contain and Cached
+        // (not exported); the other fits; a path of spaces; videos (.mp4 with the video options, .MOV with a query,
+        // .webm, .m3u8) as FFVideoPlayer; an emptied radius and aspect ratio; sizes in % and ∞ of a picture and of a
+        // video; the path, size and radius from variables (the path's ⚙ is exported only for a video); the switches'
+        // ⚙ of a video.
+        kids.push(numbered(Kind::MediaDisplay, 9131));
+        let mut media = with(Kind::MediaDisplay, 9132, &[("path", "https://example.com/it's.jpg"), ("radius", "16"), ("fit", "Contain"), ("cached", "true")]);
+        sized(&mut media, Some(240.0), Some(180.0), false);
+        kids.push(media);
+        for (i, fit) in ["Fill", "Cover", "Fit Width", "Fit Height", "None", "Scale Down"].iter().enumerate() {
+            kids.push(with(Kind::MediaDisplay, 9133 + i as u64, &[("fit", fit), ("path", "assets/images/photo.png")]));
+        }
+        kids.push(with(Kind::MediaDisplay, 9139, &[("path", "   ")]));
+        kids.push(with(Kind::MediaDisplay, 9140, &[("path", "https://example.com/clip.mp4"), ("view", "Video"), ("aspect", "1.5"), ("autoplay", "true"), ("loop", "false"),
+            ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("pause_nav", "false")]));
+        kids.push(with(Kind::MediaDisplay, 9141, &[("path", "https://example.com/Clip.MOV?token=1")]));
+        kids.push(with(Kind::MediaDisplay, 9142, &[("path", "assets/videos/loop.webm")]));
+        kids.push(with(Kind::MediaDisplay, 9143, &[("path", "https://example.com/live.m3u8"), ("view", "Image")]));
+        kids.push(with(Kind::MediaDisplay, 9144, &[("radius", ""), ("aspect", "")]));
+        let mut media = numbered(Kind::MediaDisplay, 9145);
+        sized(&mut media, Some(50.0), Some(f32::INFINITY), true);
+        kids.push(media);
+        let mut media = with(Kind::MediaDisplay, 9146, &[("path", "https://example.com/clip.mp4")]);
+        sized(&mut media, Some(50.0), Some(25.0), true);
+        kids.push(media);
+        let mut media = numbered(Kind::MediaDisplay, 9147);
+        for (key, name, ty) in [("path", "name", "String"), ("width", "value", "Double"), ("height", "count", "Integer"), ("radius", "value", "Double")] {
+            bind_var(&mut media.props, key, name, ty);
+        }
+        kids.push(media);
+        let mut media = with(Kind::MediaDisplay, 9148, &[("path", "https://example.com/clip.mp4")]);
+        for (key, name, ty) in [("path", "name", "String"), ("width", "value", "Double"), ("height", "value", "Double"), ("autoplay", "flag", "Boolean"), ("loop", "flag", "Boolean"),
+            ("controls", "flag", "Boolean"), ("fullscreen", "flag", "Boolean"), ("speed", "flag", "Boolean"), ("pause_nav", "flag", "Boolean")] {
+            bind_var(&mut media.props, key, name, ty);
+        }
+        kids.push(media);
+
+        // WebView: new; content from HTML (with a quote); HTML from a variable; HTML typed but switched off; every other
+        // option changed (Bypass Domain Restrictions isn't exported); a fixed width and no height (500); sizes in %; an
+        // emptied URL; every ⚙.
+        kids.push(numbered(Kind::WebView, 9151));
+        kids.push(with(Kind::WebView, 9152, &[("html_on", "true"), ("html", "<h1>Hello</h1>\n<p>It's here</p>")]));
+        let mut web = with(Kind::WebView, 9153, &[("html_on", "true")]);
+        bind_var(&mut web.props, "html", "name", "String");
+        kids.push(web);
+        kids.push(with(Kind::WebView, 9154, &[("html_on", "false"), ("html", "<p>off</p>")]));
+        kids.push(with(Kind::WebView, 9155, &[("url", "https://example.com/it's"), ("bypass", "true"), ("vertical", "true"), ("horizontal", "true")]));
+        let mut web = numbered(Kind::WebView, 9156);
+        sized(&mut web, Some(360.0), None, false);
+        kids.push(web);
+        let mut web = numbered(Kind::WebView, 9157);
+        sized(&mut web, Some(100.0), Some(60.0), true);
+        kids.push(web);
+        kids.push(with(Kind::WebView, 9158, &[("url", "")]));
+        let mut web = numbered(Kind::WebView, 9159);
+        for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("url", "name", "String"), ("bypass", "flag", "Boolean"), ("vertical", "flag", "Boolean"),
+            ("horizontal", "flag", "Boolean")] {
+            bind_var(&mut web.props, key, name, ty);
+        }
+        kids.push(web);
+
+        // PdfViewer: new (the region's proxy); an asset scrolled horizontally without proxy (Use Proxy isn't exported);
+        // a custom proxy URL (trimmed); a custom proxy without its URL; a URL typed but not custom; sizes; an emptied
+        // path; every ⚙ (the proxy URL's isn't exported).
+        kids.push(numbered(Kind::PdfViewer, 9171));
+        kids.push(with(Kind::PdfViewer, 9172, &[("source", "Asset"), ("path", "assets/pdfs/it's.pdf"), ("horizontal", "true"), ("proxy", "false")]));
+        kids.push(with(Kind::PdfViewer, 9173, &[("custom_proxy", "true"), ("proxy_url", "  https://proxy.example/?url=  ")]));
+        kids.push(with(Kind::PdfViewer, 9174, &[("custom_proxy", "true"), ("proxy_url", "   ")]));
+        kids.push(with(Kind::PdfViewer, 9175, &[("custom_proxy", "false"), ("proxy_url", "https://proxy.example/?url=")]));
+        let mut pdf = numbered(Kind::PdfViewer, 9176);
+        sized(&mut pdf, Some(f32::INFINITY), Some(70.0), true);
+        kids.push(pdf);
+        kids.push(with(Kind::PdfViewer, 9177, &[("path", "")]));
+        let mut pdf = with(Kind::PdfViewer, 9178, &[("custom_proxy", "true"), ("proxy_url", "https://proxy.example/?url=")]);
+        for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("path", "name", "String"), ("horizontal", "flag", "Boolean"), ("proxy", "flag", "Boolean"),
+            ("proxy_url", "name", "String")] {
+            bind_var(&mut pdf.props, key, name, ty);
+        }
+        kids.push(pdf);
+        p.pages[0].root.children = kids;
+
+        let mut root = Node::new(Kind::Column);
+        root.id = 9801;
+        let mut video = numbered(Kind::VideoPlayer, 9802);
+        bind_var(&mut video.props, "path", "name", "String");
+        root.children = vec![video, with(Kind::AudioPlayer, 9803, &[("title", "component")]), numbered(Kind::YoutubePlayer, 9804),
+            with(Kind::MediaDisplay, 9805, &[("path", "https://example.com/clip.mp4")]), numbered(Kind::WebView, 9806), with(Kind::PdfViewer, 9807, &[("horizontal", "true")])];
+        p.components.push(Component { id: 9800, name: "SpecialD".into(), root });
+        p
+    }
+
+    /// A page with a PdfViewer names the proxy of the computer's region (codegen::proxy_region): the same text
+    /// whatever the region.
+    fn any_proxy_region(code: &str) -> String {
+        crate::codegen::FF_CORS_PROXIES.iter().fold(code.to_string(), |code, (_, url)| code.replace(url, "<region proxy>"))
+    }
+
+    /// VideoPlayers, AudioPlayers, YoutubePlayers, MediaDisplays, WebViews and PdfViewers in their main states, the
+    /// whole page file, a component, flutter_flow_widgets.dart (their helper classes) and pubspec.yaml, as the
+    /// generator wrote them before the six moved to the registry.
+    #[test]
+    fn specialised_d_widgets_export_as_before() {
+        let p = specialised_d_project();
+        let got = any_proxy_region(&crate::codegen::page_file(&p, &p.pages[0]).text);
+        let component = any_proxy_region(&crate::codegen::component_file(&p, &p.components[0]).text);
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/specialised_d.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/specialised_d_component.dart"), "\n{component}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_d_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_d_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// `FlowApp::issues()` for VideoPlayers, AudioPlayers, YoutubePlayers, MediaDisplays, WebViews and PdfViewers, as
+    /// they came before the six moved to the registry (none of them has a rule of its own): the checks around them (an
+    /// unknown Visibility variable, an action without a page, the semantic label warning, a focus border without width
+    /// or colour) on each kind.
+    #[test]
+    fn specialised_d_widget_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger};
+        let mut p = specialised_d_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut kids = vec![];
+        for (i, kind) in [Kind::VideoPlayer, Kind::AudioPlayer, Kind::YoutubePlayer, Kind::MediaDisplay, Kind::WebView, Kind::PdfViewer].into_iter().enumerate() {
+            let mut n = numbered(kind, 9901 + i as u64);
+            n.name = format!("{kind:?}One");
+            n.props.visible_if = "missing".into();
+            n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+            n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
+            kids.push(n);
+        }
+        p.pages[0].root.id = 9900;
+        p.pages[0].root.children = kids;
+        p.components.clear();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+        "2 Navigate To has no page selected Some(9901)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9901)",
+        "2 Focus border width is not set Some(9901)",
+        "2 Focus border color is not set Some(9901)",
+        "1 VideoPlayerOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        "2 Navigate To has no page selected Some(9902)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9902)",
+        "2 Focus border width is not set Some(9902)",
+        "2 Focus border color is not set Some(9902)",
+        "1 AudioPlayerOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
+        "2 Navigate To has no page selected Some(9903)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9903)",
+        "2 Focus border width is not set Some(9903)",
+        "2 Focus border color is not set Some(9903)",
+        "1 YoutubePlayerOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9903)",
+        "2 Navigate To has no page selected Some(9904)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9904)",
+        "2 Focus border width is not set Some(9904)",
+        "2 Focus border color is not set Some(9904)",
+        "1 MediaDisplayOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        "2 Navigate To has no page selected Some(9905)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9905)",
+        "2 Focus border width is not set Some(9905)",
+        "2 Focus border color is not set Some(9905)",
+        "1 WebViewOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9905)",
+        "2 Navigate To has no page selected Some(9906)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9906)",
+        "2 Focus border width is not set Some(9906)",
+        "2 Focus border color is not set Some(9906)",
+        "1 PdfViewerOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9906)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

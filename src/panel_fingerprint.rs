@@ -2349,6 +2349,149 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
+    /// The widget's own Width and Height as the size pair stores them (`None`: unset, ∞: Fill), a share of the screen
+    /// when `percent`.
+    fn sized(p: &mut Props, width: Option<f32>, height: Option<f32>, percent: bool) {
+        let mode = |v: Option<f32>| match v { None => SizeMode::Auto, Some(x) if x.is_infinite() => SizeMode::Fill, Some(_) => SizeMode::Fixed };
+        p.width_mode = mode(width);
+        p.height_mode = mode(height);
+        if let Some(w) = width.filter(|w| w.is_finite()) { p.width = w; }
+        if let Some(h) = height.filter(|h| h.is_finite()) { p.height = h; }
+        if percent {
+            p.spec.insert("width_unit".into(), "%".into());
+            p.spec.insert("height_unit".into(), "%".into());
+        }
+    }
+
+    /// The VideoPlayer panel before it moved to the registry: new; every option changed (an aspect ratio, an asset,
+    /// Auto Play, no loop, controls, full screen, a speed menu, no preload, no pause); a fixed width and an infinite
+    /// height; sizes in %; an emptied path and aspect ratio; every ⚙.
+    fn video_player_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::VideoPlayer, |_| {})),
+            ("options", paged(Kind::VideoPlayer, |n| spec(&mut n.props, &[("aspect", "1.78"), ("source", "Asset"), ("path", "assets/videos/intro.mp4"), ("autoplay", "true"),
+                ("loop", "false"), ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("preload", "false"), ("pause_nav", "false")]))),
+            ("sized", paged(Kind::VideoPlayer, |n| sized(&mut n.props, Some(320.0), Some(f32::INFINITY), false))),
+            ("percent", paged(Kind::VideoPlayer, |n| sized(&mut n.props, Some(80.0), Some(40.0), true))),
+            ("emptied", paged(Kind::VideoPlayer, |n| spec(&mut n.props, &[("path", ""), ("aspect", "")]))),
+            ("bound", paged(Kind::VideoPlayer, |n| {
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("path", "String"), ("autoplay", "Boolean"), ("loop", "Boolean"), ("controls", "Boolean"),
+                    ("fullscreen", "Boolean"), ("speed", "Boolean"), ("preload", "Boolean"), ("pause_nav", "Boolean")] {
+                    bind(&mut n.props, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The AudioPlayer panel before it moved to the registry: new; every option changed (a title, an asset, no pause,
+    /// playing in background, colours, an elevation); the Title Text Style changed; the Playback Duration Text Style
+    /// changed; emptied colours and size; every ⚙; Audio Options and Audio Player Properties folded.
+    fn audio_player_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::AudioPlayer, |_| {}), &[]),
+            ("options", paged(Kind::AudioPlayer, |n| spec(&mut n.props, &[("title", "Morning"), ("source", "Asset"), ("path", "assets/audios/morning.mp3"), ("pause_nav", "false"),
+                ("background", "Enabled"), ("fill", "#123456ff"), ("button", "Secondary"), ("active", "Tertiary"), ("inactive", "#00ff00ff"), ("elevation", "4")])), &[]),
+            ("styled", paged(Kind::AudioPlayer, |n| styled_text_block(&mut n.props)), &[]),
+            ("duration", paged(Kind::AudioPlayer, |n| spec(&mut n.props, &[("duration.style", "Body Small"), ("duration.size", "13"), ("duration.color", "Primary")])), &[]),
+            ("emptied", paged(Kind::AudioPlayer, |n| spec(&mut n.props, &[("fill", ""), ("button", ""), ("active", ""), ("inactive", ""), ("duration.size", ""), ("title", ""), ("path", "")])), &[]),
+            ("bound", paged(Kind::AudioPlayer, |n| {
+                for (key, ty) in [("title", "String"), ("path", "String"), ("pause_nav", "Boolean"), ("fill", "Color"), ("button", "Color"), ("active", "Color"), ("inactive", "Color"),
+                    ("elevation", "Double"), ("font_size", "Double"), ("color", "Color"), ("line_height", "Double"), ("letter_spacing", "Double"), ("duration.size", "Double"),
+                    ("duration.color", "Color")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("folded", paged(Kind::AudioPlayer, |_| {}), &["Audio Options", "Audio Player Properties"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The YoutubePlayer panel before it moved to the registry: new; every option changed (another URL, muted, no
+    /// controls, no full screen, no pause, related videos not strict); sizes; an emptied URL; every ⚙.
+    fn youtube_player_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::YoutubePlayer, |_| {})),
+            ("options", paged(Kind::YoutubePlayer, |n| spec(&mut n.props, &[("url", "https://youtu.be/dQw4w9WgXcQ"), ("mute", "true"), ("controls", "false"), ("fullscreen", "false"),
+                ("pause_nav", "false"), ("strict", "false")]))),
+            ("sized", paged(Kind::YoutubePlayer, |n| sized(&mut n.props, Some(f32::INFINITY), Some(220.0), false))),
+            ("percent", paged(Kind::YoutubePlayer, |n| sized(&mut n.props, Some(90.0), Some(30.0), true))),
+            ("emptied", paged(Kind::YoutubePlayer, |n| spec(&mut n.props, &[("url", "")]))),
+            ("bound", paged(Kind::YoutubePlayer, |n| {
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("url", "String"), ("mute", "Boolean"), ("controls", "Boolean"), ("fullscreen", "Boolean"),
+                    ("pause_nav", "Boolean"), ("strict", "Boolean")] {
+                    bind(&mut n.props, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The MediaDisplay panel before it moved to the registry: new; the image options changed (a path, a size, a
+    /// radius, a fit, cached); the video options changed (UI Builder View Video, an aspect ratio, every switch); sizes in
+    /// % and ∞; an emptied radius and aspect ratio; every ⚙; Image Properties and Video Player Properties folded.
+    fn media_display_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::MediaDisplay, |_| {}), &[]),
+            ("image", paged(Kind::MediaDisplay, |n| {
+                spec(&mut n.props, &[("path", "https://example.com/photo.jpg"), ("radius", "16"), ("fit", "Contain"), ("cached", "true")]);
+                sized(&mut n.props, Some(240.0), Some(180.0), false);
+            }), &[]),
+            ("video", paged(Kind::MediaDisplay, |n| spec(&mut n.props, &[("path", "https://example.com/clip.mp4"), ("view", "Video"), ("aspect", "1.5"), ("autoplay", "true"),
+                ("loop", "false"), ("controls", "false"), ("fullscreen", "false"), ("speed", "true"), ("pause_nav", "false")])), &[]),
+            ("percent", paged(Kind::MediaDisplay, |n| sized(&mut n.props, Some(50.0), Some(f32::INFINITY), true)), &[]),
+            ("emptied", paged(Kind::MediaDisplay, |n| spec(&mut n.props, &[("radius", ""), ("aspect", ""), ("path", "")])), &[]),
+            ("bound", paged(Kind::MediaDisplay, |n| {
+                for (key, ty) in [("path", "String"), ("width", "Double"), ("height", "Double"), ("radius", "Double"), ("autoplay", "Boolean"), ("loop", "Boolean"),
+                    ("controls", "Boolean"), ("fullscreen", "Boolean"), ("speed", "Boolean"), ("pause_nav", "Boolean")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("folded", paged(Kind::MediaDisplay, |_| {}), &["Image Properties", "Video Player Properties"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The WebView panel before it moved to the registry: new; content from HTML; every other option changed (a URL,
+    /// bypass, both scrolls); sizes (no ∞) and in %; an emptied URL; every ⚙ (the HTML's shown).
+    fn web_view_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::WebView, |_| {})),
+            ("html", paged(Kind::WebView, |n| spec(&mut n.props, &[("html_on", "true"), ("html", "<h1>Hello</h1>\n<p>It's here</p>")]))),
+            ("options", paged(Kind::WebView, |n| spec(&mut n.props, &[("url", "https://example.com/docs"), ("bypass", "true"), ("vertical", "true"), ("horizontal", "true")]))),
+            ("sized", paged(Kind::WebView, |n| sized(&mut n.props, Some(360.0), Some(f32::INFINITY), false))),
+            ("percent", paged(Kind::WebView, |n| sized(&mut n.props, Some(100.0), Some(60.0), true))),
+            ("emptied", paged(Kind::WebView, |n| spec(&mut n.props, &[("url", "")]))),
+            ("bound", paged(Kind::WebView, |n| {
+                spec(&mut n.props, &[("html_on", "true")]);
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("url", "String"), ("html", "String"), ("bypass", "Boolean"), ("vertical", "Boolean"),
+                    ("horizontal", "Boolean")] {
+                    bind(&mut n.props, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The PdfViewer panel before it moved to the registry: new; an asset scrolled horizontally without proxy; a custom
+    /// proxy URL; a custom proxy without its URL; sizes; an emptied path; every ⚙ (the proxy URL's shown); Proxy
+    /// Settings folded.
+    fn pdf_viewer_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::PdfViewer, |_| {}), &[]),
+            ("options", paged(Kind::PdfViewer, |n| spec(&mut n.props, &[("source", "Asset"), ("path", "assets/pdfs/guide.pdf"), ("horizontal", "true"), ("proxy", "false")])), &[]),
+            ("custom_proxy", paged(Kind::PdfViewer, |n| spec(&mut n.props, &[("custom_proxy", "true"), ("proxy_url", "https://proxy.example/?url=")])), &[]),
+            ("no_proxy_url", paged(Kind::PdfViewer, |n| spec(&mut n.props, &[("custom_proxy", "true")])), &[]),
+            ("sized", paged(Kind::PdfViewer, |n| sized(&mut n.props, Some(f32::INFINITY), Some(70.0), true)), &[]),
+            ("emptied", paged(Kind::PdfViewer, |n| spec(&mut n.props, &[("path", "")])), &[]),
+            ("bound", paged(Kind::PdfViewer, |n| {
+                spec(&mut n.props, &[("custom_proxy", "true")]);
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("path", "String"), ("horizontal", "Boolean"), ("proxy", "Boolean"), ("proxy_url", "String")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("folded", paged(Kind::PdfViewer, |_| {}), &["Proxy Settings"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -2989,6 +3132,36 @@ mod tests {
     #[test]
     fn panel_fingerprint_rive_animation() {
         compare_clicked("rive_animation", rive_animation_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_video_player() {
+        compare("video_player", video_player_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_audio_player() {
+        compare_clicked("audio_player", audio_player_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_youtube_player() {
+        compare("youtube_player", youtube_player_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_media_display() {
+        compare_clicked("media_display", media_display_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_web_view() {
+        compare("web_view", web_view_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_pdf_viewer() {
+        compare_clicked("pdf_viewer", pdf_viewer_configurations());
     }
 
     #[test]

@@ -1,0 +1,229 @@
+rect 1458 8.5 32 30 fill 4b39efff stroke 0 00000000
+text 1466 15.5 b4b4b4ff "\u{e06d}"
+rect 1457 8.5 1 30 fill 4b39efff stroke 0 00000000
+rect 1457 15.5 1 16 fill 46464646 stroke 0 00000000
+rect 1421 8.5 36 30 fill 4b39efff stroke 0 00000000
+text 1429.5 14 b4b4b4ff "\u{e0ee}"
+rect 1394 11.5 19 24 fill 00000000 stroke 0 00000000
+text 1394 14 b4b4b4ff "\u{e0ba}"
+rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
+text 1364 14.5 b4b4b4ff "\u{e999}"
+rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
+text 1334 14.5 b4b4b4ff "\u{e093}"
+rect 1447.4 8974 44.6 24 fill 00000000 stroke 0 00000000
+text 1447.4 8979 b4b4b4ff "\u{e0f1}"
+text 1465.4 8978.5 b4b4b4ff "Help"
+rect 1361.8 8974 75.5 24 fill 00000000 stroke 0 00000000
+text 1361.8 8979 b4b4b4ff "\u{e226}"
+text 1379.8 8978.5 b4b4b4ff "No issues"
+rect 1261.3 8974 90.5 24 fill 00000000 stroke 0 00000000
+text 1261.3 8979 b4b4b4ff "\u{e1c2}"
+text 1279.3 8978.5 b4b4b4ff "Suggestions"
+rect 1169.8 8974 81.5 24 fill 00000000 stroke 0 00000000
+text 1169.8 8979 b4b4b4ff "\u{e117}"
+text 1187.8 8978.5 b4b4b4ff "Comments"
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
+rect 1136 45 354 8921 fill 17181cff stroke 1 2a2c31ff
+text 1149 58 e6e7eaff "\u{f272}  MediaDisplay"
+rect 1149 82 252 32 fill 111215ff stroke 1 262c32ff
+shape inf inf -inf -inf
+text 1163 90 e6e7eaff "MediaDisplay"
+text 1418 90 969aa1ff "\u{e242}"
+text 1456 90 969aa1ff "\u{e207}"
+rect 1149 125 328 32 fill 1c2026ff stroke 1 262c32ff
+rect 1152 128 59.6 26 fill 111215ff stroke 1 22272dff
+text 1172.8 132 ffffffff "\u{e924}"
+text 1238.4 132 969aa1ff "\u{e906}"
+text 1304 132 969aa1ff "\u{e902}"
+text 1370.6 133 969aa1ff "\u{e13c}"
+text 1435.2 132 969aa1ff "\u{e961}"
+rect 1149 165 328 34 fill 17181cff stroke 1 2a2c31ff
+text 1160 174 e6e7eaff "\u{f34b}"
+shape inf inf -inf -inf
+text 1188 174 8a8b8c99 "Search properties..."
+text 1188 174 e6e7eaff ""
+text 1149 221 e6e7eaff "Visibility"
+text 1461.5 221.5 969aa1ff "\u{e06d}"
+text 1149 251.5 b4b4b4ff "Conditional"
+rect 1443 249 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 259 7 ffffffff
+text 1149 288.5 e6e7eaff "Responsive"
+rect 1325 284 32 32 fill 262e35ff stroke 1 313840ff
+text 1333 292 e6e7eaff "\u{e163}"
+rect 1365 284 32 32 fill 262e35ff stroke 1 313840ff
+text 1373 292 e6e7eaff "\u{e17e}"
+rect 1405 284 32 32 fill 262e35ff stroke 1 313840ff
+text 1413 292 e6e7eaff "\u{e50a}"
+rect 1445 284 32 32 fill 262e35ff stroke 1 313840ff
+text 1453 292 e6e7eaff "\u{e11d}"
+text 1149 322.5 e6e7eaff "Opacity"
+rect 1200 322 13 16 fill 00000000 stroke 0 00000000
+text 1200 323.5 b4b4b4ff "\u{e986}"
+rect 1157 354 197 4 fill 333b44ff stroke 0 00000000
+rect 1157 354 197 4 fill 4b39efff stroke 0 00000000
+circle 1354 356 7 ffffffff
+rect 1372 344 95 30 fill 16191dff stroke 1 333c43ff
+text 1376 351 e6e7eaff "1.0"
+rect 1149 380 180.3 30 fill 00000000 stroke 1 262b34ff
+text 1160.5 388.5 969aa1ff "\u{e13d}"
+text 1179 387 969aa1ff "Add Animated Opacity"
+line 1149 421 1477 421 1 2a2c31ff
+text 1149 438 e6e7eaff "Expansion"
+rect 1385 434 92 30 fill 1e2024ff stroke 0 00000000
+text 1454 442 969aa1ff "\u{e1c7}"
+text 1424 442 969aa1ff "\u{e43e}"
+rect 1387 436 28 26 fill 141518ff stroke 0 00000000
+text 1394 442 e6e7eaff "\u{e43c}"
+rect 1323 434 54 30 fill 0b0d0f80 stroke 1 1a1e2280
+text 1327 441 4546464d "Flex"
+text 1327 441 73747580 ""
+line 1149 473 1477 473 1 2a2c31ff
+text 1149 492 e6e7eaff "Padding"
+text 1461.5 492.5 969aa1ff "\u{e06d}"
+rect 1149 518 78 28 fill 1e2024ff stroke 0 00000000
+rect 1151 520 36 24 fill 141518ff stroke 0 00000000
+text 1162.5 525.5 e6e7eaff "\u{e257}"
+text 1200.5 525.5 969aa1ff "\u{e167}"
+rect 1464 520 13 24 fill 00000000 stroke 0 00000000
+text 1464 525.5 b4b4b4ff "\u{e148}"
+rect 1443 520 13 24 fill 00000000 stroke 0 00000000
+text 1443 525.5 b4b4b4ff "\u{e0f3}"
+rect 1149 552 328 127 fill 00000000 stroke 1 252a30ff
+line 1307 558 1319 558 2 969aa1ff
+line 1307 673 1319 673 2 969aa1ff
+line 1155 609.5 1155 621.5 2 969aa1ff
+line 1471 609.5 1471 621.5 2 969aa1ff
+shape inf inf -inf -inf
+text 1308.8 572 8a8b8c99 "T"
+text 1313 572 e6e7eaff ""
+shape inf inf -inf -inf
+text 1181.3 605.5 8a8b8c99 "L"
+text 1185 605.5 e6e7eaff ""
+shape inf inf -inf -inf
+text 1436.8 605.5 8a8b8c99 "R"
+text 1441 605.5 e6e7eaff ""
+shape inf inf -inf -inf
+text 1308.8 639 8a8b8c99 "B"
+text 1313 639 e6e7eaff ""
+rect 1149 689 182.9 30 fill 00000000 stroke 1 262b34ff
+text 1160.5 697.5 969aa1ff "\u{e13d}"
+text 1179 696 969aa1ff "Add Animated Padding"
+line 1149 730 1477 730 1 2a2c31ff
+text 1149 749 e6e7eaff "Alignment"
+text 1461.5 749.5 969aa1ff "\u{e06d}"
+text 1149 775.5 e6e7eaff "X"
+text 1165 777 e6e7eaff "\u{e986}"
+rect 1149 797 221 30 fill 16191dff stroke 1 333c43ff
+text 1153 804 e6e7eaff ""
+text 1149 836.5 e6e7eaff "Y"
+text 1165.3 838 e6e7eaff "\u{e986}"
+rect 1149 858 221 30 fill 16191dff stroke 1 333c43ff
+text 1153 865 e6e7eaff ""
+text 1460.5 776.5 969aa1ff "\u{e148}"
+rect 1378 797 95 95 fill 1e2024ff stroke 0 00000000
+circle 1396.5 815.5 2 969aa1ff
+circle 1425.5 815.5 2 969aa1ff
+circle 1454.5 815.5 2 969aa1ff
+circle 1396.5 844.5 2 969aa1ff
+circle 1425.5 844.5 2 969aa1ff
+circle 1454.5 844.5 2 969aa1ff
+circle 1396.5 873.5 2 969aa1ff
+circle 1425.5 873.5 2 969aa1ff
+circle 1454.5 873.5 2 969aa1ff
+rect 1149 903 193.7 30 fill 00000000 stroke 1 262b34ff
+text 1160.5 911.5 969aa1ff "\u{e13d}"
+text 1179 910 969aa1ff "Add Animated Alignment"
+line 1149 944 1477 944 1 2a2c31ff
+text 1149 963 e6e7eaff "Value Key"
+text 1461.5 963.5 969aa1ff "\u{e06f}"
+line 1149 994 1477 994 1 2a2c31ff
+text 1149 1013 e6e7eaff "Media Display"
+text 1461.5 1013.5 969aa1ff "\u{e06d}"
+text 1149 1043.5 e6e7eaff "Media Path"
+text 1221.4 1043.5 dd976dff "\u{e986}"
+rect 1149 1069 328 30 fill 16191dff stroke 1 333c43ff
+text 1153 1076 e6e7eaff ""
+text 1149 1109.5 e6e7eaff "UI Builder View"
+rect 1149 1135 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 1143 e6e7eaff "Image"
+text 1454 1144 969aa1ff "\u{e06d}"
+line 1149 1178 1477 1178 1 2a2c31ff
+text 1149 1195 e6e7eaff "Image Properties"
+text 1461.5 1195.5 969aa1ff "\u{e06d}"
+text 1149 1225.5 e6e7eaff "Width"
+text 1195.4 1225.5 dd976dff "\u{e986}"
+rect 1257 1221 52 21 fill 1e2024ff stroke 0 00000000
+rect 1259 1223 24 17 fill 2c2e34ff stroke 0 00000000
+text 1264.3 1225 e6e7eaff "PX"
+text 1290.5 1225 969aa1ff "%"
+rect 1149 1251 160 32 fill 00000000 stroke 1 2a2c31ff
+shape inf inf -inf -inf
+text 1162 1259 e6e7eaff "300.0"
+rect 1286 1255 14 24 fill 00000000 stroke 0 00000000
+text 1286 1258 b4b4b4ff "∞"
+text 1317 1225.5 e6e7eaff "Height"
+text 1367.5 1225.5 dd976dff "\u{e986}"
+rect 1425 1221 52 21 fill 1e2024ff stroke 0 00000000
+rect 1427 1223 24 17 fill 2c2e34ff stroke 0 00000000
+text 1432.3 1225 e6e7eaff "PX"
+text 1458.5 1225 969aa1ff "%"
+rect 1317 1251 160 32 fill 00000000 stroke 1 2a2c31ff
+shape inf inf -inf -inf
+text 1330 1259 e6e7eaff "300.0"
+rect 1454 1255 14 24 fill 00000000 stroke 0 00000000
+text 1454 1258 b4b4b4ff "∞"
+text 1149 1293.5 e6e7eaff "Border Radius"
+text 1237.5 1293.5 dd976dff "\u{e986}"
+rect 1149 1319 140 30 fill 16191dff stroke 1 333c43ff
+text 1153 1326 e6e7eaff ""
+text 1149 1359.5 e6e7eaff "Box Fit"
+rect 1149 1385 214 32 fill 1c2026ff stroke 1 262c32ff
+text 1159.9 1394 969aa1ff "\u{e121}"
+text 1189.6 1394 969aa1ff "\u{e167}"
+rect 1211.4 1388 29.7 26 fill 111215ff stroke 1 22272dff
+text 1219.3 1394 e6e7eaff "\u{e257}"
+text 1249 1394 969aa1ff "\u{e1c6}"
+text 1278.7 1394 969aa1ff "\u{e1c7}"
+text 1308.4 1394 969aa1ff "\u{e1b2}"
+text 1338.1 1394 969aa1ff "\u{e220}"
+text 1149 1432.5 e6e7eaff "Cached"
+rect 1443 1430 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1440 7 ffffffff
+line 1149 1468 1477 1468 1 2a2c31ff
+text 1149 1485 e6e7eaff "Video Player Properties"
+text 1461.5 1485.5 969aa1ff "\u{e06d}"
+text 1149 1515.5 e6e7eaff "Aspect Ratio"
+rect 1149 1541 158 30 fill 16191dff stroke 1 333c43ff
+text 1153 1548 e6e7eaff ""
+text 1149 1581.5 e6e7eaff "Auto Play"
+text 1217 1581.5 dd976dff "\u{e986}"
+rect 1443 1579 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1589 7 ffffffff
+text 1149 1611.5 e6e7eaff "Loop Video"
+text 1227.5 1611.5 dd976dff "\u{e986}"
+rect 1443 1609 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1619 7 ffffffff
+text 1149 1641.5 e6e7eaff "Show Controls"
+text 1247.5 1641.5 dd976dff "\u{e986}"
+rect 1443 1639 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1649 7 ffffffff
+text 1149 1671.5 e6e7eaff "Allow Full Screen"
+text 1261.3 1671.5 dd976dff "\u{e986}"
+rect 1443 1669 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1679 7 ffffffff
+text 1149 1701.5 e6e7eaff "Include Playback Speed Menu"
+text 1338.3 1701.5 dd976dff "\u{e986}"
+rect 1443 1699 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1453 1709 7 ffffffff
+text 1149 1731.5 e6e7eaff "Pause on Forward Navigation"
+text 1334.3 1731.5 dd976dff "\u{e986}"
+rect 1443 1729 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 1739 7 ffffffff
+line 1149 1762 1477 1762 1 2a2c31ff
+line 1130 45 1130 8972 0 00000000
+circle 1112 3898.3 15 17181cff
+text 1103.5 3889.8 969aa1ff "\u{e6de}"
+circle 1112 5128.7 15 17181cff
+text 1103.5 5120.2 969aa1ff "\u{e12e}"
