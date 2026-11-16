@@ -342,7 +342,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    texte, comme Container), `elevation`, `borderRadius` (la const de Container, ses coins et leurs ⚙) ; panneau
    Color ⚙ | Elevation ⚙ (`Editor::Value`) et l'éditeur des coins (`Editor::Radius`). Le code écrit le premier enfant
    dans un Padding quand la Card en a un (`Gen::padded_child_block` ; `child_block` en est le cas sans padding).
-   Tooltip, qui partageait la branche de Card, garde la sienne dans `Gen::widget` (famille 6).
+   Tooltip, qui partageait la branche de Card, garde la sienne dans `Gen::widget` (famille 6 ; registre le 16/11, 6A).
    RichText, RichTextSpan (16/11) : `widgets/rich_text.rs`, deux SPEC (`SPEC`, `SPAN`). Props de la RichText :
    `themeStyle`, `fontFamily`, `fontWeight`, `bold`, `fontSize`, `color` (⚙ `text_color`), `lineHeight`,
    `letterSpacing`, `textAlign`, `maxLines` (consts de `widgets/text.rs`, aide « not exported » là où l'export les
@@ -636,13 +636,46 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/navigation*`, 9 PageView, 7 Carousel, 4 Expandable,
    5 StickyHeader) ; diagnostics : `navigation_widget_issues_come_as_before`.
 6. ☐ **Spécialisés** (liste complète relevée le 16/11 dans `Kind` : le plan en oubliait 17), par groupes :
-   6A ProgressBar, Timer, Tooltip, AspectRatio, Blur, Transform ;
+   ☑ 6A ProgressBar, Timer, Tooltip, AspectRatio, Blur, Transform (registre, 16/11) ;
    6B Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack, FlippableCard ;
    6C Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation ;
    6D VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView, PdfViewer ;
    6E GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar ;
    6F Chart ;
    6G MuxBroadcast, AdBanner, ChatPage, ChatPreview, GenUIChat.
+   6A (16/11) : `widgets/progress_bar.rs`, `timer.rs`, `tooltip.rs`, `aspect_ratio.rs`, `blur.rs`, `transform.rs`.
+   ProgressBar, 22 props aux noms de percent_indicator : `percent` (champ stocké `value`, ⚙ « value »), `circular`,
+   `diameter` (nombre ou « <n>% », `form.diameter` et spec `diameter_unit`, le double du `radius` de Flutter),
+   `lineWidth` (Thickness : champ stocké `height`, ⚙ « height »), `startAngle`, `animation` (⚙ « animate »),
+   `progressColor` (champ stocké `color`, que la Text Color du bloc de texte montre et modifie aussi), `backgroundColor`
+   (`fill`), puis le texte du milieu (`text`) et le bloc de texte (consts de `widgets/text.rs`, sans `color`). Timer, 18
+   props : `initialTime` (en ms ; le champ stocké `value` est en secondes, la lecture de l'agent rend exactement les
+   mêmes secondes), `countUp`, `format`, `updateInterval`, le bloc de texte. Tooltip, 26 props aux noms
+   d'AlignedTooltip : `message` (champ stocké `text`), le bloc de texte, `triggerMode` (tap / longPress / manual),
+   `preferredDirection` (down / up), et ses lignes de spec (la table TOOLTIP de widget_specs.rs devient
+   `tooltip::ROWS`) : `showOnFocus`, `tailBaseWidth`, `tailLength`, `backgroundColor`, `offset`, `borderRadius`,
+   `tooltipElevation` (pas `elevation` : le champ stocké est celui d'une Card), `waitDuration`, `showDuration`.
+   AspectRatio : `aspectRatio` (champ stocké `aspect`), `ratioPreset` (spec « ratio »). Blur : `sigmaX` (champ stocké
+   `value`), `sigmaY`, `applyBlur`, `backdrop`, `borderRadius` (`radius`), `fillColor` (`fill`), les deux derniers
+   sans ligne du panneau. Transform (la table TRANSFORM devient `transform::ROWS`) : `transformType` (rotate / scale /
+   translate), `angleDegrees`, `scale`, `dx`, `dy`, `alignment` (Transform Origin and Alignment), `implicitAnimation` ;
+   le curseur Scale d'un ancien projet (champ stocké `value`) reste un champ stocké, toujours lu par l'export. Code en
+   arbre : ProgressBar et Timer sur une ligne, Tooltip en `AlignedTooltip(` (enfant par `Gen::child_block`), les trois
+   enveloppes à un enfant par `Gen::one_child_block` (nouveau : `child:` puis `[enfant][0],`), le Blur avec fond en
+   `ClipRRect(…, child: BackdropFilter(` (`Child::Open`, le Container teinté en `Arg::Call`). `dart.rs` gagne
+   `Call::open` : la première ligne finit sur son dernier code en ligne, sans la virgule ni le `child:` que la mise en
+   page de l'enfant ajoute (`FFTooltipOnFocus(builder: (tooltipController) =>` puis l'AlignedTooltip à son niveau,
+   `Builder(builder: (context) => ` d'un Blur sans Should Apply Blur). Les paquets (percent_indicator, aligned_tooltip)
+   et les classes FlutterFlowTimer / FFTooltipOnFocus restent dans codegen.rs. Panneaux : un `Editor::Custom` chacun
+   (les mêmes appels ; Transform et la fin de Tooltip par `spec_ui`) ; supprimés de right.rs : les branches
+   ProgressBar, Tooltip et Timer, Transform de la branche des lignes de spec, et dans `extra_props` les branches
+   AspectRatio et Blur, et une branche morte (Transform, un curseur Scale jamais dessiné). Aucune règle propre
+   (`project_issues` inchangé) ; les actions Timer (actions.rs), `variable_sources`, `extra.rs` et le canevas
+   inchangés. Signatures T4 : ProgressBar 11 états, Timer 6, Tooltip 7, AspectRatio 5, Blur 5, Transform 7 ; export :
+   `specialised_a_widgets_export_as_before` (page entière, un composant, flutter_flow_widgets.dart et pubspec.yaml,
+   `golden/widgets/specialised_a*`, 7 ProgressBar, 3 Timer et un bouton d'action Timer, 7 Tooltip, 4 AspectRatio,
+   6 Blur, 10 Transform) ; diagnostics : `specialised_a_widget_issues_come_as_before` ; relecture de l'agent :
+   `specialised_a_widgets_with_their_props_read_back_the_same`.
 7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, ComponentRef, ChildSlot
    (emplacements Child Widget), PlaceholderWidget.
 
@@ -665,6 +698,9 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
   a échoué une fois sur 3 passages complets (`called Result::unwrap() on an Err value: Os { code: 35, kind: WouldBlock,
   message: "Resource temporarily unavailable" }`, integration_pages.rs:1279, puis `Any { .. }` à la ligne 1320) ; passé au
   passage suivant.
+- 16/11 (6A) : le même test `supabase_schema_button_imports_the_current_environments_real_response` a échoué une fois
+  (premier passage complet, sur le commit des références T4 / T5 ; mêmes messages : `Os { code: 35, kind:
+  WouldBlock, … }` à integration_pages.rs:1279, puis `Any { .. }` à la ligne 1320) ; passé au passage suivant.
 
 ### Bugs trouvés pendant la migration (non corrigés : l'export reste identique, à décider)
 
@@ -784,6 +820,17 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Expandable | Les Additional Flutter Properties sont affichées et enregistrées, jamais écrites : `insert_additional` cherche « Expandable », absent du code (`ExpansionTile(`) (vu dans le test) | Réglage sans effet |
 | Expandable | Une variable sur Initially Expanded (« initial ») ou Has Icon (« has_icon ») (import, agent) est exportée, mais ces lignes du panneau n'ont pas de ⚙ : rien ne montre ni n'enlève la variable (lu dans le code, export vu dans le test), comme RichTextSpan | Modifier l'interrupteur dans l'éditeur ne change pas l'app |
 | StickyHeader | La ⚙ d'Allow Header Overlap est affichée et enregistrée, jamais exportée (vu dans le test) | Réglage sans effet |
+| ProgressBar | Progress Color et la Text Color du bloc de texte sont le même champ (`color`) et la même ⚙ : le panneau dessine deux boutons ⚙ du même identifiant, et la couleur choisie pour le texte change la barre ; le texte du milieu garde la couleur de son style (vu dans la signature T4 et la référence T5) | Avertissements egui « First use / Second use of widget ID » sur chaque ProgressBar ; Text Color sans effet sur le texte |
+| ProgressBar | Une variable sur Thickness (⚙ « height ») ajoute aussi un `SizedBox(width: null, height: …)` autour de la barre : l'enveloppe commune lit la même clé que la hauteur d'un widget (vu dans la référence T5) | La boîte de la barre prend l'épaisseur pour hauteur |
+| ProgressBar | Les ⚙ de Thickness et de Diameter ne changent pas `barRadius` d'une barre linéaire, toujours la moitié de l'épaisseur écrite dans le panneau (vu dans la référence T5) | Coins d'une autre taille que la barre |
+| Timer, ProgressBar, Tooltip | Text Align et Text Overflow Replacement du bloc de texte sont affichés et enregistrés, jamais exportés (lu dans le code) | Réglages sans effet |
+| Tooltip | Les ⚙ de Wait Duration et de Show Duration sont affichées et enregistrées, jamais exportées (vu dans la référence T5) | Réglages sans effet |
+| Blur | Sans Should Apply Blur, l'export écrit `Builder(builder: (context) => child: [enfant][0],)` (vu dans la référence T5) | **Le Dart ne compile pas** |
+| Blur | Sigma Y laissé vide suit le nombre de Sigma X, pas sa variable : `sigmaX: (FFAppState().value).toDouble(), sigmaY: 4.0` (vu dans la référence T5) ; aucune valeur n'a de ⚙ dans le panneau, et Border Radius / la couleur du fond n'y ont pas de ligne (champs `radius` et `fill`, réglables par l'agent ou l'import) | Flou différent sur les deux axes |
+| Transform | Translate X / Y liés à une variable sont écrits dans un `const Offset((FFAppState().value).toDouble(), …)` (vu dans la référence T5) | **Le Dart ne compile pas** |
+| Transform | Les ⚙ de Rotate (degree) et de Scale sont affichées et enregistrées, jamais exportées (vu dans la référence T5) | Réglages sans effet |
+| AspectRatio | Une variable sur le ratio (clé « aspect », agent ou import) est exportée, mais la ligne Value du panneau n'a pas de ⚙ : rien ne montre ni n'enlève la variable (vu dans la référence T5) | Modifier la valeur dans l'éditeur ne change pas l'app |
+| Timer | L'action Timer (Start, Pause, Reset, Stop) est exportée comme un commentaire (`// Timer(action: Start, widget: …)  — needs its online service set up…`) et FlutterFlowTimer n'a pas de contrôleur (vu dans la référence T5) | Les actions Timer sont sans effet : seul un toucher sur le minuteur le démarre ou l'arrête |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
