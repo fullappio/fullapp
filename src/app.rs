@@ -107,6 +107,45 @@ pub enum Editing {
     Component(u64),
 }
 
+/// Generated code kept until the project changes: the Code window and the Code tab used to generate it again on
+/// every frame (136 ms per frame on a 1 155-widget project, PLAN_MIGRATION.md).
+#[derive(Default)]
+pub struct CodeCache {
+    files: Option<(u64, std::rc::Rc<Vec<crate::codegen::CodeFile>>)>,
+    screen: Option<(u64, Editing, std::rc::Rc<String>)>,
+}
+
+impl FlowApp {
+    /// Every generated file of the project.
+    pub fn generated_files(&mut self) -> std::rc::Rc<Vec<crate::codegen::CodeFile>> {
+        match &self.code_cache.files {
+            Some((revision, files)) if *revision == self.revision => files.clone(),
+            _ => {
+                let files = std::rc::Rc::new(crate::codegen::all_files(&self.project));
+                self.code_cache.files = Some((self.revision, files.clone()));
+                files
+            }
+        }
+    }
+
+    /// The generated file of the page or component being edited.
+    pub fn generated_screen(&mut self) -> std::rc::Rc<String> {
+        match &self.code_cache.screen {
+            Some((revision, editing, text)) if *revision == self.revision && *editing == self.editing => text.clone(),
+            _ => {
+                let text = match self.editing {
+                    Editing::Page(id) => self.project.page(id).map(|p| crate::codegen::page_file(&self.project, p).text),
+                    Editing::Component(id) => self.project.component(id).map(|c| crate::codegen::component_file(&self.project, c).text),
+                }
+                .unwrap_or_default();
+                let text = std::rc::Rc::new(text);
+                self.code_cache.screen = Some((self.revision, self.editing, text.clone()));
+                text
+            }
+        }
+    }
+}
+
 /// What is being dragged: a new widget from the palette, a component, or an existing widget.
 #[derive(Clone, Debug)]
 pub enum DragItem {
@@ -210,6 +249,9 @@ pub struct FlowApp {
     pub redo: Vec<Project>,
     pending: Option<Project>,
     frame_start: Option<Project>,
+    /// Goes up each time the project changes (an edit, undo, redo, another project), so views can keep what they
+    /// computed from it until then.
+    pub revision: u64,
     pub dirty_at: Option<f64>,
     /// Last outcome of writing the project (`SyncStatus`, 0x272e6c4).
     pub sync_status: crate::status_rules::SyncStatus,
@@ -217,6 +259,7 @@ pub struct FlowApp {
     pub preview: Option<Preview>,
     pub show_code: bool,
     pub code_file: usize,
+    pub code_cache: CodeCache,
     pub file_editor: crate::file_editor::EditorState,
     pub command_open: bool,
     pub command_query: String,
@@ -394,12 +437,14 @@ impl FlowApp {
             redo: vec![],
             pending: None,
             frame_start: None,
+            revision: 0,
             dirty_at: None,
             sync_status: Default::default(),
             clipboard: None,
             preview: None,
             show_code: false,
             code_file: 0,
+            code_cache: Default::default(),
             file_editor: Default::default(),
             command_open: false,
             command_query: String::new(),
@@ -734,6 +779,7 @@ impl FlowApp {
         self.redo.clear();
         self.pending = None;
         self.frame_start = None;
+        self.revision += 1;
         self.preview = None;
         self.story = Default::default();
         self.page_overview.close_for_project_change();
@@ -1125,6 +1171,7 @@ impl FlowApp {
         let busy = ctx.input(|i| i.pointer.any_down()) || ctx.wants_keyboard_input();
         if let Some(start) = self.frame_start.take() {
             if start != self.project {
+                self.revision += 1;
                 if self.pending.is_none() {
                     self.pending = Some(start);
                 }
@@ -1154,6 +1201,7 @@ impl FlowApp {
             crate::file_editor::reconcile_source_history(&mut self.file_editor, &cur, &self.project);
             self.redo.push(cur);
             self.frame_start = None;
+            self.revision += 1;
             self.fix_editing();
             self.dirty_at = Some(self.time);
         }
@@ -1165,6 +1213,7 @@ impl FlowApp {
             crate::file_editor::reconcile_source_history(&mut self.file_editor, &cur, &self.project);
             self.undo.push(cur);
             self.frame_start = None;
+            self.revision += 1;
             self.fix_editing();
             self.dirty_at = Some(self.time);
         }
@@ -1210,8 +1259,13 @@ impl FlowApp {
 
     /// Problems the builder points out in the status bar (errors, warnings, suggestions).
     pub fn issues(&self) -> Vec<(u8, String, Option<(u64, u64)>)> {
+        Self::project_issues(&self.project)
+    }
+
+    /// The same problems for any project: severity (2 error, 1 warning, 0 suggestion), message and, when it has
+    /// one, the page or component and widget it is about. `--check-project` gives them to the AI agent.
+    pub fn project_issues(p: &Project) -> Vec<(u8, String, Option<(u64, u64)>)> {
         let mut v = vec![];
-        let p = &self.project;
         for error in crate::inspector::project_errors(p) { v.push((2,error,None)); }
         // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone.
         for component in &p.components {
@@ -1386,7 +1440,7 @@ impl FlowApp {
                     v.push((2, error.into(), Some((pg.id, n.id))));
                 }
                 // "Add Warnings for Semantic Widgets" (0x13fa3c8, a warning).
-                if let Some(warning) = crate::inspector::missing_semantic_label_warning(&self.project, n) {
+                if let Some(warning) = crate::inspector::missing_semantic_label_warning(p, n) {
                     v.push((1, warning, Some((pg.id, n.id))));
                 }
                 // TextCodeGen.projectErrorsInternal (0x4e4800).

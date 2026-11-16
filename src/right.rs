@@ -5278,22 +5278,18 @@ fn actions(app: &mut FlowApp, ui: &mut Ui) {
 }
 
 fn code_snippet(app: &mut FlowApp, ui: &mut Ui) {
-    let text = match app.editing {
-        Editing::Page(id) => app.project.page(id).map(|p| crate::codegen::page_file(&app.project, p).text),
-        Editing::Component(id) => app.project.component(id).map(|c| crate::codegen::component_file(&app.project, c).text),
-    }
-    .unwrap_or_default();
+    let text = app.generated_screen();
     ui.horizontal(|ui| {
         ui.label(RichText::new("Generated code for this screen").color(MUTED).size(12.0));
         if ui.small_button("Copy").clicked() {
-            ui.ctx().copy_text(text.clone());
+            ui.ctx().copy_text(text.to_string());
         }
         if ui.small_button("Open").clicked() {
             app.show_code = true;
         }
     });
     egui::ScrollArea::both().max_height(520.0).show(ui, |ui| {
-        ui.add(egui::Label::new(RichText::new(text).monospace().size(11.0).color(TEXT)).extend());
+        ui.add(egui::Label::new(RichText::new(text.as_str()).monospace().size(11.0).color(TEXT)).extend());
     });
 }
 

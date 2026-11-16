@@ -453,7 +453,7 @@ pub fn code_view(app: &mut FlowApp, ctx: &egui::Context) {
     if !app.show_code {
         return;
     }
-    let files = crate::codegen::all_files(&app.project);
+    let files = app.generated_files();
     let mut close = false;
     let mut download = false;
     let screen = ctx.content_rect();

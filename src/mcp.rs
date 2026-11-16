@@ -21,7 +21,9 @@ fn tools() -> Value {
     let widget = json!({ "type": "object", "description": "A widget: {\"kind\": \"Column\", \"props\": {...}, \"children\": [...]}. kind is a builder widget name (Column, Row, Container, Card, Stack, ListView, Text, Image, Icon, Button, TextField, Checkbox, Switch, DropDown, Calendar, ListTile...). Props left out get their defaults; copy the props of an existing widget of the same kind (get_page)." });
     json!([
         { "name": "get_project", "description": "Summary of the builder project the person is working on: pages, components, app state, data types, theme colours, start page.", "inputSchema": { "type": "object", "properties": {} } },
-        { "name": "get_page", "description": "One page or component with its whole widget tree (ids, kinds, props).", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
+        { "name": "get_page", "description": "One page or component with its whole widget tree (ids, kinds, props). Each widget lists only what differs from a new widget of its kind; send it back the same way.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
+        { "name": "get_diagnostics", "description": "Check the project like the builder does: every error to fix with the page and widget it is on, warnings, and the problems that were there before your changes.", "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "get_widget_code", "description": "The Flutter code the builder generates for one widget (and its children).", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" } }, "required": ["page", "widget_id"] } },
         { "name": "add_page", "description": "Add a page to the project, optionally with its widget tree.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "route": { "type": "string" }, "root": widget, "set_initial": { "type": "boolean", "description": "Make it the page the app opens on" } }, "required": ["name"] } },
         { "name": "delete_page", "description": "Delete a page.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
         { "name": "insert_widget", "description": "Insert a widget (with its children) into a page, under parent_id (default: the page's root) at index (default: last).", "inputSchema": { "type": "object", "properties": { "page": page, "parent_id": { "type": "integer" }, "index": { "type": "integer" }, "widget": widget }, "required": ["page", "widget"] } },
@@ -62,7 +64,11 @@ fn widget(v: &Value) -> Result<Node, String> {
     }
     clear(&mut v);
     let mut wrap = json!({ "pages": [{ "id": 1, "name": "W", "root": v }] });
-    let p = crate::ai_builder::load_agent_project(&wrap.take().to_string(), &Project::blank("W"))?;
+    let (p, unknown) = crate::ai_builder::load_agent_project_checked(&wrap.take().to_string(), &Project::blank("W"))?;
+    // A field that doesn't exist would be dropped without a word: refuse the widget and say which one.
+    if !unknown.is_empty() {
+        return Err(format!("Nothing was changed:\n{}", unknown.iter().map(|u| format!("- {}", u.trim_start_matches("W › "))).collect::<Vec<_>>().join("\n")));
+    }
     Ok(p.pages[0].root.clone())
 }
 
@@ -125,7 +131,13 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             let r = root_mut(&mut p, s(a, "page"))?.clone();
             let mut o = String::new();
             outline(&r, 0, &mut o);
-            return Ok(format!("{o}\nFull tree:\n{}", serde_json::to_string(&r).unwrap_or_default()));
+            return Ok(format!("{o}\nFull tree:\n{}", crate::ai_builder::compact_node(&r)));
+        }
+        "get_diagnostics" => return Ok(crate::ai_builder::check_report(&file(dir)).1),
+        "get_widget_code" => {
+            let wid = a.get("widget_id").and_then(|x| x.as_u64()).ok_or("widget_id is missing")?;
+            let n = find_mut(root_mut(&mut p, s(a, "page"))?, wid).ok_or(format!("no widget #{wid} on that page"))?.clone();
+            return Ok(crate::codegen::widget_code(&p, &n));
         }
         "add_page" => {
             let nm = s(a, "name");
@@ -301,6 +313,13 @@ mod tests {
         call(&dir, "update_app_state", &json!({ "name": "bookings", "type": "String", "is_list": true })).unwrap();
         assert!(load(&dir).unwrap().app_state.iter().any(|v| v.name == "bookings" && v.is_list));
         assert!(call(&dir, "insert_widget", &json!({ "page": "Booking", "widget": { "kind": "Spaceship" } })).is_err());
+        let typo = call(&dir, "insert_widget", &json!({ "page": "Booking", "widget": { "kind": "Text", "props": { "text": "Hi", "fontsize": 28 } } })).unwrap_err();
+        assert!(typo.starts_with("Nothing was changed") && typo.contains("did you mean \"font_size\"?"), "{typo}");
+        let page = call(&dir, "get_page", &json!({ "page": "Booking" })).unwrap();
+        assert!(page.contains("\"text\":\"Book\"") && page.len() < 4000, "{page}");
+        let button = load(&dir).unwrap().pages.iter().find(|x| x.name == "Booking").unwrap().root.children[1].id;
+        assert!(call(&dir, "get_widget_code", &json!({ "page": "Booking", "widget_id": button })).unwrap().contains("Save"));
+        assert!(call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("OK:") || call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("ERROR:"));
         assert!(call(&dir, "delete_page", &json!({ "page": "Nope" })).is_err());
     }
 }

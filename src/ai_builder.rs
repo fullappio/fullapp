@@ -932,6 +932,8 @@ pub fn write_project_file(dir: &Path, p: &crate::model::Project) -> Option<Strin
     let path = dir.join(PROJECT_FILE);
     std::fs::create_dir_all(path.parent()?).ok()?;
     std::fs::write(&path, &text).ok()?;
+    // The problems the project has before the agent starts: --check-project tells them apart from new ones.
+    std::fs::write(path.with_file_name(KNOWN_ISSUES_FILE), check_problems(p).0.join("\n")).ok()?;
     std::fs::write(dir.join("flowcraft/README.md"), PROJECT_README).ok()?;
     Some(crate::localrun::podfile_hash(text.as_bytes()))
 }
@@ -958,9 +960,51 @@ fn fill_missing(v: &mut serde_json::Value, template: &serde_json::Value) {
                 None => {
                     o.insert(k.clone(), tv.clone());
                 }
-                Some(cur) if cur.is_object() && tv.is_object() && k != "color" && k != "fill" && k != "border_color" && k != "background" => fill_missing(cur, tv),
+                Some(cur) if cur.is_object() && tv.is_object() && !WHOLE_FIELDS.contains(&k.as_str()) => fill_missing(cur, tv),
                 _ => {}
             }
+        }
+    }
+}
+
+/// Fields `fill_missing` takes whole, never field by field.
+const WHOLE_FIELDS: [&str; 4] = ["color", "fill", "border_color", "background"];
+
+/// A widget tree as the agent reads it: only what differs from a new widget of the same kind. Reading it back
+/// (`fix_node`) gives the same widgets: on travel_app, a widget goes from ≈ 10 KB to a few hundred bytes.
+pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
+    let mut v = serde_json::to_value(n).unwrap_or_default();
+    let template = serde_json::to_value(crate::model::Node::new(n.kind)).unwrap_or_default();
+    strip_defaults(&mut v, &template);
+    v["id"] = serde_json::json!(n.id);
+    v["kind"] = serde_json::to_value(n.kind).unwrap_or_default();
+    match n.children.is_empty() {
+        true => { v.as_object_mut().map(|o| o.remove("children")); }
+        false => v["children"] = serde_json::Value::Array(n.children.iter().map(compact_node).collect()),
+    }
+    v
+}
+
+/// The inverse of `fill_missing`: leave out what the template already says, so that `fill_missing` gives `v` back.
+fn strip_defaults(v: &mut serde_json::Value, template: &serde_json::Value) {
+    let (Some(o), Some(t)) = (v.as_object_mut(), template.as_object()) else { return };
+    // A field the template has but `v` left out (saved as empty) must be said empty, or reading it back would
+    // take the template's value.
+    for (k, tv) in t {
+        if !o.contains_key(k) {
+            let empty = match tv {
+                serde_json::Value::Array(_) => serde_json::json!([]),
+                serde_json::Value::Object(_) => serde_json::json!({}),
+                serde_json::Value::String(_) => serde_json::json!(""),
+                _ => serde_json::Value::Null,
+            };
+            o.insert(k.clone(), empty);
+        }
+    }
+    o.retain(|k, cur| t.get(k) != Some(cur));
+    for (k, cur) in o.iter_mut() {
+        if let Some(tv) = t.get(k) {
+            if cur.is_object() && tv.is_object() && !WHOLE_FIELDS.contains(&k.as_str()) { strip_defaults(cur, tv) }
         }
     }
 }
@@ -987,6 +1031,65 @@ fn fix_node(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>
 
 /// Read the project the agent edited, completing what it left out; the person's own settings stay as they were.
 pub fn load_agent_project(text: &str, current: &crate::model::Project) -> Result<crate::model::Project, String> {
+    load_agent_project_checked(text, current).map(|(p, _)| p)
+}
+
+pub const KNOWN_ISSUES_FILE: &str = "known-issues.txt";
+
+/// Errors and warnings of a project, each said with where it is: the builder's status bar (FlowApp::project_issues),
+/// the names the export refuses, and images missing on disk.
+fn check_problems(p: &crate::model::Project) -> (Vec<String>, Vec<String>) {
+    let place = |owner: u64, node: u64| -> Option<String> {
+        let (name, root) = p.page(owner).map(|pg| (&pg.name, &pg.root)).or_else(|| p.component(owner).map(|c| (&c.name, &c.root)))?;
+        let mut kind = None;
+        root.walk(&mut |n| if n.id == node { kind = Some(n.kind) });
+        Some(match kind { Some(kind) => format!("{name} › {kind:?} #{node}"), None => name.clone() })
+    };
+    let (mut errors, mut warnings) = (crate::document_names::project_errors(p), vec![]);
+    for (severity, message, at) in crate::app::FlowApp::project_issues(p) {
+        let line = match at.and_then(|(owner, node)| place(owner, node)) { Some(at) => format!("{at}: {message}"), None => message };
+        match severity { 2 => errors.push(line), 1 => warnings.push(line), _ => {} }
+    }
+    for source in crate::media::sources(p) {
+        if !crate::media::is_remote(&source) && !Path::new(&source).exists() {
+            errors.push(format!("{}: Image unavailable (no file at {source})", crate::media::name(&source)));
+        }
+    }
+    (errors, warnings)
+}
+
+/// What `--check-project` prints for the agent, and whether the project can be used: "OK: …" or every problem to
+/// fix. Problems listed in known-issues.txt next to the file were there before the agent started: they are shown
+/// apart and don't fail the check.
+pub fn check_report(file: &Path) -> (bool, String) {
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    // The file's own settings stay (data sources, SQLite queries…): problems depend on them.
+    let base = crate::model::project_from_json(&text).unwrap_or_else(|_| crate::model::Project::blank("Check"));
+    let (p, unknown) = match load_agent_project_checked(&text, &base) {
+        Ok(loaded) => loaded,
+        Err(e) => return (false, format!("ERROR: {e}")),
+    };
+    let known: std::collections::HashSet<String> = std::fs::read_to_string(file.with_file_name(KNOWN_ISSUES_FILE)).unwrap_or_default().lines().map(str::to_string).collect();
+    let (errors, warnings) = check_problems(&p);
+    let (before, errors): (Vec<String>, Vec<String>) = errors.into_iter().partition(|e| known.contains(e));
+    let errors: Vec<String> = unknown.into_iter().chain(errors).collect();
+    let widgets: usize = p.pages.iter().map(|pg| { let mut n = 0; pg.root.walk(&mut |_| n += 1); n }).sum();
+    let mut out = if errors.is_empty() {
+        format!("OK: {} pages, {} widgets, {} generated files", p.pages.len(), widgets, crate::codegen::all_files(&p).len())
+    } else {
+        format!("ERROR: {} problem{} to fix:\n{}", errors.len(), if errors.len() == 1 { "" } else { "s" }, errors.iter().map(|e| format!("- {e}")).collect::<Vec<_>>().join("\n"))
+    };
+    if !warnings.is_empty() {
+        out.push_str(&format!("\nWarnings (not blocking):\n{}", warnings.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")));
+    }
+    if !before.is_empty() {
+        out.push_str(&format!("\nAlready there before this change (leave them unless the person asks):\n{}", before.iter().map(|b| format!("- {b}")).collect::<Vec<_>>().join("\n")));
+    }
+    (errors.is_empty(), out)
+}
+
+/// `load_agent_project`, also saying which fields the agent wrote that don't exist (they were dropped).
+pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -> Result<(crate::model::Project, Vec<String>), String> {
     let mut v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("project.json isn't valid JSON: {e}"))?;
     let cur = serde_json::to_value(current).map_err(|e| e.to_string())?;
     fill_missing(&mut v, &cur);
@@ -1020,7 +1123,7 @@ pub fn load_agent_project(text: &str, current: &crate::model::Project) -> Result
             }
         }
     }
-    let mut p: crate::model::Project = crate::model::project_from_value(v).map_err(|e| format!("project.json doesn't match the builder's format: {e}"))?;
+    let (mut p, unknown) = crate::model::project_from_value_listing_unknown(v).map_err(|e| format!("project.json doesn't match the builder's format: {e}"))?;
     if p.pages.is_empty() {
         return Err("project.json has no pages left".into());
     }
@@ -1029,7 +1132,59 @@ pub fn load_agent_project(text: &str, current: &crate::model::Project) -> Result
     }
     p.settings = current.settings.clone();
     p.package_name = current.package_name.clone();
-    Ok(p)
+    let unknown = unknown.iter().map(|path| unknown_field_message(&p, path)).collect();
+    Ok((p, unknown))
+}
+
+/// A dropped field, said where it was and with the field it was probably meant to be:
+/// `pages.0.root.children.2.props.fontsize` → `HomePage › Text #12: "fontsize" doesn't exist and was ignored; did
+/// you mean "font_size"?`.
+fn unknown_field_message(p: &crate::model::Project, path: &str) -> String {
+    let parts: Vec<&str> = path.split('.').collect();
+    let field = parts.last().copied().unwrap_or(path);
+    let root = match (parts.first().copied(), parts.get(1).and_then(|i| i.parse::<usize>().ok())) {
+        (Some("pages"), Some(i)) => p.pages.get(i).map(|pg| (pg.name.as_str(), &pg.root)),
+        (Some("components"), Some(i)) => p.components.get(i).map(|c| (c.name.as_str(), &c.root)),
+        _ => None,
+    };
+    let Some((owner, mut node)) = root.filter(|_| parts.get(2) == Some(&"root")) else {
+        return format!("\"{path}\" doesn't exist in the project format and was ignored.");
+    };
+    // Follow root.children.<i>.children.<j>… down to the widget the field belongs to.
+    let mut rest = &parts[3..];
+    while let ["children", i, tail @ ..] = rest {
+        match i.parse::<usize>().ok().and_then(|i| node.children.get(i)) {
+            Some(child) => { node = child; rest = tail; }
+            None => break,
+        }
+    }
+    let known: Vec<String> = match rest.first() {
+        Some(&"props") => serde_json::to_value(&node.props).ok().and_then(|v| v.as_object().map(|o| o.keys().cloned().collect())).unwrap_or_default(),
+        _ => serde_json::to_value(node).ok().and_then(|v| v.as_object().map(|o| o.keys().cloned().collect())).unwrap_or_default(),
+    };
+    let suggestion = closest(field, &known).map(|k| format!("; did you mean \"{k}\"?")).unwrap_or_else(|| ".".into());
+    format!("{owner} › {:?} #{}: \"{field}\" doesn't exist and was ignored{suggestion}", node.kind, node.id)
+}
+
+/// The known name nearest to `name`, when it is close enough to be a typo.
+fn closest<'a>(name: &str, known: &'a [String]) -> Option<&'a String> {
+    fn plain(s: &str) -> String { s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect() }
+    fn distance(a: &str, b: &str) -> usize {
+        let b: Vec<char> = b.chars().collect();
+        let mut row: Vec<usize> = (0..=b.len()).collect();
+        for (i, ca) in a.chars().enumerate() {
+            let mut prev = row[0];
+            row[0] = i + 1;
+            for j in 0..b.len() {
+                let cur = row[j + 1];
+                row[j + 1] = (prev + usize::from(ca != b[j])).min(row[j] + 1).min(cur + 1);
+                prev = cur;
+            }
+        }
+        row[b.len()]
+    }
+    let name = plain(name);
+    known.iter().map(|k| (distance(&name, &plain(k)), k)).filter(|(d, _)| *d <= 2.max(name.len() / 4)).min_by_key(|(d, _)| *d).map(|(_, k)| k)
 }
 
 /// What changed between two projects, in a line.
@@ -1078,11 +1233,13 @@ pub fn write_agent_files_for(dir: &Path, project_name: &str, flutter: Option<(&P
         "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
 the builder, so build what they ask *in the builder's project*:\n\n\
 - **Use the `flutterflow_ai` MCP tools**: get_project, get_page, add_page, insert_widget, replace_widget,\n\
-  delete_widget, move_widget, delete_page, update_app_state, create_data_type. Start with get_project. Your pages\n\
-  then appear in the builder like pages the person made, and lib/ is regenerated from them.\n\
+  delete_widget, move_widget, delete_page, update_app_state, create_data_type, get_diagnostics, get_widget_code.\n\
+  Start with get_project. Your pages then appear in the builder like pages the person made, and lib/ is\n\
+  regenerated from them. get_page lists only what differs from a new widget; a prop that doesn't exist is refused.\n\
 - Without those tools, edit `{PROJECT_FILE}` (the same project as a file; see flowcraft/README.md).\n\
 - Add to the existing project; never replace or remove what's there unless asked.\n\
-- Check it before you finish: `\"{exe}\" --check-project {PROJECT_FILE}` (prints OK or what to fix).\n\
+- Check it before you finish: `\"{exe}\" --check-project {PROJECT_FILE}` (or get_diagnostics). It prints OK or each\n\
+  problem with its page and widget; fix yours, and leave those listed as already there unless asked.\n\
 - Don't write screens in Dart and don't edit generated files (lib/main.dart, lib/pages/, lib/app_state.dart,\n\
   lib/flutter_flow/, pubspec.yaml): they're rewritten from project.json. Only logic the builder can't express goes in\n\
   new files under lib/custom_code/; say so to the person.\n\n{sdk}\
@@ -2468,5 +2625,77 @@ mod tests {
         assert!(migrated.contains("keep French labels"));
         assert!(!migrated.contains("- Run the app with `flutter run`."));
         assert!(write_agent_files(&dir, "Demo").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod check_tests {
+    use super::*;
+
+    fn agent_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("flowcraft-check-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn a_misspelt_prop_fails_the_check_and_names_the_right_one() {
+        let dir = agent_dir("typo");
+        let p = crate::model::Project::blank("Typo");
+        write_project_file(&dir, &p).unwrap();
+        let file = dir.join(PROJECT_FILE);
+        let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        v["pages"][0]["root"]["children"] = serde_json::json!([{ "kind": "Text", "props": { "text": "Hi", "fontsize": 28 } }]);
+        std::fs::write(&file, v.to_string()).unwrap();
+        let (ok, report) = check_report(&file);
+        assert!(!ok, "{report}");
+        assert!(report.contains("HomePage › Text #") && report.contains("\"fontsize\" doesn't exist and was ignored; did you mean \"font_size\"?"), "{report}");
+    }
+
+    #[test]
+    fn problems_from_before_the_agent_do_not_fail_the_check() {
+        let dir = agent_dir("known");
+        let mut p = crate::model::Project::blank("Known");
+        // An error the person already had: Navigate To without a page.
+        p.pages[0].on_load = vec![crate::model::Action::NavigateTo { page: 999 }];
+        write_project_file(&dir, &p).unwrap();
+        let file = dir.join(PROJECT_FILE);
+        let (ok, report) = check_report(&file);
+        assert!(ok, "{report}");
+        assert!(report.starts_with("OK:") && report.contains("Already there before this change") && report.contains("Navigate To has no page selected"), "{report}");
+        // The same error made by the agent on another page is new: it fails.
+        p.pages.push(crate::model::Page::new("Second"));
+        p.pages[1].on_load = vec![crate::model::Action::NavigateTo { page: 999 }];
+        std::fs::write(&file, serde_json::to_string(&p).unwrap()).unwrap();
+        let (ok, report) = check_report(&file);
+        assert!(!ok, "{report}");
+        assert!(report.contains("- Second: Navigate To has no page selected"), "{report}");
+    }
+}
+
+#[cfg(test)]
+mod compact_tests {
+    use super::*;
+
+    /// Every widget of every test project comes back the same after compact_node → fix_node.
+    #[test]
+    fn compact_widgets_read_back_the_same() {
+        let mut projects = vec![crate::codegen::kitchen_sink()];
+        for f in std::fs::read_dir("golden/projects").unwrap().flatten() {
+            projects.push(crate::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
+        }
+        let (mut full, mut short) = (0, 0);
+        for p in &projects {
+            for root in p.pages.iter().map(|pg| &pg.root).chain(p.components.iter().map(|c| &c.root)) {
+                let mut v = compact_node(root);
+                short += v.to_string().len();
+                full += serde_json::to_string(root).unwrap().len();
+                fix_node(&mut v, &mut Default::default()).unwrap();
+                let back: crate::model::Node = serde_json::from_value(v).unwrap();
+                assert!(back == *root, "{}: {:?} #{} changed", p.name, root.kind, root.id);
+            }
+        }
+        // The point of it: far less to read.
+        assert!(short * 10 < full, "{short} vs {full}");
     }
 }

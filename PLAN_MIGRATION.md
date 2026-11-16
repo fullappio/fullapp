@@ -106,20 +106,45 @@ Ce que ça montre :
 - **Un projet illisible disparaît sans message du tableau de bord** (`FlowApp::reload_projects`) : à corriger
   en phase 2 avec les diagnostics, avant le premier changement de format.
 
-## Phase 1 · Correctifs rapides (option 2, ≈ 1 semaine)
+## Phase 1 · Correctifs rapides (faite le 16/11/2026, sauf le passage T7)
 
 But : une IA plus fiable et une interface plus fluide tout de suite, sans changer l'architecture.
 
-- ☐ **Cache de génération** : `all_files` et `page_file` recalculés seulement quand le projet change (compteur
-  de révisions dans `FlowApp`), pour `dialogs.rs::code_view` et `right.rs::code_snippet`.
-- ☐ **`--check-project` complet** : il lance les mêmes vérifications que `export_report` (noms, inspecteur,
-  code personnalisé, sources) et liste toutes les erreurs.
-- ☐ **Propriétés inconnues signalées** : au chargement du projet de l'agent, toute clé de `props` inconnue
-  produit un avertissement (« Button #12 : `fontsize` n'existe pas, vouliez-vous `font_size` ? »).
-- ☐ **MCP** : `get_page` compact (seulement les valeurs différentes des défauts) ; nouveaux outils
-  `get_diagnostics` et `get_widget_code`.
-- ☐ `uses_kind` s'arrête au premier résultat ; un seul parcours du projet pour les fichiers d'aide.
-- Portes : T1, T2, T5 (aucune différence), T7 (comparé à la phase 0).
+- ☑ **Cache de génération** : `FlowApp::revision` augmente à chaque changement du projet (modification, annuler,
+  rétablir, autre projet) ; `generated_files()` et `generated_screen()` gardent le code jusqu'au changement
+  suivant. La fenêtre Code et l'onglet Code ne régénèrent plus à chaque image.
+- ☑ **`--check-project` complet** (`ai_builder::check_report`) : toutes les erreurs de la barre d'état de
+  l'éditeur (`FlowApp::project_issues`, extrait de `issues()`), les noms refusés à l'export, les images absentes,
+  chacune avec sa page et son widget (« HomePage › Text #12 : … »). Les réglages du fichier sont gardés (avant :
+  un projet vide servait de base et faussait les sources de données).
+- ☑ **Erreurs d'avant l'agent** : au début de chaque tour, `flowcraft/known-issues.txt` liste les erreurs déjà
+  présentes ; le contrôle les montre à part (« Already there before this change ») sans échouer, pour que
+  l'agent ne « répare » pas ce qu'il n'a pas cassé (5 des 7 projets de test en ont).
+- ☑ **Champs inexistants** : détectés avec `serde_ignored` (nouvelle dépendance) ; `--check-project` échoue avec
+  « "fontsize" doesn't exist and was ignored; did you mean "font_size"? » ; les outils MCP refusent le widget
+  (« Nothing was changed »).
+- ☑ **MCP** : `get_page` ne liste que ce qui diffère d'un nouveau widget du même type (`compact_node`, relu à
+  l'identique : test sur tous les widgets de tous les projets de test) ; nouveaux outils `get_diagnostics` et
+  `get_widget_code` ; AGENTS.md à jour.
+- ☑ `Node::any` (s'arrête au premier résultat) remplace 6 parcours complets dans `codegen.rs`.
+- Portes : T1 ✓ (370 tests), T5 ✓ (code exporté identique, donc T2 inchangé), T7 non lancé.
+
+### Mesures après la phase 1
+
+| projet | `get_page` le plus gros, avant | après |
+|---|---|---|
+| medica (1 155 widgets) | ≈ 477 k tokens | **≈ 22 k tokens** |
+| kitchen_sink (153) | ≈ 373 k tokens | ≈ 6 k tokens |
+| rendez_vous (135) | ≈ 189 k tokens | ≈ 6 k tokens |
+| travel_app (86) | ≈ 88 k tokens | ≈ 3 k tokens |
+| vocostar (484) | ≈ 71 k tokens | ≈ 1 k tokens |
+
+- La génération elle-même n'a pas changé (medica : 139 ms), mais elle ne tourne plus qu'après un changement.
+- La copie et la comparaison du projet à chaque image (détection des changements) coûtent au plus 3,1 ms
+  (medica) : à supprimer avec la couche de commandes (phase 2), pas urgent.
+- Reste lourd : `flowcraft/project.json`, que l'agent lit s'il n'a pas les outils MCP (medica ≈ 10 M tokens).
+  `compact_node` peut aussi l'alléger, à condition que tout ce qui lit ce fichier passe par
+  `load_agent_project` : à faire en phase 2.
 
 ## Phase 2 · Fondations communes (≈ 2 semaines)
 

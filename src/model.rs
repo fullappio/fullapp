@@ -2406,6 +2406,11 @@ impl Node {
         }
     }
 
+    /// Whether this widget or one under it matches; stops at the first match.
+    pub fn any(&self, f: &dyn Fn(&Node) -> bool) -> bool {
+        f(self) || self.children.iter().any(|c| c.any(f))
+    }
+
     pub fn walk_mut(&mut self, f: &mut dyn FnMut(&mut Node)) {
         f(self);
         for c in &mut self.children {
@@ -2990,13 +2995,27 @@ fn first_format() -> u32 { 1 }
 
 /// Read a saved project in any format this build knows, bringing an older format up to `PROJECT_FORMAT`.
 pub fn project_from_value(mut v: serde_json::Value) -> Result<Project, String> {
+    upgrade(&mut v)?;
+    serde_json::from_value(v).map_err(|e| e.to_string())
+}
+
+/// `project_from_value`, also listing the fields that don't exist in the format and were dropped (a misspelt prop
+/// would otherwise vanish without a word), as paths like `pages.0.root.children.2.props.fontsize`.
+pub fn project_from_value_listing_unknown(mut v: serde_json::Value) -> Result<(Project, Vec<String>), String> {
+    upgrade(&mut v)?;
+    let mut unknown = vec![];
+    let p = serde_ignored::deserialize(v, |path| unknown.push(path.to_string())).map_err(|e: serde_json::Error| e.to_string())?;
+    Ok((p, unknown))
+}
+
+fn upgrade(v: &mut serde_json::Value) -> Result<(), String> {
     let format = v.get("format_version").and_then(|f| f.as_u64()).unwrap_or(1);
     if format > PROJECT_FORMAT as u64 {
         return Err(format!("This project was saved by a newer FlowCraft Studio (format {format}; this one reads up to {PROJECT_FORMAT})."));
     }
-    // One step per format, oldest first, e.g. `if format < 2 { to_format_2(&mut v) }`.
+    // One step per format, oldest first, e.g. `if format < 2 { to_format_2(v) }`.
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
-    serde_json::from_value(v).map_err(|e| e.to_string())
+    Ok(())
 }
 
 pub fn project_from_json(text: &str) -> Result<Project, String> {

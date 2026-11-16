@@ -28,6 +28,19 @@ fn median(runs: usize, mut f: impl FnMut()) -> Duration {
     times[runs / 2]
 }
 
+/// What every frame of the editor does to notice a change (FlowApp::draw_ui and track_changes): clone the project,
+/// then compare it with the clone.
+#[test]
+#[ignore]
+fn baseline_frame_tracking() {
+    println!("| projet | copie + comparaison du projet, par image |");
+    println!("|---|---|");
+    for (name, p) in projects() {
+        let t = median(7, || { let start = p.clone(); std::hint::black_box(start != p); });
+        println!("| {name} | {:.1} ms |", t.as_secs_f64() * 1e3);
+    }
+}
+
 #[test]
 #[ignore]
 fn baseline() {

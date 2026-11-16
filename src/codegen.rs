@@ -81,9 +81,7 @@ pub fn focus_border_props_named(f: &crate::inspector::FocusBorder, border: &str,
 
 /// Whether a widget under `root` shows a focus border.
 pub fn uses_focus_border(root: &Node) -> bool {
-    let mut found = false;
-    root.walk(&mut |n| found |= crate::inspector::shows_focus_border(n));
-    found
+    root.any(&|n| crate::inspector::shows_focus_border(n))
 }
 
 /// App Details "Enable Text Selection" (projectHasAppWideTextSelection 0x41d0a4).
@@ -3684,16 +3682,12 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
 /// Whether a tree holds a TabBar drawn as buttons, which needs
 /// flutter_flow_button_tabbar.dart (TabBarCodeGen.requiredImportsInternal 0x40a5cc).
 fn uses_button_tab_bar(root: &Node) -> bool {
-    let mut found = false;
-    root.walk(&mut |n| found |= n.kind == Kind::TabBar && n.props.tab_bar.style != TabBarStyle::Indicator);
-    found
+    root.any(&|n| n.kind == Kind::TabBar && n.props.tab_bar.style != TabBarStyle::Indicator)
 }
 
 /// Whether a tree holds a PageView showing its indicator (package smooth_page_indicator).
 fn uses_page_indicator(root: &Node) -> bool {
-    let mut found = false;
-    root.walk(&mut |n| found |= n.kind == Kind::PageView && n.props.page_view.show_indicator);
-    found
+    root.any(&|n| n.kind == Kind::PageView && n.props.page_view.show_indicator)
 }
 
 /// A scrollable's controller kept in the page state: its own ScrollController, disposed
@@ -3726,9 +3720,7 @@ pub fn imports_scroll_direction(root: &Node) -> bool {
 /// imports package:flutter/rendering.dart and /flutter_flow/ff_builtin_enums.dart
 /// (ListViewCodeGen.requiredImportsInternal 0x408650).
 pub fn uses_scroll_direction_trigger(root: &Node) -> bool {
-    let mut found = false;
-    root.walk(&mut |n| found |= n.kind == Kind::ListView && n.flows.iter().any(|f| f.trigger == Trigger::OnScrollDirectionChanged));
-    found
+    root.any(&|n| n.kind == Kind::ListView && n.flows.iter().any(|f| f.trigger == Trigger::OnScrollDirectionChanged))
 }
 
 /// _startsAtEndAsPlainList (0x445d70): a ListView with Start at End, not paginated and not a
@@ -3759,9 +3751,7 @@ fn component_default_args(component: &Component) -> String {
 /// Whether a widget tree holds a widget of this kind.
 /// Whether a Text under `root` has one of these settings.
 pub fn uses_text(root: &Node, test: impl Fn(&Props) -> bool) -> bool {
-    let mut found = false;
-    root.walk(&mut |n| found |= n.kind == Kind::Text && test(&n.props));
-    found
+    root.any(&|n| n.kind == Kind::Text && test(&n.props))
 }
 
 /// Whether any page or component has a Text with one of these settings.
@@ -3770,9 +3760,7 @@ pub fn project_uses_text(project: &Project, test: impl Fn(&Props) -> bool) -> bo
 }
 
 fn uses_kind(root: &Node, kind: Kind) -> bool {
-    let mut found = false;
-    root.walk(&mut |n| found |= n.kind == kind);
-    found
+    root.any(&|n| n.kind == kind)
 }
 
 thread_local! {

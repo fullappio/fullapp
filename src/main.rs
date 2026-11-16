@@ -301,21 +301,9 @@ fn main() -> eframe::Result<()> {
     }
     // --check-project <project.json>: what the AI agent runs to check the builder project it edited.
     if let Some(f) = args.iter().position(|a| a == "--check-project").and_then(|i| args.get(i + 1)) {
-        let text = std::fs::read_to_string(f).unwrap_or_default();
-        match ai_builder::load_agent_project(&text, &model::Project::blank("Check")) {
-            Ok(p) => {
-                let files = codegen::all_files(&p);
-                fn count(n: &model::Node) -> usize {
-                    1 + n.children.iter().map(count).sum::<usize>()
-                }
-                let widgets: usize = p.pages.iter().map(|pg| count(&pg.root)).sum();
-                println!("OK: {} pages, {} widgets, {} generated files", p.pages.len(), widgets, files.len());
-            }
-            Err(e) => {
-                println!("ERROR: {e}");
-                std::process::exit(1);
-            }
-        }
+        let (ok, report) = ai_builder::check_report(std::path::Path::new(f));
+        println!("{report}");
+        if !ok { std::process::exit(1); }
         return Ok(());
     }
     // --export <folder>: write the sample project's Flutter code and quit (no window).
