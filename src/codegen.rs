@@ -247,7 +247,7 @@ pub fn uses_font_awesome(project: &Project) -> bool {
     project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
 }
 
-fn edge(p: &[f32; 4]) -> String {
+pub(crate) fn edge(p: &[f32; 4]) -> String {
     if p.iter().all(|v| *v == p[0]) {
         format!("EdgeInsets.all({:.1})", p[0])
     } else {
@@ -312,8 +312,8 @@ impl<'a> Gen<'a> {
     }
 
     /// A widget's Border Radius: each corner (spec "radii", or a corner set from a variable) as
-    /// BorderRadius.only, else BorderRadius.circular of the radius or its variable.
-    fn radius_code(&self, p: &Props) -> String {
+    /// BorderRadius.only, else BorderRadius.circular of the radius or its variable (Container, Card).
+    pub(crate) fn radius_code(&self, p: &Props) -> String {
         let corners: Option<Vec<f32>> = p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4);
         let corner_bound = crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
         if corners.is_some() || corner_bound {
@@ -361,7 +361,7 @@ impl<'a> Gen<'a> {
         }
     }
 
-    fn dimension(&self, p: &Props, key: &str, mode: SizeMode, value: f32) -> Option<String> {
+    pub(crate) fn dimension(&self, p: &Props, key: &str, mode: SizeMode, value: f32) -> Option<String> {
         if p.bindings.contains_key(key) { Some(self.number(p, key, value).to_string()) }
         // The size pair's % mode (right panel): a share of the screen.
         else if mode == SizeMode::Fixed && p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {
@@ -866,6 +866,16 @@ impl<'a> Gen<'a> {
     /// generated list, at the arguments' level, separated by `sep` when given.
     pub(crate) fn children_block(&mut self, n: &Node, ind: usize, sep: Option<String>) -> crate::dart::Block {
         self.block(ind + 1, |g, at| g.children_sep(n, at, sep))
+    }
+
+    /// `child:` then the first child of `n`, for a call written at `ind` (crate::dart::Child::Lines); None without
+    /// children.
+    pub(crate) fn child_block(&mut self, n: &Node, ind: usize) -> Option<crate::dart::Block> {
+        let c = n.children.first()?;
+        Some(self.block(ind + 1, |g, at| {
+            g.line(at, "child:");
+            g.node(c, at + 1);
+        }))
     }
 
     /// The code `write` writes at level `ind`, taken out of the output as a block to print at that level. It is
@@ -1411,32 +1421,17 @@ impl<'a> Gen<'a> {
                 self.line(ind, &format!("FlutterFlowTimer(initialTime: {}, style: {}, countUp: {}, format: {}, updateInterval: {}),", (p.value * 1000.0) as i64,
                     self.text_style_code(p, if p.style.is_empty() { "Headline Small" } else { &p.style }), f.count_up, dart_str(&f.timer_format), f.update_interval_ms.max(16.0) as i64));
             }
-            Kind::Container | Kind::Card | Kind::Tooltip => {
-                let x = &p.container;
-                let name = match n.kind {
-                    Kind::Card => "Card",
-                    Kind::Tooltip => "AlignedTooltip",
-                    _ if x.implicit_animated => "AnimatedContainer",
-                    _ => "Container",
-                };
-                let safe = n.kind == Kind::Container && x.safe_area;
-                if safe {
-                    // Each edge of the Safe Area (spec "safe_edges": top, left, right, bottom).
-                    match p.spec.get("safe_edges") {
-                        Some(e) => {
-                            let on: Vec<bool> = e.split(',').map(|x| x.trim() == "1").collect();
-                            let at = |i: usize| on.get(i).copied().unwrap_or(true);
-                            self.line(ind, &format!("SafeArea(top: {}, left: {}, right: {}, bottom: {}, child:", at(0), at(1), at(2), at(3)));
-                        }
-                        None => self.line(ind, "SafeArea(child:"),
-                    }
-                }
+            Kind::Container => {
+                let c = crate::widgets::container::code(self, n, ind);
+                self.call(&c, ind);
+            }
+            Kind::Card | Kind::Tooltip => {
+                let name = if n.kind == Kind::Card { "Card" } else { "AlignedTooltip" };
                 // Show Tooltip on Focus: the tooltip's controller follows its child's focus.
                 let on_focus = n.kind == Kind::Tooltip && crate::widget_specs::on(p, n.kind, "focus");
                 if on_focus { self.line(ind, "FFTooltipOnFocus(builder: (tooltipController) =>"); }
                 self.line(ind, &format!("{name}("));
                 if on_focus { self.line(ind + 1, "controller: tooltipController,"); }
-                if name == "AnimatedContainer" { self.line(ind + 1, "duration: const Duration(milliseconds: 100),"); self.line(ind + 1, "curve: Curves.easeInOut,"); }
                 if n.kind == Kind::Tooltip {
                     // AlignedTooltip settings (right/tooltip): the message as content, the tail,
                     // the bubble's colour, radius, elevation and offset, direction and timings.
@@ -1463,60 +1458,6 @@ impl<'a> Gen<'a> {
                     self.line(ind + 1, &format!("color: {},", self.bound_color(p, "fill", &p.fill)));
                     self.line(ind + 1, &format!("elevation: {:.1},", self.number(p, "elevation", p.elevation)));
                     self.line(ind + 1, &format!("shape: RoundedRectangleBorder(borderRadius: {}),", self.radius_code(p)));
-                } else {
-                    if let Some(w) = self.dimension(p, "width", p.width_mode, p.width) {
-                        self.line(ind + 1, &format!("width: {w},"));
-                    }
-                    if let Some(h) = self.dimension(p, "height", p.height_mode, p.height) {
-                        self.line(ind + 1, &format!("height: {h},"));
-                    }
-                    // Min / Max W and H: a number, ∞, a share of the screen (%) or a variable.
-                    let limits = [("minWidth", "min_width", x.min_width), ("minHeight", "min_height", x.min_height), ("maxWidth", "max_width", x.max_width), ("maxHeight", "max_height", x.max_height)];
-                    let parts: Vec<String> = limits.iter().filter_map(|(arg, key, v)| {
-                        let value = if let Some(var) = crate::bindings::dart_value(self.project, p, key) { var }
-                            else if *v == 0.0 { return None }
-                            else if v.is_infinite() { "double.infinity".into() }
-                            else if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {
-                                format!("MediaQuery.sizeOf(context).{} * {:.2}", if key.ends_with("width") { "width" } else { "height" }, v / 100.0)
-                            } else { format!("{v:.1}") };
-                        Some(format!("{arg}: {value}"))
-                    }).collect();
-                    if !parts.is_empty() { self.line(ind + 1, &format!("constraints: BoxConstraints({}),", parts.join(", "))); }
-                    if x.clip { self.line(ind + 1, "clipBehavior: Clip.antiAlias,"); }
-                    self.line(ind + 1, "decoration: BoxDecoration(");
-                    if !x.background_image.is_empty() {
-                        self.line(ind + 2, &format!("image: DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/{}').image),", crate::media::name(&x.background_image).replace('\'', "")));
-                    }
-                    if p.circular { self.line(ind + 2, "shape: BoxShape.circle,"); }
-                    if p.gradient {
-                        self.line(ind + 2, &format!("gradient: LinearGradient(colors: [{}, {}], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0)),", self.bound_color(p, "fill", &p.fill), self.bound_color(p, "gradient_to", &p.gradient_to)));
-                    } else {
-                        self.line(ind + 2, &format!("color: {},", self.bound_color(p, "fill", &p.fill)));
-                    }
-                    if p.elevation > 0.0 || p.bindings.contains_key("elevation") || x.box_shadow {
-                        let elevation = if p.elevation > 0.0 { p.elevation } else { 2.0 };
-                        self.line(ind + 2, &format!("boxShadow: [BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0.0, {:.1}))],", elevation * 3.0, self.number(p, "elevation", elevation)));
-                    }
-                    // Each corner (spec "radii") or its variable, else all of them.
-                    if !p.circular && (p.radius > 0.0 || p.bindings.contains_key("radius") || p.spec.contains_key("radii") || crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k))) {
-                        self.line(ind + 2, &format!("borderRadius: {},", self.radius_code(p)));
-                    }
-                    if p.border_width > 0.0 || p.bindings.contains_key("border_width") {
-                        let side = format!("BorderSide(color: {}, width: {:.1})", self.bound_color(p, "border_color", &p.border_color), self.number(p, "border_width", p.border_width));
-                        if x.border_sides == [true; 4] {
-                            self.line(ind + 2, &format!("border: Border.fromBorderSide({side}),"));
-                        } else {
-                            let parts: Vec<String> = ["top", "right", "bottom", "left"].iter().zip(x.border_sides).filter(|(_, on)| *on).map(|(k, _)| format!("{k}: {side}")).collect();
-                            self.line(ind + 2, &format!("border: Border({}),", parts.join(", ")));
-                        }
-                    }
-                    self.line(ind + 1, "),");
-                    if p.padding != [0.0; 4] {
-                        self.line(ind + 1, &format!("padding: {},", edge(&p.padding)));
-                    }
-                    if !n.children.is_empty() {
-                        self.line(ind + 1, &format!("alignment: {},", p.align.dart()));
-                    }
                 }
                 if let Some(c) = n.children.first() {
                     self.line(ind + 1, "child:");
@@ -1533,7 +1474,6 @@ impl<'a> Gen<'a> {
                 }
                 self.line(ind, "),");
                 if on_focus { self.line(ind, "),"); }
-                if safe { self.line(ind, "),"); }
             }
             // FlexCodeGen.internalGenerateCode 0x44485c: `direction: <cond> ? Axis.horizontal : Axis.vertical`
             // when bound, else the literal axis, then the same body as Row/Column.

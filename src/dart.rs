@@ -11,8 +11,8 @@ pub struct Call {
     pub name: String,
     /// Written on the first line, after the name: `Text('Hi',` or `Padding(padding: …, child:`.
     pub inline: Vec<String>,
-    /// One per line: `textAlign: TextAlign.center,`.
-    pub args: Vec<(String, String)>,
+    /// One per line: `textAlign: TextAlign.center,`, or a call over several lines (`Arg::Call`).
+    pub args: Vec<(String, Arg)>,
     pub child: Option<Child>,
     /// Imports the code needs (`package:auto_size_text/auto_size_text.dart`).
     pub imports: Vec<&'static str>,
@@ -23,12 +23,25 @@ pub struct Call {
     pub pad: bool,
 }
 
+/// A named argument's value.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Arg {
+    /// Code on the argument's line: `textAlign: TextAlign.center,`.
+    Code(String),
+    /// A call laid out over several lines from the argument's line: `decoration: BoxDecoration(`, its arguments one
+    /// level in, `),`.
+    Call(Call),
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Child {
     /// `Name(…, child:` then the child one level in.
     Inline(Box<Call>),
     /// A `child:` line after the arguments, then the child two levels in.
     Line(Box<Call>),
+    /// `Name(…, child:` then the child at the call's own level, the closing `),` there too: SafeArea around a
+    /// Container, as the export has always written it.
+    Same(Box<Call>),
     /// Code the generator wrote for child nodes (`children: <Widget>[…],`, a generated list…), after the arguments
     /// and at their level (see `block`).
     Lines(Block),
@@ -65,7 +78,13 @@ impl Call {
     }
 
     pub fn arg(mut self, name: &str, value: impl Into<String>) -> Call {
-        self.args.push((name.into(), value.into()));
+        self.args.push((name.into(), Arg::Code(value.into())));
+        self
+    }
+
+    /// An argument whose value is a call over several lines (`decoration: BoxDecoration(`…`),`).
+    pub fn arg_call(mut self, name: &str, value: Call) -> Call {
+        self.args.push((name.into(), Arg::Call(value)));
         self
     }
 
@@ -80,6 +99,11 @@ impl Call {
 
     pub fn child_line(mut self, child: Call) -> Call {
         self.child = Some(Child::Line(Box::new(child)));
+        self
+    }
+
+    pub fn child_same(mut self, child: Call) -> Call {
+        self.child = Some(Child::Same(Box::new(child)));
         self
     }
 
@@ -104,16 +128,24 @@ impl Call {
         self
     }
 
-    /// The named argument `name`, taken out of the call.
+    /// The named argument `name`, taken out of the call (a call argument as it is written on one line).
     pub fn take_arg(&mut self, name: &str) -> Option<String> {
         let i = self.args.iter().position(|(n, _)| n == name)?;
-        Some(self.args.remove(i).1)
+        Some(match self.args.remove(i).1 {
+            Arg::Code(code) => code,
+            Arg::Call(c) => c.flat(),
+        })
     }
 
     /// Every import of this call and the calls in it (the generator keeps those of the children's code it wrote).
     pub fn all_imports(&self) -> Vec<&'static str> {
         let mut v = self.imports.clone();
-        if let Some(Child::Inline(c) | Child::Line(c)) = &self.child {
+        for (_, arg) in &self.args {
+            if let Arg::Call(c) = arg {
+                v.extend(c.all_imports());
+            }
+        }
+        if let Some(Child::Inline(c) | Child::Line(c) | Child::Same(c)) = &self.child {
             v.extend(c.all_imports());
         }
         v
@@ -132,6 +164,12 @@ impl Call {
                 out.push((ind, head));
                 self.arg_lines(ind + 1, out);
                 c.lines(ind + 1, out);
+            }
+            Some(Child::Same(c)) => {
+                head.push_str(if self.inline.is_empty() { "child:" } else { ", child:" });
+                out.push((ind, head));
+                self.arg_lines(ind + 1, out);
+                c.lines(ind, out);
             }
             Some(Child::Line(c)) => {
                 if !self.inline.is_empty() { head.push(','); }
@@ -161,9 +199,12 @@ impl Call {
     /// and the children's lines joined by a space.
     pub fn flat(&self) -> String {
         let mut parts = self.inline.clone();
-        parts.extend(self.args.iter().map(|(name, value)| format!("{name}: {value}")));
+        parts.extend(self.args.iter().map(|(name, value)| match value {
+            Arg::Code(code) => format!("{name}: {code}"),
+            Arg::Call(c) => format!("{name}: {}", c.flat()),
+        }));
         match &self.child {
-            Some(Child::Inline(c) | Child::Line(c)) => parts.push(format!("child: {}", c.flat())),
+            Some(Child::Inline(c) | Child::Line(c) | Child::Same(c)) => parts.push(format!("child: {}", c.flat())),
             Some(Child::Lines(block)) => parts.push(block.iter().map(|(_, l)| l.trim()).collect::<Vec<_>>().join(" ").trim_end_matches(',').to_string()),
             None => {}
         }
@@ -172,7 +213,14 @@ impl Call {
 
     fn arg_lines(&self, ind: usize, out: &mut Vec<(usize, String)>) {
         for (name, value) in &self.args {
-            out.push((ind, format!("{name}: {value},")));
+            match value {
+                Arg::Code(code) => out.push((ind, format!("{name}: {code},"))),
+                Arg::Call(c) => {
+                    let start = out.len();
+                    c.lines(ind, out);
+                    out[start].1 = format!("{name}: {}", out[start].1);
+                }
+            }
         }
     }
 }
@@ -207,6 +255,18 @@ mod tests {
         let padded = Call::new("SizedBox").one_line().inline("x").child_line(Call::new("VerticalDivider").pad().arg("thickness", "2.0"));
         assert_eq!(print(&padded), "SizedBox(x, child: VerticalDivider( thickness: 2.0)),\n");
         assert_eq!(Call::new("Row").pad().flat(), "Row( )");
+    }
+
+    #[test]
+    fn a_call_as_an_argument_and_a_child_at_the_same_level() {
+        let decoration = Call::new("BoxDecoration").arg("color", "c").import("x.dart");
+        let boxed = Call::new("Container").arg("width", "8.0").arg_call("decoration", decoration).arg("padding", "p");
+        assert_eq!(print(&boxed), "Container(\n  width: 8.0,\n  decoration: BoxDecoration(\n    color: c,\n  ),\n  padding: p,\n),\n");
+        assert_eq!(boxed.flat(), "Container(width: 8.0, decoration: BoxDecoration(color: c), padding: p)");
+        let safe = Call::new("SafeArea").inline("top: true").child_same(boxed.clone());
+        assert_eq!(print(&safe), format!("SafeArea(top: true, child:\n{}),\n", print(&boxed)));
+        assert_eq!(Call::new("SafeArea").child_same(Call::new("Container")).flat(), "SafeArea(child: Container())");
+        assert_eq!(safe.all_imports(), vec!["x.dart"]);
     }
 
     #[test]

@@ -5,7 +5,7 @@
 use crate::app::{MUTED, PANEL2, TEXT};
 use crate::bindings::{Bindings, Choice};
 use crate::model::{ColorRef, Kind, Props, TextAlignment, TextOverflowMode, Theme, VarType};
-use crate::right::{align_grid, color_chip, dropdown, font_weight_label, number_box, optional_box, size_pair, style_combo, switch_line, value_box};
+use crate::right::{align_grid, color_chip, dropdown, font_weight_label, number_box, optional_box, radius_rows, size_pair, style_combo, switch_line, value_box};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 
 pub struct PanelCtx<'a> {
@@ -15,6 +15,8 @@ pub struct PanelCtx<'a> {
     pub theme: &'a Theme,
     pub bindings: &'a mut Bindings,
     pub choices: &'a [Choice],
+    /// The project's image assets (a background image, an asset image).
+    pub assets: &'a [String],
 }
 
 pub enum Row {
@@ -97,6 +99,9 @@ pub enum Editor {
     Size,
     /// X and Y fields, reset and the 3×3 grid on `align`, the children's alignment (right::align_grid).
     AlignGrid,
+    /// "Border Radius": the corner editor on `radius` (each corner in spec "radii") with ⚙ in each corner
+    /// (right::radius_rows; Container, Card, Button): a row of its own (`Row::Editor`), with the editor's id.
+    Radius(&'static str),
     Custom(fn(&mut Ui, &mut PanelCtx)),
 }
 
@@ -171,6 +176,7 @@ fn edit_ctx(ui: &mut Ui, editor: &Editor, ctx: &mut PanelCtx) {
     match editor {
         Editor::Custom(f) => return f(ui, ctx),
         Editor::Size => return size_pair(ui, ctx.kind, ctx.id, ctx.props, ctx.bindings, ctx.choices),
+        Editor::Radius(salt) => return radius_rows(ui, (salt, ctx.id), ctx.id, ctx.props, ctx.bindings, ctx.choices),
         _ => {}
     }
     let (kind, id) = (ctx.kind, ctx.id);
@@ -318,6 +324,6 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             if let Some(value) = picked { set_if_changed(kind, p, prop, serde_json::json!(value)); }
         }
         Editor::AlignGrid => align_grid(ui, &mut p.align),
-        Editor::Size | Editor::Custom(_) => {}
+        Editor::Size | Editor::Radius(_) | Editor::Custom(_) => {}
     }
 }

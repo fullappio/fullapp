@@ -553,7 +553,7 @@ fn size_mode(ui: &mut Ui, id: &str, mode: &mut SizeMode, v: &mut f32) {
 
 /// One side of the original's size pair: "Width ⚙" with a PX | % switch on the label row, then a
 /// box with the value and ∞ (right/strips/image, stack, carousel). `value` is None while unset.
-fn size_cell(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, value: &mut Option<f32>, percent: &mut bool, binding: impl FnOnce(&mut Ui)) -> bool {
+pub(crate) fn size_cell(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, value: &mut Option<f32>, percent: &mut bool, binding: impl FnOnce(&mut Ui)) -> bool {
     size_cell_with(ui, salt, label, value, percent, binding, true)
 }
 
@@ -1852,7 +1852,7 @@ fn corner_radius_editor(ui: &mut Ui, salt: (&str, u64), radius: &mut Option<[f32
 
 /// The widget's Border Radius (p.radius, or each corner in spec "radii") in the corner editor with
 /// ⚙ (Container, Button: right/strips/container, button).
-fn radius_rows(ui: &mut Ui, salt: (&str, u64), id: u64, p: &mut Props, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
+pub(crate) fn radius_rows(ui: &mut Ui, salt: (&str, u64), id: u64, p: &mut Props, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
     let corners = p.spec.get("radii").and_then(|s| {
         let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
@@ -2595,9 +2595,9 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
-        Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack => {
+        Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container => {
             if let Some(spec) = crate::widgets::spec(k) {
-                let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices };
+                let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
             }
         }
@@ -2999,169 +2999,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 crate::bindings::row_keyed(&mut cols[1], "Elevation", id, "elevation", VarType::Double, b, ch, |ui| { value_box(ui, ("card-elevation", id), elevation); });
             });
             radius_rows(ui, ("card-radius", id), id, p, b, ch);
-        }
-        Kind::Container => {
-            // The original's Container Properties (right/strips/container): shape; Width | Height
-            // with ⚙, PX | % and ∞; Fill | Border Color ⚙; the corner editor with ⚙ in each
-            // corner; Border Width | Elevation ⚙; Border Style; Border Sides; Min / Max W and H
-            // with ⚙, PX | % and ∞; Clip Content; Box Shadow, Gradient, Background Image; Child
-            // Alignment; Implicit Animated; Safe Area.
-            egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    for (glyph, tip, circle) in [(LUCIDE_SQUARE, "Rectangle", false), ('\u{e076}', "Circle", true)] {
-                        let on = p.circular == circle;
-                        let (r, resp) = ui.allocate_exact_size(vec2(36.0, 24.0), Sense::click());
-                        if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x2C, 0x2E, 0x34)); }
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                        if resp.on_hover_text(tip).clicked() { p.circular = circle; }
-                    }
-                });
-            });
-            size_pair(ui, k, id, p, &mut bindings, &binding_choices);
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let (fill, border) = (&mut p.fill, &mut p.border_color);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Fill Color", id, "fill", VarType::Color, b, ch, |ui| color_chip(ui, ("cf", id), fill, &theme, ColorRef::None));
-                crate::bindings::row_keyed(&mut cols[1], "Border Color", id, "border_color", VarType::Color, b, ch, |ui| color_chip(ui, ("cb", id), border, &theme, ColorRef::None));
-            });
-            // Each corner (spec "radii": top left, top right, bottom left, bottom right) or all of them.
-            radius_rows(ui, ("container-radius", id), id, p, b, ch);
-            let (border_width, elevation) = (&mut p.border_width, &mut p.elevation);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Border Width", id, "border_width", VarType::Double, b, ch, |ui| { number_box(ui, ("border-width", id), border_width); });
-                crate::bindings::row_keyed(&mut cols[1], "Elevation", id, "elevation", VarType::Double, b, ch, |ui| { number_box(ui, ("elevation", id), elevation); });
-            });
-            let c = &mut p.container;
-            ui.label(RichText::new("Border Style").color(MUTED).size(12.5));
-            let current = c.border_style.clone();
-            dropdown(ui, &current, |ui| {
-                for style in ["Solid", "Dashed", "Dotted"] { if ui.selectable_label(current == style, style).clicked() { c.border_style = style.into(); ui.close(); } }
-            });
-            // Border Sides: four panel icons, each side on or off (lucide panel-top e435,
-            // panel-right e431, panel-bottom e42c, panel-left e12a).
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Border Sides").color(MUTED).size(12.5));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 2.0;
-                            // Laid out from the right: listed in reverse.
-                            for (i, glyph, tip) in [(0usize, '\u{e435}', "Top"), (1, '\u{e431}', "Right"), (2, '\u{e42c}', "Bottom"), (3, '\u{e12a}', "Left")].into_iter().rev() {
-                                let on = c.border_sides[i];
-                                let (r, resp) = ui.allocate_exact_size(vec2(30.0, 24.0), Sense::click());
-                                if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                                ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                                if resp.on_hover_text(tip).clicked() { c.border_sides[i] = !on; }
-                            }
-                        });
-                    });
-                });
-            });
-            // Min / Max with ⚙, PX | % and ∞ (spec "<key>_unit"); 0 is unset.
-            for row in [[("Min W", "min_width"), ("Min H", "min_height")], [("Max W", "max_width"), ("Max H", "max_height")]] {
-                let spec = &mut p.spec;
-                let c = &mut p.container;
-                ui.columns(2, |cols| {
-                    for (col, (label, key)) in row.into_iter().enumerate() {
-                        let value = match key { "min_width" => &mut c.min_width, "min_height" => &mut c.min_height, "max_width" => &mut c.max_width, _ => &mut c.max_height };
-                        let mut v = (*value != 0.0).then_some(*value);
-                        let unit_key = format!("{key}_unit");
-                        let mut percent = spec.get(&unit_key).is_some_and(|u| u == "%");
-                        let expected = VarType::Double;
-                        if size_cell(&mut cols[col], ("container-limit", id, key), label, &mut v, &mut percent, |ui| crate::bindings::variable_button(ui, label, id, key, expected, b, ch)) {
-                            *value = v.unwrap_or(0.0);
-                            if percent { spec.insert(unit_key, "%".into()); } else { spec.remove(&unit_key); }
-                        }
-                    }
-                });
-            }
-            let c = &mut p.container;
-            switch_line(ui, "Clip Content", false, &mut c.clip);
-            ui.separator();
-            // Box Shadow and Gradient: bold, an icon, the switch (right/strips/container).
-            let bold_switch = |ui: &mut Ui, label: &str, glyph: char, tip: &str, value: &mut bool| {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(label).font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        toggle(ui, value);
-                        ui.add_space(6.0);
-                        ui.label(lucide_text(glyph, 14.0).color(MUTED)).on_hover_text(tip);
-                    });
-                });
-            };
-            bold_switch(ui, "Box Shadow", '\u{e0f3}', "Shadow design tokens", &mut c.box_shadow);
-            ui.separator();
-            bold_switch(ui, "Gradient", '\u{e1dd}', "Gradient colors", &mut p.gradient);
-            if p.gradient {
-                crate::bindings::row_keyed(ui, "Gradient To", id, "gradient_to", VarType::Color, b, ch, |ui| color_chip(ui, ("cg", id), &mut p.gradient_to, &theme, ColorRef::None));
-            }
-            ui.separator();
-            let bg_open = ui.make_persistent_id(("background-image", id));
-            let mut open = ui.data(|d| d.get_temp::<bool>(bg_open).unwrap_or(!p.container.background_image.is_empty()));
-            ui.horizontal(|ui| {
-                if ui.add(egui::Label::new(RichText::new("Background Image").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT)).sense(Sense::click())).clicked() { open = !open; }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(lucide_text(if open { LUCIDE_CHEVRON_DOWN } else { LUCIDE_CHEVRON_RIGHT }, 14.0).color(MUTED)).frame(false)).clicked() { open = !open; }
-                });
-            });
-            ui.data_mut(|d| d.insert_temp(bg_open, open));
-            if open {
-                let c = &mut p.container;
-                let shown = if c.background_image.is_empty() { "None".to_string() } else { crate::media::name(&c.background_image) };
-                dropdown(ui, &shown, |ui| {
-                    if ui.selectable_label(c.background_image.is_empty(), "None").clicked() { c.background_image.clear(); ui.close(); }
-                    for asset in &assets { if ui.selectable_label(c.background_image == *asset, crate::media::name(asset)).clicked() { c.background_image = asset.clone(); ui.close(); } }
-                });
-            }
-            // Child: foldable, with the child's alignment (X ⚙, Y ⚙, reset, grid).
-            if sub_section(ui, "", "Child") {
-                ui.label(RichText::new("Child Alignment").color(MUTED).size(12.5));
-                align_grid(ui, &mut p.align);
-            }
-            ui.separator();
-            let c = &mut p.container;
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Implicit Animated").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { toggle(ui, &mut c.implicit_animated); });
-            });
-            ui.separator();
-            // Safe Area: [each edge | all edges], then the switch, as the page's (spec "safe_edges":
-            // top, left, right, bottom).
-            let mut edges: [bool; 4] = p.spec.get("safe_edges").map(|s| {
-                let v: Vec<bool> = s.split(',').map(|x| x.trim() == "1").collect();
-                [v.first() == Some(&true), v.get(1) == Some(&true), v.get(2) == Some(&true), v.get(3) == Some(&true)]
-            }).unwrap_or([true; 4]);
-            let mut each = p.spec.contains_key("safe_edges");
-            let before = (edges, each);
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Safe Area").color(MUTED).size(12.5));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    toggle(ui, &mut c.safe_area);
-                    ui.add_space(6.0);
-                    egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 2.0;
-                            for (glyph, tip, value) in [(LUCIDE_SCAN, "Independent edges", true), (LUCIDE_SQUARE, "All edges", false)].into_iter().rev() {
-                                let on = each == value;
-                                let (r, resp) = ui.allocate_exact_size(vec2(30.0, 24.0), Sense::click());
-                                if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                                ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                                if resp.on_hover_text(tip).clicked() { each = value; }
-                            }
-                        });
-                    });
-                });
-            });
-            if each && c.safe_area {
-                ui.horizontal(|ui| {
-                    for (i, name) in ["Top", "Left", "Right", "Bottom"].into_iter().enumerate() { square_check(ui, &mut edges[i], name, MUTED); }
-                });
-            }
-            if (edges, each) != before {
-                if each { p.spec.insert("safe_edges".into(), edges.iter().map(|e| if *e { "1" } else { "0" }).collect::<Vec<_>>().join(",")); }
-                else { p.spec.remove("safe_edges"); }
-            }
         }
         Kind::Row | Kind::Column | Kind::Flex | Kind::ListView => {
             // FFFlexClass.internalPropertyEditors 0xd39f5c: "Is Horizontal" with its help text.

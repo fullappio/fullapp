@@ -1061,13 +1061,23 @@ fn set_named_props(kind: crate::model::Kind, v: &mut serde_json::Value, mut name
     let stored = serde_json::to_value(&props).map_err(|e| e.to_string())?;
     for field in crate::widgets::spec(kind).map(|s| s.props).unwrap_or_default().iter().flat_map(|p| p.fields) {
         let path: Vec<&str> = field.split('.').collect();
-        let value = path.iter().try_fold(&stored, |at, k| at.get(k)).cloned().unwrap_or(serde_json::Value::Null);
+        let value = path.iter().try_fold(&stored, |at, k| at.get(k)).cloned();
         let (last, parents) = path.split_last().expect("a field has a name");
-        let mut at = &mut v["props"];
-        for k in parents {
-            at = &mut at[*k];
+        match value {
+            Some(value) => {
+                let mut at = &mut v["props"];
+                for k in parents {
+                    at = &mut at[*k];
+                }
+                at[*last] = value;
+            }
+            // An entry of a map (spec "radii") the props left unset is taken out, not written as null.
+            None => {
+                if let Some(o) = parents.iter().try_fold(&mut v["props"], |at, k| at.get_mut(*k)).and_then(|at| at.as_object_mut()) {
+                    o.remove(*last);
+                }
+            }
         }
-        at[*last] = value;
     }
     Ok(())
 }

@@ -19,7 +19,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 /// AlignmentDirectional's constants, row by row (y = -1, 0, 1), each from start to end (x = -1, 0, 1).
 const ALIGNMENTS: &[&str] = &["topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd", "bottomStart", "bottomCenter", "bottomEnd"];
 
-static PROPS: [PropSpec; 1] = [
+static PROPS: [PropSpec; 1] = [ALIGNMENT];
+
+/// The children's alignment on `align` (Container's child shares it: crate::widgets::container).
+pub(super) const ALIGNMENT: PropSpec =
     PropSpec { name: "alignment", label: "Default Child Alignment", ty: PropType::Choice(ALIGNMENTS), optional: false,
         help: "where the children sit; {\"x\": …, \"y\": …} for another AlignmentDirectional", binding: None, fields: &["align"],
         get: |p| {
@@ -35,8 +38,7 @@ static PROPS: [PropSpec; 1] = [
                 None => from("alignment", v)?,
             };
             Ok(())
-        } },
-];
+        } };
 
 /// The Stack Properties section (right/strips/stack): Width | Height, Default Child Alignment.
 static PANEL: [Row; 2] = [Row::Editor(Editor::Size), Row::Labeled("Default Child Alignment", "", Editor::AlignGrid)];

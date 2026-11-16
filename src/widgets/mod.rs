@@ -1,11 +1,12 @@
 //! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
-//! pilot; Divider, VerticalDivider, Spacer, Wrap and Stack followed (phase 4); the other widgets still go through codegen.rs,
+//! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack and Container followed (phase 4); the other widgets still go through codegen.rs,
 //! right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
 
+pub mod container;
 pub mod divider;
 pub mod panel;
 pub mod spacer;
@@ -66,6 +67,7 @@ pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
         Kind::Spacer => Some(&spacer::SPEC),
         Kind::Wrap => Some(&wrap::SPEC),
         Kind::Stack => Some(&stack::SPEC),
+        Kind::Container => Some(&container::SPEC),
         _ => None,
     }
 }
@@ -158,7 +160,10 @@ pub fn agent_props(n: &Node, stored: &mut Map<String, Value>) {
     let full = serde_json::to_value(&n.props).unwrap_or_default();
     let fresh_full = serde_json::to_value(&fresh.props).unwrap_or_default();
     for parent in covered.iter().filter_map(|f| f.split_once('.').map(|(p, _)| p)).collect::<std::collections::BTreeSet<_>>() {
-        let (Some(cur), Some(new)) = (full.get(parent).and_then(|v| v.as_object()), fresh_full.get(parent).and_then(|v| v.as_object())) else { continue };
+        // A map left empty isn't stored at all (`spec`).
+        let empty = Map::new();
+        let Some(cur) = full.get(parent).and_then(|v| v.as_object()) else { continue };
+        let new = fresh_full.get(parent).and_then(|v| v.as_object()).unwrap_or(&empty);
         let rest: Map<String, Value> = cur.iter().filter(|(k, v)| !covered.contains(&format!("{parent}.{k}").as_str()) && new.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect();
         if !rest.is_empty() {
             stored.insert(parent.to_string(), Value::Object(rest));
