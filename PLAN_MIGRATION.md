@@ -469,8 +469,9 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    Gradient To, jamais dessinée) sont supprimées. Aucune règle propre ; `variable_sources` inchangé. Signatures T4 :
    PinCode 6 états, CreditCardForm 5, Signature 5 ; export : `form_specialised_widgets_export_as_before` (page entière,
    flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/form_specialised*`).
-4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
-   ☑ ListTile, ☑ SlidableListTile et ses enfants SlidableActionWidget (registre, 16/11).
+4. ☐ **Listes et collections** : ☑ ListView (registre, 16/11), GridView, StaggeredView, ☑ ReorderableList (pas un type
+   de widget : c'est l'option Reorderable de ListView, passée au registre avec elle), PaginatedDataTable, ☑ ListTile,
+   ☑ SlidableListTile et ses enfants SlidableActionWidget (registre, 16/11).
    ListTile, SlidableListTile, SlidableActionWidget (16/11) : ListTile dans `widgets/list_tile.rs` (avec ce que les
    tuiles de la famille 3 partageaient déjà : Title / Subtitle, `titleStyle` / `subtitleStyle`), SlidableListTile et
    son type enfant dans `widgets/slidable_list_tile.rs` (`SPEC`, `ACTION`). Props de ListTile : `title`, `subtitle`,
@@ -492,6 +493,28 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    but has no Slidable Actions » est `slidable_list_tile::missing_actions`, appelée par `project_issues` à sa place.
    Signatures T4 : ListTile 8 états, SlidableListTile 7, SlidableActionWidget 6 ; export : `list_tiles_export_as_before`
    (page entière, flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/list_tiles*`).
+   ListView (16/11) : `widgets/list_view.rs`, 20 props : `separatorType` (spacing / component), `separatorComponent`,
+   `dragHandleComponent`, `emptyListComponent` (l'id du composant, null pour aucun), `separatorWidth` / `separatorHeight`,
+   `spacing`, `applyToStartEnd`, `startSpacing`, `endSpacing` (les consts de `flex.rs` : mêmes champs, mêmes ⚙, et la
+   ligne Start | End Spacing `flex::ENDS`), `startAtEnd`, `reorderable`, `dragHandle` (default / entireItem / custom),
+   `showEmptyListWidget`, `emptyListWidgetType` (null : component, ou image), `emptyListImage`, `emptyListViewInBuilder`,
+   `emptyListWidth` / `emptyListHeight`, `emptyListCenter`. Axis, Shrink Wrap, Primary, Reverse et Scroll Physics ne sont
+   pas des props : ce sont les champs des Additional Properties (`scrollDirection`, `shrinkWrap`, `primary`, `reverse`,
+   `physics`), comme Main Axis Size de Column ; la description du schéma les nomme, leur table est `list_view::ADVANCED`
+   (GridView la partage, ainsi que `list_view::physics_choice`) et `apply_advanced` les écrit toujours dans le code
+   produit (`written_default`, `advanced_left_out`, `constructor`). Le code est un arbre : `ListView(` et ses enfants
+   (`Gen::children_block`), `ReorderableListView.builder` / `ScrollablePositionedList.builder|separated` en `return …;`
+   dans `Builder(builder: (context) {` (`Child::Function`), itemBuilder et onReorder en `Arg::Lines`, la poignée custom en
+   appels (`Positioned.fill(child: Align(…))`), les écouteurs de défilement en `Child::Line`, Start at End et les index
+   visibles en `Builder(` / `builder: (context) {` / `return` / la liste en `Call::statement("")`, l'Empty List Widget
+   autour. FFBackendQuery (défilement infini) reste une enveloppe de `Gen::node_inner` ; `variable_sources` inchangé (il
+   appelle `starts_at_end_as_plain_list` / `uses_scroll_direction_trigger` à leur nouvelle place). Panneau : les mêmes
+   appels ; la section Empty List Widget, avant ListView Properties, est `list_view::EMPTY`, dessinée par right.rs à sa
+   place ; `PanelCtx` gagne `components`, `paginated`, `index_host` et `name`. Règles : `rules::multi_child` (nested
+   dynamic, à sa place) ; les erreurs de ListViewCodeGen et l'indice Shrink Wrap sont `list_view::issues`, appelée par
+   `project_issues` à sa place ; `scroll_to_index_error` reste une règle de l'action. Signatures T4 : 21 états ; export :
+   `list_views_export_as_before` (page entière et pubspec.yaml, `golden/widgets/list_views*`, 17 ListView) ; diagnostics :
+   `list_view_issues_come_as_before` (la liste complète de `FlowApp::issues()`).
 5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
 6. ☐ **Spécialisés** : Calendar, Chart, GoogleMap, StaticMap, PlacePicker, lecteurs audio / vidéo / YouTube,
    WebView, PDF, Barcode, Rive, Lottie, SwipeableStack, Draggable, MouseRegion, FlippableCard, Transform,
@@ -606,6 +629,11 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | SlidableListTile | Une ListTile rendue Slidable garde ses props, mais l'export ne lit que le style du thème `style` (Body Medium pour une ListTile : le titre passe de Title Large à bodyMedium) ; les looks du titre et du sous-titre, l'icône de tête, la taille et la couleur de l'icône de fin, Content Padding, les coins et Dense sont ignorés, et le panneau ne les montre plus (vu dans le test) | La tuile change d'apparence dans l'app en devenant Slidable |
 | SlidableListTile | `extentRatio` vaut 0,25 par action : au-delà de 4 actions il dépasse 1 (`extentRatio: 1.25`), et 0 sans action, ce que refuse `ActionPane` (`assert(extentRatio > 0 && extentRatio <= 1)`, flutter_slidable 3.1) (lu dans le code ; sans action, le projet a déjà une erreur) | Erreur d'assertion à l'exécution (debug) |
 | SlidableListTile | Border Radius (`radius`, écrit dans `shape`) n'a aucune ligne dans le panneau (lu dans le code) | Réglable seulement par l'agent |
+| ListView | Une variable Integer sur Start Spacing ou End Spacing (⚙) est écrite telle quelle : `padding: EdgeInsets.fromLTRB(0, FFAppState().count, 0, 0)`, sans `.toDouble()` (Items Spacing l'a ; Row et Column l'ont depuis le 16/11) (vu dans un test jetable) | **Le Dart ne compile pas** (EdgeInsets attend des double) |
+| ListView | Les ⚙ de Width et Height du séparateur composant sont rangées sous « width » / « height », les clés de la taille de la liste (`bindings::field` lit le libellé) : la variable met toute la liste dans un `SizedBox(width: …, height: null)`, le séparateur garde la valeur du panneau (vu dans un test jetable ; signature T4 « bound ») | Taille de la liste changée au lieu de celle du séparateur |
+| ListView | L'Empty List Widget est ignoré sur une liste réordonnable ou positionnée (Scroll To Index, index visibles lus) : seule la ListView simple a le Builder qui le montre (vu dans un test jetable) | Liste vide sans son widget dans l'app |
+| ListView | Primary allumé est laissé de côté quand le code de la liste contient une ScrollablePositionedList (un enfant positionné) : `primary: false,` n'est pas écrit et `primary: true,` non plus (`advanced_left_out` regarde tout le code) (lu dans le code) | Primary sans effet sur la liste extérieure |
+| GridView | Relevé en partageant les Additional Properties avec ListView : scrollDirection, shrinkWrap, primary et physics réglés sont écrits deux fois, par la branche GridView puis par `apply_advanced` (seule ListView déclare ses valeurs « déjà écrites ») : `scrollDirection: Axis.horizontal, shrinkWrap: false, primary: true, physics: …` en double (vu dans un test jetable) | **Le Dart ne compile pas** (argument nommé répété) ; à reprendre avec la migration de GridView |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
