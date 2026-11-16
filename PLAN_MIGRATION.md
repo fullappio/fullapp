@@ -265,9 +265,9 @@ Le stockage (format 2) change une seule fois, à la fin de la phase.
 
 Ordre (du plus utilisé et du plus structurant au plus rare) :
 
-1. ☐ **Mise en page** : ☑ Container (registre, 16/11), Padding, Row, Column, ☑ Stack (registre, 16/11), Align, Expanded / Flexible,
-   ☑ Spacer (registre, 16/11), ☑ Wrap (registre, 16/11), Flex, SizedBox, ☑ Divider (registre, 16/11),
-   ☑ VerticalDivider (registre, 16/11).
+1. ☐ **Mise en page** : ☑ Container (registre, 16/11), Padding, ☑ Row (registre, 16/11), ☑ Column (registre, 16/11),
+   ☑ Stack (registre, 16/11), Align, Expanded / Flexible, ☑ Spacer (registre, 16/11), ☑ Wrap (registre, 16/11),
+   ☑ Flex (registre, 16/11), SizedBox, ☑ Divider (registre, 16/11), ☑ VerticalDivider (registre, 16/11).
    Enfants (16/11) : `dart::Call` porte le code de ses enfants (`Child::Lines`, lignes à niveau relatif) que
    `Gen::children_block` / `Gen::block` écrit là où l'appel sera imprimé (imports dans `Gen::imports`, corps
    d'actions laissés à la marge) ; Row, Column, Flex et ListView s'en serviront.
@@ -281,6 +281,19 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    Un prop peut ranger une entrée de `spec` (`spec.radii`, `spec.min_width_unit`…) : la relecture de l'agent
    retire une entrée absente au lieu d'écrire null. Card et Tooltip gardent leur branche de `Gen::widget` et
    partagent `Gen::radius_code` et l'éditeur `Radius`.
+   Row, Column, Flex (16/11) : un module (`widgets/flex.rs`, trois SPEC) ; props `mainAxisAlignment`,
+   `crossAxisAlignment`, `scrollable`, `physics` (classe Flutter ou null), `spacing`, `applyToStartEnd`,
+   `startSpacing`, `endSpacing`, plus `primary` / `intrinsicWidth` (Column), `intrinsicHeight` (Row), `direction`
+   (Flex). Main Axis Size n'est pas un prop : c'est le champ « mainAxisSize » des Additional Properties
+   (`inspector.widget_fields`), que le panneau modifie par `PanelCtx::fields` (avec `children` et `undone` pour
+   Scrollable, refusé au-dessus d'un enfant Expanded / Spacer). `Gen::children_block_ends` écrit la liste avec
+   `.addToStart` / `.addToEnd`. Les déclencheurs de défilement, Start at End, la liste positionnée et les
+   séparateurs ne concernent que ListView, qui garde sa branche (famille 4) et partage les champs d'espacement.
+   Règles partagées (`widgets/rules.rs`) : `nested_dynamic` est dans les règles de Row, Column, Flex, Wrap et Stack,
+   `project_issues` l'appelle encore pour ListView et GridView ; `nested_primary_scroll` reste appelée par
+   `project_issues` pour tous les widgets, à sa place (avant les vérifications propres au widget : la mettre dans
+   les règles de Column changerait l'ordre). La vérification RichTextSpan passe avant les règles du registre pour
+   garder l'ordre (`layout_issues_come_as_before`).
 2. ☐ **Base** : RichText, Icon, Image, CircleImage, Button, IconButton, Card, ToggleIcon, Badge.
 3. ☐ **Formulaires** : TextField, Checkbox, CheckboxGroup, Switch, SwitchListTile, RadioButton, DropDown,
    ChoiceChips, Slider, RatingBar, CountController, PinCode, CreditCardForm, Signature.
@@ -312,6 +325,11 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Container | ∞ dans Min / Max W et H était rangé comme `f32::INFINITY`, que serde_json écrit `null` et ne relit pas | **Corrigé le 16/11** (le projet ne se rouvrait plus) : enregistré `"infinity"`, un ancien `null` se relit comme ∞ ; test `an_infinite_container_size_saves_and_opens_again` |
 | Container | La grille « Child Alignment » réutilise les identifiants de la grille « Alignment » commune ; les deux modifient `align` | Avertissements egui « First use / Second use of widget ID » (9 paires), comme Stack |
 | Container | Une largeur ou une hauteur liée à une variable ajoute un `SizedBox(width: …, height: null)` extérieur en plus de la sienne | Double boîte inutile dans le Dart (vu dans `containers_export_as_before`) |
+| Row, Column, Flex | Main Axis Size « min » (choix du panneau) écrit `mainAxisSize: MainAxisSize.min` deux fois : l'argument du widget, puis la copie que `apply_advanced` ajoute à la marge avant `)` (vu dans `rows_columns_and_flex_export_as_before`) | Le Dart ne compile pas (argument nommé donné deux fois) |
+| Flex | Apply to Start & End, Start Spacing et End Spacing sont affichés et enregistrés, jamais exportés | Réglages sans effet |
+| Row, Column, Flex | Une variable sur Main Axis Size, Main ou Cross Axis Alignment (⚙, type String) est écrite telle quelle : `mainAxisSize: FFAppState().axis` (vu dans le test) | Une String là où Dart attend une énumération : erreur de type |
+| Row, Column | Une variable sur Start / End Spacing est écrite sans `.toDouble()` (`SizedBox(height: FFAppState().value)`), alors qu'Items Spacing l'a (lu dans le code, non testé avec un Integer) | Erreur de type possible avec une variable Integer |
+| Row, Column, Flex | Des actions On Scrolled To End / Start / Scroll Direction Changed (agent, ancien projet ; le panneau ne les propose qu'à ListView) sont ignorées à l'export | Actions perdues sans avertissement |
 | Text | « Min Font Size » affichait `10.100000381469727` pour 10.1 (f32 affiché en f64) ; le registre affiche `10.1` | Corrigé de fait par le passage au registre (affichage seulement) |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
