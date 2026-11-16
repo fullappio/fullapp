@@ -77,34 +77,18 @@ pub struct WidgetSpec {
     pub sections: &'static [panel::Section],
 }
 
+/// Every widget in the registry.
+pub static ALL: [&WidgetSpec; 24] = [
+    &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
+];
+
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
-    match kind {
-        Kind::Text => Some(&text::SPEC),
-        Kind::Divider => Some(&divider::SPEC),
-        Kind::VerticalDivider => Some(&vertical_divider::SPEC),
-        Kind::Spacer => Some(&spacer::SPEC),
-        Kind::Wrap => Some(&wrap::SPEC),
-        Kind::Stack => Some(&stack::SPEC),
-        Kind::Container => Some(&container::SPEC),
-        Kind::Row => Some(&flex::ROW),
-        Kind::Column => Some(&flex::COLUMN),
-        Kind::Flex => Some(&flex::FLEX),
-        Kind::Icon => Some(&icon::SPEC),
-        Kind::IconButton => Some(&icon_button::SPEC),
-        Kind::ToggleIcon => Some(&toggle_icon::SPEC),
-        Kind::Badge => Some(&badge::SPEC),
-        Kind::Image => Some(&image::SPEC),
-        Kind::CircleImage => Some(&image::CIRCLE),
-        Kind::Button => Some(&button::SPEC),
-        Kind::Card => Some(&card::SPEC),
-        Kind::RichText => Some(&rich_text::SPEC),
-        Kind::RichTextSpan => Some(&rich_text::SPAN),
-        Kind::Checkbox => Some(&checkbox::SPEC),
-        Kind::CheckboxListTile => Some(&checkbox::LIST_TILE),
-        Kind::Switch => Some(&switch::SPEC),
-        Kind::SwitchListTile => Some(&switch::LIST_TILE),
-        _ => None,
-    }
+    ALL.iter().copied().find(|s| s.kind == kind)
+}
+
+/// The kinds the registry describes, for the agent: "Text, Divider, …".
+pub fn described_kinds() -> String {
+    ALL.iter().map(|s| format!("{:?}", s.kind)).collect::<Vec<_>>().join(", ")
 }
 
 /// The rules of a widget that has none.
@@ -1127,6 +1111,14 @@ mod tests {
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = include_str!("../../golden/widgets/form_toggles.dart");
         assert_eq!(got, expected, "\n{got}");
+    }
+
+    /// Each kind is in the registry once.
+    #[test]
+    fn each_kind_has_one_spec() {
+        for s in ALL.iter() {
+            assert_eq!(ALL.iter().filter(|o| o.kind == s.kind).count(), 1, "{:?}", s.kind);
+        }
     }
 
     /// A registry name that is also a stored field must be that same field: the agent's project.json carries stored

@@ -1274,13 +1274,14 @@ pub fn write_agent_files_for(dir: &Path, project_name: &str, flutter: Option<(&P
         None => String::new(),
     };
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "flowcraft-studio".into());
+    let described = crate::widgets::described_kinds();
     let agents = format!(
         "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
 the builder, so build what they ask *in the builder's project*:\n\n\
 - **Use the `flutterflow_ai` MCP tools**: get_project, get_page, add_page, insert_widget, replace_widget,\n\
   set_props, delete_widget, move_widget, delete_page, update_app_state, create_data_type, get_diagnostics,\n\
-  get_widget_code, get_schema. Start with get_project. get_schema tells a kind's props (Text so far: fontSize,\n\
-  textAlign, maxLines…, named as in Flutter); use those names. Your pages then appear in the builder like pages\n\
+  get_widget_code, get_schema. Start with get_project. get_schema tells a kind's props (named as in\n\
+  Flutter: fontSize, textAlign, mainAxisAlignment…) for {described}; use those names. Your pages then appear in the builder like pages\n\
   the person made, and\n\
   lib/ is regenerated from them. get_page lists only what differs from a new widget; to change a few props use\n\
   set_props rather than replace_widget. A prop that doesn't exist is refused.\n\
