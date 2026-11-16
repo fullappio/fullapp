@@ -1,7 +1,44 @@
 use super::*;
 
+/// Every test project: kitchen_sink and golden/projects/*.json.
+fn test_projects() -> Vec<(String, Project)> {
+    let mut out = vec![("kitchen_sink".to_string(), crate::codegen::kitchen_sink())];
+    let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|f| f.path()).collect();
+    files.sort();
+    for f in files {
+        let p = crate::model::project_from_json(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        out.push((f.file_stem().unwrap().to_string_lossy().into(), p));
+    }
+    out
+}
+
 fn errors_text(errors: &[DslError]) -> String {
     errors.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")
+}
+
+/// The core guarantee: every page and component of every test project, written in Dart and read back, is the same;
+/// written again, the same text.
+#[test]
+fn every_page_and_component_reads_back_the_same() {
+    let (mut pages, mut components) = (0, 0);
+    for (name, p) in test_projects() {
+        for page in &p.pages {
+            let text = page_to_dart(&p, page);
+            let (back, warnings) = page_from_dart(&text, &p, Some(page.id)).unwrap_or_else(|e| panic!("{name} › {}:\n{}\n{text}", page.name, errors_text(&e)));
+            assert!(back == *page, "{name} › {} changed after Dart and back", page.name);
+            assert!(warnings.is_empty(), "{name} › {}: {warnings:?}", page.name);
+            assert_eq!(page_to_dart(&p, &back), text, "{name} › {}: written twice, two texts", page.name);
+            pages += 1;
+        }
+        for c in &p.components {
+            let text = component_to_dart(&p, c);
+            let (back, warnings) = component_from_dart(&text, &p, Some(c.id)).unwrap_or_else(|e| panic!("{name} › {}:\n{}\n{text}", c.name, errors_text(&e)));
+            assert!(back == *c, "{name} › component {} changed after Dart and back", c.name);
+            assert!(warnings.is_empty(), "{name} › {}: {warnings:?}", c.name);
+            components += 1;
+        }
+    }
+    assert!(pages >= 47 && components >= 25, "{pages} pages, {components} components");
 }
 
 /// The Dart view is the agent's JSON view (`compact_node`) without the JSON: no node field may be confused with a
@@ -26,6 +63,24 @@ fn widget_arguments_never_collide() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(node_arg(Some(Kind::RiveAnimation), "animations"), "widgetAnimations");
     assert_eq!(node_arg(Some(Kind::Text), "animations"), "animations");
+}
+
+/// A RiveAnimation's `animations` is its prop (the Rive animations played); its own effects are `widgetAnimations`.
+#[test]
+fn rive_animations_and_widget_animations_stay_apart() {
+    let mut p = small_project();
+    let mut rive = Node::new(Kind::RiveAnimation);
+    rive.id = 70;
+    rive.props.spec.insert("animations".into(), "Idle, Run".into());
+    let mut text = Node::new(Kind::Text);
+    text.id = 71;
+    let fade = crate::model::Animation { trigger: crate::model::AnimTrigger::OnPageLoad, effect: crate::model::Effect::Fade, delay_ms: 0, duration_ms: 600, settings: Default::default() };
+    rive.animations.push(fade.clone());
+    text.animations.push(fade);
+    p.pages[0].root.children = vec![rive, text];
+    let dart = page_to_dart(&p, &p.pages[0]);
+    assert!(dart.contains("animations: ['Idle', 'Run']") && dart.contains("widgetAnimations: [") && dart.matches("animations: [\n").count() == 1, "{dart}");
+    assert!(page_from_dart(&dart, &p, Some(12)).unwrap().0 == p.pages[0]);
 }
 
 fn small_project() -> Project {
@@ -100,4 +155,78 @@ fn natural_dart_variations_read_the_same() {
     let (page, _) = page_from_dart(escaped, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
     assert_eq!(page.root.children[0].props.text, "It's $5\n\u{1F600} A");
     assert_eq!(page.root.children[1].props.text, "two\nlines");
+}
+
+#[test]
+fn strings_and_numbers_read_back_exactly() {
+    for s in ["", "a'b\"c", "$x ${y}", "back\\slash", "tab\tline\nret\r", "\u{1}\u{7f}é😀", "'''", "/* not a comment */ // nor this"] {
+        let v = json!(s);
+        let text = format!("Page(id: 1, name: 'P', route: '/p', description: {}, root: Column(id: 2))", inline(&v));
+        let (page, _) = page_from_dart(&text, &Project::blank("S"), None).unwrap_or_else(|e| panic!("{s:?}: {}", errors_text(&e)));
+        assert_eq!(page.description, s);
+    }
+    let mut p = small_project();
+    for x in [0.1f32, 1.0 / 3.0, 1e-7, 123456.79, -2.5, 16777216.0, f32::MAX, f32::MIN_POSITIVE] {
+        p.pages[0].root.children[0].props.font_size = x;
+        let text = page_to_dart(&p, &p.pages[0]);
+        let back = page_from_dart(&text, &p, Some(12)).unwrap().0;
+        assert_eq!(back.root.children[0].props.font_size.to_bits(), x.to_bits(), "{x}: {text}");
+    }
+}
+
+fn read_errors(widgets: &str) -> Vec<String> {
+    let text = format!("final homePage = Page(\n  id: 12,\n  name: 'HomePage',\n  route: '/homePage',\n  root: Column(\n    id: 34,\n    children: [\n{widgets}\n    ],\n  ),\n);\n");
+    match page_from_dart(&text, &small_project(), Some(12)) {
+        Ok(_) => vec![],
+        Err(e) => e.iter().map(|e| e.to_string()).collect(),
+    }
+}
+
+/// The mistakes an agent makes, each said where it is, with the widget and the nearest valid name.
+#[test]
+fn mistakes_are_said_where_they_are() {
+    assert_eq!(read_errors("      Txt(id: 56, text: 'Hello'),"), ["8:7: unknown widget Txt; did you mean Text?"]);
+    assert_eq!(read_errors("      Text(id: 56, fontsize: 24.0),"), ["8:20: Text #56: unknown argument fontsize; did you mean fontSize?"]);
+    assert_eq!(read_errors("      Text(id: 56, fontSize: 'big'),"), ["8:30: Text #56: fontSize can't be 'big': expected a number"]);
+    assert_eq!(read_errors("      Text(id: 56, textAlign: 'middle'),"), ["8:31: Text #56: textAlign is one of start, center, end, justify"]);
+    assert_eq!(read_errors("      Text('Hello', id: 56),"), ["8:12: Text #56: positional argument: every argument is named (text: …)"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'Hello',\n      Text(id: 57),"), ["10:5: found `]` but Text( opened at 8:7 isn't closed: add ) before it"]);
+    assert_eq!(read_errors("      Text(id: 56, text: name),"), ["8:26: name is a Dart variable or constant, not part of the format: write the value itself as a literal"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'Hi $name'),"), ["8:30: string interpolation ($name) isn't part of the format: write the text itself, and \\$ for a dollar sign"]);
+    assert_eq!(read_errors("      Text(id: 56, color: Colors.red),"), ["8:27: Colors.red is a Dart variable or constant, not part of the format: write the value itself as a literal"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'a' + 'b'),"), ["8:30: unexpected `+`: expressions aren't part of the format, only literal values"]);
+    assert_eq!(read_errors("      Padding(child: Text(id: 56)),"), ["8:7: Padding isn't a widget of the builder: padding is a prop of every widget: padding: [start, top, end, bottom] on the widget itself"]);
+    assert_eq!(read_errors("      Text(id: 56, text: 'a', text: 'b'),"), ["8:31: Text #56: text is given twice (first at 8:20)"]);
+    assert_eq!(read_errors("      Text(id: 56, padding: EdgeInsets.all(8)),"), ["8:29: EdgeInsets.all(…) is a Dart call, not part of the format: widgets are written Kind(…) with named arguments, other values as literals"]);
+    assert_eq!(read_errors("      Text(id: 56, maxLines: 2.5),"), ["8:30: Text #56: maxLines can't be 2.5: expected a whole number"]);
+    // Several mistakes at once are all said, in order.
+    let many = read_errors("      Txt(id: 1),\n      Text(id: 2, fontsize: 1),\n      Row(id: 3, mainAxisAlignment: 'middle'),");
+    assert_eq!(many.len(), 3, "{many:?}");
+    // An unclosed call at the end of the file.
+    let open = page_from_dart("Page(id: 1, name: 'P', root: Column(id: 2,", &Project::blank("O"), None).unwrap_err();
+    assert_eq!(errors_text(&open), "1:30: Column( is never closed: add ) (the file ended at 1:43)");
+    // A component where a page is expected, and something after the page.
+    let c = page_from_dart("Component(id: 1, name: 'C', root: Container(id: 2))", &Project::blank("O"), None).unwrap_err();
+    assert_eq!(errors_text(&c), "1:1: this file is a component: read it with the component tools");
+    let two = page_from_dart("Page(id: 1, name: 'P', root: Column(id: 2)); Page()", &Project::blank("O"), None).unwrap_err();
+    assert_eq!(errors_text(&two), "1:46: expected the end of the file after the Page(…) that started at 1:1, found `Page`: a file holds one page");
+    let page_arg = page_from_dart("Page(id: 1, nme: 'P', root: Column(id: 2))", &Project::blank("O"), None).unwrap_err();
+    assert_eq!(errors_text(&page_arg), "1:13: Page: unknown argument nme; did you mean name?\n1:1: Page: the page has no name: add name: 'MyPage'".lines().rev().collect::<Vec<_>>().join("\n"));
+}
+
+/// An id used by another widget of the file or of another page is given anew, with a warning saying where.
+#[test]
+fn repeated_ids_get_new_ones_with_a_warning() {
+    let mut p = small_project();
+    let mut other = Page::new("Other");
+    other.root.id = 99;
+    p.pages.push(other);
+    let text = "Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [Text(id: 56), Text(id: 56), Text(id: 99)]))";
+    let (page, warnings) = page_from_dart(text, &p, Some(12)).unwrap();
+    assert_eq!(warnings, [
+        "1:107: Text #56: id 56 is already used by another widget of this file: this widget gets a new id",
+        "1:121: Text #99: id 99 is already used by another page or component of the project: this widget gets a new id",
+    ]);
+    let ids: Vec<u64> = page.root.children.iter().map(|c| c.id).collect();
+    assert!(ids[0] == 56 && ids[1] != 56 && ids[2] != 99, "{ids:?}");
 }
