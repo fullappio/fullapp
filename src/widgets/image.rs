@@ -4,7 +4,7 @@
 //! CircleImage is a circle of one diameter (a Container clipped to a circle).
 //!
 //! The export is kept as it was (PLAN_MIGRATION.md, bugs): Mem Width / Height from a variable aren't written, nor
-//! CircleImage's Cached and Make Expandable; a cached picture keeps `cacheWidth:` and renames `errorBuilder`.
+//! CircleImage's Cached and Make Expandable; a cached picture renames `errorBuilder`.
 
 use super::container::BORDER_RADIUS;
 use super::panel::{Cell, Editor, PanelCtx, Row};
@@ -380,7 +380,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let network = !p.bindings.contains_key("image_path") && (path.is_empty() || crate::media::is_remote(path));
     let blur = uses_blur(p) && network;
     // Cached: CachedNetworkImage for a network path; the error image's argument is renamed even when the path comes
-    // from a variable (an Image then), and Mem Width / Height stay cacheWidth / cacheHeight.
+    // from a variable (an Image then).
     let cached = !blur && f.cached && crate::media::is_remote(path);
     if blur {
         let url = if path.is_empty() { format!("'https://picsum.photos/seed/{}/600'", p.image_seed) } else { dart_str(path) };
@@ -393,7 +393,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         image = octo;
     } else if cached && !p.bindings.contains_key("image_path") {
         let mut c = Call::new("CachedNetworkImage").inline("fadeInDuration: Duration.zero").inline("fadeOutDuration: Duration.zero").inline(format!("imageUrl: {}", dart_str(path)));
-        for mem in image.inline.into_iter().skip(1) { c = c.inline(mem); }
+        // CachedNetworkImage's names for Mem Width / Height.
+        for mem in image.inline.into_iter().skip(1) { c = c.inline(mem.replacen("cacheWidth:", "memCacheWidth:", 1).replacen("cacheHeight:", "memCacheHeight:", 1)); }
         image = c;
     }
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { image = image.arg("width", w); }
