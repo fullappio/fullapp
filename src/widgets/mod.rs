@@ -2909,6 +2909,283 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// The project of `specialised_a_widgets_export_as_before`: ProgressBars, Timers, Tooltips, AspectRatios, Blurs and
+    /// Transforms in their main states, and a component holding a ProgressBar, a Timer and a Tooltip on focus.
+    fn specialised_a_project() -> Project {
+        use crate::model::{Action, ActionFlow, ColorRef, Component, SizeMode, Trigger, VarType};
+        let mut p = Project::blank("Specialised");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "0.4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "1"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; n.props.text = t.into(); n };
+        let styled = |p: &mut Props| {
+            p.style = "Title Medium".into();
+            p.button.font_family = "Inter".into();
+            p.button.font_weight = 700;
+            p.italic = true;
+            p.underline = true;
+            p.button.strikethrough = true;
+            p.font_size = 18.0;
+            p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            p.button.line_height = 1.4;
+            p.button.letter_spacing = 0.5;
+            p.text_align = crate::model::TextAlignment::Center;
+            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+            p.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        };
+
+        // ProgressBar: new (circular, "50%").
+        let progress = numbered(Kind::ProgressBar, 8001);
+        // Linear, a fixed width, another value, thickness and colours, no animation, Additional Flutter Properties.
+        let mut linear = numbered(Kind::ProgressBar, 8002);
+        linear.props.circular = false;
+        linear.props.width_mode = SizeMode::Fixed;
+        linear.props.width = 200.0;
+        linear.props.height = 8.0;
+        linear.props.value = 0.3;
+        linear.props.form.animate = false;
+        linear.props.color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        linear.props.fill = ColorRef::theme("Secondary");
+        linear.inspector.additional_properties = "isRTL: true,".into();
+        // A diameter in %, a start angle, the text block styled (its colour is the progress colour), a bold text.
+        let mut percent = numbered(Kind::ProgressBar, 8003);
+        percent.props.form.diameter = 40.0;
+        percent.props.spec.insert("diameter_unit".into(), "%".into());
+        percent.props.form.start_angle = Some(90.0);
+        styled(&mut percent.props);
+        let mut bold = numbered(Kind::ProgressBar, 8004);
+        bold.props.bold = true;
+        bold.props.style.clear();
+        bold.props.form.diameter = 64.0;
+        // No text, no animation.
+        let mut no_text = numbered(Kind::ProgressBar, 8005);
+        no_text.props.text.clear();
+        no_text.props.form.animate = false;
+        // Every ⚙, circular then linear (the text from an Integer).
+        let mut progress_bound = numbered(Kind::ProgressBar, 8006);
+        for (key, name, ty) in [("value", "value", "Double"), ("diameter", "value", "Double"), ("height", "value", "Double"), ("start_angle", "value", "Double"), ("animate", "flag", "Boolean"),
+            ("color", "tint", "Color"), ("fill", "tint", "Color"), ("text", "name", "String"), ("font_size", "value", "Double"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double")] {
+            bind_var(&mut progress_bound.props, key, name, ty);
+        }
+        let mut linear_bound = numbered(Kind::ProgressBar, 8007);
+        linear_bound.props.circular = false;
+        linear_bound.props.text.clear();
+        for (key, name, ty) in [("value", "value", "Double"), ("height", "value", "Double"), ("animate", "flag", "Boolean"), ("color", "tint", "Color"), ("fill", "tint", "Color"), ("text", "count", "Integer")] {
+            bind_var(&mut linear_bound.props, key, name, ty);
+        }
+
+        // Timer: new (a minute, counting down).
+        let timer = numbered(Kind::Timer, 8101);
+        // Counting up in HH:mm:ss from 90.5 s, every 10 ms (16 at least), the text block styled.
+        let mut timer_up = numbered(Kind::Timer, 8102);
+        timer_up.props.form.count_up = true;
+        timer_up.props.form.timer_format = "HH:mm:ss".into();
+        timer_up.props.value = 90.5;
+        timer_up.props.form.update_interval_ms = 10.0;
+        styled(&mut timer_up.props);
+        // No style (Headline Small), no colour, the ⚙ of the text block, weight 0.
+        let mut timer_bound = numbered(Kind::Timer, 8103);
+        timer_bound.props.style.clear();
+        timer_bound.props.color = ColorRef::None;
+        timer_bound.props.button.font_weight = 0;
+        timer_bound.props.form.timer_format = "ss".into();
+        for (key, name, ty) in [("color", "tint", "Color"), ("font_size", "value", "Double"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double")] {
+            bind_var(&mut timer_bound.props, key, name, ty);
+        }
+        // A button starting the first timer.
+        let mut start = numbered(Kind::Button, 8104);
+        let mut call = crate::actions::new_call(crate::actions::def("timer").unwrap());
+        call.params.insert("widget".into(), "8101".into());
+        start.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(call)] });
+
+        // Tooltip: new around a Text; without a child.
+        let mut tooltip = numbered(Kind::Tooltip, 8201);
+        tooltip.children = vec![text(82011, "Hover me")];
+        let tooltip_empty = numbered(Kind::Tooltip, 8202);
+        // Long Press, Above, every spec row, Additional Flutter Properties.
+        let mut tooltip_options = numbered(Kind::Tooltip, 8203);
+        tooltip_options.props.text = "It's here".into();
+        tooltip_options.props.form.tooltip_trigger = "Long Press".into();
+        tooltip_options.props.form.prefer_above = true;
+        for (key, value) in [("tail_w", "30"), ("tail_l", "10"), ("background", "#123456ff"), ("offset", "6"), ("radius", "4"), ("elevation", "2"), ("wait", "200"), ("show", "3000")] {
+            tooltip_options.props.spec.insert(key.into(), value.into());
+        }
+        tooltip_options.children = vec![text(82031, "Press")];
+        tooltip_options.inspector.additional_properties = "enableFeedback: true,".into();
+        // Manual, on focus, the text block styled, no background (Unset).
+        let mut tooltip_focus = numbered(Kind::Tooltip, 8204);
+        tooltip_focus.props.form.tooltip_trigger = "Manual".into();
+        tooltip_focus.props.spec.insert("focus".into(), "true".into());
+        tooltip_focus.props.spec.insert("background".into(), "".into());
+        styled(&mut tooltip_focus.props);
+        tooltip_focus.children = vec![numbered(Kind::TextField, 82041)];
+        // Every ⚙ (the durations' aren't exported); the message from an Integer.
+        let mut tooltip_bound = numbered(Kind::Tooltip, 8205);
+        for (key, name, ty) in [("text", "name", "String"), ("color", "tint", "Color"), ("font_size", "value", "Double"), ("tail_w", "value", "Double"), ("tail_l", "value", "Double"),
+            ("background", "tint", "Color"), ("offset", "value", "Double"), ("radius", "value", "Double"), ("elevation", "value", "Double"), ("wait", "value", "Double"), ("show", "value", "Double")] {
+            bind_var(&mut tooltip_bound.props, key, name, ty);
+        }
+        tooltip_bound.children = vec![text(82051, "Bound")];
+        let mut tooltip_count = numbered(Kind::Tooltip, 8206);
+        bind_var(&mut tooltip_count.props, "text", "count", "Integer");
+        // A focus border and an action on the tooltip itself.
+        let mut tooltip_tap = numbered(Kind::Tooltip, 8207);
+        tooltip_tap.children = vec![text(82071, "Tap")];
+        tooltip_tap.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
+        tooltip_tap.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
+
+        // AspectRatio: new around a Container; without a child; a preset; from a variable.
+        let mut ratio = numbered(Kind::AspectRatio, 8301);
+        ratio.children = vec![numbered(Kind::Container, 83011)];
+        let ratio_empty = numbered(Kind::AspectRatio, 8302);
+        let mut ratio_wide = numbered(Kind::AspectRatio, 8303);
+        ratio_wide.props.spec.insert("ratio".into(), "16:9".into());
+        ratio_wide.props.aspect = 16.0 / 9.0;
+        ratio_wide.children = vec![text(83031, "Wide")];
+        let mut ratio_bound = numbered(Kind::AspectRatio, 8304);
+        bind_var(&mut ratio_bound.props, "aspect", "value", "Double");
+
+        // Blur: new (no backdrop: the child blurred); without Should Apply Blur; a backdrop with its colour and corners;
+        // Sigma Y apart; every value from a variable; without a child.
+        let mut blur = numbered(Kind::Blur, 8401);
+        blur.children = vec![text(84011, "Blurred")];
+        let mut no_blur = numbered(Kind::Blur, 8402);
+        no_blur.props.form.apply_blur = false;
+        no_blur.children = vec![text(84021, "Clear")];
+        let mut backdrop = numbered(Kind::Blur, 8403);
+        backdrop.props.form.backdrop = true;
+        backdrop.props.form.sigma_y = Some(2.5);
+        backdrop.props.value = 10.0;
+        backdrop.children = vec![text(84031, "Frosted")];
+        let mut backdrop_theme = numbered(Kind::Blur, 8404);
+        backdrop_theme.props.form.backdrop = true;
+        backdrop_theme.props.fill = ColorRef::theme("Primary");
+        backdrop_theme.props.radius = 0.0;
+        let mut blur_bound = numbered(Kind::Blur, 8405);
+        blur_bound.props.form.backdrop = true;
+        for (key, name, ty) in [("value", "value", "Double"), ("radius", "value", "Double"), ("fill", "tint", "Color")] {
+            bind_var(&mut blur_bound.props, key, name, ty);
+        }
+        let mut blur_sigma = numbered(Kind::Blur, 8406);
+        blur_sigma.props.form.sigma_y = Some(0.5);
+        bind_var(&mut blur_sigma.props, "value", "value", "Double");
+
+        // Transform: new (Rotate 0) around a Text; a rotation with its origin, animated or not; Scale, animated with an
+        // origin or not; Translate (its origin isn't written); old Scale slider values (2.0, 0.0); ⚙; no child.
+        let transform = |id: u64, entries: &[(&str, &str)], f: &dyn Fn(&mut Node)| {
+            let mut n = numbered(Kind::Transform, id);
+            for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); }
+            n.children = vec![text(id * 10 + 1, "Moved")];
+            f(&mut n);
+            n
+        };
+        let transforms = vec![
+            transform(8501, &[], &|_| {}),
+            transform(8502, &[("rotate", "45"), ("origin", "Top Left"), ("animate", "true")], &|_| {}),
+            transform(8503, &[("rotate", "-30"), ("origin", "Bottom Right")], &|_| {}),
+            transform(8504, &[("type", "Scale"), ("scale", "1.5"), ("origin", "Center Left"), ("animate", "true")], &|_| {}),
+            transform(8505, &[("type", "Scale"), ("scale", "0.75")], &|_| {}),
+            transform(8506, &[("type", "Translate"), ("dx", "12"), ("dy", "-4"), ("origin", "Top Right")], &|_| {}),
+            transform(8507, &[], &|n| n.props.value = 2.0),
+            transform(8508, &[], &|n| n.props.value = 0.0),
+            transform(8509, &[("type", "Translate")], &|n| { for key in ["dx", "dy", "rotate", "scale"] { bind_var(&mut n.props, key, "value", "Double"); } }),
+            transform(8510, &[("type", "Scale")], &|n| { n.props.value = 3.0; n.children.clear(); }),
+        ];
+
+        let mut kids = vec![progress, linear, percent, bold, no_text, progress_bound, linear_bound, timer, timer_up, timer_bound, start, tooltip, tooltip_empty, tooltip_options,
+            tooltip_focus, tooltip_bound, tooltip_count, tooltip_tap, ratio, ratio_empty, ratio_wide, ratio_bound, blur, no_blur, backdrop, backdrop_theme, blur_bound, blur_sigma];
+        kids.extend(transforms);
+        p.pages[0].root.children = kids;
+        let mut root = Node::new(Kind::Column);
+        root.id = 8601;
+        let mut focus = numbered(Kind::Tooltip, 8604);
+        focus.props.spec.insert("focus".into(), "true".into());
+        root.children = vec![numbered(Kind::ProgressBar, 8602), numbered(Kind::Timer, 8603), focus, numbered(Kind::Blur, 8605), numbered(Kind::Transform, 8606), numbered(Kind::AspectRatio, 8607)];
+        p.components.push(Component { id: 8600, name: "SpecialCard".into(), root });
+        p
+    }
+
+    /// ProgressBars, Timers, Tooltips, AspectRatios, Blurs and Transforms in their main states, the whole page file, a
+    /// component, flutter_flow_widgets.dart and pubspec.yaml, as the generator wrote them before the six moved to the
+    /// registry.
+    #[test]
+    fn specialised_a_widgets_export_as_before() {
+        let p = specialised_a_project();
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/specialised_a.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/specialised_a_component.dart"), "\n{component}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_a_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_a_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// `FlowApp::issues()` for ProgressBars, Timers, Tooltips, AspectRatios, Blurs and Transforms, as they came before
+    /// the six moved to the registry (none of them has a rule of its own): the checks around them (an unknown
+    /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
+    /// colour, a Timer action without its Timer) on each kind.
+    #[test]
+    fn specialised_a_widget_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger};
+        let mut p = specialised_a_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut kids = vec![];
+        for (i, kind) in [Kind::ProgressBar, Kind::Timer, Kind::Tooltip, Kind::AspectRatio, Kind::Blur, Kind::Transform].into_iter().enumerate() {
+            let mut n = numbered(kind, 8701 + i as u64);
+            n.name = format!("{kind:?}One");
+            n.props.visible_if = "missing".into();
+            n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+            n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
+            kids.push(n);
+        }
+        let mut start = numbered(Kind::Button, 8710);
+        start.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(crate::actions::new_call(crate::actions::def("timer").unwrap()))] });
+        kids.push(start);
+        p.pages[0].root.id = 8700;
+        p.pages[0].root.children = kids;
+        p.components.clear();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+            "2 Navigate To has no page selected Some(8701)",
+            "1 Visibility uses an unknown variable \"missing\" Some(8701)",
+            "2 Focus border width is not set Some(8701)",
+            "2 Focus border color is not set Some(8701)",
+            "1 ProgressBarOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(8701)",
+            "2 Navigate To has no page selected Some(8702)",
+            "1 Visibility uses an unknown variable \"missing\" Some(8702)",
+            "2 Focus border width is not set Some(8702)",
+            "2 Focus border color is not set Some(8702)",
+            "1 TimerOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(8702)",
+            "2 Navigate To has no page selected Some(8703)",
+            "1 Visibility uses an unknown variable \"missing\" Some(8703)",
+            "2 Focus border width is not set Some(8703)",
+            "2 Focus border color is not set Some(8703)",
+            "1 TooltipOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(8703)",
+            "2 Navigate To has no page selected Some(8704)",
+            "1 Visibility uses an unknown variable \"missing\" Some(8704)",
+            "2 Focus border width is not set Some(8704)",
+            "2 Focus border color is not set Some(8704)",
+            "1 AspectRatioOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(8704)",
+            "2 Navigate To has no page selected Some(8705)",
+            "1 Visibility uses an unknown variable \"missing\" Some(8705)",
+            "2 Focus border width is not set Some(8705)",
+            "2 Focus border color is not set Some(8705)",
+            "1 BlurOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(8705)",
+            "2 Navigate To has no page selected Some(8706)",
+            "1 Visibility uses an unknown variable \"missing\" Some(8706)",
+            "2 Focus border width is not set Some(8706)",
+            "2 Focus border color is not set Some(8706)",
+            "1 TransformOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(8706)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.

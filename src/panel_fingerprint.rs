@@ -2009,6 +2009,131 @@ mod tests {
         ]
     }
 
+    /// The ProgressBar panel before it moved to the registry: new (circular); linear with a fixed width; a diameter in
+    /// %; a start angle without animation; other colours and value; no centre text; the text block styled; a theme
+    /// widget style; every ⚙ (circular, then linear).
+    fn progress_bar_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", node(Kind::ProgressBar, |_| {}), &[]),
+            ("linear", node(Kind::ProgressBar, |p| {
+                p.circular = false;
+                p.width_mode = SizeMode::Fixed;
+                p.width = 220.0;
+                p.height = 8.0;
+            }), &[]),
+            ("linear_fill", node(Kind::ProgressBar, |p| p.circular = false), &[]),
+            ("diameter_percent", node(Kind::ProgressBar, |p| {
+                p.form.diameter = 40.0;
+                p.spec.insert("diameter_unit".into(), "%".into());
+            }), &[]),
+            ("angle", node(Kind::ProgressBar, |p| { p.form.start_angle = Some(90.0); p.form.animate = false; }), &[]),
+            ("colors", node(Kind::ProgressBar, |p| {
+                p.value = 0.25;
+                p.color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+                p.fill = ColorRef::theme("Secondary");
+                p.form.diameter = 0.0;
+            }), &[]),
+            ("no_text", node(Kind::ProgressBar, |p| p.text.clear()), &[]),
+            ("styled_text", node(Kind::ProgressBar, styled_text_block), &[]),
+            ("theme_style", node(Kind::ProgressBar, |p| { p.widget_theme = 781; p.value = 0.8; }), &[]),
+            ("bound", node(Kind::ProgressBar, |p| {
+                for (key, ty) in [("value", "Double"), ("diameter", "Double"), ("height", "Double"), ("start_angle", "Double"), ("animate", "Boolean"), ("color", "Color"),
+                    ("fill", "Color"), ("text", "String"), ("font_size", "Double"), ("line_height", "Double"), ("letter_spacing", "Double")] {
+                    bind(p, key, ty);
+                }
+            }), &[]),
+            ("bound_linear", node(Kind::ProgressBar, |p| {
+                p.circular = false;
+                for (key, ty) in [("value", "Double"), ("height", "Double"), ("animate", "Boolean"), ("width", "Double")] {
+                    bind(p, key, ty);
+                }
+            }), &[]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The Timer panel before it moved to the registry: new; counting up in HH:mm:ss; another time and interval; the
+    /// text block styled; every ⚙ of the text block; Timer Text Style folded.
+    fn timer_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", node(Kind::Timer, |_| {}), &[]),
+            ("count_up", node(Kind::Timer, |p| { p.form.count_up = true; p.form.timer_format = "HH:mm:ss".into(); }), &[]),
+            ("times", node(Kind::Timer, |p| { p.value = 90.5; p.form.update_interval_ms = 250.0; p.form.timer_format = "ss".into(); }), &[]),
+            ("styled_text", node(Kind::Timer, styled_text_block), &[]),
+            ("bound", node(Kind::Timer, |p| {
+                for (key, ty) in [("color", "Color"), ("font_size", "Double"), ("line_height", "Double"), ("letter_spacing", "Double")] {
+                    bind(p, key, ty);
+                }
+            }), &[]),
+            ("style_folded", node(Kind::Timer, |_| {}), &["Timer Text Style"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The Tooltip panel before it moved to the registry: new (an empty message, then a Text child); every option
+    /// (Long Press, Above, a message); Manual; every spec row changed (on focus, tail, colour, offset, radius,
+    /// elevation, durations); the text block styled; every ⚙.
+    fn tooltip_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::Tooltip, |_| {})),
+            ("empty_message", paged(Kind::Tooltip, |n| { n.props.text.clear(); let mut t = Node::new(Kind::Text); t.props.text = "Hover".into(); n.children.push(t); })),
+            ("options", paged(Kind::Tooltip, |n| { n.props.text = "Help me".into(); n.props.form.tooltip_trigger = "Long Press".into(); n.props.form.prefer_above = true; })),
+            ("manual", paged(Kind::Tooltip, |n| n.props.form.tooltip_trigger = "Manual".into())),
+            ("spec", paged(Kind::Tooltip, |n| spec(&mut n.props, &[("focus", "true"), ("tail_w", "30"), ("tail_l", "10"), ("background", "#123456ff"), ("offset", "6"),
+                ("radius", "4"), ("elevation", "2"), ("wait", "200"), ("show", "3000")]))),
+            ("styled_text", paged(Kind::Tooltip, |n| styled_text_block(&mut n.props))),
+            ("bound", paged(Kind::Tooltip, |n| {
+                for (key, ty) in [("text", "String"), ("color", "Color"), ("font_size", "Double"), ("line_height", "Double"), ("letter_spacing", "Double"), ("tail_w", "Double"),
+                    ("tail_l", "Double"), ("background", "Color"), ("offset", "Double"), ("radius", "Double"), ("elevation", "Double"), ("wait", "Double"), ("show", "Double")] {
+                    bind(&mut n.props, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The AspectRatio panel before it moved to the registry: new (Custom 1.0); a custom value; each preset kind (16:9,
+    /// 3:4); the value from a variable (no ⚙ shown).
+    fn aspect_ratio_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::AspectRatio, |_| {})),
+            ("custom", paged(Kind::AspectRatio, |n| n.props.aspect = 1.75)),
+            ("wide", paged(Kind::AspectRatio, |n| { n.props.spec.insert("ratio".into(), "16:9".into()); n.props.aspect = 16.0 / 9.0; })),
+            ("portrait", paged(Kind::AspectRatio, |n| { n.props.spec.insert("ratio".into(), "3:4".into()); n.props.aspect = 0.75; })),
+            ("bound", paged(Kind::AspectRatio, |n| bind(&mut n.props, "aspect", "Double"))),
+        ]
+    }
+
+    /// The Blur panel before it moved to the registry: new; Sigma X and Y apart; Should Apply Blur off; Backdrop on;
+    /// the colour, radius and sigma from variables (no ⚙ shown).
+    fn blur_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::Blur, |_| {})),
+            ("sigmas", paged(Kind::Blur, |n| { n.props.value = 10.0; n.props.form.sigma_y = Some(2.5); })),
+            ("no_blur", paged(Kind::Blur, |n| n.props.form.apply_blur = false)),
+            ("backdrop", paged(Kind::Blur, |n| { n.props.form.backdrop = true; n.props.radius = 0.0; n.props.fill = ColorRef::theme("Primary"); })),
+            ("bound", paged(Kind::Blur, |n| { bind(&mut n.props, "value", "Double"); bind(&mut n.props, "radius", "Double"); bind(&mut n.props, "fill", "Color"); })),
+        ]
+    }
+
+    /// The Transform panel before it moved to the registry: new (Rotate 0); a rotation with its origin and animation;
+    /// Scale; Translate; an old Scale slider value without a type; every ⚙.
+    fn transform_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::Transform, |_| {})),
+            ("rotate", paged(Kind::Transform, |n| spec(&mut n.props, &[("rotate", "45"), ("origin", "Top Left"), ("animate", "true")]))),
+            ("scale", paged(Kind::Transform, |n| spec(&mut n.props, &[("type", "Scale"), ("scale", "1.5"), ("origin", "Bottom Right")]))),
+            ("translate", paged(Kind::Transform, |n| spec(&mut n.props, &[("type", "Translate"), ("dx", "12"), ("dy", "-4")]))),
+            ("legacy_scale", paged(Kind::Transform, |n| n.props.value = 2.0)),
+            ("bound", paged(Kind::Transform, |n| {
+                spec(&mut n.props, &[("type", "Translate")]);
+                for key in ["rotate", "scale", "dx", "dy"] {
+                    bind(&mut n.props, key, "Double");
+                }
+            })),
+            ("bound_rotate", paged(Kind::Transform, |n| bind(&mut n.props, "rotate", "Double"))),
+        ]
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -2559,6 +2684,36 @@ mod tests {
     #[test]
     fn panel_fingerprint_sticky_header() {
         compare("sticky_header", sticky_header_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_progress_bar() {
+        compare_clicked("progress_bar", progress_bar_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_timer() {
+        compare_clicked("timer", timer_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_tooltip() {
+        compare("tooltip", tooltip_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_aspect_ratio() {
+        compare("aspect_ratio", aspect_ratio_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_blur() {
+        compare("blur", blur_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_transform() {
+        compare("transform", transform_configurations());
     }
 
     #[test]
