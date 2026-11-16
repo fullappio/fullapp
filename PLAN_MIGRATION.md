@@ -265,7 +265,7 @@ Le stockage (format 2) change une seule fois, à la fin de la phase.
 
 Ordre (du plus utilisé et du plus structurant au plus rare) :
 
-1. ☐ **Mise en page** : Container, Padding, Row, Column, ☑ Stack (registre, 16/11), Align, Expanded / Flexible,
+1. ☐ **Mise en page** : ☑ Container (registre, 16/11), Padding, Row, Column, ☑ Stack (registre, 16/11), Align, Expanded / Flexible,
    ☑ Spacer (registre, 16/11), ☑ Wrap (registre, 16/11), Flex, SizedBox, ☑ Divider (registre, 16/11),
    ☑ VerticalDivider (registre, 16/11).
    Enfants (16/11) : `dart::Call` porte le code de ses enfants (`Child::Lines`, lignes à niveau relatif) que
@@ -274,6 +274,13 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    Notes (16/11) : `dart::Call` a une mise en page sur une ligne (`Spacer(flex: 1),`) ; la largeur des
    séparateurs s'appelle `lineWidth` pour l'agent, pas `width` : son project.json peut porter le champ stocké
    `width` (un autre champ), le nom Flutter viendra avec le format 2.
+   Container (16/11) : `fillColor` et non `color` pour la même raison (le champ stocké `color` est la couleur
+   d'un texte) ; width / height restent des champs stockés communs, comme pour Stack. `dart::Arg::Call` écrit un
+   argument sur plusieurs lignes (`decoration: BoxDecoration(`) et `Child::Same` un enfant au niveau de son
+   parent (`SafeArea(…, child:` puis `Container(`) ; `Gen::child_block` écrit « child: » et le premier enfant.
+   Un prop peut ranger une entrée de `spec` (`spec.radii`, `spec.min_width_unit`…) : la relecture de l'agent
+   retire une entrée absente au lieu d'écrire null. Card et Tooltip gardent leur branche de `Gen::widget` et
+   partagent `Gen::radius_code` et l'éditeur `Radius`.
 2. ☐ **Base** : RichText, Icon, Image, CircleImage, Button, IconButton, Card, ToggleIcon, Badge.
 3. ☐ **Formulaires** : TextField, Checkbox, CheckboxGroup, Switch, SwitchListTile, RadioButton, DropDown,
    ChoiceChips, Slider, RatingBar, CountController, PinCode, CreditCardForm, Signature.
@@ -302,6 +309,9 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Divider | « Line Style » ne propose que « Solid » et n'enregistre rien | Réglage sans effet |
 | Spacer | Le panneau borne flex à 1–99, l'agent peut écrire 0 ou plus ; 0 est exporté comme 1 | Incohérence panneau / agent |
 | (tous) | Les corps des callbacks d'actions sont générés sur un `Gen` séparé : leurs imports et `uses_state` sont perdus | Import manquant possible dans un callback |
+| Container | ∞ dans Min / Max W et H est rangé comme `f32::INFINITY`, que serde_json écrit `null` et ne relit pas (« invalid type: null, expected f32 ») | Après un clic sur ∞, `set_props` de l'agent est refusé ; un project.json enregistré ainsi ne se relit plus |
+| Container | La grille « Child Alignment » réutilise les identifiants de la grille « Alignment » commune ; les deux modifient `align` | Avertissements egui « First use / Second use of widget ID » (9 paires), comme Stack |
+| Container | Une largeur ou une hauteur liée à une variable ajoute un `SizedBox(width: …, height: null)` extérieur en plus de la sienne | Double boîte inutile dans le Dart (vu dans `containers_export_as_before`) |
 | Text | « Min Font Size » affichait `10.100000381469727` pour 10.1 (f32 affiché en f64) ; le registre affiche `10.1` | Corrigé de fait par le passage au registre (affichage seulement) |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
