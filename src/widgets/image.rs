@@ -404,7 +404,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let a = f.image_align;
     image = image.arg_if(a.x != 0 || a.y != 0, "alignment", || format!("Alignment({:.1}, {:.1})", a.x as f32, a.y as f32));
     if let Some(v) = crate::bindings::dart_value(g.project, p, "error_image") {
-        image = image.arg("errorBuilder", format!("({v}) ? {ERROR_ICON} : null"));
+        image = image.arg(if cached_widget { "errorWidget" } else { "errorBuilder" }, format!("({v}) ? {ERROR_ICON} : null"));
     } else if f.error_image {
         image = image.arg(if cached_widget { "errorWidget" } else { "errorBuilder" }, ERROR_ICON);
     }

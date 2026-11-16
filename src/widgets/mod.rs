@@ -1913,6 +1913,17 @@ mod tests {
         assert!(!got.contains("errorWidget"), "\n{got}");
     }
 
+    /// A Cached image with Show Error Image from a variable: CachedNetworkImage's errorWidget.
+    #[test]
+    fn a_cached_image_with_a_bound_error_image_writes_error_widget() {
+        let mut n = cached_image(9522);
+        bind_var(&mut n.props, "error_image", "flag", "Boolean");
+        let got = bug_page(vec![n]);
+        assert!(got.contains("child: CachedNetworkImage("), "\n{got}");
+        assert!(got.contains("\n              errorWidget: (FFAppState().flag) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,\n"), "\n{got}");
+        assert!(!got.contains("errorBuilder"), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {
