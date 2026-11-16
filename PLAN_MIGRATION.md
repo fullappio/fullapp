@@ -891,8 +891,35 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    pubspec.yaml, `golden/widgets/specialised_g*`, 4 MuxBroadcast, 2 AdBanner, 3 ChatPage, 2 GenUIChat, 6 ChatPreview, AdMob et
    Mux activés dans les réglages) ; diagnostics : `specialised_g_widget_issues_come_as_before` ; relecture de l'agent :
    `specialised_g_widgets_with_their_props_read_back_the_same`.
-7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, ComponentRef, ChildSlot
+7. ☐ **Shaders et composants** : ☑ ShaderWrapper, ☑ ShaderFill (38 effets) (registre, 16/11), CustomWidget, ComponentRef, ChildSlot
    (emplacements Child Widget), PlaceholderWidget.
+   7A (16/11) : `widgets/shader.rs` (deux SPEC : `WRAPPER`, `FILL`), 26 props chacun aux noms de material_palette :
+   `shaderMode` (preset / asset, champ stocké `shader.custom`), `shaderPath` (Shader Asset, le fichier .frag), `uniforms` (liste de
+   nombres), `preset` (le nom de l'enum, les 19 du type dans le schéma ; l'agent peut aussi écrire un des 38 ou « » (Unset), qu'un
+   projet enregistré peut porter ; un autre preset repart de ses paramètres par défaut, comme dans le panneau), `params` et `colors`
+   (les ShaderParams : null tant qu'ils sont ceux du preset, sinon `[[nom, valeur], …]` dans l'ordre d'export ; l'agent peut écrire
+   `{nom: valeur}` pour en changer quelques-uns, ou null pour revenir aux défauts ; une liste de paires parce que serde_json trie
+   les clés d'un objet et que l'ordre est celui du Dart), `interactive`, `animationMode` (implicit / continuous / explicit),
+   `time`, `curve` (noms de Curves, null : Unset), `duration`, `delay` (ms), `loop`, `reverse`, `invert`, `rangeStart`, `rangeEnd`
+   (l'animationConfig d'Explicit), `persistTaps`, `tapCurve`, `tapDuration`, `tapDelay`, `tapReverse`, `tapInvert`, `tapRangeStart`,
+   `tapRangeEnd` (le tapConfig, champ stocké `shader.tap` commun aux sept), `cache` ; aucune ⚙ (ni le panneau ni l'export n'en
+   lisent). La taille d'un ShaderFill reste les champs stockés communs width / height (la description le dit). La table des presets,
+   les réglages et leurs défauts restent dans `shaders.rs` (le canevas les lit) ; le code des propriétés (`params`,
+   `properties`, `tap_config`, uniforms, `fill_dimension`) passe dans le module (−132 lignes dans shaders.rs) et devient des
+   arguments d'appel : `<Classe>(` et `child:` / `child: Container(),` (`Gen::child_block`), `ShaderWrap(shaderPath:, uniformsCallback:`
+   en `Arg::Lines`, le ShaderFill en `return …;` (`Call::statement`) dans le bloc `builder: (context, constraints) {` du LayoutBuilder.
+   L'import est `shader::IMPORT`, posé par `page_file` / `component_file` quand l'arbre a un shader (`shader::uses_shaders`) ; le
+   paquet material_palette, la liste `shaders:` de pubspec.yaml et les fichiers .frag (`media::sources`) restent où ils étaient ;
+   l'action Shader Animation reste dans actions.rs / variable_sources.rs (le drapeau `_ffShaderAnimRunning` lu par le module). Panneau :
+   les mêmes appels (un `Editor::Custom`, la section « <type> Properties ») ; supprimés de right.rs `shader_props` et sa branche
+   d'`extra_props` (−175 lignes, +1), de codegen.rs les quatre branches d'`extra_widget` (−100 lignes, +9). Aucune règle propre
+   (`project_issues` inchangé ; un .frag manquant est signalé par la vérification des médias) ; `variable_sources`, `extra.rs` et le
+   canevas (`shader_canvas.rs`, phase 5) inchangés. Signatures T4 : ShaderWrapper 18 états (Ripple, Burn, Pixel Dissolve, Clickable
+   Ripple, Tappable Smoke réglé, paramètres changés, preset posé sans ses paramètres, Implicit, Explicit vide et réglé, Cache, Shader
+   Asset vide et avec fichier, preset inconnu, menus Preset et Time Animation Behavior ouverts, ⚙ non montrées), ShaderFill 12 ;
+   export : `shaders_export_as_before` (page entière, un composant, flutter_flow_widgets.dart et pubspec.yaml,
+   `golden/widgets/shaders*`, 13 ShaderWrapper, 9 ShaderFill, trois boutons Start / Stop / Reset Shader Animation) ; diagnostics :
+   `shader_issues_come_as_before` ; relecture de l'agent : `shaders_with_their_props_read_back_the_same`.
 
 À la fin de la phase :
 - ☐ `Gen::widget()`, `extra_widget()`, la table `spec` et l'ancien `Props` sont supprimés.
@@ -1091,6 +1118,11 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | ChatPage, GenUIChat | Input hint et Bubble Color ne sont pas exportés (la boîte « Chat » / « AI chat » les remplace : service en ligne) (vu dans la référence T5) | Réglages sans effet hors du canevas |
 | ChatPreview | L'initiale de l'avatar est celle du nom stocké même quand le nom vient d'une variable (`CircleAvatar(child: Text('S'))` à côté de `Text(FFAppState().name…)`) ; l'heure est toujours `12:30` (vu dans la référence T5) | Mauvaise initiale dans l'app |
 | ChatPreview | Le panneau n'a pas de ⚙ ni de ligne de couleur, alors que l'export lit les variables « text », « label », « fill » et la couleur stockée (seuls l'agent ou un project.json les posent) (lu dans le code, vu dans la référence T4) | Réglages inaccessibles dans l'éditeur |
+| ShaderWrapper, ShaderFill | Un preset inconnu ou de l'autre type (agent, project.json, ancien projet : le panneau n'offre que ceux du type) est exporté comme Ripple (un ShaderFill : Gritty Gradient) avec les paramètres stockés (`RippleShaderWrap(params: ShaderParams(values: {'gradientAngle': …}))`), alors que l'original écrit `Container(child: …)` (MECHANICS.md, 0x47421c) ; le panneau montre « Unset » (vu dans la référence T5) | Effet inattendu dans l'app |
+| ShaderWrapper, ShaderFill | En mode Shader Asset sans fichier, le panneau montre Shader Asset « Unset » et ses uniforms, l'export écrit le preset et ses paramètres (vu dans la référence T5) | Le panneau ne montre pas ce qui est exporté |
+| ShaderFill | La taille ne lit ni % ni sa ⚙ : 50 % est exporté `width: 50.0` ; une hauteur liée à une variable met un `SizedBox` autour et le ShaderFill garde `height: 200.0` ; le panneau n'a pas de lignes Width / Height (l'original en a, MECHANICS.md 0xc9bec0) (vu dans les références T4 et T5) | Taille fausse ; réglage inaccessible dans le panneau |
+| ShaderWrapper, ShaderFill | Time et le range d'Explicit sont écrits avec deux décimales (7.125 → `time: 7.12`, 0.825 → `rangeEnd: 0.82`), le range de Tap Animation avec tous les chiffres du f32 stocké (`rangeStart: 0.20000000298023224`) (vu dans la référence T5) | Valeur arrondie ; cosmétique |
+| ShaderWrapper, ShaderFill | Un fichier .frag manquant est signalé « Image unavailable (no file at …) » (vu dans `shader_issues_come_as_before`) | Message trompeur |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
