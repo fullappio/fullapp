@@ -5,16 +5,16 @@
 //! place yet (onPressed is empty). Its rows are spec rows (`ROWS`); Width and Height are the rows' own "w" / "h"
 //! (`spec_size_prop!`), not the stored `width` / `height` of a new picker (200 × 40, no row, never exported).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Width and Height aren't exported; an icon from a String
-//! variable is written as it is (`Icon(FFAppState().name, …)`, which Dart refuses); Text Align and Text Overflow
-//! Replacement aren't exported.
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Width and Height aren't exported; Text Align and Text Overflow
+//! Replacement aren't exported. An icon from a String variable keeps the icon set (it was written as it is,
+//! `Icon(FFAppState().name, …)`, which Dart refuses).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::codegen::{color, edge, icon, Gen};
+use crate::codegen::{color, edge, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node};
+use crate::model::{ColorRef, Kind, Node, VarType};
 use crate::widget_specs::{h, head, head_var, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -90,8 +90,11 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let text_style = g.text_style_code(p, if p.style.is_empty() { "Title Small" } else { &p.style });
     // Max Lines beside Text Align (right/strips/placepicker), or its variable.
     let max_lines = crate::bindings::dart_value(g.project, p, "max_lines").or_else(|| ws::opt(p, k, "max_lines").filter(|v| *v >= 1.0).map(|v| format!("{}", v as i64)));
-    // The icon can be cleared (Place ×) or come from a variable.
-    let glyph = crate::bindings::dart_value(g.project, p, "icon").or_else(|| Some(ws::text(p, k, "icon")).filter(|g| !g.is_empty()).map(|g| icon(&g)));
+    // The icon can be cleared (Place ×) or come from a variable; a String variable can't be IconData: the icon set
+    // stays (Gen::bound_icon), none once cleared.
+    let chosen = Some(ws::text(p, k, "icon")).filter(|g| !g.is_empty());
+    let from_string = p.bindings.get("icon").is_some_and(|b| b.ty == Some(VarType::String));
+    let glyph = crate::bindings::dart_value(g.project, p, "icon").filter(|_| !from_string).or_else(|| chosen.map(|c| g.bound_icon(p, "icon", &c)));
     let icon_arg = match glyph {
         Some(glyph) => format!("Icon({glyph}, color: {}, size: {:.1})", g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Info"))),
             g.number(p, "icon_size", ws::num(p, k, "icon_size"))),

@@ -4185,7 +4185,7 @@ mod tests {
         // PlacePicker: new; every option changed (a size, colours, elevation, border, radius, a text with a quote, the
         // icon's size, colour and padding); the text block changed with Max Lines; Max Lines 0 (none); no icon; no theme
         // style; an infinite width and a height in %; emptied colours and size; every ⚙ (the size's aren't exported; an
-        // icon from a String variable is written as it is).
+        // icon from a String variable keeps the icon set).
         kids.push(numbered(Kind::PlacePicker, 9261));
         let mut picker = with(Kind::PlacePicker, 9262, &[("w", "250"), ("h", "48"), ("fill", "#123456ff"), ("elevation", "2"), ("border", "Primary"), ("border_w", "2"),
             ("radius", "12"), ("icon", "map"), ("icon_size", "20"), ("icon_color", "Secondary"), ("btn_pad", "4,0,8,0")]);
@@ -5596,6 +5596,23 @@ mod tests {
         p.pages[0].root.children = vec![n];
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(got.contains("][pageOpen ? 0 : FFAppState().flag ? 1 : FFAppState().isBeta ? 2 : FFDevEnvironmentValues().debugMode ? 3 : 4],\n"), "\n{got}");
+    }
+
+    /// A PlacePicker's icon bound to a String variable keeps the icon set on it (none when it is cleared).
+    #[test]
+    fn a_place_picker_icon_from_a_string_keeps_the_chosen_icon() {
+        let mut n = Node::new(Kind::PlacePicker);
+        n.id = 9570;
+        n.props.spec.insert("icon".into(), "map".into());
+        bind_var(&mut n.props, "icon", "name", "String");
+        let mut cleared = Node::new(Kind::PlacePicker);
+        cleared.id = 9571;
+        cleared.props.spec.insert("icon".into(), "".into());
+        bind_var(&mut cleared.props, "icon", "name", "String");
+        let got = bug_page(vec![n, cleared]);
+        assert!(got.contains("icon: Icon(Icons.map, color: "), "\n{got}");
+        assert!(got.contains("icon: null, options: "), "\n{got}");
+        assert!(!got.contains("Icon(FFAppState().name"), "\n{got}");
     }
 
     /// Each kind is in the registry once.
