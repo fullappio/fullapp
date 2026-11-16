@@ -690,10 +690,10 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     }
     add("intl", "any", "Set from Variable formatting".into());
     if crate::codegen::uses_font_awesome(p) { add("font_awesome_flutter", "11.0.0", "Font Awesome icons".into()); }
-    if crate::codegen::uses_cached_images(p) { add("cached_network_image", "3.4.1", "Cached images".into()); }
+    if crate::widgets::image::uses_cached_images(p) { add("cached_network_image", "3.4.1", "Cached images".into()); }
     // Use Blur Hash (the App's template imports octo_image and flutter_blurhash; versions not
     // read from the App).
-    if crate::codegen::uses_blur_hash(p) {
+    if crate::widgets::image::uses_blur_hash(p) {
         add("octo_image", "2.1.0", "Blur Hash placeholder".into());
         add("flutter_blurhash", "0.8.2", "Blur Hash placeholder".into());
     }

@@ -1,7 +1,7 @@
 //! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
 //! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4, family 1),
-//! then Icon, IconButton, ToggleIcon and Badge (family 2); the other widgets still go through codegen.rs, right.rs and
+//! then Icon, IconButton, ToggleIcon, Badge, Image and CircleImage (family 2); the other widgets still go through codegen.rs, right.rs and
 //! render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
@@ -13,6 +13,7 @@ pub mod divider;
 pub mod flex;
 pub mod icon;
 pub mod icon_button;
+pub mod image;
 pub mod panel;
 pub mod rules;
 pub mod spacer;
@@ -84,6 +85,8 @@ pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
         Kind::IconButton => Some(&icon_button::SPEC),
         Kind::ToggleIcon => Some(&toggle_icon::SPEC),
         Kind::Badge => Some(&badge::SPEC),
+        Kind::Image => Some(&image::SPEC),
+        Kind::CircleImage => Some(&image::CIRCLE),
         _ => None,
     }
 }
@@ -112,6 +115,23 @@ pub fn choice_from(name: &str, choices: &[(&str, &'static str)], v: Value) -> Re
         .find(|(label, flutter)| *label == s || *flutter == s)
         .map(|(label, _)| label.to_string())
         .ok_or_else(|| format!("\"{name}\" is one of {}", choices.iter().map(|(_, n)| *n).collect::<Vec<_>>().join(", ")))
+}
+
+/// The widget's width with its unit (spec "width_unit"), as the agent reads it: a number, or "<n>%" of the screen
+/// (IconButton's buttonSize, CircleImage's diameter).
+pub fn width_value(p: &Props) -> Value {
+    if p.spec.get("width_unit").is_some_and(|u| u == "%") { json!(format!("{}%", p.width)) } else { json!(p.width) }
+}
+
+/// The width and its unit from a number or "<n>%" (`name` is the prop's, for the error).
+pub fn set_width_value(p: &mut Props, name: &str, v: Value) -> Result<(), String> {
+    let (value, percent) = match &v {
+        Value::String(s) if s.ends_with('%') => (s.trim_end_matches('%').trim().parse::<f32>().map_err(|_| format!("\"{name}\" can't be {v}"))?, true),
+        _ => (from(name, v)?, false),
+    };
+    p.width = value;
+    if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
+    Ok(())
 }
 
 /// A colour as the agent writes it: a theme colour name, "#RRGGBB" or "#AARRGGBB", `{"Hex": "#…"}`, the stored

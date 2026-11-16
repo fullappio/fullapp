@@ -200,45 +200,12 @@ pub fn dart_str(s: &str) -> String {
     out
 }
 
-fn image_source(project: &Project, p: &Props) -> String {
-    if let Some(source) = crate::bindings::dart_value(project, p, "image_path") {
-        return format!("Image(image: ({source}).startsWith('http') ? NetworkImage({source}) : AssetImage({source}) as ImageProvider");
-    }
-    let source = p.image_path.trim();
-    // Mem Width / Mem Height (right/strips/image): the decode size.
-    let mut mem = String::new();
-    for (key, arg) in [("mem_w", "cacheWidth"), ("mem_h", "cacheHeight")] {
-        if let Some(v) = p.spec.get(key).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0.0) { mem.push_str(&format!(", {arg}: {}", v.round() as i64)); }
-    }
-    if source.is_empty() { format!("Image.network('https://picsum.photos/seed/{}/600'{mem}",p.image_seed) }
-    else if crate::media::is_remote(source) { format!("Image.network({}{mem}",dart_str(source)) }
-    else { format!("Image.asset('{}'{mem}",esc(&crate::media::export_path(source))) }
-}
-
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     s.replace('\\', "\\\\").replace('\'', "\\'").replace('$', "\\$").replace('\n', "\\n")
 }
 
 fn icon(name: &str) -> String {
     crate::icon_picker::dart(name)
-}
-
-/// Whether any image keeps network pictures in the cache (the export then depends on
-/// cached_network_image).
-/// Whether an image shows a Blur Hash placeholder (Use Blur Hash on or set from a variable).
-fn uses_blur(p: &Props) -> bool {
-    p.spec.get("blur_hash").is_some_and(|v| v == "true") || p.bindings.contains_key("use_blur_hash")
-}
-
-/// Whether any image uses Blur Hash (the export then depends on octo_image and flutter_blurhash).
-pub fn uses_blur_hash(project: &Project) -> bool {
-    fn walk(n: &Node) -> bool { (n.kind == Kind::Image && uses_blur(&n.props)) || n.children.iter().any(walk) }
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
-}
-
-pub fn uses_cached_images(project: &Project) -> bool {
-    fn walk(n: &Node) -> bool { (matches!(n.kind, Kind::Image | Kind::CircleImage) && n.props.form.cached && crate::media::is_remote(n.props.image_path.trim())) || n.children.iter().any(walk) }
-    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
 }
 
 /// Whether any widget shows a Font Awesome icon (the export then depends on font_awesome_flutter).
@@ -1675,58 +1642,12 @@ impl<'a> Gen<'a> {
                 self.line(ind, "),");
             }
             Kind::Image => {
-                // Hero and Make Expandable wrap the image (right/image).
-                let f = &p.form;
-                let mut close = 0;
-                if f.expandable {
-                    self.line(ind, "InkWell(splashColor: Colors.transparent, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => Scaffold(backgroundColor: Colors.black, body: GestureDetector(onTap: () => Navigator.pop(context), child: Center(child: InteractiveViewer(child:");
-                    self.line(ind + 1, &format!("{}, fit: BoxFit.contain))))))),", image_source(self.project, p)));
-                    self.line(ind + 1, "child:");
-                    close += 1;
-                }
-                if f.hero {
-                    self.line(ind, &format!("Hero(tag: 'image{}', transitionOnUserGestures: true, child:", n.id));
-                    close += 1;
-                }
-                let start = self.out.len();
-                self.line(ind, &format!("ClipRRect(borderRadius: {}, child: {},", self.radius_code(p), image_source(self.project, p)));
-                if let Some(w) = self.dimension(p, "width", p.width_mode, p.width) {
-                    self.line(ind + 1, &format!("width: {w},"));
-                }
-                if let Some(h) = self.dimension(p, "height", p.height_mode, p.height) {
-                    self.line(ind + 1, &format!("height: {h},"));
-                }
-                self.line(ind + 1, &format!("fit: BoxFit.{},",p.image_fit.dart()));
-                let a = p.form.image_align;
-                if a.x != 0 || a.y != 0 { self.line(ind + 1, &format!("alignment: Alignment({:.1}, {:.1}),", a.x as f32, a.y as f32)); }
-                if let Some(v) = crate::bindings::dart_value(self.project, p, "error_image") {
-                    self.line(ind + 1, &format!("errorBuilder: ({v}) ? (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)) : null,"));
-                } else if p.form.error_image {
-                    self.line(ind + 1, "errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),");
-                }
-                self.line(ind, ")),");
-                // Use Blur Hash (right/strips/image; the App's placeholder template): OctoImage with a
-                // BlurHashImage placeholder over the network image (cached or not).
-                let network = !p.bindings.contains_key("image_path") && (p.image_path.trim().is_empty() || crate::media::is_remote(p.image_path.trim()));
-                if uses_blur(p) && network {
-                    let body = self.out.split_off(start);
-                    let url = if p.image_path.trim().is_empty() { format!("'https://picsum.photos/seed/{}/600'", p.image_seed) } else { dart_str(p.image_path.trim()) };
-                    let hash = crate::bindings::dart_value(self.project, p, "blur_hash_string").unwrap_or_else(|| dart_str(p.spec.get("blur_hash_string").map(|s| s.trim()).unwrap_or("")));
-                    let provider = if f.cached { "CachedNetworkImageProvider" } else { "NetworkImage" };
-                    let placeholder = format!("placeholderBuilder: (context) => {hash}.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage({hash}), fit: BoxFit.cover)), image: {provider}({url})");
-                    self.out.push_str(&body.replacen(&format!("Image.network({url}"), &format!("OctoImage({placeholder}"), 1).replace("cacheWidth:", "memCacheWidth:").replace("cacheHeight:", "memCacheHeight:"));
-                } else if f.cached && crate::media::is_remote(p.image_path.trim()) {
-                    let body = self.out.split_off(start);
-                    let url = dart_str(p.image_path.trim());
-                    self.out.push_str(&body.replacen(&format!("Image.network({url}"), &format!("CachedNetworkImage(fadeInDuration: Duration.zero, fadeOutDuration: Duration.zero, imageUrl: {url}"), 1)
-                        .replace("errorBuilder: (context, error, stackTrace) =>", "errorWidget: (context, error, stackTrace) =>"));
-                }
-                for _ in 0..close { self.line(ind, "),"); }
+                let c = crate::widgets::image::code(self, n);
+                self.call(&c, ind);
             }
             Kind::CircleImage => {
-                self.line(ind, &format!("Container(width: {:.1}, height: {:.1}, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),", self.number(p, "width", p.width), self.number(p, "width", p.width)));
-                self.line(ind + 1, &format!("child: {}, width: double.infinity, height: double.infinity, fit: BoxFit.{}, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),", image_source(self.project, p),p.image_fit.dart()));
-                self.line(ind, "),");
+                let c = crate::widgets::image::circle_code(self, n);
+                self.call(&c, ind);
             }
             Kind::Icon => {
                 let c = crate::widgets::icon::code(self, n);
@@ -6331,7 +6252,7 @@ mod tests {
         let text = page_file(&project, &project.pages[0]).text;
         assert!(text.contains("OctoImage(placeholderBuilder: (context) => 'LEHV6nWB2yk8'.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage('LEHV6nWB2yk8'), fit: BoxFit.cover)), image: NetworkImage('https://example.com/a.png')"), "{text}");
         assert!(!text.contains("Image.network('https://example.com/a.png'"));
-        assert!(uses_blur_hash(&project));
+        assert!(crate::widgets::image::uses_blur_hash(&project));
     }
 
     #[test]

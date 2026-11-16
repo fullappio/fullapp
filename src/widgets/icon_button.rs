@@ -7,11 +7,11 @@
 
 use super::icon::{icon_call, ICON_HELP};
 use super::panel::{Cell, Editor, PanelCtx, Row, Section};
-use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
+use super::{color_from, color_value, from, set_width_value, width_value, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{color, Gen};
 use crate::dart::Call;
 use crate::model::{ColorRef, Kind, Node, Trigger, VarType};
-use serde_json::{json, Value};
+use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::IconButton,
@@ -39,17 +39,7 @@ static PROPS: [PropSpec; 15] = [
     PropSpec { name: "iconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the icon's colour", binding: Some("color"), fields: &["color"],
         get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("iconColor", v)?; Ok(()) } },
     PropSpec { name: "buttonSize", label: "Button Size", ty: PropType::Number, optional: false, help: "its width and height, a number or \"<n>%\" of the screen (the % is shown in the panel, the export writes the number)",
-        binding: Some("width"), fields: &["width", "spec.width_unit"],
-        get: |p| if p.spec.get("width_unit").is_some_and(|u| u == "%") { json!(format!("{}%", p.width)) } else { json!(p.width) },
-        set: |p, v| {
-            let (value, percent) = match &v {
-                Value::String(s) if s.ends_with('%') => (s.trim_end_matches('%').trim().parse::<f32>().map_err(|_| format!("\"buttonSize\" can't be {v}"))?, true),
-                _ => (from("buttonSize", v)?, false),
-            };
-            p.width = value;
-            if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
-            Ok(())
-        } },
+        binding: Some("width"), fields: &["width", "spec.width_unit"], get: width_value, set: |p, v| set_width_value(p, "buttonSize", v) },
     PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "", binding: Some("fill"), fields: &["fill"],
         get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "null for no border", binding: Some("border_color"), fields: &["border_color"],
@@ -114,15 +104,7 @@ static SECTIONS: [Section; 2] = [
 
 /// Button Size ⚙ with PX | % and ∞ (∞ isn't kept).
 fn button_size(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let id = ctx.id;
-    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
-    let p = &mut *ctx.props;
-    let mut size = Some(p.width);
-    let mut percent = p.spec.get("width_unit").is_some_and(|u| u == "%");
-    if crate::right::size_cell(ui, ("ib-size", id), "Button Size", &mut size, &mut percent, |ui| crate::bindings::variable_button(ui, "Button Size", id, "width", VarType::Double, b, ch)) {
-        if let Some(v) = size.filter(|v| v.is_finite()) { p.width = v; }
-        if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
-    }
+    super::panel::width_cell(ui, ctx, "ib-size", "Button Size");
 }
 
 /// FlutterFlowIconButton for a call written at `ind`, its On Tap actions in onPressed (the last argument).

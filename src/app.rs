@@ -1463,13 +1463,6 @@ impl FlowApp {
                         v.push((severity, message, Some((pg.id, n.id))));
                     }
                 }
-                if n.kind == Kind::Image && n.props.width_mode == SizeMode::Fixed && n.props.width > 1000.0 {
-                    v.push((1, "Image is wider than most screens".into(), Some((pg.id, n.id))));
-                }
-                let source = n.props.image_path.trim();
-                if matches!(n.kind,Kind::Image | Kind::CircleImage) && !source.is_empty() && !crate::media::is_remote(source) && !std::path::Path::new(source).is_file() {
-                    v.push((2,format!("Image file is missing: {}",crate::media::name(source)),Some((pg.id,n.id))));
-                }
             });
             if pg.root.children.is_empty() {
                 v.push((1, format!("{} is empty", pg.name), Some((pg.id, 0))));

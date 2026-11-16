@@ -48,6 +48,14 @@ pub enum Child {
     /// Code the generator wrote for child nodes (`children: <Widget>[…],`, a generated list…), after the arguments
     /// and at their level (see `block`).
     Lines(Block),
+    /// The child starts on the call's first line and the two close together: `ClipRRect(borderRadius: …, child:
+    /// Image.network('…',`, the child's arguments one level in, then `)),` (an image, as the export has always
+    /// written it). The call itself has only inline arguments.
+    Open(Box<Call>),
+    /// The call's first line ends as its last inline code, which opens what the lines finish (`…InteractiveViewer(
+    /// child:`); the lines one level in (`Image…, fit: BoxFit.contain))))))),` and `child:`), then the child at the
+    /// call's own level: the InkWell of an expandable image, as the export has always written it.
+    Continued(Block, Box<Call>),
 }
 
 /// Lines of generated code: `Some(n)`, n levels below the block's level; `None`, a line the generator writes at the
@@ -116,6 +124,17 @@ impl Call {
         self
     }
 
+    pub fn child_open(mut self, child: Call) -> Call {
+        self.child = Some(Child::Open(Box::new(child)));
+        self
+    }
+
+    /// The first line's last inline code continued by `lines`, then the child (`Child::Continued`).
+    pub fn continued(mut self, lines: Block, child: Call) -> Call {
+        self.child = Some(Child::Continued(lines, Box::new(child)));
+        self
+    }
+
     /// The code of the children, written by the generator (`Gen::children_block`).
     pub fn children(mut self, lines: Block) -> Call {
         self.child = Some(Child::Lines(lines));
@@ -155,7 +174,7 @@ impl Call {
                 v.extend(c.all_imports());
             }
         }
-        if let Some(Child::Inline(c) | Child::Line(c) | Child::Same(c)) = &self.child {
+        if let Some(Child::Inline(c) | Child::Line(c) | Child::Same(c) | Child::Open(c) | Child::Continued(_, c)) = &self.child {
             v.extend(c.all_imports());
         }
         v
@@ -196,6 +215,32 @@ impl Call {
                     out.push((level.map_or(0, |l| ind + 1 + l), line.clone()));
                 }
             }
+            Some(Child::Open(c)) => {
+                head.push_str(if self.inline.is_empty() { "child: " } else { ", child: " });
+                let mut inner = vec![];
+                c.lines(ind, &mut inner);
+                if inner.len() == 1 {
+                    out.push((ind, format!("{head}{}),", c.flat())));
+                    return;
+                }
+                let last = inner.len() - 1;
+                for (i, (level, line)) in inner.into_iter().enumerate() {
+                    out.push(match i {
+                        0 => (ind, format!("{head}{line}")),
+                        i if i == last => (ind, format!("){line}")),
+                        _ => (level, line),
+                    });
+                }
+                return;
+            }
+            Some(Child::Continued(block, c)) => {
+                out.push((ind, head));
+                self.arg_lines(ind + 1, out);
+                for (level, line) in block {
+                    out.push((level.map_or(0, |l| ind + 1 + l), line.clone()));
+                }
+                c.lines(ind, out);
+            }
             None => {
                 if !self.inline.is_empty() { head.push(','); }
                 out.push((ind, head));
@@ -215,8 +260,13 @@ impl Call {
             Arg::Lines(block) => flat_block(block),
         }));
         match &self.child {
-            Some(Child::Inline(c) | Child::Line(c) | Child::Same(c)) => parts.push(format!("child: {}", c.flat())),
+            Some(Child::Inline(c) | Child::Line(c) | Child::Same(c) | Child::Open(c)) => parts.push(format!("child: {}", c.flat())),
             Some(Child::Lines(block)) => parts.push(flat_block(block)),
+            // The last inline code runs on into the lines, without a comma.
+            Some(Child::Continued(block, c)) => {
+                let lines: Vec<&str> = block.iter().map(|(_, l)| l.trim()).collect();
+                return format!("{}({}{} {} {})", self.name, if self.pad { " " } else { "" }, parts.join(", "), lines.join(" "), c.flat());
+            }
             None => {}
         }
         format!("{}({}{})", self.name, if self.pad { " " } else { "" }, parts.join(", "))
@@ -297,6 +347,20 @@ mod tests {
         let toggle = Call::new("ToggleIcon").arg("value", "v").arg_block(body).arg("onIcon", "i");
         assert_eq!(print(&toggle), "ToggleIcon(\n  value: v,\n  onPressed: () async {\n    go();\nmargin();\n  },\n  onIcon: i,\n),\n");
         assert_eq!(toggle.flat(), "ToggleIcon(value: v, onPressed: () async { go(); margin(); }, onIcon: i)");
+    }
+
+    #[test]
+    fn a_child_opened_on_the_first_line_and_a_line_continued() {
+        let image = Call::new("Image.network").inline("'u'").inline("cacheWidth: 3").arg("width", "8.0").import("i.dart");
+        let clip = Call::new("ClipRRect").inline("borderRadius: r").child_open(image.clone());
+        assert_eq!(print(&clip), "ClipRRect(borderRadius: r, child: Image.network('u', cacheWidth: 3,\n  width: 8.0,\n)),\n");
+        assert_eq!(clip.flat(), "ClipRRect(borderRadius: r, child: Image.network('u', cacheWidth: 3, width: 8.0))");
+        assert_eq!(print(&Call::new("ClipRRect").child_open(Call::new("Spacer").one_line())), "ClipRRect(child: Spacer()),\n");
+        let lines = vec![(Some(0), "x, fit: f)),".to_string()), (Some(0), "child:".to_string())];
+        let ink = Call::new("InkWell").inline("splash: s").inline("onTap: () => go(child:").continued(lines, clip.clone());
+        assert_eq!(print(&ink), format!("InkWell(splash: s, onTap: () => go(child:\n  x, fit: f)),\n  child:\n{}),\n", print(&clip)));
+        assert_eq!(ink.flat(), "InkWell(splash: s, onTap: () => go(child: x, fit: f)), child: ClipRRect(borderRadius: r, child: Image.network('u', cacheWidth: 3, width: 8.0)))");
+        assert_eq!(ink.all_imports(), vec!["i.dart"]);
     }
 
     #[test]

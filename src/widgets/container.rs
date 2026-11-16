@@ -84,25 +84,8 @@ fn corners(p: &Props) -> Option<Vec<f32>> {
     p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4)
 }
 
-static PROPS: [PropSpec; 21] = [
-    PropSpec { name: "shape", label: "Shape", ty: PropType::Choice(SHAPES), optional: false, help: "a circle has no corners", binding: None, fields: &["circular"],
-        get: |p| json!(SHAPES[usize::from(p.circular)]),
-        set: |p, v| { p.circular = choice_from("shape", &[("rectangle", "rectangle"), ("circle", "circle")], v)? == "circle"; Ok(()) } },
-    // Not Flutter's `color`: the stored `color` (a text's colour) is another field. Format 2 can give it the name.
-    PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "BoxDecoration's color; the gradient's first colour", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
-    PropSpec { name: "gradient", label: "Gradient", ty: PropType::Bool, optional: false, help: "a LinearGradient from fillColor at the top to gradientTo at the bottom", binding: None, fields: &["gradient"],
-        get: |p| json!(p.gradient), set: |p, v| { p.gradient = from("gradient", v)?; Ok(()) } },
-    PropSpec { name: "gradientTo", label: "Gradient To", ty: PropType::Color, optional: true, help: "the gradient's last colour", binding: Some("gradient_to"), fields: &["gradient_to"],
-        get: |p| color_value(&p.gradient_to), set: |p, v| { p.gradient_to = color_from("gradientTo", v)?; Ok(()) } },
-    PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| color_value(&p.border_color), set: |p, v| { p.border_color = color_from("borderColor", v)?; Ok(()) } },
-    PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for no border", binding: Some("border_width"), fields: &["border_width"],
-        get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("borderWidth", v)?; Ok(()) } },
-    PropSpec { name: "borderStyle", label: "Border Style", ty: PropType::Choice(BORDER_STYLE_NAMES), optional: false, help: "only solid is exported: Flutter's Border has no dashes", binding: None, fields: &["container.border_style"],
-        get: |p| choice_value(BORDER_STYLES, &p.container.border_style), set: |p, v| { p.container.border_style = choice_from("borderStyle", BORDER_STYLES, v)?; Ok(()) } },
-    PropSpec { name: "borderSides", label: "Border Sides", ty: PropType::Object, optional: false, help: "the sides with a border, among [\"top\", \"right\", \"bottom\", \"left\"]", binding: None, fields: &["container.border_sides"],
-        get: |p| names_on(&SIDES, p.container.border_sides), set: |p, v| { p.container.border_sides = names_from("borderSides", &SIDES, v)?; Ok(()) } },
+/// "Border Radius": every corner, or each one (spec "radii"), with its ⚙ (Image shares it).
+pub(super) const BORDER_RADIUS: PropSpec =
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false,
         help: "every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …} for each one", binding: Some("radius"), fields: &["radius", "spec.radii"],
         get: |p| match corners(p) {
@@ -126,7 +109,28 @@ static PROPS: [PropSpec; 21] = [
                 }
             }
             Ok(())
-        } },
+        } };
+
+static PROPS: [PropSpec; 21] = [
+    PropSpec { name: "shape", label: "Shape", ty: PropType::Choice(SHAPES), optional: false, help: "a circle has no corners", binding: None, fields: &["circular"],
+        get: |p| json!(SHAPES[usize::from(p.circular)]),
+        set: |p, v| { p.circular = choice_from("shape", &[("rectangle", "rectangle"), ("circle", "circle")], v)? == "circle"; Ok(()) } },
+    // Not Flutter's `color`: the stored `color` (a text's colour) is another field. Format 2 can give it the name.
+    PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "BoxDecoration's color; the gradient's first colour", binding: Some("fill"), fields: &["fill"],
+        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
+    PropSpec { name: "gradient", label: "Gradient", ty: PropType::Bool, optional: false, help: "a LinearGradient from fillColor at the top to gradientTo at the bottom", binding: None, fields: &["gradient"],
+        get: |p| json!(p.gradient), set: |p, v| { p.gradient = from("gradient", v)?; Ok(()) } },
+    PropSpec { name: "gradientTo", label: "Gradient To", ty: PropType::Color, optional: true, help: "the gradient's last colour", binding: Some("gradient_to"), fields: &["gradient_to"],
+        get: |p| color_value(&p.gradient_to), set: |p, v| { p.gradient_to = color_from("gradientTo", v)?; Ok(()) } },
+    PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "", binding: Some("border_color"), fields: &["border_color"],
+        get: |p| color_value(&p.border_color), set: |p, v| { p.border_color = color_from("borderColor", v)?; Ok(()) } },
+    PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for no border", binding: Some("border_width"), fields: &["border_width"],
+        get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("borderWidth", v)?; Ok(()) } },
+    PropSpec { name: "borderStyle", label: "Border Style", ty: PropType::Choice(BORDER_STYLE_NAMES), optional: false, help: "only solid is exported: Flutter's Border has no dashes", binding: None, fields: &["container.border_style"],
+        get: |p| choice_value(BORDER_STYLES, &p.container.border_style), set: |p, v| { p.container.border_style = choice_from("borderStyle", BORDER_STYLES, v)?; Ok(()) } },
+    PropSpec { name: "borderSides", label: "Border Sides", ty: PropType::Object, optional: false, help: "the sides with a border, among [\"top\", \"right\", \"bottom\", \"left\"]", binding: None, fields: &["container.border_sides"],
+        get: |p| names_on(&SIDES, p.container.border_sides), set: |p, v| { p.container.border_sides = names_from("borderSides", &SIDES, v)?; Ok(()) } },
+    BORDER_RADIUS,
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the shadow's offset (its blur is 3×); 0 for no shadow", binding: Some("elevation"), fields: &["elevation"],
         get: |p| json!(p.elevation), set: |p, v| { p.elevation = from("elevation", v)?; Ok(()) } },
     PropSpec { name: "boxShadow", label: "Box Shadow", ty: PropType::Bool, optional: false, help: "a shadow even at elevation 0 (as at elevation 2)", binding: None, fields: &["container.box_shadow"],

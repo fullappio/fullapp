@@ -1,8 +1,8 @@
 //! The properties panel of a widget in the registry: the widget lists its rows (`WidgetSpec::panel`) and the sections
 //! after its own (`WidgetSpec::sections`), this draws them. The editors here are shared: the text-like ones by Text
 //! (Button and TextField in phase 4), the text block by Badge (and the dozen widgets of right::text_block), the icon
-//! picker by the icon widgets, the number and colour boxes by every widget; an editor only one widget has is a
-//! `Editor::Custom` in that widget's module.
+//! picker by the icon widgets, the width with its unit by IconButton and CircleImage, the number and colour boxes by
+//! every widget; an editor only one widget has is a `Editor::Custom` in that widget's module.
 
 use crate::app::{MUTED, PANEL2, TEXT};
 use crate::bindings::{Bindings, Choice};
@@ -27,6 +27,10 @@ pub struct PanelCtx<'a> {
     pub fields: &'a mut std::collections::BTreeMap<String, crate::bindings::Input>,
     /// The widget's children (Scrollable refuses an Expanded / Flexible child or a Spacer).
     pub children: &'a [crate::model::Node],
+    /// Where a picture chosen from the disk is copied (media::storage_dir of the project).
+    pub media_directory: &'a std::path::Path,
+    /// The picture the panel imported (added to the project's assets once drawn), or why it couldn't.
+    pub imported: Option<Result<String, String>>,
     /// Set when the panel undid a change that would have crashed the layout (the panel then says so).
     pub undone: bool,
 }
@@ -233,6 +237,20 @@ pub fn draw(ui: &mut Ui, rows: &[Row], ctx: &mut PanelCtx) {
             }
             Row::Space(space) => ui.add_space(*space),
         }
+    }
+}
+
+/// The widget's width as a size with ⚙ (on `width`), PX | % (spec "width_unit") and ∞, which isn't kept: IconButton's
+/// Button Size, CircleImage's Diameter. `salt` is the cell's id.
+pub fn width_cell(ui: &mut Ui, ctx: &mut PanelCtx, salt: &'static str, label: &'static str) {
+    let id = ctx.id;
+    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
+    let p = &mut *ctx.props;
+    let mut size = Some(p.width);
+    let mut percent = p.spec.get("width_unit").is_some_and(|u| u == "%");
+    if crate::right::size_cell(ui, (salt, id), label, &mut size, &mut percent, |ui| crate::bindings::variable_button(ui, label, id, "width", VarType::Double, b, ch)) {
+        if let Some(v) = size.filter(|v| v.is_finite()) { p.width = v; }
+        if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
     }
 }
 

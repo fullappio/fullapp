@@ -1,0 +1,508 @@
+//! Image and CircleImage in the widget registry (PLAN_MIGRATION.md, phase 4, family 2): a picture from the network,
+//! an asset of the project or a variable. Image is clipped to its corners (ClipRRect), with Blur Hash (OctoImage) or
+//! the device cache (CachedNetworkImage), and may open full screen (Make Expandable) or fly between pages (Hero);
+//! CircleImage is a circle of one diameter (a Container clipped to a circle).
+//!
+//! The export is kept as it was (PLAN_MIGRATION.md, bugs): Mem Width / Height from a variable aren't written, nor
+//! CircleImage's Cached and Make Expandable; a cached picture keeps `cacheWidth:` and renames `errorBuilder`.
+
+use super::container::BORDER_RADIUS;
+use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::{from, set_width_value, width_value, PropSpec, PropType, WidgetSpec};
+use crate::app::{MUTED, RED};
+use crate::codegen::{dart_str, esc, Gen};
+use crate::dart::Call;
+use crate::model::{Align9, ImageFit, Kind, Node, Project, Props, SizeMode, VarType};
+use crate::right::{align_grid, dropdown, lucide_text, seg_bar, toggle};
+use egui::{vec2, RichText, Ui};
+use serde_json::{json, Value};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::Image,
+    description: "A picture from the network, an asset of the project or a variable, clipped to its corners; its size is the common width / height.",
+    props: &PROPS,
+    rules: image_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+pub static CIRCLE: WidgetSpec = WidgetSpec {
+    kind: Kind::CircleImage,
+    description: "A picture in a circle of one diameter, from the network, an asset of the project or a variable.",
+    props: &CIRCLE_PROPS,
+    rules: circle_rules,
+    panel: &CIRCLE_PANEL,
+    sections: &[],
+};
+
+/// BoxFit's values, in the panel's order.
+const FITS: &[&str] = &["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"];
+const FIT_VALUES: [ImageFit; 7] = [ImageFit::Fill, ImageFit::Contain, ImageFit::Cover, ImageFit::FitWidth, ImageFit::FitHeight, ImageFit::None, ImageFit::ScaleDown];
+/// Alignment's constants, row by row (y = -1, 0, 1), each from left to right (x = -1, 0, 1).
+const ALIGNMENTS: &[&str] = &["topLeft", "topCenter", "topRight", "centerLeft", "center", "centerRight", "bottomLeft", "bottomCenter", "bottomRight"];
+const CACHED_HELP: &str = "Keep network images in the device cache (cached_network_image).";
+const ERROR_ICON: &str = "(context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))";
+
+/// Mem Width / Mem Height (spec "mem_w" / "mem_h", as the panel's box writes them): a number, null when unset or
+/// unreadable.
+fn mem_value(p: &Props, key: &str) -> Value {
+    match p.spec.get(key).and_then(|s| s.parse::<f32>().ok()) {
+        Some(v) if v.is_finite() && v.fract() == 0.0 => json!(v as i64),
+        Some(v) => json!(v),
+        None => Value::Null,
+    }
+}
+
+fn set_mem(p: &mut Props, name: &str, key: &str, v: Value) -> Result<(), String> {
+    match from::<Option<f32>>(name, v)? {
+        Some(v) => { p.spec.insert(key.into(), v.to_string()); }
+        None => { p.spec.remove(key); }
+    }
+    Ok(())
+}
+
+/// Whether an image shows a Blur Hash placeholder (Use Blur Hash on or set from a variable).
+pub fn uses_blur(p: &Props) -> bool {
+    p.spec.get("blur_hash").is_some_and(|v| v == "true") || p.bindings.contains_key("use_blur_hash")
+}
+
+/// Whether any image uses Blur Hash (the export then depends on octo_image and flutter_blurhash).
+pub fn uses_blur_hash(project: &Project) -> bool {
+    fn walk(n: &Node) -> bool { (n.kind == Kind::Image && uses_blur(&n.props)) || n.children.iter().any(walk) }
+    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
+}
+
+/// Whether any image keeps network pictures in the cache (the export then depends on cached_network_image).
+pub fn uses_cached_images(project: &Project) -> bool {
+    fn walk(n: &Node) -> bool { (matches!(n.kind, Kind::Image | Kind::CircleImage) && n.props.form.cached && crate::media::is_remote(n.props.image_path.trim())) || n.children.iter().any(walk) }
+    project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
+}
+
+const PATH: PropSpec = PropSpec { name: "path", label: "Path", ty: PropType::Text, optional: false,
+    help: "the picture: an http(s) URL, or an image asset of the project (\"Asset Image\"); empty for a sample photo", binding: Some("image_path"), fields: &["image_path"],
+    get: |p| json!(p.image_path), set: |p, v| { p.image_path = from("path", v)?; Ok(()) } };
+
+const FIT: PropSpec = PropSpec { name: "fit", label: "Box Fit", ty: PropType::Choice(FITS), optional: false, help: "how the picture fills its box (BoxFit)", binding: None, fields: &["image_fit"],
+    get: |p| json!(p.image_fit.dart()),
+    set: |p, v| {
+        let s: String = from("fit", v)?;
+        p.image_fit = FIT_VALUES.into_iter().find(|f| f.dart() == s).ok_or_else(|| format!("\"fit\" is one of {}", FITS.join(", ")))?;
+        Ok(())
+    } };
+
+// Flutter's cacheWidth / cacheHeight (memCacheWidth / memCacheHeight under Blur Hash).
+const CACHE_WIDTH: PropSpec = PropSpec { name: "cacheWidth", label: "Mem Width", ty: PropType::Integer, optional: true,
+    help: "the width the picture is decoded at (Image's cacheWidth, rounded); null for its own", binding: Some("mem_width"), fields: &["spec.mem_w"],
+    get: |p| mem_value(p, "mem_w"), set: |p, v| set_mem(p, "cacheWidth", "mem_w", v) };
+
+const CACHE_HEIGHT: PropSpec = PropSpec { name: "cacheHeight", label: "Mem Height", ty: PropType::Integer, optional: true,
+    help: "the height the picture is decoded at (Image's cacheHeight, rounded); null for its own", binding: Some("mem_height"), fields: &["spec.mem_h"],
+    get: |p| mem_value(p, "mem_h"), set: |p, v| set_mem(p, "cacheHeight", "mem_h", v) };
+
+const CACHED: PropSpec = PropSpec { name: "cached", label: "Cached", ty: PropType::Bool, optional: false, help: "a network picture kept in the device cache (CachedNetworkImage)", binding: None, fields: &["form.cached"],
+    get: |p| json!(p.form.cached), set: |p, v| { p.form.cached = from("cached", v)?; Ok(()) } };
+
+// Not `errorBuilder`: a switch, the builder being the broken-image icon.
+const SHOW_ERROR_IMAGE: PropSpec = PropSpec { name: "showErrorImage", label: "Show Error Image on Failure", ty: PropType::Bool, optional: false,
+    help: "a broken-image icon when the picture can't load (errorBuilder)", binding: Some("error_image"), fields: &["form.error_image"],
+    get: |p| json!(p.form.error_image), set: |p, v| { p.form.error_image = from("showErrorImage", v)?; Ok(()) } };
+
+const EXPANDABLE: PropSpec = PropSpec { name: "expandable", label: "Make Expandable", ty: PropType::Bool, optional: false,
+    help: "a tap opens the picture full screen, zoomable (InteractiveViewer)", binding: None, fields: &["form.expandable"],
+    get: |p| json!(p.form.expandable), set: |p, v| { p.form.expandable = from("expandable", v)?; Ok(()) } };
+
+static PROPS: [PropSpec; 12] = [
+    PATH,
+    FIT,
+    PropSpec { help: "ClipRRect's: every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …} for each one", ..BORDER_RADIUS },
+    CACHE_WIDTH,
+    CACHE_HEIGHT,
+    CACHED,
+    SHOW_ERROR_IMAGE,
+    // spec "blur_hash": "true" / "false" as the panel writes it, absent (null) until then.
+    PropSpec { name: "useBlurHash", label: "Use Blur Hash", ty: PropType::Bool, optional: true,
+        help: "a blurred preview from blurHash while a network picture loads (OctoImage); null is off", binding: Some("use_blur_hash"), fields: &["spec.blur_hash"],
+        get: |p| p.spec.get("blur_hash").map_or(Value::Null, |v| json!(v == "true")),
+        set: |p, v| {
+            match from::<Option<bool>>("useBlurHash", v)? {
+                Some(on) => { p.spec.insert("blur_hash".into(), on.to_string()); }
+                None => { p.spec.remove("blur_hash"); }
+            }
+            Ok(())
+        } },
+    PropSpec { name: "blurHash", label: "Blur Hash String", ty: PropType::Text, optional: true, help: "the BlurHash of the picture (at least 6 characters)", binding: Some("blur_hash_string"),
+        fields: &["spec.blur_hash_string"],
+        get: |p| p.spec.get("blur_hash_string").map_or(Value::Null, |s| json!(s)),
+        set: |p, v| {
+            match from::<Option<String>>("blurHash", v)? {
+                Some(s) => { p.spec.insert("blur_hash_string".into(), s); }
+                None => { p.spec.remove("blur_hash_string"); }
+            }
+            Ok(())
+        } },
+    PropSpec { name: "alignment", label: "Image Alignment", ty: PropType::Choice(ALIGNMENTS), optional: false,
+        help: "where the picture sits in its box (Alignment); {\"x\": …, \"y\": …} for another", binding: None, fields: &["form.image_align"],
+        get: |p| {
+            let a = p.form.image_align;
+            if (-1..=1).contains(&a.x) && (-1..=1).contains(&a.y) { json!(ALIGNMENTS[((a.y + 1) * 3 + a.x + 1) as usize]) } else { json!(a) }
+        },
+        set: |p, v| {
+            p.form.image_align = match v.as_str() {
+                Some(name) => {
+                    let i = ALIGNMENTS.iter().position(|a| *a == name).ok_or_else(|| format!("\"alignment\" is one of {}", ALIGNMENTS.join(", ")))? as i8;
+                    Align9 { x: i % 3 - 1, y: i / 3 - 1 }
+                }
+                None => from("alignment", v)?,
+            };
+            Ok(())
+        } },
+    EXPANDABLE,
+    PropSpec { name: "hero", label: "Use Hero Animation", ty: PropType::Bool, optional: false, help: "a Hero (tag 'image<id>') flying the picture to the next page", binding: None, fields: &["form.hero"],
+        get: |p| json!(p.form.hero), set: |p, v| { p.form.hero = from("hero", v)?; Ok(()) } },
+];
+
+static CIRCLE_PROPS: [PropSpec; 8] = [
+    PATH,
+    // Not `width`: the circle's width and height, from the stored width (the panel keeps height equal to it).
+    PropSpec { name: "diameter", label: "Diameter", ty: PropType::Number, optional: false,
+        help: "the circle's width and height, a number or \"<n>%\" of the screen (the % is shown in the panel, the export writes the number)",
+        binding: Some("width"), fields: &["width", "spec.width_unit"], get: width_value, set: |p, v| set_width_value(p, "diameter", v) },
+    PropSpec { help: "how the picture fills the circle (BoxFit; not in the panel)", ..FIT },
+    PropSpec { help: "not in the panel", ..CACHE_WIDTH },
+    PropSpec { help: "not in the panel", ..CACHE_HEIGHT },
+    PropSpec { help: "shown in the panel; the circle's export doesn't use it", ..CACHED },
+    PropSpec { help: "shown in the panel; the circle always has the broken-image icon", ..SHOW_ERROR_IMAGE },
+    PropSpec { help: "shown in the panel; the circle's export doesn't use it", ..EXPANDABLE },
+];
+
+/// The Image section (right/strips/image): Width | Height with ⚙, PX | % and ∞; Mem Width ⚙ | Mem Height ⚙; the
+/// corner editor; Image Type, Cached; Image Format; Show Error Image on Failure ⚙; Use Blur Hash ⚙ with its string;
+/// Path ⚙ or Asset Image; Box Fit; Image Alignment; Make Expandable; Use Hero Animation; the picture's load error.
+static PANEL: [Row; 14] = [
+    Row::Editor(Editor::Size),
+    Row::Columns([
+        Cell::bound("Mem Width", "mem_width", VarType::Integer, Editor::OptionalBox("cacheWidth", "img-mem-w")),
+        Cell::bound("Mem Height", "mem_height", VarType::Integer, Editor::OptionalBox("cacheHeight", "img-mem-h")),
+    ]),
+    Row::Editor(Editor::Radius("img-radius")),
+    Row::Labeled("Image Type", "", Editor::Custom(image_type)),
+    Row::Switch("cached", "Cached", CACHED_HELP),
+    Row::Labeled("Image Format", "", Editor::Custom(image_format)),
+    Row::BoundSwitch("Show Error Image on Failure", "error_image", VarType::Boolean, "showErrorImage"),
+    Row::Editor(Editor::Custom(blur_hash)),
+    Row::Editor(Editor::Custom(source)),
+    Row::Labeled("Box Fit", "", Editor::Custom(box_fit)),
+    Row::Labeled("Image Alignment", "", Editor::Custom(image_alignment)),
+    Row::Switch("expandable", "Make Expandable", ""),
+    Row::Switch("hero", "Use Hero Animation", ""),
+    Row::Editor(Editor::Custom(load_error)),
+];
+
+/// The CircleImage section (right/strips/circleimage): Diameter ⚙ with PX | % and ∞; Image Type | Cached; Show Error
+/// Image on Failure ⚙; Path ⚙ or Asset Image; Make Expandable; the picture's load error.
+static CIRCLE_PANEL: [Row; 6] = [
+    Row::Editor(Editor::Custom(diameter)),
+    Row::Columns([Cell::new("Image Type", Editor::Custom(image_type)), Cell::new("Cached", Editor::Custom(cached_toggle))]),
+    Row::BoundSwitch("Show Error Image on Failure", "error_image", VarType::Boolean, "showErrorImage"),
+    Row::Editor(Editor::Custom(source)),
+    Row::Switch("expandable", "Make Expandable", ""),
+    Row::Editor(Editor::Custom(load_error)),
+];
+
+/// Diameter ⚙ with PX | % and ∞ (∞ isn't kept); the height follows it.
+fn diameter(ui: &mut Ui, ctx: &mut PanelCtx) {
+    super::panel::width_cell(ui, ctx, "img-diameter", "Diameter");
+    ctx.props.height = ctx.props.width;
+}
+
+/// Network or Asset: Asset takes the project's first image asset, Network clears the path.
+fn image_type(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let p = &mut *ctx.props;
+    let asset = ctx.assets.contains(&p.image_path);
+    let mut chosen: Option<bool> = None;
+    dropdown(ui, if asset { "Asset" } else { "Network" }, |ui| {
+        if ui.selectable_label(!asset, "Network").clicked() { chosen = Some(false); ui.close(); }
+        if ui.selectable_label(asset, "Asset").clicked() { chosen = Some(true); ui.close(); }
+    });
+    match chosen {
+        Some(true) if !asset => { p.image_path = ctx.assets.first().cloned().unwrap_or_default(); }
+        Some(false) if asset => { p.image_path.clear(); }
+        _ => {}
+    }
+}
+
+/// CircleImage's Cached, beside Image Type.
+fn cached_toggle(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let f = &mut ctx.props.form;
+    ui.horizontal(|ui| { toggle(ui, &mut f.cached).on_hover_text(CACHED_HELP); });
+}
+
+fn image_format(ui: &mut Ui, _: &mut PanelCtx) {
+    ui.add_enabled_ui(false, |ui| dropdown(ui, "Auto", |_| {})).response.on_disabled_hover_text("Other formats aren't part of this version.");
+}
+
+/// Use Blur Hash ⚙ and, while on or from a variable, Blur Hash String ⚙ with the App's own checks.
+fn blur_hash(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let id = ctx.id;
+    let (bindings, choices) = (&mut *ctx.bindings, ctx.choices);
+    let p = &mut *ctx.props;
+    let mut blur = p.spec.get("blur_hash").is_some_and(|v| v == "true");
+    let before = blur;
+    crate::bindings::row_inline(ui, "Use Blur Hash", id, "use_blur_hash", VarType::Boolean, bindings, choices, |ui| {
+        toggle(ui, &mut blur).on_hover_text("Whether to show a blurred preview of the image while it loads, decoded from the Blur Hash String. Only applies to non-SVG network images, and requires an explicit width and height.");
+    });
+    if blur != before { p.spec.insert("blur_hash".into(), blur.to_string()); }
+    if blur || bindings.contains_key("use_blur_hash") {
+        let mut hash = p.spec.get("blur_hash_string").cloned().unwrap_or_default();
+        crate::bindings::row_keyed(ui, "Blur Hash String", id, "blur_hash_string", VarType::String, bindings, choices, |ui| {
+            if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut hash).vertical_align(egui::Align::Center).id_salt(("blur-hash", id)))
+                .on_hover_text("BlurHash helps you show a blurred preview of an image while it is loading.").changed() {
+                p.spec.insert("blur_hash_string".into(), hash.clone());
+            }
+        });
+        if !bindings.contains_key("blur_hash_string") && hash.trim().len() < 6 {
+            ui.label(RichText::new("Blurhash should be at least 6 characters").color(RED).size(11.5));
+        }
+        if p.width_mode != SizeMode::Fixed || p.height_mode != SizeMode::Fixed {
+            ui.label(RichText::new("Image using BlurHash should have an explicit width and height.").color(RED).size(11.5));
+        }
+    }
+}
+
+/// Asset Image (the project's image assets), or Path ⚙ on as many lines as it needs with 🔍 beside it to pick a
+/// picture, copied into the project's media folder.
+fn source(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (kind, id, assets) = (ctx.kind, ctx.id, ctx.assets);
+    let (bindings, choices) = (&mut *ctx.bindings, ctx.choices);
+    let p = &mut *ctx.props;
+    if assets.contains(&p.image_path) {
+        crate::bindings::row(ui, "Asset Image", kind, id, bindings, choices, |ui| {
+            let label = crate::media::name(&p.image_path);
+            dropdown(ui, &label, |ui| {
+                for a in assets { if ui.selectable_label(*a == p.image_path, crate::media::name(a)).clicked() { p.image_path = a.clone(); ui.close(); } }
+            });
+        });
+        return;
+    }
+    let mut pick = false;
+    let (path, seed) = (&mut p.image_path, p.image_seed);
+    crate::bindings::row_keyed(ui, "Path", id, "image_path", VarType::ImagePath, bindings, choices, |ui| {
+        ui.horizontal_top(|ui| {
+            let mut text = if path.is_empty() { format!("https://picsum.photos/seed/{seed}/600") } else { path.clone() };
+            if ui.add(egui::TextEdit::multiline(&mut text).desired_rows(1).desired_width(ui.available_width() - 30.0).id_salt(("img-path", id))).changed() {
+                *path = text.replace(['\n', '\r'], "");
+            }
+            pick = ui.add(egui::Button::new(lucide_text('\u{e151}', 14.0).color(MUTED)).frame(false)).on_hover_text("Choose an image").clicked();
+        });
+    });
+    if pick {
+        if let Some(file) = crate::media::pick_files().and_then(|v| v.into_iter().next()) {
+            let imported = crate::media::import_file(&file, ctx.media_directory);
+            if let Ok(source) = &imported { p.image_path = source.clone(); }
+            ctx.imported = Some(imported);
+        }
+    }
+}
+
+/// BoxFit as icons: fill, contain, cover, fitWidth, fitHeight, none, scaleDown (the glyphs of
+/// widget_specs::FIT_ICONS).
+fn box_fit(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let p = &mut *ctx.props;
+    let fits = [(ImageFit::Fill, '\u{e121}', "Fill"), (ImageFit::Contain, '\u{e167}', "Contain"), (ImageFit::Cover, '\u{e257}', "Cover"),
+        (ImageFit::FitWidth, '\u{e1c6}', "Fit Width"), (ImageFit::FitHeight, '\u{e1c7}', "Fit Height"), (ImageFit::None, '\u{e1b2}', "None"), (ImageFit::ScaleDown, '\u{e220}', "Scale Down")];
+    ui.allocate_ui(vec2(214.0, 32.0), |ui| {
+        let options: Vec<(char, &str)> = fits.iter().map(|(_, g, t)| (*g, *t)).collect();
+        let at = fits.iter().position(|(fit, _, _)| *fit == p.image_fit).unwrap_or(2);
+        if let Some(i) = seg_bar(ui, ("box-fit", ctx.id), &options, at) { p.image_fit = fits[i].0; }
+    });
+}
+
+fn image_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
+    align_grid(ui, &mut ctx.props.form.image_align);
+}
+
+/// The picture's load error, if it has one.
+fn load_error(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let path = &ctx.props.image_path;
+    if !path.is_empty() {
+        if let crate::media::ImageState::Error(e) = crate::media::load(ui.ctx(), path.trim()) {
+            ui.label(RichText::new(e).size(11.5).color(RED));
+        }
+    }
+}
+
+/// An Image wider than most screens: a warning.
+fn image_rules(_: &Project, n: &Node) -> Vec<(u8, String)> {
+    let mut v = vec![];
+    if n.props.width_mode == SizeMode::Fixed && n.props.width > 1000.0 {
+        v.push((1, "Image is wider than most screens".into()));
+    }
+    v.extend(missing_file(n));
+    v
+}
+
+fn circle_rules(_: &Project, n: &Node) -> Vec<(u8, String)> {
+    missing_file(n).into_iter().collect()
+}
+
+/// A picture on the disk that isn't there any more: an error.
+fn missing_file(n: &Node) -> Option<(u8, String)> {
+    let source = n.props.image_path.trim();
+    (!source.is_empty() && !crate::media::is_remote(source) && !std::path::Path::new(source).is_file())
+        .then(|| (2, format!("Image file is missing: {}", crate::media::name(source))))
+}
+
+/// The picture: `Image(image: …)` from a variable (network or asset), else `Image.network('…'` (the sample photo
+/// when there is no path) or `Image.asset('…'`, with Mem Width / Height (cacheWidth, cacheHeight) set.
+fn picture(g: &Gen, p: &Props) -> Call {
+    if let Some(source) = crate::bindings::dart_value(g.project, p, "image_path") {
+        return Call::new("Image").inline(format!("image: ({source}).startsWith('http') ? NetworkImage({source}) : AssetImage({source}) as ImageProvider"));
+    }
+    let source = p.image_path.trim();
+    let mut c = if source.is_empty() { Call::new("Image.network").inline(format!("'https://picsum.photos/seed/{}/600'", p.image_seed)) }
+        else if crate::media::is_remote(source) { Call::new("Image.network").inline(dart_str(source)) }
+        else { Call::new("Image.asset").inline(format!("'{}'", esc(&crate::media::export_path(source)))) };
+    for (key, arg) in [("mem_w", "cacheWidth"), ("mem_h", "cacheHeight")] {
+        if let Some(v) = p.spec.get(key).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0.0) { c = c.inline(format!("{arg}: {}", v.round() as i64)); }
+    }
+    c
+}
+
+/// `ClipRRect(borderRadius: …, child: <picture>,` with the size, fit, alignment and error image, in a Hero and the
+/// InkWell of Make Expandable when they are on.
+pub fn code(g: &Gen, n: &Node) -> Call {
+    let p = &n.props;
+    let f = &p.form;
+    let path = p.image_path.trim();
+    let mut image = picture(g, p);
+    // Use Blur Hash (right/strips/image; the App's placeholder template): OctoImage with a BlurHashImage placeholder
+    // over the network picture (cached or not).
+    let network = !p.bindings.contains_key("image_path") && (path.is_empty() || crate::media::is_remote(path));
+    let blur = uses_blur(p) && network;
+    // Cached: CachedNetworkImage for a network path; the error image's argument is renamed even when the path comes
+    // from a variable (an Image then), and Mem Width / Height stay cacheWidth / cacheHeight.
+    let cached = !blur && f.cached && crate::media::is_remote(path);
+    if blur {
+        let url = if path.is_empty() { format!("'https://picsum.photos/seed/{}/600'", p.image_seed) } else { dart_str(path) };
+        let hash = crate::bindings::dart_value(g.project, p, "blur_hash_string").unwrap_or_else(|| dart_str(p.spec.get("blur_hash_string").map(|s| s.trim()).unwrap_or("")));
+        let provider = if f.cached { "CachedNetworkImageProvider" } else { "NetworkImage" };
+        let mut octo = Call::new("OctoImage")
+            .inline(format!("placeholderBuilder: (context) => {hash}.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage({hash}), fit: BoxFit.cover))"))
+            .inline(format!("image: {provider}({url})"));
+        for mem in image.inline.into_iter().skip(1) { octo = octo.inline(mem); }
+        image = octo;
+    } else if cached && !p.bindings.contains_key("image_path") {
+        let mut c = Call::new("CachedNetworkImage").inline("fadeInDuration: Duration.zero").inline("fadeOutDuration: Duration.zero").inline(format!("imageUrl: {}", dart_str(path)));
+        for mem in image.inline.into_iter().skip(1) { c = c.inline(mem); }
+        image = c;
+    }
+    if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { image = image.arg("width", w); }
+    if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { image = image.arg("height", h); }
+    image = image.arg("fit", format!("BoxFit.{}", p.image_fit.dart()));
+    let a = f.image_align;
+    image = image.arg_if(a.x != 0 || a.y != 0, "alignment", || format!("Alignment({:.1}, {:.1})", a.x as f32, a.y as f32));
+    if let Some(v) = crate::bindings::dart_value(g.project, p, "error_image") {
+        image = image.arg("errorBuilder", format!("({v}) ? {ERROR_ICON} : null"));
+    } else if f.error_image {
+        image = image.arg(if cached { "errorWidget" } else { "errorBuilder" }, ERROR_ICON);
+    }
+    if blur {
+        // OctoImage's own names, as the text the export wrote was rewritten.
+        let mem = |s: String| s.replace("cacheWidth:", "memCacheWidth:").replace("cacheHeight:", "memCacheHeight:");
+        image.inline = image.inline.into_iter().map(mem).collect();
+        for (_, arg) in image.args.iter_mut() {
+            if let crate::dart::Arg::Code(code) = arg { *code = mem(std::mem::take(code)); }
+        }
+    }
+    let mut c = Call::new("ClipRRect").inline(format!("borderRadius: {}", g.radius_code(p))).child_open(image);
+    if f.hero {
+        c = Call::new("Hero").inline(format!("tag: 'image{}'", n.id)).inline("transitionOnUserGestures: true").child_same(c);
+    }
+    if f.expandable {
+        // The full screen viewer shows the picture as it is (not through OctoImage or the cache).
+        let viewer = picture(g, p).arg("fit", "BoxFit.contain").flat();
+        c = Call::new("InkWell").inline("splashColor: Colors.transparent")
+            .inline("onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => Scaffold(backgroundColor: Colors.black, body: GestureDetector(onTap: () => Navigator.pop(context), child: Center(child: InteractiveViewer(child:")
+            .continued(vec![(Some(0), format!("{viewer})))))),")), (Some(0), "child:".into())], c);
+    }
+    c
+}
+
+/// `Container(width: d, height: d, …circle…,` and the picture filling it as its child, on one line.
+pub fn circle_code(g: &Gen, n: &Node) -> Call {
+    let p = &n.props;
+    let d = g.number(p, "width", p.width);
+    let image = picture(g, p).arg("width", "double.infinity").arg("height", "double.infinity").arg("fit", format!("BoxFit.{}", p.image_fit.dart())).arg("errorBuilder", ERROR_ICON);
+    Call::new("Container").inline(format!("width: {d:.1}")).inline(format!("height: {d:.1}")).inline("clipBehavior: Clip.antiAlias").inline("decoration: BoxDecoration(shape: BoxShape.circle)")
+        .arg("child", image.flat())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{ImageFit, Kind, Node, Project};
+    use serde_json::json;
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::Image).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!(props["fit"]["default"], json!("cover"));
+        assert_eq!(props["fit"]["choices"], json!(["fill", "contain", "cover", "fitWidth", "fitHeight", "none", "scaleDown"]));
+        assert_eq!(props["path"]["bindable"], json!("image_path"));
+        assert_eq!(props["borderRadius"]["default"], json!(8.0));
+        assert_eq!(props["cacheWidth"]["default"], serde_json::Value::Null);
+        assert_eq!(props["useBlurHash"]["nullable"], json!(true));
+        assert_eq!(props["alignment"]["default"], json!("center"));
+        assert_eq!(props["hero"]["default"], json!(false));
+        let schema = crate::widgets::schema(Kind::CircleImage).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::CIRCLE.props.len());
+        assert_eq!(props["diameter"]["default"], json!(200.0));
+        assert_eq!(props["diameter"]["bindable"], json!("width"));
+        assert!(!props.contains_key("hero") && !props.contains_key("borderRadius"));
+    }
+
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Image");
+        let image = Node::new(Kind::Image);
+        let circle = Node::new(Kind::CircleImage);
+        let (id, circle_id) = (image.id, circle.id);
+        p.pages[0].root.children = vec![image, circle];
+        let set = |p: &mut Project, id: u64, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, id, json!({ "path": "https://example.com/a.png", "fit": "contain", "borderRadius": 12, "cacheWidth": 300, "cacheHeight": 150.5, "useBlurHash": true,
+            "blurHash": "LEHV6nWB2yk8", "alignment": "bottomLeft", "showErrorImage": true, "hero": true, "width": 120.0 })).unwrap();
+        set(&mut p, circle_id, json!({ "path": "https://example.com/b.png", "diameter": "40%", "fit": "fitHeight", "cacheWidth": 64 })).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.image_fit, n.props.spec.get("mem_h").map(String::as_str), n.props.form.image_align), (ImageFit::Contain, Some("150.5"), crate::model::Align9 { x: -1, y: 1 }));
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let expected = "            Hero(tag: 'image{id}', transitionOnUserGestures: true, child:
+            ClipRRect(borderRadius: BorderRadius.circular(12.0), child: OctoImage(placeholderBuilder: (context) => 'LEHV6nWB2yk8'.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage('LEHV6nWB2yk8'), fit: BoxFit.cover)), image: NetworkImage('https://example.com/a.png'), memCacheWidth: 300, memCacheHeight: 151,
+              width: 120.0,
+              height: 200.0,
+              fit: BoxFit.contain,
+              alignment: Alignment(-1.0, 1.0),
+              errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),
+            )),
+            ),
+            Container(width: 40.0, height: 40.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
+              child: Image.network('https://example.com/b.png', cacheWidth: 64, width: double.infinity, height: double.infinity, fit: BoxFit.fitHeight, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+            ),
+".replace("{id}", &id.to_string());
+        assert!(code.contains(&expected), "{code}");
+        // The agent reads back what it wrote.
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["cacheHeight"], &view["props"]["useBlurHash"], &view["props"]["alignment"]), (&json!(150.5), &json!(true), &json!("bottomLeft")));
+        assert!(view["props"].get("spec").is_none() && view["props"].get("form").is_none(), "{view}");
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(circle_id).unwrap());
+        assert_eq!((&view["props"]["diameter"], &view["props"]["cacheWidth"]), (&json!("40%"), &json!(64)));
+        // Unset again: no spec entries left.
+        set(&mut p, id, json!({ "cacheWidth": null, "cacheHeight": null, "useBlurHash": null, "blurHash": null })).unwrap();
+        assert!(p.pages[0].root.find(id).unwrap().props.spec.is_empty());
+        let e = set(&mut p, id, json!({ "fit": "stretch" })).unwrap_err();
+        assert!(e.contains("\"fit\" is one of fill, contain"), "{e}");
+        let e = set(&mut p, id, json!({ "alignment": "middle" })).unwrap_err();
+        assert!(e.contains("\"alignment\" is one of topLeft"), "{e}");
+    }
+}

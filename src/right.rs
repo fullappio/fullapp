@@ -2595,12 +2595,18 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         }
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
-        | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge => {
+        | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
-                    custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false };
+                    custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
+                    media_directory: &media_directory, imported: None };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
+                match ctx.imported {
+                    Some(Ok(source)) => imported_image = Some(source),
+                    Some(Err(e)) => image_error = Some(e),
+                    None => {}
+                }
             }
         }
         Kind::TextField => {
@@ -2775,147 +2781,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 if ui.selectable_label(p.text_overflow.is_none(), "Unspecified").clicked() { p.text_overflow = None; ui.close(); }
                 for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); } }
             });
-        }
-        Kind::Image | Kind::CircleImage => {
-            // right/image, right/circleimage: size, Border Radius, Image Type | Cached, Image Format,
-            // Show Error Image on Failure, Path, Box Fit, Image Alignment, Make Expandable, Use Hero
-            // Animation.
-            if k == Kind::Image {
-                // right/strips/image: the pair, Mem Width | Mem Height, Border Radius.
-                size_pair(ui, k, id, p, &mut bindings, &binding_choices);
-                ui.columns(2, |cols| {
-                    for (col, key, label, bkey) in [(0usize, "mem_w", "Mem Width", "mem_width"), (1, "mem_h", "Mem Height", "mem_height")] {
-                        crate::bindings::row_keyed(&mut cols[col], label, id, bkey, VarType::Integer, &mut bindings, &binding_choices, |ui| {
-                            let mut v = p.spec.get(key).and_then(|v| v.parse::<f32>().ok());
-                            let before = v;
-                            optional_box(ui, ("img-mem", id, key), &mut v);
-                            if v != before { match v { Some(v) => { p.spec.insert(key.into(), v.to_string()); } None => { p.spec.remove(key); } } }
-                        });
-                    }
-                });
-                // Each corner or all of them, with ⚙ (right/strips/image).
-                radius_rows(ui, ("img-radius", id), id, p, &mut bindings, &binding_choices);
-            }
-            if k != Kind::Image {
-                // Diameter ⚙ with PX | % and ∞ (right/strips/circleimage).
-                let mut value = Some(p.width);
-                let mut percent = p.spec.get("width_unit").is_some_and(|u| u == "%");
-                let (b, ch) = (&mut bindings, &binding_choices);
-                if size_cell(ui, ("img-diameter", id), "Diameter", &mut value, &mut percent, |ui| crate::bindings::variable_button(ui, "Diameter", id, "width", VarType::Double, b, ch)) {
-                    if let Some(v) = value.filter(|v| v.is_finite()) { p.width = v; }
-                    if percent { p.spec.insert("width_unit".into(), "%".into()); } else { p.spec.remove("width_unit"); }
-                }
-                p.height = p.width;
-            }
-            let f = &mut p.form;
-            let asset = assets.contains(&p.image_path);
-            let mut chosen: Option<bool> = None;
-            let type_menu = |ui: &mut Ui, chosen: &mut Option<bool>| {
-                ui.label(RichText::new("Image Type").color(MUTED).size(12.5));
-                dropdown(ui, if asset { "Asset" } else { "Network" }, |ui| {
-                    if ui.selectable_label(!asset, "Network").clicked() { *chosen = Some(false); ui.close(); }
-                    if ui.selectable_label(asset, "Asset").clicked() { *chosen = Some(true); ui.close(); }
-                });
-            };
-            if k == Kind::Image {
-                // Image Type full width, then Cached on its own row (right/strips/image).
-                type_menu(ui, &mut chosen);
-                switch_line(ui, "Cached", false, &mut f.cached).on_hover_text("Keep network images in the device cache (cached_network_image).");
-            } else {
-                // Image Type | Cached on one line (right/strips/circleimage).
-                ui.columns(2, |cols| {
-                    type_menu(&mut cols[0], &mut chosen);
-                    cols[1].label(RichText::new("Cached").color(MUTED).size(12.5));
-                    cols[1].horizontal(|ui| { toggle(ui, &mut f.cached).on_hover_text("Keep network images in the device cache (cached_network_image)."); });
-                });
-            }
-            match chosen {
-                Some(true) if !asset => { p.image_path = assets.first().cloned().unwrap_or_default(); }
-                Some(false) if asset => { p.image_path.clear(); }
-                _ => {}
-            }
-            if k == Kind::Image {
-                ui.label(RichText::new("Image Format").color(MUTED).size(12.5));
-                ui.add_enabled_ui(false, |ui| dropdown(ui, "Auto", |_| {})).response.on_disabled_hover_text("Other formats aren't part of this version.");
-            }
-            // Show Error Image on Failure ⚙ and Use Blur Hash ⚙ with its Blur Hash String ⚙
-            // (right/strips/image; the App's own help and checks).
-            crate::bindings::row_inline(ui, "Show Error Image on Failure", id, "error_image", VarType::Boolean, &mut bindings, &binding_choices, |ui| { toggle(ui, &mut f.error_image); });
-            if k == Kind::Image {
-                let mut blur = p.spec.get("blur_hash").is_some_and(|v| v == "true");
-                let before = blur;
-                crate::bindings::row_inline(ui, "Use Blur Hash", id, "use_blur_hash", VarType::Boolean, &mut bindings, &binding_choices, |ui| {
-                    toggle(ui, &mut blur).on_hover_text("Whether to show a blurred preview of the image while it loads, decoded from the Blur Hash String. Only applies to non-SVG network images, and requires an explicit width and height.");
-                });
-                if blur != before { p.spec.insert("blur_hash".into(), blur.to_string()); }
-                if blur || bindings.contains_key("use_blur_hash") {
-                    let mut hash = p.spec.get("blur_hash_string").cloned().unwrap_or_default();
-                    crate::bindings::row_keyed(ui, "Blur Hash String", id, "blur_hash_string", VarType::String, &mut bindings, &binding_choices, |ui| {
-                        if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut hash).vertical_align(egui::Align::Center).id_salt(("blur-hash", id)))
-                            .on_hover_text("BlurHash helps you show a blurred preview of an image while it is loading.").changed() {
-                            p.spec.insert("blur_hash_string".into(), hash.clone());
-                        }
-                    });
-                    if !bindings.contains_key("blur_hash_string") && hash.trim().len() < 6 {
-                        ui.label(RichText::new("Blurhash should be at least 6 characters").color(RED).size(11.5));
-                    }
-                    if p.width_mode != SizeMode::Fixed || p.height_mode != SizeMode::Fixed {
-                        ui.label(RichText::new("Image using BlurHash should have an explicit width and height.").color(RED).size(11.5));
-                    }
-                }
-            }
-            if asset {
-                property_row!(ui, "Asset Image", |ui| {
-                    let label = crate::media::name(&p.image_path);
-                    dropdown(ui, &label, |ui| {
-                        for a in &assets { if ui.selectable_label(*a == p.image_path, crate::media::name(a)).clicked() { p.image_path = a.clone(); ui.close(); } }
-                    });
-                });
-            } else {
-                // Path ⚙ on as many lines as it needs, and 🔍 beside it to pick a picture
-                // (right/strips/image, circleimage).
-                let mut pick = false;
-                let (path, seed) = (&mut p.image_path, p.image_seed);
-                crate::bindings::row_keyed(ui, "Path", id, "image_path", VarType::ImagePath, &mut bindings, &binding_choices, |ui| {
-                    ui.horizontal_top(|ui| {
-                        let mut text = if path.is_empty() { format!("https://picsum.photos/seed/{seed}/600") } else { path.clone() };
-                        if ui.add(egui::TextEdit::multiline(&mut text).desired_rows(1).desired_width(ui.available_width() - 30.0).id_salt(("img-path", id))).changed() {
-                            *path = text.replace(['\n', '\r'], "");
-                        }
-                        pick = ui.add(egui::Button::new(lucide_text('\u{e151}', 14.0).color(MUTED)).frame(false)).on_hover_text("Choose an image").clicked();
-                    });
-                });
-                if pick {
-                    if let Some(file) = crate::media::pick_files().and_then(|v| v.into_iter().next()) {
-                        match crate::media::import_file(&file,&media_directory) {
-                            Ok(source) => { p.image_path = source.clone(); imported_image = Some(source); }
-                            Err(e) => image_error = Some(e),
-                        }
-                    }
-                }
-            }
-            if k == Kind::Image {
-                ui.label(RichText::new("Box Fit").color(MUTED).size(12.5));
-                // BoxFit order: fill, contain, cover, fitWidth, fitHeight, none, scaleDown (the
-                // glyphs of widget_specs::FIT_ICONS).
-                let fits = [(ImageFit::Fill, '\u{e121}', "Fill"), (ImageFit::Contain, '\u{e167}', "Contain"), (ImageFit::Cover, '\u{e257}', "Cover"),
-                    (ImageFit::FitWidth, '\u{e1c6}', "Fit Width"), (ImageFit::FitHeight, '\u{e1c7}', "Fit Height"), (ImageFit::None, '\u{e1b2}', "None"), (ImageFit::ScaleDown, '\u{e220}', "Scale Down")];
-                ui.allocate_ui(vec2(214.0, 32.0), |ui| {
-                    let options: Vec<(char, &str)> = fits.iter().map(|(_, g, t)| (*g, *t)).collect();
-                    let at = fits.iter().position(|(fit, _, _)| *fit == p.image_fit).unwrap_or(2);
-                    if let Some(i) = seg_bar(ui, ("box-fit", id), &options, at) { p.image_fit = fits[i].0; }
-                });
-                ui.label(RichText::new("Image Alignment").color(MUTED).size(12.5));
-                align_grid(ui, &mut f.image_align);
-            }
-            switch_line(ui, "Make Expandable", false, &mut f.expandable);
-            if k == Kind::Image { switch_line(ui, "Use Hero Animation", false, &mut f.hero); }
-            if !p.image_path.is_empty() {
-                match crate::media::load(ui.ctx(),p.image_path.trim()) {
-                    crate::media::ImageState::Error(e) => { ui.label(RichText::new(e).size(11.5).color(RED)); }
-                    _ => {}
-                }
-            }
         }
         Kind::Card => {
             // right/card: Color | Elevation, Border Radius.
@@ -3504,7 +3369,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // The sections the registry's widgets have after their own (crate::widgets::<kind>::SPEC.sections).
     if let Some(spec) = crate::widgets::spec(k).filter(|s| !s.sections.is_empty()) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
-            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false };
+            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
+            media_directory: &media_directory, imported: None };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
     }
