@@ -280,7 +280,15 @@ impl<'a> Gen<'a> {
     pub(crate) fn bound_look(&self, p: &Props, text: &str, look: &crate::model::TextLook, text_key: &str) -> String {
         let keys = crate::right::look_keys(text_key);
         let names = ["fontSize", "color", "lineHeight", "letterSpacing"];
-        let extra: Vec<String> = keys.iter().zip(names).filter_map(|(k, n)| crate::bindings::dart_value(self.project, p, k).map(|v| format!("{n}: {v}"))).collect();
+        let values = keys.map(|k| crate::bindings::dart_value(self.project, p, k));
+        let extra: Vec<String> = values.iter().zip(names).filter_map(|(v, n)| v.as_ref().map(|v| format!("{n}: {v}"))).collect();
+        // A bound value replaces the style's own (Dart refuses the same argument twice).
+        let mut look = look.clone();
+        if values[0].is_some() { look.size = 0.0; }
+        if values[1].is_some() { look.color = ColorRef::None; }
+        if values[2].is_some() { look.line_height = 0.0; }
+        if values[3].is_some() { look.letter_spacing = 0.0; }
+        let look = &look;
         let base = text_look_widget(text, look);
         if extra.is_empty() { return base; }
         // Bound values join the style's override (or start one).

@@ -173,7 +173,7 @@ safeSetState(() { _ffValues['9110'] = v; });
               onChanged: (v) async {
 safeSetState(() { _ffValues['9111'] = v; });
 },
-              title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleLarge.override(fontSize: FFAppState().value, color: FFAppState().tint, color: FlutterFlowTheme.of(context).primaryText)),
+              title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleLarge.override(fontSize: FFAppState().value, color: FFAppState().tint)),
               subtitle: Text(FFAppState().name, style: FlutterFlowTheme.of(context).labelMedium.override(lineHeight: FFAppState().value, letterSpacing: FFAppState().value, color: FlutterFlowTheme.of(context).secondaryText, fontSize: 12.0)),
               tileColor: FFAppState().tint,
               activeColor: FFAppState().tint,
@@ -224,7 +224,7 @@ safeSetState(() { _ffValues['9113'] = v; });
 safeSetState(() { _ffValues['9114'] = v; });
 },
               title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(lineHeight: FFAppState().value, letterSpacing: FFAppState().value, color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0)),
-              subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(fontSize: FFAppState().value, color: FFAppState().tint, color: FlutterFlowTheme.of(context).secondaryText)),
+              subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(fontSize: FFAppState().value, color: FFAppState().tint)),
               tileColor: FFAppState().tint,
               activeThumbColor: FlutterFlowTheme.of(context).alternate,
               activeTrackColor: FFAppState().tint,

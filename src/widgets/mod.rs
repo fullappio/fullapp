@@ -1743,6 +1743,91 @@ mod tests {
         assert_eq!(pubspec, include_str!("../../golden/widgets/form_specialised_pubspec.yaml"), "\n{pubspec}");
     }
 
+    /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
+    fn repeated_arguments(code: &str) -> Vec<String> {
+        // Each open bracket starts a call; its depth-1 names are gathered until it closes.
+        let mut stack: Vec<Vec<String>> = vec![vec![]];
+        let mut found = vec![];
+        let bytes: Vec<char> = code.chars().collect();
+        let (mut i, mut in_str) = (0, None::<char>);
+        while i < bytes.len() {
+            let c = bytes[i];
+            if let Some(q) = in_str {
+                if c == '\\' { i += 2; continue; }
+                if c == q { in_str = None; }
+                i += 1;
+                continue;
+            }
+            match c {
+                '\'' | '"' => in_str = Some(c),
+                '(' | '[' | '{' => stack.push(vec![]),
+                ')' | ']' | '}' => { stack.pop(); if stack.is_empty() { stack.push(vec![]); } }
+                _ if c.is_alphabetic() && (i == 0 || !(bytes[i - 1].is_alphanumeric() || bytes[i - 1] == '_' || bytes[i - 1] == '.')) => {
+                    let start = i;
+                    while i < bytes.len() && (bytes[i].is_alphanumeric() || bytes[i] == '_') { i += 1; }
+                    let name: String = bytes[start..i].iter().collect();
+                    let mut j = i;
+                    while j < bytes.len() && bytes[j] == ' ' { j += 1; }
+                    // `name:` but not `a ? b : c` nor `name::`.
+                    let before = bytes[..start].iter().rev().find(|c| !c.is_whitespace()).copied();
+                    if j < bytes.len() && bytes[j] == ':' && bytes.get(j + 1) != Some(&':') && matches!(before, Some('(' | ',' | '{') | None) {
+                        let names = stack.last_mut().unwrap();
+                        if names.contains(&name) { found.push(name.clone()); }
+                        names.push(name);
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        found
+    }
+
+    fn bind_var(p: &mut Props, key: &str, name: &str, ty: &str) {
+        p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+    }
+
+    fn bug_project() -> Project {
+        use crate::model::VarType;
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
+        p
+    }
+
+    /// A list tile's Title / Subtitle with a variable on its font size, colour, line height and letter spacing: each
+    /// variable replaces the style's own value (ListTile, CheckboxListTile and SwitchListTile share the code).
+    #[test]
+    fn a_list_tile_text_variable_replaces_the_style_value() {
+        use crate::model::ColorRef;
+        let mut p = bug_project();
+        let mut kids = vec![];
+        for (i, kind) in [Kind::ListTile, Kind::CheckboxListTile, Kind::SwitchListTile].into_iter().enumerate() {
+            let mut n = Node::new(kind);
+            n.id = 9500 + i as u64;
+            for look in [&mut n.props.list_tile.title, &mut n.props.list_tile.subtitle] {
+                look.size = 14.0;
+                look.color = ColorRef::theme("Primary");
+                look.line_height = 1.5;
+                look.letter_spacing = 0.5;
+            }
+            for prefix in ["title", "subtitle"] {
+                for (key, var, ty) in [("font_size", "value", "Double"), ("text_color", "tint", "Color"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double")] {
+                    bind_var(&mut n.props, &format!("{prefix}_{key}"), var, ty);
+                }
+            }
+            kids.push(n);
+        }
+        p.pages[0].root.children = kids;
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert_eq!(repeated_arguments(&got), Vec::<String>::new(), "\n{got}");
+        assert_eq!(got.matches("titleLarge.override(fontSize: FFAppState().value, color: FFAppState().tint, lineHeight: FFAppState().value, letterSpacing: FFAppState().value)").count(), 3, "\n{got}");
+        assert!(!got.contains("fontSize: 14.0") && !got.contains("lineHeight: 1.50") && !got.contains("letterSpacing: 0.5"), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {
