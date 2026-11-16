@@ -72,7 +72,7 @@ But : pouvoir tout mesurer et tout annuler avant de toucher au code.
   des erreurs) et le résultat de l'export complet (`EXPORT_RESULT.txt`), puis compare à `golden/code/`.
   Génération vérifiée déterministe. `golden/export.sh --update` pour une différence voulue.
 - ☑ `--project` refuse maintenant un fichier illisible au lieu d'exporter le projet d'exemple à sa place.
-- ☑ Numéro de format : `format_version` dans `project.json` (`PROJECT_FORMAT = 1`) ; toutes les lectures de
+- ☑ Numéro de format : `format_version` dans `project.json` (`PROJECT_FORMAT = 1`, 2 depuis la fin de la phase 4) ; toutes les lectures de
   projet de l'application passent par `model::project_from_json` / `project_from_value`, qui convertiront les
   anciens formats et refusent un format plus récent avec un message. Deux tests ajoutés.
 - ☑ Mesures : `src/baseline.rs` (`cargo test --release baseline -- --ignored --nocapture`), résultats ci-dessous.
@@ -266,7 +266,8 @@ Pour chaque widget, la même liste (méthode validée sur Text) :
 ☐ signature du panneau enregistrée **avant** (golden/panels/<widget>/) · ☐ module du registre (props aux noms
 Flutter, `fields`, règles, code en arbre, paquets, panneau) · ☐ panneau identique (T4) · ☐ export identique (T5) ·
 ☐ aller-retour de l'agent exact · ☐ ancien code supprimé de `codegen.rs`, `right.rs`, `app.rs` · ☐ schéma publié.
-Le stockage (format 2) change une seule fois, à la fin de la phase.
+Le stockage (format 2) change une seule fois, à la fin de la phase (fait le 16/11 : widgets enregistrés compacts, voir
+« À la fin de la phase » ; le `Props` commun en mémoire reste, sa suppression est l'étape suivante).
 
 Ordre (du plus utilisé et du plus structurant au plus rare) :
 
@@ -972,8 +973,54 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 
 À la fin de la phase :
 - ☑ **Tous les types de widgets passent par le registre** (16/11 : 91 SPEC dans `widgets::ALL`, les familles 1 à 7
-  terminées). Étape suivante : le passage du stockage au format 2 (props par type, conversion automatique depuis
-  l'ancien `Props` et `spec`), pas encore fait.
+  terminées).
+- ☑ **Format 2 : projets enregistrés compacts** (16/11, commits `49e39b2`, `7d3431a`, `39249cb`). Le modèle en mémoire
+  (`Props`, `spec`) ne change pas ; seul le fichier change, et rien ne change pour la personne ni dans l'export (T5).
+  - **Ce qui est compact** : chaque widget de chaque arbre (racine des pages et des composants, les seuls endroits du
+    projet qui portent des widgets) ne garde que ce qui diffère d'un widget neuf de son type (`widgets::template`,
+    comparaison champ par champ, les couleurs entières : `WHOLE_FIELDS`). Un champ que le modèle a et que le widget
+    laisse à son défaut serde est écrit vide (`[]`, `{}`, `""`, null) : relu à l'identique (test sur chaque champ de
+    chaque type).
+  - **Ce qui ne l'est pas** : `id`, `kind` et `children` de chaque widget sont toujours écrits (`children: []` compris :
+    jamais repris du modèle) ; tout le reste du projet (pages hors racine, thème, données, réglages…) est écrit en entier.
+    Les props gardent leurs noms stockés ; seule la vue de l'agent (`get_page`) les montre sous leurs noms Flutter.
+  - **Code** : `src/storage.rs` (comparaison partagée avec la vue de l'agent : `compact_own`, `fill_missing`,
+    `strip_defaults` ; `compact_project` / `expand_project`). Écriture : `model::project_to_json` (un seul chemin :
+    enregistrement et nouveau projet par `save_project`, duplication, création par l'IA, instantanés de Versions et de
+    branches, partage d'un projet, `flowcraft/project.json` de l'agent et serveur MCP, `binding-project.json` de
+    l'audit). Lecture : `model::upgrade` refuse un format plus récent, applique les étapes de format, puis remplit les
+    arbres d'un fichier de format ≥ 2 ; `project_from_json` / `project_from_value` pour tout fichier,
+    `project_from_full_value` pour un JSON tiré d'un `Project` en mémoire (fusion des branches et de l'agent, qui
+    comparent des JSON complets), `upgrade_keeping_trees` pour l'agent (`fix_node` complète les widgets et lit les
+    noms du registre). Un fichier de format 1 s'ouvre comme avant et devient format 2 au premier enregistrement ; les
+    anciens instantanés (Versions, branches) restent lisibles et fusionnables. Les projets de test de
+    `golden/projects/` restent en format 1 (ils testent la conversion) ; `golden/format2/tasks.json` est le même projet
+    en format 2. La bibliothèque de modèles (`marketplace`) et « Save as Template » ne sont pas des fichiers de projet :
+    inchangés (complets).
+  - **Les défauts font partie du format** (règle 5) : `golden/templates/` épingle le modèle des 91 types ; en changer un
+    demande une étape de format dans `model::upgrade`.
+  - **Tailles** (fichier écrit par l'enregistrement avant → après ; temps d'écriture comparables, build de test) :
+
+    | projet | format 1 | format 2 |
+    |---|---|---|
+    | kitchen_sink | 4 150 Ko | 93 Ko (2,2 %) |
+    | ai_small | 278 Ko | 18 Ko (6,8 %) |
+    | medica | 41 081 Ko | 2 356 Ko (5,7 %) |
+    | rendez_vous | 4 397 Ko | 197 Ko (4,5 %) |
+    | tasks | 431 Ko | 28 Ko (6,6 %) |
+    | tiny | 73 Ko | 12 Ko (17,4 %) |
+    | travel_app | 2 283 Ko | 120 Ko (5,3 %) |
+    | vocostar | 13 975 Ko | 298 Ko (2,1 %) |
+
+    (`cargo test format_2_sizes -- --ignored --nocapture`.) `flowcraft/project.json` de l'agent sans MCP passe donc de
+    ≈ 10 M à ≈ 0,6 M tokens sur medica.
+  - Bugs de l'agent corrigés au passage : la couleur stockée « None » relue comme une couleur du thème nommée None ; une
+    racine de page enregistrée complétée avec la Column d'une page neuve.
+  - Bug trouvé, non corrigé (le corriger change ce que l'agent obtient) : un widget inséré par MCP (`insert_widget`,
+    `replace_widget`, `add_page`) est complété avec la Column racine d'une page neuve avant son propre modèle : un Text
+    inséré sans largeur ni hauteur reçoit Fill / Fill, `cross_axis` Start, etc.
+  - **Étape suivante, séparée** : supprimer le `Props` commun en mémoire (props par type, rangées par le registre),
+    avec sa propre étape de format.
 - ☐ `Gen::widget()`, `extra_widget()`, la table `spec` et l'ancien `Props` sont supprimés.
 - ☐ `codegen.rs` ne garde que l'assemblage des fichiers (main, thème, état, pubspec…), découpé en modules.
 - Portes : T1 à T5 après chaque famille.
