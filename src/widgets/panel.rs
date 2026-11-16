@@ -5,7 +5,7 @@
 use crate::app::{MUTED, PANEL2, TEXT};
 use crate::bindings::{Bindings, Choice};
 use crate::model::{ColorRef, Kind, Props, TextAlignment, TextOverflowMode, Theme, VarType};
-use crate::right::{color_chip, dropdown, font_weight_label, number_box, optional_box, style_combo, switch_line, value_box};
+use crate::right::{align_grid, color_chip, dropdown, font_weight_label, number_box, optional_box, size_pair, style_combo, switch_line, value_box};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 
 pub struct PanelCtx<'a> {
@@ -89,6 +89,14 @@ pub enum Editor {
     /// A number that always shows its value, 0 included, as Dart prints it (value_box): the prop's name and the
     /// field's id.
     Value(&'static str, &'static str),
+    /// A dropdown on a choice prop: its name and the choices, each shown as its label (label, value); a value not
+    /// listed shows as it is.
+    Choice(&'static str, &'static [(&'static str, &'static str)]),
+    /// The widget's own Width | Height, each fixed, infinite, in % or unset, with their ⚙ (right::size_pair): a row
+    /// of its own (`Row::Editor`), as it draws its labels.
+    Size,
+    /// X and Y fields, reset and the 3×3 grid on `align`, the children's alignment (right::align_grid).
+    AlignGrid,
     Custom(fn(&mut Ui, &mut PanelCtx)),
 }
 
@@ -160,8 +168,10 @@ struct PanelRest<'a> {
 }
 
 fn edit_ctx(ui: &mut Ui, editor: &Editor, ctx: &mut PanelCtx) {
-    if let Editor::Custom(f) = editor {
-        return f(ui, ctx);
+    match editor {
+        Editor::Custom(f) => return f(ui, ctx),
+        Editor::Size => return size_pair(ui, ctx.kind, ctx.id, ctx.props, ctx.bindings, ctx.choices),
+        _ => {}
     }
     let (kind, id) = (ctx.kind, ctx.id);
     edit(ui, editor, kind, id, &mut PanelRest { props: &mut *ctx.props, theme: ctx.theme });
@@ -298,6 +308,16 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             let mut value = get(kind, p, prop).as_f64().unwrap_or_default() as f32;
             if value_box(ui, (*salt, id), &mut value) { set_if_changed(kind, p, prop, serde_json::json!(value)); }
         }
-        Editor::Custom(_) => {}
+        Editor::Choice(prop, choices) => {
+            let current = get(kind, p, prop).as_str().unwrap_or_default().to_string();
+            let shown = choices.iter().find(|(_, value)| *value == current).map_or(current.as_str(), |(label, _)| *label);
+            let mut picked = None;
+            dropdown(ui, shown, |ui| {
+                for (label, value) in choices.iter() { if ui.selectable_label(current == *value, *label).clicked() { picked = Some(*value); ui.close(); } }
+            });
+            if let Some(value) = picked { set_if_changed(kind, p, prop, serde_json::json!(value)); }
+        }
+        Editor::AlignGrid => align_grid(ui, &mut p.align),
+        Editor::Size | Editor::Custom(_) => {}
     }
 }

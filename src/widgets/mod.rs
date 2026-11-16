@@ -1,6 +1,6 @@
 //! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
-//! pilot; Divider, VerticalDivider and Spacer followed (phase 4); the other widgets still go through codegen.rs,
+//! pilot; Divider, VerticalDivider, Spacer, Wrap and Stack followed (phase 4); the other widgets still go through codegen.rs,
 //! right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
@@ -9,8 +9,10 @@
 pub mod divider;
 pub mod panel;
 pub mod spacer;
+pub mod stack;
 pub mod text;
 pub mod vertical_divider;
+pub mod wrap;
 
 use crate::model::{ColorRef, Kind, Node, Project, Props};
 use serde_json::{json, Map, Value};
@@ -62,6 +64,8 @@ pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
         Kind::Divider => Some(&divider::SPEC),
         Kind::VerticalDivider => Some(&vertical_divider::SPEC),
         Kind::Spacer => Some(&spacer::SPEC),
+        Kind::Wrap => Some(&wrap::SPEC),
+        Kind::Stack => Some(&stack::SPEC),
         _ => None,
     }
 }
@@ -74,6 +78,22 @@ pub fn no_rules(_: &Project, _: &Node) -> Vec<(u8, String)> {
 /// A value of the agent's JSON as the field's type.
 pub fn from<T: serde::de::DeserializeOwned>(name: &str, v: Value) -> Result<T, String> {
     serde_json::from_value(v.clone()).map_err(|_| format!("\"{name}\" can't be {v}"))
+}
+
+/// A choice kept as the panel's label (`"Space Between"`), as the agent reads it: its Flutter name from `choices`
+/// (label, name), or the label itself when it isn't listed.
+pub fn choice_value(choices: &[(&str, &str)], label: &str) -> Value {
+    json!(choices.iter().find(|(l, _)| *l == label).map_or(label, |(_, name)| *name))
+}
+
+/// A choice as the agent writes it, kept as the panel's label: a Flutter name of `choices`, or a label.
+pub fn choice_from(name: &str, choices: &[(&str, &'static str)], v: Value) -> Result<String, String> {
+    let s: String = from(name, v)?;
+    choices
+        .iter()
+        .find(|(label, flutter)| *label == s || *flutter == s)
+        .map(|(label, _)| label.to_string())
+        .ok_or_else(|| format!("\"{name}\" is one of {}", choices.iter().map(|(_, n)| *n).collect::<Vec<_>>().join(", ")))
 }
 
 /// A colour as the agent writes it: a theme colour name, "#RRGGBB" or "#AARRGGBB", `{"Hex": "#…"}`, the stored

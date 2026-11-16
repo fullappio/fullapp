@@ -862,6 +862,22 @@ impl<'a> Gen<'a> {
         }
     }
 
+    /// The children of `n` for a call written at `ind` (crate::dart::Child::Lines): `children: <Widget>[…],` or the
+    /// generated list, at the arguments' level, separated by `sep` when given.
+    pub(crate) fn children_block(&mut self, n: &Node, ind: usize, sep: Option<String>) -> crate::dart::Block {
+        self.block(ind + 1, |g, at| g.children_sep(n, at, sep))
+    }
+
+    /// The code `write` writes at level `ind`, taken out of the output as a block to print at that level. It is
+    /// written where it will be printed (an action's body in a callback sits at the margin whatever the depth),
+    /// and on this generator, so its imports reach `imports` and its use of the app state `uses_state`.
+    pub(crate) fn block(&mut self, ind: usize, write: impl FnOnce(&mut Self, usize)) -> crate::dart::Block {
+        let start = self.out.len();
+        write(self, ind);
+        let text = self.out.split_off(start);
+        crate::dart::block(&text, ind)
+    }
+
     /// A generated list's items expression and item variable name.
     /// One table column (DataColumn2, 0x4672c4): the header's label, its fixed width and sort.
     fn data_column(&mut self, header: &Node, ind: usize, prefix: &str) {
@@ -1382,6 +1398,14 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::spacer::code(self, n);
                 self.call(&c, ind);
             }
+            Kind::Wrap => {
+                let c = crate::widgets::wrap::code(self, n, ind);
+                self.call(&c, ind);
+            }
+            Kind::Stack => {
+                let c = crate::widgets::stack::code(self, n, ind);
+                self.call(&c, ind);
+            }
             Kind::Timer => {
                 let f = &p.form;
                 self.line(ind, &format!("FlutterFlowTimer(initialTime: {}, style: {}, countUp: {}, format: {}, updateInterval: {}),", (p.value * 1000.0) as i64,
@@ -1589,12 +1613,6 @@ impl<'a> Gen<'a> {
                 }
                 self.line(ind, "),");
             }
-            Kind::Stack => {
-                self.line(ind, "Stack(");
-                self.line(ind + 1, &format!("alignment: {},", p.align.dart()));
-                self.children(n, ind + 1);
-                self.line(ind, "),");
-            }
             Kind::ListView if crate::actions::uses_positioned_list(self.project, n) && self.dynamic_items(n).is_some() => {
                 self.scroll_listener(n, ind, Self::positioned_with_positions);
             }
@@ -1644,16 +1662,6 @@ impl<'a> Gen<'a> {
                 let primary = field("primary", false);
                 if primary != "false" { self.line(ind + 1, &format!("primary: {primary},")); }
                 if let Some(physics) = fields.get("physics").map(|i| i.value.clone()).filter(|v| !v.is_empty() && v != "Default") { self.line(ind + 1, &format!("physics: const {physics}(),")); }
-                self.children(n, ind + 1);
-                self.line(ind, "),");
-            }
-            Kind::Wrap => {
-                let f = &p.form;
-                let wrap = |s: &str| match s { "End" => "end", "Center" => "center", "Space Between" => "spaceBetween", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "start" };
-                let clip = match f.clip.as_str() { "Hard Edge" => "hardEdge", "Anti Alias" => "antiAlias", "Anti Alias With Save Layer" => "antiAliasWithSaveLayer", _ => "none" };
-                self.line(ind, &format!("Wrap(spacing: {:.1}, runSpacing: {:.1}, direction: Axis.{}, alignment: WrapAlignment.{}, runAlignment: WrapAlignment.{}, crossAxisAlignment: WrapCrossAlignment.{}, verticalDirection: VerticalDirection.{}, clipBehavior: Clip.{clip},",
-                    self.number(p, "spacing", p.spacing), f.run_spacing, if f.wrap_vertical { "vertical" } else { "horizontal" }, wrap(&f.wrap_alignment), wrap(&f.run_alignment),
-                    match f.wrap_cross.as_str() { "End" => "end", "Center" => "center", _ => "start" }, if f.vertical_up { "up" } else { "down" }));
                 self.children(n, ind + 1);
                 self.line(ind, "),");
             }

@@ -1,5 +1,9 @@
 //! Dart code as a tree (PLAN_MIGRATION.md, phase 3): a widget's code is built as calls with their arguments, then
 //! printed in the generator's layout. Nothing reads generated text back to change it.
+//!
+//! A widget with children holds the code the generator wrote for them (`Child::Lines`): `Gen::children_block` writes
+//! them where the call will be printed, so their imports land in `Gen::imports` as they are written, and the
+//! printer puts each line back at its level.
 
 /// One constructor or function call: `name(inline…, args…, child)`.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -25,6 +29,29 @@ pub enum Child {
     Inline(Box<Call>),
     /// A `child:` line after the arguments, then the child two levels in.
     Line(Box<Call>),
+    /// Code the generator wrote for child nodes (`children: <Widget>[…],`, a generated list…), after the arguments
+    /// and at their level (see `block`).
+    Lines(Block),
+}
+
+/// Lines of generated code: `Some(n)`, n levels below the block's level; `None`, a line the generator writes at the
+/// margin whatever the depth (an action's body in a callback, `Gen::callback_body`), printed as it is.
+pub type Block = Vec<(Option<usize>, String)>;
+
+/// The lines of `text`, code the generator wrote at level `ind` (two spaces a level), as a block printed at that
+/// level. A line indented less than `ind` was written at the margin and stays there; a line's spaces beyond its
+/// levels stay in its text, so printing the block at `ind` gives back `text` exactly (the generator ends every line).
+pub fn block(text: &str, ind: usize) -> Block {
+    text.split_terminator('\n')
+        .map(|line| {
+            let spaces = line.len() - line.trim_start_matches(' ').len();
+            if spaces < 2 * ind {
+                return (None, line.to_string());
+            }
+            let level = (spaces - 2 * ind) / 2;
+            (Some(level), line[2 * (ind + level)..].to_string())
+        })
+        .collect()
 }
 
 impl Call {
@@ -56,6 +83,12 @@ impl Call {
         self
     }
 
+    /// The code of the children, written by the generator (`Gen::children_block`).
+    pub fn children(mut self, lines: Block) -> Call {
+        self.child = Some(Child::Lines(lines));
+        self
+    }
+
     pub fn one_line(mut self) -> Call {
         self.one_line = true;
         self
@@ -77,7 +110,7 @@ impl Call {
         Some(self.args.remove(i).1)
     }
 
-    /// Every import of this call and the calls in it.
+    /// Every import of this call and the calls in it (the generator keeps those of the children's code it wrote).
     pub fn all_imports(&self) -> Vec<&'static str> {
         let mut v = self.imports.clone();
         if let Some(Child::Inline(c) | Child::Line(c)) = &self.child {
@@ -107,6 +140,14 @@ impl Call {
                 out.push((ind + 1, "child:".into()));
                 c.lines(ind + 2, out);
             }
+            Some(Child::Lines(block)) => {
+                if !self.inline.is_empty() { head.push(','); }
+                out.push((ind, head));
+                self.arg_lines(ind + 1, out);
+                for (level, line) in block {
+                    out.push((level.map_or(0, |l| ind + 1 + l), line.clone()));
+                }
+            }
             None => {
                 if !self.inline.is_empty() { head.push(','); }
                 out.push((ind, head));
@@ -116,12 +157,15 @@ impl Call {
         out.push((ind, "),".into()));
     }
 
-    /// The call on one line, without the comma after it; a child is written on the same line, whatever its layout.
+    /// The call on one line, without the comma after it; a child is written on the same line, whatever its layout,
+    /// and the children's lines joined by a space.
     pub fn flat(&self) -> String {
         let mut parts = self.inline.clone();
         parts.extend(self.args.iter().map(|(name, value)| format!("{name}: {value}")));
-        if let Some(Child::Inline(c) | Child::Line(c)) = &self.child {
-            parts.push(format!("child: {}", c.flat()));
+        match &self.child {
+            Some(Child::Inline(c) | Child::Line(c)) => parts.push(format!("child: {}", c.flat())),
+            Some(Child::Lines(block)) => parts.push(block.iter().map(|(_, l)| l.trim()).collect::<Vec<_>>().join(" ").trim_end_matches(',').to_string()),
+            None => {}
         }
         format!("{}({}{})", self.name, if self.pad { " " } else { "" }, parts.join(", "))
     }
@@ -163,5 +207,25 @@ mod tests {
         let padded = Call::new("SizedBox").one_line().inline("x").child_line(Call::new("VerticalDivider").pad().arg("thickness", "2.0"));
         assert_eq!(print(&padded), "SizedBox(x, child: VerticalDivider( thickness: 2.0)),\n");
         assert_eq!(Call::new("Row").pad().flat(), "Row( )");
+    }
+
+    #[test]
+    fn children_written_by_the_generator() {
+        // Written at level 1: the list one level in, an argument on the first line, a line at the margin (a
+        // callback's body), a line with one space more than its level.
+        let text = "  children: <Widget>[\n    Switch(onChanged: (v) async {\nsafeSetState(() {});\n}),\n     odd,\n  ],\n";
+        let lines = block(text, 1);
+        assert_eq!(lines[0], (Some(0), "children: <Widget>[".to_string()));
+        assert_eq!(lines[2], (None, "safeSetState(() {});".to_string()));
+        assert_eq!(lines[4], (Some(1), " odd,".to_string()));
+        let wrap = Call::new("Wrap").inline("spacing: 8.0").children(lines.clone());
+        assert_eq!(print(&wrap), format!("Wrap(spacing: 8.0,\n{text}),\n"));
+        // Printed where it was written, the block gives the text back; elsewhere, only the margin lines stay put.
+        let stack = Call::new("Stack").arg("alignment", "a").children(lines);
+        let mut at_two = vec![];
+        stack.lines(2, &mut at_two);
+        let printed: String = at_two.iter().map(|(i, l)| format!("{}{l}\n", "  ".repeat(*i))).collect();
+        assert_eq!(printed, "    Stack(\n      alignment: a,\n      children: <Widget>[\n        Switch(onChanged: (v) async {\nsafeSetState(() {});\n}),\n         odd,\n      ],\n    ),\n");
+        assert_eq!(Call::new("Stack").children(block("  children: [\n    x,\n  ],\n", 1)).flat(), "Stack(children: [ x, ])");
     }
 }

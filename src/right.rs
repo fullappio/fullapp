@@ -611,7 +611,7 @@ fn size_cell_with(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, v
 }
 
 /// The widget's own Width and Height as the original's pair (two half columns).
-fn size_pair(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
+pub(crate) fn size_pair(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
     ui.columns(2, |cols| {
         for (col, (label, key)) in [("Width", "width"), ("Height", "height")].into_iter().enumerate() {
             let ui = &mut cols[col];
@@ -1352,7 +1352,7 @@ fn options_editor(ui: &mut Ui, opts: &mut Vec<String>) {
 }
 
 /// Alignment as the live capture: X and Y fields on the left, reset, and a 3×3 dot grid.
-fn align_grid(ui: &mut Ui, a: &mut Align9) {
+pub(crate) fn align_grid(ui: &mut Ui, a: &mut Align9) {
     let a_center = a.x == 0 && a.y == 0;
     ui.horizontal_top(|ui| {
         let grid = 95.0;
@@ -2595,7 +2595,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
-        Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer => {
+        Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
@@ -3163,7 +3163,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 else { p.spec.remove("safe_edges"); }
             }
         }
-        Kind::Row | Kind::Column | Kind::Flex | Kind::ListView | Kind::Wrap => {
+        Kind::Row | Kind::Column | Kind::Flex | Kind::ListView => {
             // FFFlexClass.internalPropertyEditors 0xd39f5c: "Is Horizontal" with its help text.
             if k == Kind::Flex {
                 // "Is Horizontal ⚙ …… ●", its help in the tooltip; then Main Axis Size (right/strips/flex).
@@ -3171,7 +3171,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     toggle(ui, &mut p.flex_horizontal).on_hover_text("Indicates whether the flex widget is horizontal (true) or vertical (false).");
                 });
             }
-            if k != Kind::ListView && k != Kind::Wrap {
+            if k != Kind::ListView {
                 // Lucide glyphs (lucide_icons_flutter 3.1.14 codepoints.json) and the tooltips
                 // of the App strings, in the captures' order.
                 let horizontal = k == Kind::Row || (k == Kind::Flex && p.flex_horizontal);
@@ -3243,37 +3243,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 } else if k == Kind::Row {
                     switch_line(ui, "Use Intrinsic Height", false, &mut sc.intrinsic).on_hover_text("Wraps the row in an IntrinsicHeight widget, making all children match the height of the tallest child. This can be expensive performance-wise.");
                 }
-            } else if k == Kind::Wrap {
-                // right/wrap: Spacing | Run Spacing, Direction, Alignment, Run Alignment, Cross Axis
-                // Alignment, Vertical Direction, Clip Behavior.
-                let f = &mut p.form;
-                ui.columns(2, |cols| {
-                    property_row!(&mut cols[0], "Spacing", |ui| { value_box(ui, ("wrap-spacing", id), &mut p.spacing); });
-                    cols[1].label(RichText::new("Run Spacing").color(MUTED).size(12.5));
-                    value_box(&mut cols[1], ("wrap-run", id), &mut f.run_spacing);
-                });
-                let choose = |ui: &mut Ui, label: &str, value: &mut String, options: &[&str]| {
-                    ui.label(RichText::new(label).color(MUTED).size(12.5));
-                    let current = value.clone();
-                    dropdown(ui, &current, |ui| {
-                        for o in options { if ui.selectable_label(current == *o, *o).clicked() { *value = o.to_string(); ui.close(); } }
-                    });
-                };
-                ui.label(RichText::new("Direction").color(MUTED).size(12.5));
-                dropdown(ui, if f.wrap_vertical { "Vertical" } else { "Horizontal" }, |ui| {
-                    if ui.selectable_label(!f.wrap_vertical, "Horizontal").clicked() { f.wrap_vertical = false; ui.close(); }
-                    if ui.selectable_label(f.wrap_vertical, "Vertical").clicked() { f.wrap_vertical = true; ui.close(); }
-                });
-                let aligns = ["Start", "End", "Center", "Space Between", "Space Around", "Space Evenly"];
-                choose(ui, "Alignment", &mut f.wrap_alignment, &aligns);
-                choose(ui, "Run Alignment", &mut f.run_alignment, &aligns);
-                choose(ui, "Cross Axis Alignment", &mut f.wrap_cross, &["Start", "End", "Center"]);
-                ui.label(RichText::new("Vertical Direction").color(MUTED).size(12.5));
-                dropdown(ui, if f.vertical_up { "Up" } else { "Down" }, |ui| {
-                    if ui.selectable_label(!f.vertical_up, "Down").clicked() { f.vertical_up = false; ui.close(); }
-                    if ui.selectable_label(f.vertical_up, "Up").clicked() { f.vertical_up = true; ui.close(); }
-                });
-                choose(ui, "Clip Behavior", &mut f.clip, &["No clip", "Hard Edge", "Anti Alias", "Anti Alias With Save Layer"]);
             }
             // FFListViewClass.internalPropertyEditors (0xd62f48): Start at End, Reorderable, Drag Handle.
             if k == Kind::ListView {
@@ -3346,12 +3315,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     }
                 }
             }
-        }
-        Kind::Stack => {
-            // right/strips/stack: Width | Height, Default Child Alignment.
-            size_pair(ui, k, id, p, &mut bindings, &binding_choices);
-            ui.label(RichText::new("Default Child Alignment").color(MUTED).size(12.5));
-            align_grid(ui, &mut p.align);
         }
         Kind::GridView => {
             // right/gridview: Is Horizontal, Cross Axis Count | Cross Axis Spacing, Main Axis
