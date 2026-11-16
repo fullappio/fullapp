@@ -1254,7 +1254,7 @@ pub(crate) fn seg_bar(ui: &mut Ui, id: impl std::hash::Hash, options: &[(char, &
 
 /// A switch for a widget field kept in the node's widget fields (ListView's Shrink Wrap…).
 /// field_switch with ⚙: the variable is kept in the field's Input (right/strips/gridview).
-fn field_switch_bound(ui: &mut Ui, id: u64, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &'static str, label: &str, default: bool, choices: &[crate::bindings::Choice]) {
+pub(crate) fn field_switch_bound(ui: &mut Ui, id: u64, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &'static str, label: &str, default: bool, choices: &[crate::bindings::Choice]) {
     let mut held: crate::bindings::Bindings = fields.get(key).and_then(|i| i.variable.as_ref()).map(|b| [(key.to_string(), (**b).clone())].into_iter().collect()).unwrap_or_default();
     let mut on = fields.get(key).map(|i| i.value == "true").unwrap_or(default);
     let before = on;
@@ -2323,7 +2323,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
-        | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile | Kind::ListView => {
+        | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile | Kind::ListView
+        | Kind::GridView | Kind::StaggeredView => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2337,42 +2338,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     None => {}
                 }
             }
-        }
-        Kind::GridView => {
-            // right/gridview: Is Horizontal, Cross Axis Count | Cross Axis Spacing, Main Axis
-            // Spacing | Child Aspect Ratio, Start | End Spacing, Shrink Wrap, Primary, Scroll Physics.
-            let fields = &mut n.inspector.widget_fields;
-            let mut horizontal = fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
-            let before = horizontal;
-            // Is Horizontal ⚙ (right/strips/gridview).
-            crate::bindings::row_inline(ui, "Is Horizontal", id, "scroll_horizontal", VarType::Boolean, &mut bindings, &binding_choices, |ui| { toggle(ui, &mut horizontal); });
-            if horizontal != before {
-                fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, if horizontal { "horizontal" } else { "vertical" }));
-            }
-            // Every number with ⚙ (right/strips/gridview).
-            let f = &mut p.form;
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let (columns, spacing, aspect) = (&mut p.columns, &mut p.spacing, &mut p.aspect);
-            ui.columns(2, |cols| {
-                // A whole number, as the original shows it ("3").
-                let mut count = *columns as i64;
-                crate::bindings::row_keyed(&mut cols[0], "Cross Axis Count", id, "columns", VarType::Integer, b, ch, |ui| { if number_box(ui, ("grid-count", id), &mut count) { *columns = count.max(1) as _; } });
-                crate::bindings::row_keyed(&mut cols[1], "Cross Axis Spacing", id, "spacing", VarType::Double, b, ch, |ui| { value_box(ui, ("grid-cross", id), spacing); });
-            });
-            ui.columns(2, |cols| {
-                let mut main = f.main_spacing.unwrap_or(*spacing);
-                crate::bindings::row_keyed(&mut cols[0], "Main Axis Spacing", id, "main_spacing", VarType::Double, b, ch, |ui| { if value_box(ui, ("grid-main", id), &mut main) { f.main_spacing = Some(main); } });
-                crate::bindings::row_keyed(&mut cols[1], "Child Aspect Ratio", id, "aspect", VarType::Double, b, ch, |ui| { value_box(ui, ("grid-ratio", id), aspect); });
-            });
-            let lv = &mut p.list_view;
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Start Spacing", id, "start_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("grid-start", id), &mut lv.start_spacing));
-                crate::bindings::row_keyed(&mut cols[1], "End Spacing", id, "end_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("grid-end", id), &mut lv.end_spacing));
-            });
-            // Shrink Wrap ⚙ and Primary ⚙ (right/strips/gridview).
-            field_switch_bound(ui, id, fields, "shrinkWrap", "Shrink Wrap", true, &binding_choices);
-            field_switch_bound(ui, id, fields, "primary", "Primary", false, &binding_choices);
-            crate::widgets::list_view::physics_choice(ui, "grid-physics", id, fields);
         }
         // FFPageViewClass.internalPropertyEditors (0xd6c26c), laid out as right/strips/pageview:
         // the pair, Axis, three switches, Margin, Initial Page Index, then "Indicator Properties".
@@ -3814,35 +3779,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, vars
                         if value_box(ui, ("car-delay", id), &mut v) { c.auto_play_delay_ms = v.max(0.0) as u32; }
                     });
                 });
-            }
-        }
-        Kind::StaggeredView => {
-            // right/strips/staggeredview.
-            let f = &mut p.form;
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Cross Axis Count", id, "cross_axis_count", VarType::Integer, bindings, binding_choices, |ui| {
-                    let mut v = p.columns as f32;
-                    if value_box(ui, ("sv-count", id), &mut v) { p.columns = (v.round() as i64).max(1) as _; }
-                });
-                crate::bindings::row_keyed(&mut cols[1], "Cross Axis Spacing", id, "cross_axis_spacing", VarType::Double, bindings, binding_choices, |ui| { value_box(ui, ("sv-cross", id), &mut p.spacing); });
-            });
-            ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-                crate::bindings::row_keyed(ui, "Main Axis Spacing", id, "main_axis_spacing", VarType::Double, bindings, binding_choices, |ui| {
-                    let mut main = f.main_spacing.unwrap_or(p.spacing);
-                    if value_box(ui, ("sv-main", id), &mut main) { f.main_spacing = Some(main); }
-                });
-            });
-            let lv = &mut p.list_view;
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Start Spacing", id, "start_spacing", VarType::Double, bindings, binding_choices, |ui| { optional_box(ui, ("sv-start", id), &mut lv.start_spacing); });
-                crate::bindings::row_keyed(&mut cols[1], "End Spacing", id, "end_spacing", VarType::Double, bindings, binding_choices, |ui| { optional_box(ui, ("sv-end", id), &mut lv.end_spacing); });
-            });
-            let mut shrink = p.spec.get("shrink_wrap").map(|v| v == "true").unwrap_or(false);
-            if switch_line(ui, "Shrink Wrap", false, &mut shrink).changed() { p.spec.insert("shrink_wrap".into(), shrink.to_string()); }
-            ui.label(RichText::new("Scrollable").color(MUTED).size(12.5));
-            let scroll = p.spec.get("scrollable").map(|v| v != "false").unwrap_or(true);
-            if let Some(i) = seg_bar(ui, ("sv-scroll", id), &[('\u{e1b7}', "Not scrollable"), ('\u{e1c7}', "Scroll vertically")], usize::from(scroll)) {
-                p.spec.insert("scrollable".into(), (i == 1).to_string());
             }
         }
         Kind::SwipeableStack | Kind::FlippableCard => {

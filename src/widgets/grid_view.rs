@@ -1,0 +1,230 @@
+//! GridView in the widget registry (PLAN_MIGRATION.md, phase 4, family 4): its children in a fixed number of columns
+//! (`GridView(` with a SliverGridDelegateWithFixedCrossAxisCount, right/strips/gridview). Its children may be
+//! generated from a list (crate::inspector's Generate Dynamic Children); the backend query around it (FFBackendQuery,
+//! infinite scroll) is a wrapper of `Gen::node_inner`, as for every widget. A Scroll To action gives it a controller.
+//!
+//! Axis, Shrink Wrap, Primary and Scroll Physics aren't props: they are the Additional Properties fields
+//! "scrollDirection", "shrinkWrap", "primary" and "physics" of the widget's inspector, ListView's table
+//! (`list_view::ADVANCED`, its Scroll Physics dropdown `list_view::physics_choice`); the panel shows Axis as Is
+//! Horizontal, with a ⚙ (binding "scroll_horizontal"), and Shrink Wrap and Primary with a ⚙ of their own (the field's
+//! variable). Start / End Spacing are Row's, Column's and ListView's props (crate::widgets::flex); the grid's padding
+//! along its axis.
+//!
+//! Kept as it is (PLAN_MIGRATION.md, bugs): the code writes scrollDirection, shrinkWrap, primary and physics itself,
+//! and `inspector::apply_advanced` writes the fields again (only `shrinkWrap: true,` is replaced, as for every widget):
+//! a grid with one of them set has the argument twice.
+
+use super::panel::{Cell, Editor, PanelCtx, Row};
+use super::{from, PropSpec, PropType, WidgetSpec};
+use crate::codegen::{scroll_controller, Gen};
+use crate::dart::Call;
+use crate::model::{Kind, Node, VarType};
+use crate::right::{field_switch_bound, number_box, toggle, value_box};
+use egui::Ui;
+use serde_json::json;
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::GridView,
+    description: "Its children in a fixed number of columns (crossAxisCount), each of the same aspect ratio; its children may be generated from a list. Axis, Shrink Wrap, Primary and Scroll Physics are the Additional Properties fields scrollDirection (vertical / horizontal; the panel's Is Horizontal, whose ⚙ is the binding scroll_horizontal), shrinkWrap, primary and physics (a ScrollPhysics class or Default).",
+    props: &PROPS,
+    rules: super::rules::multi_child,
+    panel: &PANEL,
+    sections: &[],
+};
+
+/// The number of columns (or rows on a horizontal grid): `columns`, shared with StaggeredView. Not `columns`: a
+/// PinCode's length is that stored field too, the Flutter name says what it is here.
+pub(super) const CROSS_AXIS_COUNT: PropSpec = PropSpec { name: "crossAxisCount", label: "Cross Axis Count", ty: PropType::Integer, optional: false,
+    help: "the number of columns (rows on a horizontal grid); the panel keeps it at 1 or more", binding: Some("columns"), fields: &["columns"],
+    get: |p| json!(p.columns), set: |p, v| { p.columns = from("crossAxisCount", v)?; Ok(()) } };
+
+/// The space between two columns: `spacing` (not `spacing`, whose meaning is the space between two items of a Row).
+pub(super) const CROSS_AXIS_SPACING: PropSpec = PropSpec { name: "crossAxisSpacing", label: "Cross Axis Spacing", ty: PropType::Number, optional: false,
+    help: "the space between two columns (rows on a horizontal grid)", binding: Some("spacing"), fields: &["spacing"],
+    get: |p| json!(p.spacing), set: |p, v| { p.spacing = from("crossAxisSpacing", v)?; Ok(()) } };
+
+/// The space between two rows: `form.main_spacing`, null while it follows crossAxisSpacing.
+pub(super) const MAIN_AXIS_SPACING: PropSpec = PropSpec { name: "mainAxisSpacing", label: "Main Axis Spacing", ty: PropType::Number, optional: true,
+    help: "the space between two rows (columns on a horizontal grid); null: crossAxisSpacing", binding: Some("main_spacing"), fields: &["form.main_spacing"],
+    get: |p| json!(p.form.main_spacing), set: |p, v| { p.form.main_spacing = from("mainAxisSpacing", v)?; Ok(()) } };
+
+static PROPS: [PropSpec; 6] = [
+    CROSS_AXIS_COUNT,
+    CROSS_AXIS_SPACING,
+    MAIN_AXIS_SPACING,
+    PropSpec { name: "childAspectRatio", label: "Child Aspect Ratio", ty: PropType::Number, optional: false,
+        help: "each child's width over its height (along the cross axis over the main axis)", binding: Some("aspect"), fields: &["aspect"],
+        get: |p| json!(p.aspect), set: |p, v| { p.aspect = from("childAspectRatio", v)?; Ok(()) } },
+    PropSpec { help: "the grid's padding before its first row (column on a horizontal grid); null for none", ..super::flex::START_SPACING },
+    PropSpec { help: "the grid's padding after its last row (column on a horizontal grid); null for none", ..super::flex::END_SPACING },
+];
+
+/// Start | End Spacing ⚙, each in a box that stays empty while unset (`salt` the boxes' ids): a GridView's, a
+/// StaggeredView's.
+pub(super) const fn ends(start: &'static str, end: &'static str) -> Row {
+    Row::Columns([
+        Cell::bound("Start Spacing", "start_spacing", VarType::Double, Editor::OptionalBox("startSpacing", start)),
+        Cell::bound("End Spacing", "end_spacing", VarType::Double, Editor::OptionalBox("endSpacing", end)),
+    ])
+}
+
+/// The GridView Properties section (right/gridview, right/strips/gridview): Is Horizontal ⚙, Cross Axis Count ⚙ |
+/// Cross Axis Spacing ⚙, Main Axis Spacing ⚙ | Child Aspect Ratio ⚙, Start | End Spacing ⚙, Shrink Wrap ⚙, Primary
+/// ⚙, Scroll Physics.
+static PANEL: [Row; 6] = [
+    Row::Editor(Editor::Custom(is_horizontal)),
+    Row::Editor(Editor::Custom(count_and_cross_spacing)),
+    Row::Editor(Editor::Custom(main_spacing_and_ratio)),
+    ends("grid-start", "grid-end"),
+    Row::Editor(Editor::Custom(scroll_fields)),
+    Row::Editor(Editor::Custom(|ui, ctx| super::list_view::physics_choice(ui, "grid-physics", ctx.id, ctx.fields))),
+];
+
+/// Is Horizontal ⚙: the Additional Properties field "scrollDirection" (horizontal / vertical), its ⚙ the binding
+/// "scroll_horizontal".
+fn is_horizontal(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let fields = &mut *ctx.fields;
+    let mut horizontal = fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+    let before = horizontal;
+    crate::bindings::row_inline(ui, "Is Horizontal", ctx.id, "scroll_horizontal", VarType::Boolean, ctx.bindings, ctx.choices, |ui| { toggle(ui, &mut horizontal); });
+    if horizontal != before {
+        fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, if horizontal { "horizontal" } else { "vertical" }));
+    }
+}
+
+/// Cross Axis Count ⚙ (a whole number, as the original shows it: "3"; 1 or more) | Cross Axis Spacing ⚙.
+fn count_and_cross_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let id = ctx.id;
+    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
+    let p = &mut *ctx.props;
+    let (columns, spacing) = (&mut p.columns, &mut p.spacing);
+    ui.columns(2, |cols| {
+        let mut count = *columns as i64;
+        crate::bindings::row_keyed(&mut cols[0], "Cross Axis Count", id, "columns", VarType::Integer, b, ch, |ui| { if number_box(ui, ("grid-count", id), &mut count) { *columns = count.max(1) as _; } });
+        crate::bindings::row_keyed(&mut cols[1], "Cross Axis Spacing", id, "spacing", VarType::Double, b, ch, |ui| { value_box(ui, ("grid-cross", id), spacing); });
+    });
+}
+
+/// Main Axis Spacing ⚙ (the cross one while unset, stored once typed) | Child Aspect Ratio ⚙.
+fn main_spacing_and_ratio(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let id = ctx.id;
+    let (b, ch) = (&mut *ctx.bindings, ctx.choices);
+    let p = &mut *ctx.props;
+    let (f, spacing, aspect) = (&mut p.form, p.spacing, &mut p.aspect);
+    ui.columns(2, |cols| {
+        let mut main = f.main_spacing.unwrap_or(spacing);
+        crate::bindings::row_keyed(&mut cols[0], "Main Axis Spacing", id, "main_spacing", VarType::Double, b, ch, |ui| { if value_box(ui, ("grid-main", id), &mut main) { f.main_spacing = Some(main); } });
+        crate::bindings::row_keyed(&mut cols[1], "Child Aspect Ratio", id, "aspect", VarType::Double, b, ch, |ui| { value_box(ui, ("grid-ratio", id), aspect); });
+    });
+}
+
+/// Shrink Wrap ⚙ (on unless set) and Primary ⚙: Additional Properties fields, the ⚙ their variable.
+fn scroll_fields(ui: &mut Ui, ctx: &mut PanelCtx) {
+    field_switch_bound(ui, ctx.id, ctx.fields, "shrinkWrap", "Shrink Wrap", true, ctx.choices);
+    field_switch_bound(ui, ctx.id, ctx.fields, "primary", "Primary", false, ctx.choices);
+}
+
+/// `GridView(`: its controller when a Scroll To action moves it, its padding (Start / End Spacing or their variables
+/// along its axis, else `EdgeInsets.zero`), the delegate (count, spacings and aspect ratio, each maybe a variable),
+/// Is Horizontal (or its variable), Shrink Wrap and Primary (or their variables), Scroll Physics, then its children.
+pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+    let p = &n.props;
+    let (lead_v, trail_v) = (p.list_view.start_spacing.unwrap_or(0.0), p.list_view.end_spacing.unwrap_or(0.0));
+    let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+    // Start / End Spacing or their variables (⚙: right/strips/gridview).
+    let lead = crate::bindings::dart_value(g.project, p, "start_spacing").unwrap_or_else(|| format!("{lead_v:.1}"));
+    let trail = crate::bindings::dart_value(g.project, p, "end_spacing").unwrap_or_else(|| format!("{trail_v:.1}"));
+    let padding = if lead_v > 0.0 || trail_v > 0.0 || p.bindings.contains_key("start_spacing") || p.bindings.contains_key("end_spacing") {
+        if horizontal { format!("EdgeInsets.fromLTRB({lead}, 0, {trail}, 0)") } else { format!("EdgeInsets.fromLTRB(0, {lead}, 0, {trail})") }
+    } else {
+        "EdgeInsets.zero".to_string()
+    };
+    let delegate = format!("SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: {}, crossAxisSpacing: {:.1}, mainAxisSpacing: {:.1}, childAspectRatio: {:.2})",
+        g.number(p, "columns", p.columns), g.number(p, "spacing", p.spacing), g.number(p, "main_spacing", p.form.main_spacing.unwrap_or(p.spacing)), g.number(p, "aspect", p.aspect));
+    // Is Horizontal, Shrink Wrap, Primary (each possibly a variable) and Scroll Physics.
+    let fields = &n.inspector.widget_fields;
+    let field = |key: &str, default: bool| match fields.get(key) {
+        Some(i) => i.variable.as_ref().map(|b| b.dart(g.project)).unwrap_or_else(|| (i.value == "true").to_string()),
+        None => default.to_string(),
+    };
+    let direction = match crate::bindings::dart_value(g.project, p, "scroll_horizontal") {
+        Some(v) => Some(format!("({v}) ? Axis.horizontal : Axis.vertical")),
+        None => horizontal.then(|| "Axis.horizontal".to_string()),
+    };
+    let primary = field("primary", false);
+    let physics = fields.get("physics").map(|i| i.value.clone()).filter(|v| !v.is_empty() && v != "Default");
+    let c = Call::new("GridView")
+        .arg_if(crate::actions::scroll_targets(g.project).contains(&n.id.to_string()), "controller", || scroll_controller(n.id))
+        .arg("padding", padding)
+        .arg("gridDelegate", delegate)
+        .arg_if(direction.is_some(), "scrollDirection", || direction.clone().unwrap_or_default())
+        .arg("shrinkWrap", field("shrinkWrap", true))
+        .arg_if(primary != "false", "primary", || primary.clone())
+        .arg_if(physics.is_some(), "physics", || format!("const {}()", physics.clone().unwrap_or_default()));
+    c.children(g.children_block(n, ind, None))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project, VarType};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::GridView).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!(props["crossAxisCount"]["default"], json!(2));
+        assert_eq!(props["crossAxisCount"]["type"], json!("integer"));
+        assert_eq!(props["crossAxisCount"]["bindable"], json!("columns"));
+        assert_eq!(props["crossAxisSpacing"]["default"], json!(10.0));
+        assert_eq!(props["crossAxisSpacing"]["bindable"], json!("spacing"));
+        assert_eq!(props["mainAxisSpacing"]["default"], Value::Null);
+        assert_eq!(props["mainAxisSpacing"]["nullable"], json!(true));
+        assert_eq!(props["mainAxisSpacing"]["bindable"], json!("main_spacing"));
+        assert_eq!(props["childAspectRatio"]["default"], json!(1.0));
+        assert_eq!(props["childAspectRatio"]["bindable"], json!("aspect"));
+        assert_eq!(props["startSpacing"]["bindable"], json!("start_spacing"));
+        assert_eq!(props["endSpacing"]["default"], Value::Null);
+        // The Additional Properties fields and Is Horizontal's binding are told in the description.
+        let description = schema["description"].as_str().unwrap();
+        for field in ["scrollDirection", "shrinkWrap", "primary", "physics", "scroll_horizontal"] {
+            assert!(description.contains(field), "{field}");
+        }
+    }
+
+    /// The agent's props reach the grid and its Dart: three columns, both spacings, the aspect ratio and Start / End
+    /// Spacing; null puts Main Axis Spacing back on the cross one; a wrong type is refused.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Grids");
+        let grid = Node::new(Kind::GridView).kids(vec![Node::new(Kind::Text), Node::new(Kind::Text)]);
+        let id = grid.id;
+        p.pages[0].root.children.push(grid);
+        let set = |p: &mut Project, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "crossAxisCount": 3, "crossAxisSpacing": 4.5, "mainAxisSpacing": 6, "childAspectRatio": 1.5, "startSpacing": 16, "endSpacing": 8 })).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.columns, n.props.spacing, n.props.form.main_spacing, n.props.aspect), (3, 4.5, Some(6.0), 1.5));
+        assert_eq!((n.props.list_view.start_spacing, n.props.list_view.end_spacing), (Some(16.0), Some(8.0)));
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("padding: EdgeInsets.fromLTRB(0, 16.0, 0, 8.0),"), "{code}");
+        assert!(code.contains("gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 4.5, mainAxisSpacing: 6.0, childAspectRatio: 1.50),"), "{code}");
+        // The agent reads back what it wrote; the stored fields the props hold aren't shown again.
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["crossAxisCount"], &view["props"]["mainAxisSpacing"], &view["props"]["childAspectRatio"]), (&json!(3), &json!(6.0), &json!(1.5)));
+        for stored in ["columns", "spacing", "aspect", "form", "list_view"] {
+            assert!(!view["props"].as_object().unwrap().contains_key(stored), "{stored}: {view}");
+        }
+        // Null: the main spacing follows the cross one again.
+        set(&mut p, json!({ "mainAxisSpacing": null })).unwrap();
+        assert_eq!(p.pages[0].root.find(id).unwrap().props.form.main_spacing, None);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("crossAxisSpacing: 4.5, mainAxisSpacing: 4.5,"), "{code}");
+        // An Additional Properties field set beside the props still goes into the grid.
+        p.pages[0].root.find_mut(id).unwrap().inspector.widget_fields.insert("physics".into(), crate::bindings::Input::literal(VarType::String, "NeverScrollableScrollPhysics"));
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("physics: const NeverScrollableScrollPhysics(),"), "{code}");
+        let e = set(&mut p, json!({ "crossAxisCount": "three" })).unwrap_err();
+        assert!(e.contains("\"crossAxisCount\" can't be \"three\""), "{e}");
+    }
+}

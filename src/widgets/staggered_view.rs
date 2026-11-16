@@ -1,0 +1,176 @@
+//! StaggeredView in the widget registry (PLAN_MIGRATION.md, phase 4, family 4): its children in columns of their own
+//! height, flutter_staggered_grid_view's `MasonryGridView.count` returned by a Builder that first lists them
+//! (`final children = [...];`, or the generated list: crate::inspector's Generate Dynamic Children). The package
+//! (flutter_staggered_grid_view) stays in codegen::PACKAGES. It shares GridView's props (crate::widgets::grid_view:
+//! crossAxisCount, crossAxisSpacing, mainAxisSpacing, the same stored fields) and Start / End Spacing (Row's, Column's,
+//! ListView's); Shrink Wrap and Scrollable are entries of its spec (`spec.shrink_wrap`, `spec.scrollable`). It is
+//! always vertical and has no Additional Properties fields.
+//!
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the panel's ⚙ (Cross Axis Count, Cross Axis Spacing, Main Axis
+//! Spacing, Start / End Spacing) are saved under their own keys and never exported (the export reads a variable on
+//! "spacing", which the panel never sets); Additional Flutter Properties are never written (they are looked for in a
+//! `StaggeredView(` the code doesn't have); a Cross Axis Count under 1 is written as 1.
+
+use super::panel::{Editor, PanelCtx, Row};
+use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
+use crate::app::MUTED;
+use crate::codegen::Gen;
+use crate::dart::Call;
+use crate::model::{Kind, Node, VarType};
+use crate::right::{seg_bar, switch_line, value_box};
+use egui::{vec2, RichText, Ui};
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::StaggeredView,
+    description: "Its children in a fixed number of columns (crossAxisCount), each child its own height (flutter_staggered_grid_view's MasonryGridView), always vertical; its children may be generated from a list.",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &PANEL,
+    sections: &[],
+};
+
+static PROPS: [PropSpec; 7] = [
+    PropSpec { help: "the number of columns; written as 1 when under 1; its ⚙ (cross_axis_count) isn't exported", binding: Some("cross_axis_count"), ..super::grid_view::CROSS_AXIS_COUNT },
+    PropSpec { help: "the space between two columns; its ⚙ (cross_axis_spacing) isn't exported", binding: Some("cross_axis_spacing"), ..super::grid_view::CROSS_AXIS_SPACING },
+    PropSpec { help: "the space between two children of a column; null: crossAxisSpacing; its ⚙ (main_axis_spacing) isn't exported", binding: Some("main_axis_spacing"),
+        ..super::grid_view::MAIN_AXIS_SPACING },
+    PropSpec { help: "the padding before the first row; null for none; its ⚙ isn't exported", ..super::flex::START_SPACING },
+    PropSpec { help: "the padding after the last row; null for none; its ⚙ isn't exported", ..super::flex::END_SPACING },
+    spec_prop!("shrinkWrap", "Shrink Wrap", PropType::Bool, SpecValue::Bool, "shrink_wrap", None, "as tall as its children instead of the space it is given; null: false"),
+    spec_prop!("scrollable", "Scrollable", PropType::Bool, SpecValue::Bool, "scrollable",
+        None, "false: not scrollable (NeverScrollableScrollPhysics); null: true, scrolls vertically"),
+];
+
+/// The StaggeredView Properties section (right/strips/staggeredview): Cross Axis Count ⚙ | Cross Axis Spacing ⚙,
+/// Main Axis Spacing ⚙ (half the width), Start | End Spacing ⚙, Shrink Wrap, Scrollable.
+static PANEL: [Row; 4] = [
+    Row::Editor(Editor::Custom(count_and_cross_spacing)),
+    Row::Editor(Editor::Custom(main_spacing)),
+    super::grid_view::ends("sv-start", "sv-end"),
+    Row::Editor(Editor::Custom(shrink_wrap_and_scrollable)),
+];
+
+/// Cross Axis Count ⚙ (a number box, rounded, 1 or more) | Cross Axis Spacing ⚙.
+fn count_and_cross_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let id = ctx.id;
+    let (bindings, binding_choices) = (&mut *ctx.bindings, ctx.choices);
+    let p = &mut *ctx.props;
+    ui.columns(2, |cols| {
+        crate::bindings::row_keyed(&mut cols[0], "Cross Axis Count", id, "cross_axis_count", VarType::Integer, bindings, binding_choices, |ui| {
+            let mut v = p.columns as f32;
+            if value_box(ui, ("sv-count", id), &mut v) { p.columns = (v.round() as i64).max(1) as _; }
+        });
+        crate::bindings::row_keyed(&mut cols[1], "Cross Axis Spacing", id, "cross_axis_spacing", VarType::Double, bindings, binding_choices, |ui| { value_box(ui, ("sv-cross", id), &mut p.spacing); });
+    });
+}
+
+/// Main Axis Spacing ⚙ in half the width: the cross one while unset, stored once typed.
+fn main_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let id = ctx.id;
+    let (bindings, binding_choices) = (&mut *ctx.bindings, ctx.choices);
+    let p = &mut *ctx.props;
+    let f = &mut p.form;
+    ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
+        crate::bindings::row_keyed(ui, "Main Axis Spacing", id, "main_axis_spacing", VarType::Double, bindings, binding_choices, |ui| {
+            let mut main = f.main_spacing.unwrap_or(p.spacing);
+            if value_box(ui, ("sv-main", id), &mut main) { f.main_spacing = Some(main); }
+        });
+    });
+}
+
+/// Shrink Wrap (off unless set) and Scrollable (Not scrollable | Scroll vertically, on unless set): spec entries,
+/// written only when changed.
+fn shrink_wrap_and_scrollable(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (id, p) = (ctx.id, &mut *ctx.props);
+    let mut shrink = p.spec.get("shrink_wrap").map(|v| v == "true").unwrap_or(false);
+    if switch_line(ui, "Shrink Wrap", false, &mut shrink).changed() { p.spec.insert("shrink_wrap".into(), shrink.to_string()); }
+    ui.label(RichText::new("Scrollable").color(MUTED).size(12.5));
+    let scroll = p.spec.get("scrollable").map(|v| v != "false").unwrap_or(true);
+    if let Some(i) = seg_bar(ui, ("sv-scroll", id), &[('\u{e1b7}', "Not scrollable"), ('\u{e1c7}', "Scroll vertically")], usize::from(scroll)) {
+        p.spec.insert("scrollable".into(), (i == 1).to_string());
+    }
+}
+
+/// `Builder(builder: (context) {`, `final children =` its children (or the generated list) `;`, then `return
+/// MasonryGridView.count(…);` on one line: the column count (1 or more), the main spacing (the cross one while unset),
+/// the cross spacing (or a variable on "spacing"), Shrink Wrap, NeverScrollableScrollPhysics when not scrollable,
+/// Start / End Spacing as its padding when either is set, and the children by index.
+pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+    let body = g.block(ind + 1, |g, at| {
+        g.line(at, "final children =");
+        if !g.dynamic_list(n, at + 1, "", None) { g.list(&n.children, at + 1); }
+        g.out.truncate(g.out.trim_end().len() - 1);
+        g.out.push_str(";\n");
+        let p = &n.props;
+        let lv = &p.list_view;
+        let scrollable = p.spec.get("scrollable").map(|v| v != "false").unwrap_or(true);
+        let c = Call::new("MasonryGridView.count").one_line().statement("return ")
+            .arg("crossAxisCount", p.columns.max(1).to_string())
+            .arg("mainAxisSpacing", format!("{:.1}", p.form.main_spacing.unwrap_or(p.spacing)))
+            .arg("crossAxisSpacing", format!("{:.1}", g.number(p, "spacing", p.spacing)))
+            .arg("shrinkWrap", p.spec.get("shrink_wrap").is_some_and(|v| v == "true").to_string())
+            .arg_if(!scrollable, "physics", || "const NeverScrollableScrollPhysics()".into())
+            .arg_if(lv.start_spacing.is_some() || lv.end_spacing.is_some(), "padding", || format!("EdgeInsets.fromLTRB(0, {:.1}, 0, {:.1})", lv.start_spacing.unwrap_or(0.0), lv.end_spacing.unwrap_or(0.0)))
+            .arg("itemCount", "children.length")
+            .arg("itemBuilder", "(context,index) => children[index]");
+        g.call(&c, at);
+    });
+    Call::new("Builder").function("builder: (context)", body)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Kind, Node, Project};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::StaggeredView).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::SPEC.props.len());
+        assert_eq!(props["crossAxisCount"]["type"], json!("integer"));
+        assert_eq!(props["crossAxisCount"]["bindable"], json!("cross_axis_count"));
+        assert_eq!(props["crossAxisSpacing"]["bindable"], json!("cross_axis_spacing"));
+        assert_eq!(props["mainAxisSpacing"]["bindable"], json!("main_axis_spacing"));
+        assert_eq!(props["mainAxisSpacing"]["default"], Value::Null);
+        assert_eq!(props["startSpacing"]["bindable"], json!("start_spacing"));
+        assert_eq!(props["shrinkWrap"]["type"], json!("boolean"));
+        assert_eq!(props["shrinkWrap"]["default"], Value::Null);
+        assert_eq!(props["scrollable"]["default"], Value::Null);
+        assert_eq!(props["scrollable"]["nullable"], json!(true));
+        // The variables the export ignores are said so.
+        assert!(props["crossAxisSpacing"]["help"].as_str().unwrap().contains("isn't exported"));
+    }
+
+    /// The agent's props reach the view and its Dart: three columns, both spacings, Start / End Spacing, Shrink Wrap
+    /// and not scrollable; null takes the spec entries back out; a wrong type is refused.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Staggered");
+        let view = Node::new(Kind::StaggeredView).kids(vec![Node::new(Kind::Text), Node::new(Kind::Text)]);
+        let id = view.id;
+        p.pages[0].root.children.push(view);
+        let set = |p: &mut Project, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "crossAxisCount": 3, "crossAxisSpacing": 4.5, "mainAxisSpacing": 6, "startSpacing": 8, "endSpacing": 2.5, "shrinkWrap": true, "scrollable": false })).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert_eq!((n.props.columns, n.props.spacing, n.props.form.main_spacing), (3, 4.5, Some(6.0)));
+        assert_eq!((n.props.spec.get("shrink_wrap").map(String::as_str), n.props.spec.get("scrollable").map(String::as_str)), (Some("true"), Some("false")));
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("return MasonryGridView.count(crossAxisCount: 3, mainAxisSpacing: 6.0, crossAxisSpacing: 4.5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(0, 8.0, 0, 2.5), itemCount: children.length, itemBuilder: (context,index) => children[index]);"), "{code}");
+        assert!(crate::codegen::pubspec(&p).text.contains("flutter_staggered_grid_view: 0.7.0"));
+        // The agent reads back what it wrote; the stored fields the props hold aren't shown again.
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!((&view["props"]["shrinkWrap"], &view["props"]["scrollable"], &view["props"]["crossAxisCount"]), (&json!(true), &json!(false), &json!(3)));
+        for stored in ["columns", "spacing", "spec", "form", "list_view"] {
+            assert!(!view["props"].as_object().unwrap().contains_key(stored), "{stored}: {view}");
+        }
+        // Null: Shrink Wrap and Scrollable back to their defaults (the entries taken out).
+        set(&mut p, json!({ "shrinkWrap": null, "scrollable": null, "mainAxisSpacing": null })).unwrap();
+        let n = p.pages[0].root.find(id).unwrap();
+        assert!(n.props.spec.get("shrink_wrap").is_none() && n.props.spec.get("scrollable").is_none() && n.props.form.main_spacing.is_none());
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("return MasonryGridView.count(crossAxisCount: 3, mainAxisSpacing: 4.5, crossAxisSpacing: 4.5, shrinkWrap: false, padding:"), "{code}");
+        let e = set(&mut p, json!({ "scrollable": "sideways" })).unwrap_err();
+        assert!(e.contains("\"scrollable\" can't be \"sideways\""), "{e}");
+    }
+}

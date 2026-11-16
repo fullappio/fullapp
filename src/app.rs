@@ -1423,13 +1423,6 @@ impl FlowApp {
                         v.push((severity, message, Some((pg.id, n.id))));
                     }
                 }
-                // Too many nested levels of dynamic children, for the multi-child widget still outside the registry
-                // (GridView); the others' rules give it.
-                if crate::widgets::spec(n.kind).is_none() {
-                    if let Some((severity, message)) = crate::widgets::rules::nested_dynamic(n) {
-                        v.push((severity, message, Some((pg.id, n.id))));
-                    }
-                }
             });
             if pg.root.children.is_empty() {
                 v.push((1, format!("{} is empty", pg.name), Some((pg.id, 0))));

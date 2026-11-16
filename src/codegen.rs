@@ -913,7 +913,7 @@ impl<'a> Gen<'a> {
         Some((list, camel(&dynamic.variable)))
     }
 
-    fn dynamic_list(&mut self, n: &Node, ind: usize, prefix: &str, sep: Option<String>) -> bool {
+    pub(crate) fn dynamic_list(&mut self, n: &Node, ind: usize, prefix: &str, sep: Option<String>) -> bool {
         let Some((list, variable)) = self.dynamic_items(n) else { return false };
         let template = &n.children[0];
         self.line(ind, &format!("{prefix}(() {{"));
@@ -1013,35 +1013,8 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::GridView => {
-                self.line(ind, "GridView(");
-                if crate::actions::scroll_targets(self.project).contains(&n.id.to_string()) {
-                    self.line(ind + 1, &format!("controller: {},", scroll_controller(n.id)));
-                }
-                let (lead_v, trail_v) = (p.list_view.start_spacing.unwrap_or(0.0), p.list_view.end_spacing.unwrap_or(0.0));
-                let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
-                // Start / End Spacing or their variables (⚙: right/strips/gridview).
-                let lead = crate::bindings::dart_value(self.project, p, "start_spacing").unwrap_or_else(|| format!("{lead_v:.1}"));
-                let trail = crate::bindings::dart_value(self.project, p, "end_spacing").unwrap_or_else(|| format!("{trail_v:.1}"));
-                if lead_v > 0.0 || trail_v > 0.0 || p.bindings.contains_key("start_spacing") || p.bindings.contains_key("end_spacing") {
-                    if horizontal { self.line(ind + 1, &format!("padding: EdgeInsets.fromLTRB({lead}, 0, {trail}, 0),")); } else { self.line(ind + 1, &format!("padding: EdgeInsets.fromLTRB(0, {lead}, 0, {trail}),")); }
-                } else {
-                    self.line(ind + 1, "padding: EdgeInsets.zero,");
-                }
-                self.line(ind + 1, &format!("gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: {}, crossAxisSpacing: {:.1}, mainAxisSpacing: {:.1}, childAspectRatio: {:.2}),", self.number(p, "columns", p.columns), self.number(p, "spacing", p.spacing), self.number(p, "main_spacing", p.form.main_spacing.unwrap_or(p.spacing)), self.number(p, "aspect", p.aspect)));
-                // Is Horizontal, Shrink Wrap, Primary (each possibly a variable) and Scroll Physics.
-                let fields = &n.inspector.widget_fields;
-                let field = |key: &str, default: bool| match fields.get(key) {
-                    Some(i) => i.variable.as_ref().map(|b| b.dart(self.project)).unwrap_or_else(|| (i.value == "true").to_string()),
-                    None => default.to_string(),
-                };
-                if let Some(v) = crate::bindings::dart_value(self.project, p, "scroll_horizontal") { self.line(ind + 1, &format!("scrollDirection: ({v}) ? Axis.horizontal : Axis.vertical,")); }
-                else if horizontal { self.line(ind + 1, "scrollDirection: Axis.horizontal,"); }
-                self.line(ind + 1, &format!("shrinkWrap: {},", field("shrinkWrap", true)));
-                let primary = field("primary", false);
-                if primary != "false" { self.line(ind + 1, &format!("primary: {primary},")); }
-                if let Some(physics) = fields.get("physics").map(|i| i.value.clone()).filter(|v| !v.is_empty() && v != "Default") { self.line(ind + 1, &format!("physics: const {physics}(),")); }
-                self.children(n, ind + 1);
-                self.line(ind, "),");
+                let c = crate::widgets::grid_view::code(self, n, ind);
+                self.call(&c, ind);
             }
             // PageViewCodeGen.internalGenerateCode (0x463644): a Container sized like the
             // widget holding a Stack of the PageView (in Padding for its margin) and the
@@ -1371,7 +1344,7 @@ impl<'a> Gen<'a> {
         self.one(n.children.first(), ind + 1, "const SizedBox()");
     }
 
-    fn list(&mut self, kids: &[Node], ind: usize) {
+    pub(crate) fn list(&mut self, kids: &[Node], ind: usize) {
         self.line(ind, "[");
         for c in kids {
             self.collection_node(c, ind + 1);
@@ -1671,20 +1644,8 @@ impl<'a> Gen<'a> {
                 self.line(ind, "),");
             }
             Kind::StaggeredView => {
-                self.line(ind, "Builder(builder: (context) {");
-                self.line(ind + 1, "final children =");
-                if !self.dynamic_list(n, ind + 2, "", None) { self.list(&n.children, ind + 2); }
-                self.out.truncate(self.out.trim_end().len() - 1);
-                self.out.push_str(";\n");
-                // right/strips/staggeredview: main spacing of its own, Shrink Wrap, Scrollable, Start / End Spacing.
-                let main = p.form.main_spacing.unwrap_or(p.spacing);
-                let shrink = p.spec.get("shrink_wrap").is_some_and(|v| v == "true");
-                let scroll = p.spec.get("scrollable").map(|v| v != "false").unwrap_or(true);
-                let physics = if scroll { "" } else { " physics: const NeverScrollableScrollPhysics()," };
-                let lv = &p.list_view;
-                let pad = if lv.start_spacing.is_some() || lv.end_spacing.is_some() { format!(" padding: EdgeInsets.fromLTRB(0, {:.1}, 0, {:.1}),", lv.start_spacing.unwrap_or(0.0), lv.end_spacing.unwrap_or(0.0)) } else { String::new() };
-                self.line(ind + 1, &format!("return MasonryGridView.count(crossAxisCount: {c}, mainAxisSpacing: {main:.1}, crossAxisSpacing: {sp:.1}, shrinkWrap: {shrink},{physics}{pad} itemCount: children.length, itemBuilder: (context,index) => children[index]);", c = p.columns.max(1), sp = self.number(p, "spacing", p.spacing)));
-                self.line(ind, "}),");
+                let c = crate::widgets::staggered_view::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::SwipeableStack => {
                 {

@@ -2965,6 +2965,55 @@ mod compact_tests {
         }
     }
 
+    /// GridViews and StaggeredViews with their registry props changed (columns, spacings, aspect ratio, Start / End
+    /// Spacing, a column count of 0 as an agent may write it), a GridView's Additional Properties fields and variables
+    /// on its numbers, a StaggeredView's spec entries in every form the panel writes (on, off, back to the default)
+    /// next to another spec entry, come back the same.
+    #[test]
+    fn grids_with_their_props_read_back_the_same() {
+        use crate::model::{Kind, Node, VarType};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let mut grid = Node::new(Kind::GridView);
+        grid.props.columns = 3;
+        grid.props.spacing = 4.5;
+        grid.props.form.main_spacing = Some(6.0);
+        grid.props.aspect = 1.25;
+        grid.props.list_view.start_spacing = Some(16.0);
+        grid.props.list_view.end_spacing = Some(0.0);
+        grid.inspector.widget_fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, "horizontal"));
+        grid.inspector.widget_fields.insert("shrinkWrap".into(), crate::bindings::Input::literal(VarType::Boolean, "false"));
+        grid.inspector.widget_fields.insert("physics".into(), crate::bindings::Input::literal(VarType::String, "BouncingScrollPhysics"));
+        grid.children.push(Node::new(Kind::Text));
+        let mut bound = Node::new(Kind::GridView);
+        bind(&mut bound, "columns", "Integer");
+        bind(&mut bound, "aspect", "Double");
+        bind(&mut bound, "scroll_horizontal", "Boolean");
+        bound.props.columns = 0;
+        bound.props.form.main_spacing = Some(0.0);
+        let mut staggered = Node::new(Kind::StaggeredView);
+        crate::extra::defaults(Kind::StaggeredView, &mut staggered.props);
+        staggered.props.columns = 4;
+        staggered.props.spacing = 0.0;
+        staggered.props.list_view.end_spacing = Some(12.5);
+        staggered.props.spec.insert("shrink_wrap".into(), "true".into());
+        staggered.props.spec.insert("scrollable".into(), "false".into());
+        staggered.props.spec.insert("active_page".into(), "1".into());
+        let mut written_back = Node::new(Kind::StaggeredView);
+        written_back.props.spec.insert("shrink_wrap".into(), "false".into());
+        written_back.props.spec.insert("scrollable".into(), "true".into());
+        bind(&mut written_back, "cross_axis_spacing", "Double");
+        bind(&mut written_back, "main_axis_spacing", "Double");
+        let mut unset = Node::new(Kind::StaggeredView);
+        unset.props.form.main_spacing = None;
+        unset.props.list_view.start_spacing = Some(3.0);
+        for n in [grid, bound, staggered, written_back, unset] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed", n.kind);
+        }
+    }
+
     /// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
     /// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
     /// and another spec entry, come back the same.
