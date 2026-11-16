@@ -386,7 +386,7 @@ safeSetState(() { _ffValues['82041'] = v; });
                   ),
                 ][0],
             ),
-            Transform.translate(offset: const Offset((FFAppState().value).toDouble(), (FFAppState().value).toDouble()),
+            Transform.translate(offset: Offset((FFAppState().value).toDouble(), (FFAppState().value).toDouble()),
               child:
                 [
                   Text('Moved',

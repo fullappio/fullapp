@@ -5557,6 +5557,28 @@ mod tests {
         assert!(got.contains("            [\n              const SizedBox(),\n            ][0],\n"), "\n{got}");
     }
 
+    /// A Transform's Translate X / Y from a variable aren't in a `const Offset(…)`; written values keep `const`.
+    #[test]
+    fn a_translate_from_a_variable_is_not_const() {
+        let translate = |id: u64| {
+            let mut n = Node::new(Kind::Transform);
+            n.id = id;
+            n.props.spec.insert("type".into(), "Translate".into());
+            n.props.spec.insert("dx".into(), "12".into());
+            n.props.spec.insert("dy".into(), "-4".into());
+            n
+        };
+        let mut x = translate(9550);
+        bind_var(&mut x.props, "dx", "value", "Double");
+        let mut y = translate(9551);
+        bind_var(&mut y.props, "dy", "value", "Double");
+        let got = bug_page(vec![x, y, translate(9552)]);
+        assert!(got.contains("Transform.translate(offset: Offset((FFAppState().value).toDouble(), -4.0),\n"), "\n{got}");
+        assert!(got.contains("Transform.translate(offset: Offset(12.0, (FFAppState().value).toDouble()),\n"), "\n{got}");
+        assert!(got.contains("Transform.translate(offset: const Offset(12.0, -4.0),\n"), "\n{got}");
+        assert!(!got.contains("const Offset((FFAppState()") && !got.contains("const Offset(12.0, (FFAppState()"), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

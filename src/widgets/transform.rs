@@ -6,8 +6,8 @@
 //! An old project's Scale slider (the stored `value`, kept as a stored field) still counts: while Transform Type isn't
 //! set, a value other than 1 and 0 makes it a Scale of that value; while Scale isn't set, it is the scale.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Rotate and Scale are shown and saved, never exported; Translate
-//! X / Y from variables are written in a `const Offset(…)`, which isn't Dart.
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Rotate and Scale are shown and saved, never exported. Translate
+//! X / Y from variables are written in an `Offset(…)` without `const` (it was `const Offset(…)`, which isn't Dart).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -84,7 +84,12 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
                 Call::new("Transform.scale").inline(format!("scale: {scale:.2}"))
             }
         }
-        "Translate" => Call::new("Transform.translate").inline(format!("offset: const Offset({:.1}, {:.1})", g.number(p, "dx", ws::num(p, k, "dx")), g.number(p, "dy", ws::num(p, k, "dy")))),
+        "Translate" => {
+            let (dx, dy) = (g.number(p, "dx", ws::num(p, k, "dx")), g.number(p, "dy", ws::num(p, k, "dy")));
+            // A variable isn't a constant: `const` only while both are written values.
+            let constant = if p.bindings.contains_key("dx") || p.bindings.contains_key("dy") { "" } else { "const " };
+            Call::new("Transform.translate").inline(format!("offset: {constant}Offset({dx:.1}, {dy:.1})"))
+        }
         _ => {
             let deg = ws::num(p, k, "rotate");
             if animate {
