@@ -3494,6 +3494,97 @@ mod compact_tests {
         }
     }
 
+    /// ShaderWrapper and ShaderFill with their settings changed (presets of each kind with their parameters, a preset set
+    /// without its parameters, parameters and colours changed, emptied or added, colours none and translucent, Implicit and
+    /// Explicit, every tap setting, Cache, custom shaders with uniforms, an unknown preset), the stored size, bindings and a
+    /// spec entry, come back the same.
+    #[test]
+    fn shaders_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, SizeMode};
+        use crate::shaders::{set_preset, AnimationMode, TapAnimation};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let mut nodes = vec![];
+        let mut w = Node::new(Kind::ShaderWrapper);
+        set_preset(&mut w.props.shader, "CLICKABLE_RIPPLE");
+        w.props.shader.values[0].1 = 0.125;
+        w.props.shader.colors[0].1 = ColorRef::theme("Primary");
+        w.props.shader.animation_mode = AnimationMode::Explicit;
+        w.props.shader.curve = Some("Bounce Out".into());
+        w.props.shader.duration_ms = Some(1500.0);
+        w.props.shader.delay_ms = Some(0.0);
+        w.props.shader.looping = true;
+        w.props.shader.invert = true;
+        w.props.shader.range_start = Some(0.1);
+        w.props.shader.range_end = Some(0.8);
+        w.props.shader.cache = Some(false);
+        w.props.shader.interactive = Some(false);
+        w.props.shader.persist_taps = Some(true);
+        w.props.shader.tap = TapAnimation { curve: Some("Ease In".into()), duration_ms: Some(800.0), delay_ms: Some(120.5), reverse: Some(false), invert: Some(true),
+            range_start: Some(0.2), range_end: None };
+        w.children.push(Node::new(Kind::Text));
+        bind(&mut w, "time", "Double");
+        w.props.spec.insert("other".into(), "kept".into());
+        nodes.push(w);
+        // A preset set without its parameters (the wrapper's Ripple ones kept), Implicit.
+        let mut w = Node::new(Kind::ShaderWrapper);
+        w.props.shader.preset = "TAPPABLE_BURN".into();
+        w.props.shader.animation_mode = AnimationMode::Implicit;
+        w.props.shader.time = 0.3;
+        nodes.push(w);
+        // Parameters emptied, one added, a colour none and one translucent; an unknown preset; a fill's preset.
+        let mut w = Node::new(Kind::ShaderWrapper);
+        set_preset(&mut w.props.shader, "BURN");
+        w.props.shader.values.clear();
+        w.props.shader.values.push(("extra".into(), 2.0));
+        w.props.shader.colors.push(("glow".into(), ColorRef::None));
+        w.props.shader.colors[0].1 = ColorRef::Custom([1, 2, 3, 4]);
+        nodes.push(w);
+        let mut w = Node::new(Kind::ShaderWrapper);
+        set_preset(&mut w.props.shader, "");
+        nodes.push(w);
+        let mut w = Node::new(Kind::ShaderWrapper);
+        set_preset(&mut w.props.shader, "GRITTY_GRADIENT");
+        nodes.push(w);
+        // Custom shaders.
+        let mut w = Node::new(Kind::ShaderWrapper);
+        w.props.shader.custom = true;
+        w.props.shader.asset = "/tmp/glow.frag".into();
+        w.props.shader.uniforms = vec![0.5, 2.0];
+        nodes.push(w);
+        let mut f = Node::new(Kind::ShaderFill);
+        f.props.shader.custom = true;
+        f.props.shader.uniforms = vec![1.25];
+        f.props.shader.cache = None;
+        f.props.width_mode = SizeMode::Fixed;
+        f.props.width = 320.5;
+        f.props.height_mode = SizeMode::Fill;
+        nodes.push(f);
+        // Fills: Fur with its tap settings; Metal Smoke with colours changed, Explicit unset; Ripple's preset.
+        let mut f = Node::new(Kind::ShaderFill);
+        set_preset(&mut f.props.shader, "FUR_PLANAR");
+        f.props.shader.interactive = Some(true);
+        f.props.shader.tap.range_end = Some(0.5);
+        f.props.shader.cache = Some(false);
+        bind(&mut f, "height", "Double");
+        nodes.push(f);
+        let mut f = Node::new(Kind::ShaderFill);
+        set_preset(&mut f.props.shader, "METAL_SMOKE");
+        f.props.shader.colors[0].1 = ColorRef::None;
+        f.props.shader.colors[1].1 = ColorRef::Custom([0x12, 0x34, 0x56, 0x80]);
+        f.props.shader.animation_mode = AnimationMode::Explicit;
+        nodes.push(f);
+        let mut f = Node::new(Kind::ShaderFill);
+        set_preset(&mut f.props.shader, "RIPPLE");
+        f.props.shader.preset = "PERLIN_GRADIENT".into();
+        nodes.push(f);
+        for n in nodes {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// GoogleMap, StaticMap, PlacePicker, LanguageSelector and Calendar with their registry props changed (spec entries in
     /// every form the panel writes: switched off, emptied, typed "40.0", coordinates with all their digits or a trailing
     /// zero, "Unset" colours, sizes in % and ∞, a selection of another form), the text block, the stored size and the stored

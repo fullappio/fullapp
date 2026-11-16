@@ -2746,6 +2746,96 @@ mod tests {
         ]
     }
 
+    /// A shader widget with its settings changed by `f` (crate::shaders::ShaderSettings).
+    fn shaded(kind: Kind, f: impl FnOnce(&mut crate::shaders::ShaderSettings)) -> Node {
+        paged(kind, |n| f(&mut n.props.shader))
+    }
+
+    /// The Tap Animation of a tap preset, every field set.
+    fn tapped(s: &mut crate::shaders::ShaderSettings) {
+        s.interactive = Some(false);
+        s.persist_taps = Some(true);
+        s.tap = crate::shaders::TapAnimation { curve: Some("Ease In Out".into()), duration_ms: Some(800.0), delay_ms: Some(120.0), reverse: Some(true), invert: Some(false),
+            range_start: Some(0.2), range_end: Some(0.9) };
+    }
+
+    /// Explicit animation, every field set.
+    fn explicit(s: &mut crate::shaders::ShaderSettings) {
+        s.animation_mode = crate::shaders::AnimationMode::Explicit;
+        s.curve = Some("Bounce Out".into());
+        s.duration_ms = Some(1500.0);
+        s.delay_ms = Some(250.0);
+        s.looping = true;
+        s.reverse = true;
+        s.invert = true;
+        s.range_start = Some(0.1);
+        s.range_end = Some(0.8);
+    }
+
+    /// The ShaderWrapper panel before it moved to the registry: new (Ripple, a background colour); presets without a
+    /// background colour (Burn) or without colours (Pixel Dissolve); a tap preset with a background colour (Clickable
+    /// Ripple), a tap preset with Interactive, Persist Taps and every Tap Animation row set; parameters and colour
+    /// changed; a preset set without its parameters (Ripple's kept: rows named by key, without a range); Implicit (Time);
+    /// Explicit unset and set; Cache on and off; Shader Asset without a file and with one and uniforms; an unknown preset;
+    /// the preset and animation menus open; ⚙ bindings (the panel shows none).
+    fn shader_wrapper_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        use crate::shaders::{set_preset, AnimationMode};
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", shaded(Kind::ShaderWrapper, |_| {}), &[]),
+            ("burn", shaded(Kind::ShaderWrapper, |s| set_preset(s, "BURN")), &[]),
+            ("pixel_dissolve", shaded(Kind::ShaderWrapper, |s| set_preset(s, "PIXEL_DISSOLVE")), &[]),
+            ("clickable_ripple", shaded(Kind::ShaderWrapper, |s| set_preset(s, "CLICKABLE_RIPPLE")), &[]),
+            ("tappable_set", shaded(Kind::ShaderWrapper, |s| { set_preset(s, "TAPPABLE_SMOKE"); tapped(s); }), &[]),
+            ("params_changed", shaded(Kind::ShaderWrapper, |s| {
+                s.values[0].1 = 3.0;
+                s.values[1].1 = 8.0;
+                s.colors[0].1 = ColorRef::theme("Primary");
+            }), &[]),
+            ("kept_params", shaded(Kind::ShaderWrapper, |s| s.preset = "TAPPABLE_BURN".into()), &[]),
+            ("implicit", shaded(Kind::ShaderWrapper, |s| { s.animation_mode = AnimationMode::Implicit; s.time = 2.5; }), &[]),
+            ("explicit", shaded(Kind::ShaderWrapper, |s| s.animation_mode = AnimationMode::Explicit), &[]),
+            ("explicit_set", shaded(Kind::ShaderWrapper, explicit), &[]),
+            ("cache_on", shaded(Kind::ShaderWrapper, |s| s.cache = Some(true)), &[]),
+            ("cache_off", shaded(Kind::ShaderWrapper, |s| s.cache = Some(false)), &[]),
+            ("custom", shaded(Kind::ShaderWrapper, |s| s.custom = true), &[]),
+            ("custom_asset", shaded(Kind::ShaderWrapper, |s| { s.custom = true; s.asset = "/tmp/glow.frag".into(); s.uniforms = vec![0.5, 2.0]; }), &[]),
+            ("unknown", shaded(Kind::ShaderWrapper, |s| set_preset(s, "")), &[]),
+            ("preset_menu", shaded(Kind::ShaderWrapper, |_| {}), &["Ripple"]),
+            ("animation_menu", shaded(Kind::ShaderWrapper, |_| {}), &["Continuous"]),
+            ("bound", paged(Kind::ShaderWrapper, |n| { bind(&mut n.props, "time", "Double"); bind(&mut n.props, "cache", "Boolean"); }), &[]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The ShaderFill panel before it moved to the registry: new (Gritty Gradient, Cache on); a preset with a value
+    /// without a range (Perlin Gradient's edgeFadeMode); a tap preset with a background colour (Fur), then with
+    /// Interactive, Persist Taps and every Tap Animation row set; parameters and colours changed (Metal Smoke); Implicit;
+    /// Explicit set; Cache off and unset; another size (no row); Shader Asset with a file and a uniform; the preset menu
+    /// open.
+    fn shader_fill_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        use crate::shaders::{set_preset, AnimationMode};
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", shaded(Kind::ShaderFill, |_| {}), &[]),
+            ("perlin", shaded(Kind::ShaderFill, |s| set_preset(s, "PERLIN_GRADIENT")), &[]),
+            ("fur", shaded(Kind::ShaderFill, |s| set_preset(s, "FUR_PLANAR")), &[]),
+            ("fur_set", shaded(Kind::ShaderFill, |s| { set_preset(s, "FUR_PLANAR"); tapped(s); }), &[]),
+            ("metal_smoke", shaded(Kind::ShaderFill, |s| {
+                set_preset(s, "METAL_SMOKE");
+                s.values[0].1 = 0.25;
+                s.colors[0].1 = ColorRef::None;
+                s.colors[1].1 = ColorRef::Custom([0x12, 0x34, 0x56, 0x80]);
+            }), &[]),
+            ("implicit", shaded(Kind::ShaderFill, |s| { s.animation_mode = AnimationMode::Implicit; s.time = 7.25; }), &[]),
+            ("explicit_set", shaded(Kind::ShaderFill, explicit), &[]),
+            ("cache_off", shaded(Kind::ShaderFill, |s| s.cache = Some(false)), &[]),
+            ("cache_unset", shaded(Kind::ShaderFill, |s| s.cache = None), &[]),
+            ("sized", paged(Kind::ShaderFill, |n| { n.props.width_mode = SizeMode::Fixed; n.props.width = 320.0; n.props.height = 120.0; }), &[]),
+            ("custom_asset", shaded(Kind::ShaderFill, |s| { s.custom = true; s.asset = "/tmp/glow.frag".into(); s.uniforms = vec![1.5]; }), &[]),
+            ("preset_menu", shaded(Kind::ShaderFill, |_| {}), &["Gritty Gradient"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -3471,6 +3561,16 @@ mod tests {
     #[test]
     fn panel_fingerprint_chat_preview() {
         compare("chat_preview", chat_preview_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_shader_wrapper() {
+        compare_clicked("shader_wrapper", shader_wrapper_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_shader_fill() {
+        compare_clicked("shader_fill", shader_fill_configurations());
     }
 
     #[test]

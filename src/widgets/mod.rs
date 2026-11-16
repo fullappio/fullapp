@@ -4703,6 +4703,255 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// The project of `shaders_export_as_before`: ShaderWrappers and ShaderFills in their main states (presets of each kind,
+    /// tap and background-colour presets, changed parameters, Implicit / Explicit, Cache, custom shaders, an empty wrapper,
+    /// a preset of the other kind, an unknown one, sizes the fill ignores), two of them driven by Shader Animation actions,
+    /// and a component holding one of each.
+    fn shaders_project() -> Project {
+        use crate::model::{Action, ActionFlow, ColorRef, Component, SizeMode, Trigger, VarType, Variable};
+        use crate::shaders::{set_preset, AnimationMode, TapAnimation};
+        let mut p = Project::blank("Shaders");
+        p.app_state.push(Variable::new("value", VarType::Double, "0.4"));
+        p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
+        let child = |id: u64, text: &str| {
+            let mut t = numbered(Kind::Text, id);
+            t.props.text = text.into();
+            t
+        };
+        let tapped = |s: &mut crate::shaders::ShaderSettings| {
+            s.interactive = Some(false);
+            s.persist_taps = Some(true);
+            s.tap = TapAnimation { curve: Some("Ease In Out".into()), duration_ms: Some(800.0), delay_ms: Some(120.5), reverse: Some(true), invert: Some(false),
+                range_start: Some(0.2), range_end: Some(0.9) };
+        };
+        let explicit = |s: &mut crate::shaders::ShaderSettings| {
+            s.animation_mode = AnimationMode::Explicit;
+            s.curve = Some("Bounce Out".into());
+            s.duration_ms = Some(1500.0);
+            s.delay_ms = Some(250.0);
+            s.looping = true;
+            s.reverse = true;
+            s.invert = true;
+            s.range_start = Some(0.1);
+            s.range_end = Some(0.825);
+        };
+        let mut kids = vec![];
+
+        // ShaderWrapper: new around a Text (driven by a Shader Animation action); empty (child: Container()).
+        let mut w = numbered(Kind::ShaderWrapper, 9001);
+        w.children.push(child(9101, "Shaded"));
+        kids.push(w);
+        kids.push(numbered(Kind::ShaderWrapper, 9002));
+        // Burn (no background colour) with its parameters and colour changed.
+        let mut w = numbered(Kind::ShaderWrapper, 9003);
+        set_preset(&mut w.props.shader, "BURN");
+        w.props.shader.values[0].1 = 2.75;
+        w.props.shader.values[1].1 = 0.0;
+        w.props.shader.colors[0].1 = ColorRef::theme("Primary");
+        w.children.push(child(9103, "Burnt"));
+        kids.push(w);
+        // Clickable Ripple (taps and a background colour): Interactive, Persist Taps and the Tap Animation set, Explicit set.
+        let mut w = numbered(Kind::ShaderWrapper, 9004);
+        set_preset(&mut w.props.shader, "CLICKABLE_RIPPLE");
+        tapped(&mut w.props.shader);
+        explicit(&mut w.props.shader);
+        w.children.push(numbered(Kind::Image, 9104));
+        kids.push(w);
+        // Tappable Burn set by hand (Ripple's parameters kept), Implicit, only some tap fields.
+        let mut w = numbered(Kind::ShaderWrapper, 9005);
+        w.props.shader.preset = "TAPPABLE_BURN".into();
+        w.props.shader.interactive = Some(true);
+        w.props.shader.animation_mode = AnimationMode::Implicit;
+        w.props.shader.time = 0.5;
+        w.props.shader.tap.range_end = Some(0.5);
+        kids.push(w);
+        // Pixel Dissolve (no colours), Cache on; interactive / persist set on a preset without taps (not written).
+        let mut w = numbered(Kind::ShaderWrapper, 9006);
+        set_preset(&mut w.props.shader, "PIXEL_DISSOLVE");
+        w.props.shader.cache = Some(true);
+        w.props.shader.interactive = Some(false);
+        w.props.shader.persist_taps = Some(true);
+        kids.push(w);
+        // An unknown preset; a fill's preset on a wrapper; Explicit unset; Cache off.
+        let mut w = numbered(Kind::ShaderWrapper, 9007);
+        set_preset(&mut w.props.shader, "");
+        kids.push(w);
+        let mut w = numbered(Kind::ShaderWrapper, 9008);
+        set_preset(&mut w.props.shader, "GRITTY_GRADIENT");
+        kids.push(w);
+        let mut w = numbered(Kind::ShaderWrapper, 9009);
+        set_preset(&mut w.props.shader, "KUWAHARA");
+        w.props.shader.animation_mode = AnimationMode::Explicit;
+        w.props.shader.cache = Some(false);
+        kids.push(w);
+        // Custom shaders: a file and two uniforms, Explicit and Cache, around a Text (driven by an action); a file without
+        // uniforms; no file (exported as its preset).
+        let mut w = numbered(Kind::ShaderWrapper, 9010);
+        w.props.shader.custom = true;
+        w.props.shader.asset = "/flowcraft-missing/glow.frag".into();
+        w.props.shader.uniforms = vec![0.5, 2.0];
+        explicit(&mut w.props.shader);
+        w.props.shader.cache = Some(true);
+        w.children.push(child(9110, "Glowing"));
+        kids.push(w);
+        let mut w = numbered(Kind::ShaderWrapper, 9011);
+        w.props.shader.custom = true;
+        w.props.shader.asset = " /flowcraft-missing/Wave Lines.frag ".into();
+        kids.push(w);
+        let mut w = numbered(Kind::ShaderWrapper, 9012);
+        w.props.shader.custom = true;
+        set_preset(&mut w.props.shader, "SMOKE");
+        kids.push(w);
+        // A wrapper with ⚙ bindings (not exported) and padding.
+        let mut w = numbered(Kind::ShaderWrapper, 9013);
+        set_preset(&mut w.props.shader, "TURBULENCE_WRAP");
+        bind_var(&mut w.props, "time", "value", "Double");
+        bind_var(&mut w.props, "cache", "flag", "Boolean");
+        w.props.padding = [8.0, 4.0, 8.0, 4.0];
+        kids.push(w);
+
+        // ShaderFill: new (driven by a Shader Animation action); a fixed width and a filled height; Fur (taps and a
+        // background colour) with the tap settings, Implicit; Metal Smoke with colours none and translucent, Cache off;
+        // Perlin, Cache unset; a wrapper's preset on a fill.
+        kids.push(numbered(Kind::ShaderFill, 9021));
+        let mut f = numbered(Kind::ShaderFill, 9022);
+        f.props.width_mode = SizeMode::Fixed;
+        f.props.width = 320.5;
+        f.props.height_mode = SizeMode::Fill;
+        kids.push(f);
+        let mut f = numbered(Kind::ShaderFill, 9023);
+        set_preset(&mut f.props.shader, "FUR_PLANAR");
+        tapped(&mut f.props.shader);
+        f.props.shader.animation_mode = AnimationMode::Implicit;
+        f.props.shader.time = 7.125;
+        kids.push(f);
+        let mut f = numbered(Kind::ShaderFill, 9024);
+        set_preset(&mut f.props.shader, "METAL_SMOKE");
+        f.props.shader.values[0].1 = 0.25;
+        f.props.shader.colors[0].1 = ColorRef::None;
+        f.props.shader.colors[1].1 = ColorRef::Custom([0x12, 0x34, 0x56, 0x80]);
+        f.props.shader.cache = Some(false);
+        kids.push(f);
+        let mut f = numbered(Kind::ShaderFill, 9025);
+        set_preset(&mut f.props.shader, "PERLIN_GRADIENT");
+        f.props.shader.cache = None;
+        explicit(&mut f.props.shader);
+        kids.push(f);
+        let mut f = numbered(Kind::ShaderFill, 9026);
+        set_preset(&mut f.props.shader, "RIPPLE");
+        kids.push(f);
+        // Custom fills: a file and a uniform, a fixed height; a file without uniforms; a size bound to a variable and in %
+        // (the fill reads neither).
+        let mut f = numbered(Kind::ShaderFill, 9027);
+        f.props.shader.custom = true;
+        f.props.shader.asset = "/flowcraft-missing/glow.frag".into();
+        f.props.shader.uniforms = vec![1.5];
+        f.props.height_mode = SizeMode::Fixed;
+        f.props.height = 90.0;
+        kids.push(f);
+        let mut f = numbered(Kind::ShaderFill, 9028);
+        f.props.shader.custom = true;
+        f.props.shader.asset = "/flowcraft-missing/noise.frag".into();
+        f.props.shader.animation_mode = AnimationMode::Implicit;
+        f.props.shader.time = 3.0;
+        kids.push(f);
+        let mut f = numbered(Kind::ShaderFill, 9029);
+        set_preset(&mut f.props.shader, "LIQUID_PATINA");
+        f.props.width_mode = SizeMode::Fixed;
+        f.props.width = 50.0;
+        f.props.spec.insert("width_unit".into(), "%".into());
+        bind_var(&mut f.props, "height", "value", "Double");
+        kids.push(f);
+
+        // The buttons driving three shaders (Start, Stop, Reset).
+        for (i, (target, action)) in [(9001, "Start Shader Animation"), (9021, "Stop Shader Animation"), (9010, "Reset Shader Animation")].into_iter().enumerate() {
+            let mut b = numbered(Kind::Button, 9041 + i as u64);
+            let mut call = crate::actions::new_call(crate::actions::def("shader_animation").unwrap());
+            call.params.insert("widget".into(), target.to_string());
+            call.params.insert("action".into(), action.into());
+            b.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(call)] });
+            kids.push(b);
+        }
+        p.pages[0].root.children = kids;
+
+        let mut root = Node::new(Kind::Column);
+        root.id = 9801;
+        let mut w = numbered(Kind::ShaderWrapper, 9802);
+        set_preset(&mut w.props.shader, "IRIDESCENT_LIQUID");
+        w.children.push(child(9902, "In a component"));
+        let mut f = numbered(Kind::ShaderFill, 9803);
+        set_preset(&mut f.props.shader, "VORONOI_GRADIENT");
+        root.children = vec![w, f];
+        p.components.push(Component { id: 9800, name: "Shaded".into(), root });
+        p
+    }
+
+    /// ShaderWrappers and ShaderFills in their main states, the whole page file, a component, flutter_flow_widgets.dart
+    /// and pubspec.yaml (material_palette, the custom shaders under `shaders:`), as the generator wrote them before the two
+    /// moved to the registry.
+    #[test]
+    fn shaders_export_as_before() {
+        let p = shaders_project();
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/shaders.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/shaders_component.dart"), "\n{component}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/shaders_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/shaders_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// `FlowApp::issues()` for ShaderWrappers and ShaderFills, as they came before the two moved to the registry (neither
+    /// has a rule of its own): the project above, then the checks around them (an unknown Visibility variable, an action
+    /// without a page, the semantic label warning, a focus border without width or colour) on each kind.
+    #[test]
+    fn shader_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger};
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(shaders_project(), None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The custom shaders' files are missing (a check of the project's media, not of the shaders).
+        let expected = [
+        "2 Wave Lines.frag: Image unavailable (no file at /flowcraft-missing/Wave Lines.frag) None",
+        "2 glow.frag: Image unavailable (no file at /flowcraft-missing/glow.frag) None",
+        "2 noise.frag: Image unavailable (no file at /flowcraft-missing/noise.frag) None",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+        let mut p = shaders_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut kids = vec![];
+        for (i, kind) in [Kind::ShaderWrapper, Kind::ShaderFill].into_iter().enumerate() {
+            let mut n = numbered(kind, 9901 + i as u64);
+            n.name = format!("{kind:?}One");
+            n.props.visible_if = "missing".into();
+            n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+            n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
+            kids.push(n);
+        }
+        p.pages[0].root.id = 9900;
+        p.pages[0].root.children = kids;
+        p.components.clear();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+        "2 Navigate To has no page selected Some(9901)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9901)",
+        "2 Focus border width is not set Some(9901)",
+        "2 Focus border color is not set Some(9901)",
+        "1 ShaderWrapperOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        "2 Navigate To has no page selected Some(9902)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9902)",
+        "2 Focus border width is not set Some(9902)",
+        "2 Focus border color is not set Some(9902)",
+        "1 ShaderFillOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.
