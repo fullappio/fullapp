@@ -987,6 +987,25 @@ mod tests {
         ]
     }
 
+    /// The ListTile panel, whose Title and Subtitle sections the list tiles of the registry share: new; its Title
+    /// and Subtitle styled; the title, subtitle and their looks from variables.
+    fn list_tile_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", node(Kind::ListTile, |_| {})),
+            ("looks", node(Kind::ListTile, styled_looks)),
+            ("bound", node(Kind::ListTile, |p| {
+                for (key, ty) in [("text", "String"), ("label", "String"), ("title_font_size", "Double"), ("title_text_color", "Color"), ("subtitle_line_height", "Double"), ("subtitle_letter_spacing", "Double")] {
+                    bind(p, key, ty);
+                }
+            })),
+        ]
+    }
+
+    #[test]
+    fn panel_fingerprint_list_tile() {
+        compare("list_tile", list_tile_configurations());
+    }
+
     #[test]
     fn panel_fingerprint_checkbox() {
         compare("checkbox", checkbox_configurations());
