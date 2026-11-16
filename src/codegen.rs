@@ -334,130 +334,6 @@ impl<'a> Gen<'a> {
         self.out.push('\n');
     }
 
-    /// The bar of a TabBar: `Align(alignment: Alignment(x, 0), child: TabBar(...))` or a
-    /// FlutterFlowButtonTabBar for the button styles (0x47ab14).
-    fn tab_bar_widget(&mut self, n: &Node, ind: usize) {
-        let p = &n.props;
-        let t = &p.tab_bar;
-        let (tabs, _) = crate::model::tab_bar_parts(n);
-        let button = t.style != TabBarStyle::Indicator;
-        self.line(ind, "Align(");
-        self.line(ind + 1, &format!("alignment: Alignment({:.1}, 0),", t.alignment));
-        self.line(ind + 1, if button { "child: FlutterFlowButtonTabBar(" } else { "child: TabBar(" });
-        let a = ind + 2;
-        if button {
-            self.line(a, &format!("useToggleButtonStyle: {},", t.style == TabBarStyle::ToggleButton));
-        }
-        // round18/tabbar-code.dart, round19/code/TabBar-button.dart: isScrollable only when on.
-        if t.scrollable { self.line(a, "isScrollable: true,"); }
-        if t.scrollable && !button {
-            self.line(a, &format!("tabAlignment: TabAlignment.{},", if t.alignment <= -1.0 { "start" } else { "center" }));
-        }
-        self.line(a, &format!("labelColor: {},", self.bound_color(p, "color", &p.color)));
-        self.line(a, &format!("unselectedLabelColor: {},", self.bound_color(p, "unselected_color", &t.unselected_label_color)));
-        if let Some(pad) = &t.label_padding {
-            self.line(a, &format!("labelPadding: {},", edge(pad)));
-        }
-        // The colours come from labelColor / unselectedLabelColor; the styles keep their overrides.
-        let mut label = p.clone();
-        label.color = ColorRef::None;
-        label.bindings.remove("color");
-        let label_style = self.text_style_code(&label, &p.style);
-        self.line(a, &format!("labelStyle: {label_style},"));
-        let unselected = if t.custom_unselected_style {
-            let mut extra = String::new();
-            if !t.unselected_family.is_empty() { extra.push_str(&format!("fontFamily: '{}', ", t.unselected_family.replace('\'', ""))); }
-            if t.unselected_weight != 0 { extra.push_str(&format!("fontWeight: FontWeight.w{}, ", t.unselected_weight)); }
-            // Each possibly a variable (⚙: right/strips/tabbar).
-            if t.unselected_size > 0.0 || p.bindings.contains_key("unselected_size") { extra.push_str(&format!("fontSize: {:.1}, ", self.number(p, "unselected_size", t.unselected_size))); }
-            if t.unselected_letter_spacing != 0.0 || p.bindings.contains_key("unselected_letter_spacing") { extra.push_str(&format!("letterSpacing: {:.1}, ", self.number(p, "unselected_letter_spacing", t.unselected_letter_spacing))); }
-            if t.unselected_line_height > 0.0 || p.bindings.contains_key("unselected_line_height") { extra.push_str(&format!("lineHeight: {:.2}, ", self.number(p, "unselected_line_height", t.unselected_line_height))); }
-            if !t.unselected_shadows.is_empty() {
-                let shadows: Vec<String> = t.unselected_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
-                extra.push_str(&format!("shadows: [{}], ", shadows.join(", ")));
-            }
-            if extra.is_empty() { style(&t.unselected_style) } else { format!("{}.override({})", style(&t.unselected_style), extra.trim_end_matches(", ")) }
-        } else { label_style };
-        self.line(a, &format!("unselectedLabelStyle: {unselected},"));
-        if button {
-            self.line(a, &format!("backgroundColor: {},", color(&t.fill_color)));
-            self.line(a, &format!("unselectedBackgroundColor: {},", color(&t.idle_fill_color)));
-            self.line(a, &format!("borderColor: {},", color(&t.border_color)));
-            self.line(a, &format!("unselectedBorderColor: {},", color(&t.idle_border_color)));
-            self.line(a, &format!("borderWidth: {:.1},", t.border_width));
-            self.line(a, &format!("borderRadius: {:.1},", t.border_radius));
-            self.line(a, &format!("elevation: {:.1},", t.elevation));
-            self.line(a, &format!("buttonMargin: {},", edge(&t.button_margin)));
-        } else {
-            self.line(a, &format!("indicatorColor: {},", self.bound_color(&n.props, "indicator_color", &t.indicator_color)));
-            if let Some(w) = crate::bindings::dart_value(self.project, &n.props, "indicator_weight") {
-                self.line(a, &format!("indicatorWeight: ({w}).toDouble(),"));
-            } else if t.indicator_weight > 0.0 {
-                self.line(a, &format!("indicatorWeight: {:.1},", t.indicator_weight));
-            }
-        }
-        // The Tab Bar margin, only when set (round18/tabbar-code.dart writes none at 0).
-        if t.padding != [0.0; 4] { self.line(a, &format!("padding: {},", edge(&t.padding))); }
-        self.line(a, "tabs: [");
-        for tab in &tabs {
-            self.tab_code(tab, a + 1);
-        }
-        self.line(a, "],");
-        let actions: Vec<Vec<Action>> = tabs.iter().map(|tab| tab.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect()).collect();
-        // The original writes onTap with one closure per tab even when they're empty.
-        {
-            self.line(a, "onTap: (i) async {");
-            self.line(a + 1, "[");
-            for list in &actions {
-                self.line(a + 2, "() async {");
-                self.actions(a + 3, list);
-                self.line(a + 2, "},");
-            }
-            self.line(a + 1, "][i]();");
-            self.line(a, "},");
-        }
-        self.line(ind + 1, "),");
-        self.line(ind, "),");
-    }
-
-    /// TabCodeGen.internalGenerateCode (0x47a544): `Tab(text, icon, iconMargin)`, or with
-    /// "Align Horizontally" a centred Row of the icon (in Padding when it has a margin)
-    /// and a text-only Tab.
-    fn tab_code(&mut self, tab: &Node, ind: usize) {
-        let p = &tab.props;
-        let text = format!("text: {},", self.bound_text(p, "text", &p.text));
-        let icon = (!p.icon.is_empty()).then(|| {
-            let tint = if p.color == ColorRef::None { String::new() } else { format!(", color: {}", color(&p.color)) };
-            format!("Icon({}{tint}, size: {:.1})", icon(&p.icon), p.icon_size)
-        });
-        let margin = (p.padding != [0.0; 4]).then(|| edge(&p.padding));
-        match icon {
-            Some(icon) if p.icon_inline => {
-                self.line(ind, "Row(");
-                self.line(ind + 1, "mainAxisAlignment: MainAxisAlignment.center,");
-                self.line(ind + 1, "children: [");
-                match margin {
-                    Some(m) => self.line(ind + 2, &format!("Padding(padding: {m}, child: {icon}),")),
-                    None => self.line(ind + 2, &format!("{icon},")),
-                }
-                self.line(ind + 2, &format!("Tab({text}),"));
-                self.line(ind + 1, "],");
-                self.line(ind, "),");
-            }
-            icon => {
-                self.line(ind, "Tab(");
-                self.line(ind + 1, &text);
-                if let Some(icon) = icon {
-                    self.line(ind + 1, &format!("icon: {icon},"));
-                    if let Some(m) = margin {
-                        self.line(ind + 1, &format!("iconMargin: {m},"));
-                    }
-                }
-                self.line(ind, "),");
-            }
-        }
-    }
-
     pub(crate) fn actions(&mut self, ind: usize, actions: &[Action]) {
         for a in actions {
             match a {
@@ -1076,59 +952,9 @@ impl<'a> Gen<'a> {
                 self.line(ind + 1, "),");
                 self.line(ind, "),");
             }
-            // TabBarCodeGen.internalGenerateCode (0x47ab14): Column(children: [bar,
-            // Expanded(child: TabBarView(...)), ...]) with the bar above or below. The
-            // original keeps a TabController in the page model; this export lets a
-            // DefaultTabController hold it.
             Kind::TabBar => {
-                let t = &p.tab_bar;
-                let (tabs, pages) = crate::model::tab_bar_parts(n);
-                self.line(ind, "DefaultTabController(");
-                self.line(ind + 1, &format!("length: {},", tabs.len()));
-                match crate::bindings::dart_value(self.project, p, "initial_tab_index") {
-                    Some(v) => self.line(ind + 1, &format!("initialIndex: ({v}).toInt(),")),
-                    None => self.line(ind + 1, &format!("initialIndex: {},", (t.initial_index as usize).min(tabs.len().saturating_sub(1)))),
-                }
-                self.line(ind + 1, "child: Column(");
-                self.line(ind + 2, "children: [");
-                if !t.at_bottom {
-                    self.tab_bar_widget(n, ind + 3);
-                }
-                self.line(ind + 3, "Expanded(");
-                self.line(ind + 4, "child: TabBarView(");
-                if let Some(v) = crate::bindings::dart_value(self.project, p, "prevent_swipe") {
-                    self.line(ind + 5, &format!("physics: ({v}) ? const NeverScrollableScrollPhysics() : null,"));
-                } else if t.prevent_swipe {
-                    self.line(ind + 5, "physics: const NeverScrollableScrollPhysics(),");
-                }
-                self.line(ind + 5, "children: [");
-                for i in 0..tabs.len() {
-                    // shouldWrapInKeepAliveWidget (0x18d9e8): with "Keep Tab State Alive" each
-                    // page is built by a KeepAliveWidgetWrapper (wrapInKeepAliveWidget 0x18d980).
-                    let page_ind = if t.keep_alive {
-                        self.line(ind + 6, "KeepAliveWidgetWrapper(");
-                        self.line(ind + 7, "builder: (context) =>");
-                        ind + 8
-                    } else {
-                        ind + 6
-                    };
-                    match pages.get(i) {
-                        Some(page) => self.node(page, page_ind),
-                        None => self.line(page_ind, "Container(),"),
-                    }
-                    if t.keep_alive {
-                        self.line(ind + 6, "),");
-                    }
-                }
-                self.line(ind + 5, "],");
-                self.line(ind + 4, "),");
-                self.line(ind + 3, "),");
-                if t.at_bottom {
-                    self.tab_bar_widget(n, ind + 3);
-                }
-                self.line(ind + 2, "],");
-                self.line(ind + 1, "),");
-                self.line(ind, "),");
+                let c = crate::widgets::tab_bar::code(self, n, ind);
+                self.call(&c, ind);
             }
             // A page slot shows its child, or Container() (PlaceholderWidgetCodeGen 0x46b140).
             Kind::PlaceholderWidget => match n.children.first() {
@@ -2074,8 +1900,9 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     if uses_kind(&page.root, Kind::RichText) {
         t.push_str(&format!("import '{}';\n", crate::widgets::rich_text::GESTURES_IMPORT));
     }
-    if uses_button_tab_bar(&page.root) {
-        t.push_str("import '/flutter_flow/flutter_flow_button_tabbar.dart';\n");
+    // TabBarCodeGen.requiredImportsInternal (0x40a5cc), for the button styles (crate::widgets::tab_bar).
+    if crate::widgets::tab_bar::uses_button_tab_bar(&page.root) {
+        t.push_str(&format!("import '{}';\n", crate::widgets::tab_bar::BUTTON_TAB_BAR_IMPORT));
     }
     if uses_focus_border(&page.root) {
         t.push_str("import '/flutter_flow/flutter_flow_focusable_action_detector.dart';\nimport '/flutter_flow/flutter_flow_styled_border.dart';\n");
@@ -2221,12 +2048,6 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     CodeFile { path: format!("lib/pages/{}/{}_widget.dart", snake(&page.name), snake(&page.name)), text: t }
 }
 
-/// Whether a tree holds a TabBar drawn as buttons, which needs
-/// flutter_flow_button_tabbar.dart (TabBarCodeGen.requiredImportsInternal 0x40a5cc).
-fn uses_button_tab_bar(root: &Node) -> bool {
-    root.any(&|n| n.kind == Kind::TabBar && n.props.tab_bar.style != TabBarStyle::Indicator)
-}
-
 /// Whether a tree holds a PageView showing its indicator (package smooth_page_indicator).
 fn uses_page_indicator(root: &Node) -> bool {
     root.any(&|n| n.kind == Kind::PageView && n.props.page_view.show_indicator)
@@ -2319,8 +2140,8 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     } else {
         text
     };
-    let text = if uses_button_tab_bar(&c.root) {
-        text.replacen("import 'package:flutter/material.dart';", "import '/flutter_flow/flutter_flow_button_tabbar.dart';\nimport 'package:flutter/material.dart';", 1)
+    let text = if crate::widgets::tab_bar::uses_button_tab_bar(&c.root) {
+        text.replacen("import 'package:flutter/material.dart';", &format!("import '{}';\nimport 'package:flutter/material.dart';", crate::widgets::tab_bar::BUTTON_TAB_BAR_IMPORT), 1)
     } else {
         text
     };
@@ -3885,7 +3706,7 @@ fn app_events_file(project: &Project) -> CodeFile {
 
 pub fn all_files(project: &Project) -> Vec<CodeFile> {
     let mut v = vec![main_file(project), app_state_file(project), theme_file(project), util_file(project), widgets_file(project)];
-    if project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(uses_button_tab_bar) {
+    if project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(crate::widgets::tab_bar::uses_button_tab_bar) {
         v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_button_tabbar.dart".into(), text: include_str!("flutter_flow_button_tabbar.dart").into() });
     }
     if project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(uses_focus_border) {

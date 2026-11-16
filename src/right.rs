@@ -1385,204 +1385,6 @@ pub(crate) fn align_grid(ui: &mut Ui, a: &mut Align9) {
 
 // ---------------------------------------------------------------- widget properties
 
-/// The "Active Tab" selector (ActiveTabProperty 0x1fe9394): which tab the editor shows,
-/// and "+ Add Tab" (a default tab and page, 0x1fe9b3c).
-fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(n) = app.selected_node() else { return };
-    let labels: Vec<String> = crate::model::tab_bar_parts(n).0.iter().map(|t| t.props.text.clone()).collect();
-    let mut active = n.props.tab_bar.active.min(labels.len().saturating_sub(1));
-    let mut add = false;
-    ui.label(RichText::new("Active Tab").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT)).on_hover_text("Choose which tab is currently active in the editor.");
-    let shown = labels.get(active).cloned().unwrap_or_else(|| "Unset".into());
-    dropdown(ui, &shown, |ui| {
-        for (i, label) in labels.iter().enumerate() { if ui.selectable_label(active == i, label).clicked() { active = i; ui.close(); } }
-        ui.separator();
-        if ui.button("+ Add Tab").clicked() { add = true; ui.close(); }
-    });
-    ui.separator();
-    if let Some(n) = app.selected_node_mut() {
-        if add {
-            let count = crate::model::tab_bar_parts(n).0.len();
-            n.children.push(crate::extra::default_tab(count));
-            n.children.push(crate::extra::default_tab_page());
-            active = count;
-        }
-        n.props.tab_bar.active = active;
-    }
-    ui.add_space(6.0);
-}
-
-/// FFTabBarClass.internalPropertyEditors (0xe24c48): Label, Tab and General Properties.
-fn tab_bar_sections(ui: &mut Ui, q: &str, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
-    // round13/tabbar: Label Padding (always shown), Selected | Unselected Color, the "Label Style"
-    // and "Unselected Label Style" blocks (no Styling or Text Color: the colours are above).
-    section(ui, q, "Label Properties", "label padding selected unselected color style", |ui| {
-        // "Label\nPadding" beside its mode switch (right/strips/tabbar).
-        let mut pad = p.tab_bar.label_padding.unwrap_or([0.0; 4]);
-        padding_editor_labeled(ui, Some("Label\nPadding"), &mut pad, &[]);
-        if pad != p.tab_bar.label_padding.unwrap_or([0.0; 4]) { p.tab_bar.label_padding = Some(pad); }
-        // Selected | Unselected Color with ⚙ (right/strips/tabbar).
-        let (selected, unselected) = (&mut p.color, &mut p.tab_bar.unselected_label_color);
-        ui.columns(2, |cols| {
-            crate::bindings::row_keyed(&mut cols[0], "Selected Color", id, "color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("tb-sel", id), selected, theme, ColorRef::None));
-            crate::bindings::row_keyed(&mut cols[1], "Unselected Color", id, "unselected_color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("tb-unsel", id), unselected, theme, ColorRef::None));
-        });
-        // "Label Style ⌄" and "Unselected Label Style ⌄" fold; Font Size, Line Height and
-        // Letter Spacing carry ⚙ (right/strips/tabbar).
-        if sub_section(ui, "", "Label Style") {
-            let b = &mut p.button;
-            let mut weight = if p.bold { 600 } else if b.font_weight == 400 { theme_weight(theme, &p.style) } else { b.font_weight };
-            let before = weight;
-            tab_label_style(ui, ("tb-label", id), theme, &mut p.style, &mut b.font_family, &mut weight, &mut p.font_size,
-                &mut b.line_height, &mut b.letter_spacing, &mut p.text_align, &mut b.text_shadows, &mut p.text_overflow,
-                Some((id, &mut *bindings, choices, ["font_size", "line_height", "letter_spacing"])));
-            if weight != before { p.bold = false; b.font_weight = weight; }
-        }
-        switch_line(ui, "Custom Unselected Label Style", false, &mut p.tab_bar.custom_unselected_style);
-        if p.tab_bar.custom_unselected_style && sub_section(ui, "", "Unselected Label Style") {
-            let t = &mut p.tab_bar;
-            let mut weight = if t.unselected_weight == 0 { theme_weight(theme, &t.unselected_style) } else { t.unselected_weight };
-            let before = weight;
-            tab_label_style(ui, ("tb-unlabel", id), theme, &mut t.unselected_style, &mut t.unselected_family, &mut weight, &mut t.unselected_size,
-                &mut t.unselected_line_height, &mut t.unselected_letter_spacing, &mut t.unselected_align, &mut t.unselected_shadows, &mut t.unselected_overflow,
-                Some((id, &mut *bindings, choices, ["unselected_size", "unselected_line_height", "unselected_letter_spacing"])));
-            if weight != before { t.unselected_weight = weight; }
-        }
-    });
-    section(ui, q, "Tab Properties", "tab bar style indicator button toggle fill border radius elevation margin", |ui| {
-        let t = &mut p.tab_bar;
-        ui.label(RichText::new("Tab Bar Style").color(MUTED).size(12.5))
-            .on_hover_text("Appearance properties for the tabs that tells the user which tab is selected/unselected.");
-        dropdown(ui, t.style.label(), |ui| {
-            for style in TabBarStyle::ALL {
-                if ui.selectable_label(t.style == style, style.label()).clicked() { t.style = style; ui.close(); }
-            }
-        });
-        if t.style == TabBarStyle::Indicator {
-            ui.columns(2, |cols| {
-                // ⚙ on both (right/strips/tabbar).
-                crate::bindings::row_keyed(&mut cols[0], "Color", id, "indicator_color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("tb-ind", id), &mut t.indicator_color, theme, ColorRef::None));
-                crate::bindings::row_keyed(&mut cols[1], "Weight", id, "indicator_weight", VarType::Double, bindings, choices, |ui| {
-                    let mut weight = (t.indicator_weight > 0.0).then_some(t.indicator_weight);
-                    optional_box(ui, ("tb-weight", id), &mut weight);
-                    t.indicator_weight = weight.unwrap_or(0.0);
-                });
-            });
-        } else {
-            let toggle_style = t.style == TabBarStyle::ToggleButton;
-            row(ui, "Fill Color", |ui| color_field(ui, ("tb-fill", id), &mut t.fill_color, theme, false));
-            row(ui, "Idle Fill Color", |ui| color_field(ui, ("tb-ifill", id), &mut t.idle_fill_color, theme, false));
-            row(ui, "Border Color", |ui| color_field(ui, ("tb-border", id), &mut t.border_color, theme, false));
-            row(ui, if toggle_style { "Div Border Color" } else { "Idle Border Color" }, |ui| color_field(ui, ("tb-iborder", id), &mut t.idle_border_color, theme, false));
-            row(ui, "Border Width", |ui| { ui.add(egui::DragValue::new(&mut t.border_width).range(0.0..=20.0)); });
-            row(ui, "Border Radius", |ui| { ui.add(egui::DragValue::new(&mut t.border_radius).range(0.0..=100.0)); });
-            if !toggle_style {
-                row(ui, "Elevation", |ui| { ui.add(egui::DragValue::new(&mut t.elevation).range(0.0..=24.0)); });
-                ui.label(RichText::new("Button Margin").color(MUTED).size(12.0));
-                padding_editor(ui, &mut t.button_margin, &[]);
-            }
-        }
-    });
-    section(ui, q, "General Properties", "initial index position scrollable alignment margin swiping keep alive", |ui| {
-        let t = &mut p.tab_bar;
-        ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-            crate::bindings::row_keyed(ui, "Initial Tab Index", id, "initial_tab_index", VarType::Integer, bindings, choices, |ui| {
-                let mut index = (t.initial_index > 0).then_some(t.initial_index as f32);
-                optional_box(ui, ("tb-index", id), &mut index);
-                t.initial_index = index.map(|v| v.round().max(0.0) as u32).unwrap_or(0);
-            });
-        });
-        ui.label(RichText::new("Tab Bar Position").color(MUTED).size(12.5));
-        dropdown(ui, if t.at_bottom { "Bottom" } else { "Top" }, |ui| {
-            for (bottom, label) in [(false, "Top"), (true, "Bottom")] {
-                if ui.selectable_label(t.at_bottom == bottom, label).clicked() { t.at_bottom = bottom; ui.close(); }
-            }
-        });
-        switch_line(ui, "Tab Bar Scrollable", false, &mut t.scrollable);
-        // Only a scrollable bar is aligned (TabAlignment.start / center); hidden otherwise, as on
-        // the capture where Tab Bar Scrollable is off.
-        if t.scrollable {
-            row(ui, "Tab Bar Horizontal Alignment", |ui| {
-                for (x, label) in [(-1.0, "⇤"), (0.0, "↔"), (1.0, "⇥")] {
-                    ui.selectable_value(&mut t.alignment, x, label);
-                }
-            });
-        }
-        uniform_margin(ui, ("tb-margin", id), "Tab Bar\nMargin", &mut t.padding);
-        crate::bindings::row_inline(ui, "Prevent Swiping To Switch Tabs", id, "prevent_swipe", VarType::Boolean, bindings, choices, |ui| { toggle(ui, &mut t.prevent_swipe).on_hover_text("Whether to prevent switching tabs by swiping left or right on the content in the tab view."); });
-        switch_line(ui, "Keep Tab State Alive", false, &mut t.keep_alive).on_hover_text("Whether to keep each tab's state alive when switching tabs instead of (possibly) re-generating the widget every time. This can be useful, for example, if there is an API call or Firestore Query in any of the tabs.");
-    });
-}
-
-/// A theme text style's weight as the captures show it (Title Medium "600 - Semi Bold",
-/// Label Medium "400 - Normal").
-fn theme_weight(theme: &Theme, style: &str) -> u16 {
-    if theme.styles.iter().any(|s| s.name == style && s.bold) { 600 } else { 400 }
-}
-
-/// The Tab Bar's label style block (round13/tabbar): Theme Text Style, Font Family, Font Weight
-/// (full width), Font Size (empty shows the theme size), Line Height | Letter Spacing, Text Align,
-/// Shadows and Text Overflow Replacement.
-#[allow(clippy::too_many_arguments)]
-fn tab_label_style(ui: &mut Ui, salt: (&str, u64), theme: &Theme, style: &mut String, family: &mut String, weight: &mut u16, size: &mut f32,
-    line: &mut f32, spacing: &mut f32, align: &mut TextAlignment, shadows: &mut Vec<[f32; 3]>, overflow: &mut Option<TextOverflowMode>,
-    mut bound: Option<(u64, &mut crate::bindings::Bindings, &[crate::bindings::Choice], [&'static str; 3])>) {
-    ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
-    style_combo(ui, (salt, "style"), style, theme);
-    ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
-    let shown = if family.is_empty() { "Primary Family".to_string() } else { family.clone() };
-    dropdown(ui, &shown, |ui| {
-        if ui.selectable_label(family.is_empty(), "Primary Family").clicked() { family.clear(); ui.close(); }
-        for name in crate::left::FONTS { if ui.selectable_label(family == name, *name).clicked() { *family = name.to_string(); ui.close(); } }
-    });
-    ui.label(RichText::new("Font Weight").color(MUTED).size(12.5));
-    dropdown(ui, &font_weight_label(*weight), |ui| {
-        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_value(weight, w, font_weight_label(w)).clicked() { ui.close(); } }
-    });
-    let theme_size = theme.styles.iter().find(|s| s.name == *style).map(|s| s.size).unwrap_or(14.0);
-    // Each with ⚙ when the widget's variables are given (bound: id, bindings, choices, keys).
-    let row = |ui: &mut Ui, label: &str, i: usize, bound: &mut Option<(u64, &mut crate::bindings::Bindings, &[crate::bindings::Choice], [&'static str; 3])>, add: &mut dyn FnMut(&mut Ui)| {
-        match bound.as_mut() {
-            Some((id, bindings, choices, keys)) => crate::bindings::row_keyed(ui, label, *id, keys[i], VarType::Double, bindings, choices, |ui| add(ui)),
-            None => { ui.label(RichText::new(label).color(MUTED).size(12.5)); add(ui); }
-        }
-    };
-    ui.columns(2, |cols| {
-        let mut shown = if *size > 0.0 { *size } else { theme_size };
-        row(&mut cols[0], "Font Size", 0, &mut bound, &mut |ui| { if value_box(ui, (salt, "size"), &mut shown) { *size = shown; } });
-    });
-    ui.columns(2, |cols| {
-        row(&mut cols[0], "Line Height", 1, &mut bound, &mut |ui| { number_box(ui, (salt, "line"), line); });
-        row(&mut cols[1], "Letter Spacing", 2, &mut bound, &mut |ui| { number_box(ui, (salt, "spacing"), spacing); });
-    });
-    ui.label(RichText::new("Text Align").color(MUTED).size(12.5));
-    ui.allocate_ui(vec2(132.0, 32.0), |ui| {
-        let aligns = [(TextAlignment::Start, '\u{e185}', "Left"), (TextAlignment::Center, '\u{e182}', "Center"), (TextAlignment::End, '\u{e183}', "Right"), (TextAlignment::Justify, '\u{e184}', "Justify")];
-        let options: Vec<(char, &str)> = aligns.iter().map(|(_, g, t)| (*g, *t)).collect();
-        let at = aligns.iter().position(|(a, _, _)| *a == *align).unwrap_or(0);
-        if let Some(i) = seg_bar(ui, (salt, "align"), &options, at) { *align = aligns[i].0; }
-    });
-    ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-    let mut remove = None;
-    for (i, shadow) in shadows.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
-            for (j, label) in ["x", "y", "blur"].iter().enumerate() {
-                ui.label(RichText::new(*label).color(MUTED).size(11.0));
-                ui.add(egui::DragValue::new(&mut shadow[j]).range(if j == 2 { 0.0..=100.0 } else { -50.0..=50.0 }));
-            }
-            if ui.small_button("×").clicked() { remove = Some(i); }
-        });
-    }
-    if let Some(i) = remove { shadows.remove(i); }
-    if crate::settings_ui::add_animated(ui, "Add Shadow", true).clicked() { shadows.push([2.0, 2.0, 4.0]); }
-    ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
-    let shown = overflow.map(|m| m.label()).unwrap_or("Unspecified");
-    dropdown(ui, shown, |ui| {
-        if ui.selectable_label(overflow.is_none(), "Unspecified").clicked() { *overflow = None; ui.close(); }
-        for mode in TextOverflowMode::ALL { if ui.selectable_label(*overflow == Some(mode), mode.label()).clicked() { *overflow = Some(mode); ui.close(); } }
-    });
-}
-
 /// A full text style (the list tiles' Title and Subtitle on round13/swlt): Theme Text Style, Font
 /// Family, Font Weight | Styling, Font Size | Text Color, Line Height | Letter Spacing, Text Align,
 /// Shadows and Text Overflow Replacement; empty values show the theme style's.
@@ -1822,84 +1624,6 @@ pub(crate) fn corner_radius_editor_bound(ui: &mut Ui, salt: (&str, u64), radius:
     }
 }
 
-/// A margin edited as the captures' Tab Bar Margin: label on the left with the each side / all
-/// sides switch, the token hexagon and reset; all sides shows a slider and its value.
-fn uniform_margin(ui: &mut Ui, salt: (&str, u64), label: &str, p: &mut [f32; 4]) {
-    let lucide = |size: f32| FontId::new(size, egui::FontFamily::Name("lucide-light".into()));
-    let mode_id = ui.make_persistent_id((salt, "mode"));
-    let mut each = ui.data(|d| d.get_temp::<bool>(mode_id)).unwrap_or(p.iter().any(|v| *v != p[0]));
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(vec2(56.0, 34.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.set_width(56.0);
-            ui.add(egui::Label::new(RichText::new(label).color(MUTED).size(12.5)).wrap());
-        });
-        egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            for (glyph, tip, value) in [(LUCIDE_SCAN, "Independent Padding", true), (LUCIDE_SQUARE, "Uniform Padding", false)] {
-                let on = each == value;
-                let (r, resp) = ui.allocate_exact_size(vec2(36.0, 24.0), Sense::click());
-                if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), lucide(13.0), if on { TEXT } else { MUTED });
-                if resp.on_hover_text(tip).clicked() { each = value; }
-            }
-        });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new(lucide_text(LUCIDE_ROTATE_CW, 13.0).color(MUTED)).frame(false)).on_hover_text("Reset").clicked() { *p = [0.0; 4]; }
-            ui.add(egui::Button::new(lucide_text('\u{e0f3}', 13.0).color(MUTED)).frame(false)).on_hover_text("Spacing tokens");
-        });
-    });
-    ui.data_mut(|d| d.insert_temp(mode_id, each));
-    if each {
-        padding_editor(ui, p, &[]);
-    } else {
-        ui.horizontal(|ui| {
-            let mut all = p[0];
-            ui.spacing_mut().slider_width = (ui.available_width() - 110.0).max(60.0);
-            if ui.add(egui::Slider::new(&mut all, 0.0..=100.0).show_value(false)).changed() { *p = [all.round(); 4]; }
-            let mut v = p[0];
-            if value_box(ui, (salt, "all"), &mut v) { *p = [v; 4]; }
-        });
-    }
-}
-
-/// FFTabClass.internalPropertyEditors (0xe23714): its label, and the icon with its
-/// size, colour, alignment and margin.
-fn tab_props(app: &mut FlowApp, ui: &mut Ui) {
-    let parent = app.selected.and_then(|id| app.root().and_then(|r| r.parent_of(id))).map(|(p, _)| p);
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
-    let mut edit_label_style = false;
-    let Some(n) = app.selected_node_mut() else { return };
-    let id = n.id;
-    let p = &mut n.props;
-    section(ui, &q, "Label", "label text style", |ui| {
-        row(ui, "Text", |ui| { ui.text_edit_singleline(&mut p.text); });
-        edit_label_style = ui.button("Edit Label Style").on_hover_text("You can edit the label style from the TabBar properties. Click here to do so.").clicked();
-    });
-    section(ui, &q, "Icon", "icon size color align horizontally margin", |ui| {
-        ui.label(RichText::new("Tab icon type, size, and color.").color(MUTED).size(12.0));
-        row(ui, "Icon", |ui| {
-            let mut has = !p.icon.is_empty();
-            if ui.checkbox(&mut has, "").changed() {
-                p.icon = if has { "add".into() } else { String::new() };
-            }
-            if has {
-                icon_combo(ui, &format!("tab-icon{id}"), &mut p.icon);
-            }
-        });
-        if !p.icon.is_empty() {
-            row(ui, "Icon Size", |ui| { ui.add(egui::DragValue::new(&mut p.icon_size).range(4.0..=96.0)); });
-            row(ui, "Icon Color", |ui| color_field(ui, ("tab-icon-color", id), &mut p.color, &theme, true));
-            row(ui, "Align Horizontally", |ui| { toggle(ui, &mut p.icon_inline).on_hover_text("By default the icon is rendered above the label. Check this button to align it to the left instead."); });
-            ui.label(RichText::new("Icon Margin").color(MUTED).size(12.0));
-            padding_editor(ui, &mut p.padding, &[]);
-        }
-    });
-    if edit_label_style {
-        app.selected = parent;
-    }
-}
-
 /// An optional number as the captures' fields: a 30-high box, empty while unset.
 pub(crate) fn optional_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut Option<f32>) {
     let key = ui.make_persistent_id(("optional-box", id));
@@ -1938,10 +1662,10 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         Some(Kind::ChildSlot) => return child_slot_props(app, ui),
         Some(Kind::SlidableActionWidget) => return crate::widgets::slidable_list_tile::action_panel(app, ui),
         Some(Kind::RichTextSpan) => return crate::widgets::rich_text::span_panel(app, ui),
-        Some(Kind::Tab) => return tab_props(app, ui),
+        Some(Kind::Tab) => return crate::widgets::tab_bar::tab_panel(app, ui),
         Some(Kind::DataTableHeader) => return crate::widgets::data_table::header_panel(app, ui),
         Some(Kind::RichText) => crate::widgets::rich_text::spans_editor(app, ui),
-        Some(Kind::TabBar) => active_tab(app, ui),
+        Some(Kind::TabBar) => crate::widgets::tab_bar::active_tab(app, ui),
         _ => {}
     }
     let theme = app.project.theme.clone();
@@ -2136,7 +1860,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::list_view::EMPTY, &mut ctx);
     }
 
@@ -2145,15 +1869,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
     // The audio player's sections start right after Value Key (right/live/audioplayer-0: "Audio Options").
     let title = if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart | Kind::ToggleIcon | Kind::AudioPlayer) { format!("\0{} Properties", k.label()) } else if let Some(t) = crate::widget_specs::title(k) { t.to_string() } else if matches!(k, Kind::ChoiceChips | Kind::DropDown | Kind::RadioButton | Kind::CheckboxGroup) { "Define Options".to_string() } else if k == Kind::GridView { "GridView Properties".to_string() } else if k == Kind::Tooltip { "Tooltip Properties".to_string() } else if k == Kind::RatingBar { "Rating Bar Properties".to_string() } else if k == Kind::CountController { "Count Controller Properties".to_string() } else if k == Kind::CheckboxListTile { "Checkbox List Tile Properties".to_string() } else if k == Kind::SwitchListTile { "Switch List Tile Properties".to_string() } else if k == Kind::ListTile { "Style Properties".to_string() } else if k == Kind::IconButton { "Button Default Style".to_string() } else if k == Kind::ProgressBar { "Progress Bar Properties".to_string() } else if k == Kind::Image || k == Kind::CircleImage { "Image".to_string() } else if k == Kind::Signature { "Signature".to_string() } else if k == Kind::Button { "Button Text".to_string() } else if k == Kind::TextField { "Text Field Properties".to_string() } else if k == Kind::PageView { "Page View Properties".to_string() } else if matches!(k, Kind::RichText | Kind::Markdown | Kind::Chart) { format!("\0{} Properties", k.label()) } else if k == Kind::ConditionalBuilder { "Conditional Builder Properties".to_string() } else if k == Kind::AspectRatio { "Aspect Ratio".to_string() } else if k == Kind::Timer { "Timer".to_string() } else { format!("{} Properties", k.label()) };
-    if k == Kind::TabBar {
-        tab_bar_sections(ui, &q, id, p, &theme, &mut bindings, &binding_choices);
-    }
     if !matches!(k, Kind::TabBar | Kind::PaginatedDataTable) { section(ui, &q, &title, "text style color icon value options", |ui| match k {
         Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
         | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::PdfViewer | Kind::WebView | Kind::GoogleMap | Kind::StaticMap
@@ -2181,7 +1902,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
                     media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
@@ -2371,7 +2092,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
         table_columns = ctx.columns;

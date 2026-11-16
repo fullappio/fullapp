@@ -3086,6 +3086,94 @@ mod compact_tests {
         }
     }
 
+    /// TabBar and Tab with their registry props changed (every bar setting, both label styles with what the panel
+    /// doesn't show, the button styles, variables on the ⚙ rows, the editor's active tab left out; a tab's icon,
+    /// colour, Align Horizontally and margin), and a bar of other button settings and a tab without an icon, come back
+    /// the same.
+    #[test]
+    fn tab_bars_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, TabBarStyle, TextAlignment, TextOverflowMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let mut bar = Node::new(Kind::TabBar);
+        {
+            let p = &mut bar.props;
+            p.color = ColorRef::Custom([1, 2, 3, 4]);
+            p.style = "Body Large".into();
+            p.button.font_family = "Inter".into();
+            p.button.font_weight = 0;
+            p.bold = true;
+            p.font_size = 17.5;
+            p.button.line_height = 1.25;
+            p.button.letter_spacing = -0.5;
+            p.text_align = TextAlignment::Justify;
+            p.button.text_shadows = vec![[1.0, -2.0, 0.5]];
+            p.text_overflow = Some(TextOverflowMode::Visible);
+            p.italic = true;
+            p.underline = true;
+            p.button.strikethrough = true;
+            p.button.hover_style = true;
+            let t = &mut p.tab_bar;
+            t.style = TabBarStyle::ToggleButton;
+            t.unselected_label_color = ColorRef::None;
+            t.custom_unselected_style = false;
+            t.unselected_style = String::new();
+            t.unselected_family = "Roboto".into();
+            t.unselected_weight = 900;
+            t.unselected_size = 0.5;
+            t.unselected_line_height = 2.0;
+            t.unselected_letter_spacing = 0.125;
+            t.unselected_align = TextAlignment::Center;
+            t.unselected_shadows = vec![[0.0, 0.0, 0.0], [3.0, 3.0, 9.0]];
+            t.unselected_overflow = Some(TextOverflowMode::Clip);
+            t.label_padding = Some([0.0, 1.5, 0.0, 1.5]);
+            t.indicator_color = ColorRef::theme("Error");
+            t.indicator_weight = 0.75;
+            t.fill_color = ColorRef::None;
+            t.idle_fill_color = ColorRef::Custom([0, 0, 0, 0]);
+            t.border_color = ColorRef::theme("Info");
+            t.idle_border_color = ColorRef::Custom([255, 255, 255, 255]);
+            t.border_width = 0.0;
+            t.border_radius = 99.5;
+            t.elevation = 4.0;
+            t.button_margin = [0.0; 4];
+            t.padding = [1.0, 2.0, 3.0, 4.0];
+            t.initial_index = 5;
+            t.at_bottom = true;
+            t.scrollable = true;
+            t.alignment = -1.0;
+            t.prevent_swipe = true;
+            t.keep_alive = true;
+        }
+        bar.props.spec.insert("other".into(), "kept".into());
+        for (key, ty) in [("color", "Color"), ("unselected_size", "Double"), ("initial_tab_index", "Integer"), ("prevent_swipe", "Boolean")] {
+            bind(&mut bar, key, ty);
+        }
+        bar.children[0].props.icon = "home".into();
+        bar.children[0].props.icon_size = 30.5;
+        bar.children[0].props.color = ColorRef::theme("Primary");
+        bar.children[0].props.icon_inline = true;
+        bar.children[0].props.padding = [0.0, 0.0, 8.0, 0.0];
+        bind(&mut bar.children[0], "text", "String");
+        bar.children[2].props.text.clear();
+        let mut button = Node::new(Kind::TabBar);
+        button.props.tab_bar.style = TabBarStyle::Button;
+        button.props.tab_bar.alignment = 0.5;
+        button.props.tab_bar.label_padding = Some([0.0; 4]);
+        let mut tab = Node::new(Kind::Tab);
+        tab.props.icon_size = 0.0;
+        tab.props.color = ColorRef::Custom([9, 8, 7, 6]);
+        for n in [bar, button, tab] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+        // The editor's active tab isn't saved, and isn't the agent's either.
+        let mut active = Node::new(Kind::TabBar);
+        active.props.tab_bar.active = 2;
+        assert!(!compact_node(&active)["props"].as_object().is_some_and(|o| o.contains_key("tab_bar")));
+    }
+
     /// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
     /// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
     /// and another spec entry, come back the same.

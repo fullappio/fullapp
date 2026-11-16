@@ -1385,14 +1385,9 @@ impl FlowApp {
                 for error in crate::actions::action_input_errors(n) {
                     v.push((2, error.to_string(), Some((pg.id, n.id))));
                 }
-                // TabBarCodeGen.projectErrorsInternal (0x4e4544).
-                if n.kind == Kind::TabBar {
-                    let (tabs, pages) = crate::model::tab_bar_parts(n);
-                    if n.children.is_empty() {
-                        v.push((2, "TabBar has no tabs".into(), Some((pg.id, n.id))));
-                    } else if tabs.iter().any(|t| t.kind != Kind::Tab) || pages.iter().any(|p| p.kind != Kind::PlaceholderWidget) {
-                        v.push((2, "TabBar is improperly configured. You may need to delete and rebuild it.".into(), Some((pg.id, n.id))));
-                    }
+                // TabBarCodeGen.projectErrorsInternal (0x4e4544), at its place (crate::widgets::tab_bar).
+                for (severity, message) in crate::widgets::tab_bar::issues(n) {
+                    v.push((severity, message, Some((pg.id, n.id))));
                 }
                 // _misconfiguredFocusBorderErrors (0x13f5db4).
                 for error in crate::inspector::focus_border_errors(n) {

@@ -286,7 +286,7 @@ pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
     let mut bindings = n.props.bindings.clone();
     let mut ctx = PanelCtx { kind: Kind::RichTextSpan, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &[], assets: &[], custom_icons: &[],
         spacing_tokens: &[], fields: &mut n.inspector.widget_fields, children: &n.children, media_directory: std::path::Path::new(""), imported: None, undone: false,
-        testing_key: &mut n.inspector.testing_key, query: &q, components: &[], paginated: false, index_host: None, name: "", columns: None };
+        testing_key: &mut n.inspector.testing_key, query: &q, components: &[], paginated: false, index_host: None, name: "", columns: None, select_parent: false };
     super::panel::draw(ui, SPAN.panel, &mut ctx);
     super::panel::draw_sections(ui, &q, SPAN.sections, &mut ctx);
 }
