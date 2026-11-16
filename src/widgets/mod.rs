@@ -5640,6 +5640,38 @@ mod tests {
         assert!(got.contains("sections: [PieChartSectionData(value: 4.00, "), "\n{got}");
     }
 
+    /// A chart's Data Source bound to a variable that isn't a list keeps its typed points, as if unbound; a list
+    /// variable still feeds it.
+    #[test]
+    fn a_chart_data_source_from_a_variable_that_is_not_a_list_keeps_its_points() {
+        let mut p = bug_project();
+        let mut points = crate::model::Variable::new("points", crate::model::VarType::Double, "");
+        points.is_list = true;
+        p.app_state.push(points);
+        let chart = |id: u64, ty: &str| {
+            let mut n = Node::new(Kind::Chart);
+            n.id = id;
+            n.props.spec.insert("type".into(), ty.into());
+            n.props.spec.insert("values".into(), "1, 2".into());
+            bind_var(&mut n.props, "values", "value", "Double");
+            n
+        };
+        let mut line = chart(9590, "Line");
+        line.props.spec.insert("series".into(), "2".into());
+        line.props.spec.insert("values@1".into(), "3".into());
+        bind_var(&mut line.props, "values@1", "flag", "Boolean");
+        let mut listed = chart(9593, "Line");
+        bind_var(&mut listed.props, "values", "points", "Double");
+        p.pages[0].root.children = vec![line, chart(9591, "Bar"), chart(9592, "Pie"), listed];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(!got.contains("(FFAppState().value).length") && !got.contains("(FFAppState().flag).length"), "\n{got}");
+        assert!(got.contains("spots: [FlSpot(0, 1.00), FlSpot(1, 2.00)]"), "\n{got}");
+        assert!(got.contains("spots: [FlSpot(0, 3.00)]"), "\n{got}");
+        assert!(got.contains("barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 1.00, "), "\n{got}");
+        assert!(got.contains("sections: [PieChartSectionData(value: 1.00, "), "\n{got}");
+        assert!(got.contains("spots: [...List.generate((FFAppState().points).length, (i) => FlSpot(i.toDouble(), (FFAppState().points)[i].toDouble()))]"), "\n{got}");
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

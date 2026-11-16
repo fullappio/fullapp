@@ -482,6 +482,30 @@ fn points(raw: &str) -> Vec<f64> {
     raw.split(',').filter_map(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite()).collect()
 }
 
+/// The list variable a series' Data Source (`key`) is set to, as Dart. Only a list can feed a chart (the panel offers
+/// only lists): a variable known not to be one (agent, project.json) leaves the series with its typed points, as if
+/// unbound. A variable this can't look up (another source, a missing one) is written as before.
+fn bound_list(g: &Gen, p: &Props, key: &str) -> Option<String> {
+    use crate::bindings::Source;
+    let b = p.bindings.get(key)?;
+    let project = g.project;
+    fn find<'a>(mut vars: impl Iterator<Item = &'a crate::model::Variable>, name: &str) -> Option<bool> { vars.find(|v| v.name == name).map(|v| v.is_list) }
+    let is_list = match b.source {
+        Source::AppState => find(project.app_state.iter(), &b.name),
+        Source::Constant => find(project.constants.iter(), &b.name),
+        Source::DesignToken => find(project.design_tokens.iter(), &b.name),
+        Source::PageState => find(project.pages.iter().filter(|pg| b.page.is_none_or(|id| pg.id == id)).flat_map(|pg| &pg.state), &b.name),
+        Source::PageParameter => find(project.pages.iter().filter(|pg| b.page.is_none_or(|id| pg.id == id)).flat_map(|pg| &pg.params), &b.name),
+        Source::ComponentState => find(project.components.iter().flat_map(|c| &c.root.inspector.component_state), &b.name),
+        Source::ComponentParameter => find(project.components.iter().filter(|c| b.page.is_none_or(|id| c.id == id)).flat_map(|c| &c.root.inspector.component_parameters), &b.name),
+        // An environment value is never a list.
+        Source::Environment => Some(false),
+        _ => None,
+    };
+    if is_list == Some(false) { return None; }
+    crate::bindings::dart_value(project, p, key)
+}
+
 /// `Container(width: …, height: …, color: …, child: …)` on one line: the chart (LineChart, BarChart or PieChart), in a
 /// Stack with the legend's box while Show Legend is on; the Container takes a pie's Background Color.
 pub fn code(g: &Gen, n: &Node) -> Call {
@@ -503,7 +527,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         Call::new("FlTitlesData").arg("bottomTitles", axis_code(g, p, "x").flat()).arg("leftTitles", axis_code(g, p, "y").flat())
             .arg("topTitles", "const AxisTitles(sideTitles: SideTitles(showTitles: false))").arg("rightTitles", "const AxisTitles(sideTitles: SideTitles(showTitles: false))").flat()
     };
-    let list = crate::bindings::dart_value(g.project, p, "values");
+    let list = bound_list(g, p, "values");
     let chart = match kind.as_str() {
         "Bar" => {
             let width = (ws::num(p, k, "thickness") * 6.0).max(4.0);
@@ -529,7 +553,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
                 let typed: Vec<f64> = if i == 0 { vec![] } else { points(&ws::text(p, k, &skey("values", i))) };
                 let vals: Vec<f64> = if i == 0 || typed.is_empty() { values.clone() } else { typed };
                 // A Data Source set to a list variable: one spot per item.
-                let spots = match crate::bindings::dart_value(g.project, p, &skey("values", i)) {
+                let spots = match bound_list(g, p, &skey("values", i)) {
                     Some(list) => format!("...List.generate(({list}).length, (i) => FlSpot(i.toDouble(), ({list})[i].toDouble()))"),
                     None => vals.iter().enumerate().map(|(x, v)| format!("FlSpot({x}, {v:.2})")).collect::<Vec<_>>().join(", "),
                 };
