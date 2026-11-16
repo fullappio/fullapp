@@ -66,6 +66,13 @@ mod tests {
             };
             crate::rive_file::preset(&path, state);
         }
+        // The variables a Google Map's marker sources offer (LatLng ones, lists for Multiple).
+        if node.kind == Kind::GoogleMap {
+            project.app_state.push(Variable::new("spot", VarType::LatLng, "13.1, -59.6"));
+            let mut spots = Variable::new("spots", VarType::LatLng, "");
+            spots.is_list = true;
+            project.app_state.push(spots);
+        }
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -2492,6 +2499,131 @@ mod tests {
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
 
+    /// The Calendar panel before it moved to the registry: new; every option changed (Classic, a date range, an initial
+    /// date, colours, every switch, a row height, the header hidden, two months, a cell radius, booked dates); every
+    /// style changed; emptied colours, initial date and numbers; every ⚙.
+    fn calendar_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", paged(Kind::Calendar, |_| {})),
+            ("options", paged(Kind::Calendar, |n| spec(&mut n.props, &[("style", "Classic"), ("selection", "Date Range"), ("initial", "2026-11-13"), ("color", "#123456ff"),
+                ("icon_color", "Tertiary"), ("week", "true"), ("monday", "true"), ("row_h", "48"), ("header", "Hidden"), ("months", "2"), ("cell_radius", "4.5"), ("outside", "false"),
+                ("fixed", "true"), ("week_numbers", "true"), ("nav", "false"), ("booked", "2026-11-20, 2026-11-21")]))),
+            ("styles", paged(Kind::Calendar, |n| spec(&mut n.props, &[("title_style", "Headline Small"), ("dow_style", "Label Small"), ("date_style", "Body Large"),
+                ("selected_style", "Title Large"), ("today_style", "Body Small"), ("booked_style", "Label Large"), ("inactive_style", "Body Small")]))),
+            ("emptied", paged(Kind::Calendar, |n| spec(&mut n.props, &[("color", ""), ("icon_color", ""), ("initial", ""), ("row_h", ""), ("months", ""), ("cell_radius", "")]))),
+            ("bound", paged(Kind::Calendar, |n| {
+                for (key, ty) in [("initial", "String"), ("color", "Color"), ("icon_color", "Color"), ("week", "Boolean"), ("monday", "Boolean"), ("row_h", "Double"),
+                    ("months", "Integer"), ("cell_radius", "Double"), ("outside", "Boolean"), ("fixed", "Boolean"), ("week_numbers", "Boolean"), ("nav", "Boolean"), ("booked", "String")] {
+                    bind(&mut n.props, key, ty);
+                }
+            })),
+        ]
+    }
+
+    /// The LanguageSelector panel before it moved to the registry: new; every option changed (colours, a radius, a flag
+    /// size and gap, flags shown); the text block changed; a fixed width and an infinite height; sizes in %; emptied
+    /// colours and numbers; every ⚙; Text Style folded.
+    fn language_selector_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::LanguageSelector, |_| {}), &[]),
+            ("options", paged(Kind::LanguageSelector, |n| spec(&mut n.props, &[("background", "#123456ff"), ("radius", "12"), ("border", "Primary"), ("items", "Secondary Background"),
+                ("icon", "Tertiary"), ("flag", "28"), ("gap", "6"), ("hide_flags", "false")])), &[]),
+            ("styled", paged(Kind::LanguageSelector, |n| styled_text_block(&mut n.props)), &[]),
+            ("sized", paged(Kind::LanguageSelector, |n| sized(&mut n.props, Some(240.0), Some(f32::INFINITY), false)), &[]),
+            ("percent", paged(Kind::LanguageSelector, |n| sized(&mut n.props, Some(60.0), Some(10.0), true)), &[]),
+            ("emptied", paged(Kind::LanguageSelector, |n| spec(&mut n.props, &[("background", ""), ("border", ""), ("radius", ""), ("flag", ""), ("gap", "")])), &[]),
+            ("bound", paged(Kind::LanguageSelector, |n| {
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("background", "Color"), ("radius", "Double"), ("border", "Color"), ("items", "Color"), ("icon", "Color"),
+                    ("flag", "Double"), ("gap", "Double"), ("hide_flags", "Boolean"), ("font_size", "Double"), ("color", "Color"), ("line_height", "Double"), ("letter_spacing", "Double")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("folded", paged(Kind::LanguageSelector, |_| {}), &["Text Style"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The GoogleMap panel before it moved to the registry: new; each Num Markers / Marker Type pair (a single LatLng,
+    /// Document and Data Type; multiple of each); every other option changed (an asset icon, a colour, the map type and
+    /// style, the centre, the zoom, every switch); an emptied centre and zoom; every ⚙ (its section has no size row);
+    /// the marker's "Set from Variable" menu open (the harness gives this widget LatLng variables).
+    fn google_map_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::GoogleMap, |_| {}), &[]),
+            ("single_latlng", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Single"), ("marker_type", "LatLng"), ("marker_latlng", "13.1, -59.6")])), &[]),
+            ("single_document", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Single")])), &[]),
+            ("single_data", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Single"), ("marker_type", "Data Type"), ("marker_data", "place")])), &[]),
+            ("multiple_latlng", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6\n13.2, -59.7")])), &[]),
+            ("multiple_document", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_documents", "a\nb")])), &[]),
+            ("multiple_data", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "Data Type"), ("marker_datas", "places")])), &[]),
+            ("options", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Asset"), ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"),
+                ("lat", "48.8566"), ("lng", "2.3522"), ("zoom", "11"), ("interact", "false"), ("zooming", "false"), ("zoom_buttons", "false"), ("gestures", "true"),
+                ("user_location", "true"), ("compass", "true"), ("toolbar", "true"), ("traffic", "true"), ("center_tap", "false"), ("update_move", "true")])), &[]),
+            ("emptied", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("lat", ""), ("lng", ""), ("zoom", "")])), &[]),
+            ("bound", paged(Kind::GoogleMap, |n| {
+                spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")]);
+                for (key, ty) in [("width", "Double"), ("height", "Double"), ("marker_latlngs", "String"), ("lat", "Double"), ("lng", "Double"), ("zoom", "Double"),
+                    ("user_location", "Boolean"), ("compass", "Boolean"), ("traffic", "Boolean"), ("center_tap", "Boolean")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("marker_menu", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")])), &["Set from Variable"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The StaticMap panel before it moved to the registry: new; every option changed (a key, the location, a style,
+    /// zoom, tilt, rotation, a marker colour and URL, a radius, Cached, a fit); sizes and in %; emptied numbers and
+    /// colour; every ⚙; Static Map Image folded.
+    fn static_map_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::StaticMap, |_| {}), &[]),
+            ("options", paged(Kind::StaticMap, |n| spec(&mut n.props, &[("key", "pk.test"), ("lat", "48.8566"), ("lng", "2.3522"), ("style", "Dark"), ("zoom", "14"), ("tilt", "30"),
+                ("rotation", "45"), ("marker_color", "#ff0000ff"), ("marker_url", "https://example.com/pin.png"), ("radius", "12"), ("cached", "true"), ("fit", "Contain")])), &[]),
+            ("sized", paged(Kind::StaticMap, |n| sized(&mut n.props, Some(400.0), Some(250.0), false)), &[]),
+            ("percent", paged(Kind::StaticMap, |n| sized(&mut n.props, Some(80.0), Some(30.0), true)), &[]),
+            ("emptied", paged(Kind::StaticMap, |n| spec(&mut n.props, &[("lat", ""), ("zoom", ""), ("marker_color", ""), ("radius", "")])), &[]),
+            ("bound", paged(Kind::StaticMap, |n| {
+                for (key, ty) in [("key", "String"), ("lat", "Double"), ("lng", "Double"), ("zoom", "Integer"), ("tilt", "Double"), ("rotation", "Double"), ("marker_color", "Color"),
+                    ("marker_url", "String"), ("width", "Double"), ("height", "Double"), ("radius", "Double")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("folded", paged(Kind::StaticMap, |_| {}), &["Static Map Image"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
+    /// The PlacePicker panel before it moved to the registry: new; every option changed (a size, colours, elevation,
+    /// border, radius, the text, the icon's size, colour and padding); the text block changed with Max Lines; no icon;
+    /// an infinite width and a height in %; emptied colours and size; every ⚙; Button Text folded.
+    fn place_picker_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
+        let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
+            ("plain", paged(Kind::PlacePicker, |_| {}), &[]),
+            ("options", paged(Kind::PlacePicker, |n| {
+                spec(&mut n.props, &[("w", "250"), ("h", "48"), ("fill", "#123456ff"), ("elevation", "2"), ("border", "Primary"), ("border_w", "2"), ("radius", "12"),
+                    ("icon", "map"), ("icon_size", "20"), ("icon_color", "Secondary"), ("btn_pad", "4,0,8,0")]);
+                n.props.text = "Pick a place".into();
+            }), &[]),
+            ("styled", paged(Kind::PlacePicker, |n| {
+                styled_text_block(&mut n.props);
+                spec(&mut n.props, &[("max_lines", "2")]);
+            }), &[]),
+            ("no_icon", paged(Kind::PlacePicker, |n| spec(&mut n.props, &[("icon", "")])), &[]),
+            ("sized", paged(Kind::PlacePicker, |n| spec(&mut n.props, &[("w", "inf"), ("h", "30"), ("h_unit", "%")])), &[]),
+            ("emptied", paged(Kind::PlacePicker, |n| spec(&mut n.props, &[("fill", ""), ("border", ""), ("w", ""), ("h", ""), ("max_lines", "")])), &[]),
+            ("bound", paged(Kind::PlacePicker, |n| {
+                for (key, ty) in [("w", "Double"), ("h", "Double"), ("fill", "Color"), ("elevation", "Double"), ("border", "Color"), ("border_w", "Double"), ("radius", "Double"),
+                    ("icon", "String"), ("icon_size", "Double"), ("icon_color", "Color"), ("font_size", "Double"), ("color", "Color"), ("line_height", "Double"),
+                    ("letter_spacing", "Double"), ("max_lines", "Integer")] {
+                    bind(&mut n.props, key, ty);
+                }
+            }), &[]),
+            ("folded", paged(Kind::PlacePicker, |_| {}), &["Button Text"]),
+        ];
+        configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
+    }
+
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
     fn spec(p: &mut Props, entries: &[(&str, &str)]) {
         for (key, value) in entries {
@@ -3162,6 +3294,31 @@ mod tests {
     #[test]
     fn panel_fingerprint_pdf_viewer() {
         compare_clicked("pdf_viewer", pdf_viewer_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_calendar() {
+        compare("calendar", calendar_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_language_selector() {
+        compare_clicked("language_selector", language_selector_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_google_map() {
+        compare_clicked("google_map", google_map_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_static_map() {
+        compare_clicked("static_map", static_map_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_place_picker() {
+        compare_clicked("place_picker", place_picker_configurations());
     }
 
     #[test]

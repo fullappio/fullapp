@@ -4018,6 +4018,310 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// The project of `specialised_e_widgets_export_as_before`: GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors
+    /// and Calendars in their main states, and a component holding one of each.
+    fn specialised_e_project() -> Project {
+        use crate::model::{Component, DataType, SizeMode, VarType, Variable};
+        let mut p = Project::blank("SpecialisedE");
+        p.app_state.push(Variable::new("value", VarType::Double, "0.4"));
+        p.app_state.push(Variable::new("count", VarType::Integer, "1"));
+        p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(Variable::new("name", VarType::String, "Ada"));
+        p.app_state.push(Variable::new("tint", VarType::Color, "#FF5722"));
+        // Marker sources: a LatLng, a list of them, data types with and without a LatLng field.
+        p.data_types.push(DataType { name: "Place".into(), fields: vec![Variable::new("title", VarType::String, ""), Variable::new("location", VarType::LatLng, "")], folder: String::new() });
+        p.data_types.push(DataType { name: "Thing".into(), fields: vec![Variable::new("title", VarType::String, "")], folder: String::new() });
+        p.app_state.push(Variable::new("spot", VarType::LatLng, "13.1, -59.6"));
+        let list = |mut v: Variable| { v.is_list = true; v };
+        p.app_state.push(list(Variable::new("spots", VarType::LatLng, "")));
+        let typed = |name: &str, ty: &str| { let mut v = Variable::new(name, VarType::DataType, ""); v.data_type = ty.into(); v };
+        p.app_state.push(typed("place", "Place"));
+        p.app_state.push(list(typed("places", "Place")));
+        p.app_state.push(typed("thing", "Thing"));
+        let spec = |n: &mut Node, entries: &[(&str, &str)]| { for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); } };
+        let with = |kind: Kind, id: u64, entries: &[(&str, &str)]| { let mut n = numbered(kind, id); spec(&mut n, entries); n };
+        // The widget's own Width and Height as the size pair stores them (None: unset, ∞: Fill), in % when `percent`.
+        let sized = |n: &mut Node, width: Option<f32>, height: Option<f32>, percent: bool| {
+            let mode = |v: Option<f32>| match v { None => SizeMode::Auto, Some(x) if x.is_infinite() => SizeMode::Fill, Some(_) => SizeMode::Fixed };
+            n.props.width_mode = mode(width);
+            n.props.height_mode = mode(height);
+            if let Some(w) = width.filter(|w| w.is_finite()) { n.props.width = w; }
+            if let Some(h) = height.filter(|h| h.is_finite()) { n.props.height = h; }
+            if percent {
+                n.props.spec.insert("width_unit".into(), "%".into());
+                n.props.spec.insert("height_unit".into(), "%".into());
+            }
+        };
+        let styled = |n: &mut Node| {
+            let p = &mut n.props;
+            p.style = "Title Medium".into();
+            p.button.font_family = "Inter".into();
+            p.button.font_weight = 700;
+            p.italic = true;
+            p.underline = true;
+            p.button.strikethrough = true;
+            p.font_size = 18.0;
+            p.color = crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            p.button.line_height = 1.4;
+            p.button.letter_spacing = 0.5;
+            p.text_align = crate::model::TextAlignment::Center;
+            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+            p.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        };
+        let mut kids = vec![];
+
+        // GoogleMap: new; a single typed LatLng; a single one typed on two lines (the first kept); several typed (a bad
+        // line and one out of range left out); Document markers (none), single and multiple; a LatLng variable, a list
+        // of them; a data type variable and a list of them (their LatLng field); a data type without a LatLng field; a
+        // variable of another type (the typed text then); None with LatLngs typed; every other option changed; the
+        // other map types and styles; each marker colour; an emptied and a wrong centre and zoom; sizes, in %, ∞; every
+        // ⚙ (the centre's, zoom's, Show Compass's and Allow Interacting's aren't exported).
+        kids.push(numbered(Kind::GoogleMap, 9201));
+        kids.push(with(Kind::GoogleMap, 9202, &[("markers", "Single"), ("marker_type", "LatLng"), ("marker_latlng", "13.1, -59.6")]));
+        kids.push(with(Kind::GoogleMap, 9203, &[("markers", "Single"), ("marker_type", "LatLng"), ("marker_latlng", "13.1, -59.6\n13.2, -59.7")]));
+        kids.push(with(Kind::GoogleMap, 9204, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6\nbad\n91, 0\n -12.5 ,130 ")]));
+        kids.push(with(Kind::GoogleMap, 9205, &[("markers", "Single"), ("marker_document", "places/one")]));
+        kids.push(with(Kind::GoogleMap, 9206, &[("markers", "Multiple"), ("marker_documents", "a\nb")]));
+        kids.push(with(Kind::GoogleMap, 9207, &[("markers", "Single"), ("marker_type", "LatLng"), ("marker_latlng", " spot ")]));
+        kids.push(with(Kind::GoogleMap, 9208, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "spots")]));
+        kids.push(with(Kind::GoogleMap, 9209, &[("markers", "Single"), ("marker_type", "Data Type"), ("marker_data", "place")]));
+        kids.push(with(Kind::GoogleMap, 9210, &[("markers", "Multiple"), ("marker_type", "Data Type"), ("marker_datas", "places")]));
+        kids.push(with(Kind::GoogleMap, 9211, &[("markers", "Single"), ("marker_type", "Data Type"), ("marker_data", "thing")]));
+        kids.push(with(Kind::GoogleMap, 9212, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "name")]));
+        kids.push(with(Kind::GoogleMap, 9213, &[("markers", "None"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6")]));
+        kids.push(with(Kind::GoogleMap, 9214, &[("marker_icon", "Asset"), ("marker_color", "Azure"), ("map_type", "Hybrid"), ("map_style", "Night"), ("lat", " 48.8566 "),
+            ("lng", "2.3522"), ("zoom", "11.5"), ("interact", "false"), ("zooming", "false"), ("zoom_buttons", "false"), ("gestures", "true"), ("user_location", "true"),
+            ("compass", "true"), ("toolbar", "true"), ("traffic", "true"), ("center_tap", "false"), ("update_move", "true")]));
+        kids.push(with(Kind::GoogleMap, 9215, &[("map_type", "Satellite"), ("map_style", "Silver")]));
+        kids.push(with(Kind::GoogleMap, 9216, &[("map_type", "Terrain"), ("map_style", "It's mine")]));
+        kids.push(with(Kind::GoogleMap, 9217, &[("map_type", "Roadmap"), ("map_style", "")]));
+        for (i, colour) in ["Violet", "Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Magenta", "Rose", "Grey"].iter().enumerate() {
+            kids.push(with(Kind::GoogleMap, 9218 + i as u64, &[("marker_color", colour)]));
+        }
+        kids.push(with(Kind::GoogleMap, 9228, &[("lat", ""), ("lng", "abc"), ("zoom", "")]));
+        let mut map = numbered(Kind::GoogleMap, 9229);
+        sized(&mut map, Some(320.0), Some(200.0), false);
+        kids.push(map);
+        let mut map = numbered(Kind::GoogleMap, 9230);
+        sized(&mut map, Some(100.0), Some(40.0), true);
+        kids.push(map);
+        let mut map = numbered(Kind::GoogleMap, 9231);
+        sized(&mut map, Some(f32::INFINITY), None, false);
+        kids.push(map);
+        let mut map = with(Kind::GoogleMap, 9232, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "13.1, -59.6")]);
+        for (key, name, ty) in [("width", "value", "Double"), ("height", "count", "Integer"), ("marker_latlngs", "name", "String"), ("lat", "value", "Double"), ("lng", "value", "Double"),
+            ("zoom", "value", "Double"), ("interact", "flag", "Boolean"), ("zooming", "flag", "Boolean"), ("zoom_buttons", "flag", "Boolean"), ("gestures", "flag", "Boolean"),
+            ("user_location", "flag", "Boolean"), ("compass", "flag", "Boolean"), ("toolbar", "flag", "Boolean"), ("traffic", "flag", "Boolean"), ("center_tap", "flag", "Boolean")] {
+            bind_var(&mut map.props, key, name, ty);
+        }
+        kids.push(map);
+
+        // StaticMap: new (no key); every option changed (a key and centre with spaces, a radius, a fit; Cached isn't
+        // exported); the other styles; a marker URL with spaces and a quote (percent-encoded, before the colour); a
+        // theme marker colour; an Unset one; sizes clamped to 1…1280, in % and ∞ (the stored numbers); an emptied
+        // centre and zoom; every ⚙ (the numbers' variables land in the URL text).
+        kids.push(numbered(Kind::StaticMap, 9241));
+        kids.push(with(Kind::StaticMap, 9242, &[("key", " pk.test "), ("lat", " 48.8566 "), ("lng", "2.3522"), ("style", "Dark"), ("zoom", "14"), ("tilt", "30"), ("rotation", "45"),
+            ("marker_color", "#ff0000ff"), ("radius", "12"), ("cached", "true"), ("fit", "Contain")]));
+        for (i, style) in ["Streets", "Outdoors", "Satellite", "Light", "Other"].iter().enumerate() {
+            kids.push(with(Kind::StaticMap, 9243 + i as u64, &[("style", style)]));
+        }
+        kids.push(with(Kind::StaticMap, 9248, &[("marker_url", " https://example.com/pin it's.png?x=1&y=2 "), ("marker_color", "#00ff00ff")]));
+        kids.push(with(Kind::StaticMap, 9249, &[("marker_color", "Primary")]));
+        kids.push(with(Kind::StaticMap, 9250, &[("marker_color", "")]));
+        let mut map = numbered(Kind::StaticMap, 9251);
+        sized(&mut map, Some(2000.0), Some(0.0), false);
+        kids.push(map);
+        let mut map = numbered(Kind::StaticMap, 9252);
+        sized(&mut map, Some(80.0), Some(30.0), true);
+        kids.push(map);
+        let mut map = numbered(Kind::StaticMap, 9253);
+        sized(&mut map, Some(f32::INFINITY), None, false);
+        kids.push(map);
+        kids.push(with(Kind::StaticMap, 9254, &[("lat", ""), ("zoom", ""), ("radius", "")]));
+        let mut map = with(Kind::StaticMap, 9255, &[("marker_color", "Primary")]);
+        for (key, name, ty) in [("key", "name", "String"), ("lat", "value", "Double"), ("lng", "value", "Double"), ("zoom", "count", "Integer"), ("tilt", "value", "Double"),
+            ("rotation", "value", "Double"), ("marker_color", "tint", "Color"), ("marker_url", "name", "String"), ("width", "value", "Double"), ("height", "value", "Double"),
+            ("radius", "value", "Double")] {
+            bind_var(&mut map.props, key, name, ty);
+        }
+        kids.push(map);
+
+        // PlacePicker: new; every option changed (a size, colours, elevation, border, radius, a text with a quote, the
+        // icon's size, colour and padding); the text block changed with Max Lines; Max Lines 0 (none); no icon; no theme
+        // style; an infinite width and a height in %; emptied colours and size; every ⚙ (the size's aren't exported; an
+        // icon from a String variable is written as it is).
+        kids.push(numbered(Kind::PlacePicker, 9261));
+        let mut picker = with(Kind::PlacePicker, 9262, &[("w", "250"), ("h", "48"), ("fill", "#123456ff"), ("elevation", "2"), ("border", "Primary"), ("border_w", "2"),
+            ("radius", "12"), ("icon", "map"), ("icon_size", "20"), ("icon_color", "Secondary"), ("btn_pad", "4,0,8,0")]);
+        picker.props.text = "It's here".into();
+        kids.push(picker);
+        let mut picker = with(Kind::PlacePicker, 9263, &[("max_lines", "2")]);
+        styled(&mut picker);
+        kids.push(picker);
+        kids.push(with(Kind::PlacePicker, 9264, &[("max_lines", "0")]));
+        kids.push(with(Kind::PlacePicker, 9265, &[("icon", "")]));
+        let mut picker = numbered(Kind::PlacePicker, 9266);
+        picker.props.style.clear();
+        picker.props.color = crate::model::ColorRef::None;
+        picker.props.bold = true;
+        kids.push(picker);
+        kids.push(with(Kind::PlacePicker, 9267, &[("w", "inf"), ("h", "30"), ("h_unit", "%")]));
+        kids.push(with(Kind::PlacePicker, 9268, &[("fill", ""), ("border", ""), ("w", ""), ("h", ""), ("icon_color", "")]));
+        let mut picker = numbered(Kind::PlacePicker, 9269);
+        for (key, name, ty) in [("w", "value", "Double"), ("h", "value", "Double"), ("fill", "tint", "Color"), ("elevation", "value", "Double"), ("border", "tint", "Color"),
+            ("border_w", "value", "Double"), ("radius", "value", "Double"), ("icon", "name", "String"), ("icon_size", "value", "Double"), ("icon_color", "tint", "Color"),
+            ("font_size", "value", "Double"), ("color", "tint", "Color"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double"), ("max_lines", "count", "Integer"),
+            ("text", "name", "String")] {
+            bind_var(&mut picker.props, key, name, ty);
+        }
+        kids.push(picker);
+
+        // LanguageSelector: new (flags hidden); every option changed (colours, a radius, a flag size and gap, flags
+        // shown); flags shown with the default gap; the text block changed; no theme style; a fixed width and an
+        // infinite height; sizes in %; emptied colours and numbers; every ⚙ (the gap's isn't exported).
+        kids.push(numbered(Kind::LanguageSelector, 9281));
+        kids.push(with(Kind::LanguageSelector, 9282, &[("background", "#123456ff"), ("radius", "12"), ("border", "Primary"), ("items", "Secondary Background"), ("icon", "Tertiary"),
+            ("flag", "28"), ("gap", "6"), ("hide_flags", "false")]));
+        kids.push(with(Kind::LanguageSelector, 9283, &[("hide_flags", "false")]));
+        let mut selector = numbered(Kind::LanguageSelector, 9284);
+        styled(&mut selector);
+        kids.push(selector);
+        let mut selector = numbered(Kind::LanguageSelector, 9285);
+        selector.props.style.clear();
+        selector.props.bold = true;
+        kids.push(selector);
+        let mut selector = numbered(Kind::LanguageSelector, 9286);
+        sized(&mut selector, Some(240.0), Some(f32::INFINITY), false);
+        kids.push(selector);
+        let mut selector = numbered(Kind::LanguageSelector, 9287);
+        sized(&mut selector, Some(60.0), Some(10.0), true);
+        kids.push(selector);
+        kids.push(with(Kind::LanguageSelector, 9288, &[("background", ""), ("border", ""), ("radius", ""), ("flag", ""), ("gap", ""), ("hide_flags", "false")]));
+        let mut selector = with(Kind::LanguageSelector, 9289, &[("hide_flags", "false")]);
+        for (key, name, ty) in [("width", "value", "Double"), ("height", "count", "Integer"), ("background", "tint", "Color"), ("radius", "value", "Double"), ("border", "tint", "Color"),
+            ("items", "tint", "Color"), ("icon", "tint", "Color"), ("flag", "value", "Double"), ("gap", "value", "Double"), ("hide_flags", "flag", "Boolean"),
+            ("font_size", "value", "Double"), ("color", "tint", "Color"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double")] {
+            bind_var(&mut selector.props, key, name, ty);
+        }
+        kids.push(selector);
+
+        // Calendar: new; every option changed (Classic, a date range, an initial date and booked dates with spaces and a
+        // quote, colours, every switch, a row height, the header hidden, two months, a cell radius); every style
+        // changed; emptied colours, initial date and numbers (months: at least 1); months rounded, a selection and a
+        // style of another form; every ⚙ (the initial and booked dates' aren't exported); an On Changed action (not
+        // exported).
+        kids.push(numbered(Kind::Calendar, 9301));
+        kids.push(with(Kind::Calendar, 9302, &[("style", "Classic"), ("selection", "Date Range"), ("initial", "  2026-11-13  "), ("color", "#123456ff"), ("icon_color", "Tertiary"),
+            ("week", "true"), ("monday", "true"), ("row_h", "48"), ("header", "Hidden"), ("months", "2"), ("cell_radius", "4.5"), ("outside", "false"), ("fixed", "true"),
+            ("week_numbers", "true"), ("nav", "false"), ("booked", "2026-11-20, 2026-11-21\n it's \n")]));
+        kids.push(with(Kind::Calendar, 9303, &[("title_style", "Headline Small"), ("dow_style", "Label Small"), ("date_style", "Body Large"), ("selected_style", "Title Large"),
+            ("today_style", "Body Small"), ("booked_style", "Label Large"), ("inactive_style", "Body Small")]));
+        kids.push(with(Kind::Calendar, 9304, &[("color", ""), ("icon_color", ""), ("initial", ""), ("row_h", ""), ("months", ""), ("cell_radius", "")]));
+        kids.push(with(Kind::Calendar, 9305, &[("months", "2.6"), ("selection", "Sometimes"), ("style", "Fancy"), ("header", "Label")]));
+        let mut calendar = numbered(Kind::Calendar, 9306);
+        for (key, name, ty) in [("initial", "name", "String"), ("color", "tint", "Color"), ("icon_color", "tint", "Color"), ("week", "flag", "Boolean"), ("monday", "flag", "Boolean"),
+            ("row_h", "value", "Double"), ("months", "count", "Integer"), ("cell_radius", "value", "Double"), ("outside", "flag", "Boolean"), ("fixed", "flag", "Boolean"),
+            ("week_numbers", "flag", "Boolean"), ("nav", "flag", "Boolean"), ("booked", "name", "String")] {
+            bind_var(&mut calendar.props, key, name, ty);
+        }
+        kids.push(calendar);
+        let mut calendar = numbered(Kind::Calendar, 9307);
+        calendar.flows.push(crate::model::ActionFlow { trigger: crate::model::Trigger::OnChanged, actions: vec![crate::model::Action::NavigateTo { page: 999 }] });
+        kids.push(calendar);
+        p.pages[0].root.children = kids;
+
+        let mut root = Node::new(Kind::Column);
+        root.id = 9801;
+        let mut picker = numbered(Kind::PlacePicker, 9804);
+        bind_var(&mut picker.props, "fill", "tint", "Color");
+        root.children = vec![with(Kind::GoogleMap, 9802, &[("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "spots")]),
+            with(Kind::StaticMap, 9803, &[("key", "pk.component")]), picker, with(Kind::LanguageSelector, 9805, &[("hide_flags", "false")]),
+            with(Kind::Calendar, 9806, &[("selection", "Date Range")])];
+        p.components.push(Component { id: 9800, name: "SpecialE".into(), root });
+        p
+    }
+
+    /// GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars in their main states, the whole page file,
+    /// a component, flutter_flow_widgets.dart (FFGoogleMap with the map styles, FFCalendar), pubspec.yaml and
+    /// lat_lng.dart, as the generator wrote them before the five moved to the registry. Nothing here depends on the
+    /// date or the machine (the Calendar's days are chosen by the app, at run time).
+    #[test]
+    fn specialised_e_widgets_export_as_before() {
+        let p = specialised_e_project();
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let component = crate::codegen::component_file(&p, &p.components[0]).text;
+        let widgets = crate::codegen::widgets_file(&p).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        let lat_lng = crate::codegen::all_files(&p).into_iter().find(|f| f.path == "lib/flutter_flow/lat_lng.dart").map(|f| f.text).unwrap_or_default();
+        assert_eq!(got, include_str!("../../golden/widgets/specialised_e.dart"), "\n{got}");
+        assert_eq!(component, include_str!("../../golden/widgets/specialised_e_component.dart"), "\n{component}");
+        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_e_widgets.dart"), "\n{widgets}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_e_pubspec.yaml"), "\n{pubspec}");
+        assert_eq!(lat_lng, include_str!("../../golden/widgets/specialised_e_lat_lng.dart"), "\n{lat_lng}");
+    }
+
+    /// `FlowApp::issues()` for GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars, as they came before
+    /// the five moved to the registry (none of them has a rule of its own): the checks around them (an unknown
+    /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
+    /// colour) on each kind, and the project above (its data types and marker sources).
+    #[test]
+    fn specialised_e_widget_issues_come_as_before() {
+        use crate::model::{Action, ActionFlow, ColorRef, Trigger};
+        let full = specialised_e_project();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(full, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        assert_eq!(got, ["2 Navigate To has no page selected Some(9307)"], "\n{got:#?}");
+        let mut p = specialised_e_project();
+        p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+        let mut kids = vec![];
+        for (i, kind) in [Kind::GoogleMap, Kind::StaticMap, Kind::PlacePicker, Kind::LanguageSelector, Kind::Calendar].into_iter().enumerate() {
+            let mut n = numbered(kind, 9901 + i as u64);
+            n.name = format!("{kind:?}One");
+            n.props.visible_if = "missing".into();
+            n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
+            n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
+            kids.push(n);
+        }
+        p.pages[0].root.id = 9900;
+        p.pages[0].root.children = kids;
+        p.components.clear();
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+        "2 Navigate To has no page selected Some(9901)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9901)",
+        "2 Focus border width is not set Some(9901)",
+        "2 Focus border color is not set Some(9901)",
+        "1 GoogleMapOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9901)",
+        "2 Navigate To has no page selected Some(9902)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9902)",
+        "2 Focus border width is not set Some(9902)",
+        "2 Focus border color is not set Some(9902)",
+        "1 StaticMapOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
+        "2 Navigate To has no page selected Some(9903)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9903)",
+        "2 Focus border width is not set Some(9903)",
+        "2 Focus border color is not set Some(9903)",
+        "1 PlacePickerOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9903)",
+        "2 Navigate To has no page selected Some(9904)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9904)",
+        "2 Focus border width is not set Some(9904)",
+        "2 Focus border color is not set Some(9904)",
+        "1 LanguageSelectorOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9904)",
+        "2 Navigate To has no page selected Some(9905)",
+        "1 Visibility uses an unknown variable \"missing\" Some(9905)",
+        "2 Focus border width is not set Some(9905)",
+        "2 Focus border color is not set Some(9905)",
+        "1 CalendarOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9905)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.
