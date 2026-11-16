@@ -27,6 +27,7 @@
 #![allow(dead_code)]
 
 mod parse;
+pub mod workspace;
 
 pub use parse::DslError;
 use parse::{Arg, Call, Expr, ExprKind, Parser, Pos};

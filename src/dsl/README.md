@@ -1,7 +1,7 @@
 # Pages in Dart
 
-Each page of the FlowCraft project is a Dart file you can read and edit (`dsl/<Page>.dart`), and each component
-too. It is written like Flutter, but it is not compiled: FlowCraft reads it back into the builder exactly, then
+Each page of the FlowCraft project is a Dart file you can read and edit (`flowcraft/dsl/pages/<page>.dart`), and each
+component too (`flowcraft/dsl/components/<component>.dart`). It is written like Flutter, but it is not compiled: FlowCraft reads it back into the builder exactly, then
 generates the real Flutter code from it. Edit the file, then check it; every problem comes back with its line and
 column.
 

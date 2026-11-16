@@ -939,6 +939,8 @@ pub fn write_project_file(dir: &Path, p: &crate::model::Project) -> Option<Strin
     // The problems the project has before the agent starts: --check-project tells them apart from new ones.
     std::fs::write(path.with_file_name(KNOWN_ISSUES_FILE), check_problems(p).0.join("\n")).ok()?;
     std::fs::write(dir.join("flowcraft/README.md"), PROJECT_README).ok()?;
+    // Its pages and components as Dart files (flowcraft/dsl/), which the agent edits and applies with --apply-dart.
+    crate::dsl::workspace::write_files(dir, p).ok()?;
     Some(crate::localrun::podfile_hash(text.as_bytes()))
 }
 
