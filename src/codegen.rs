@@ -207,7 +207,7 @@ pub(crate) fn edge(p: &[f32; 4]) -> String {
     }
 }
 
-fn dim(mode: SizeMode, v: f32) -> Option<String> {
+pub(crate) fn dim(mode: SizeMode, v: f32) -> Option<String> {
     match mode {
         SizeMode::Auto => None,
         SizeMode::Fixed => Some(format!("{v:.1}")),
@@ -455,7 +455,8 @@ impl<'a> Gen<'a> {
     }
 
     fn node_inner(&mut self, n: &Node, ind: usize, check_visibility: bool) {
-        let callback_tap = n.kind == Kind::CustomWidget && crate::custom::find(self.project, "Widgets", &n.props.custom_name).is_some_and(|file| file.parameters.iter().any(|p| p.ty == "Action" && n.props.custom_args.get(&p.name).is_some_and(|v| v == Trigger::OnTap.label())));
+        // A Custom Widget's On Tap flow connected to one of its callbacks (crate::widgets::custom_widget).
+        let callback_tap = crate::widgets::custom_widget::tap_is_a_callback(self.project, n);
         let tap: Option<Vec<Action>> = n
             .flows
             .iter()
@@ -575,11 +576,9 @@ impl<'a> Gen<'a> {
                 ind += 1;
             }
         }
-        // Original custom-widget inspector help at 0x41afec0 specifies this wrapper.
-        if n.kind == Kind::CustomWidget && n.props.enforce_custom_widget_dimensions {
-            let width = dim(n.props.width_mode, n.props.width).unwrap_or("null".into());
-            let height = dim(n.props.height_mode, n.props.height).unwrap_or("null".into());
-            self.line(ind, &format!("Container(width: {width}, height: {height}, child:"));
+        // A Custom Widget's Enforce Width and Height (crate::widgets::custom_widget).
+        if let Some(line) = crate::widgets::custom_widget::enforced_size(n) {
+            self.line(ind, &line);
             ind += 1;
         }
         let widget_start = self.out.len();
@@ -772,7 +771,6 @@ impl<'a> Gen<'a> {
     }
 
     fn widget(&mut self, n: &Node, ind: usize) {
-        let p = &n.props;
         match n.kind {
             // The registry's widgets (crate::widgets): the widget itself, without the wrappers above.
             Kind::Text => {
@@ -835,11 +833,8 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::tab_bar::code(self, n, ind);
                 self.call(&c, ind);
             }
-            // A page slot shows its child, or Container() (PlaceholderWidgetCodeGen 0x46b140).
-            Kind::PlaceholderWidget => match n.children.first() {
-                Some(c) => self.node(c, ind),
-                None => self.line(ind, "Container(),"),
-            },
+            // A page slot shows its child, or Container() (crate::widgets::placeholder_widget).
+            Kind::PlaceholderWidget => crate::widgets::placeholder_widget::code(self, n, ind),
             Kind::Expandable => {
                 let c = crate::widgets::expandable::code(self, n, ind);
                 self.call(&c, ind);
@@ -934,51 +929,14 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::pin_code::code(self, n);
                 self.call(&c, ind);
             }
-            Kind::CustomWidget => {
-                // A widget left out of compilation can't be called: it keeps its place, empty.
-                if let Some(file) = crate::custom::find(self.project, "Widgets", &p.custom_name).filter(|f| !f.exclude) {
-                    let args = file.parameters.iter().filter(|arg| arg.ty != "Action").map(|arg| format!("{}: {}", arg.name, crate::custom::value_dart(p.custom_args.get(&arg.name).map(String::as_str).unwrap_or(""), arg, self.project))).collect::<Vec<_>>();
-                    let callbacks: Vec<_> = file.parameters.iter().filter(|arg| arg.ty == "Action").cloned().collect();
-                    let width = self.dimension(p, "width", p.width_mode, p.width).unwrap_or("null".into());
-                    let height = self.dimension(p, "height", p.height_mode, p.height).unwrap_or("null".into());
-                    let head = format!("custom_widgets.{}(width: {width}, height: {height}{}{}", pascal(&file.name), if args.is_empty() { "" } else { ", " }, args.join(", "));
-                    if callbacks.is_empty() { self.line(ind, &format!("{head}),")); }
-                    else {
-                        self.line(ind, &format!("{head},"));
-                        for arg in callbacks {
-                            let trigger = p.custom_args.get(&arg.name).and_then(|v| Trigger::ALL.iter().find(|t| t.label() == v));
-                            if let Some(trigger) = trigger {
-                                self.line(ind + 1, &format!("{}: () async {{", arg.name));
-                                if let Some(flow) = n.flows.iter().find(|f| f.trigger == *trigger) { self.actions(ind + 2, &flow.actions); }
-                                self.line(ind + 1, "},");
-                            } else { self.line(ind + 1, &format!("{}: null,", arg.name)); }
-                        }
-                        self.line(ind, "),");
-                    }
-                } else { self.line(ind, "const SizedBox.shrink(), // Missing custom widget definition"); }
-            }
+            // CustomWidget and ComponentRef: crate::widgets::custom_widget, crate::widgets::component_ref.
+            Kind::CustomWidget => match crate::widgets::custom_widget::code(self, n, ind) {
+                Some(c) => self.call(&c, ind),
+                None => self.line(ind, crate::widgets::custom_widget::MISSING),
+            },
             Kind::ComponentRef => {
-                let name = self.project.component(p.component).map(|c| c.name.clone()).unwrap_or("Missing".into());
-                // _generateChildSlotParamsCode (0x188e10): each Child Widget parameter gets
-                // what fills its slot, or `const SizedBox.shrink()`.
-                let mut filled = std::collections::HashMap::new();
-                for slot in n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget) {
-                    if let Some(content) = slot.children.first() {
-                        let start = self.out.len();
-                        self.node(content, 0);
-                        let code = self.out.split_off(start);
-                        filled.insert(slot.name.clone(), code.trim().trim_end_matches(',').to_string());
-                    }
-                }
-                let args = self.project.component(p.component).map(|component| component.root.inspector.component_parameters.iter().map(|v| {
-                    if v.ty == VarType::ChildWidget {
-                        return format!("{}: {}", camel(&v.name), filled.get(&v.name).cloned().unwrap_or_else(|| "const SizedBox.shrink()".into()));
-                    }
-                    if let Some(input)=n.inspector.component_arguments.get(&v.name) {return format!("{}: {}",camel(&v.name),crate::inspector::input_dart(input,self.project));}
-                    let input = p.custom_args.get(&v.name).map(String::as_str).unwrap_or(&v.default);
-                    format!("{}: {}", camel(&v.name), if v.is_list { list_literal(v.ty, input) } else { state_literal(v.ty, input) })
-                }).collect::<Vec<_>>().join(", ")).unwrap_or_default();
-                self.line(ind, &format!("{}Widget({args}),", pascal(&name)));
+                let c = crate::widgets::component_ref::code(self, n);
+                self.call(&c, ind);
             }
             _ => self.extra_widget(n, ind),
         }
@@ -1018,7 +976,6 @@ impl<'a> Gen<'a> {
 
     /// The rest of the original's palette.
     fn extra_widget(&mut self, n: &Node, ind: usize) {
-        let p = &n.props;
         match n.kind {
             // ShaderWrapper and ShaderFill: crate::widgets::shader.
             Kind::ShaderWrapper | Kind::ShaderFill => {
@@ -1121,9 +1078,8 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::video_player::media_code(self, n);
                 self.call(&c, ind);
             }
-            // ChildSlotCodeGen.internalGenerateCode (0x430ae4): a nullable parameter without a
-            // default child is `widget.<name> ?? const SizedBox.shrink()`.
-            Kind::ChildSlot => self.line(ind, &format!("widget.{} ?? const SizedBox.shrink(),", camel(&p.label))),
+            // ChildSlotCodeGen.internalGenerateCode (0x430ae4): crate::widgets::child_slot.
+            Kind::ChildSlot => self.line(ind, &format!("{},", crate::widgets::child_slot::code(n))),
             Kind::CheckboxGroup => {
                 let c = crate::widgets::checkbox_group::code(self, n);
                 self.call(&c, ind);
@@ -1233,15 +1189,19 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     t.push_str("import '/flutter_flow/flutter_flow_util.dart';\n");
     t.push_str("import '/flutter_flow/flutter_flow_widgets.dart';\n");
     t.push_str("import '/app_state.dart';\n");
-    t.push_str("import '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/custom_code/widgets/index.dart' as custom_widgets;\nimport '/actions/action_blocks.dart' as action_blocks;\n");
+    t.push_str("import '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\n");
+    // Every page may hold a Custom Widget (crate::widgets::custom_widget).
+    t.push_str(crate::widgets::custom_widget::IMPORT);
+    t.push_str("\nimport '/actions/action_blocks.dart' as action_blocks;\n");
     // requiredImports 0x112d8ec: the files declaring the custom classes the actions use.
     let mut used: Vec<Action> = page.on_load.clone();
     page.root.walk(&mut |n| for f in &n.flows { used.extend(f.actions.iter().cloned()); });
     for import in crate::custom_classes::imports(project, &[&used]) {
         t.push_str(&format!("{import}\n"));
     }
+    // Every component an instance may place (crate::widgets::component_ref).
     for c in &project.components {
-        t.push_str(&format!("import '/components/{}_widget.dart';\n", snake(&c.name)));
+        t.push_str(&crate::widgets::component_ref::import(c));
     }
     for other in project.pages.iter().filter(|o| o.id != page.id) {
         t.push_str(&format!("import '/pages/{s}/{s}_widget.dart';\n", s = snake(&other.name)));
@@ -1405,17 +1365,6 @@ pub(crate) fn scroll_controller(id: u64) -> String {
     format!("_ffScrollControllers['{id}'] ??= ScrollController()")
 }
 
-/// A component's arguments from its parameters' defaults (empty Child Widget slots get
-/// `const SizedBox.shrink()`), for a component placed by the generator itself.
-pub(crate) fn component_default_args(component: &Component) -> String {
-    component.root.inspector.component_parameters.iter().map(|v| {
-        if v.ty == VarType::ChildWidget {
-            return format!("{}: const SizedBox.shrink()", camel(&v.name));
-        }
-        format!("{}: {}", camel(&v.name), if v.is_list { list_literal(v.ty, &v.default) } else { state_literal(v.ty, &v.default) })
-    }).collect::<Vec<_>>().join(", ")
-}
-
 /// Whether a widget tree holds a widget of this kind.
 /// Whether a Text under `root` has one of these settings.
 pub fn uses_text(root: &Node, test: impl Fn(&Props) -> bool) -> bool {
@@ -1446,8 +1395,9 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     CURRENT_COMPONENT.with(|cell| cell.set(None));
     let class = pascal(&c.name);
     let text = format!(
-        "import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/custom_code/widgets/index.dart' as custom_widgets;\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n\nclass {class}Widget extends StatefulWidget {{\n  const {class}Widget({{super.key}});\n\n  @override\n  State<{class}Widget> createState() => _{class}WidgetState();\n}}\n\nclass _{class}WidgetState extends State<{class}Widget> {{\n  @override\n  Widget build(BuildContext context) {{\n    return\n{};\n  }}\n}}\n",
-        g.out.trim_end().trim_end_matches(',')
+        "import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\n{custom_widgets}\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n\nclass {class}Widget extends StatefulWidget {{\n  const {class}Widget({{super.key}});\n\n  @override\n  State<{class}Widget> createState() => _{class}WidgetState();\n}}\n\nclass _{class}WidgetState extends State<{class}Widget> {{\n  @override\n  Widget build(BuildContext context) {{\n    return\n{};\n  }}\n}}\n",
+        g.out.trim_end().trim_end_matches(','),
+        custom_widgets = crate::widgets::custom_widget::IMPORT
     );
     let text = if uses_kind(&c.root, Kind::RichText) {
         text.replacen("import 'package:flutter/material.dart';", &format!("import '{}';\nimport 'package:flutter/material.dart';", crate::widgets::rich_text::GESTURES_IMPORT), 1)
@@ -1507,7 +1457,7 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
         if node.kind == Kind::ListView && node.props.list_view.show_empty { referenced.insert(node.props.list_view.empty_component); }
     });
     let imports = project.components.iter().filter(|other| other.id != c.id && referenced.contains(&other.id))
-        .map(|other|format!("import '/components/{}_widget.dart';\n",snake(&other.name))).collect::<String>();
+        .map(crate::widgets::component_ref::import).collect::<String>();
     text.insert_str(0,&imports);
     CodeFile { path: format!("lib/components/{}_widget.dart", snake(&c.name)), text }
 }

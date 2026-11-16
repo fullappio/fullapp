@@ -372,15 +372,11 @@ pub fn project_errors(project: &Project) -> Vec<String> {
         .chain(project.components.iter().map(|c| &c.root))
     {
         root.walk(&mut |n| {
-            if n.kind == Kind::CustomWidget
-                && find(project, "Widgets", &n.props.custom_name).is_none()
-            {
-                errors.push(format!(
-                    "Custom widget '{}' has no definition",
-                    n.props.custom_name
-                ));
+            // A Custom Widget without a definition or a size (crate::widgets::custom_widget).
+            if let Some(error) = crate::widgets::custom_widget::missing_definition(project, n) {
+                errors.push(error);
             }
-            if let Some(error) = widget_dimension_error(n) {
+            if let Some(error) = crate::widgets::custom_widget::dimension_error(n) {
                 errors.push(format!("{}: {error}", n.name));
             }
             errors.extend(value_errors(&n.props.text, project));
@@ -392,19 +388,6 @@ pub fn project_errors(project: &Project) -> Vec<String> {
     errors.sort();
     errors.dedup();
     errors
-}
-
-/// Original inspector messages at 0x4090bd0, 0x3e82300 and 0x3cedae0.
-pub fn widget_dimension_error(node: &Node) -> Option<&'static str> {
-    if node.kind != Kind::CustomWidget || !node.props.enforce_custom_widget_dimensions {
-        return None;
-    }
-    match (node.props.width_mode == SizeMode::Auto, node.props.height_mode == SizeMode::Auto) {
-        (true, true) => Some("Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'."),
-        (true, false) => Some("Width not specified for custom code widget. Set a width, or uncheck 'Enforce Width and Height'."),
-        (false, true) => Some("Height not specified for custom code widget. Set a height, or uncheck 'Enforce Width and Height'."),
-        (false, false) => None,
-    }
 }
 
 fn quote(value: &str) -> String {
@@ -1092,13 +1075,13 @@ mod tests {
         legacy.as_object_mut().unwrap().remove("enforce_custom_widget_dimensions");
         let props: Props = serde_json::from_value(legacy).unwrap();
         assert!(props.enforce_custom_widget_dimensions);
-        assert_eq!(widget_dimension_error(node), None);
+        assert_eq!(crate::widgets::custom_widget::dimension_error(node), None);
         node.props.width_mode = SizeMode::Auto;
-        assert!(widget_dimension_error(node).unwrap().starts_with("Width not specified"));
+        assert!(crate::widgets::custom_widget::dimension_error(node).unwrap().starts_with("Width not specified"));
         node.props.height_mode = SizeMode::Auto;
-        assert!(widget_dimension_error(node).unwrap().starts_with("Dimensions not specified"));
+        assert!(crate::widgets::custom_widget::dimension_error(node).unwrap().starts_with("Dimensions not specified"));
         node.props.width_mode = SizeMode::Fixed;
-        assert!(widget_dimension_error(node).unwrap().starts_with("Height not specified"));
+        assert!(crate::widgets::custom_widget::dimension_error(node).unwrap().starts_with("Height not specified"));
         assert!(!project_errors(&project).is_empty());
         assert!(crate::codegen::export(
             &project,

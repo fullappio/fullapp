@@ -54,6 +54,18 @@ pub struct PanelCtx<'a> {
     /// The variables a condition can name (name, type: the app state, constants, the page's state and environment
     /// values that aren't lists), offered by a ConditionalBuilder's conditions.
     pub vars: &'a [(String, VarType)],
+    /// The project's custom code (a Custom Widget's definition and parameters).
+    pub custom_code: &'a [crate::sources::SourceFile],
+    /// The project's components (a component instance's parameters).
+    pub component_definitions: &'a [crate::model::Component],
+    /// The values the panel gives a component instance's parameters (`inspector.component_arguments`).
+    pub component_arguments: &'a mut std::collections::BTreeMap<String, crate::bindings::Input>,
+    /// The custom code file the panel asks to open (a Custom Widget's code), which the caller does once the panel is
+    /// drawn.
+    pub open_custom: Option<usize>,
+    /// The action flow the panel asks to edit (a Custom Widget's callback), which the caller opens once the panel is
+    /// drawn.
+    pub open_flow: Option<crate::model::Trigger>,
 }
 
 pub enum Row {

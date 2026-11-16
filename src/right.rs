@@ -1617,21 +1617,9 @@ pub(crate) fn optional_number(ui: &mut Ui, value: &mut Option<f32>, default: f32
     }
 }
 
-/// FFChildSlotClass.internalPropertyEditors (0xce0940): "Preview Dimensions".
-fn child_slot_props(app: &mut FlowApp, ui: &mut Ui) {
-    let q = app.prop_query.clone();
-    let Some(n) = app.selected_node_mut() else { return };
-    let p = &mut n.props;
-    section(ui, &q, "Preview Dimensions", "width height preview", |ui| {
-        ui.label(RichText::new("Dimensions of the placeholder shown in the component editor").color(MUTED).size(12.0));
-        row(ui, "Width", |ui| { ui.add(egui::DragValue::new(&mut p.width).range(1.0..=2000.0)); });
-        row(ui, "Height", |ui| { ui.add(egui::DragValue::new(&mut p.height).range(1.0..=2000.0)); });
-    });
-}
-
 fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     match app.selected_node().map(|n| n.kind) {
-        Some(Kind::ChildSlot) => return child_slot_props(app, ui),
+        Some(Kind::ChildSlot) => return crate::widgets::child_slot::panel(app, ui),
         Some(Kind::SlidableActionWidget) => return crate::widgets::slidable_list_tile::action_panel(app, ui),
         Some(Kind::RichTextSpan) => return crate::widgets::rich_text::span_panel(app, ui),
         Some(Kind::Tab) => return crate::widgets::tab_bar::tab_panel(app, ui),
@@ -1821,7 +1809,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
+            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::list_view::EMPTY, &mut ctx);
     }
 
@@ -1830,7 +1819,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
+            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
@@ -1848,12 +1838,14 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::Markdown | Kind::HtmlView | Kind::Barcode | Kind::LottieAnimation | Kind::RiveAnimation
         | Kind::VideoPlayer | Kind::AudioPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::WebView | Kind::PdfViewer
         | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::LanguageSelector | Kind::Calendar | Kind::Chart
-        | Kind::MuxBroadcast | Kind::AdBanner | Kind::ChatPage | Kind::GenUIChat | Kind::ChatPreview | Kind::ShaderWrapper | Kind::ShaderFill => {
+        | Kind::MuxBroadcast | Kind::AdBanner | Kind::ChatPage | Kind::GenUIChat | Kind::ChatPreview | Kind::ShaderWrapper | Kind::ShaderFill
+        | Kind::CustomWidget | Kind::ComponentRef | Kind::PlaceholderWidget => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
                     media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
+            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
@@ -1861,43 +1853,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     Some(Err(e)) => image_error = Some(e),
                     None => {}
                 }
+                // A Custom Widget's code or callback flow (crate::widgets::custom_widget).
+                if ctx.open_custom.is_some() { open_custom = ctx.open_custom; }
+                if let Some(trigger) = ctx.open_flow { open_custom_flow = Some((id, trigger)); }
             }
         }
-        Kind::CustomWidget => {
-            egui::ComboBox::from_id_salt(("custom_widget", id)).selected_text(&p.custom_name).show_ui(ui, |ui| {
-                for file in sources.iter().filter(|f| f.category == "Widgets") { ui.selectable_value(&mut p.custom_name, file.name.clone(), &file.name); }
-            });
-            if let Some((idx, file)) = sources.iter().enumerate().find(|(_, f)| f.category == "Widgets" && f.name == p.custom_name) {
-                if ui.button("</> Open custom widget code").clicked() { open_custom = Some(idx); }
-                let var_names: Vec<_> = vars.iter().map(|(n, _)| n.clone()).collect();
-                crate::custom::arguments_ui(ui, file, &mut p.custom_args, "", &var_names);
-                for arg in file.parameters.iter().filter(|arg| arg.ty == "Action") {
-                    if let Some(trigger) = p.custom_args.get(&arg.name).and_then(|v| Trigger::ALL.iter().copied().find(|t| t.label() == v)) {
-                        if ui.button(format!("⚡ Edit {} flow", arg.name)).clicked() { open_custom_flow = Some((id, trigger)); }
-                    }
-                }
-            } else { ui.colored_label(RED, "Missing custom widget definition"); }
-            ui.label(RichText::new("Use the Actions tab to connect this widget to an action flow. Local Run renders its Dart code.").color(MUTED).size(12.0));
-        }
-        Kind::ComponentRef => {
-            property_row!(ui, "Component", |ui| {
-                let cur = comps.iter().find(|c| c.0 == p.component).map(|c| c.1.clone()).unwrap_or("Missing".into());
-                egui::ComboBox::from_id_salt(("cr", id)).selected_text(cur).show_ui(ui, |ui| {
-                    for (cid, name) in &comps {
-                        ui.selectable_value(&mut p.component, *cid, name);
-                    }
-                });
-            });
-            if let Some(component) = comps.iter().find(|(id,_)| *id == p.component) {
-                ui.label(RichText::new(format!("{} Parameters", component.1)).strong());
-            }
-            if let Some(component) = component_definitions.iter().find(|component| component.id == p.component) {
-                for variable in component.root.inspector.component_parameters.iter().filter(|v| v.ty != VarType::ChildWidget) {
-                    crate::inspector::component_parameter_ui(ui, variable, &mut n.inspector.component_arguments, &binding_choices);
-                }
-            }
-        }
-        _ => extra_props(ui, k, id, p, &theme, &mut bindings, &binding_choices),
+        _ => {}
     }); }
 
     // The sections the registry's widgets have after their own (crate::widgets::<kind>::SPEC.sections).
@@ -1906,7 +1867,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
             media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
-            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars };
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name, columns: None, select_parent: false, vars: &vars,
+            custom_code: &sources, component_definitions: &component_definitions, component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
         table_columns = ctx.columns;
@@ -1916,15 +1878,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         crate::extra::resize_table_columns(n, count);
     }
     let p = &mut n.props;
-    // The original has no "Dimensions" section (right/strips): sizes sit in each widget's own
-    // section as the Width | Height pair. Custom widgets keep theirs under "Custom Widget".
-    if k == Kind::CustomWidget {
-        section(ui, &q, "Custom Widget", "width height size", |ui| {
-            size_pair(ui, k, id, p, &mut bindings, &binding_choices);
-            ui.checkbox(&mut p.enforce_custom_widget_dimensions, "Enforce Width and Height")
-                .on_hover_text("Wrap this custom widget in a Container with the specified width and height. Disable this when the widget handles its own dimensions.");
-        });
-    }
+    // The original has no "Dimensions" section (right/strips): sizes sit in each widget's own section as the Width |
+    // Height pair. Custom widgets keep theirs under "Custom Widget" (crate::widgets::custom_widget::SPEC.sections).
     let _ = editing_component;
     p.bindings = bindings;
     // The ConditionalBuilder's branches follow its conditions (crate::widgets::conditional_builder).
@@ -2764,19 +2719,6 @@ fn code_snippet(app: &mut FlowApp, ui: &mut Ui) {
     });
 }
 
-
-/// Settings of the widgets added from the rest of the original's palette.
-fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, binding_choices: &[crate::bindings::Choice]) {
-    macro_rules! property_row {
-        ($ui:expr, $label:expr, $add:expr) => {
-            crate::bindings::row($ui, $label, k, id, bindings, binding_choices, $add)
-        };
-    }
-    match k {
-        Kind::PlaceholderWidget => property_row!(ui, "Color", |ui| color_field(ui, ("ph", id), &mut p.color, theme, false)),
-        _ => {}
-    }
-}
 
 #[cfg(test)]
 mod action_blocks_tab {

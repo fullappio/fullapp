@@ -1,0 +1,109 @@
+//! ChildSlot in the widget registry (PLAN_MIGRATION.md, phase 4, family 7): where a component shows one of its Child
+//! Widget parameters (FFChildSlotClass), written `widget.<parameter> ?? const SizedBox.shrink()` in the component's file
+//! (ChildSlotCodeGen.internalGenerateCode 0x430ae4). Its Preview Dimensions are the size the editor draws it while
+//! nothing fills it (the widget's width / height); the component's Child Widget parameters are
+//! crate::extra::child_slot_names (the data model, shared with the instances and the tree).
+//!
+//! Kept as it was (PLAN_MIGRATION.md, bugs): a ChildSlot whose parameter is gone is still written `widget.<name>`, a
+//! field the component's class no longer has (the project lists the error).
+
+use super::panel::{Editor, PanelCtx, Row, Section};
+use super::{from, PropSpec, PropType, WidgetSpec};
+use crate::app::{FlowApp, MUTED};
+use crate::codegen::camel;
+use crate::model::{Component, Kind, Node};
+use crate::right::row;
+use egui::{RichText, Ui};
+use serde_json::json;
+
+pub static SPEC: WidgetSpec = WidgetSpec {
+    kind: Kind::ChildSlot,
+    description: "Where a component shows one of its Child Widget parameters (ChildSlot), only in a component: `widget.<parameterName> ?? const SizedBox.shrink()`. Its preview size in the component editor is the widget's width / height (100 × 100 when new).",
+    props: &PROPS,
+    rules: super::no_rules,
+    panel: &[],
+    sections: &SECTIONS,
+};
+
+static PROPS: [PropSpec; 1] = [
+    // Not `label` / `name`: the stored `label` holds it, the node's name is the tree's.
+    PropSpec { name: "parameterName", label: "Parameter", ty: PropType::Text, optional: false, help: "the component's Child Widget parameter it shows", binding: None,
+        fields: &["label"], get: |p| json!(p.label), set: |p, v| { p.label = from("parameterName", v)?; Ok(()) } },
+];
+
+/// FFChildSlotClass.internalPropertyEditors (0xce0940): "Preview Dimensions".
+static SECTIONS: [Section; 1] = [Section::Titled("Preview Dimensions", "width height preview", &PREVIEW)];
+
+static PREVIEW: [Row; 1] = [Row::Editor(Editor::Custom(preview))];
+
+fn preview(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let p = &mut *ctx.props;
+    ui.label(RichText::new("Dimensions of the placeholder shown in the component editor").color(MUTED).size(12.0));
+    row(ui, "Width", |ui| { ui.add(egui::DragValue::new(&mut p.width).range(1.0..=2000.0)); });
+    row(ui, "Height", |ui| { ui.add(egui::DragValue::new(&mut p.height).range(1.0..=2000.0)); });
+}
+
+/// A ChildSlot's panel, in place of the whole panel: its sections only.
+pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
+    let theme = app.project.theme.clone();
+    let q = app.prop_query.clone();
+    let Some(n) = app.selected_node_mut() else { return };
+    let mut bindings = n.props.bindings.clone();
+    let mut ctx = PanelCtx { kind: Kind::ChildSlot, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &[], assets: &[], custom_icons: &[],
+        spacing_tokens: &[], fields: &mut n.inspector.widget_fields, children: &n.children, media_directory: std::path::Path::new(""), imported: None, undone: false,
+        testing_key: &mut n.inspector.testing_key, query: &q, components: &[], paginated: false, index_host: None, name: "", columns: None, select_parent: false, vars: &[],
+        custom_code: &[], component_definitions: &[], component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
+    super::panel::draw_sections(ui, &q, SPEC.sections, &mut ctx);
+}
+
+/// `widget.<parameter> ?? const SizedBox.shrink()`: a nullable parameter without a default child.
+pub fn code(n: &Node) -> String {
+    format!("widget.{} ?? const SizedBox.shrink()", camel(&n.props.label))
+}
+
+/// _orphanedChildSlotErrors (0x13f546c): the component's ChildSlots whose parameter is gone. `project_issues` checks
+/// them at their place (after the inspector's project errors), so they stay there rather than in the kind's rules.
+pub fn orphaned(component: &Component) -> Vec<(u8, String)> {
+    let mut v = vec![];
+    let names = crate::extra::child_slot_names(component);
+    component.root.walk(&mut |n| {
+        if n.kind == Kind::ChildSlot && !names.contains(&n.props.label) {
+            v.push((2, format!("Child Widget \"{}\" references a parameter that no longer exists. Delete this node or re-add the parameter.", n.props.label)));
+        }
+    });
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::{Component, Kind, Node, Project, VarType, Variable};
+    use serde_json::{json, Value};
+
+    #[test]
+    fn the_schema_tells_every_prop() {
+        let schema = crate::widgets::schema(Kind::ChildSlot).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert_eq!(props.len(), super::PROPS.len());
+        assert_eq!(&props["parameterName"]["default"], &json!(""));
+    }
+
+    /// The agent's parameter name reaches the component's code and the agent's view; a wrong value is refused.
+    #[test]
+    fn set_props_takes_flutter_names() {
+        let mut p = Project::blank("Slots");
+        let mut root = Node::new(Kind::Column);
+        root.inspector.component_parameters.push(Variable::new("footer area", VarType::ChildWidget, ""));
+        let slot = Node::new(Kind::ChildSlot);
+        let id = slot.id;
+        root.children.push(slot);
+        p.components.push(Component { id: 5, name: "Shell".into(), root });
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "Shell".into(), widget_id: id, props });
+        set(&mut p, json!({ "parameterName": "footer area" })).unwrap();
+        let code = crate::codegen::component_file(&p, &p.components[0]).text;
+        assert!(code.contains("widget.footerArea ?? const SizedBox.shrink(),"), "{code}");
+        let view = crate::ai_builder::compact_node(p.components[0].root.find(id).unwrap());
+        assert_eq!(&view["props"]["parameterName"], &json!("footer area"));
+        assert!(!view["props"].as_object().unwrap().contains_key("label"), "{view}");
+        assert!(set(&mut p, json!({ "parameterName": 3 })).is_err());
+    }
+}

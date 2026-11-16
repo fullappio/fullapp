@@ -1274,14 +1274,11 @@ impl FlowApp {
     pub fn project_issues(p: &Project) -> Vec<(u8, String, Option<(u64, u64)>)> {
         let mut v = vec![];
         for error in crate::inspector::project_errors(p) { v.push((2,error,None)); }
-        // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone.
+        // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone (crate::widgets::child_slot).
         for component in &p.components {
-            let names = crate::extra::child_slot_names(component);
-            component.root.walk(&mut |n| {
-                if n.kind == Kind::ChildSlot && !names.contains(&n.props.label) {
-                    v.push((2, format!("Child Widget \"{}\" references a parameter that no longer exists. Delete this node or re-add the parameter.", n.props.label), None));
-                }
-            });
+            for (severity, message) in crate::widgets::child_slot::orphaned(component) {
+                v.push((severity, message, None));
+            }
         }
         if let Some(error) = crate::sources::cloud_package_error(p) { v.push((2, error, None)); }
         for agent in &p.ai_agents {
@@ -1350,20 +1347,16 @@ impl FlowApp {
                 if let Some((severity, message)) = crate::widgets::rules::missing_action(n, &pg.name) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                if n.kind == Kind::ComponentRef && p.component(n.props.component).is_none() {
-                    v.push((2, "A component instance points to a deleted component".into(), Some((pg.id, n.id))));
+                // A component instance of a deleted component (crate::widgets::component_ref).
+                if let Some((severity, message)) = crate::widgets::component_ref::missing_component(p, n) {
+                    v.push((severity, message, Some((pg.id, n.id))));
                 }
                 if !n.props.visible_if.is_empty() && !vars.contains(n.props.visible_if.as_str()) {
                     v.push((1, format!("Visibility uses an unknown variable \"{}\"", n.props.visible_if), Some((pg.id, n.id))));
                 }
-                // _orphanedChildSlotErrors (0x13f546c): an instance slot whose parameter is gone.
-                if n.kind == Kind::ComponentRef {
-                    if let Some(component) = p.component(n.props.component) {
-                        let names = crate::extra::child_slot_names(component);
-                        for slot in n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget && !names.contains(&c.name)) {
-                            v.push((2, format!("Component \"{}\" on {} references child widget slot \"{}\" that no longer exists.", component.name, pg.name, slot.name), Some((pg.id, slot.id))));
-                        }
-                    }
+                // _orphanedChildSlotErrors (0x13f546c): an instance slot whose parameter is gone (crate::widgets::component_ref).
+                for (severity, message, slot) in crate::widgets::component_ref::orphaned_slots(p, n, &pg.name) {
+                    v.push((severity, message, Some((pg.id, slot))));
                 }
                 // A SlidableListTile without actions (crate::widgets::slidable_list_tile), before the checks below.
                 if let Some((severity, message)) = crate::widgets::slidable_list_tile::missing_actions(n) {

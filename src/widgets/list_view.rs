@@ -420,7 +420,7 @@ fn separator_code(g: &Gen, n: &Node) -> Option<String> {
     }
     if let Some(component) = crate::model::list_separator_component(g.project, n) {
         let dimension = |v: Option<f32>| v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".into());
-        return Some(format!("SizedBox(width: {}, height: {}, child: {}Widget({}))", dimension(p.list_view.separator_width), dimension(p.list_view.separator_height), pascal(&component.name), crate::codegen::component_default_args(component)));
+        return Some(format!("SizedBox(width: {}, height: {}, child: {}Widget({}))", dimension(p.list_view.separator_width), dimension(p.list_view.separator_height), pascal(&component.name), super::component_ref::default_args(component)));
     }
     (p.spacing > 0.0 || p.bindings.contains_key("spacing"))
         .then(|| format!("SizedBox({}: {:.1})", if crate::model::list_horizontal(n) { "width" } else { "height" }, g.number(p, "spacing", p.spacing)))
@@ -661,7 +661,7 @@ fn reorderable_list(g: &mut Gen, n: &Node, ind: usize, list: &str, variable: &st
             let handle = project.component(lv.drag_component).filter(|_| lv.drag_handle == DragHandle::Custom);
             let item = if let Some(component) = handle {
                 let grip = Call::new("ReorderableDragStartListener").arg("index", index.clone())
-                    .arg("child", format!("{}Widget({})", pascal(&component.name), crate::codegen::component_default_args(component)));
+                    .arg("child", format!("{}Widget({})", pascal(&component.name), super::component_ref::default_args(component)));
                 let mouse = Call::new("MouseRegion").arg("cursor", "SystemMouseCursors.grab").arg_call("child", grip);
                 let align = Call::new("Align").arg("alignment", "AlignmentDirectional.centerEnd").arg_call("child", mouse);
                 let handle = Call::new("Positioned.fill").arg_call("child", align);
