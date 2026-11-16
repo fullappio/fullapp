@@ -637,7 +637,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    5 StickyHeader) ; diagnostics : `navigation_widget_issues_come_as_before`.
 6. ☐ **Spécialisés** (liste complète relevée le 16/11 dans `Kind` : le plan en oubliait 17), par groupes :
    ☑ 6A ProgressBar, Timer, Tooltip, AspectRatio, Blur, Transform (registre, 16/11) ;
-   6B Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack, FlippableCard ;
+   ☑ 6B Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack, FlippableCard (registre, 16/11) ;
    6C Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation ;
    6D VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView, PdfViewer ;
    6E GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar ;
@@ -676,6 +676,40 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `golden/widgets/specialised_a*`, 7 ProgressBar, 3 Timer et un bouton d'action Timer, 7 Tooltip, 4 AspectRatio,
    6 Blur, 10 Transform) ; diagnostics : `specialised_a_widget_issues_come_as_before` ; relecture de l'agent :
    `specialised_a_widgets_with_their_props_read_back_the_same`.
+   6B (16/11) : `widgets/form.rs`, `conditional_builder.rs`, `mouse_region.rs`, `draggable.rs`, `drag_target.rs`,
+   `swipeable_stack.rs`, `flippable_card.rs`. Form : `spacing` (le même champ stocké, ⚙ « spacing ») ; autovalidateMode
+   reste fixe. ConditionalBuilder : `condition` (la première condition, champ stocké `label`), `elseIfConditions` (liste,
+   spec « else_if », une ligne chacune), `shownBranch` (spec « cb_show », la branche du canevas, non exportée) ; « cb_branches »
+   (le nombre d'enfants que le panneau garde) reste une entrée de spec visible telle quelle. MouseRegion : `opaque`,
+   `cursor` (les noms de SystemMouseCursors, `defer` pour Automatic). Draggable : `dataType` (string / int / double /
+   bool), `data` (le texte tapé, ⚙ « value »), `childWhenDragging`, `customFeedback`. DragTarget : `borderColor`
+   (champ stocké `border_color`), `borderRadius` (champ stocké `radius`, sans ligne du panneau) ; la hauteur reste un champ
+   stocké commun. SwipeableStack (les noms de FFSwipeableStack) : `loop`, `direction` (all / horizontal / vertical),
+   `displayCount`, `nextCardScale`, `threshold`, `maxAngle`, `backCardOffsetX` / `backCardOffsetY`, `cardPadding`,
+   `activePage` (la const partagée de `page_view.rs`). FlippableCard (les noms de FlipCard) : `flipOnTouch`, `direction`
+   (horizontal / vertical), `speed` (ms), `editBack` (la face du canevas, non exportée). Les tables SWIPEABLE, DRAGGABLE,
+   MOUSE_REGION et FLIPPABLE de widget_specs.rs deviennent les `ROWS` de leurs modules. Code en arbre : MouseRegion par
+   `Gen::one_child_block` ; Form en `Form(` dont `child: Column(…` est un `Arg::Call` (enfants par `Gen::children_block`) ;
+   Draggable, DragTarget et FlipCard en appels dont les enfants sont écrits par `Gen::block` (le feedback de Draggable
+   rend toujours l'enfant avant de l'écrire) ; FFSwipeableStack en appel `open` (`…, children:` puis la liste ou la
+   liste générée). `dart.rs` gagne `Call::picked` : une liste des branches et celle choisie (`[`, les branches,
+   `][FFAppState().flag ? 0 : 1],`) pour ConditionalBuilder. Les paquets (flip_card) et la classe FFSwipeableStack
+   restent dans codegen.rs ; les actions (Validate Form, Swipeable Stack, Flippable Card) dans actions.rs. Panneaux :
+   les mêmes appels ; les quatre widgets à lignes de spec partagent l'éditeur `panel::spec_rows` ; Form (Spacing ⚙ en
+   curseur), DragTarget (Border Color ⚙) et ConditionalBuilder sont des `Editor::Custom` ; `PanelCtx` gagne `vars`
+   (les variables qu'une condition peut nommer) ; l'ajustement des enfants aux branches est
+   `conditional_builder::fit_branches`, appelé par right.rs à sa place, après le panneau ; le sélecteur « Active Page »
+   de SwipeableStack reste `page_view::active_page`. Supprimés de right.rs : `conditional_builder_ui`, `child_names`, les
+   branches Form, ConditionalBuilder et DragTarget d'`extra_props` et quatre branches mortes (SwipeableStack,
+   FlippableCard, MouseRegion, Draggable : des notes jamais dessinées, la branche des lignes de spec passant avant).
+   Aucune règle propre (`project_issues` inchangé) ; `variable_sources`, `extra.rs`, actions.rs et le canevas inchangés.
+   Signatures T4 : Form 5 états, ConditionalBuilder 6 (le menu des conditions ouvert ; le harnais donne trois variables
+   d'app à ce widget), MouseRegion 4, Draggable 8 (sections repliées puis ouvertes), DragTarget 4, SwipeableStack 5,
+   FlippableCard 4 ; export : `specialised_b_widgets_export_as_before` (page entière, un composant,
+   flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/specialised_b*`, 4 Form, 5 ConditionalBuilder,
+   5 MouseRegion, 9 Draggable, 4 DragTarget, 6 SwipeableStack, 5 FlippableCard et trois boutons d'action) ;
+   diagnostics : `specialised_b_widget_issues_come_as_before` ; relecture de l'agent :
+   `specialised_b_widgets_with_their_props_read_back_the_same`.
 7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, ComponentRef, ChildSlot
    (emplacements Child Widget), PlaceholderWidget.
 
@@ -831,6 +865,14 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Transform | Les ⚙ de Rotate (degree) et de Scale sont affichées et enregistrées, jamais exportées (vu dans la référence T5) | Réglages sans effet |
 | AspectRatio | Une variable sur le ratio (clé « aspect », agent ou import) est exportée, mais la ligne Value du panneau n'a pas de ⚙ : rien ne montre ni n'enlève la variable (vu dans la référence T5) | Modifier la valeur dans l'éditeur ne change pas l'app |
 | Timer | L'action Timer (Start, Pause, Reset, Stop) est exportée comme un commentaire (`// Timer(action: Start, widget: …)  — needs its online service set up…`) et FlutterFlowTimer n'a pas de contrôleur (vu dans la référence T5) | Les actions Timer sont sans effet : seul un toucher sur le minuteur le démarre ou l'arrête |
+| ConditionalBuilder | Chaque condition est écrite `FFAppState().<nom>`, alors que le panneau propose aussi les variables d'état de la page, les constantes et les valeurs d'environnement : `][FFAppState().pageOpen ? 0 : 1]` (vu dans `specialised_b_widgets_export_as_before`) | **Le Dart ne compile pas** |
+| ConditionalBuilder | Le panneau ajuste les enfants au nombre de branches à chaque dessin : sélectionner un builder qui a plus d'enfants que de conditions + 1 (agent, import) retire un enfant (vu dans la signature T4 « extra_branch ») | Changement sans action de la personne (enfant perdu) |
+| MouseRegion | La ⚙ d'Opaque est affichée et enregistrée, jamais exportée (vu dans la référence T5) | Réglage sans effet |
+| Draggable | La ⚙ de Value est affichée et enregistrée, jamais exportée : `data: 'fixed'` (vu dans la référence T5) ; le feedback écrit une deuxième fois le code de l'enfant (lu dans le code) | Réglage sans effet |
+| DragTarget | `onAcceptWithDetails: (details) {}` est toujours vide (aucun déclencheur ne lance d'actions au dépôt) et la cible est `DragTarget<String>` : un Draggable Integer, Double ou Boolean n'est jamais accepté (vu dans la référence T5) | Dépôt sans effet |
+| SwipeableStack | Card Padding est affiché et enregistré, jamais exporté ; les ⚙ de Card Display Count, Swipe Threshold, Max Angle et Back Card Offset sont affichées et enregistrées, jamais exportées (vu dans la référence T5) | Réglages sans effet |
+| FlippableCard | Les ⚙ de Flip on Tap et de la durée sont affichées et enregistrées, jamais exportées ; la largeur et la hauteur (100 × 100 sur une carte neuve, dessinées ainsi sur le canevas) ne sont pas exportées (vu dans la référence T5) | Réglages sans effet ; carte de la taille de ses faces dans l'app |
+| Form, SwipeableStack, FlippableCard | Les actions Validate Form, Swipeable Stack / Reset Swipeable Stack et Flippable Card sont exportées comme des commentaires (`// Validate Form(widget: …)  — needs its online service…`, puis `dynamic formValid;`) (vu dans la référence T5) | Actions sans effet : le formulaire n'est jamais validé, la pile et la carte ne bougent qu'au geste |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
