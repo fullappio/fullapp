@@ -1599,12 +1599,8 @@ pub fn advanced_fields(kind:Kind)->Vec<AdvancedField> {
     match kind {
         // The registry's TextField lists its own (crate::widgets::text_field).
         Kind::TextField => crate::widgets::text_field::ADVANCED.to_vec(),
-        Kind::ListView|Kind::GridView => vec![
-            ("scrollDirection","Axis",String,"vertical", &["vertical","horizontal"],"Axis"),
-            ("reverse","Reverse",Boolean,"false", &[],""),("shrinkWrap","Shrink Wrap",Boolean,"true", &[],""),
-            ("primary","Primary",Boolean,"false", &[],""),
-            ("physics","Scroll Physics",String,"Default", &["Default","ClampingScrollPhysics","BouncingScrollPhysics","NeverScrollableScrollPhysics","AlwaysScrollableScrollPhysics"],"constructor"),
-        ],
+        // The registry's ListView lists them, GridView shares them (crate::widgets::list_view).
+        Kind::ListView|Kind::GridView => crate::widgets::list_view::ADVANCED.to_vec(),
         Kind::Flex => vec![("mainAxisSize","Main Axis Size",String,"max", &["min","max"],"MainAxisSize")],
         Kind::Row|Kind::Column => vec![("mainAxisSize","Main Axis Size",String,"max", &["min","max"],"MainAxisSize"),
             ("textDirection","Text Direction",String,"ltr", &["ltr","rtl"],"TextDirection"),
@@ -1654,15 +1650,16 @@ pub fn apply_advanced(code:&str,node:&Node,project:&Project)->String {
         if prefix=="list" { if !input.value.is_empty() { arguments.push(format!("{key}: [{}],", input.value)); } continue; }
         if !options.is_empty() && input.value.is_empty() { continue; }
         if key=="maxLength"&&input.variable.is_none()&&input.value=="0"{continue;}
-        // ScrollablePositionedList has no `primary` argument.
-        if key=="primary"&&code.contains("ScrollablePositionedList."){continue;}
+        // ScrollablePositionedList has no `primary` argument (crate::widgets::list_view).
+        if crate::widgets::list_view::advanced_left_out(key,&code){continue;}
         // Row, Column and Flex write Main Axis Size themselves (crate::widgets::flex): adding it here wrote it twice.
         if key=="mainAxisSize"&&matches!(node.kind,Kind::Row|Kind::Column|Kind::Flex){continue;}
         let value=if !options.is_empty(){
             if !options.iter().any(|o| o.split('|').next()==Some(input.value.as_str())){continue;}
             if prefix=="constructor"{if input.value=="Default"{continue;}format!("const {}()",input.value)}else{format!("{prefix}.{}",input.value)}
         }else{input_dart(input,project)};
-        let default=match key {"mainAxisSize"=>Some("MainAxisSize.max"),"shrinkWrap"=>Some("true"),"primary" if node.kind==Kind::ListView=>Some("false"),"scrollDirection" if node.kind==Kind::ListView=>Some("Axis.vertical"),_=>None};
+        // A ListView writes `primary: false,` and `scrollDirection: Axis.vertical,` itself (crate::widgets::list_view).
+        let default=match key {"mainAxisSize"=>Some("MainAxisSize.max"),"shrinkWrap"=>Some("true"),_ if node.kind==Kind::ListView=>crate::widgets::list_view::written_default(key),_=>None};
         if let Some(default)=default{let old=format!("{key}: {default},");if code.contains(&old){code=code.replacen(&old,&format!("{key}: {value},"),1);continue;}}
         arguments.push(format!("{key}: {value},"));
     }
@@ -1720,7 +1717,7 @@ pub fn additional_ui(ui: &mut Ui, q: &str, node: &mut Node) {
 pub fn insert_additional(code: &str, kind: Kind, arguments: &str) -> String {
     let constructor = match kind {
         Kind::Image | Kind::CircleImage => "Image.", Kind::VerticalDivider => "VerticalDivider(",
-        Kind::ListView if code.contains("ScrollablePositionedList.") => "ScrollablePositionedList.",
+        Kind::ListView => crate::widgets::list_view::constructor(code),
         _ => kind.dart_name(),
     };
     // A Text's constructor is Text, AutoSizeText or GradientText, maybe inside a SelectionArea or an

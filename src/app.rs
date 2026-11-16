@@ -1373,42 +1373,9 @@ impl FlowApp {
                 if let Some((severity, message)) = crate::widgets::rules::nested_primary_scroll(n) {
                     v.push((severity, message, Some((pg.id, n.id))));
                 }
-                // ListViewCodeGen.projectErrorsInternal (0x4df278), in the original's order.
-                if n.kind == Kind::ListView {
-                    let lv = &n.props.list_view;
-                    let dynamic = n.inspector.dynamic.as_ref().is_some_and(|d| d.value.is_some());
-                    let paginated = n.inspector.backend.as_ref().is_some_and(|q| q.infinite_scroll);
-                    let mut error = |text: &str| v.push((2, text.to_string(), Some((pg.id, n.id))));
-                    if lv.reorderable && paginated {
-                        error("Reorderable List View cannot use Infinite Scrolling.");
-                    }
-                    if lv.start_at_end && paginated {
-                        error("Start at End isn't supported on infinite-scrolling lists.");
-                    }
-                    if lv.reorderable && !dynamic {
-                        error("Reorderable List View must have dynamic children.");
-                    }
-                    if lv.reorderable && lv.drag_handle == crate::model::DragHandle::Custom {
-                        if lv.drag_component == 0 {
-                            error("Custom drag handle requires a component to be selected.");
-                        } else if p.component(lv.drag_component).is_none() {
-                            error("ListView's drag handle is set to a non-existent component.");
-                        }
-                    }
-                    // 0x4dfc24-0x4dfd8c: a generated list that shrink-wraps (Shrink Wrap on, or left
-                    // unset) gets an optimisation hint (listViewShrinkWrap, class "optimization").
-                    let shrink_wraps = n.inspector.widget_fields.get("shrinkWrap").map_or(true, |input| input.variable.is_none() && input.value == "true");
-                    if dynamic && shrink_wraps {
-                        v.push((0, format!("Go to {}.", n.display_name()), Some((pg.id, n.id))));
-                    }
-                    let mut error = |text: &str| v.push((2, text.to_string(), Some((pg.id, n.id))));
-                    if !lv.reorderable && lv.separator == crate::model::SeparatorType::Component {
-                        if lv.separator_component == 0 {
-                            error("List View separator requires a component to be selected.");
-                        } else if p.component(lv.separator_component).is_none() {
-                            error("ListView's separator is set to a non-existent component.");
-                        }
-                    }
+                // ListViewCodeGen.projectErrorsInternal (0x4df278), in the original's order (crate::widgets::list_view).
+                for (severity, message) in crate::widgets::list_view::issues(p, n) {
+                    v.push((severity, message, Some((pg.id, n.id))));
                 }
                 // paginatedDataTableErrors (0x4e058c): at least one header, rows generated from a
                 // list, and as many cells as headers.
@@ -1456,8 +1423,8 @@ impl FlowApp {
                         v.push((severity, message, Some((pg.id, n.id))));
                     }
                 }
-                // Too many nested levels of dynamic children, for the multi-child widgets still outside the
-                // registry (ListView, GridView); the others' rules give it.
+                // Too many nested levels of dynamic children, for the multi-child widget still outside the registry
+                // (GridView); the others' rules give it.
                 if crate::widgets::spec(n.kind).is_none() {
                     if let Some((severity, message)) = crate::widgets::rules::nested_dynamic(n) {
                         v.push((severity, message, Some((pg.id, n.id))));

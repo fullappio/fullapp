@@ -558,7 +558,7 @@ impl<'a> Gen<'a> {
         }
     }
 
-    fn node(&mut self, n: &Node, ind: usize) {
+    pub(crate) fn node(&mut self, n: &Node, ind: usize) {
         self.node_inner(n, ind, true);
     }
 
@@ -575,7 +575,7 @@ impl<'a> Gen<'a> {
         (!conditions.is_empty()).then(|| conditions.join(" && "))
     }
 
-    fn collection_node(&mut self, n: &Node, ind: usize) {
+    pub(crate) fn collection_node(&mut self, n: &Node, ind: usize) {
         // Filter before divide(): hidden children must not leave empty spacing.
         if let Some(condition) = self.visibility_condition(n) {
             self.line(ind, &format!("if ({condition})"));
@@ -899,32 +899,7 @@ impl<'a> Gen<'a> {
         if extra.is_empty() { style(base) } else { format!("{}.override({})", style(base), extra.trim_end_matches(", ")) }
     }
 
-    /// The ListView's Empty List Widget as code, with the generated list it watches.
-    fn list_empty_widget(&mut self, n: &Node) -> Option<(String, String)> {
-        let lv = &n.props.list_view;
-        if !lv.show_empty { return None; }
-        let (list, _) = self.dynamic_items(n)?;
-        let mut widget = if lv.empty_kind == "Image" {
-            let source = lv.empty_image.trim();
-            if source.is_empty() { return None; }
-            if crate::media::is_remote(source) { format!("Image.network({})", dart_str(source)) } else { format!("Image.asset('{}')", esc(&crate::media::export_path(source))) }
-        } else {
-            self.project.component(lv.empty_component)?;
-            let mut node = Node::new(Kind::ComponentRef);
-            node.props.component = lv.empty_component;
-            let start = self.out.len();
-            self.node(&node, 0);
-            self.out.split_off(start).trim().trim_end_matches(',').to_string()
-        };
-        if lv.empty_width.is_some() || lv.empty_height.is_some() {
-            let dim = |v: Option<f32>| v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".into());
-            widget = format!("SizedBox(width: {}, height: {}, child: {widget})", dim(lv.empty_width), dim(lv.empty_height));
-        }
-        if lv.empty_center { widget = format!("Center(child: {widget})"); }
-        Some((list, widget))
-    }
-
-    fn dynamic_items(&self, n: &Node) -> Option<(String, String)> {
+    pub(crate) fn dynamic_items(&self, n: &Node) -> Option<(String, String)> {
         let dynamic = n.inspector.dynamic.as_ref().filter(|d| crate::inspector::dynamic_supported(n.kind) && crate::inspector::dynamic_name_error(&d.variable).is_none())?;
         let source = dynamic.value.as_ref()?;
         n.children.first()?;
@@ -951,349 +926,6 @@ impl<'a> Gen<'a> {
         self.line(ind + 1, "});");
         self.line(ind, &format!("}})(){},", sep.map(|s| format!(".divide({s})")).unwrap_or_default()));
         true
-    }
-
-    /// _generatePositionedListViewCode (0x45cb04): a generated ListView moved by Scroll To Index
-    /// is a `ScrollablePositionedList.builder` (`.separated` with spacing) with an item scroll
-    /// controller and an item positions listener, built item by item.
-    fn positioned_list(&mut self, n: &Node, ind: usize) {
-        let Some((list, variable)) = self.dynamic_items(n) else { return };
-        let separator = self.list_separator_code(n);
-        self.line(ind, "Builder(builder: (context) {");
-        self.line(ind + 1, &format!("final items{} = {list};", n.id));
-        self.line(ind + 1, &format!("return ScrollablePositionedList.{}(", if separator.is_some() { "separated" } else { "builder" }));
-        self.line(ind + 2, &format!("itemScrollController: _ffItemScrollControllers['{}'] ??= ItemScrollController(),", n.id));
-        self.line(ind + 2, &format!("itemPositionsListener: _ffItemPositionsListeners['{}'] ??= ItemPositionsListener.create(),", n.id));
-        self.line(ind + 2, &format!("padding: {},", self.list_padding_code(n)));
-        self.line(ind + 2, "shrinkWrap: true,");
-        self.line(ind + 2, "scrollDirection: Axis.vertical,");
-        self.line(ind + 2, &format!("itemCount: items{}.length,", n.id));
-        if let Some(separator) = separator {
-            self.line(ind + 2, &format!("separatorBuilder: (_, __) => {separator},"));
-        }
-        self.line(ind + 2, &format!("itemBuilder: (context, {variable}Index) {{"));
-        self.line(ind + 3, &format!("final {variable} = items{}[{variable}Index];", n.id));
-        self.line(ind + 3, "return [");
-        self.collection_node(&n.children[0], ind + 4);
-        self.line(ind + 3, "].first;");
-        self.line(ind + 2, "},");
-        self.line(ind + 1, ");");
-        self.line(ind, "}),");
-    }
-
-    /// The list's padding (0x45bbd4-0x45bd2c): `EdgeInsets.symmetric(<axis>: <spacing>)` with
-    /// Apply to Start & End and no component separator, else `EdgeInsets.fromLTRB(...)` with
-    /// Start / End Spacing on the list's axis, or `EdgeInsets.zero` when none is set.
-    fn list_padding_code(&self, n: &Node) -> String {
-        let p = &n.props;
-        let lv = &p.list_view;
-        let horizontal = crate::model::list_horizontal(n);
-        if lv.apply_to_start_end && crate::model::list_separator_component(self.project, n).is_none() {
-            if p.spacing <= 0.0 && !p.bindings.contains_key("spacing") {
-                return "EdgeInsets.zero".into();
-            }
-            return format!("EdgeInsets.symmetric({}: {:.1})", if horizontal { "horizontal" } else { "vertical" }, self.number(p, "spacing", p.spacing));
-        }
-        let (start_var, end_var) = (crate::bindings::dart_value(self.project, p, "start_spacing"), crate::bindings::dart_value(self.project, p, "end_spacing"));
-        if lv.start_spacing.is_none() && lv.end_spacing.is_none() && start_var.is_none() && end_var.is_none() {
-            return "EdgeInsets.zero".into();
-        }
-        // A spacing set from a variable (its ⚙) is the variable.
-        let value = |var: &Option<String>, v: Option<f32>, on: bool| if !on { "0".to_string() } else if let Some(e) = var { e.clone() } else { v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "0".into()) };
-        format!("EdgeInsets.fromLTRB({}, {}, {}, {})", value(&start_var, lv.start_spacing, horizontal), value(&start_var, lv.start_spacing, !horizontal), value(&end_var, lv.end_spacing, horizontal), value(&end_var, lv.end_spacing, !horizontal))
-    }
-
-    /// What separates the items (_isSeparated 0x45e0f0): the component, as
-    /// `SizedBox(width: <w|null>, height: <h|null>, child: <Component>Widget())`
-    /// (_generateSeparatorComponentCode 0x45e210), else the spacing as `SizedBox(height: …)`
-    /// (`width:` on a horizontal list); none without spacing. Reorderable lists have none.
-    fn list_separator_code(&self, n: &Node) -> Option<String> {
-        let p = &n.props;
-        if p.list_view.reorderable {
-            return None;
-        }
-        if let Some(component) = crate::model::list_separator_component(self.project, n) {
-            let dimension = |v: Option<f32>| v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".into());
-            return Some(format!("SizedBox(width: {}, height: {}, child: {}Widget({}))", dimension(p.list_view.separator_width), dimension(p.list_view.separator_height), pascal(&component.name), component_default_args(component)));
-        }
-        (p.spacing > 0.0 || p.bindings.contains_key("spacing"))
-            .then(|| format!("SizedBox({}: {:.1})", if crate::model::list_horizontal(n) { "width" } else { "height" }, self.number(p, "spacing", p.spacing)))
-    }
-
-    fn plain_list(&mut self, n: &Node, ind: usize) {
-        let p = &n.props;
-        self.line(ind, "ListView(");
-        if starts_at_end_as_plain_list(self.project, n) || crate::actions::scroll_targets(self.project).contains(&n.id.to_string()) {
-            self.line(ind + 1, &format!("controller: {},", scroll_controller(n.id)));
-        }
-        self.line(ind + 1, &format!("padding: {},", self.list_padding_code(n)));
-        // ListViewCodeGen.internalGenerateCode (0x45bb00): `primary: false,` unless Primary is on.
-        if !list_primary(n) {
-            self.line(ind + 1, "primary: false,");
-        }
-        self.line(ind + 1, "shrinkWrap: true,");
-        self.line(ind + 1, "scrollDirection: Axis.vertical,");
-        let _ = p;
-        let sep = self.list_separator_code(n);
-        self.children_sep(n, ind + 1, sep);
-        self.line(ind, "),");
-    }
-
-    /// _wrapInScrollNotificationListener (0x45d174): the list (after wrapInStartAtEnd) inside a
-    /// `NotificationListener<ScrollNotification>` running On Scrolled To End when a scroll ends
-    /// at the end, On Scrolled To Start when it ends at the start, and On Scroll Direction Changed
-    /// when the user's scroll direction changes; each in `(() async { ... })();`.
-    fn scroll_listener(&mut self, n: &Node, ind: usize, build: fn(&mut Self, &Node, usize)) {
-        let has = |trigger: Trigger| n.flows.iter().any(|f| f.trigger == trigger && !f.actions.is_empty());
-        let wrap = |g: &mut Self, at: usize| {
-            if starts_at_end_as_plain_list(g.project, n) { g.start_at_end(n, at, build) } else { build(g, n, at) }
-        };
-        let positioned = crate::actions::uses_positioned_list(self.project, n);
-        // Bindings on the list's scroll offset (not on a positioned list) and direction.
-        let reads_pixels = !positioned && crate::variable_sources::list_reads(self.project, n.id, &crate::variable_sources::PIXEL_STATES);
-        let reads_direction = crate::variable_sources::list_reads(self.project, n.id, &["_ScrollDirection_"]);
-        // _wrapInScrollMetricsListener (0x45cfc0) goes outside, around the notification listener.
-        let (offset, max_extent, rebuilt) = (format!("_ffScrollOffsets['{}']", n.id), format!("_ffScrollMaxExtents['{}']", n.id), format!("_ffScrollOffsetsRebuilt['{}']", n.id));
-        let mut ind = ind;
-        let outer = ind;
-        if reads_pixels {
-            self.line(ind, "NotificationListener<ScrollMetricsNotification>(");
-            self.line(ind + 1, "onNotification: (notification) {");
-            self.line(ind + 2, &format!("if (notification.depth == 0 && (({offset} ?? 0.0) != notification.metrics.pixels || ({max_extent} ?? 0.0) != notification.metrics.maxScrollExtent)) {{"));
-            self.line(ind + 3, &format!("{offset} = notification.metrics.pixels;"));
-            self.line(ind + 3, &format!("{max_extent} = notification.metrics.maxScrollExtent;"));
-            self.line(ind + 3, &format!("{rebuilt} = {offset} ?? 0.0;"));
-            self.line(ind + 3, "safeSetState(() {});");
-            self.line(ind + 2, "}");
-            self.line(ind + 2, "return false;");
-            self.line(ind + 1, "},");
-            self.line(ind + 1, "child:");
-            ind += 2;
-        }
-        let close_outer = |g: &mut Self| if reads_pixels { g.line(outer, "),"); };
-        if !has(Trigger::OnScrolledToEnd) && !has(Trigger::OnScrolledToStart) && !has(Trigger::OnScrollDirectionChanged) && !reads_pixels && !reads_direction {
-            wrap(self, ind);
-            return close_outer(self);
-        }
-        let locals = |body: &str| {
-            let mut lines = vec![];
-            if body.contains("scrollPixels") {
-                lines.push(format!("final scrollPixels = {};", if positioned { "0.0" } else { "notification.metrics.pixels" }));
-            }
-            if body.contains("scrollMaxExtent") {
-                lines.push(format!("final scrollMaxExtent = {};", if positioned { "0.0" } else { "notification.metrics.maxScrollExtent" }));
-            }
-            lines
-        };
-        self.line(ind, "NotificationListener<ScrollNotification>(");
-        self.line(ind + 1, "onNotification: (notification) {");
-        // 0x45d344-0x45d408: the scroll offset follows updates (rebuilding past a threshold) and
-        // settles at the end of a scroll.
-        if reads_pixels {
-            self.line(ind + 2, "if (notification is ScrollUpdateNotification && notification.depth == 0) {");
-            self.line(ind + 3, &format!("{offset} = notification.metrics.pixels;"));
-            self.line(ind + 3, &format!("{max_extent} = notification.metrics.maxScrollExtent;"));
-            self.line(ind + 3, &format!("if ((({offset} ?? 0.0) - ({rebuilt} ?? 0.0)).abs() >= {SCROLL_OFFSET_REBUILD_THRESHOLD}) {{"));
-            self.line(ind + 4, &format!("{rebuilt} = {offset} ?? 0.0;"));
-            self.line(ind + 4, "safeSetState(() {});");
-            self.line(ind + 3, "}");
-            self.line(ind + 2, "}");
-            self.line(ind + 2, "if (notification is ScrollEndNotification && notification.depth == 0) {");
-            self.line(ind + 3, &format!("{offset} = notification.metrics.pixels;"));
-            self.line(ind + 3, &format!("{max_extent} = notification.metrics.maxScrollExtent;"));
-            self.line(ind + 3, &format!("{rebuilt} = {offset} ?? 0.0;"));
-            self.line(ind + 3, "safeSetState(() {});");
-            self.line(ind + 2, "}");
-        }
-        // 0x45d454: the direction value, when a binding reads it.
-        if reads_direction {
-            let field = format!("_ffScrollDirections['{}']", n.id);
-            self.line(ind + 2, &format!("if (notification is UserScrollNotification && notification.depth == 0 && notification.direction != ScrollDirection.idle && notification.direction.ffScrollDirection != {field}) {{"));
-            self.line(ind + 3, &format!("safeSetState(() => {field} = notification.direction.ffScrollDirection);"));
-            self.line(ind + 2, "}");
-        }
-        let threshold = SCROLL_EDGE_THRESHOLD;
-        for (trigger, condition) in [
-            (Trigger::OnScrolledToEnd, format!("notification is ScrollEndNotification && notification.depth == 0 && notification.metrics.maxScrollExtent > 0 && notification.metrics.extentAfter <= {threshold} && notification.metrics.extentAfter <= notification.metrics.extentBefore")),
-            (Trigger::OnScrolledToStart, format!("notification is ScrollEndNotification && notification.depth == 0 && notification.metrics.maxScrollExtent > 0 && notification.metrics.extentBefore <= {threshold} && notification.metrics.extentBefore < notification.metrics.extentAfter")),
-        ] {
-            if !has(trigger) {
-                continue;
-            }
-            let body = self.callback_body(n, &[trigger], "");
-            self.line(ind + 2, &format!("if ({condition}) {{"));
-            for local in locals(&body) {
-                self.line(ind + 3, &local);
-            }
-            self.line(ind + 3, "(() async {");
-            self.out.push_str(&body);
-            self.line(ind + 3, "})();");
-            self.line(ind + 2, "}");
-        }
-        if has(Trigger::OnScrollDirectionChanged) {
-            let last = format!("_ffScrollLastDirections['{}']", n.id);
-            let body = self.callback_body(n, &[Trigger::OnScrollDirectionChanged], "");
-            self.line(ind + 2, &format!("if (notification is UserScrollNotification && notification.depth == 0 && notification.direction != ScrollDirection.idle && notification.direction != {last}) {{"));
-            self.line(ind + 3, &format!("{last} = notification.direction;"));
-            // 0x45d6b0: the actions may read the direction as FFScrollDirection.
-            if body.contains("scrollDirection") {
-                self.line(ind + 3, "final scrollDirection = notification.direction.ffScrollDirection;");
-            }
-            self.line(ind + 3, "(() async {");
-            self.out.push_str(&body);
-            self.line(ind + 3, "})();");
-            self.line(ind + 2, "}");
-        }
-        self.line(ind + 2, "return false;");
-        self.line(ind + 1, "},");
-        self.line(ind + 1, "child:");
-        wrap(self, ind + 2);
-        self.line(ind, "),");
-        close_outer(self);
-    }
-
-    /// _wrapInItemPositionsListener (0x45c818): a positioned list whose visible items a binding
-    /// reads listens to its item positions once, keeping the first, last and visible indexes.
-    fn positioned_with_positions(&mut self, n: &Node, ind: usize) {
-        if !crate::variable_sources::list_reads(self.project, n.id, &crate::variable_sources::ITEM_STATES) {
-            return self.positioned_list(n, ind);
-        }
-        let id = n.id;
-        let (attached, listener) = (format!("_ffItemPositionsAttached['{id}']"), format!("_ffItemPositionsListeners['{id}']"));
-        let (first, last, visible) = (format!("_ffFirstVisibleIndexes['{id}']"), format!("_ffLastVisibleIndexes['{id}']"), format!("_ffVisibleIndexes['{id}']"));
-        self.line(ind, "Builder(");
-        self.line(ind + 1, "builder: (context) {");
-        self.line(ind + 2, &format!("if (!({attached} ?? false)) {{"));
-        self.line(ind + 3, &format!("{attached} = true;"));
-        self.line(ind + 3, &format!("({listener} ??= ItemPositionsListener.create()).itemPositions.addListener(() {{"));
-        self.line(ind + 4, &format!("final positions = {listener}!.itemPositions.value;"));
-        self.line(ind + 4, "if (positions.isEmpty) {");
-        self.line(ind + 5, &format!("if (({visible} ?? <int>[]).isNotEmpty) {{"));
-        self.line(ind + 6, "safeSetState(() {");
-        self.line(ind + 7, &format!("{first} = 0;"));
-        self.line(ind + 7, &format!("{last} = 0;"));
-        self.line(ind + 7, &format!("{visible} = [];"));
-        self.line(ind + 6, "});");
-        self.line(ind + 5, "}");
-        self.line(ind + 5, "return;");
-        self.line(ind + 4, "}");
-        self.line(ind + 4, "final indexes = positions.map((position) => position.index).toList()..sort();");
-        self.line(ind + 4, &format!("if (indexes.length == ({visible} ?? <int>[]).length && indexes.first == ({first} ?? 0) && indexes.last == ({last} ?? 0)) {{"));
-        self.line(ind + 5, "return;");
-        self.line(ind + 4, "}");
-        self.line(ind + 4, "safeSetState(() {");
-        self.line(ind + 5, &format!("{first} = indexes.first;"));
-        self.line(ind + 5, &format!("{last} = indexes.last;"));
-        self.line(ind + 5, &format!("{visible} = indexes;"));
-        self.line(ind + 4, "});");
-        self.line(ind + 3, "});");
-        self.line(ind + 2, "}");
-        self.line(ind + 2, "return");
-        self.positioned_list(n, ind + 3);
-        self.out.truncate(self.out.trim_end().len() - 1);
-        self.out.push_str(";\n");
-        self.line(ind + 1, "},");
-        self.line(ind, "),");
-    }
-
-    /// wrapInStartAtEnd (0x45c628): after the first frame, jump once to the end of the list.
-    fn start_at_end(&mut self, n: &Node, ind: usize, build: fn(&mut Self, &Node, usize)) {
-        if !starts_at_end_as_plain_list(self.project, n) {
-            return build(self, n, ind);
-        }
-        let controller = format!("_ffScrollControllers['{}']", n.id);
-        let applied = format!("_ffStartAtEndApplied['{}']", n.id);
-        self.line(ind, "Builder(");
-        self.line(ind + 1, "builder: (context) {");
-        self.line(ind + 2, "WidgetsBinding.instance.addPostFrameCallback((_) {");
-        self.line(ind + 3, &format!("if (true && !({applied} ?? false) && ({controller}?.hasClients ?? false)) {{"));
-        self.line(ind + 4, &format!("{applied} = true;"));
-        self.line(ind + 4, &format!("{controller}!.jumpTo({controller}!.position.maxScrollExtent);"));
-        self.line(ind + 3, "}");
-        self.line(ind + 2, "});");
-        self.line(ind + 2, "return");
-        build(self, n, ind + 3);
-        self.out.truncate(self.out.trim_end().len() - 1);
-        self.out.push_str(";\n");
-        self.line(ind + 1, "},");
-        self.line(ind, "),");
-    }
-
-    /// ListViewCodeGen.internalGenerateCode (0x45b400) for a reorderable list: a
-    /// `ReorderableListView.builder` with `proxyDecorator`, `buildDefaultDragHandles: false`
-    /// unless the default handles are kept, and `onReorder`; each item gets a key and, by drag
-    /// handle, a drag listener on the whole item or on a component at its end
-    /// (internalGeneratedChildCode 0x423b5c).
-    fn reorderable_list(&mut self, n: &Node, ind: usize) {
-        let Some((list, variable)) = self.dynamic_items(n) else { return };
-        let lv = n.props.list_view.clone();
-        let template = &n.children[0];
-        let index = format!("{variable}Index");
-        self.line(ind, "Builder(builder: (context) {");
-        self.line(ind + 1, &format!("final items{} = {list};", n.id));
-        self.line(ind + 1, "return ReorderableListView.builder(");
-        self.line(ind + 2, &format!("padding: {},", self.list_padding_code(n)));
-        if !list_primary(n) {
-            self.line(ind + 2, "primary: false,");
-        }
-        self.line(ind + 2, "shrinkWrap: true,");
-        self.line(ind + 2, "scrollDirection: Axis.vertical,");
-        if starts_at_end_as_plain_list(self.project, n) || crate::actions::scroll_targets(self.project).contains(&n.id.to_string()) {
-            self.line(ind + 2, &format!("scrollController: {},", scroll_controller(n.id)));
-        }
-        self.line(ind + 2, "proxyDecorator: (Widget child, int index, Animation<double> animation) => Material(color: Colors.transparent, child: child),");
-        if lv.drag_handle != crate::model::DragHandle::Default {
-            self.line(ind + 2, "buildDefaultDragHandles: false,");
-        }
-        self.line(ind + 2, &format!("itemCount: items{}.length,", n.id));
-        self.line(ind + 2, &format!("itemBuilder: (context, {index}) {{"));
-        self.line(ind + 3, &format!("final {variable} = items{}[{index}];", n.id));
-        let key = format!("ValueKey(\"{}\" + '_' + {index}.toString())", template.id);
-        let handle = self.project.component(lv.drag_component).filter(|_| lv.drag_handle == crate::model::DragHandle::Custom).cloned();
-        if let Some(component) = handle {
-            self.line(ind + 3, "return Stack(");
-            self.line(ind + 4, &format!("key: {key},"));
-            self.line(ind + 4, "children: [");
-            self.node(template, ind + 5);
-            self.line(ind + 5, "Positioned.fill(");
-            self.line(ind + 6, "child: Align(");
-            self.line(ind + 7, "alignment: AlignmentDirectional.centerEnd,");
-            self.line(ind + 7, "child: MouseRegion(");
-            self.line(ind + 8, "cursor: SystemMouseCursors.grab,");
-            self.line(ind + 8, "child: ReorderableDragStartListener(");
-            self.line(ind + 9, &format!("index: {index},"));
-            self.line(ind + 9, &format!("child: {}Widget({}),", pascal(&component.name), component_default_args(&component)));
-            self.line(ind + 8, "),");
-            self.line(ind + 7, "),");
-            self.line(ind + 6, "),");
-            self.line(ind + 5, "),");
-            self.line(ind + 4, "],");
-            self.line(ind + 3, ");");
-        } else if lv.drag_handle == crate::model::DragHandle::EntireItem {
-            self.line(ind + 3, "return MouseRegion(");
-            self.line(ind + 4, &format!("key: {key},"));
-            self.line(ind + 4, "cursor: SystemMouseCursors.grab,");
-            self.line(ind + 4, "child: ReorderableDragStartListener(");
-            self.line(ind + 5, &format!("index: {index},"));
-            self.line(ind + 5, "child:");
-            self.node(template, ind + 6);
-            self.line(ind + 4, "),");
-            self.line(ind + 3, ");");
-        } else {
-            self.line(ind + 3, "return Container(");
-            self.line(ind + 4, &format!("key: {key},"));
-            self.line(ind + 4, "child:");
-            self.node(template, ind + 5);
-            self.line(ind + 3, ");");
-        }
-        self.line(ind + 2, "},");
-        // onReorder comes last (0x45c05c, the final argument of the list).
-        let body = self.callback_body(n, &[Trigger::OnReorder], "");
-        self.line(ind + 2, "onReorder: (int reorderableOldIndex, int reorderableNewIndex) async {");
-        self.out.push_str(&body);
-        self.line(ind + 2, "},");
-        self.line(ind + 1, ");");
-        self.line(ind, "}),");
     }
 
     fn widget(&mut self, n: &Node, ind: usize) {
@@ -1376,27 +1008,10 @@ impl<'a> Gen<'a> {
                 self.line(ind, "),");
                 if on_focus { self.line(ind, "),"); }
             }
-            Kind::ListView if crate::actions::uses_positioned_list(self.project, n) && self.dynamic_items(n).is_some() => {
-                self.scroll_listener(n, ind, Self::positioned_with_positions);
+            Kind::ListView => {
+                let c = crate::widgets::list_view::code(self, n, ind);
+                self.call(&c, ind);
             }
-            Kind::ListView if n.props.list_view.reorderable && self.dynamic_items(n).is_some() => self.scroll_listener(n, ind, Self::reorderable_list),
-            Kind::ListView => match self.list_empty_widget(n) {
-                // Empty List Widget: a Builder returns it while the generated list is empty.
-                Some((list, widget)) => {
-                    let start = self.out.len();
-                    self.scroll_listener(n, ind + 1, Self::plain_list);
-                    let body = self.out.split_off(start);
-                    self.line(ind, "Builder(builder: (context) {");
-                    self.line(ind + 1, &format!("if (({list}).isEmpty) {{"));
-                    self.line(ind + 2, &format!("return {widget};"));
-                    self.line(ind + 1, "}");
-                    self.line(ind + 1, "return");
-                    self.out.push_str(body.trim_end().trim_end_matches(','));
-                    self.out.push_str(";\n");
-                    self.line(ind, "}),");
-                }
-                None => self.scroll_listener(n, ind, Self::plain_list),
-            },
             Kind::GridView => {
                 self.line(ind, "GridView(");
                 if crate::actions::scroll_targets(self.project).contains(&n.id.to_string()) {
@@ -2638,7 +2253,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     }
     t.push_str("import 'package:flutter/material.dart';\n");
     // ScrollDirection (On Scroll Direction Changed) comes from the rendering library.
-    if imports_scroll_direction(&page.root) {
+    if crate::widgets::list_view::imports_scroll_direction(&page.root) {
         t.push_str("import 'package:flutter/rendering.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';\n");
     }
     fn masked(n: &Node) -> bool { n.inspector.widget_fields.get("mask").is_some_and(|i| !i.value.is_empty() && i.value != "custom") || n.children.iter().any(masked) }
@@ -2778,49 +2393,9 @@ pub(crate) fn scroll_controller(id: u64) -> String {
     format!("_ffScrollControllers['{id}'] ??= ScrollController()")
 }
 
-/// How close to an end a finished scroll must stop for On Scrolled To End / Start
-/// (_wrapInScrollNotificationListener 0x45d174, pool double PP+0x537c8): 50.0, read in the
-/// original's own generated code ("Copy Widget Code", round19/code/ListView-scroll-end.dart).
-const SCROLL_EDGE_THRESHOLD: &str = "50.0";
-
-/// How far the scroll offset moves before the page rebuilds with it (0x45d390, pool double
-/// PP+0x67f68): 120.0, read in round19/code/ListView-scroll-offset.dart.
-const SCROLL_OFFSET_REBUILD_THRESHOLD: &str = "120.0";
-
-/// Whether a tree needs FlutterFlow's built-in scroll direction (ListViewCodeGen
-/// .requiredImportsInternal 0x408650): an On Scroll Direction Changed action, or a binding on a
-/// list's Scroll Direction (nodeReadsScrollDirectionState 0x304084).
-pub fn imports_scroll_direction(root: &Node) -> bool {
-    let mut found = uses_scroll_direction_trigger(root);
-    root.walk(&mut |n| found |= n.kind == Kind::ListView && crate::variable_sources::root_reads(root, n.id, &["_ScrollDirection_"]));
-    found
-}
-
-/// Whether a widget tree holds a ListView with an On Scroll Direction Changed action
-/// (_hasScrollDirectionChangedAction 0x40892c: the trigger is set, empty or not). Such a list
-/// imports package:flutter/rendering.dart and /flutter_flow/ff_builtin_enums.dart
-/// (ListViewCodeGen.requiredImportsInternal 0x408650).
-pub fn uses_scroll_direction_trigger(root: &Node) -> bool {
-    root.any(&|n| n.kind == Kind::ListView && n.flows.iter().any(|f| f.trigger == Trigger::OnScrollDirectionChanged))
-}
-
-/// _startsAtEndAsPlainList (0x445d70): a ListView with Start at End, not paginated and not a
-/// positioned list, gets the jump to its end (wrapInStartAtEnd 0x45c628).
-pub fn starts_at_end_as_plain_list(project: &Project, n: &Node) -> bool {
-    n.kind == Kind::ListView
-        && n.props.list_view.start_at_end
-        && !n.inspector.backend.as_ref().is_some_and(|q| q.infinite_scroll)
-        && !crate::actions::uses_positioned_list(project, n)
-}
-
-/// The ListView's Primary switch (Additional Properties "primary", off by default).
-fn list_primary(n: &Node) -> bool {
-    n.inspector.widget_fields.get("primary").is_some_and(|input| input.variable.is_some() || input.value == "true")
-}
-
 /// A component's arguments from its parameters' defaults (empty Child Widget slots get
 /// `const SizedBox.shrink()`), for a component placed by the generator itself.
-fn component_default_args(component: &Component) -> String {
+pub(crate) fn component_default_args(component: &Component) -> String {
     component.root.inspector.component_parameters.iter().map(|v| {
         if v.ty == VarType::ChildWidget {
             return format!("{}: const SizedBox.shrink()", camel(&v.name));
@@ -2872,7 +2447,7 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     } else {
         text
     };
-    let text = if imports_scroll_direction(&c.root) {
+    let text = if crate::widgets::list_view::imports_scroll_direction(&c.root) {
         text.replacen("import 'package:flutter/material.dart';", "import 'package:flutter/material.dart';\nimport 'package:flutter/rendering.dart';\nimport '/flutter_flow/ff_builtin_enums.dart';", 1)
     } else {
         text
@@ -4471,7 +4046,7 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
         v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_focusable_action_detector.dart".into(), text: include_str!("flutter_flow_focusable_action_detector.dart").into() });
         v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_styled_border.dart".into(), text: include_str!("flutter_flow_styled_border.dart").into() });
     }
-    if project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(imports_scroll_direction) {
+    if project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(crate::widgets::list_view::imports_scroll_direction) {
         v.push(CodeFile { path: "lib/flutter_flow/ff_builtin_enums.dart".into(), text: include_str!("ff_builtin_enums.dart").into() });
     }
     if project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(|root| uses_kind(root, Kind::PaginatedDataTable)) {

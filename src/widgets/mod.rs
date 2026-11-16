@@ -4,8 +4,8 @@
 //! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button, Card, RichText and its RichTextSpan children (family 2),
 //! then Checkbox, CheckboxListTile, Switch, SwitchListTile, DropDown, RadioButton, ChoiceChips, CheckboxGroup,
 //! TextField, Slider, RatingBar, CountController, PinCode, CreditCardForm and Signature (family 3), then ListTile,
-//! SlidableListTile and its SlidableActionWidget children (family 4); the other widgets still go through codegen.rs,
-//! right.rs and render.rs until their turn.
+//! SlidableListTile and its SlidableActionWidget children, and ListView (family 4); the other widgets still go through
+//! codegen.rs, right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
@@ -26,6 +26,7 @@ pub mod icon;
 pub mod icon_button;
 pub mod image;
 pub mod list_tile;
+pub mod list_view;
 pub mod options;
 pub mod panel;
 pub mod pin_code;
@@ -94,10 +95,10 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 38] = [
+pub static ALL: [&WidgetSpec; 39] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
     &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC, &pin_code::SPEC, &credit_card_form::SPEC, &signature::SPEC,
-    &list_tile::SPEC, &slidable_list_tile::SPEC, &slidable_list_tile::ACTION,
+    &list_tile::SPEC, &slidable_list_tile::SPEC, &slidable_list_tile::ACTION, &list_view::SPEC,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {

@@ -4,8 +4,8 @@
 //!
 //! Main Axis Size isn't one of the props: it is the Additional Properties field "mainAxisSize" of the widget's
 //! inspector (`inspector.widget_fields`), which the code reads and the panel edits (`PanelCtx::fields`).
-//! ListView shares Items Spacing, Apply to Start & End and Start / End Spacing (the same stored fields) and keeps
-//! its own branches until family 4.
+//! ListView shares Items Spacing, Apply to Start & End and Start / End Spacing (the same stored fields, these props and
+//! the Start | End Spacing row; crate::widgets::list_view).
 
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
@@ -98,19 +98,19 @@ const PHYSICS: PropSpec = PropSpec { name: "physics", label: "Scroll Physics", t
         Ok(())
     } };
 
-const SPACING: PropSpec = PropSpec { name: "spacing", label: "Items Spacing", ty: PropType::Number, optional: false,
+pub(super) const SPACING: PropSpec = PropSpec { name: "spacing", label: "Items Spacing", ty: PropType::Number, optional: false,
     help: "the space between two children", binding: Some("spacing"), fields: &["spacing"],
     get: |p| json!(p.spacing), set: |p, v| { p.spacing = from("spacing", v)?; Ok(()) } };
 
-const APPLY_TO_START_END: PropSpec = PropSpec { name: "applyToStartEnd", label: "Apply to Start & End", ty: PropType::Bool, optional: false,
+pub(super) const APPLY_TO_START_END: PropSpec = PropSpec { name: "applyToStartEnd", label: "Apply to Start & End", ty: PropType::Bool, optional: false,
     help: "the spacing before the first child and after the last too", binding: None, fields: &["list_view.apply_to_start_end"],
     get: |p| json!(p.list_view.apply_to_start_end), set: |p, v| { p.list_view.apply_to_start_end = from("applyToStartEnd", v)?; Ok(()) } };
 
-const START_SPACING: PropSpec = PropSpec { name: "startSpacing", label: "Start Spacing", ty: PropType::Number, optional: true,
+pub(super) const START_SPACING: PropSpec = PropSpec { name: "startSpacing", label: "Start Spacing", ty: PropType::Number, optional: true,
     help: "the space before the first child, while applyToStartEnd is off; null for none", binding: Some("start_spacing"), fields: &["list_view.start_spacing"],
     get: |p| json!(p.list_view.start_spacing), set: |p, v| { p.list_view.start_spacing = from("startSpacing", v)?; Ok(()) } };
 
-const END_SPACING: PropSpec = PropSpec { name: "endSpacing", label: "End Spacing", ty: PropType::Number, optional: true,
+pub(super) const END_SPACING: PropSpec = PropSpec { name: "endSpacing", label: "End Spacing", ty: PropType::Number, optional: true,
     help: "the space after the last child, while applyToStartEnd is off; null for none", binding: Some("end_spacing"), fields: &["list_view.end_spacing"],
     get: |p| json!(p.list_view.end_spacing), set: |p, v| { p.list_view.end_spacing = from("endSpacing", v)?; Ok(()) } };
 
@@ -142,7 +142,7 @@ static FLEX_PROPS: [PropSpec; 9] = [
 /// Items Spacing ⚙, Apply to Start & End, then Start | End Spacing ⚙ while it is off.
 const ITEMS_SPACING: Row = Row::Property("Items Spacing", Editor::Number("spacing", "items-spacing"));
 const APPLY_TO_ENDS: Row = Row::Switch("applyToStartEnd", "Apply to Start & End", "");
-const ENDS: Row = Row::When(|p| !p.list_view.apply_to_start_end, &[Row::Columns([
+pub(super) const ENDS: Row = Row::When(|p| !p.list_view.apply_to_start_end, &[Row::Columns([
     Cell::bound("Start Spacing", "start_spacing", VarType::Double, Editor::OptionalBox("startSpacing", "start-spacing")),
     Cell::bound("End Spacing", "end_spacing", VarType::Double, Editor::OptionalBox("endSpacing", "end-spacing")),
 ])]);

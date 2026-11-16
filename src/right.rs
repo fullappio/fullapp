@@ -1267,7 +1267,7 @@ fn field_switch_bound(ui: &mut Ui, id: u64, fields: &mut std::collections::BTree
     }
 }
 
-fn field_switch(ui: &mut Ui, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &str, label: &str, default: bool) {
+pub(crate) fn field_switch(ui: &mut Ui, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &str, label: &str, default: bool) {
     let mut on = fields.get(key).map(|i| i.value == "true").unwrap_or(default);
     if switch_line(ui, label, false, &mut on).changed() {
         fields.insert(key.into(), crate::bindings::Input::literal(VarType::Boolean, if on { "true" } else { "false" }));
@@ -1275,7 +1275,7 @@ fn field_switch(ui: &mut Ui, fields: &mut std::collections::BTreeMap<String, cra
 }
 
 /// A full-width dropdown for a widget field: options are (value, label).
-fn field_choice(ui: &mut Ui, id: impl std::hash::Hash, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &str, label: &str, default: &str, options: &[(&str, &str)]) {
+pub(crate) fn field_choice(ui: &mut Ui, id: impl std::hash::Hash, fields: &mut std::collections::BTreeMap<String, crate::bindings::Input>, key: &str, label: &str, default: &str, options: &[(&str, &str)]) {
     ui.label(RichText::new(label).color(MUTED).size(12.5));
     let current = fields.get(key).map(|i| i.value.clone()).unwrap_or_else(|| default.into());
     let shown = options.iter().find(|(v, _)| *v == current).map(|(_, l)| *l).unwrap_or(current.as_str()).to_string();
@@ -1935,7 +1935,7 @@ pub(crate) fn optional_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut Op
     if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
 }
 
-fn optional_number(ui: &mut Ui, value: &mut Option<f32>, default: f32) {
+pub(crate) fn optional_number(ui: &mut Ui, value: &mut Option<f32>, default: f32) {
     let mut on = value.is_some();
     if ui.checkbox(&mut on, "").changed() {
         *value = on.then_some(default);
@@ -2279,43 +2279,21 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     let p = &mut n.props;
     let k = n.kind;
 
+    // ListView: its Empty List Widget section first (crate::widgets::list_view::EMPTY).
     if k == Kind::ListView {
-        let lv = &mut p.list_view;
-        section(ui, &q, "Empty List Widget", "empty list widget component image", |ui| {
-            switch_line(ui, "Show Empty List Widget", false, &mut lv.show_empty);
-            if lv.show_empty {
-                let image = lv.empty_kind == "Image";
-                ui.label(RichText::new("Widget Type").color(MUTED).size(12.5));
-                dropdown(ui, if image { "Image" } else { "Component" }, |ui| {
-                    for kind in ["Image", "Component"] { if ui.selectable_label((kind == "Image") == image, kind).clicked() { lv.empty_kind = kind.into(); ui.close(); } }
-                });
-                switch_line(ui, "View in UI Builder", false, &mut lv.empty_view_in_builder);
-                if image {
-                    ui.label(RichText::new("Image Path").color(MUTED).size(12.5));
-                    ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut lv.empty_image).hint_text("https://… or an asset").vertical_align(egui::Align::Center));
-                } else {
-                    ui.label(RichText::new("Select Component").color(MUTED).size(12.5));
-                    let current = comps.iter().find(|(cid, _)| *cid == lv.empty_component).map(|(_, name)| name.clone()).unwrap_or_default();
-                    dropdown(ui, &current, |ui| {
-                        for (cid, name) in &comps { if ui.selectable_value(&mut lv.empty_component, *cid, name).clicked() { ui.close(); } }
-                    });
-                }
-                ui.columns(2, |cols| {
-                    cols[0].label(RichText::new("Width").color(MUTED).size(12.5));
-                    optional_box(&mut cols[0], ("empty-width", id), &mut lv.empty_width);
-                    cols[1].label(RichText::new("Height").color(MUTED).size(12.5));
-                    optional_box(&mut cols[1], ("empty-height", id), &mut lv.empty_height);
-                });
-                switch_line(ui, if image { "Center Image" } else { "Center Component" }, false, &mut lv.empty_center);
-            }
-        });
+        let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
+            custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
+            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name };
+        crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::list_view::EMPTY, &mut ctx);
     }
 
     // TextField: Width and Min / Max Lines in an untitled group first (tf-0.png; crate::widgets::text_field::LEAD).
     if k == Kind::TextField {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
-            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q };
+            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name };
         crate::widgets::panel::draw_sections(ui, &q, &crate::widgets::text_field::LEAD, &mut ctx);
     }
     // RichText, Markdown and Chart rows follow Value Key without a title (right/strips).
@@ -2345,88 +2323,18 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
-        | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile => {
+        | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile | Kind::ListView => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
-                    media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q };
+                    media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
                     Some(Ok(source)) => imported_image = Some(source),
                     Some(Err(e)) => image_error = Some(e),
                     None => {}
-                }
-            }
-        }
-        // FFListViewClass.internalPropertyEditors (0xd62f48): Start at End, Reorderable, Drag Handle.
-        Kind::ListView => {
-            let fields = &mut n.inspector.widget_fields;
-            field_choice(ui, ("list-axis", id), fields, "scrollDirection", "Axis", "vertical", &[("vertical", "Vertical"), ("horizontal", "Horizontal")]);
-            let lv = &mut p.list_view;
-            // "List Separator Type", its component and size, "Apply to Start & End", "Start / End Spacing".
-            ui.label(RichText::new("List Separator Type").color(MUTED).size(12.5));
-            let tip = if lv.reorderable { "Not supported for reorderable lists." } else { "Whether to separate items with fixed spacing or with a custom component." };
-            ui.add_enabled_ui(!lv.reorderable, |ui| {
-                dropdown(ui, lv.separator.label(), |ui| {
-                    for kind in crate::model::SeparatorType::ALL {
-                        if ui.selectable_value(&mut lv.separator, kind, kind.label()).clicked() { ui.close(); }
-                    }
-                });
-            }).response.on_hover_text(tip).on_disabled_hover_text(tip);
-            if lv.separator == crate::model::SeparatorType::Component && !lv.reorderable {
-                let current = comps.iter().find(|(cid, _)| *cid == lv.separator_component).map(|(_, name)| name.clone()).unwrap_or_default();
-                property_row!(ui, "Component Name", |ui| {
-                    egui::ComboBox::from_id_salt(("separator-component", id)).selected_text(current).show_ui(ui, |ui| {
-                        for (cid, name) in &comps {
-                            ui.selectable_value(&mut lv.separator_component, *cid, name);
-                        }
-                    }).response.on_hover_text("The component that will render as a separator between list items.");
-                });
-                property_row!(ui, "Width", |ui| optional_number(ui, &mut lv.separator_width, 0.0));
-                property_row!(ui, "Height", |ui| optional_number(ui, &mut lv.separator_height, 0.0));
-            }
-            property_row!(ui, "Items Spacing", |ui| { number_box(ui, ("list-spacing", id), &mut p.spacing); });
-            let lv = &mut p.list_view;
-            switch_line(ui, "Apply to Start & End", false, &mut lv.apply_to_start_end).on_hover_text("Applies the same spacing to the start and end of the ListView.");
-            if !lv.apply_to_start_end {
-                // Both with ⚙ (right/strips/row).
-                let (b, ch) = (&mut bindings, &binding_choices);
-                let (start, end) = (&mut lv.start_spacing, &mut lv.end_spacing);
-                ui.columns(2, |cols| {
-                    crate::bindings::row_keyed(&mut cols[0], "Start Spacing", id, "start_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("start-spacing", id), start));
-                    crate::bindings::row_keyed(&mut cols[1], "End Spacing", id, "end_spacing", VarType::Double, b, ch, |ui| optional_box(ui, ("end-spacing", id), end));
-                });
-            }
-            field_switch(ui, fields, "shrinkWrap", "Shrink Wrap", true);
-            field_switch(ui, fields, "primary", "Primary", false);
-            field_switch(ui, fields, "reverse", "Reverse", false);
-            let start_help = "Opens the list already scrolled to the bottom, keeping the normal item order (first item at the top). Good for a log, a transaction history, or a leaderboard you want to land at the end of.\n\nIt moves the scroll position once, on load — later items do not scroll the list. For a chat, where new messages should push older ones up, use Reverse instead: it flips the order so the newest item sits at the bottom.";
-            let start_tip = match &index_host {
-                Some(host) => format!("Unavailable: {list_name} is scrolled by index, because of a Scroll To Index action on {host}. Aligning the last item exactly with the bottom of the screen needs the other kind of scrolling, and a list can only use one. Remove that to turn this on.\n\n{start_help}"),
-                None => start_help.to_string(),
-            };
-            ui.add_enabled_ui(index_host.is_none(), |ui| switch_line(ui, "Start at End", false, &mut lv.start_at_end)).inner.on_hover_text(&start_tip).on_disabled_hover_text(&start_tip);
-            field_choice(ui, ("list-physics", id), fields, "physics", "Scroll Physics", "Default", &[("Default", "Default"), ("ClampingScrollPhysics", "Clamping"), ("BouncingScrollPhysics", "Bouncing"), ("NeverScrollableScrollPhysics", "Never Scrollable"), ("AlwaysScrollableScrollPhysics", "Always Scrollable")]);
-            let reorder_tip = if paginated { "Cannot enable reordering when infinite scrolling is enabled." } else { "Whether to allow reordering of items in the list.\n\nNote: This will not automatically persist the order of items in the list, but instead lets you define an \"On Reorder\" action to make any necessary changes yourself.\n\nOn Web or Desktop this will add drag handles, but on mobile the reorder is triggered by long pressing an item." };
-            ui.add_enabled_ui(!paginated || lv.reorderable, |ui| switch_line(ui, "Reorderable", false, &mut lv.reorderable)).inner.on_hover_text(reorder_tip).on_disabled_hover_text(reorder_tip);
-            if lv.reorderable {
-                property_row!(ui, "Drag Handle", |ui| {
-                    egui::ComboBox::from_id_salt(("drag-handle", id)).selected_text(lv.drag_handle.label()).show_ui(ui, |ui| {
-                        for handle in crate::model::DragHandle::ALL {
-                            ui.selectable_value(&mut lv.drag_handle, handle, handle.label());
-                        }
-                    }).response.on_hover_text("Controls how items are grabbed for reordering.\n\nDefault: shows a drag handle icon on each item.\nEntire Item: dragging anywhere on the item starts a reorder.\nCustom: use a component as the drag handle.");
-                });
-                if lv.drag_handle == crate::model::DragHandle::Custom {
-                    let current = comps.iter().find(|(cid, _)| *cid == lv.drag_component).map(|(_, name)| name.clone()).unwrap_or_default();
-                    property_row!(ui, "Component Name", |ui| {
-                        egui::ComboBox::from_id_salt(("drag-component", id)).selected_text(current).show_ui(ui, |ui| {
-                            for (cid, name) in &comps {
-                                ui.selectable_value(&mut lv.drag_component, *cid, name);
-                            }
-                        }).response.on_hover_text("The component to use as the drag handle for reordering.");
-                    });
                 }
             }
         }
@@ -2464,7 +2372,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
             // Shrink Wrap ⚙ and Primary ⚙ (right/strips/gridview).
             field_switch_bound(ui, id, fields, "shrinkWrap", "Shrink Wrap", true, &binding_choices);
             field_switch_bound(ui, id, fields, "primary", "Primary", false, &binding_choices);
-            field_choice(ui, ("grid-physics", id), fields, "physics", "Scroll Physics", "Default", &[("Default", "Default"), ("ClampingScrollPhysics", "Clamping"), ("BouncingScrollPhysics", "Bouncing"), ("NeverScrollableScrollPhysics", "Never Scrollable"), ("AlwaysScrollableScrollPhysics", "Always Scrollable")]);
+            crate::widgets::list_view::physics_choice(ui, "grid-physics", id, fields);
         }
         // FFPageViewClass.internalPropertyEditors (0xd6c26c), laid out as right/strips/pageview:
         // the pair, Axis, three switches, Margin, Initial Page Index, then "Indicator Properties".
@@ -2644,7 +2552,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(spec) = crate::widgets::spec(k).filter(|s| !s.sections.is_empty()) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
-            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q };
+            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key, query: &q,
+            components: &comps, paginated, index_host: index_host.as_deref(), name: &list_name };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
     }

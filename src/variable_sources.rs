@@ -1496,7 +1496,7 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     root.walk(&mut |n| has_positioned |= crate::actions::uses_positioned_list(project, n));
     // Start at End (wrapInStartAtEnd 0x45c628) remembers per list that it jumped once.
     let mut starts_at_end = false;
-    root.walk(&mut |n| starts_at_end |= crate::codegen::starts_at_end_as_plain_list(project, n));
+    root.walk(&mut |n| starts_at_end |= crate::widgets::list_view::starts_at_end_as_plain_list(project, n));
     let start_at_end = if starts_at_end { "  final Map<String, bool> _ffStartAtEndApplied = {};\n" } else { "" };
     // The data tables' controllers (PaginatedDataTableCodeGen.stateVarCode 0x3ebac0).
     let mut has_table = false;
@@ -1514,7 +1514,7 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     };
     let tables = format!("{tables}{shader_flags}");
     // On Scroll Direction Changed remembers each list's last direction (scrollLastDirectionFieldName 0x45d7a4).
-    let directions = if crate::codegen::uses_scroll_direction_trigger(root) { "  final Map<String, ScrollDirection> _ffScrollLastDirections = {};\n" } else { "" };
+    let directions = if crate::widgets::list_view::uses_scroll_direction_trigger(root) { "  final Map<String, ScrollDirection> _ffScrollLastDirections = {};\n" } else { "" };
     // internalGenerateStateInfo (0x49bad4): the values a page reads from its lists.
     let mut reads = (false, false, false);
     root.walk(&mut |n| {

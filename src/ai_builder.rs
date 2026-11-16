@@ -2919,6 +2919,52 @@ mod compact_tests {
         }
     }
 
+    /// ListViews with their registry props changed (a component separator with one size, no spacing, Start / End
+    /// Spacing, a custom drag handle, Start at End, the Empty List Widget unset, a component or an image, sizes and
+    /// centre), their Additional Properties fields and a variable on the spacing, come back the same.
+    #[test]
+    fn list_views_with_their_props_read_back_the_same() {
+        use crate::model::{DragHandle, Kind, Node, SeparatorType, VarType};
+        let mut separated = Node::new(Kind::ListView);
+        separated.props.list_view.separator = SeparatorType::Component;
+        separated.props.list_view.separator_component = 77;
+        separated.props.list_view.separator_height = Some(12.0);
+        separated.props.list_view.apply_to_start_end = true;
+        separated.props.spacing = 0.0;
+        separated.children.push(Node::new(Kind::Text));
+        let mut reorderable = Node::new(Kind::ListView);
+        reorderable.props.list_view.reorderable = true;
+        reorderable.props.list_view.drag_handle = DragHandle::Custom;
+        reorderable.props.list_view.drag_component = 78;
+        reorderable.props.list_view.start_at_end = true;
+        reorderable.props.list_view.start_spacing = Some(4.5);
+        reorderable.props.list_view.end_spacing = Some(0.0);
+        reorderable.inspector.widget_fields.insert("scrollDirection".into(), crate::bindings::Input::literal(VarType::String, "horizontal"));
+        reorderable.inspector.widget_fields.insert("shrinkWrap".into(), crate::bindings::Input::literal(VarType::Boolean, "false"));
+        reorderable.props.bindings.insert("spacing".into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
+        let mut component = Node::new(Kind::ListView);
+        component.props.list_view.show_empty = true;
+        component.props.list_view.empty_kind = "Component".into();
+        component.props.list_view.empty_component = 79;
+        component.props.list_view.empty_width = Some(200.0);
+        component.props.list_view.empty_center = true;
+        let mut image = Node::new(Kind::ListView);
+        image.props.list_view.show_empty = true;
+        image.props.list_view.empty_kind = "Image".into();
+        image.props.list_view.empty_image = "assets/images/empty.png".into();
+        image.props.list_view.empty_view_in_builder = true;
+        image.props.list_view.empty_height = Some(80.0);
+        let mut unset = Node::new(Kind::ListView);
+        unset.props.list_view.show_empty = true;
+        unset.props.list_view.separator = SeparatorType::Component;
+        for n in [separated, reorderable, component, image, unset] {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed", n.kind);
+        }
+    }
+
     /// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
     /// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
     /// and another spec entry, come back the same.

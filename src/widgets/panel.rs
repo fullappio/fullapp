@@ -37,6 +37,14 @@ pub struct PanelCtx<'a> {
     pub testing_key: &'a mut String,
     /// The panel's search, which keeps a sub-section open (CountController's Style and Container Properties).
     pub query: &'a str,
+    /// The project's components (id, name), offered where a widget places one (a ListView's separator).
+    pub components: &'a [(u64, String)],
+    /// The widget's backend query scrolls infinitely (a ListView can't be made reorderable then).
+    pub paginated: bool,
+    /// What holds a Scroll To Index action moving the widget (a ListView's Start at End is locked then).
+    pub index_host: Option<&'a str>,
+    /// The widget's name as the panel shows it.
+    pub name: &'a str,
 }
 
 pub enum Row {
