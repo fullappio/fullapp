@@ -635,14 +635,14 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    Expandable 7, StickyHeader 3 ; export : `navigation_widgets_export_as_before` (page entière, un composant,
    flutter_flow_widgets.dart et pubspec.yaml, `golden/widgets/navigation*`, 9 PageView, 7 Carousel, 4 Expandable,
    5 StickyHeader) ; diagnostics : `navigation_widget_issues_come_as_before`.
-6. ☐ **Spécialisés** (liste complète relevée le 16/11 dans `Kind` : le plan en oubliait 17), par groupes :
+6. ☑ **Spécialisés** (terminée le 16/11 ; liste complète relevée le 16/11 dans `Kind` : le plan en oubliait 17), par groupes :
    ☑ 6A ProgressBar, Timer, Tooltip, AspectRatio, Blur, Transform (registre, 16/11) ;
    ☑ 6B Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack, FlippableCard (registre, 16/11) ;
    ☑ 6C Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation (registre, 16/11) ;
    ☑ 6D VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView, PdfViewer (registre, 16/11) ;
    ☑ 6E GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar (registre, 16/11) ;
    ☑ 6F Chart (registre, 16/11) ;
-   6G MuxBroadcast, AdBanner, ChatPage, ChatPreview, GenUIChat.
+   ☑ 6G MuxBroadcast, AdBanner, ChatPage, ChatPreview, GenUIChat (registre, 16/11).
    6A (16/11) : `widgets/progress_bar.rs`, `timer.rs`, `tooltip.rs`, `aspect_ratio.rs`, `blur.rs`, `transform.rs`.
    ProgressBar, 22 props aux noms de percent_indicator : `percent` (champ stocké `value`, ⚙ « value »), `circular`,
    `diameter` (nombre ou « <n>% », `form.diameter` et spec `diameter_unit`, le double du `radius` de Flutter),
@@ -869,6 +869,28 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    `chart_widgets_export_as_before` (page entière, un composant, flutter_flow_widgets.dart et pubspec.yaml,
    `golden/widgets/chart*`, 42 Chart dont 2 dans le composant) ; diagnostics : `chart_widget_issues_come_as_before` ;
    relecture de l'agent : `charts_with_their_props_read_back_the_same`.
+   6G (16/11) : `widgets/embed.rs` (deux SPEC : `MUX` pour MuxBroadcast, `AD_BANNER` pour AdBanner) et `widgets/chat.rs` (trois
+   SPEC : `CHAT_PAGE`, `GEN_UI_CHAT`, `PREVIEW` pour ChatPreview). Services en ligne que l'export ne reproduit pas hors ligne
+   (RESTE_A_FAIRE.md, « Impossible hors ligne » : chat de groupe, IA, flux vidéo, publicité) : MuxBroadcast, AdBanner, ChatPage
+   et GenUIChat restent écrits comme la boîte de remplacement FFEmbed de flutter_flow_widgets.dart (toujours écrite, aucun
+   paquet), « Live broadcast » et « Chat » / « AI chat » à la hauteur stockée, « Ad banner » à 50 ; l'appel commun est
+   `embed::stand_in` (`Gen::embed` est supprimé). MuxBroadcast et AdBanner n'ont aucun prop (leur panneau est une note ; la
+   description le dit, avec les réglages Mux Livestream / AdMob, `mux.*` / `admob.*` de crate::settings, que l'export ne lit
+   pas ; leur taille est la largeur / hauteur stockées communes). ChatPage et GenUIChat : `hintText` (Input hint, champ stocké
+   `hint`) et `bubbleColor` (Bubble Color, champ stocké `fill`), montrés par le canevas, non exportés, sans ⚙. ChatPreview, un
+   ListTile : `title` (Name, champ stocké `text`), `subtitle` (Last message, champ stocké `label`), `tileColor` (champ stocké
+   `fill`, sans ligne du panneau), avec les clés de variable que l'export lit (« text », « label », « fill ») bien que le panneau
+   n'ait pas de ⚙. Code en arbre : les cinq sur une ligne (`Call::one_line`), le ListTile avec CircleAvatar et Text en `arg_call`.
+   Panneaux : les mêmes appels (un `Editor::Custom` chacun ; les notes gardent leur taille 12, pas celle de `Row::Note`) ; la
+   section garde son titre « <type> Properties ». Supprimées de right.rs les quatre branches d'`extra_props` (−21 lignes) ; de
+   codegen.rs les cinq branches d'`extra_widget` et `Gen::embed`. Aucune règle propre (`project_issues` inchangé) ;
+   `variable_sources` (aucune valeur Widget State), `extra.rs`, `localization.rs`, `provider_pages.rs` et le canevas inchangés.
+   ChatPage et ChatPreview, hors palette, rejoignent la liste du test des noms. Signatures T4 : MuxBroadcast 2 états,
+   AdBanner 2, ChatPage 4, GenUIChat 3, ChatPreview 4 (dont les ⚙ que le panneau ne montre pas) ; export :
+   `specialised_g_widgets_export_as_before` (page entière, la même en deux langues, un composant, flutter_flow_widgets.dart et
+   pubspec.yaml, `golden/widgets/specialised_g*`, 4 MuxBroadcast, 2 AdBanner, 3 ChatPage, 2 GenUIChat, 6 ChatPreview, AdMob et
+   Mux activés dans les réglages) ; diagnostics : `specialised_g_widget_issues_come_as_before` ; relecture de l'agent :
+   `specialised_g_widgets_with_their_props_read_back_the_same`.
 7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, ComponentRef, ChildSlot
    (emplacements Child Widget), PlaceholderWidget.
 
@@ -1064,6 +1086,11 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Chart | Une largeur ou hauteur vidée est exportée `0.0` (graphique invisible), un Font Size de titre vidé `fontSize: 0.0`, un Label Interval vidé `interval: 0.0` (un intervalle nul, que les SideTitles de fl_chart refusent d'après sa source : non vérifié ici) (vu dans la référence T5) | Graphique ou texte invisible, assertion possible en debug |
 | Chart | Bar et Pie ne dessinent que la première série et ignorent les bornes et Enable Tooltip, que le panneau montre ; la légende liste quand même toutes les séries ; sa boîte fixe (100 × 50, 40 px utiles) déborde dès trois séries (estimé) ; les parts d'un Pie n'ont pas de libellé (`title: ''`) (vu dans la référence T5) | Réglages sans effet, débordement de la légende |
 | Chart | La classe FFChart est écrite dans flutter_flow_widgets.dart de tout projet, jamais utilisée (vu dans la référence T5) | Code mort dans l'export |
+| MuxBroadcast | La boîte de remplacement prend toujours la hauteur stockée : une hauteur qui remplit (Fill) ou non fixée donne `height: 200.0` ; liée à une variable, un `SizedBox` extérieur la porte et la boîte garde 200 (vu dans la référence T5) | Taille fixe inattendue |
+| AdBanner | Ni la largeur ni la hauteur ne sont exportées : la boîte fait toujours 50 de haut (une bannière de 90 × 320 donne `FFEmbed(kind: 'Ad banner', url: '', height: 50.0)`) ; la note du panneau parle d'une boîte 320×50 alors que le canevas la dessine sur toute la largeur (vu dans la référence T5) | Réglages sans effet |
+| ChatPage, GenUIChat | Input hint et Bubble Color ne sont pas exportés (la boîte « Chat » / « AI chat » les remplace : service en ligne) (vu dans la référence T5) | Réglages sans effet hors du canevas |
+| ChatPreview | L'initiale de l'avatar est celle du nom stocké même quand le nom vient d'une variable (`CircleAvatar(child: Text('S'))` à côté de `Text(FFAppState().name…)`) ; l'heure est toujours `12:30` (vu dans la référence T5) | Mauvaise initiale dans l'app |
+| ChatPreview | Le panneau n'a pas de ⚙ ni de ligne de couleur, alors que l'export lit les variables « text », « label », « fill » et la couleur stockée (seuls l'agent ou un project.json les posent) (lu dans le code, vu dans la référence T4) | Réglages inaccessibles dans l'éditeur |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
