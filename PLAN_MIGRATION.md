@@ -265,8 +265,11 @@ Le stockage (format 2) change une seule fois, à la fin de la phase.
 
 Ordre (du plus utilisé et du plus structurant au plus rare) :
 
-1. ☐ **Mise en page** : Container, Padding, Row, Column, Stack, Align, Expanded / Flexible, Spacer, Wrap, Flex,
-   SizedBox, Divider, VerticalDivider.
+1. ☐ **Mise en page** : Container, Padding, Row, Column, Stack, Align, Expanded / Flexible, ☑ Spacer (registre, 16/11),
+   Wrap, Flex, SizedBox, ☑ Divider (registre, 16/11), ☑ VerticalDivider (registre, 16/11).
+   Notes (16/11) : `dart::Call` a une mise en page sur une ligne (`Spacer(flex: 1),`) ; la largeur des
+   séparateurs s'appelle `lineWidth` pour l'agent, pas `width` : son project.json peut porter le champ stocké
+   `width` (un autre champ), le nom Flutter viendra avec le format 2.
 2. ☐ **Base** : RichText, Icon, Image, CircleImage, Button, IconButton, Card, ToggleIcon, Badge.
 3. ☐ **Formulaires** : TextField, Checkbox, CheckboxGroup, Switch, SwitchListTile, RadioButton, DropDown,
    ChoiceChips, Slider, RatingBar, CountController, PinCode, CreditCardForm, Signature.
