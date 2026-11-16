@@ -360,8 +360,33 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    La vérification « RichTextSpan can only be used as a child of RichText » est `rules::misplaced_spans`, appelée
    par `project_issues` à sa place (sur le parent, avant ses règles). Signatures T4 : Card 8 états, RichText 7,
    RichTextSpan 5 (le span choisi dans sa RichText) ; export : `cards_and_rich_texts_export_as_before`.
-3. ☐ **Formulaires** : TextField, Checkbox, CheckboxGroup, Switch, SwitchListTile, RadioButton, DropDown,
-   ChoiceChips, Slider, RatingBar, CountController, PinCode, CreditCardForm, Signature.
+3. ☐ **Formulaires** : TextField, ☑ Checkbox, ☑ CheckboxListTile, CheckboxGroup, ☑ Switch, ☑ SwitchListTile
+   (registre, 16/11), RadioButton, DropDown, ChoiceChips, Slider, RatingBar, CountController, PinCode,
+   CreditCardForm, Signature.
+   Checkbox, CheckboxListTile, Switch, SwitchListTile (16/11) : `widgets/checkbox.rs` et `widgets/switch.rs` (deux
+   SPEC chacun), avec ce qu'ils partagent dans `widgets/toggle.rs` (valeur, onChanged, Disable Options) et
+   `widgets/list_tile.rs` (la tuile). Props : `initialValue` (pas `value` : le champ stocké est un nombre ; ⚙
+   « checked »), `disableOptions` (⚙ « disabled » : la condition), `disablePreview`, les couleurs désactivées (une case
+   de `form.disabled_colors` chacune : `disabledCheckColor` ; `disabledActiveColor` / `disabledActiveThumbColor`,
+   `disabledActiveTrackColor`, `disabledInactiveTrackColor`, `disabledInactiveThumbColor`), `platformType` (adaptive /
+   android) ; Checkbox : `activeColor`, `borderColor` (Flutter `side` ; « Unchecked Color » sur la tuile), `checkColor`,
+   `borderRadius` (⚙ « radius »), `circularCheck` (pas `circular` : champ stocké d'une ProgressBar), `visualDensity`
+   (standard / compact) ; la tuile a `checkboxRadius` (exporté, sans ligne du panneau) ; Switch : `activeColor` (tuile :
+   `activeThumbColor`), `activeTrackColor`, `inactiveTrackColor`, `inactiveThumbColor` ; tuiles : `title`, `subtitle`
+   (vide pour aucun), `titleStyle` / `subtitleStyle` (le TextLook en objet aux clés de Text, clés absentes gardées),
+   `tileColor`, `contentPadding` (null ou [start, top, end, bottom]), `borderRadius` (null, un nombre ou les quatre
+   coins, ⚙ par coin), `dense`, `controlAffinity` (trailing / leading). Aucune règle propre dans `project_issues`.
+   `dart::Arg::Callback` : onChanged dont le corps est à la marge (`Gen::callback_body`, toujours sur un générateur à
+   part : bug « (tous) » ci-dessous), qui garde `}, activeColor: …` sur un appel d'une ligne ; `widget_callbacks` ne
+   réécrit plus ces types. `dart::Child::SameJoined` : la tuile au niveau de son `Material(color: Colors.transparent,
+   child:`, les deux fermés par `)),`. thumbColor / trackColor d'une SwitchListTile restent sur une ligne
+   (`Arg::Lines`). La section Platform reste dans `right.rs` (partagée avec Slider, fermée par défaut : la signature
+   « android » est celle du Switch neuf) ; les sections Title / Subtitle sont `list_tile::SECTIONS`, dessinées par
+   `right::list_tile_text`, que ListTile appelle aussi (signature ListTile prise avant). Limite de la relecture de
+   l'agent : une Checkbox ne montre que la case 0 de `form.disabled_colors` ; les cases 1 à 3 (celles d'un Switch,
+   sans effet sur une Checkbox, que seul un project.json écrit à la main peut poser) ne reviennent pas. Signatures
+   T4 : Checkbox 8 états, Switch 7, CheckboxListTile 8, SwitchListTile 8, ListTile 3 ; export :
+   `form_toggles_export_as_before` (page entière, `golden/widgets/form_toggles.dart`).
 4. ☐ **Listes et collections** : ListView, GridView, StaggeredView, ReorderableList, PaginatedDataTable,
    ListTile, SlidableListTile.
 5. ☐ **Navigation et pages** : AppBar, TabBar, PageView, Carousel, NavBar, Expandable, StickyHeader.
@@ -430,6 +455,10 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | RichText | La ⚙ de Max Lines est affichée et enregistrée, jamais exportée : `maxLines` écrit la valeur du panneau (vu dans le test) | Réglage sans effet |
 | RichText | Le panneau écrit « Body Medium » dans un style de thème vide à chaque dessin (lu dans le code) ; « Primary Family » est enregistré comme un nom de police | Changement sans action de la personne (sans effet sur l'export) |
 | RichTextSpan | Un span lié à une variable (texte, couleur, taille : import FlutterFlow, agent) est exporté avec la variable, mais son panneau n'a aucune ⚙ : il montre et modifie le texte écrit, rien ne montre ni n'enlève la variable (lu dans le code, export vu dans le test) | Modifier le texte dans l'éditeur ne change pas l'app |
+| CheckboxListTile, SwitchListTile (et ListTile, même code) | Une variable sur Font Size, Text Color, Line Height ou Letter Spacing du Title / Subtitle s'ajoute à la valeur du style au lieu de la remplacer : `override(fontSize: FFAppState().value, color: FFAppState().tint, color: FlutterFlowTheme.of(context).primaryText)` ; la couleur est posée par défaut, donc toute ⚙ de Text Color double l'argument (vu dans `form_toggles_export_as_before`) | Le Dart ne compile pas |
+| Checkbox | Border Radius en mode « chaque coin » : seul le coin haut gauche est gardé (les autres reviennent à sa valeur), et les ⚙ des coins (`radius_tl`…) sont enregistrées mais jamais exportées (l'export lit « radius ») (lu dans le code) | Réglages sans effet |
+| CheckboxListTile, SwitchListTile | La ⚙ de Border Radius en mode « tous les coins » (clé « radius », le mode affiché par défaut sur une CheckboxListTile) est enregistrée mais jamais exportée : l'export ne lit que les ⚙ des coins (lu dans le code) | Réglage sans effet |
+| CheckboxListTile | Le rayon de la case (`form.check_radius`, 4 par défaut) est exporté dans `checkboxShape` mais n'a aucune ligne dans le panneau (lu dans le code) | Réglable seulement par l'agent |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
