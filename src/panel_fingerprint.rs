@@ -802,6 +802,135 @@ mod tests {
         assert!(output.shapes.iter().any(|s| find(&s.shape, "Drag Handle").is_some()));
     }
 
+    /// A GridView or StaggeredView with two Text children, changed by `f`.
+    fn grid(kind: Kind, f: impl FnOnce(&mut Node)) -> Node {
+        let mut n = Node::new(kind);
+        n.id = 4247;
+        n.children = vec![Node::new(Kind::Text), Node::new(Kind::Text)];
+        f(&mut n);
+        n
+    }
+
+    /// An Additional Properties field set from a variable (Shrink Wrap ⚙, Primary ⚙ of a GridView).
+    fn bound_field(n: &mut Node, key: &str) {
+        let mut input = crate::bindings::Input::literal(VarType::Boolean, "true");
+        input.variable = Some(Box::new(serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": "Boolean" })).unwrap()));
+        n.inspector.widget_fields.insert(key.into(), input);
+    }
+
+    /// The GridView panel before it moved to the registry (phase 4): new; horizontal; Cross Axis Count, the spacings,
+    /// Child Aspect Ratio and Start / End Spacing set; Shrink Wrap off, Primary and a physics; every number, Is
+    /// Horizontal, Shrink Wrap and Primary from variables; Main Axis Spacing unset with another Cross Axis Spacing (it
+    /// shows the cross one); generated children; infinite scroll.
+    fn grid_view_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", grid(Kind::GridView, |_| {})),
+            ("horizontal", grid(Kind::GridView, |n| list_field(n, "scrollDirection", VarType::String, "horizontal"))),
+            ("numbers", grid(Kind::GridView, |n| {
+                n.props.columns = 3;
+                n.props.spacing = 4.5;
+                n.props.form.main_spacing = Some(6.0);
+                n.props.aspect = 1.5;
+                n.props.list_view.start_spacing = Some(8.0);
+                n.props.list_view.end_spacing = Some(0.0);
+            })),
+            ("main_unset", grid(Kind::GridView, |n| { n.props.spacing = 12.0; n.props.form.main_spacing = None; })),
+            ("scroll_fields", grid(Kind::GridView, |n| {
+                list_field(n, "shrinkWrap", VarType::Boolean, "false");
+                list_field(n, "primary", VarType::Boolean, "true");
+                list_field(n, "physics", VarType::String, "BouncingScrollPhysics");
+            })),
+            ("bound", grid(Kind::GridView, |n| {
+                bind(&mut n.props, "columns", "Integer");
+                for key in ["spacing", "main_spacing", "aspect", "start_spacing", "end_spacing"] {
+                    bind(&mut n.props, key, "Double");
+                }
+                bind(&mut n.props, "scroll_horizontal", "Boolean");
+                bound_field(n, "shrinkWrap");
+                bound_field(n, "primary");
+            })),
+            ("generated", grid(Kind::GridView, |n| { n.children.truncate(1); generated(n); })),
+            ("infinite_scroll", grid(Kind::GridView, |n| {
+                n.children.truncate(1);
+                generated(n);
+                n.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
+            })),
+        ]
+    }
+
+    /// The StaggeredView panel before it moved to the registry (phase 4): new (as the palette adds it, and bare);
+    /// Cross Axis Count, the spacings and Start / End Spacing set, Shrink Wrap on and not scrollable; Shrink Wrap and
+    /// Scrollable written back to their defaults; Main Axis Spacing unset with another Cross Axis Spacing; every
+    /// number from a variable; generated children.
+    fn staggered_view_configurations() -> Vec<(&'static str, Node)> {
+        vec![
+            ("plain", grid(Kind::StaggeredView, |n| crate::extra::defaults(Kind::StaggeredView, &mut n.props))),
+            ("bare", grid(Kind::StaggeredView, |_| {})),
+            ("styled", grid(Kind::StaggeredView, |n| {
+                n.props.columns = 3;
+                n.props.spacing = 4.5;
+                n.props.form.main_spacing = Some(6.0);
+                n.props.list_view.start_spacing = Some(8.0);
+                n.props.list_view.end_spacing = Some(2.5);
+                n.props.spec.insert("shrink_wrap".into(), "true".into());
+                n.props.spec.insert("scrollable".into(), "false".into());
+            })),
+            ("written_defaults", grid(Kind::StaggeredView, |n| {
+                n.props.spec.insert("shrink_wrap".into(), "false".into());
+                n.props.spec.insert("scrollable".into(), "true".into());
+            })),
+            ("main_unset", grid(Kind::StaggeredView, |n| { n.props.columns = 2; n.props.spacing = 12.0; })),
+            ("bound", grid(Kind::StaggeredView, |n| {
+                bind(&mut n.props, "cross_axis_count", "Integer");
+                for key in ["cross_axis_spacing", "main_axis_spacing", "start_spacing", "end_spacing"] {
+                    bind(&mut n.props, key, "Double");
+                }
+            })),
+            ("generated", grid(Kind::StaggeredView, |n| { n.children.truncate(1); generated(n); })),
+        ]
+    }
+
+    /// Clicking in the GridView and StaggeredView panels changes them: Shrink Wrap and Primary (GridView's Additional
+    /// Properties fields), Shrink Wrap (StaggeredView's spec entry).
+    #[test]
+    fn grid_panels_edit_the_grids() {
+        let size = [1500.0, 9000.0];
+        fn find(shape: &egui::Shape, label: &str) -> Option<f32> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos.y + t.galley.size().y / 2.0),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        for (kind, labels) in [(Kind::GridView, &["Shrink Wrap", "Primary"][..]), (Kind::StaggeredView, &["Shrink Wrap"][..])] {
+            let ctx = egui::Context::default();
+            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+            app.screenshot = None;
+            let mut project = Project::blank("Panels");
+            let mut node = grid(kind, |_| {});
+            node.id = crate::model::new_id();
+            let id = node.id;
+            project.pages[0].root.children.push(node);
+            app.open_project(project, None);
+            app.left = LeftTab::Pages;
+            app.selected = Some(id);
+            app.right = RightTab::Properties;
+            // The switches sit at the right end of their rows.
+            for label in labels {
+                let output = crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+                let y = output.shapes.iter().find_map(|s| find(&s.shape, label)).unwrap_or_else(|| panic!("the {label} row"));
+                crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1475.0, y));
+            }
+            let n = app.project.pages[0].root.find(id).unwrap();
+            if kind == Kind::GridView {
+                assert_eq!(n.inspector.widget_fields.get("shrinkWrap").map(|i| i.value.as_str()), Some("false"));
+                assert_eq!(n.inspector.widget_fields.get("primary").map(|i| i.value.as_str()), Some("true"));
+            } else {
+                assert_eq!(n.props.spec.get("shrink_wrap").map(String::as_str), Some("true"));
+            }
+        }
+    }
+
     /// The Icon panel: new; another icon, size and colour; a Font Awesome icon; Icon, Icon Size and Icon Color from
     /// variables.
     fn icon_configurations() -> Vec<(&'static str, Node)> {
@@ -1897,6 +2026,16 @@ mod tests {
     fn panel_fingerprint_list_view() {
         compare("list_view", list_view_configurations());
         compare_clicked("list_view", list_view_empty_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_grid_view() {
+        compare("grid_view", grid_view_configurations());
+    }
+
+    #[test]
+    fn panel_fingerprint_staggered_view() {
+        compare("staggered_view", staggered_view_configurations());
     }
 
     #[test]

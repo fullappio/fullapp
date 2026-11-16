@@ -2086,6 +2086,169 @@ mod tests {
         assert_eq!(got, expected, "\n{got:#?}");
     }
 
+    /// A GridView or StaggeredView with two Text children, every id fixed (the export writes some).
+    fn grid(kind: Kind, id: u64) -> Node {
+        let mut n = list_view(id);
+        n.kind = kind;
+        n.props = Node::new(kind).props;
+        n
+    }
+
+    /// GridViews and StaggeredViews in their main states, the whole page file and pubspec.yaml the generator wrote
+    /// before they moved to the registry. GridView: new; three columns, its spacings and aspect ratio; Start / End
+    /// Spacing; horizontal with one end spacing; Shrink Wrap off, Primary, a physics and horizontal (each of these
+    /// Additional Properties fields written twice, as it is today: PLAN_MIGRATION.md, bugs); Shrink Wrap on and the
+    /// Default physics written back; every number, Is Horizontal, Shrink Wrap and Primary from variables; Main Axis
+    /// Spacing unset; generated children; a Scroll To target; infinite scroll; Additional Flutter Properties.
+    /// StaggeredView: as the palette adds it; three columns, the spacings, Start / End Spacing, Shrink Wrap on and not
+    /// scrollable; only End Spacing; generated children; every number from a variable (the panel's ⚙ keys); no
+    /// column (written as one); Additional Flutter Properties.
+    #[test]
+    fn grids_export_as_before() {
+        use crate::model::{Action, VarType};
+        let mut p = Project::blank("Grids");
+        let mut items = crate::model::Variable::new("items", VarType::String, "[\"A\",\"B\"]");
+        items.is_list = true;
+        p.app_state.push(items);
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("count", VarType::Integer, "3"));
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        let field = |n: &mut Node, key: &str, ty: VarType, value: &str| { n.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(ty, value)); };
+        let binding = |name: &str, ty: &str| -> crate::bindings::Binding { serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap() };
+        let bind = |n: &mut Node, key: &str, name: &str, ty: &str| { n.props.bindings.insert(key.into(), binding(name, ty)); };
+
+        let plain = grid(Kind::GridView, 9701);
+        let mut numbers = grid(Kind::GridView, 9702);
+        numbers.props.columns = 3;
+        numbers.props.spacing = 4.5;
+        numbers.props.form.main_spacing = Some(6.0);
+        numbers.props.aspect = 1.5;
+        let mut edges = grid(Kind::GridView, 9703);
+        edges.props.list_view.start_spacing = Some(16.0);
+        edges.props.list_view.end_spacing = Some(24.0);
+        let mut horizontal_edge = grid(Kind::GridView, 9704);
+        field(&mut horizontal_edge, "scrollDirection", VarType::String, "horizontal");
+        horizontal_edge.props.list_view.end_spacing = Some(8.0);
+        let mut scroll_fields = grid(Kind::GridView, 9705);
+        field(&mut scroll_fields, "scrollDirection", VarType::String, "horizontal");
+        field(&mut scroll_fields, "shrinkWrap", VarType::Boolean, "false");
+        field(&mut scroll_fields, "primary", VarType::Boolean, "true");
+        field(&mut scroll_fields, "physics", VarType::String, "BouncingScrollPhysics");
+        let mut written_defaults = grid(Kind::GridView, 9706);
+        field(&mut written_defaults, "scrollDirection", VarType::String, "vertical");
+        field(&mut written_defaults, "shrinkWrap", VarType::Boolean, "true");
+        field(&mut written_defaults, "primary", VarType::Boolean, "false");
+        field(&mut written_defaults, "physics", VarType::String, "Default");
+        let mut bound = grid(Kind::GridView, 9707);
+        bind(&mut bound, "columns", "count", "Integer");
+        for key in ["spacing", "main_spacing", "aspect", "start_spacing", "end_spacing"] {
+            bind(&mut bound, key, "value", "Double");
+        }
+        bind(&mut bound, "scroll_horizontal", "flag", "Boolean");
+        for key in ["shrinkWrap", "primary"] {
+            let mut input = crate::bindings::Input::literal(VarType::Boolean, "true");
+            input.variable = Some(Box::new(binding("flag", "Boolean")));
+            bound.inspector.widget_fields.insert(key.into(), input);
+        }
+        let mut main_unset = grid(Kind::GridView, 9708);
+        main_unset.props.spacing = 12.0;
+        let mut generated = grid(Kind::GridView, 9709);
+        generated_from_items(&mut generated);
+        let target = grid(Kind::GridView, 9710);
+        let mut call = crate::actions::new_call(crate::actions::def("scroll_to").unwrap());
+        call.params.insert("widget".into(), "9710".into());
+        let mut button = Node::new(Kind::Button).on_tap(Action::Do(call));
+        button.id = 9790;
+        let mut infinite = grid(Kind::GridView, 9711);
+        generated_from_items(&mut infinite);
+        infinite.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
+        let mut additional = grid(Kind::GridView, 9712);
+        additional.inspector.additional_properties = "cacheExtent: 100.0,".into();
+
+        let mut staggered = grid(Kind::StaggeredView, 9751);
+        crate::extra::defaults(Kind::StaggeredView, &mut staggered.props);
+        let mut styled = grid(Kind::StaggeredView, 9752);
+        styled.props.columns = 3;
+        styled.props.spacing = 4.5;
+        styled.props.form.main_spacing = Some(6.0);
+        styled.props.list_view.start_spacing = Some(8.0);
+        styled.props.list_view.end_spacing = Some(2.5);
+        styled.props.spec.insert("shrink_wrap".into(), "true".into());
+        styled.props.spec.insert("scrollable".into(), "false".into());
+        let mut end_only = grid(Kind::StaggeredView, 9753);
+        end_only.props.columns = 2;
+        end_only.props.list_view.end_spacing = Some(12.0);
+        let mut staggered_generated = grid(Kind::StaggeredView, 9754);
+        staggered_generated.props.columns = 2;
+        generated_from_items(&mut staggered_generated);
+        let mut staggered_bound = grid(Kind::StaggeredView, 9755);
+        staggered_bound.props.columns = 2;
+        bind(&mut staggered_bound, "cross_axis_count", "count", "Integer");
+        for key in ["cross_axis_spacing", "main_axis_spacing", "start_spacing", "end_spacing"] {
+            bind(&mut staggered_bound, key, "value", "Double");
+        }
+        let no_column = grid(Kind::StaggeredView, 9756);
+        let mut staggered_additional = grid(Kind::StaggeredView, 9757);
+        staggered_additional.props.columns = 2;
+        staggered_additional.inspector.additional_properties = "cacheExtent: 100.0,".into();
+
+        p.pages[0].root.children = vec![plain, numbers, edges, horizontal_edge, scroll_fields, written_defaults, bound, main_unset, generated, target, button, infinite, additional,
+            staggered, styled, end_only, staggered_generated, staggered_bound, no_column, staggered_additional];
+        let got = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert_eq!(got, include_str!("../../golden/widgets/grids.dart"), "\n{got}");
+        assert_eq!(pubspec, include_str!("../../golden/widgets/grids_pubspec.yaml"), "\n{pubspec}");
+    }
+
+    /// Every rule a GridView or a StaggeredView meets, in `FlowApp::issues()` order, as they came before they moved to
+    /// the registry: too many nested levels of dynamic children below a GridView (not below a StaggeredView), a primary
+    /// GridView holding a primary ListView, Generate Dynamic Children without a list on both.
+    #[test]
+    fn grid_issues_come_as_before() {
+        use crate::model::VarType;
+        let mut p = Project::blank("Grid issues");
+        let level = |kind: Kind, id: u64, child: Option<Node>| {
+            let mut n = Node::new(kind);
+            n.id = id;
+            n.inspector.dynamic = Some(Default::default());
+            if let Some(c) = child { n.children.push(c); }
+            n
+        };
+        let mut deep = level(Kind::GridView, 9801, Some(level(Kind::Column, 9802, Some(level(Kind::Row, 9803, Some(level(Kind::Wrap, 9804, None)))))));
+        deep.name = "DeepGrid".into();
+        let mut staggered_deep = level(Kind::StaggeredView, 9805, Some(level(Kind::Column, 9806, Some(level(Kind::Row, 9807, Some(level(Kind::Wrap, 9808, None)))))));
+        staggered_deep.name = "DeepStaggered".into();
+        let primary = |kind: Kind, id: u64| {
+            let mut n = grid(kind, id);
+            n.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+            n
+        };
+        let mut outer = primary(Kind::GridView, 9809);
+        outer.children[1] = primary(Kind::ListView, 9810);
+        let mut primary_staggered = primary(Kind::StaggeredView, 9811);
+        primary_staggered.children[1] = primary(Kind::GridView, 9812);
+        p.pages[0].root.id = 9800;
+        p.pages[0].root.children = vec![deep, staggered_deep, outer, primary_staggered];
+        let ctx = egui::Context::default();
+        let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.open_project(p, None);
+        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        let expected = [
+            "2 DeepGrid: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Wrap: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 DeepStaggered: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Row: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "2 Wrap: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
+            "1 Column has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues. Some(9800)",
+            "1 Grid View has a lot of nested widgets with dynamic children. Too many levels of nesting can cause performance issues. Some(9801)",
+            "1 Multiple primary scrollable widgets nested within each other. Typically only one should be set as primary. Some(9809)",
+        ];
+        assert_eq!(got, expected, "\n{got:#?}");
+    }
+
     /// The named arguments written twice in one call of `code` (`color: …, color: …`), which Dart refuses.
     fn repeated_arguments(code: &str) -> Vec<String> {
         // Each open bracket starts a call; its depth-1 names are gathered until it closes.
