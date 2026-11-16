@@ -698,7 +698,7 @@ impl FlowApp {
                 let path = e.path();
                 if path.extension().map(|x| x == "json").unwrap_or(false) {
                     if let Ok(text) = std::fs::read_to_string(&path) {
-                        if let Ok(project) = serde_json::from_str::<Project>(&text) {
+                        if let Ok(project) = crate::model::project_from_json(&text) {
                             v.push(ProjectEntry { path, project });
                         }
                     }

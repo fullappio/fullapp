@@ -2983,8 +2983,30 @@ impl Theme {
 
 // ---------------------------------------------------------------- project
 
+/// The format of a saved project (PLAN_MIGRATION.md). A file saved before the number existed is format 1.
+pub const PROJECT_FORMAT: u32 = 1;
+
+fn first_format() -> u32 { 1 }
+
+/// Read a saved project in any format this build knows, bringing an older format up to `PROJECT_FORMAT`.
+pub fn project_from_value(mut v: serde_json::Value) -> Result<Project, String> {
+    let format = v.get("format_version").and_then(|f| f.as_u64()).unwrap_or(1);
+    if format > PROJECT_FORMAT as u64 {
+        return Err(format!("This project was saved by a newer FlowCraft Studio (format {format}; this one reads up to {PROJECT_FORMAT})."));
+    }
+    // One step per format, oldest first, e.g. `if format < 2 { to_format_2(&mut v) }`.
+    if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
+    serde_json::from_value(v).map_err(|e| e.to_string())
+}
+
+pub fn project_from_json(text: &str) -> Result<Project, String> {
+    project_from_value(serde_json::from_str(text).map_err(|e| e.to_string())?)
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Project {
+    #[serde(default = "first_format")]
+    pub format_version: u32,
     pub name: String,
     pub pages: Vec<Page>,
     pub components: Vec<Component>,
@@ -3066,6 +3088,7 @@ impl Project {
         let mut home = Page::new("HomePage");
         home.app_bar = Some(AppBar::default());
         Project {
+            format_version: PROJECT_FORMAT,
             name: name.into(),
             initial_page: home.id,
             pages: vec![home],
@@ -3621,4 +3644,25 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
         _ => {}
     }
     p
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::*;
+
+    #[test]
+    fn a_file_without_a_format_number_is_format_1() {
+        let mut v = serde_json::to_value(Project::blank("Old")).unwrap();
+        v.as_object_mut().unwrap().remove("format_version");
+        let p = project_from_value(v).unwrap();
+        assert_eq!(p.format_version, PROJECT_FORMAT);
+        assert_eq!(p.name, "Old");
+    }
+
+    #[test]
+    fn a_newer_format_is_refused_with_a_message() {
+        let mut v = serde_json::to_value(Project::blank("New")).unwrap();
+        v["format_version"] = (PROJECT_FORMAT + 1).into();
+        assert!(project_from_value(v).unwrap_err().contains("newer FlowCraft Studio"));
+    }
 }

@@ -1,0 +1,783 @@
+{
+  "name": "My App",
+  "pages": [
+    {
+      "id": 115,
+      "name": "HomePage",
+      "route": "/homePage",
+      "description": "",
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "app_bar": {
+        "title": "Page Title",
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "center_title": false,
+        "back_button": false,
+        "elevation": 2.0
+      },
+      "nav_item": null,
+      "fab": null,
+      "safe_area": true,
+      "hide_keyboard_on_tap": true,
+      "root": {
+        "id": 116,
+        "kind": "Column",
+        "name": "",
+        "props": {
+          "text": "",
+          "style": "Body Medium",
+          "color": "None",
+          "fill": "None",
+          "border_color": "None",
+          "border_width": 0.0,
+          "radius": 0.0,
+          "elevation": 0.0,
+          "gradient": false,
+          "gradient_to": {
+            "Theme": "Secondary"
+          },
+          "width_mode": "Auto",
+          "width": 100.0,
+          "height_mode": "Fill",
+          "height": 100.0,
+          "padding": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "main_axis": "Start",
+          "cross_axis": "Start",
+          "spacing": 0.0,
+          "align": {
+            "x": 0,
+            "y": 0
+          },
+          "text_align": "Start",
+          "font_size": 0.0,
+          "bold": false,
+          "icon": "star",
+          "icon_size": 24.0,
+          "image_seed": 1,
+          "hint": "",
+          "label": "",
+          "options": [],
+          "value": 0.0,
+          "min": 0.0,
+          "max": 1.0,
+          "checked": false,
+          "obscure": false,
+          "columns": 2,
+          "aspect": 1.0,
+          "flex": 0,
+          "max_lines": 0,
+          "visible": true,
+          "visible_if": "",
+          "circular": false,
+          "component": 0,
+          "step": 1.0,
+          "limit": false
+        },
+        "children": [
+          {
+            "id": 128,
+            "kind": "Row",
+            "name": "",
+            "props": {
+              "text": "",
+              "style": "Body Medium",
+              "color": "None",
+              "fill": "None",
+              "border_color": "None",
+              "border_width": 0.0,
+              "radius": 0.0,
+              "elevation": 0.0,
+              "gradient": false,
+              "gradient_to": {
+                "Theme": "Secondary"
+              },
+              "width_mode": "Auto",
+              "width": 100.0,
+              "height_mode": "Auto",
+              "height": 100.0,
+              "padding": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "main_axis": "Start",
+              "cross_axis": "Center",
+              "spacing": 0.0,
+              "align": {
+                "x": 0,
+                "y": 0
+              },
+              "text_align": "Start",
+              "font_size": 0.0,
+              "bold": false,
+              "icon": "star",
+              "icon_size": 24.0,
+              "image_seed": 1,
+              "hint": "",
+              "label": "",
+              "options": [],
+              "value": 0.0,
+              "min": 0.0,
+              "max": 1.0,
+              "checked": false,
+              "obscure": false,
+              "columns": 2,
+              "aspect": 1.0,
+              "flex": 0,
+              "max_lines": 0,
+              "visible": true,
+              "visible_if": "",
+              "circular": false,
+              "component": 0,
+              "step": 1.0,
+              "limit": false
+            },
+            "children": [],
+            "flows": [],
+            "animations": []
+          }
+        ],
+        "flows": [
+          {
+            "trigger": "OnTap",
+            "actions": [
+              {
+                "Do": {
+                  "kind": "data_table",
+                  "params": {
+                    "action": "Next Page",
+                    "widget": ""
+                  },
+                  "disabled": false,
+                  "output": ""
+                }
+              },
+              {
+                "Do": {
+                  "kind": "scroll_to",
+                  "params": {
+                    "position": "Top"
+                  },
+                  "disabled": false,
+                  "output": ""
+                }
+              },
+              {
+                "Conditional": {
+                  "condition": {
+                    "left": "",
+                    "op": "IsTrue",
+                    "right": "",
+                    "extra": [],
+                    "any": false
+                  },
+                  "then": [
+                    {
+                      "Do": {
+                        "kind": "set_form_field",
+                        "params": {
+                          "value": "",
+                          "widget": ""
+                        },
+                        "disabled": false,
+                        "output": ""
+                      }
+                    }
+                  ],
+                  "else_ifs": [],
+                  "otherwise": []
+                }
+              },
+              {
+                "Do": {
+                  "kind": "reset_form_fields",
+                  "params": {},
+                  "disabled": false,
+                  "output": ""
+                }
+              }
+            ]
+          }
+        ],
+        "animations": [
+          {
+            "trigger": "OnPageLoad",
+            "effect": "Fade",
+            "delay_ms": 0,
+            "duration_ms": 600
+          }
+        ]
+      },
+      "on_load": [
+        {
+          "Do": {
+            "kind": "hide_snack_bar",
+            "params": {},
+            "disabled": false,
+            "output": ""
+          }
+        },
+        {
+          "Conditional": {
+            "condition": {
+              "left": "",
+              "op": "IsTrue",
+              "right": "",
+              "extra": [],
+              "any": false
+            },
+            "then": [],
+            "else_ifs": [],
+            "otherwise": []
+          }
+        }
+      ],
+      "params": [],
+      "state": [],
+      "drawer": false,
+      "end_drawer": false
+    },
+    {
+      "id": 118,
+      "name": "Page2",
+      "route": "/page2",
+      "description": "",
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "app_bar": {
+        "title": "Page2",
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "center_title": false,
+        "back_button": false,
+        "elevation": 2.0
+      },
+      "nav_item": null,
+      "fab": null,
+      "safe_area": true,
+      "hide_keyboard_on_tap": true,
+      "root": {
+        "id": 120,
+        "kind": "Column",
+        "name": "",
+        "props": {
+          "text": "",
+          "style": "Body Medium",
+          "color": "None",
+          "fill": "None",
+          "border_color": "None",
+          "border_width": 0.0,
+          "radius": 0.0,
+          "elevation": 0.0,
+          "gradient": false,
+          "gradient_to": {
+            "Theme": "Secondary"
+          },
+          "width_mode": "Fill",
+          "width": 100.0,
+          "height_mode": "Fill",
+          "height": 100.0,
+          "padding": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "main_axis": "Start",
+          "cross_axis": "Start",
+          "spacing": 0.0,
+          "align": {
+            "x": 0,
+            "y": 0
+          },
+          "text_align": "Start",
+          "font_size": 0.0,
+          "bold": false,
+          "icon": "star",
+          "icon_size": 24.0,
+          "image_seed": 1,
+          "hint": "",
+          "label": "",
+          "options": [],
+          "value": 0.0,
+          "min": 0.0,
+          "max": 1.0,
+          "checked": false,
+          "obscure": false,
+          "columns": 2,
+          "aspect": 1.0,
+          "flex": 0,
+          "max_lines": 0,
+          "visible": true,
+          "visible_if": "",
+          "circular": false,
+          "component": 0,
+          "step": 1.0,
+          "limit": false
+        },
+        "children": [],
+        "flows": [
+          {
+            "trigger": "OnTap",
+            "actions": [
+              {
+                "NavigateTo": {
+                  "page": 0
+                }
+              }
+            ]
+          }
+        ],
+        "animations": []
+      },
+      "on_load": [
+        {
+          "NavigateTo": {
+            "page": 118
+          }
+        },
+        {
+          "NavigateTo": {
+            "page": 0
+          }
+        }
+      ],
+      "params": [],
+      "state": [],
+      "drawer": false,
+      "end_drawer": false
+    }
+  ],
+  "components": [],
+  "initial_page": 115,
+  "theme": {
+    "colors": [
+      {
+        "name": "Primary",
+        "light": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "dark": [
+          75,
+          57,
+          239,
+          255
+        ]
+      },
+      {
+        "name": "Secondary",
+        "light": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "dark": [
+          57,
+          210,
+          192,
+          255
+        ]
+      },
+      {
+        "name": "Tertiary",
+        "light": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "dark": [
+          238,
+          139,
+          96,
+          255
+        ]
+      },
+      {
+        "name": "Alternate",
+        "light": [
+          224,
+          227,
+          231,
+          255
+        ],
+        "dark": [
+          38,
+          45,
+          52,
+          255
+        ]
+      },
+      {
+        "name": "Primary Text",
+        "light": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      {
+        "name": "Secondary Text",
+        "light": [
+          87,
+          99,
+          108,
+          255
+        ],
+        "dark": [
+          149,
+          161,
+          172,
+          255
+        ]
+      },
+      {
+        "name": "Primary Background",
+        "light": [
+          241,
+          244,
+          248,
+          255
+        ],
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ]
+      },
+      {
+        "name": "Secondary Background",
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "dark": [
+          20,
+          24,
+          27,
+          255
+        ]
+      },
+      {
+        "name": "Accent 1",
+        "light": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "dark": [
+          75,
+          57,
+          239,
+          76
+        ]
+      },
+      {
+        "name": "Accent 2",
+        "light": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "dark": [
+          57,
+          210,
+          192,
+          77
+        ]
+      },
+      {
+        "name": "Accent 3",
+        "light": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "dark": [
+          238,
+          139,
+          96,
+          77
+        ]
+      },
+      {
+        "name": "Accent 4",
+        "light": [
+          255,
+          255,
+          255,
+          204
+        ],
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ]
+      },
+      {
+        "name": "Success",
+        "light": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "dark": [
+          36,
+          150,
+          137,
+          255
+        ]
+      },
+      {
+        "name": "Warning",
+        "light": [
+          244,
+          198,
+          73,
+          255
+        ],
+        "dark": [
+          244,
+          198,
+          73,
+          255
+        ]
+      },
+      {
+        "name": "Error",
+        "light": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "dark": [
+          255,
+          89,
+          99,
+          255
+        ]
+      },
+      {
+        "name": "Info",
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ]
+      }
+    ],
+    "styles": [
+      {
+        "name": "Display Large",
+        "size": 64.0,
+        "bold": true,
+        "heading_font": true
+      },
+      {
+        "name": "Display Medium",
+        "size": 44.0,
+        "bold": true,
+        "heading_font": true
+      },
+      {
+        "name": "Display Small",
+        "size": 36.0,
+        "bold": true,
+        "heading_font": true
+      },
+      {
+        "name": "Headline Large",
+        "size": 32.0,
+        "bold": true,
+        "heading_font": true
+      },
+      {
+        "name": "Headline Medium",
+        "size": 28.0,
+        "bold": true,
+        "heading_font": true
+      },
+      {
+        "name": "Headline Small",
+        "size": 24.0,
+        "bold": true,
+        "heading_font": true
+      },
+      {
+        "name": "Title Large",
+        "size": 20.0,
+        "bold": true,
+        "heading_font": true
+      },
+      {
+        "name": "Title Medium",
+        "size": 18.0,
+        "bold": true,
+        "heading_font": true
+      },
+      {
+        "name": "Title Small",
+        "size": 16.0,
+        "bold": true,
+        "heading_font": true
+      },
+      {
+        "name": "Label Large",
+        "size": 16.0,
+        "bold": false,
+        "heading_font": false
+      },
+      {
+        "name": "Label Medium",
+        "size": 14.0,
+        "bold": false,
+        "heading_font": false
+      },
+      {
+        "name": "Label Small",
+        "size": 12.0,
+        "bold": false,
+        "heading_font": false
+      },
+      {
+        "name": "Body Large",
+        "size": 16.0,
+        "bold": false,
+        "heading_font": false
+      },
+      {
+        "name": "Body Medium",
+        "size": 14.0,
+        "bold": false,
+        "heading_font": false
+      },
+      {
+        "name": "Body Small",
+        "size": 12.0,
+        "bold": false,
+        "heading_font": false
+      }
+    ],
+    "heading_font": "Inter Tight",
+    "body_font": "Inter",
+    "dark_mode_supported": true
+  },
+  "app_state": [
+    {
+      "name": "variable1",
+      "ty": "String",
+      "is_list": false,
+      "default": "",
+      "persisted": false,
+      "data_type": ""
+    },
+    {
+      "name": "variable2",
+      "ty": "String",
+      "is_list": false,
+      "default": "",
+      "persisted": false,
+      "data_type": ""
+    }
+  ],
+  "data_types": [],
+  "show_nav_bar": false,
+  "package_name": "my_app",
+  "assets": [],
+  "updated": 1794076488,
+  "enums": [],
+  "api_calls": [],
+  "api_groups": [],
+  "app_events": [],
+  "ai_agents": [
+    {
+      "name": "Agent1",
+      "description": "",
+      "provider": "OPENAI",
+      "model": "gpt-4.1",
+      "system_message": "You are a helpful assistant.",
+      "preloaded": [],
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "max_tokens": 4096,
+      "response_type": "TEXT",
+      "image": false,
+      "audio": false,
+      "video": false,
+      "pdf": false
+    }
+  ],
+  "env_values": [],
+  "current_env": "",
+  "test_groups": [],
+  "storyboard": {
+    "118": [
+      446.0,
+      -66.0
+    ]
+  },
+  "storyboard_components": [],
+  "schema_folders": [],
+  "settings": {
+    "ai.chime": "false",
+    "ai.continue": "true",
+    "ai.mode": "full",
+    "ai.rules.allow": "command(flutter)\ncommand(dart)\ncommand(ls)\ncommand(cat)\ncommand(grep)\ncommand(find)\ncommand(mkdir)\ncommand(head)\ncommand(tail)\ncommand(wc)\ncommand(pod)\ncommand(rtk)\ncommand(cd)",
+    "ai.rules.ask": "",
+    "ai.rules.deny": ""
+  }
+}

@@ -1,0 +1,40 @@
+name: my_app
+description: A new Flutter project.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  aligned_tooltip: 0.0.1
+  assets_audio_player:
+    git:
+      url: https://github.com/FlutterFlow/Flutter-AssetsAudioPlayer.git
+      ref: 243f9533279b73fa9dae345cc96e5d7d84cac0ac
+  assets_audio_player_web:
+    git:
+      url: https://github.com/FlutterFlow/Flutter-AssetsAudioPlayerWeb.git
+      ref: cae7ceb6af99f4da1ec27136d312d0ef045c83d9
+  carousel_slider: 5.0.0
+  data_table_2: 2.5.10
+  fl_chart: 1.0.0
+  flutter_animate: 4.5.0
+  flutter_widget_from_html_core: ^0.16.0
+  google_fonts: 6.3.3
+  intl: any
+  lottie: 3.1.2
+  provider: 6.1.5
+  shared_preferences: 2.5.3
+  signature: 5.4.0
+  smooth_page_indicator: 1.1.0
+  url_launcher: 6.3.1
+
+flutter:
+  uses-material-design: true
+  config:
+    enable-swift-package-manager: true

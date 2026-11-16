@@ -57,17 +57,54 @@ Craft Anything, T4 captures de l'éditeur), plus :
 
 ---
 
-## Phase 0 · Préparation (2 à 3 jours)
+## Phase 0 · Préparation (faite le 16/11/2026, sauf le premier passage T7)
 
 But : pouvoir tout mesurer et tout annuler avant de toucher au code.
 
-- ☐ Mettre `app/` sous git (avec un `.gitignore` pour `target/`, `shots/`, `evidence/` si trop lourd).
-- ☐ Enregistrer l'export de référence de chaque projet de test → `app/golden/code/<projet>/` (porte T5).
-- ☐ Ajouter un numéro de format à `project.json` (`format_version: 1`) et une fonction de conversion
-  `migrate(value, from, to)` appelée au chargement.
-- ☐ Mesurer : temps de `all_files` sur `kitchen_sink()`, temps de l'onglet Code par image, taille de
-  `project.json` et de `get_page` sur la plus grosse page.
-- ☐ Lancer une première fois le banc T7 sur l'état actuel (chiffres de départ).
+- ☑ `app/` sous git (`target/`, `shots/`, `evidence/` exclus : 46 Go et 18 Go) ; commit de départ `7c20e9f`.
+- ☑ Référence T5 : `golden/projects/` (7 projets réels copiés depuis le dossier des projets) + les 3 projets
+  intégrés ; `golden/export.sh` génère leur code (`--generate`, nouvelle option : le code même quand le projet a
+  des erreurs) et le résultat de l'export complet (`EXPORT_RESULT.txt`), puis compare à `golden/code/`.
+  Génération vérifiée déterministe. `golden/export.sh --update` pour une différence voulue.
+- ☑ `--project` refuse maintenant un fichier illisible au lieu d'exporter le projet d'exemple à sa place.
+- ☑ Numéro de format : `format_version` dans `project.json` (`PROJECT_FORMAT = 1`) ; toutes les lectures de
+  projet de l'application passent par `model::project_from_json` / `project_from_value`, qui convertiront les
+  anciens formats et refusent un format plus récent avec un message. Deux tests ajoutés.
+- ☑ Mesures : `src/baseline.rs` (`cargo test --release baseline -- --ignored --nocapture`), résultats ci-dessous.
+- ☑ Banc T7 écrit : `golden/agent_bench/README.md` (20 demandes, méthode de relevé).
+- ☐ Premier passage T7 sur l'état actuel (lance un agent 20 fois avec votre compte : à faire sur accord).
+
+### Mesures de départ (16/11/2026, build release)
+
+| projet | pages | widgets | all_files (onglet Code, par image) | page_file la plus lente | project.json | get_page le plus gros |
+|---|---|---|---|---|---|---|
+| kitchen_sink | 1 | 153 | 4.1 ms | 3.52 ms | 4150 Ko (≈ 1062 k tokens) | 1460 Ko (≈ 373 k tokens) |
+| ai_small | 2 | 12 | 0.3 ms | 0.10 ms | 278 Ko (≈ 71 k tokens) | 67 Ko (≈ 17 k tokens) |
+| medica | 9 | 1155 | 136.3 ms | 21.82 ms | 41081 Ko (≈ 10516 k tokens) | 1866 Ko (≈ 477 k tokens) |
+| rendez_vous | 4 | 135 | 8.0 ms | 3.47 ms | 4397 Ko (≈ 1125 k tokens) | 740 Ko (≈ 189 k tokens) |
+| tasks | 2 | 19 | 0.4 ms | 0.17 ms | 431 Ko (≈ 110 k tokens) | 105 Ko (≈ 27 k tokens) |
+| tiny | 2 | 3 | 0.1 ms | 0.03 ms | 73 Ko (≈ 18 k tokens) | 19 Ko (≈ 5 k tokens) |
+| travel_app | 4 | 86 | 1.8 ms | 0.59 ms | 2283 Ko (≈ 584 k tokens) | 344 Ko (≈ 88 k tokens) |
+| vocostar | 23 | 484 | 8.6 ms | 0.38 ms | 13975 Ko (≈ 3577 k tokens) | 278 Ko (≈ 71 k tokens) |
+
+Tokens estimés à 4 caractères par token.
+
+Ce que ça montre :
+
+- **L'agent ne peut pas lire les gros projets.** Sur medica, une seule page renvoyée par `get_page` fait
+  ≈ 477 k tokens et `project.json` ≈ 10 M tokens : bien au-delà du contexte d'un agent. Même la page de
+  travel_app (86 widgets) coûte ≈ 88 k tokens.
+- **Cause : chaque widget porte les réglages de tous les types de widgets** (`Props` commun). Sur travel_app,
+  un widget pèse ≈ 10 Ko de `props`, dont les réglages de formulaire (1,8 Ko), de tableau (1,1 Ko), de puces
+  (1,1 Ko), de Tab Bar (0,9 Ko), de shader (0,7 Ko)… même pour un simple Text. Le registre (phase 3) et
+  `get_page` compact (phase 1) règlent ce point ; c'est le gain le plus important pour l'IA.
+- **La génération elle-même est rapide** (≤ 9 ms sauf medica), mais l'onglet Code la refait à chaque image :
+  sur medica, 136 ms par image, donc l'interface tombe à ≈ 7 images par seconde tant qu'il est ouvert.
+  Le cache de la phase 1 règle ce point.
+- **5 projets sur 7 ne s'exportent pas** : sources de données supprimées (« Select an existing data source »)
+  ou images absentes du disque. Ce sont des erreurs réelles de ces projets, enregistrées dans la référence.
+- **Un projet illisible disparaît sans message du tableau de bord** (`FlowApp::reload_projects`) : à corriger
+  en phase 2 avec les diagnostics, avant le premier changement de format.
 
 ## Phase 1 · Correctifs rapides (option 2, ≈ 1 semaine)
 

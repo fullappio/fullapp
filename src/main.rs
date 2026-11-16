@@ -82,6 +82,8 @@ mod color_sampler;
 #[cfg(target_os = "macos")]
 mod clipboard;
 mod values;
+#[cfg(test)]
+mod baseline;
 mod theme;
 mod theme_presets;
 mod theme_widgets;
@@ -317,9 +319,19 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     }
     // --export <folder>: write the sample project's Flutter code and quit (no window).
-    if let Some(dir) = args.iter().position(|a| a == "--export").and_then(|i| args.get(i + 1)) {
-        // --project <file.json>: export a saved project instead of the sample
-        let saved = args.iter().position(|a| a == "--project").and_then(|i| args.get(i + 1)).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str::<model::Project>(&t).ok());
+    // --generate <folder>: only what the code generator writes (codegen::all_files), without the export's checks,
+    // media or platform files, so a project with errors still shows its code (golden/export.sh, gate T5).
+    let generate = args.iter().position(|a| a == "--generate").and_then(|i| args.get(i + 1));
+    if let Some(dir) = args.iter().position(|a| a == "--export").and_then(|i| args.get(i + 1)).or(generate) {
+        // --project <file.json>: export a saved project instead of the sample; a file that can't be read is an error,
+        // not the sample in its place
+        let saved = match args.iter().position(|a| a == "--project").and_then(|i| args.get(i + 1)) {
+            Some(f) => match std::fs::read_to_string(f).map_err(|e| e.to_string()).and_then(|t| model::project_from_json(&t)) {
+                Ok(p) => Some(p),
+                Err(e) => { eprintln!("can't read {f}: {e}"); std::process::exit(1); }
+            },
+            None => None,
+        };
         // --flutterflow <archive>: a FlutterFlow "Download Project YAMLs" archive, imported.
         let imported = args.iter().position(|a| a == "--flutterflow").and_then(|i| args.get(i + 1)).and_then(|f| {
             let path = std::path::Path::new(f);
@@ -327,6 +339,16 @@ fn main() -> eframe::Result<()> {
         });
         let saved = saved.or(imported);
         let p = if let Some(p) = saved { p } else if args.iter().any(|a| a == "--custom-sample") { custom::sample_project() } else if args.iter().any(|a| a == "--all") { codegen::kitchen_sink() } else { model::project_from_template("Travel App", "My App") };
+        if generate.is_some() {
+            let files = codegen::all_files(&p);
+            for f in &files {
+                let path = std::path::Path::new(dir).join(&f.path);
+                let written = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&path, &f.text));
+                if let Err(e) = written { eprintln!("can't write {}: {e}", path.display()); std::process::exit(1); }
+            }
+            println!("generated {} files in {dir}", files.len());
+            return Ok(());
+        }
         match codegen::export(&p, std::path::Path::new(dir)) {
             Ok(n) => println!("wrote {n} files to {dir}"),
             Err(e) => { eprintln!("export failed: {e}"); std::process::exit(1); }

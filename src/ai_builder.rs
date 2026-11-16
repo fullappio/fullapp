@@ -1020,7 +1020,7 @@ pub fn load_agent_project(text: &str, current: &crate::model::Project) -> Result
             }
         }
     }
-    let mut p: crate::model::Project = serde_json::from_value(v).map_err(|e| format!("project.json doesn't match the builder's format: {e}"))?;
+    let mut p: crate::model::Project = crate::model::project_from_value(v).map_err(|e| format!("project.json doesn't match the builder's format: {e}"))?;
     if p.pages.is_empty() {
         return Err("project.json has no pages left".into());
     }

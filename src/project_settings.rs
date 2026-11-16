@@ -1073,7 +1073,7 @@ pub fn switch_branch(p: &mut Project, name: &str) -> Result<(), String> {
     let active = get(p, "collab.current_branch", "main");
     let mut branches = branch_map(p, "collab.snapshots");
     let target = branches.get(name).ok_or("Branch not found")?.clone();
-    let mut next: Project = serde_json::from_str(&target).map_err(|e| e.to_string())?;
+    let mut next: Project = crate::model::project_from_json(&target)?;
     branches.insert(active, branch_snapshot(p));
     for (k, v) in &p.settings {
         if k.starts_with("collab.") {
@@ -1157,7 +1157,7 @@ pub fn merge_branch(p: &mut Project, name: &str) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     let current: Value = serde_json::from_str(&branch_snapshot(p)).unwrap();
     let merged = merge_value(&base, &current, &incoming, "")?;
-    let mut next: Project = serde_json::from_value(merged).map_err(|e| e.to_string())?;
+    let mut next: Project = crate::model::project_from_value(merged)?;
     for (k, v) in &p.settings {
         if k.starts_with("collab.") {
             next.settings.insert(k.clone(), v.clone());
@@ -1267,7 +1267,7 @@ fn collaboration(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
                 {
                     let incoming = std::fs::read_to_string(path)
                         .ok()
-                        .and_then(|s| serde_json::from_str::<Project>(&s).ok());
+                        .and_then(|s| crate::model::project_from_json(&s).ok());
                     match incoming {
                         Some(mut incoming) => {
                             // Imported copies get fresh IDs; remap internal page navigation as well.
@@ -1346,7 +1346,7 @@ fn collaboration(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
                             }
                         }
                     });
-                    if let Ok(project) = serde_json::from_str::<Project>(snapshot) {
+                    if let Ok(project) = crate::model::project_from_json(snapshot) {
                         note(
                             ui,
                             format!(

@@ -58,7 +58,7 @@ pub fn capture(path: &Path, project: &Project, label: &str, automatic: bool) -> 
 /// when detecting changes, and limit automatic snapshots to one per five minutes.
 pub fn before_save(path: &Path, next: &Project) -> io::Result<()> {
     if !path.exists() { return Ok(()); }
-    let Ok(previous) = serde_json::from_slice::<Project>(&std::fs::read(path)?) else { return Ok(()) };
+    let Ok(previous) = crate::model::project_from_json(&String::from_utf8_lossy(&std::fs::read(path)?)) else { return Ok(()) };
     let mut comparable = previous.clone();
     comparable.updated = next.updated;
     if comparable == *next { return Ok(()); }

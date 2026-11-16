@@ -235,7 +235,7 @@ fn start(app: &mut FlowApp, ctx: &egui::Context) {
     let (mut project, path) = if let Some(path) = target {
         // Reload the saved project so generation never starts from a stale dashboard thumbnail.
         match std::fs::read_to_string(&path).map_err(|e| e.to_string())
-            .and_then(|s| serde_json::from_str::<Project>(&s).map_err(|e| e.to_string())) {
+            .and_then(|s| crate::model::project_from_json(&s)) {
             Ok(project) => (project, path),
             Err(error) => { app.home_ai.error = Some(format!("Could not open the selected project: {error}")); return; }
         }
