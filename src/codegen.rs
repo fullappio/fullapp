@@ -459,32 +459,6 @@ impl<'a> Gen<'a> {
         }
     }
 
-    /// A span's own text style: its theme style, overridden by what the span changes
-    /// (the default "bold" span is FontWeight.w700, 0xee9eb4).
-    fn span_style(&self, sp: &Props) -> String {
-        let mut extra = Vec::new();
-        if sp.color != ColorRef::None || sp.bindings.contains_key("color") {
-            extra.push(format!("color: {}", self.bound_color(sp, "color", &sp.color)));
-        }
-        if sp.font_size > 0.0 || sp.bindings.contains_key("font_size") {
-            extra.push(format!("fontSize: {:.1}", self.number(sp, "font_size", sp.font_size)));
-        }
-        if sp.bold {
-            extra.push("fontWeight: FontWeight.w700".into());
-        }
-        if sp.italic {
-            extra.push("fontStyle: FontStyle.italic".into());
-        }
-        if sp.underline {
-            extra.push("decoration: TextDecoration.underline".into());
-        }
-        if extra.is_empty() {
-            style(&sp.style)
-        } else {
-            format!("{}.override({})", style(&sp.style), extra.join(", "))
-        }
-    }
-
     pub(crate) fn actions(&mut self, ind: usize, actions: &[Action]) {
         for a in actions {
             match a {
@@ -828,10 +802,21 @@ impl<'a> Gen<'a> {
     /// `child:` then the first child of `n`, for a call written at `ind` (crate::dart::Child::Lines); None without
     /// children.
     pub(crate) fn child_block(&mut self, n: &Node, ind: usize) -> Option<crate::dart::Block> {
+        self.padded_child_block(n, ind, &[0.0; 4])
+    }
+
+    /// `child_block` with the child in a Padding when `padding` is set (a Card's padding is inside it).
+    pub(crate) fn padded_child_block(&mut self, n: &Node, ind: usize, padding: &[f32; 4]) -> Option<crate::dart::Block> {
         let c = n.children.first()?;
         Some(self.block(ind + 1, |g, at| {
             g.line(at, "child:");
-            g.node(c, at + 1);
+            if *padding == [0.0; 4] {
+                g.node(c, at + 1);
+            } else {
+                g.line(at + 1, &format!("Padding(padding: {}, child:", edge(padding)));
+                g.node(c, at + 2);
+                g.line(at + 1, "),");
+            }
         }))
     }
 
@@ -1386,50 +1371,39 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::container::code(self, n, ind);
                 self.call(&c, ind);
             }
-            Kind::Card | Kind::Tooltip => {
-                let name = if n.kind == Kind::Card { "Card" } else { "AlignedTooltip" };
+            Kind::Card => {
+                let c = crate::widgets::card::code(self, n, ind);
+                self.call(&c, ind);
+            }
+            Kind::Tooltip => {
                 // Show Tooltip on Focus: the tooltip's controller follows its child's focus.
-                let on_focus = n.kind == Kind::Tooltip && crate::widget_specs::on(p, n.kind, "focus");
+                let on_focus = crate::widget_specs::on(p, n.kind, "focus");
                 if on_focus { self.line(ind, "FFTooltipOnFocus(builder: (tooltipController) =>"); }
-                self.line(ind, &format!("{name}("));
+                self.line(ind, "AlignedTooltip(");
                 if on_focus { self.line(ind + 1, "controller: tooltipController,"); }
-                if n.kind == Kind::Tooltip {
-                    // AlignedTooltip settings (right/tooltip): the message as content, the tail,
-                    // the bubble's colour, radius, elevation and offset, direction and timings.
-                    self.line(ind + 1, &format!("content: Padding(padding: const EdgeInsets.all(4.0), child: Text({}, style: {})),",
-                        self.bound_text(p, "text", &p.text), self.text_style_code(p, if p.style.is_empty() { "Body Large" } else { &p.style })));
-                    self.line(ind + 1, &format!("triggerMode: TooltipTriggerMode.{},", match p.form.tooltip_trigger.as_str() { "Long Press" => "longPress", "Manual" => "manual", _ => "tap" }));
-                    self.line(ind + 1, &format!("preferredDirection: AxisDirection.{},", if p.form.prefer_above { "up" } else { "down" }));
-                    {
-                        use crate::widget_specs as ws;
-                        let k = n.kind;
-                        self.line(ind + 1, &format!("backgroundColor: {},", self.spec_color(p, k, "background").unwrap_or_else(|| "Colors.black87".into())));
-                        self.line(ind + 1, &format!("elevation: {:.1},", self.number(p, "elevation", ws::num(p, k, "elevation"))));
-                        self.line(ind + 1, &format!("borderRadius: BorderRadius.circular({:.1}),", self.number(p, "radius", ws::num(p, k, "radius"))));
-                        self.line(ind + 1, &format!("offset: {:.1},", self.number(p, "offset", ws::num(p, k, "offset"))));
-                        self.line(ind + 1, &format!("tailBaseWidth: {:.1},", self.number(p, "tail_w", ws::num(p, k, "tail_w"))));
-                        self.line(ind + 1, &format!("tailLength: {:.1},", self.number(p, "tail_l", ws::num(p, k, "tail_l"))));
-                        // round19/code/Tooltip.dart: 100 ms and 1500 ms written when unset.
-                        self.line(ind + 1, &format!("waitDuration: const Duration(milliseconds: {}),", ws::opt(p, k, "wait").unwrap_or(100.0) as i64));
-                        self.line(ind + 1, &format!("showDuration: const Duration(milliseconds: {}),", ws::opt(p, k, "show").unwrap_or(1500.0) as i64));
-                    }
-                } else if n.kind == Kind::Card {
-                    // round19/code/Card.dart: clipBehavior Clip.antiAliasWithSaveLayer.
-                    self.line(ind + 1, "clipBehavior: Clip.antiAliasWithSaveLayer,");
-                    self.line(ind + 1, &format!("color: {},", self.bound_color(p, "fill", &p.fill)));
-                    self.line(ind + 1, &format!("elevation: {:.1},", self.number(p, "elevation", p.elevation)));
-                    self.line(ind + 1, &format!("shape: RoundedRectangleBorder(borderRadius: {}),", self.radius_code(p)));
+                // AlignedTooltip settings (right/tooltip): the message as content, the tail,
+                // the bubble's colour, radius, elevation and offset, direction and timings.
+                self.line(ind + 1, &format!("content: Padding(padding: const EdgeInsets.all(4.0), child: Text({}, style: {})),",
+                    self.bound_text(p, "text", &p.text), self.text_style_code(p, if p.style.is_empty() { "Body Large" } else { &p.style })));
+                self.line(ind + 1, &format!("triggerMode: TooltipTriggerMode.{},", match p.form.tooltip_trigger.as_str() { "Long Press" => "longPress", "Manual" => "manual", _ => "tap" }));
+                self.line(ind + 1, &format!("preferredDirection: AxisDirection.{},", if p.form.prefer_above { "up" } else { "down" }));
+                {
+                    use crate::widget_specs as ws;
+                    let k = n.kind;
+                    self.line(ind + 1, &format!("backgroundColor: {},", self.spec_color(p, k, "background").unwrap_or_else(|| "Colors.black87".into())));
+                    self.line(ind + 1, &format!("elevation: {:.1},", self.number(p, "elevation", ws::num(p, k, "elevation"))));
+                    self.line(ind + 1, &format!("borderRadius: BorderRadius.circular({:.1}),", self.number(p, "radius", ws::num(p, k, "radius"))));
+                    self.line(ind + 1, &format!("offset: {:.1},", self.number(p, "offset", ws::num(p, k, "offset"))));
+                    self.line(ind + 1, &format!("tailBaseWidth: {:.1},", self.number(p, "tail_w", ws::num(p, k, "tail_w"))));
+                    self.line(ind + 1, &format!("tailLength: {:.1},", self.number(p, "tail_l", ws::num(p, k, "tail_l"))));
+                    // round19/code/Tooltip.dart: 100 ms and 1500 ms written when unset.
+                    self.line(ind + 1, &format!("waitDuration: const Duration(milliseconds: {}),", ws::opt(p, k, "wait").unwrap_or(100.0) as i64));
+                    self.line(ind + 1, &format!("showDuration: const Duration(milliseconds: {}),", ws::opt(p, k, "show").unwrap_or(1500.0) as i64));
                 }
                 if let Some(c) = n.children.first() {
                     self.line(ind + 1, "child:");
-                    if n.kind == Kind::Card && p.padding != [0.0; 4] {
-                        self.line(ind + 2, &format!("Padding(padding: {}, child:", edge(&p.padding)));
-                        self.node(c, ind + 3);
-                        self.line(ind + 2, "),");
-                    } else {
-                        self.node(c, ind + 2);
-                    }
-                } else if n.kind == Kind::Tooltip {
+                    self.node(c, ind + 2);
+                } else {
                     // AlignedTooltip needs something to point at.
                     self.line(ind + 1, "child: const SizedBox(),");
                 }
@@ -2472,82 +2446,8 @@ impl<'a> Gen<'a> {
                 self.line(ind, "),");
             }
             Kind::RichText => {
-                // RichTextCodeGen.textWidgetCode (0x46e078) and textSpanCodeBuild (0x46e2b4).
-                // With "Enable Text Selection" (0x46df44, projectHasAppWideTextSelection 0x41d0a4) the
-                // RichText joins the page's SelectionArea through a Builder.
-                let selectable = app_text_selection(self.project);
-                let b = if selectable { ind + 1 } else { ind };
-                if selectable {
-                    self.line(ind, "Builder(builder: (context) {");
-                    self.line(b, "final selectionRegistrar = SelectionContainer.maybeOf(context);");
-                    self.line(b, "final richText = RichText(");
-                } else {
-                    self.line(b, "RichText(");
-                }
-                self.line(b + 1, "textScaler: MediaQuery.of(context).textScaler,");
-                if selectable {
-                    self.line(b + 1, "selectionRegistrar: selectionRegistrar,");
-                    self.line(b + 1, "selectionColor: DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor,");
-                }
-                self.line(b + 1, "text: TextSpan(");
-                self.line(b + 2, "children: [");
-                for span in n.children.iter().filter(|c| c.kind == Kind::RichTextSpan) {
-                    let sp = &span.props;
-                    // textSpanCodeBuild (0x46e2b4): a span with a focus border is a WidgetSpan
-                    // holding a Text in an FFFocusIndicator (wrapWithFocusIndicator 0x1fb460).
-                    if let Some(focus) = crate::inspector::shows_focus_border(span).then(|| span.inspector.focus_border.clone()).flatten() {
-                        let acts: Vec<Action> = span.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
-                        self.line(b + 3, "WidgetSpan(");
-                        self.line(b + 4, "alignment: PlaceholderAlignment.baseline,");
-                        self.line(b + 4, "baseline: TextBaseline.alphabetic,");
-                        self.line(b + 4, "child: FFFocusIndicator(");
-                        if !acts.is_empty() {
-                            self.line(b + 5, "onTap: () async {");
-                            self.actions(b + 6, &acts);
-                            self.line(b + 5, "},");
-                        }
-                        for line in focus_border_props(&focus) {
-                            self.line(b + 5, &line);
-                        }
-                        self.line(b + 5, &format!("child: Text({}, style: {},),", self.bound_text(sp, "text", &sp.text), self.span_style(sp)));
-                        self.line(b + 4, "),");
-                        self.line(b + 3, "),");
-                        continue;
-                    }
-                    self.line(b + 3, "TextSpan(");
-                    self.line(b + 4, &format!("text: {},", self.bound_text(sp, "text", &sp.text)));
-                    self.line(b + 4, &format!("style: {},", self.span_style(sp)));
-                    let acts: Vec<Action> = span.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
-                    if !acts.is_empty() {
-                        self.line(b + 4, "mouseCursor: SystemMouseCursors.click,");
-                        self.line(b + 4, "recognizer: TapGestureRecognizer()..onTap = () async {");
-                        self.actions(b + 5, &acts);
-                        self.line(b + 4, "},");
-                    }
-                    self.line(b + 3, "),");
-                }
-                self.line(b + 2, "],");
-                self.line(b + 2, &format!("style: {},", style(&p.style)));
-                self.line(b + 1, "),");
-                if p.text_align != TextAlignment::Start {
-                    self.line(b + 1, &format!("textAlign: TextAlign.{},", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
-                }
-                if p.max_lines > 0 {
-                    self.line(b + 1, &format!("maxLines: {},", p.max_lines));
-                }
-                if selectable {
-                    self.line(b, ");");
-                    self.line(b, "if (selectionRegistrar == null) {");
-                    self.line(b + 1, "return richText;");
-                    self.line(b, "}");
-                    self.line(b, "return MouseRegion(");
-                    self.line(b + 1, "cursor: DefaultSelectionStyle.of(context).mouseCursor ?? SystemMouseCursors.text,");
-                    self.line(b + 1, "child: richText,");
-                    self.line(b, ");");
-                    self.line(ind, "}),");
-                } else {
-                    self.line(b, "),");
-                }
+                let c = crate::widgets::rich_text::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::Markdown => self.line(ind, &format!("MarkdownBody(data: {}, selectable: {}),", self.bound_text(p, "text", &p.text), p.form.selectable)),
             Kind::HtmlView => self.line(ind, &format!("HtmlWidget({}),", self.bound_text(p, "text", &p.text))),
@@ -3133,7 +3033,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
         t.push_str(&format!("import '/pages/{s}/{s}_widget.dart';\n", s = snake(&other.name)));
     }
     if uses_kind(&page.root, Kind::RichText) {
-        t.push_str("import 'package:flutter/gestures.dart';\n");
+        t.push_str(&format!("import '{}';\n", crate::widgets::rich_text::GESTURES_IMPORT));
     }
     if uses_button_tab_bar(&page.root) {
         t.push_str("import '/flutter_flow/flutter_flow_button_tabbar.dart';\n");
@@ -3385,7 +3285,7 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
         g.out.trim_end().trim_end_matches(',')
     );
     let text = if uses_kind(&c.root, Kind::RichText) {
-        text.replacen("import 'package:flutter/material.dart';", "import 'package:flutter/gestures.dart';\nimport 'package:flutter/material.dart';", 1)
+        text.replacen("import 'package:flutter/material.dart';", &format!("import '{}';\nimport 'package:flutter/material.dart';", crate::widgets::rich_text::GESTURES_IMPORT), 1)
     } else {
         text
     };

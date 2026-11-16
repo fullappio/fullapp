@@ -36,6 +36,17 @@ pub fn multi_child(_: &Project, n: &Node) -> Vec<(u8, String)> {
     nested_dynamic(n).into_iter().collect()
 }
 
+/// RichTextSpanCodeGen.projectErrorsInternal (0x4e1204): the spans among the children of a widget that isn't a
+/// RichText, each an error on the span (its id). `project_issues` checks it on the parent, before the parent's
+/// rules (the nested dynamic children warning of a Row came after it), so it stays there rather than in the span's.
+pub fn misplaced_spans(n: &Node) -> Vec<(u8, String, u64)> {
+    n.children
+        .iter()
+        .filter(|c| c.kind == Kind::RichTextSpan && n.kind != Kind::RichText)
+        .map(|c| (2, "RichTextSpan can only be used as a child of RichText.".to_string(), c.id))
+        .collect()
+}
+
 /// A Button or an IconButton without any action: a note (severity 0) naming it and its page. `project_issues` checks
 /// it before the widget's other checks, with the page's name, so it stays there rather than in the kinds' rules.
 pub fn missing_action(n: &Node, page: &str) -> Option<(u8, String)> {

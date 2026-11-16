@@ -1445,10 +1445,10 @@ impl FlowApp {
                 if let Some(warning) = crate::inspector::missing_semantic_label_warning(p, n) {
                     v.push((1, warning, Some((pg.id, n.id))));
                 }
-                // RichTextSpanCodeGen.projectErrorsInternal (0x4e1204). Before the registry's rules, whose
-                // nested dynamic children warning (crate::widgets::rules) came after it.
-                for c in n.children.iter().filter(|c| c.kind == Kind::RichTextSpan && n.kind != Kind::RichText) {
-                    v.push((2, "RichTextSpan can only be used as a child of RichText.".into(), Some((pg.id, c.id))));
+                // Spans outside a RichText, before the registry's rules, whose nested dynamic children warning
+                // (crate::widgets::rules) came after it.
+                for (severity, message, span) in crate::widgets::rules::misplaced_spans(n) {
+                    v.push((severity, message, Some((pg.id, span))));
                 }
                 // The rules of the widget's kind in the registry (crate::widgets).
                 if let Some(spec) = crate::widgets::spec(n.kind) {

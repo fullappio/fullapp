@@ -21,6 +21,9 @@ pub struct Call {
     /// On one line, a space after the parenthesis: `VerticalDivider( thickness: 2.0, …)`, as the export has always
     /// written it.
     pub pad: bool,
+    /// Written as a statement of a function body: this before the call (`final richText = `, `return `), and `;`
+    /// after it instead of `,` (not with `Child::Open`).
+    pub statement: Option<&'static str>,
 }
 
 /// A named argument's value.
@@ -34,6 +37,8 @@ pub enum Arg {
     /// Lines the generator wrote at the arguments' level, the argument's name included (`onPressed: () async {`, the
     /// actions, `},`): a callback among the arguments (`Gen::block`), printed as `Child::Lines` is.
     Lines(Block),
+    /// A list of calls: `children: [`, each call one level in, `],` (a RichText's spans).
+    List(Vec<Call>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -56,6 +61,10 @@ pub enum Child {
     /// child:`); the lines one level in (`Image…, fit: BoxFit.contain))))))),` and `child:`), then the child at the
     /// call's own level: the InkWell of an expandable image, as the export has always written it.
     Continued(Block, Box<Call>),
+    /// A function as the last argument, opened on the call's first line (`Builder(builder: (context) {`), its body
+    /// written by the generator one level in, then `}),`: the parameters (`builder: (context)`) and the body. The
+    /// call itself has only inline arguments.
+    Function(String, Block),
 }
 
 /// Lines of generated code: `Some(n)`, n levels below the block's level; `None`, a line the generator writes at the
@@ -99,6 +108,12 @@ impl Call {
         self
     }
 
+    /// A list of calls as an argument (`Arg::List`).
+    pub fn arg_list(mut self, name: &str, calls: Vec<Call>) -> Call {
+        self.args.push((name.into(), Arg::List(calls)));
+        self
+    }
+
     /// An argument written by the generator at the arguments' level, its name included (`Arg::Lines`).
     pub fn arg_block(mut self, lines: Block) -> Call {
         self.args.push((String::new(), Arg::Lines(lines)));
@@ -135,6 +150,18 @@ impl Call {
         self
     }
 
+    /// A function as the last argument, its body written by the generator (`Child::Function`).
+    pub fn function(mut self, params: &str, body: Block) -> Call {
+        self.child = Some(Child::Function(params.into(), body));
+        self
+    }
+
+    /// The call as a statement, `prefix` before it and `;` after it.
+    pub fn statement(mut self, prefix: &'static str) -> Call {
+        self.statement = Some(prefix);
+        self
+    }
+
     /// The code of the children, written by the generator (`Gen::children_block`).
     pub fn children(mut self, lines: Block) -> Call {
         self.child = Some(Child::Lines(lines));
@@ -163,6 +190,7 @@ impl Call {
             Arg::Code(code) => code,
             Arg::Call(c) => c.flat(),
             Arg::Lines(block) => flat_block(&block),
+            Arg::List(calls) => flat_list(&calls),
         })
     }
 
@@ -170,8 +198,10 @@ impl Call {
     pub fn all_imports(&self) -> Vec<&'static str> {
         let mut v = self.imports.clone();
         for (_, arg) in &self.args {
-            if let Arg::Call(c) = arg {
-                v.extend(c.all_imports());
+            match arg {
+                Arg::Call(c) => v.extend(c.all_imports()),
+                Arg::List(calls) => calls.iter().for_each(|c| v.extend(c.all_imports())),
+                Arg::Code(_) | Arg::Lines(_) => {}
             }
         }
         if let Some(Child::Inline(c) | Child::Line(c) | Child::Same(c) | Child::Open(c) | Child::Continued(_, c)) = &self.child {
@@ -182,11 +212,12 @@ impl Call {
 
     /// The lines of the call, each with its indent level, as `Gen::line` writes them.
     pub fn lines(&self, ind: usize, out: &mut Vec<(usize, String)>) {
+        let end = if self.statement.is_some() { ";" } else { "," };
         if self.one_line {
-            out.push((ind, format!("{},", self.flat())));
+            out.push((ind, format!("{}{}{end}", self.statement.unwrap_or_default(), self.flat())));
             return;
         }
-        let mut head = format!("{}({}", self.name, self.inline.join(", "));
+        let mut head = format!("{}{}({}", self.statement.unwrap_or_default(), self.name, self.inline.join(", "));
         match &self.child {
             Some(Child::Inline(c)) => {
                 head.push_str(if self.inline.is_empty() { "child:" } else { ", child:" });
@@ -241,13 +272,22 @@ impl Call {
                 }
                 c.lines(ind, out);
             }
+            Some(Child::Function(params, body)) => {
+                if !self.inline.is_empty() { head.push_str(", "); }
+                out.push((ind, format!("{head}{params} {{")));
+                for (level, line) in body {
+                    out.push((level.map_or(0, |l| ind + 1 + l), line.clone()));
+                }
+                out.push((ind, format!("}}){end}")));
+                return;
+            }
             None => {
                 if !self.inline.is_empty() { head.push(','); }
                 out.push((ind, head));
                 self.arg_lines(ind + 1, out);
             }
         }
-        out.push((ind, "),".into()));
+        out.push((ind, format!("){end}")));
     }
 
     /// The call on one line, without the comma after it; a child is written on the same line, whatever its layout,
@@ -258,6 +298,7 @@ impl Call {
             Arg::Code(code) => format!("{name}: {code}"),
             Arg::Call(c) => format!("{name}: {}", c.flat()),
             Arg::Lines(block) => flat_block(block),
+            Arg::List(calls) => format!("{name}: {}", flat_list(calls)),
         }));
         match &self.child {
             Some(Child::Inline(c) | Child::Line(c) | Child::Same(c) | Child::Open(c)) => parts.push(format!("child: {}", c.flat())),
@@ -266,6 +307,10 @@ impl Call {
             Some(Child::Continued(block, c)) => {
                 let lines: Vec<&str> = block.iter().map(|(_, l)| l.trim()).collect();
                 return format!("{}({}{} {} {})", self.name, if self.pad { " " } else { "" }, parts.join(", "), lines.join(" "), c.flat());
+            }
+            Some(Child::Function(params, body)) => {
+                let lines: Vec<&str> = body.iter().map(|(_, l)| l.trim()).collect();
+                parts.push(format!("{params} {{ {} }}", lines.join(" ")));
             }
             None => {}
         }
@@ -286,6 +331,13 @@ impl Call {
                         out.push((level.map_or(0, |l| ind + l), line.clone()));
                     }
                 }
+                Arg::List(calls) => {
+                    out.push((ind, format!("{name}: [")));
+                    for c in calls {
+                        c.lines(ind + 1, out);
+                    }
+                    out.push((ind, "],".into()));
+                }
             }
         }
     }
@@ -294,6 +346,11 @@ impl Call {
 /// Lines of a block on one line, joined by a space, without the last comma.
 fn flat_block(block: &Block) -> String {
     block.iter().map(|(_, l)| l.trim()).collect::<Vec<_>>().join(" ").trim_end_matches(',').to_string()
+}
+
+/// Calls as a list on one line: `[a, b]`.
+fn flat_list(calls: &[Call]) -> String {
+    format!("[{}]", calls.iter().map(Call::flat).collect::<Vec<_>>().join(", "))
 }
 
 #[cfg(test)]
@@ -361,6 +418,23 @@ mod tests {
         assert_eq!(print(&ink), format!("InkWell(splash: s, onTap: () => go(child:\n  x, fit: f)),\n  child:\n{}),\n", print(&clip)));
         assert_eq!(ink.flat(), "InkWell(splash: s, onTap: () => go(child: x, fit: f)), child: ClipRRect(borderRadius: r, child: Image.network('u', cacheWidth: 3, width: 8.0)))");
         assert_eq!(ink.all_imports(), vec!["i.dart"]);
+    }
+
+    #[test]
+    fn a_list_a_function_and_statements() {
+        let span = |t: &str| Call::new("TextSpan").arg("text", t).import("s.dart");
+        let text = Call::new("TextSpan").arg_list("children", vec![span("a"), span("b")]).arg("style", "s");
+        assert_eq!(print(&text), "TextSpan(\n  children: [\n    TextSpan(\n      text: a,\n    ),\n    TextSpan(\n      text: b,\n    ),\n  ],\n  style: s,\n),\n");
+        assert_eq!(text.flat(), "TextSpan(children: [TextSpan(text: a), TextSpan(text: b)], style: s)");
+        assert_eq!(text.all_imports(), vec!["s.dart", "s.dart"]);
+        let rich = Call::new("RichText").arg("maxLines", "2").statement("final richText = ");
+        assert_eq!(print(&rich), "final richText = RichText(\n  maxLines: 2,\n);\n");
+        // The body at the call's level plus one, a line at the margin staying there.
+        let body = block("  return x;\nmargin();\n", 1);
+        let builder = Call::new("Builder").function("builder: (context)", body.clone());
+        assert_eq!(print(&builder), "Builder(builder: (context) {\n  return x;\nmargin();\n}),\n");
+        assert_eq!(builder.flat(), "Builder(builder: (context) { return x; margin(); })");
+        assert_eq!(print(&Call::new("B").inline("key: k").function("builder: (c)", body).statement("return ")), "return B(key: k, builder: (c) {\n  return x;\nmargin();\n});\n");
     }
 
     #[test]

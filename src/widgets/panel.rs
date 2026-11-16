@@ -33,6 +33,8 @@ pub struct PanelCtx<'a> {
     pub imported: Option<Result<String, String>>,
     /// Set when the panel undid a change that would have crashed the layout (the panel then says so).
     pub undone: bool,
+    /// The widget's Value Key (`inspector.testing_key`: a RichTextSpan's Testing section).
+    pub testing_key: &'a mut String,
 }
 
 pub enum Row {

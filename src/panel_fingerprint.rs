@@ -155,6 +155,34 @@ mod tests {
         assert!(props(&app, id).selectable);
     }
 
+    /// The RichText's spans editor and the span's panel, now in the registry's module, still edit the project: "Add
+    /// TextSpan" adds a span with the theme's defaults, a span's style button selects it, "Back to RichText" selects
+    /// the RichText again.
+    #[test]
+    fn rich_text_panels_edit_the_spans() {
+        let size = [1500.0, 9000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let mut rich = Node::new(Kind::RichText);
+        rich.children.truncate(1);
+        let (id, span) = (rich.id, rich.children[0].id);
+        project.pages[0].root.children.push(rich);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        crate::audit::ui_test::click(&ctx, &mut app, size, "Add TextSpan");
+        let rich = app.project.pages[0].root.find(id).unwrap();
+        assert_eq!((rich.children.len(), rich.children[1].kind, rich.children[1].props.text.as_str()), (2, Kind::RichTextSpan, "Hello World "));
+        assert_eq!(app.selected, Some(id));
+        crate::audit::ui_test::click(&ctx, &mut app, size, "\u{e64a}");
+        assert_eq!(app.selected, Some(span));
+        crate::audit::ui_test::click(&ctx, &mut app, size, "Back to RichText");
+        assert_eq!(app.selected, Some(id));
+    }
+
     /// TextField shared its panel code with Text: its own reference shows the move left it as it was.
     fn text_field_configurations() -> Vec<(&'static str, Node)> {
         let field = |f: fn(&mut Props)| { let mut n = Node::new(Kind::TextField); n.id = 4243; f(&mut n.props); n };

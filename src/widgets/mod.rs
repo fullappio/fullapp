@@ -1,7 +1,8 @@
 //! The widget registry (PLAN_MIGRATION.md, phase 3): each widget described in one module (its props, rules and
 //! code), and everything else (the agent's view and schema, the generator, the checks) read from there. Text was the
 //! pilot; Divider, VerticalDivider, Spacer, Wrap, Stack, Container, Row, Column and Flex followed (phase 4, family 1),
-//! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage and Button (family 2); the other widgets still go through codegen.rs,
+//! then Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button, Card, RichText and its RichTextSpan children (family 2);
+//! the other widgets still go through codegen.rs,
 //! right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
@@ -9,6 +10,7 @@
 
 pub mod badge;
 pub mod button;
+pub mod card;
 pub mod container;
 pub mod divider;
 pub mod flex;
@@ -16,6 +18,7 @@ pub mod icon;
 pub mod icon_button;
 pub mod image;
 pub mod panel;
+pub mod rich_text;
 pub mod rules;
 pub mod spacer;
 pub mod stack;
@@ -89,6 +92,9 @@ pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
         Kind::Image => Some(&image::SPEC),
         Kind::CircleImage => Some(&image::CIRCLE),
         Kind::Button => Some(&button::SPEC),
+        Kind::Card => Some(&card::SPEC),
+        Kind::RichText => Some(&rich_text::SPEC),
+        Kind::RichTextSpan => Some(&rich_text::SPAN),
         _ => None,
     }
 }
@@ -994,7 +1000,7 @@ mod tests {
     #[test]
     fn a_prop_name_never_shadows_another_stored_field() {
         let stored: Vec<String> = serde_json::to_value(Props::default()).unwrap().as_object().unwrap().keys().cloned().collect();
-        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer]).collect();
+        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer, Kind::RichTextSpan]).collect();
         for kind in kinds {
             let Some(spec) = spec(kind) else { continue };
             for prop in spec.props {

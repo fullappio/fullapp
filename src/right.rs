@@ -454,7 +454,7 @@ pub(crate) fn section(ui: &mut Ui, q: &str, title: &str, labels: &str, add: impl
     ui.separator();
 }
 
-fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
+pub(crate) fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     ui.vertical(|ui| {
         ui.label(RichText::new(label).color(MUTED).size(12.5));
         ui.horizontal_wrapped(add);
@@ -1396,122 +1396,6 @@ pub(crate) fn align_grid(ui: &mut Ui, a: &mut Align9) {
 
 // ---------------------------------------------------------------- widget properties
 
-const SPAN_DELETE_RED: Color32 = Color32::from_rgb(0xFF, 0x59, 0x63);
-
-fn material_text(glyph: char, size: f32) -> RichText {
-    RichText::new(glyph.to_string()).family(egui::FontFamily::Name("material".into())).size(size)
-}
-
-/// FFRichTextClass.priorityPropertyEditors (0xe43f54): one row per span with a drag
-/// handle, its text, a style button that selects it and a delete button; then "Add TextSpan".
-fn rich_text_content(app: &mut FlowApp, ui: &mut Ui) {
-    let Some(rich) = app.selected_node() else { return };
-    let rich_id = rich.id;
-    let spans: Vec<u64> = rich.children.iter().filter(|c| c.kind == Kind::RichTextSpan).map(|c| c.id).collect();
-    let q = app.prop_query.clone();
-    let mut select = None;
-    let mut delete = None;
-    let mut add = false;
-    let mut moved: Option<(u64, u64)> = None;
-    section(ui, &q, "Rich Text Content", "text span spans add textspan", |ui| {
-        ui.label(RichText::new("Define the text spans of the rich text. Each text span can have its own styling and actions.").color(MUTED).size(12.0));
-        ui.add_space(4.0);
-        let field_w = (ui.available_width() - 84.0).max(60.0);
-        for (i, span_id) in spans.iter().enumerate() {
-            let Some(span) = app.selected_node_mut().and_then(|n| n.children.iter_mut().find(|c| c.id == *span_id)) else { continue };
-            ui.label(RichText::new(format!("TextSpan {}", i + 1)).color(MUTED).size(12.0));
-            let row = ui.horizontal(|ui| {
-                ui.dnd_drag_source(egui::Id::new(("rich-span-drag", *span_id)), *span_id, |ui| {
-                    ui.label(material_text('\u{e904}', 18.0).color(MUTED));
-                })
-                .response
-                .on_hover_cursor(egui::CursorIcon::Grab);
-                ui.add_sized([field_w, 22.0], egui::TextEdit::singleline(&mut span.props.text).hint_text("Type something..."));
-                if ui.add(egui::Button::new(material_text('\u{e64a}', 18.0).color(MUTED)).frame(false)).on_hover_text("Text Style").clicked() {
-                    select = Some(*span_id);
-                }
-                if ui.add(egui::Button::new(lucide_text(LUCIDE_TRASH, 16.0).color(SPAN_DELETE_RED)).frame(false)).on_hover_text("Delete").clicked() {
-                    delete = Some(*span_id);
-                }
-            });
-            if let Some(source) = row.response.dnd_release_payload::<u64>() {
-                moved = Some((*source, *span_id));
-            }
-        }
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.add_space(24.0);
-            if ui.button(RichText::new("Add TextSpan").color(ACCENT_HI)).clicked() {
-                add = true;
-            }
-        });
-    });
-    if let Some(rich) = app.selected_node_mut() {
-        if let Some((from, to)) = moved {
-            if let (Some(a), Some(b)) = (rich.children.iter().position(|c| c.id == from), rich.children.iter().position(|c| c.id == to)) {
-                let span = rich.children.remove(a);
-                rich.children.insert(b, span);
-            }
-        }
-        if let Some(id) = delete {
-            rich.children.retain(|c| c.id != id);
-        }
-    }
-    if add {
-        let mut span = Node::new(Kind::RichTextSpan);
-        crate::theme::apply_widget_defaults(&app.project, &mut span);
-        let at = app.selected_node().map(|n| n.children.len()).unwrap_or(0);
-        app.insert_node(span, Some((rich_id, at)));
-        app.selected = Some(rich_id);
-    }
-    if let Some(id) = select {
-        app.selected = Some(id);
-    }
-    ui.add_space(6.0);
-}
-
-/// FFRichTextSpanClass.priorityPropertyEditors (0xe45090) and internalPropertyEditors
-/// (0xd7e40c): "Back to RichText", the span's text, its Text Style and its Value Key.
-fn rich_text_span_props(app: &mut FlowApp, ui: &mut Ui) {
-    let parent = app.selected.and_then(|id| app.root().and_then(|r| r.parent_of(id))).map(|(p, _)| p);
-    if let Some(parent) = parent {
-        let back = ui.horizontal(|ui| {
-            let icon = ui.add(egui::Button::new(material_text('\u{e092}', 16.0).color(TEXT)).frame(false)).clicked();
-            icon | ui.add(egui::Button::new(RichText::new("Back to RichText").color(TEXT)).frame(false)).clicked()
-        });
-        if back.inner {
-            app.selected = Some(parent);
-            return;
-        }
-        ui.add_space(4.0);
-    }
-    let theme = app.project.theme.clone();
-    let q = app.prop_query.clone();
-    let Some(n) = app.selected_node_mut() else { return };
-    let id = n.id;
-    let p = &mut n.props;
-    ui.label(RichText::new("TextSpan").strong().color(TEXT));
-    ui.add(egui::TextEdit::multiline(&mut p.text).hint_text("Type something...").desired_rows(2).desired_width(f32::INFINITY));
-    ui.add_space(6.0);
-    section(ui, &q, "Text Style", "text style font color size bold italic underline", |ui| {
-        ui.label(RichText::new("Change the text style for this text span.").color(MUTED).size(12.0));
-        row(ui, "Theme Text Style", |ui| style_combo(ui, ("span-style", id), &mut p.style, &theme));
-        row(ui, "Color", |ui| color_field(ui, ("span-color", id), &mut p.color, &theme, true));
-        row(ui, "Font Size", |ui| {
-            ui.add(egui::DragValue::new(&mut p.font_size).range(0.0..=120.0).suffix(" px"));
-            ui.label(RichText::new("0 = style").color(MUTED).size(11.0));
-        });
-        row(ui, "Bold", |ui| { ui.checkbox(&mut p.bold, ""); });
-        row(ui, "Italic", |ui| { ui.checkbox(&mut p.italic, ""); });
-        row(ui, "Underline", |ui| { ui.checkbox(&mut p.underline, ""); });
-    });
-    section(ui, &q, "Testing", "key identifier", |ui| {
-        ui.label(RichText::new("Value Key").color(MUTED).size(12.0))
-            .on_hover_text("A key that uniquely identifies this widget. This is primarily used for testing but will be present in the generated application code.");
-        ui.add(egui::TextEdit::singleline(&mut n.inspector.testing_key).desired_width(f32::INFINITY));
-    });
-}
-
 /// The "Active Tab" selector (ActiveTabProperty 0x1fe9394): which tab the editor shows,
 /// and "+ Add Tab" (a default tab and page, 0x1fe9b3c).
 fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
@@ -2283,10 +2167,10 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     match app.selected_node().map(|n| n.kind) {
         Some(Kind::ChildSlot) => return child_slot_props(app, ui),
         Some(Kind::SlidableActionWidget) => return slidable_action_props(app, ui),
-        Some(Kind::RichTextSpan) => return rich_text_span_props(app, ui),
+        Some(Kind::RichTextSpan) => return crate::widgets::rich_text::span_panel(app, ui),
         Some(Kind::Tab) => return tab_props(app, ui),
         Some(Kind::DataTableHeader) => return table_header_props(app, ui),
-        Some(Kind::RichText) => rich_text_content(app, ui),
+        Some(Kind::RichText) => crate::widgets::rich_text::spans_editor(app, ui),
         Some(Kind::TabBar) => active_tab(app, ui),
         _ => {}
     }
@@ -2596,11 +2480,11 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         }
         // The registry's panels (crate::widgets::<kind>::SPEC.panel).
         Kind::Text | Kind::Divider | Kind::VerticalDivider | Kind::Spacer | Kind::Wrap | Kind::Stack | Kind::Container | Kind::Row | Kind::Column | Kind::Flex
-        | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button => {
+        | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
-                    media_directory: &media_directory, imported: None };
+                    media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key };
                 crate::widgets::panel::draw(ui, spec.panel, &mut ctx);
                 layout_undone |= ctx.undone;
                 match ctx.imported {
@@ -2711,17 +2595,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); }
                 }
             });
-        }
-        Kind::Card => {
-            // right/card: Color | Elevation, Border Radius.
-            // Color ⚙ | Elevation ⚙ and the corner editor (right/strips/card).
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let (fill, elevation) = (&mut p.fill, &mut p.elevation);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Color", id, "fill", VarType::Color, b, ch, |ui| color_chip(ui, ("cf", id), fill, &theme, ColorRef::None));
-                crate::bindings::row_keyed(&mut cols[1], "Elevation", id, "elevation", VarType::Double, b, ch, |ui| { value_box(ui, ("card-elevation", id), elevation); });
-            });
-            radius_rows(ui, ("card-radius", id), id, p, b, ch);
         }
         // FFListViewClass.internalPropertyEditors (0xd62f48): Start at End, Reorderable, Drag Handle.
         Kind::ListView => {
@@ -3300,7 +3173,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(spec) = crate::widgets::spec(k).filter(|s| !s.sections.is_empty()) {
         let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
             custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
-            media_directory: &media_directory, imported: None };
+            media_directory: &media_directory, imported: None, testing_key: &mut n.inspector.testing_key };
         crate::widgets::panel::draw_sections(ui, &q, spec.sections, &mut ctx);
         layout_undone |= ctx.undone;
     }
@@ -4967,58 +4840,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, vars
         }
         Kind::ShaderWrapper | Kind::ShaderFill => shader_props(ui, k, id, p, theme),
         Kind::DragTarget => property_row!(ui, "Border Color", |ui| color_field(ui, ("dt", id), &mut p.border_color, theme, false)),
-        // FFRichTextClass.internalPropertyEditors (0xd7dd00).
-        Kind::RichText => {
-            // right/strips/richtext: Theme Text Style, Font Family, Font Weight, Font Size | Text
-            // Color, Line Height | Letter Spacing, Text Align, Max Lines (the spans hold the rest).
-            if p.style.is_empty() { p.style = "Body Medium".into(); }
-            ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
-            style_combo(ui, ("rt-style", id), &mut p.style, theme);
-            let b = &mut p.button;
-            ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
-            let family = if b.font_family.is_empty() { "Secondary Family".to_string() } else { b.font_family.clone() };
-            dropdown(ui, &family, |ui| {
-                for name in ["Primary Family", "Secondary Family"] { if ui.selectable_label(family == name, name).clicked() { b.font_family = if name == "Secondary Family" { String::new() } else { name.into() }; ui.close(); } }
-                for name in crate::left::FONTS { if ui.selectable_label(b.font_family == *name, *name).clicked() { b.font_family = name.to_string(); ui.close(); } }
-            });
-            ui.label(RichText::new("Font Weight").color(MUTED).size(12.5));
-            let weight = if p.bold { 600 } else if b.font_weight == 0 { 400 } else { b.font_weight };
-            dropdown(ui, &font_weight_label(weight), |ui| {
-                for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_label(weight == w, font_weight_label(w)).clicked() { p.bold = false; b.font_weight = w; ui.close(); } }
-            });
-            let def_size = theme.styles.iter().find(|s| s.name == p.style).map(|s| s.size).unwrap_or(14.0);
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Font Size", id, "font_size", VarType::Double, bindings, binding_choices, |ui| {
-                    let mut size = if p.font_size > 0.0 { p.font_size } else { def_size };
-                    if value_box(ui, ("rt-size", id), &mut size) { p.font_size = size; }
-                });
-                crate::bindings::row_keyed(&mut cols[1], "Text Color", id, "text_color", VarType::Color, bindings, binding_choices, |ui| {
-                    ui.data_mut(|d| d.insert_temp(egui::Id::new("color_chip_inherit"), true));
-                    let default = ColorRef::theme("Primary Text");
-                    let mut colour = if p.color == ColorRef::None { default.clone() } else { p.color.clone() };
-                    color_chip(ui, ("rt-color", id), &mut colour, theme, default.clone());
-                    if colour != default || p.color != ColorRef::None { p.color = colour; }
-                    ui.data_mut(|d| d.remove::<bool>(egui::Id::new("color_chip_inherit")));
-                });
-            });
-            ui.columns(2, |cols| {
-                crate::bindings::row_keyed(&mut cols[0], "Line Height", id, "line_height", VarType::Double, bindings, binding_choices, |ui| { number_box(ui, ("rt-lh", id), &mut p.button.line_height); });
-                crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bindings, binding_choices, |ui| { number_box(ui, ("rt-ls", id), &mut p.button.letter_spacing); });
-            });
-            ui.label(RichText::new("Text Align").color(MUTED).size(12.5));
-            ui.allocate_ui(vec2(132.0, 32.0), |ui| {
-                let aligns = [(TextAlignment::Start, '\u{e185}', "Left"), (TextAlignment::Center, '\u{e182}', "Center"), (TextAlignment::End, '\u{e183}', "Right"), (TextAlignment::Justify, '\u{e184}', "Justify")];
-                let options: Vec<(char, &str)> = aligns.iter().map(|(_, g, t)| (*g, *t)).collect();
-                let at = aligns.iter().position(|(a, _, _)| *a == p.text_align).unwrap_or(0);
-                if let Some(i) = seg_bar(ui, ("rt-align", id), &options, at) { p.text_align = aligns[i].0; }
-            });
-            ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-                crate::bindings::row_keyed(ui, "Max Lines", id, "max_lines", VarType::Integer, bindings, binding_choices, |ui| {
-                    let mut v = p.max_lines as f32;
-                    if number_box(ui, ("rt-max", id), &mut v) { p.max_lines = v.max(0.0) as _; }
-                });
-            });
-        }
         Kind::Markdown | Kind::HtmlView => {
             // right/strips/markdown: Data ⚙ and Selectable ⚙, without a title.
             if k == Kind::Markdown {
