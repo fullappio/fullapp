@@ -290,6 +290,20 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 - ☐ `codegen.rs` ne garde que l'assemblage des fichiers (main, thème, état, pubspec…), découpé en modules.
 - Portes : T1 à T5 après chaque famille.
 
+### Bugs trouvés pendant la migration (non corrigés : l'export reste identique, à décider)
+
+| widget | bug | effet dans l'app ou l'éditeur |
+|---|---|---|
+| Stack | La largeur et la hauteur ne sont jamais exportées, sauf si elles viennent d'une variable | Le panneau les modifie, l'app les ignore (vocostar : Stack de 100×100 exportés sans taille) |
+| Stack | La grille « Default Child Alignment » réutilise les identifiants de la grille « Alignment » commune ; les deux modifient `align` | Avertissements egui « First use / Second use of widget ID » (9 paires) |
+| Wrap | L'import FlutterFlow ne lit que l'espacement | Run spacing, alignements, direction et clip perdus à l'import |
+| Divider, VerticalDivider | Une hauteur liée à une variable ajoute un `SizedBox(width: null, height: …)` extérieur en plus du sien (lu dans le code, non testé) | Double boîte inutile dans le Dart |
+| VerticalDivider | `VerticalDivider( thickness: …` avec une espace en trop ; `Node::new` met `width = 2.0`, jamais lu | Cosmétique |
+| Divider | « Line Style » ne propose que « Solid » et n'enregistre rien | Réglage sans effet |
+| Spacer | Le panneau borne flex à 1–99, l'agent peut écrire 0 ou plus ; 0 est exporté comme 1 | Incohérence panneau / agent |
+| (tous) | Les corps des callbacks d'actions sont générés sur un `Gen` séparé : leurs imports et `uses_state` sont perdus | Import manquant possible dans un callback |
+| Text | « Min Font Size » affichait `10.100000381469727` pour 10.1 (f32 affiché en f64) ; le registre affiche `10.1` | Corrigé de fait par le passage au registre (affichage seulement) |
+
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
 But : le canevas dessine exactement comme Flutter, à froid, sans moteur Flutter.
