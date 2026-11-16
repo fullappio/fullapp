@@ -1847,7 +1847,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::Form | Kind::ConditionalBuilder | Kind::MouseRegion | Kind::Draggable | Kind::DragTarget | Kind::SwipeableStack | Kind::FlippableCard
         | Kind::Markdown | Kind::HtmlView | Kind::Barcode | Kind::LottieAnimation | Kind::RiveAnimation
         | Kind::VideoPlayer | Kind::AudioPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::WebView | Kind::PdfViewer
-        | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::LanguageSelector | Kind::Calendar | Kind::Chart => {
+        | Kind::GoogleMap | Kind::StaticMap | Kind::PlacePicker | Kind::LanguageSelector | Kind::Calendar | Kind::Chart
+        | Kind::MuxBroadcast | Kind::AdBanner | Kind::ChatPage | Kind::GenUIChat | Kind::ChatPreview => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -2947,26 +2948,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bind
     match k {
         Kind::ShaderWrapper | Kind::ShaderFill => shader_props(ui, k, id, p, theme),
         Kind::PlaceholderWidget => property_row!(ui, "Color", |ui| color_field(ui, ("ph", id), &mut p.color, theme, false)),
-        Kind::MuxBroadcast => {
-            ui.label(RichText::new("Live streaming needs an online video account; Preview shows a stand-in.").color(MUTED).size(12.0));
-        }
-        Kind::AdBanner => {
-            ui.label(RichText::new("Ads need an ad account; the canvas shows a 320×50 stand-in.").color(MUTED).size(12.0));
-        }
-        Kind::ChatPage | Kind::GenUIChat => {
-            property_row!(ui, "Input hint", |ui| {
-                ui.text_edit_singleline(&mut p.hint);
-            });
-            property_row!(ui, "Bubble Color", |ui| color_field(ui, ("ch", id), &mut p.fill, theme, false));
-        }
-        Kind::ChatPreview => {
-            property_row!(ui, "Name", |ui| {
-                ui.text_edit_singleline(&mut p.text);
-            });
-            property_row!(ui, "Last message", |ui| {
-                ui.text_edit_singleline(&mut p.label);
-            });
-        }
         _ => {}
     }
 }

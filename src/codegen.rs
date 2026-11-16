@@ -1016,10 +1016,6 @@ impl<'a> Gen<'a> {
         self.line(ind, "],");
     }
 
-    fn embed(&mut self, ind: usize, kind: &str, url: &str, height: f32) {
-        self.line(ind, &format!("FFEmbed(kind: '{kind}', url: {}, height: {height:.1}),", self.text(url)));
-    }
-
     /// The rest of the original's palette.
     fn extra_widget(&mut self, n: &Node, ind: usize) {
         let p = &n.props;
@@ -1267,13 +1263,25 @@ impl<'a> Gen<'a> {
                 let c = crate::widgets::static_map::code(self, n);
                 self.call(&c, ind);
             }
-            Kind::MuxBroadcast => self.embed(ind, "Live broadcast", "", p.height),
-            Kind::AdBanner => self.embed(ind, "Ad banner", "", 50.0),
-            Kind::ChatPage => self.embed(ind, "Chat", "", p.height),
-            Kind::GenUIChat => self.embed(ind, "AI chat", "", p.height),
+            Kind::MuxBroadcast => {
+                let c = crate::widgets::embed::mux_code(self, n);
+                self.call(&c, ind);
+            }
+            Kind::AdBanner => {
+                let c = crate::widgets::embed::ad_code(self, n);
+                self.call(&c, ind);
+            }
+            Kind::ChatPage => {
+                let c = crate::widgets::chat::chat_page_code(self, n);
+                self.call(&c, ind);
+            }
+            Kind::GenUIChat => {
+                let c = crate::widgets::chat::gen_ui_chat_code(self, n);
+                self.call(&c, ind);
+            }
             Kind::ChatPreview => {
-                self.line(ind, &format!("ListTile(leading: CircleAvatar(child: Text({})), title: Text({}, style: {}), subtitle: Text({}), trailing: const Text('12:30'), tileColor: {}),",
-                    self.text(&p.text.chars().next().map(|c| c.to_string()).unwrap_or_default()), self.bound_text(p, "text", &p.text), style("Title Medium"), self.bound_text(p, "label", &p.label), self.bound_color(p, "fill", &p.fill)));
+                let c = crate::widgets::chat::preview_code(self, n);
+                self.call(&c, ind);
             }
             _ => self.line(ind, "const SizedBox(),"),
         }

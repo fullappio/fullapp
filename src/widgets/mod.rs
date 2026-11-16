@@ -9,8 +9,8 @@
 //! StickyHeader (family 5), then ProgressBar, Timer, Tooltip, AspectRatio, Blur and Transform (family 6, group A), Form,
 //! ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack and FlippableCard (group B), Markdown, HtmlView,
 //! Barcode, LottieAnimation and RiveAnimation (group C), VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView
-//! and PdfViewer (group D), GoogleMap, StaticMap, PlacePicker, LanguageSelector and Calendar (group E), Chart (group F); the
-//! other widgets still go through codegen.rs, right.rs and render.rs until their turn.
+//! and PdfViewer (group D), GoogleMap, StaticMap, PlacePicker, LanguageSelector and Calendar (group E), Chart (group F),
+//! MuxBroadcast, AdBanner, ChatPage, GenUIChat and ChatPreview (group G); the other widgets still go through codegen.rs, right.rs and render.rs until their turn.
 //!
 //! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
 //! the name the agent uses (Flutter's argument name where there is one).
@@ -25,6 +25,7 @@ pub mod button;
 pub mod calendar;
 pub mod card;
 pub mod chart;
+pub mod chat;
 pub mod carousel;
 pub mod checkbox;
 pub mod checkbox_group;
@@ -38,6 +39,7 @@ pub mod divider;
 pub mod drag_target;
 pub mod draggable;
 pub mod drop_down;
+pub mod embed;
 pub mod expandable;
 pub mod flex;
 pub mod flippable_card;
@@ -135,7 +137,7 @@ pub struct WidgetSpec {
 }
 
 /// Every widget in the registry.
-pub static ALL: [&WidgetSpec; 80] = [
+pub static ALL: [&WidgetSpec; 85] = [
     &text::SPEC, &divider::SPEC, &vertical_divider::SPEC, &spacer::SPEC, &wrap::SPEC, &stack::SPEC, &container::SPEC, &flex::ROW, &flex::COLUMN, &flex::FLEX, &icon::SPEC, &icon_button::SPEC, &toggle_icon::SPEC, &badge::SPEC, &image::SPEC, &image::CIRCLE, &button::SPEC, &card::SPEC, &rich_text::SPEC, &rich_text::SPAN, &checkbox::SPEC, &checkbox::LIST_TILE, &switch::SPEC, &switch::LIST_TILE,
     &drop_down::SPEC, &radio_button::SPEC, &choice_chips::SPEC, &checkbox_group::SPEC, &text_field::SPEC, &slider::SPEC, &rating_bar::SPEC, &count_controller::SPEC, &pin_code::SPEC, &credit_card_form::SPEC, &signature::SPEC,
     &list_tile::SPEC, &slidable_list_tile::SPEC, &slidable_list_tile::ACTION, &list_view::SPEC, &grid_view::SPEC, &staggered_view::SPEC,
@@ -147,6 +149,7 @@ pub static ALL: [&WidgetSpec; 80] = [
     &video_player::SPEC, &audio_player::SPEC, &youtube_player::SPEC, &video_player::MEDIA, &web_view::SPEC, &pdf_viewer::SPEC,
     &google_map::SPEC, &static_map::SPEC, &place_picker::SPEC, &language_selector::SPEC, &calendar::SPEC,
     &chart::SPEC,
+    &embed::MUX, &embed::AD_BANNER, &chat::CHAT_PAGE, &chat::GEN_UI_CHAT, &chat::PREVIEW,
 ];
 
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
@@ -5021,7 +5024,7 @@ mod tests {
     #[test]
     fn a_prop_name_never_shadows_another_stored_field() {
         let stored: Vec<String> = serde_json::to_value(Props::default()).unwrap().as_object().unwrap().keys().cloned().collect();
-        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer, Kind::RichTextSpan, Kind::SlidableActionWidget, Kind::DataTableHeader, Kind::DataTable, Kind::Tab, Kind::HtmlView]).collect();
+        let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer, Kind::RichTextSpan, Kind::SlidableActionWidget, Kind::DataTableHeader, Kind::DataTable, Kind::Tab, Kind::HtmlView, Kind::ChatPage, Kind::ChatPreview]).collect();
         for kind in kinds {
             let Some(spec) = spec(kind) else { continue };
             for prop in spec.props {
