@@ -640,7 +640,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    ☑ 6B Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, SwipeableStack, FlippableCard (registre, 16/11) ;
    ☑ 6C Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation (registre, 16/11) ;
    ☑ 6D VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView, PdfViewer (registre, 16/11) ;
-   6E GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar ;
+   ☑ 6E GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar (registre, 16/11) ;
    6F Chart ;
    6G MuxBroadcast, AdBanner, ChatPage, ChatPreview, GenUIChat.
    6A (16/11) : `widgets/progress_bar.rs`, `timer.rs`, `tooltip.rs`, `aspect_ratio.rs`, `blur.rs`, `transform.rs`.
@@ -783,6 +783,54 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    7 AudioPlayer, 6 YoutubePlayer, 18 MediaDisplay, 9 WebView, 8 PdfViewer ; le proxy régional, qui dépend du fuseau horaire de
    l'ordinateur, est remplacé par « <region proxy> » avant la comparaison) ; diagnostics :
    `specialised_d_widget_issues_come_as_before` ; relecture de l'agent : `specialised_d_widgets_with_their_props_read_back_the_same`.
+   6E (16/11) : `widgets/google_map.rs`, `static_map.rs`, `place_picker.rs`, `language_selector.rs`, `calendar.rs`. GoogleMap, aux
+   noms de FFGoogleMap : `numMarkers` (multiple / single / none), `markerType` (document / latLng / dataType), les sources
+   `markerDocument`, `markerLatLng`, `markerDataType`, `markerDocuments`, `markerLatLngs`, `markerDataTypes` (texte : « lat, lng » par
+   ligne ou le nom d'une variable d'app LatLng, liste ou type de données), `markerIcon`, `markerHue` (violet … rose, BitmapDescriptor),
+   `mapType` (normal / satellite / terrain / hybrid), `mapStyle` (et non `style`, le champ stocké d'un texte), `lat`, `lng`, `zoom`,
+   `interactive`, `zooming`, `zoomButtons`, `gesturePreference`, `myLocation`, `compass`, `toolbar`, `traffic`, `centerOnMarkerTap`,
+   `updatePageOnMapMove`. StaticMap (les noms de FlutterFlowStaticMap) : `apiKey`, `lat`, `lng`, `mapStyle` (light … satellite),
+   `zoom`, `tilt`, `rotation`, `markerColor`, `markerUrl`, `borderRadius` (et non `radius`), `cached`, `fit` (les noms de BoxFit,
+   partagés avec `video_player::FITS`). Les coordonnées sont un nouveau `SpecValue::Decimal` (lues et écrites en 64 bits, gardées
+   comme tapées : en f32, « -59.613158 » perdait des chiffres). PlacePicker (FFButtonWidget / FFButtonOptions) : `buttonWidth` /
+   `buttonHeight` (lignes de spec « w » / « h » : `spec_size_prop!`, un nombre, « <n>% » ou « inf » ; la paire stockée 200 × 40
+   d'un nouveau sélecteur n'a pas de ligne et n'est jamais exportée), `fillColor`, `buttonElevation`, `borderColor`, `borderWidth`,
+   `borderRadius`, `text` (la const de Text), le bloc de texte de Text (sans ligne Styling), `maxLines` (spec « max_lines »),
+   `buttonIcon` (et non `icon`, le champ stocké d'un Button ; « » : pas d'icône), `iconSize`, `iconColor`, `iconPadding`.
+   LanguageSelector : `backgroundColor`, `borderRadius`, `borderColor`, `dropdownColor`, `iconEnabledColor` (les arguments de
+   DropdownButton), `flagSize`, `flagTextGap`, `hideFlags`, le bloc de texte (sans Styling) ; les langues sont celles du projet
+   (`FFLocalizations.supportedLocales`, crate::localization), le drapeau calculé dans l'app d'après le code de pays ; les `options`
+   stockées d'un nouveau sélecteur (quatre langues) ne sont ni montrées ni exportées. Calendar (FFCalendar) : `calendarStyle`
+   (modern / classic), `rangeSelection` (Selection : true pour Date Range, false pour Single Date, le texte stocké sinon, comme
+   `isAsset`), `initialDate`, `calendarColor` (et non `color`), `iconColor`, `weekView`, `startOnMonday`, `rowHeight`, `showHeader`
+   (Header : true pour Label, false pour Hidden), `monthsShown`, `cellRadius`, `showOutsideDays`, `fixedWeeks`, `showWeekNumbers`,
+   `showNavigation`, `bookedDates` (les dates réservées, séparées par virgules ou lignes), et les sept styles (`titleStyle`,
+   `dayOfWeekStyle`, `dateStyle`, `selectedDateStyle`, `todayDateStyle`, `bookedDateStyle`, `inactiveDateStyle`) ; les dates choisies
+   restent dans `_ffValues` (valeur Widget State, `variable_sources` inchangé). Width / Height de GoogleMap, StaticMap et
+   LanguageSelector sont la paire de tailles stockée (GoogleMap n'a pas de ligne de taille dans sa section). Les tables GOOGLE_MAP,
+   STATIC_MAP, PLACE_PICKER, LANGUAGE et CALENDAR de widget_specs.rs deviennent les `ROWS` des modules (`widget_specs::head_var`
+   devient `pub(crate)`) ; `widget_specs::map_markers` et `codegen::map_markers_code` passent dans `google_map.rs`,
+   `codegen::percent_encode` dans `static_map.rs` ; `widget_specs::tip`, `VARIABLE_SWITCHES` et les cellules propres de
+   right.rs (menu « Set from Variable » des marqueurs, rayon et texte du PlacePicker, Max Lines à côté de Text Align) restent
+   partagés. Code en arbre : les cinq sur une ligne (`Call::one_line`), FFButtonOptions, l'Image.network de la carte statique et
+   le DropdownButton du LanguageSelector en `arg_call`. Les classes d'aide FFGoogleMap (son contrôleur dans son propre état,
+   `kFFMapStyles`) et FFCalendar (la grille maison, toujours écrite), leurs imports, le paquet google_maps_flutter et lat_lng.dart
+   restent écrits par codegen.rs (fichiers identiques) ; l'action Google Map reste dans actions.rs ; les clés d'API (`maps.*`)
+   ne sont pas lues par l'export. Panneaux : les mêmes appels (`panel::spec_rows`). Supprimés de right.rs : la branche des lignes
+   de spec de ces cinq widgets (Chart garde la sienne) et quatre branches mortes d'`extra_props` (Calendar : Selected / Background
+   Color ; CheckboxGroup / LanguageSelector : Options / Languages ; PlacePicker : Button Text et Fill Color ; GoogleMap / StaticMap :
+   Zoom, Marker Color, Corner radius, jamais dessinées, la branche des lignes de spec passant avant) ; de codegen.rs la variable
+   `widget_id` d'`extra_widget`, que Calendar seul lisait. Aucune règle propre (`project_issues` inchangé) ; `variable_sources`,
+   `extra.rs` (dont les jours du calendrier du canevas, tirés de la date du jour) et le canevas inchangés. Rien de l'export ni des
+   panneaux ne dépend de la date ou de l'ordinateur : aucun masque n'est nécessaire (le canevas, qui lit la date, est hors des
+   signatures). Limite de la relecture de l'agent (commune aux props `spec_prop!` à choix ou à nombre) : un choix hors de la liste
+   ou un nombre illisible écrits à la main (« Sepia », « abc ») sont relus comme texte puis refusés à l'écriture. Signatures T4 :
+   GoogleMap 11 états (chaque couple Num Markers / Marker Type, le menu « Set from Variable » ouvert : le harnais donne deux
+   variables LatLng à ce widget), StaticMap 7 (Static Map Image repliée), PlacePicker 8 (Button Text repliée), LanguageSelector 8
+   (Text Style repliée), Calendar 5 ; export : `specialised_e_widgets_export_as_before` (page entière, un composant,
+   flutter_flow_widgets.dart, pubspec.yaml et lat_lng.dart, `golden/widgets/specialised_e*`, 32 GoogleMap, 15 StaticMap,
+   9 PlacePicker, 9 LanguageSelector, 7 Calendar) ; diagnostics : `specialised_e_widget_issues_come_as_before` ; relecture de
+   l'agent : `specialised_e_widgets_with_their_props_read_back_the_same`.
 7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, ComponentRef, ChildSlot
    (emplacements Child Widget), PlaceholderWidget.
 
@@ -957,6 +1005,19 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | WebView | Bypass Domain Restrictions (et sa ⚙) est affiché et enregistré, jamais exporté (vu dans la référence T5) | Réglage sans effet |
 | PdfViewer | Use Proxy éteint n'est pas exporté : un proxy est toujours donné (sur le web, le fichier passe par le proxy) ; la ⚙ de Proxy URL est affichée et enregistrée, jamais exportée (vu dans la référence T5) | Réglages sans effet |
 | PdfViewer | Sans proxy personnalisé, l'export choisit le proxy FlutterFlow d'après le fuseau horaire de l'ordinateur qui exporte (`codegen::local_time_zone`), pas d'après les utilisateurs de l'app : deux ordinateurs exportent deux codes différents (le test de 6D masque ce proxy) (lu dans le code) | Export non reproductible |
+| PlacePicker | Une icône liée à une variable String est écrite telle quelle : `Icon(FFAppState().name, color: …)` (vu dans `specialised_e_widgets_export_as_before`) | **Le Dart ne compile pas** |
+| PlacePicker | Les ⚙ de Width et Height sont affichées et enregistrées, jamais exportées ; une largeur ou hauteur vidée est exportée `0.0` (vu dans la référence T5) | Bouton de taille nulle, réglages sans effet |
+| PlacePicker | Le bouton ne choisit aucun lieu (`onPressed: () async {}`, aucun paquet de sélection de lieu) ; Text Align et Text Overflow Replacement sont affichés, jamais exportés ; italique, souligné et barré sont exportés sans ligne Styling dans le panneau (vu dans la référence T5) | Widget sans effet dans l'app |
+| GoogleMap | Les ⚙ des sources de marqueurs, du centre, du zoom et de Show Compass sont affichées et enregistrées, jamais exportées : le texte tapé est lu à la place (vu dans la référence T5) | Réglages sans effet |
+| GoogleMap | Les marqueurs Document ne donnent aucun marqueur (`<LatLng>[]`) ; Marker Icon (Asset) et Update Page On Map Move ne sont pas exportés (vu dans la référence T5) | Réglages sans effet |
+| GoogleMap | Le zoom est écrit depuis un f32 : un zoom tapé 11.3 devient `zoom: 11.300000190734863` (lu dans le code) | Cosmétique |
+| StaticMap | Une variable sur Map Zoom, Map Rotation ou Map Tilt est écrite dans le texte de l'URL : `'…,9.341465,(FFAppState().count).toDouble(),(FFAppState().value).toDouble(),…'` (vu dans la référence T5) | Image cassée (URL invalide) |
+| StaticMap | La taille exportée est les nombres stockés : en % (80 % → `80x30` px, `width: 80.0`), ∞ (la valeur d'avant) et la ⚙ ne sont pas lus ; une latitude vidée donne `…/-79.891704,,0,0,0/…` (vu dans la référence T5) | Image de mauvaise taille ou URL invalide |
+| StaticMap | Les ⚙ de la clé, de la position, de la couleur et de l'URL du marqueur sont affichées et enregistrées, jamais exportées ; Cached n'est pas exporté ; aucune alerte sans clé d'API (le canevas seul le dit) (vu dans la référence T5) | Réglages sans effet |
+| LanguageSelector | Les ⚙ de Flag & Text Gap et de Hide Flags sont affichées et enregistrées, jamais exportées ; Text Align et Text Overflow Replacement ne sont pas exportés (vu dans la référence T5) | Réglages sans effet |
+| Calendar | Les ⚙ de Initial Date, Booked Dates et Months Shown sont affichées et enregistrées, jamais exportées (vu dans la référence T5) | Réglages sans effet |
+| Calendar | Une date réservée illisible est exportée `DateTime.parse('it\'s')`, qui lève une FormatException à l'affichage de la page (vu dans la référence T5) | La page plante dans l'app |
+| Calendar | Des actions On Change (agent, ancien projet ; le panneau ne propose que On Tap / Double Tap / Long Press) sont ignorées : `onChange` ne fait que garder les dates (vu dans la référence T5) | Actions perdues sans avertissement |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
