@@ -3257,6 +3257,99 @@ mod compact_tests {
         }
     }
 
+    /// ProgressBar, Timer, Tooltip, AspectRatio, Blur and Transform with their registry props changed (a diameter in %,
+    /// odd times in seconds, spec entries in every form the panel writes, an old Scale value) and
+    /// another spec entry, come back the same.
+    #[test]
+    fn specialised_a_widgets_with_their_props_read_back_the_same() {
+        use crate::model::{ColorRef, Kind, Node, SizeMode};
+        let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
+        let mut nodes = vec![];
+        let mut bar = Node::new(Kind::ProgressBar);
+        bar.props.value = 0.123;
+        bar.props.circular = false;
+        bar.props.form.diameter = 33.3;
+        bar.props.spec.insert("diameter_unit".into(), "%".into());
+        bar.props.spec.insert("other".into(), "kept".into());
+        bar.props.height = 0.0;
+        bar.props.form.start_angle = Some(-45.5);
+        bar.props.form.animate = false;
+        bar.props.color = ColorRef::None;
+        bar.props.fill = ColorRef::Custom([1, 2, 3, 4]);
+        bar.props.text.clear();
+        bar.props.style.clear();
+        bar.props.button.font_weight = 900;
+        bar.props.italic = true;
+        bar.props.width_mode = SizeMode::Fixed;
+        bar.props.width = 180.0;
+        for (key, ty) in [("value", "Double"), ("diameter", "Double"), ("color", "Color"), ("animate", "Boolean")] {
+            bind(&mut bar, key, ty);
+        }
+        nodes.push(bar);
+        let mut circular = Node::new(Kind::ProgressBar);
+        circular.props.form.diameter = 0.0;
+        circular.props.form.start_angle = Some(0.0);
+        nodes.push(circular);
+        for seconds in [0.1f32, 1.2345, 90.5, 0.0, 33.333] {
+            let mut timer = Node::new(Kind::Timer);
+            timer.props.value = seconds;
+            timer.props.form.count_up = true;
+            timer.props.form.timer_format = "hh:mm".into();
+            timer.props.form.update_interval_ms = 12.5;
+            timer.props.font_size = 21.0;
+            timer.props.button.text_shadows = vec![[1.0, 2.0, 3.0]];
+            nodes.push(timer);
+        }
+        let mut tooltip = Node::new(Kind::Tooltip);
+        tooltip.props.text = String::new();
+        tooltip.props.form.tooltip_trigger = "Manual".into();
+        tooltip.props.form.prefer_above = true;
+        for (key, value) in [("focus", "false"), ("tail_w", "30.0"), ("tail_l", ""), ("background", ""), ("offset", "6"), ("radius", "4.5"), ("elevation", "2"), ("wait", ""),
+            ("show", "3000"), ("other", "kept")] {
+            tooltip.props.spec.insert(key.into(), value.into());
+        }
+        for (key, ty) in [("text", "String"), ("background", "Color"), ("wait", "Double")] {
+            bind(&mut tooltip, key, ty);
+        }
+        nodes.push(tooltip);
+        let mut long_press = Node::new(Kind::Tooltip);
+        long_press.props.form.tooltip_trigger = "Long Press".into();
+        long_press.props.spec.insert("background".into(), "#e53935ff".into());
+        nodes.push(long_press);
+        let mut ratio = Node::new(Kind::AspectRatio);
+        ratio.props.aspect = 16.0 / 9.0;
+        ratio.props.spec.insert("ratio".into(), "16:9".into());
+        bind(&mut ratio, "aspect", "Double");
+        nodes.push(ratio);
+        let mut blur = Node::new(Kind::Blur);
+        blur.props.value = 0.0;
+        blur.props.form.sigma_y = Some(7.5);
+        blur.props.form.apply_blur = false;
+        blur.props.form.backdrop = true;
+        blur.props.radius = 0.0;
+        blur.props.fill = ColorRef::None;
+        nodes.push(blur);
+        let mut transform = Node::new(Kind::Transform);
+        transform.props.value = 2.0;
+        for (key, value) in [("type", "Translate"), ("rotate", "45"), ("scale", ""), ("dx", "12.0"), ("dy", "-4"), ("origin", "Top Left"), ("animate", "true"), ("other", "kept")] {
+            transform.props.spec.insert(key.into(), value.into());
+        }
+        bind(&mut transform, "dx", "Double");
+        nodes.push(transform);
+        let mut odd = Node::new(Kind::Transform);
+        odd.props.value = 0.0;
+        odd.props.spec.insert("type".into(), "Scale".into());
+        odd.props.spec.insert("origin".into(), "Center".into());
+        odd.props.spec.insert("animate".into(), "false".into());
+        nodes.push(odd);
+        for n in nodes {
+            let mut v = compact_node(&n);
+            fix_node(&mut v, &mut Default::default()).unwrap();
+            let back: crate::model::Node = serde_json::from_value(v).unwrap();
+            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+        }
+    }
+
     /// DropDown, RadioButton, ChoiceChips and CheckboxGroup with their registry props changed, their spec entries
     /// stored in every form the panel writes (switched off, emptied, typed "40.0", "Unset" colours, keys with dots)
     /// and another spec entry, come back the same.

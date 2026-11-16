@@ -1870,7 +1870,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         Kind::Calendar | Kind::LanguageSelector | Kind::AudioPlayer
         | Kind::VideoPlayer | Kind::YoutubePlayer | Kind::MediaDisplay | Kind::PdfViewer | Kind::WebView | Kind::GoogleMap | Kind::StaticMap
         | Kind::PlacePicker | Kind::Barcode | Kind::Chart | Kind::RiveAnimation | Kind::LottieAnimation
-        | Kind::SwipeableStack | Kind::Draggable | Kind::MouseRegion | Kind::FlippableCard | Kind::Transform => {
+        | Kind::SwipeableStack | Kind::Draggable | Kind::MouseRegion | Kind::FlippableCard => {
             // Specialised widgets (widget_specs.rs, captures of the test page).
             if k == Kind::Chart {
                 chart_series_ui(ui, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens);
@@ -1883,7 +1883,8 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         | Kind::Icon | Kind::IconButton | Kind::ToggleIcon | Kind::Badge | Kind::Image | Kind::CircleImage | Kind::Button | Kind::Card | Kind::RichText
         | Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::CheckboxGroup | Kind::TextField
         | Kind::Slider | Kind::RatingBar | Kind::CountController | Kind::PinCode | Kind::CreditCardForm | Kind::Signature | Kind::ListTile | Kind::SlidableListTile | Kind::ListView
-        | Kind::GridView | Kind::StaggeredView | Kind::DataTable | Kind::PageView | Kind::Carousel | Kind::Expandable | Kind::StickyHeader => {
+        | Kind::GridView | Kind::StaggeredView | Kind::DataTable | Kind::PageView | Kind::Carousel | Kind::Expandable | Kind::StickyHeader
+        | Kind::ProgressBar | Kind::Timer | Kind::Tooltip | Kind::AspectRatio | Kind::Blur | Kind::Transform => {
             if let Some(spec) = crate::widgets::spec(k) {
                 let mut ctx = crate::widgets::panel::PanelCtx { kind: k, id, props: p, theme: &theme, bindings: &mut bindings, choices: &binding_choices, assets: &assets,
                     custom_icons: &custom_icons, spacing_tokens: &spacing_tokens, fields: &mut n.inspector.widget_fields, children: &n.children, undone: false,
@@ -1897,93 +1898,6 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
                     None => {}
                 }
             }
-        }
-        Kind::ProgressBar => {
-            // right/progressbar: Progress Value, Progress Bar Shape, Diameter | Thickness, Start
-            // Angle, Animate Progress, Progress Color | Background Color, then the Text block.
-            // Progress Value, Diameter, Thickness, Start Angle and Animate Progress carry ⚙; the Text
-            // is a section with Text ⚙ 文A (right/strips/progressbar).
-            let value = &mut p.value;
-            ui.columns(2, |cols| { crate::bindings::row_keyed(&mut cols[0], "Progress Value", id, "value", VarType::Double, &mut bindings, &binding_choices, |ui| { number_box(ui, ("pb-value", id), value); }); });
-            ui.label(RichText::new("Progress Bar Shape").color(MUTED).size(12.5));
-            dropdown(ui, if p.circular { "Circular" } else { "Linear" }, |ui| {
-                if ui.selectable_label(p.circular, "Circular").clicked() { p.circular = true; ui.close(); }
-                if ui.selectable_label(!p.circular, "Linear").clicked() { p.circular = false; ui.close(); }
-            });
-            let f = &mut p.form;
-            if !p.circular {
-                property_row!(ui, "Width", |ui| size_mode(ui, "w", &mut p.width_mode, &mut p.width));
-            }
-            let (b, ch) = (&mut bindings, &binding_choices);
-            let (circular, spec, thickness) = (p.circular, &mut p.spec, &mut p.height);
-            ui.columns(2, |cols| {
-                if circular {
-                    // "Diameter ⚙" with PX | % (right/strips/progressbar).
-                    let mut v = (f.diameter > 0.0).then_some(f.diameter);
-                    let mut pct = spec.get("diameter_unit").is_some_and(|u| u == "%");
-                    if size_cell(&mut cols[0], ("pb-diameter", id), "Diameter", &mut v, &mut pct, |ui| crate::bindings::variable_button(ui, "Diameter", id, "diameter", VarType::Double, b, ch)) {
-                        f.diameter = v.filter(|x| x.is_finite()).unwrap_or(0.0);
-                        if pct { spec.insert("diameter_unit".into(), "%".into()); } else { spec.remove("diameter_unit"); }
-                    }
-                }
-                crate::bindings::row_keyed(&mut cols[1], "Thickness", id, "height", VarType::Double, b, ch, |ui| { number_box(ui, ("pb-thickness", id), thickness); });
-            });
-            if circular {
-                let angle = &mut f.start_angle;
-                ui.columns(2, |cols| { crate::bindings::row_keyed(&mut cols[0], "Start Angle (degree)", id, "start_angle", VarType::Double, b, ch, |ui| optional_box(ui, ("pb-angle", id), angle)); });
-            }
-            crate::bindings::row_inline(ui, "Animate Progress", id, "animate", VarType::Boolean, b, ch, |ui| { toggle(ui, &mut f.animate); });
-            ui.columns(2, |cols| {
-                property_row!(&mut cols[0], "Progress Color", |ui| color_chip(ui, ("pc", id), &mut p.color, &theme, ColorRef::None));
-                property_row!(&mut cols[1], "Background Color", |ui| color_chip(ui, ("pt", id), &mut p.fill, &theme, ColorRef::None));
-            });
-            if sub_section(ui, "", "Text") {
-                text_with_translate(ui, id, "text", &mut bindings, &binding_choices, &mut p.text);
-                text_block(ui, k, id, p, &theme, &mut bindings, &binding_choices, None);
-            }
-        }
-        Kind::Tooltip => {
-            // right/tooltip: Tooltip Type, Message (text and its block), Trigger Mode, Preferred
-            // Direction.
-            ui.label(RichText::new("Tooltip Type").color(MUTED).size(12.5));
-            dropdown(ui, "Text", |ui| { if ui.selectable_label(true, "Text").clicked() { ui.close(); } });
-            ui.label(RichText::new("Message").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
-            property_row!(ui, "Text", |ui| {
-                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).hint_text("Message...").vertical_align(egui::Align::Center));
-            });
-            text_block(ui, k, id, p, &theme, &mut bindings, &binding_choices, None);
-            let f = &mut p.form;
-            ui.label(RichText::new("Trigger Mode").color(MUTED).size(12.5));
-            let trigger = f.tooltip_trigger.clone();
-            dropdown(ui, &trigger, |ui| {
-                for t in ["Tap", "Long Press", "Manual"] { if ui.selectable_label(trigger == t, t).clicked() { f.tooltip_trigger = t.into(); ui.close(); } }
-            });
-            ui.label(RichText::new("Preferred Direction").color(MUTED).size(12.5));
-            dropdown(ui, if f.prefer_above { "Above" } else { "Below" }, |ui| {
-                if ui.selectable_label(!f.prefer_above, "Below").clicked() { f.prefer_above = false; ui.close(); }
-                if ui.selectable_label(f.prefer_above, "Above").clicked() { f.prefer_above = true; ui.close(); }
-            });
-            spec_ui(ui, k, id, p, &theme, &mut bindings, &binding_choices, &custom_icons, &spacing_tokens, 0..usize::MAX);
-        }
-        Kind::Timer => {
-            // right/timer: Type, Format, Countdown Time (ms), Update Page Interval (ms), then Timer
-            // Text Style.
-            let f = &mut p.form;
-            ui.label(RichText::new("Type").color(MUTED).size(12.5));
-            dropdown(ui, if f.count_up { "Count Up" } else { "Count Down" }, |ui| {
-                if ui.selectable_label(!f.count_up, "Count Down").clicked() { f.count_up = false; ui.close(); }
-                if ui.selectable_label(f.count_up, "Count Up").clicked() { f.count_up = true; ui.close(); }
-            });
-            ui.label(RichText::new("Format").color(MUTED).size(12.5));
-            let format = f.timer_format.clone();
-            dropdown(ui, &format, |ui| {
-                for fmt in ["mm:ss", "HH:mm:ss", "ss"] { if ui.selectable_label(format == fmt, fmt).clicked() { f.timer_format = fmt.into(); ui.close(); } }
-            });
-            let mut ms = p.value * 1000.0;
-            ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| { property_row!(ui, if f.count_up { "Start Time (ms)" } else { "Countdown Time (ms)" }, |ui| { if value_box(ui, ("timer-ms", id), &mut ms) { p.value = ms / 1000.0; } }); });
-            ui.label(RichText::new("Update Page Interval (ms)").color(MUTED).size(12.5));
-            ui.allocate_ui(vec2(ui.available_width() / 2.0, 30.0), |ui| { value_box(ui, ("timer-interval", id), &mut f.update_interval_ms); });
-            text_block(ui, k, id, p, &theme, &mut bindings, &binding_choices, Some("Timer Text Style"));
         }
         Kind::CustomWidget => {
             egui::ComboBox::from_id_salt(("custom_widget", id)).selected_text(&p.custom_name).show_ui(ui, |ui| {
@@ -3258,37 +3172,6 @@ fn extra_props(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, vars
         Kind::Form => property_row!(ui, "Spacing", |ui| {
             ui.add(egui::Slider::new(&mut p.spacing, 0.0..=40.0));
         }),
-        Kind::AspectRatio => {
-            // right/strips/aspectratio: "Aspect Ratio" › Ratio [Custom…], Value ⚙.
-            const RATIOS: &[(&str, f32)] = &[("1:1", 1.0), ("16:9", 16.0 / 9.0), ("9:16", 9.0 / 16.0), ("4:3", 4.0 / 3.0), ("3:4", 0.75), ("3:2", 1.5), ("2:3", 2.0 / 3.0)];
-            let preset = p.spec.get("ratio").cloned().unwrap_or_else(|| "Custom".into());
-            ui.label(RichText::new("Ratio").color(MUTED).size(12.5));
-            dropdown(ui, &preset, |ui| {
-                if ui.selectable_label(preset == "Custom", "Custom").clicked() { p.spec.remove("ratio"); ui.close(); }
-                for (name, v) in RATIOS { if ui.selectable_label(preset == *name, *name).clicked() { p.spec.insert("ratio".into(), name.to_string()); p.aspect = *v; ui.close(); } }
-            });
-            if preset == "Custom" {
-                ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-                    property_row!(ui, "Value", |ui| { value_box(ui, ("ar-value", id), &mut p.aspect); });
-                });
-            }
-        }
-        Kind::Transform => property_row!(ui, "Scale", |ui| {
-            ui.add(egui::Slider::new(&mut p.value, 0.2..=3.0));
-        }),
-        Kind::Blur => {
-            // right/blur: Sigma X | Sigma Y, Should Apply Blur, Backdrop.
-            let f = &mut p.form;
-            ui.columns(2, |cols| {
-                cols[0].label(RichText::new("Sigma X").color(MUTED).size(12.5));
-                value_box(&mut cols[0], ("blur-x", id), &mut p.value);
-                let mut y = f.sigma_y.unwrap_or(p.value);
-                cols[1].label(RichText::new("Sigma Y").color(MUTED).size(12.5));
-                if value_box(&mut cols[1], ("blur-y", id), &mut y) { f.sigma_y = Some(y); }
-            });
-            switch_line(ui, "Should Apply Blur", false, &mut f.apply_blur);
-            switch_line(ui, "Backdrop", false, &mut f.backdrop);
-        }
         Kind::ConditionalBuilder => conditional_builder_ui(ui, id, p, vars, child_names),
         Kind::MouseRegion | Kind::Draggable => {
             ui.label(RichText::new("Wraps one child.").color(MUTED).size(12.0));

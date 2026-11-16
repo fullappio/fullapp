@@ -809,9 +809,8 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::Timer => {
-                let f = &p.form;
-                self.line(ind, &format!("FlutterFlowTimer(initialTime: {}, style: {}, countUp: {}, format: {}, updateInterval: {}),", (p.value * 1000.0) as i64,
-                    self.text_style_code(p, if p.style.is_empty() { "Headline Small" } else { &p.style }), f.count_up, dart_str(&f.timer_format), f.update_interval_ms.max(16.0) as i64));
+                let c = crate::widgets::timer::code(self, n);
+                self.call(&c, ind);
             }
             Kind::Container => {
                 let c = crate::widgets::container::code(self, n, ind);
@@ -822,39 +821,8 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::Tooltip => {
-                // Show Tooltip on Focus: the tooltip's controller follows its child's focus.
-                let on_focus = crate::widget_specs::on(p, n.kind, "focus");
-                if on_focus { self.line(ind, "FFTooltipOnFocus(builder: (tooltipController) =>"); }
-                self.line(ind, "AlignedTooltip(");
-                if on_focus { self.line(ind + 1, "controller: tooltipController,"); }
-                // AlignedTooltip settings (right/tooltip): the message as content, the tail,
-                // the bubble's colour, radius, elevation and offset, direction and timings.
-                self.line(ind + 1, &format!("content: Padding(padding: const EdgeInsets.all(4.0), child: Text({}, style: {})),",
-                    self.bound_text(p, "text", &p.text), self.text_style_code(p, if p.style.is_empty() { "Body Large" } else { &p.style })));
-                self.line(ind + 1, &format!("triggerMode: TooltipTriggerMode.{},", match p.form.tooltip_trigger.as_str() { "Long Press" => "longPress", "Manual" => "manual", _ => "tap" }));
-                self.line(ind + 1, &format!("preferredDirection: AxisDirection.{},", if p.form.prefer_above { "up" } else { "down" }));
-                {
-                    use crate::widget_specs as ws;
-                    let k = n.kind;
-                    self.line(ind + 1, &format!("backgroundColor: {},", self.spec_color(p, k, "background").unwrap_or_else(|| "Colors.black87".into())));
-                    self.line(ind + 1, &format!("elevation: {:.1},", self.number(p, "elevation", ws::num(p, k, "elevation"))));
-                    self.line(ind + 1, &format!("borderRadius: BorderRadius.circular({:.1}),", self.number(p, "radius", ws::num(p, k, "radius"))));
-                    self.line(ind + 1, &format!("offset: {:.1},", self.number(p, "offset", ws::num(p, k, "offset"))));
-                    self.line(ind + 1, &format!("tailBaseWidth: {:.1},", self.number(p, "tail_w", ws::num(p, k, "tail_w"))));
-                    self.line(ind + 1, &format!("tailLength: {:.1},", self.number(p, "tail_l", ws::num(p, k, "tail_l"))));
-                    // round19/code/Tooltip.dart: 100 ms and 1500 ms written when unset.
-                    self.line(ind + 1, &format!("waitDuration: const Duration(milliseconds: {}),", ws::opt(p, k, "wait").unwrap_or(100.0) as i64));
-                    self.line(ind + 1, &format!("showDuration: const Duration(milliseconds: {}),", ws::opt(p, k, "show").unwrap_or(1500.0) as i64));
-                }
-                if let Some(c) = n.children.first() {
-                    self.line(ind + 1, "child:");
-                    self.node(c, ind + 2);
-                } else {
-                    // AlignedTooltip needs something to point at.
-                    self.line(ind + 1, "child: const SizedBox(),");
-                }
-                self.line(ind, "),");
-                if on_focus { self.line(ind, "),"); }
+                let c = crate::widgets::tooltip::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::ListView => {
                 let c = crate::widgets::list_view::code(self, n, ind);
@@ -906,26 +874,8 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::ProgressBar => {
-                // right/progressbar: diameter, thickness, start angle, animation and centre text.
-                let f = &p.form;
-                // round19/code/ProgressBar.dart: the centre text keeps its theme style's colour.
-                let mut text_props = p.clone();
-                text_props.color = ColorRef::None;
-                text_props.bindings.remove("color");
-                let center = if p.text.is_empty() && !p.bindings.contains_key("text") { String::new() } else { format!(" center: Text({}, style: {}),", self.bound_text(p, "text", &p.text), self.text_style_code(&text_props, if p.style.is_empty() { "Headline Small" } else { &p.style })) };
-                // Animate Progress, Diameter and Start Angle can come from variables (their ⚙).
-                let animate = crate::bindings::dart_value(self.project, p, "animate").unwrap_or_else(|| f.animate.to_string());
-                let from_last = if f.animate || p.bindings.contains_key("animate") { " animateFromLastPercent: true," } else { "" };
-                if p.circular {
-                    let angle = crate::bindings::dart_value(self.project, p, "start_angle").or_else(|| f.start_angle.map(|a| format!("{a:.1}"))).map(|a| format!(" startAngle: {a},")).unwrap_or_default();
-                    self.line(ind, &format!("CircularPercentIndicator(percent: {:.2}, radius: {}, lineWidth: {:.1}, animation: {animate},{from_last}{angle}{center} progressColor: {}, backgroundColor: {}),", self.number(p, "value", p.value),
-                        // Diameter in % of the screen width (its PX | % switch), or its variable.
-                        if let Some(d) = crate::bindings::dart_value(self.project, p, "diameter") { format!("({d}) / 2") }
-                        else if p.spec.get("diameter_unit").is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).width * {:.4}", f.diameter / 200.0) } else { format!("{:.1}", f.diameter / 2.0) },
-                        self.number(p, "height", p.height), self.bound_color(p, "color", &p.color), self.bound_color(p, "fill", &p.fill)));
-                } else {
-                    self.line(ind, &format!("LinearPercentIndicator(percent: {:.2}, lineHeight: {:.1}, animation: {animate},{from_last}{center} progressColor: {}, backgroundColor: {}, barRadius: Radius.circular({:.1}), padding: EdgeInsets.zero),", self.number(p, "value", p.value), self.number(p, "height", p.height), self.bound_color(p, "color", &p.color), self.bound_color(p, "fill", &p.fill), p.height / 2.0));
-                }
+                let c = crate::widgets::progress_bar::code(self, n);
+                self.call(&c, ind);
             }
             Kind::Badge => {
                 let c = crate::widgets::badge::code(self, n);
@@ -1056,6 +1006,12 @@ impl<'a> Gen<'a> {
         self.one(n.children.first(), ind + 1, "const SizedBox()");
     }
 
+    /// `child:` then the first child of `n` as one expression (`[child][0],`, or `const SizedBox(),` without one), for
+    /// a call written at `ind` (crate::dart::Child::Lines): the single-child wrappers (AspectRatio, Blur, Transform).
+    pub(crate) fn one_child_block(&mut self, n: &Node, ind: usize) -> crate::dart::Block {
+        self.block(ind + 1, |g, at| g.child_of(n, at))
+    }
+
     pub(crate) fn list(&mut self, kids: &[Node], ind: usize) {
         self.line(ind, "[");
         for c in kids {
@@ -1183,55 +1139,16 @@ impl<'a> Gen<'a> {
                 self.line(ind, "),");
             }
             Kind::AspectRatio => {
-                self.line(ind, &format!("AspectRatio(aspectRatio: {:.3},", self.number(p, "aspect", p.aspect)));
-                self.child_of(n, ind + 1);
-                self.line(ind, "),");
+                let c = crate::widgets::aspect_ratio::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::Transform => {
-                // right/transform: rotate, scale or translate, implicitly animated if asked.
-                use crate::widget_specs as ws;
-                let k = n.kind;
-                let kind = if !p.spec.contains_key("type") && p.value != 1.0 && p.value != 0.0 { "Scale".to_string() } else { ws::text(p, k, "type") };
-                let animate = ws::on(p, k, "animate");
-                let open = match kind.as_str() {
-                    "Scale" => {
-                        let scale = if p.spec.contains_key("scale") || p.value == 0.0 { ws::num(p, k, "scale") } else { p.value };
-                        if animate { format!("AnimatedScale(scale: {scale:.2}, duration: const Duration(milliseconds: 300),") } else { format!("Transform.scale(scale: {scale:.2},") }
-                    }
-                    "Translate" => format!("Transform.translate(offset: const Offset({:.1}, {:.1}),", self.number(p, "dx", ws::num(p, k, "dx")), self.number(p, "dy", ws::num(p, k, "dy"))),
-                    _ => {
-                        let deg = ws::num(p, k, "rotate");
-                        if animate { format!("AnimatedRotation(turns: {:.4}, duration: const Duration(milliseconds: 300),", deg / 360.0) } else { format!("Transform.rotate(angle: {:.5},", deg.to_radians()) }
-                    }
-                };
-                // Transform Origin and Alignment (right/strips/transform).
-                let origin = match ws::text(p, k, "origin").as_str() {
-                    "Top Left" => "topLeft", "Top Center" => "topCenter", "Top Right" => "topRight", "Center Left" => "centerLeft",
-                    "Center Right" => "centerRight", "Bottom Left" => "bottomLeft", "Bottom Center" => "bottomCenter", "Bottom Right" => "bottomRight", _ => "",
-                };
-                let open = if origin.is_empty() || kind == "Translate" { open } else { format!("{open} alignment: Alignment.{origin},") };
-                self.line(ind, &open);
-                self.child_of(n, ind + 1);
-                self.line(ind, "),");
-            }
-            Kind::Blur if !p.form.apply_blur => {
-                self.line(ind, "Builder(builder: (context) => ");
-                self.child_of(n, ind + 1);
-                self.line(ind, "),");
-            }
-            Kind::Blur if !p.form.backdrop => {
-                // Should Apply Blur without Backdrop: the child itself is blurred.
-                self.line(ind, &format!("ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: {:.1}, sigmaY: {:.1}),", self.number(p, "value", p.value), p.form.sigma_y.unwrap_or(p.value)));
-                self.child_of(n, ind + 1);
-                self.line(ind, "),");
+                let c = crate::widgets::transform::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::Blur => {
-                self.line(ind, &format!("ClipRRect(borderRadius: BorderRadius.circular({:.1}), child: BackdropFilter(", self.number(p, "radius", p.radius)));
-                self.line(ind + 1, &format!("filter: ImageFilter.blur(sigmaX: {:.1}, sigmaY: {:.1}),", self.number(p, "value", p.value), p.form.sigma_y.unwrap_or(p.value)));
-                self.line(ind + 1, &format!("child: Container(color: {},", self.bound_color(p, "fill", &p.fill)));
-                self.child_of(n, ind + 2);
-                self.line(ind + 1, "),");
-                self.line(ind, ")),");
+                let c = crate::widgets::blur::code(self, n, ind);
+                self.call(&c, ind);
             }
             Kind::MouseRegion => {
                 {

@@ -412,24 +412,6 @@ static FLIPPABLE: &[R] = &[
     r("Flip Animation Duration (ms)", "duration", F::Int(400)),
 ];
 
-static TRANSFORM: &[R] = &[
-    r("Transform Type", "type", F::Choice(&["Rotate", "Scale", "Translate"], "Rotate")),
-    r("Rotate (degree)", "rotate", F::Num(0.0)).when("type=Rotate"),
-    r("Scale", "scale", F::Num(1.0)).when("type=Scale"),
-    h("Translate X", "dx", F::Num(0.0)).when("type=Translate"), h("Translate Y", "dy", F::Num(0.0)).when("type=Translate"),
-    // right/strips/transform: the origin as an alignment.
-    r("Transform Origin and Alignment", "origin", F::Choice(&["Center", "Top Left", "Top Center", "Top Right", "Center Left", "Center Right", "Bottom Left", "Bottom Center", "Bottom Right"], "Center")),
-    r("Implicit Animation", "animate", F::Switch(false)),
-];
-
-static TOOLTIP: &[R] = &[
-    r("Show Tooltip on Focus", "focus", F::Switch(false)),
-    h("Tail Width", "tail_w", F::Num(24.0)), h("Tail Length", "tail_l", F::Num(12.0)),
-    h("Background Color", "background", F::Color("Secondary Background")), h("Offset", "offset", F::Num(4.0)),
-    h("Border Radius", "radius", F::Num(8.0)), h("Elevation", "elevation", F::Num(4.0)),
-    h("Wait Duration (ms)", "wait", F::Opt), h("Show Duration (ms)", "show", F::Opt),
-];
-
 /// The rows of a widget kind (empty for widgets drawn by their own code).
 pub fn rows(kind: Kind) -> &'static [R] {
     match kind {
@@ -459,8 +441,8 @@ pub fn rows(kind: Kind) -> &'static [R] {
         Kind::Draggable => DRAGGABLE,
         Kind::MouseRegion => MOUSE_REGION,
         Kind::FlippableCard => FLIPPABLE,
-        Kind::Transform => TRANSFORM,
-        Kind::Tooltip => TOOLTIP,
+        Kind::Transform => crate::widgets::transform::ROWS,
+        Kind::Tooltip => crate::widgets::tooltip::ROWS,
         Kind::RadioButton => crate::widgets::radio_button::ROWS,
         Kind::StickyHeader => crate::widgets::sticky_header::ROWS,
         _ => &[],
@@ -617,7 +599,7 @@ mod tests {
         node.props.spec.insert("error_w".into(), "3".into());
         assert_eq!(opt(&node.props, Kind::PinCode, "error_w"), Some(3.0));
         assert_eq!(decode_color(&encode_color(&ColorRef::Custom([1, 2, 3, 0]))), ColorRef::Custom([1, 2, 3, 0]));
-        assert!(!visible(&node.props, Kind::Transform, &TRANSFORM[2]));
+        assert!(!visible(&node.props, Kind::Transform, &crate::widgets::transform::ROWS[2]));
         // Every key is unique within its widget, so a value never answers two rows.
         for kind in [Kind::PinCode, Kind::CheckboxGroup, Kind::Calendar, Kind::Chart, Kind::GoogleMap, Kind::TextField, Kind::RadioButton] {
             let keys: Vec<_> = rows(kind).iter().filter(|r| !r.key.is_empty()).map(|r| r.key).collect();

@@ -27,6 +27,11 @@ pub struct Call {
     /// On one line, a comma after the last argument: `FlutterFlowRadioButton(…, buttonOnRight: false,),`, as the
     /// export has always written it.
     pub trailing_comma: bool,
+    /// The first line ends as its last inline code, which opens what follows, without the comma (`Child::Lines`) or
+    /// the `child:` (`Child::Same`) the child's layout adds: `Builder(builder: (context) => ` then `child:` and the
+    /// child (a Blur without Should Apply Blur), `FFTooltipOnFocus(builder: (tooltipController) =>` then the tooltip
+    /// at the call's level, as the export has always written them.
+    pub open: bool,
 }
 
 /// A named argument's value.
@@ -206,6 +211,12 @@ impl Call {
         self
     }
 
+    /// The first line ends as the last inline code (`open`).
+    pub fn open(mut self) -> Call {
+        self.open = true;
+        self
+    }
+
     pub fn import(mut self, path: &'static str) -> Call {
         self.imports.push(path);
         self
@@ -255,7 +266,7 @@ impl Call {
                 c.lines(ind + 1, out);
             }
             Some(Child::Same(c)) => {
-                head.push_str(if self.inline.is_empty() { "child:" } else { ", child:" });
+                if !self.open { head.push_str(if self.inline.is_empty() { "child:" } else { ", child:" }); }
                 out.push((ind, head));
                 self.arg_lines(ind + 1, out);
                 c.lines(ind, out);
@@ -282,7 +293,7 @@ impl Call {
                 c.lines(ind + 2, out);
             }
             Some(Child::Lines(block)) => {
-                if !self.inline.is_empty() { head.push(','); }
+                if !self.inline.is_empty() && !self.open { head.push(','); }
                 out.push((ind, head));
                 self.arg_lines(ind + 1, out);
                 for (level, line) in block {
@@ -450,6 +461,15 @@ mod tests {
         assert_eq!(print(&safe), format!("SafeArea(top: true, child:\n{}),\n", print(&boxed)));
         assert_eq!(Call::new("SafeArea").child_same(Call::new("Container")).flat(), "SafeArea(child: Container())");
         assert_eq!(safe.all_imports(), vec!["x.dart"]);
+    }
+
+    /// An open first line: no comma before the children's lines, no `child:` before a child at the same level.
+    #[test]
+    fn an_open_first_line() {
+        let builder = Call::new("Builder").inline("builder: (context) => ").open().children(vec![(Some(0), "child:".into()), (Some(1), "c,".into())]);
+        assert_eq!(print(&builder), "Builder(builder: (context) => \n  child:\n    c,\n),\n");
+        let focus = Call::new("Focus").inline("builder: (c) =>").open().child_same(Call::new("Tip").arg("a", "1"));
+        assert_eq!(print(&focus), "Focus(builder: (c) =>\nTip(\n  a: 1,\n),\n),\n");
     }
 
     #[test]
