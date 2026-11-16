@@ -40,6 +40,11 @@ application qui marche, avec les mêmes tests que [PLAN_PARITE.md](PLAN_PARITE.m
 2. **Le Dart exporté ne change pas** sauf décision écrite : la porte T5 compare l'export à l'export de référence.
 3. **Les anciens projets s'ouvrent toujours** : chaque changement de format a sa conversion automatique.
 4. **Une phase = une application utilisable** ; on peut s'arrêter après n'importe laquelle.
+5. **Les défauts des widgets font partie du format** (depuis le format 2) : un projet enregistré ne garde que ce qui
+   diffère d'un widget neuf (`widgets::template`), épinglé par `golden/templates/<Kind>.json` (test
+   `templates_are_the_ones_saved_files_rely_on`). Changer un défaut demande une étape de format dans `model::upgrade`
+   (`PROJECT_FORMAT` + 1) qui écrit l'ancien défaut dans les widgets des anciens fichiers qui l'avaient omis, puis
+   `cargo test record_templates -- --ignored`. Un nouveau type n'a besoin que de l'enregistrement.
 
 ## Portes de test
 

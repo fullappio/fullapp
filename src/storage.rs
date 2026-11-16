@@ -1,7 +1,8 @@
 //! How widget trees are saved (project format 2, PLAN_MIGRATION.md phase 4): each widget keeps only what differs
 //! from a new widget of its kind (`widgets::template`), plus its `id`, `kind` and `children` (always written, even
 //! empty). Reading fills the rest back from the same template, so the project in memory is exactly the one saved.
-//! The templates are therefore part of the format.
+//! The templates are therefore part of the format: `golden/templates/` pins them, and changing a default needs a
+//! format step in `model::upgrade` that writes the old default into older files.
 //!
 //! The agent's view (`ai_builder::compact_node`) is built on the same comparison, then shows the props of the
 //! registry under their Flutter names.
@@ -157,7 +158,7 @@ mod tests {
     use super::*;
     use crate::model::{project_from_json, project_to_json, Node, Project, PROJECT_FORMAT};
 
-    /// A new widget as JSON with node ids (its own, its children's) at 0, since they are never compared.
+    /// A template as golden/templates/ keeps it: node ids (its own, its children's) at 0, since they are never compared.
     fn pinned(kind: Kind) -> Value {
         fn zero_ids(v: &mut Value) {
             if let Some(o) = v.as_object_mut() {
@@ -168,6 +169,45 @@ mod tests {
         let mut v = serde_json::to_value(crate::widgets::template(kind)).unwrap();
         zero_ids(&mut v);
         v
+    }
+
+    fn template_file(kind: Kind) -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("golden/templates/{kind:?}.json"))
+    }
+
+    /// Writes golden/templates/ (`cargo test record_templates -- --ignored`): only with a format step in
+    /// `model::upgrade` for each default that changed (see `templates_are_the_ones_saved_files_rely_on`).
+    #[test]
+    #[ignore]
+    fn record_templates() {
+        std::fs::create_dir_all(template_file(Kind::Text).parent().unwrap()).unwrap();
+        for spec in crate::widgets::ALL {
+            std::fs::write(template_file(spec.kind), serde_json::to_string_pretty(&pinned(spec.kind)).unwrap() + "\n").unwrap();
+        }
+    }
+
+    /// Format-2 files leave out every value a widget shares with a new widget of its kind: the defaults are part of the
+    /// format, and a changed one would silently change every saved widget that relied on it.
+    #[test]
+    fn templates_are_the_ones_saved_files_rely_on() {
+        let kinds: std::collections::HashSet<Kind> = crate::widgets::ALL.iter().map(|s| s.kind).collect();
+        assert_eq!(kinds.len(), crate::widgets::ALL.len(), "a kind is described twice in widgets::ALL");
+        let mut changed = vec![];
+        for spec in crate::widgets::ALL {
+            let pinned_text = std::fs::read_to_string(template_file(spec.kind)).unwrap_or_default();
+            if serde_json::from_str::<Value>(&pinned_text).ok() != Some(pinned(spec.kind)) {
+                changed.push(format!("{:?}", spec.kind));
+            }
+        }
+        assert!(
+            changed.is_empty(),
+            "The template of {} (widgets::template) is not the one in golden/templates/. Format-2 project files rely on \
+             these defaults: a widget saves only what differs from them. Changing a default needs a format step in \
+             model::upgrade (PROJECT_FORMAT + 1) that writes the old default into the widgets of older files where they \
+             left it out; then record the templates again (cargo test record_templates -- --ignored). A new kind only \
+             needs recording.",
+            changed.join(", ")
+        );
     }
 
     /// Two new widgets of a kind differ only by their ids: what a file leaves out is the same in every session.
