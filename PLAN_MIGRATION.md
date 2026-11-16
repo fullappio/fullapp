@@ -641,7 +641,7 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    ☑ 6C Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation (registre, 16/11) ;
    ☑ 6D VideoPlayer, AudioPlayer, YoutubePlayer, MediaDisplay, WebView, PdfViewer (registre, 16/11) ;
    ☑ 6E GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar (registre, 16/11) ;
-   6F Chart ;
+   ☑ 6F Chart (registre, 16/11) ;
    6G MuxBroadcast, AdBanner, ChatPage, ChatPreview, GenUIChat.
    6A (16/11) : `widgets/progress_bar.rs`, `timer.rs`, `tooltip.rs`, `aspect_ratio.rs`, `blur.rs`, `transform.rs`.
    ProgressBar, 22 props aux noms de percent_indicator : `percent` (champ stocké `value`, ⚙ « value »), `circular`,
@@ -831,6 +831,44 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
    flutter_flow_widgets.dart, pubspec.yaml et lat_lng.dart, `golden/widgets/specialised_e*`, 32 GoogleMap, 15 StaticMap,
    9 PlacePicker, 9 LanguageSelector, 7 Calendar) ; diagnostics : `specialised_e_widget_issues_come_as_before` ; relecture de
    l'agent : `specialised_e_widgets_with_their_props_read_back_the_same`.
+   6F (16/11) : `widgets/chart.rs`, aux noms de fl_chart. Chart : `chartType` (line / bar / pie ; null : le type d'un ancien
+   graphique, gardé dans le champ stocké `hint`), la première série (Chart Data 1) : `values` (Data Source tapée, nombres séparés
+   par virgules ; null : Unset, les `options` stockées alors, points d'exemple d'un graphique neuf ; sa variable, clé « values »,
+   est une liste de nombres choisie dans la liste de Data Source, sans ⚙), `legendName`, `lineColor` (et non `color`, le champ
+   stocké d'un texte), `barWidth` (Line Thickness ; une barre en fait 6 fois plus, au moins 4), `isCurved`,
+   `preventCurveOverShooting`, `dashed`, `showDots`, `fillBelowLine`, `belowBarColor` (et non `fill`) ; `seriesCount` (spec
+   « series ») et `moreSeries` (les séries 2, 3… : une liste d'objets aux noms de la première, chaque entrée « clé@i » stockée ;
+   un objet vide pour une série sans entrée) ; `chartWidth` / `chartHeight` (`spec_size_prop!`, lignes « w » / « h » : la
+   largeur / hauteur stockées d'un graphique neuf ne sont ni montrées ni exportées), `showLegend`, `backgroundColor`, `showGrid`,
+   `showBorder`, `enableTooltip`, `minX`, `minY`, `maxX`, `maxY`, et les axes (X : bottomTitles, Y : leftTitles), vingt props
+   chacun : `xAxisTitle`, `xAxisTitleStyle`, `xAxisTitleFontFamily` (secondary / primary, non exporté), `xAxisTitleFontWeight`
+   (w100 … w900), `xAxisTitleFontSize`, `xAxisTitleColor`, `xAxisTitleTextAlign` (start / center / end / justify),
+   `xAxisTitleShadows` (texte « x,y,blur;… »), `xAxisTitleOverflow`, `xAxisShowTitles` (Show Labels), `xAxisInterval`,
+   `xAxisReservedSize`, puis `xAxisLabel…` (Style, FontFamily, FontWeight, FontSize, Color, TextAlign non exporté, Shadows,
+   Overflow), et de même `yAxis…` (64 props). Le registre gagne les champs numérotés : un champ qui finit par « @* »
+   (`spec.color@*`) couvre chaque entrée « color@1 », « color@2 »… (nombre entier depuis 1, sans zéro devant :
+   `widgets::field_covers`), lu par `agent_props` et récrit par `ai_builder::set_named_props` (les entrées stockées remplacent
+   celles du widget). La table CHART de widget_specs.rs devient `chart::ROWS` (avec ses constantes WEIGHTS / OVERFLOW / ALIGN4
+   et les lignes par quatre des bornes) ; `chart_series_ui`, `series_key` et `intern` de right.rs deviennent l'éditeur
+   `chart::series_panel` (un `Editor::Custom` : les lignes avant Chart Data, un cadre par série, Add Data, le reste, par
+   `right::spec_ui` / `spec_cell`, partagés), et la cellule Data Source de `right::spec_cell` devient `chart::data_source`
+   (appelée à sa place). Le titre caché de la section (« \0Chart Properties ») reste dans right.rs, partagé. Code en arbre :
+   `Container(…, child: …)` sur une ligne (`Call::one_line`), LineChart / BarChart / PieChart, leurs données, les axes
+   (AxisTitles, Text du nom, SideTitles), LineChartBarData et la légende (Stack, Align, Container, Column, Row) en appels
+   aplatis. Le paquet fl_chart et la classe FFChart (inutilisée) restent dans codegen.rs (fichiers identiques). Supprimés :
+   la branche Chart de `Gen::widget` (−98 lignes), de right.rs la branche Chart de la section, `chart_series_ui`, la cellule
+   Data Source et une branche morte d'`extra_props` (Chart Type par `hint`, Values par `options`, Color et Background Color,
+   jamais dessinées, la branche de la section passant avant) (−161 lignes), de widget_specs.rs la table et ses constantes
+   (−77 lignes). Aucune règle propre (`project_issues` inchangé) ; `variable_sources` (aucune valeur Widget State),
+   `extra.rs` (dont les points d'exemple d'un graphique neuf), actions.rs et le canevas inchangés. Limite de la relecture de
+   l'agent (commune aux props `spec_prop!` à choix ou à nombre) : un choix ou un nombre écrits à la main hors du panneau
+   (« Area », « Bold », « abc » séries) sont relus comme texte puis refusés à l'écriture. Signatures T4 : Chart 21 états (Bar,
+   Pie, un ancien graphique, les réglages de ligne et de graphique, ∞ et %, valeurs tapées, une liste, le menu Data Source
+   ouvert, deux et trois séries, le menu ⋮ d'une série, une série, Line Properties et Chart Data repliées, les deux axes
+   ouverts, neufs puis tout changé, vidés, chaque ⚙ ; le harnais donne deux listes de nombres à ce widget) ; export :
+   `chart_widgets_export_as_before` (page entière, un composant, flutter_flow_widgets.dart et pubspec.yaml,
+   `golden/widgets/chart*`, 42 Chart dont 2 dans le composant) ; diagnostics : `chart_widget_issues_come_as_before` ;
+   relecture de l'agent : `charts_with_their_props_read_back_the_same`.
 7. ☐ **Shaders et composants** : ShaderWrapper, ShaderFill (38 effets), CustomWidget, ComponentRef, ChildSlot
    (emplacements Child Widget), PlaceholderWidget.
 
@@ -1018,6 +1056,14 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
 | Calendar | Les ⚙ de Initial Date, Booked Dates et Months Shown sont affichées et enregistrées, jamais exportées (vu dans la référence T5) | Réglages sans effet |
 | Calendar | Une date réservée illisible est exportée `DateTime.parse('it\'s')`, qui lève une FormatException à l'affichage de la page (vu dans la référence T5) | La page plante dans l'app |
 | Calendar | Des actions On Change (agent, ancien projet ; le panneau ne propose que On Tap / Double Tap / Long Press) sont ignorées : `onChange` ne fait que garder les dates (vu dans la référence T5) | Actions perdues sans avertissement |
+| Chart | Les ⚙ de Width, Height, Line Thickness, Legend Name, Prevent overshooting, Show Grid, des titres d'axe, de leurs Font Size, de Label Interval et de Reserved Size sont affichées et enregistrées, jamais exportées ; Font Family (titres et libellés) et le Text Align des libellés ne sont pas exportés (vu dans la référence T5) | Réglages sans effet |
+| Chart | Une valeur tapée « inf », « infinity » ou « NaN » dans Data Source est lue comme un nombre (`f64` de Rust) et écrite telle quelle : `FlSpot(1, inf)`, `toY: NaN`, `value: inf` (lu dans le code, vérifié avec rustc) | **Le Dart ne compile pas** |
+| Chart | Une Data Source liée à une variable qui n'est pas une liste (agent, project.json : le panneau ne propose que des listes de nombres) est écrite `(FFAppState().value).length` (vu dans la référence T5) | **Le Dart ne compile pas** |
+| Chart | Supprimer une série (⋮ › Delete) décale ses réglages (`spec` « clé@i ») mais pas ses variables (`bindings` « values@2 », « color@2 »…) : la liste ou la couleur d'une série passe à la série suivante, celle de la dernière reste orpheline (lu dans le code) | Données affichées dans la mauvaise série |
+| Chart | Un ancien graphique (type gardé dans `hint`) : le panneau montre Chart Type « Line » et « [Line] Chart Data 1 » alors que l'export dessine le type du hint (Bar, Pie) ; choisir un type le corrige (vu dans les références T4 et T5) | Le panneau ne montre pas ce qui est exporté |
+| Chart | Une largeur ou hauteur vidée est exportée `0.0` (graphique invisible), un Font Size de titre vidé `fontSize: 0.0`, un Label Interval vidé `interval: 0.0` (un intervalle nul, que les SideTitles de fl_chart refusent d'après sa source : non vérifié ici) (vu dans la référence T5) | Graphique ou texte invisible, assertion possible en debug |
+| Chart | Bar et Pie ne dessinent que la première série et ignorent les bornes et Enable Tooltip, que le panneau montre ; la légende liste quand même toutes les séries ; sa boîte fixe (100 × 50, 40 px utiles) déborde dès trois séries (estimé) ; les parts d'un Pie n'ont pas de libellé (`title: ''`) (vu dans la référence T5) | Réglages sans effet, débordement de la légende |
+| Chart | La classe FFChart est écrite dans flutter_flow_widgets.dart de tout projet, jamais utilisée (vu dans la référence T5) | Code mort dans l'export |
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
