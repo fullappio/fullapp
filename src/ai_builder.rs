@@ -987,7 +987,7 @@ pub fn compact_node(n: &crate::model::Node) -> serde_json::Value {
 }
 
 /// Complete a widget tree the agent wrote: defaults for missing fields, unique ids for 0, missing or repeated ones.
-fn fix_node(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
+pub(crate) fn fix_node(v: &mut serde_json::Value, seen: &mut std::collections::HashSet<u64>) -> Result<(), String> {
     let kind_v = v.get("kind").cloned().ok_or("a widget has no \"kind\"")?;
     let kind: crate::model::Kind = serde_json::from_value(kind_v.clone()).map_err(|_| format!("unknown widget kind {kind_v}"))?;
     let template = serde_json::to_value(crate::widgets::template(kind)).unwrap_or_default();
@@ -1107,6 +1107,32 @@ pub fn check_report(file: &Path) -> (bool, String) {
     (errors.is_empty(), out)
 }
 
+/// Complete a page the agent wrote (not its widget tree: `fix_node`): what it left out from a new page, a unique id
+/// for 0, a missing or repeated one (`page_ids` holds those already taken), a route from its name when it has none.
+pub(crate) fn complete_page(item: &mut serde_json::Value, name: &str, page_ids: &mut std::collections::HashSet<u64>) {
+    let mut template = serde_json::to_value(crate::model::Page::new(name)).unwrap_or_default();
+    // A saved root (it has its id) leaves out what a new widget of its kind has (crate::storage):
+    // fix_node completes it from that template, not from a new page's Column. A new root (id 0 or
+    // none) still takes the new page's root first, as before.
+    if item.pointer("/root/id").and_then(|id| id.as_u64()).is_some_and(|id| id != 0) {
+        template.as_object_mut().map(|o| o.remove("root"));
+    }
+    fill_missing(item, &template);
+    let id = item.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
+    if id == 0 || !page_ids.insert(id) {
+        let n = crate::model::new_id();
+        page_ids.insert(n);
+        item["id"] = serde_json::json!(n);
+    }
+    if item.get("route").and_then(|x| x.as_str()).unwrap_or("").is_empty() {
+        let mut r = name.replace(' ', "");
+        if let Some(f) = r.get(..1) {
+            r = f.to_lowercase() + &r[1..];
+        }
+        item["route"] = serde_json::json!(format!("/{r}"));
+    }
+}
+
 /// `load_agent_project`, also saying which fields the agent wrote that don't exist (they were dropped).
 pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -> Result<(crate::model::Project, Vec<String>), String> {
     let mut v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("project.json isn't valid JSON: {e}"))?;
@@ -1122,27 +1148,7 @@ pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -
             for item in items.iter_mut() {
                 let name = item.get("name").and_then(|x| x.as_str()).unwrap_or("Page").to_string();
                 if list == "pages" {
-                    let mut template = serde_json::to_value(crate::model::Page::new(&name)).unwrap_or_default();
-                    // A saved root (it has its id) leaves out what a new widget of its kind has (crate::storage):
-                    // fix_node completes it from that template, not from a new page's Column. A new root (id 0 or
-                    // none) still takes the new page's root first, as before.
-                    if item.pointer("/root/id").and_then(|id| id.as_u64()).is_some_and(|id| id != 0) {
-                        template.as_object_mut().map(|o| o.remove("root"));
-                    }
-                    fill_missing(item, &template);
-                    let id = item.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
-                    if id == 0 || !page_ids.insert(id) {
-                        let n = crate::model::new_id();
-                        page_ids.insert(n);
-                        item["id"] = serde_json::json!(n);
-                    }
-                    if item.get("route").and_then(|x| x.as_str()).unwrap_or("").is_empty() {
-                        let mut r = name.replace(' ', "");
-                        if let Some(f) = r.get(..1) {
-                            r = f.to_lowercase() + &r[1..];
-                        }
-                        item["route"] = serde_json::json!(format!("/{r}"));
-                    }
+                    complete_page(item, &name, &mut page_ids);
                 } else if item.get("id").and_then(|x| x.as_u64()).unwrap_or(0) == 0 {
                     item["id"] = serde_json::json!(crate::model::new_id());
                 }

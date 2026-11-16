@@ -26,8 +26,14 @@
 // Step 1 of phase 6: the format alone. The agent's commands and MCP tools use it in step 2.
 #![allow(dead_code)]
 
-use crate::model::{Component, Kind, Page, Project};
-use serde_json::{json, Value};
+mod parse;
+
+pub use parse::DslError;
+use parse::{Arg, Call, Expr, ExprKind, Parser, Pos};
+
+use crate::model::{Component, Kind, Node, Page, Project};
+use serde_json::{json, Map, Value};
+use std::collections::HashSet;
 
 /// Lines are kept within this many characters where they can be (a long string stays on its line).
 const WIDTH: usize = 100;
@@ -261,6 +267,536 @@ fn string(s: &str) -> String {
     }
     out.push('\'');
     out
+}
+
+// ---------------------------------------------------------------- reader
+
+/// Read a page written in Dart. `current` is the id of the page it replaces (None for a new page): its id is kept
+/// when the file says none (or 0), and its widgets' ids aren't taken as used elsewhere. On success, the page and
+/// warnings (ids given anew…); else every problem found, each with its line and column.
+pub fn page_from_dart(text: &str, project: &Project, current: Option<u64>) -> Result<(Page, Vec<String>), Vec<DslError>> {
+    let call = parse_file(text, "Page")?;
+    let mut r = Reader::new(project, current);
+    let page = r.page(&call);
+    r.finish(page, |r, item| r.complete_page(item, &call))
+}
+
+/// Read a component written in Dart (as `page_from_dart`, `current` being the component it replaces).
+pub fn component_from_dart(text: &str, project: &Project, current: Option<u64>) -> Result<(Component, Vec<String>), Vec<DslError>> {
+    let call = parse_file(text, "Component")?;
+    let mut r = Reader::new(project, current);
+    let component = r.component(&call);
+    r.finish(component, |r, item| r.complete_component(item, &call))
+}
+
+fn parse_file(text: &str, expected: &str) -> Result<Call, Vec<DslError>> {
+    let mut parser = Parser::new(text)?;
+    match parser.file(expected) {
+        Ok(call) if call.name == expected => {
+            if parser.errors.is_empty() { Ok(call) } else { Err(sorted(parser.errors)) }
+        }
+        Ok(call) => {
+            let other = if expected == "Page" { "a component: read it with the component tools" } else { "a page: read it with the page tools" };
+            let msg = match call.name.as_str() {
+                "Page" | "Component" => format!("this file is {other}"),
+                _ => format!("expected {expected}(…) at the top of the file, found {}(…)", call.name),
+            };
+            let mut errors = parser.errors;
+            errors.push(DslError::at(call.pos, None, msg));
+            Err(sorted(errors))
+        }
+        Err(e) => {
+            let mut errors = parser.errors;
+            errors.push(e);
+            Err(sorted(errors))
+        }
+    }
+}
+
+fn sorted(mut errors: Vec<DslError>) -> Vec<DslError> {
+    errors.sort_by_key(|e| (e.line, e.column));
+    errors.dedup();
+    errors
+}
+
+struct Reader<'a> {
+    project: &'a Project,
+    current: Option<u64>,
+    errors: Vec<DslError>,
+    warnings: Vec<String>,
+    /// Widget ids taken: by the other pages and components, then by the widgets read so far.
+    seen: HashSet<u64>,
+    /// Widget ids of the other pages and components (fix_node gives a widget repeating one a new id).
+    elsewhere: HashSet<u64>,
+}
+
+impl<'a> Reader<'a> {
+    fn new(project: &'a Project, current: Option<u64>) -> Reader<'a> {
+        let mut elsewhere = HashSet::new();
+        let roots = project.pages.iter().map(|p| (p.id, &p.root)).chain(project.components.iter().map(|c| (c.id, &c.root)));
+        for (_, root) in roots.filter(|(id, _)| Some(*id) != current) {
+            root.walk(&mut |n| { elsewhere.insert(n.id); });
+        }
+        Reader { project, current, errors: vec![], warnings: vec![], seen: elsewhere.clone(), elsewhere }
+    }
+
+    /// The JSON read, completed (`complete`), as `T`; or the errors.
+    fn finish<T: serde::de::DeserializeOwned>(mut self, item: Option<Value>, complete: impl Fn(&mut Self, &mut Value)) -> Result<(T, Vec<String>), Vec<DslError>> {
+        let Some(mut item) = item.filter(|_| self.errors.is_empty()) else { return Err(sorted(self.errors)) };
+        complete(&mut self, &mut item);
+        let mut seen = self.elsewhere.clone();
+        if let Some(root) = item.get_mut("root") {
+            if let Err(e) = crate::ai_builder::fix_node(root, &mut seen) {
+                return Err(vec![DslError::at(Pos { line: 1, column: 1 }, None, e)]);
+            }
+        }
+        let mut unknown = vec![];
+        match serde_ignored::deserialize::<_, _, T>(item, |path| unknown.push(path.to_string())) {
+            // Each argument was checked where it is: what is left has no place in the text.
+            Ok(_) if !unknown.is_empty() => Err(unknown.iter().map(|p| DslError::at(Pos { line: 1, column: 1 }, None, format!("\"{p}\" doesn't exist in the format"))).collect()),
+            Ok(x) => Ok((x, self.warnings)),
+            Err(e) => Err(vec![DslError::at(Pos { line: 1, column: 1 }, None, e.to_string())]),
+        }
+    }
+
+    fn error(&mut self, pos: Pos, widget: Option<&str>, message: impl Into<String>) {
+        self.errors.push(DslError::at(pos, widget, message));
+    }
+
+    /// Named arguments of a page or component: those it knows, each once; the others refused with the nearest name.
+    fn own_args<'c>(&mut self, call: &'c Call, label: &str, known: &[String]) -> Vec<&'c Arg> {
+        for p in &call.positional {
+            self.error(p.pos, Some(label), format!("positional argument: every argument is named ({})", known.iter().take(3).map(|k| format!("{k}: …")).collect::<Vec<_>>().join(", ")));
+        }
+        let mut out: Vec<&Arg> = vec![];
+        for a in &call.args {
+            if let Some(first) = out.iter().find(|b| b.name == a.name) {
+                let at = first.pos;
+                self.error(a.pos, Some(label), format!("{} is given twice (first at {at})", a.name));
+            } else if !known.contains(&a.name) {
+                let hint = crate::ai_builder::closest(&a.name, known).map(|k| format!("; did you mean {k}?")).unwrap_or_else(|| format!(" ({} takes {})", call.name, known.join(", ")));
+                self.error(a.pos, Some(label), format!("unknown argument {}{hint}", a.name));
+            } else {
+                out.push(a);
+            }
+        }
+        out
+    }
+
+    fn page(&mut self, call: &Call) -> Option<Value> {
+        let template = serde_json::to_value(Page::new("")).expect("a page is always JSON");
+        let mut known: Vec<String> = template.as_object().into_iter().flatten().map(|(k, _)| k.clone()).collect();
+        known.push("bindings".into());
+        known.sort_by_key(|k| ["id", "name", "route", "root"].iter().position(|x| x == k).unwrap_or(4));
+        let args = self.own_args(call, "Page", &known);
+        let mut item = Map::new();
+        let mut root = None;
+        for a in args {
+            match a.name.as_str() {
+                "root" => root = self.root(a, "Page"),
+                _ => {
+                    let Some(v) = self.json(&a.value, Some("Page")) else { continue };
+                    if a.name == "id" && v.as_u64().is_none() {
+                        self.error(a.value.pos, Some("Page"), format!("id can't be {}: expected a whole number (0 for a new page)", inline(&v)));
+                        continue;
+                    }
+                    if a.name == "name" && !v.as_str().is_some_and(|s| !s.trim().is_empty()) {
+                        self.error(a.value.pos, Some("Page"), format!("name can't be {}: expected the page's name ('HomePage')", inline(&v)));
+                        continue;
+                    }
+                    if !matches!(a.name.as_str(), "id" | "name") {
+                        self.check_page_field(a, &v);
+                    }
+                    item.insert(a.name.clone(), v);
+                }
+            }
+        }
+        if !item.contains_key("name") {
+            self.error(call.pos, Some("Page"), "the page has no name: add name: 'MyPage'");
+        }
+        match root {
+            Some(r) => { item.insert("root".into(), r); }
+            None if !call.args.iter().any(|a| a.name == "root") => self.error(call.pos, Some("Page"), "the page has no root: add root: Column(…)"),
+            None => {}
+        }
+        Some(Value::Object(item))
+    }
+
+    /// A page field of the text: refused where it is when it isn't of its type.
+    fn check_page_field(&mut self, a: &Arg, v: &Value) {
+        let mut item = json!({ "name": "Check", "root": serde_json::to_value(crate::widgets::template(Kind::Column)).unwrap_or_default() });
+        item[a.name.as_str()] = v.clone();
+        crate::ai_builder::complete_page(&mut item, "Check", &mut HashSet::new());
+        let mut unknown = vec![];
+        let result: Result<Page, _> = serde_ignored::deserialize(item, |p| unknown.push(p.to_string()));
+        if let Err(e) = result {
+            self.error(a.value.pos, Some("Page"), format!("{} can't be {}: {e}", a.name, short(&inline(v))));
+        }
+        for path in unknown {
+            self.error(a.value.pos, Some("Page"), format!("{}: {path:?} doesn't exist", a.name));
+        }
+    }
+
+    fn complete_page(&mut self, item: &mut Value, call: &Call) {
+        let name = item.get("name").and_then(|n| n.as_str()).unwrap_or("Page").to_string();
+        let mut page_ids: HashSet<u64> = self.project.pages.iter().map(|p| p.id).filter(|id| Some(*id) != self.current).collect();
+        match item.get("id").and_then(|i| i.as_u64()).unwrap_or(0) {
+            0 => {
+                if let Some(id) = self.current { item["id"] = json!(id); }
+            }
+            id if page_ids.contains(&id) => {
+                let other = self.project.pages.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
+                let pos = call.args.iter().find(|a| a.name == "id").map_or(call.pos, |a| a.value.pos);
+                self.warnings.push(format!("{pos}: Page: id {id} is the page {other}'s: this page gets a new id"));
+            }
+            _ => {}
+        }
+        crate::ai_builder::complete_page(item, &name, &mut page_ids);
+    }
+
+    fn component(&mut self, call: &Call) -> Option<Value> {
+        let known: Vec<String> = ["id", "name", "root"].map(String::from).to_vec();
+        let args = self.own_args(call, "Component", &known);
+        let mut item = Map::new();
+        for a in args {
+            if a.name == "root" {
+                if let Some(r) = self.root(a, "Component") { item.insert("root".into(), r); }
+                continue;
+            }
+            let Some(v) = self.json(&a.value, Some("Component")) else { continue };
+            match a.name.as_str() {
+                "id" if v.as_u64().is_none() => self.error(a.value.pos, Some("Component"), format!("id can't be {}: expected a whole number (0 for a new component)", inline(&v))),
+                "name" if !v.as_str().is_some_and(|s| !s.trim().is_empty()) => self.error(a.value.pos, Some("Component"), format!("name can't be {}: expected the component's name", inline(&v))),
+                _ => { item.insert(a.name.clone(), v); }
+            }
+        }
+        if !item.contains_key("name") && !call.args.iter().any(|a| a.name == "name") {
+            self.error(call.pos, Some("Component"), "the component has no name: add name: 'MyComponent'");
+        }
+        if !call.args.iter().any(|a| a.name == "root") {
+            self.error(call.pos, Some("Component"), "the component has no root: add root: Container(…)");
+        }
+        Some(Value::Object(item))
+    }
+
+    fn complete_component(&mut self, item: &mut Value, call: &Call) {
+        let taken: HashSet<u64> = self.project.components.iter().map(|c| c.id).filter(|id| Some(*id) != self.current).collect();
+        match item.get("id").and_then(|i| i.as_u64()).unwrap_or(0) {
+            0 => item["id"] = json!(self.current.unwrap_or_else(crate::model::new_id)),
+            id if taken.contains(&id) => {
+                let other = self.project.components.iter().find(|c| c.id == id).map(|c| c.name.clone()).unwrap_or_default();
+                let pos = call.args.iter().find(|a| a.name == "id").map_or(call.pos, |a| a.value.pos);
+                self.warnings.push(format!("{pos}: Component: id {id} is the component {other}'s: this component gets a new id"));
+                item["id"] = json!(crate::model::new_id());
+            }
+            _ => {}
+        }
+    }
+
+    fn root(&mut self, a: &Arg, owner: &str) -> Option<Value> {
+        match &a.value.kind {
+            ExprKind::Call(c) => self.widget(c),
+            ExprKind::Invalid => None,
+            _ => {
+                self.error(a.value.pos, Some(owner), "root is a widget: write root: Column(…)");
+                None
+            }
+        }
+    }
+
+    /// A value of the text as JSON; None (with an error) when it holds something that isn't a value.
+    fn json(&mut self, e: &Expr, widget: Option<&str>) -> Option<Value> {
+        Some(match &e.kind {
+            ExprKind::Str(s) => Value::String(s.clone()),
+            ExprKind::Num(n) => match serde_json::from_str::<serde_json::Number>(n) {
+                Ok(n) => Value::Number(n),
+                Err(_) => {
+                    self.error(e.pos, widget, format!("{n} isn't a number the format can keep"));
+                    return None;
+                }
+            },
+            ExprKind::Bool(b) => Value::Bool(*b),
+            ExprKind::Null => Value::Null,
+            ExprKind::List(items) => {
+                let mut out = vec![];
+                let mut ok = true;
+                for x in items {
+                    match self.json(x, widget) {
+                        Some(v) => out.push(v),
+                        None => ok = false,
+                    }
+                }
+                if !ok { return None; }
+                Value::Array(out)
+            }
+            ExprKind::Map(entries) => {
+                let mut out = Map::new();
+                let mut ok = true;
+                for (k, at, x) in entries {
+                    if out.contains_key(k) {
+                        self.error(*at, widget, format!("the key '{k}' is given twice in this map"));
+                        ok = false;
+                    }
+                    match self.json(x, widget) {
+                        Some(v) => { out.insert(k.clone(), v); }
+                        None => ok = false,
+                    }
+                }
+                if !ok { return None; }
+                let mut v = Value::Object(out);
+                // {'Hex': '#FF5722'}, a colour as the agent's JSON may give it: stored as {'Custom': [r, g, b, a]}.
+                if v.as_object().is_some_and(|o| o.len() == 1 && o.contains_key("Hex")) {
+                    crate::widgets::normalize_hex_colors(&mut v);
+                }
+                v
+            }
+            ExprKind::Call(c) => {
+                let what = match serde_json::from_value::<Kind>(json!(c.name)) {
+                    Ok(_) => format!("a widget ({}) can only be in children: […], child: or root:", c.name),
+                    Err(_) => format!("{}(…) isn't a value of the format: write the value as a literal (a string, a number, a list, a map)", c.name),
+                };
+                self.error(e.pos, widget, what);
+                return None;
+            }
+            ExprKind::Invalid => return None,
+        })
+    }
+
+    /// A widget of the text as the agent's JSON (`compact_node`'s form), each argument checked where it is.
+    fn widget(&mut self, call: &Call) -> Option<Value> {
+        let kind = serde_json::from_value::<Kind>(json!(call.name)).ok();
+        let id_arg = call.args.iter().find(|a| a.name == "id");
+        let id = id_arg.and_then(|a| match &a.value.kind { ExprKind::Num(n) => n.parse::<u64>().ok(), _ => None });
+        let label = match id {
+            Some(id) if id != 0 => format!("{} #{id}", call.name),
+            _ => format!("{} (new)", call.name),
+        };
+        if kind.is_none() {
+            let kinds: Vec<String> = crate::widgets::ALL.iter().map(|s| format!("{:?}", s.kind)).collect();
+            self.error(call.pos, None, unknown_kind(&call.name, &kinds));
+        }
+        // Ids are taken in the order fix_node takes them: a widget before its children.
+        if let Some(id) = id.filter(|id| *id != 0 && kind.is_some()) {
+            if !self.seen.insert(id) {
+                let where_ = if self.elsewhere.contains(&id) { "another page or component of the project" } else { "another widget of this file" };
+                let pos = id_arg.map_or(call.pos, |a| a.value.pos);
+                self.warnings.push(format!("{pos}: {label}: id {id} is already used by {where_}: this widget gets a new id"));
+            }
+        }
+        let names = kind.map(crate::widgets::agent_names).unwrap_or_default();
+        for p in &call.positional {
+            let hint = match names.first() {
+                Some(first) => format!(" ({first}: …)"),
+                None => String::new(),
+            };
+            self.error(p.pos, Some(&label), format!("positional argument: every argument is named{hint}"));
+        }
+        let mut own = Map::new();
+        let mut props = Map::new();
+        let mut children: Option<Vec<Value>> = None;
+        let mut given: Vec<&Arg> = vec![];
+        let mut ok = true;
+        for a in &call.args {
+            if let Some(first) = given.iter().find(|b| b.name == a.name || (b.name == "child" && a.name == "children") || (b.name == "children" && a.name == "child")) {
+                let at = first.pos;
+                let what = if first.name == a.name { format!("{} is given twice (first at {at})", a.name) } else { format!("{} and {} are both given (first at {at}): write children: […]", first.name, a.name) };
+                self.error(a.pos, Some(&label), what);
+                ok = false;
+                continue;
+            }
+            given.push(a);
+            match a.name.as_str() {
+                "children" => match &a.value.kind {
+                    ExprKind::List(items) => {
+                        let mut list = vec![];
+                        for x in items {
+                            match &x.kind {
+                                ExprKind::Call(c) => match self.widget(c) { Some(w) => list.push(w), None => ok = false },
+                                ExprKind::Invalid => ok = false,
+                                _ => {
+                                    self.error(x.pos, Some(&label), "children holds widgets: Kind(…)");
+                                    ok = false;
+                                }
+                            }
+                        }
+                        children = Some(list);
+                    }
+                    ExprKind::Invalid => ok = false,
+                    _ => {
+                        self.error(a.value.pos, Some(&label), "children is a list of widgets: children: [Text(…), …]");
+                        ok = false;
+                    }
+                },
+                // Flutter's `child:`, read as a list of one.
+                "child" => match &a.value.kind {
+                    ExprKind::Call(c) => match self.widget(c) { Some(w) => children = Some(vec![w]), None => ok = false },
+                    ExprKind::Invalid => ok = false,
+                    _ => {
+                        self.error(a.value.pos, Some(&label), "child is a widget: child: Text(…)");
+                        ok = false;
+                    }
+                },
+                name => match self.json(&a.value, Some(&label)) {
+                    None => ok = false,
+                    Some(v) if name == "id" => match v.as_u64() {
+                        Some(id) => { own.insert("id".into(), json!(id)); }
+                        None => {
+                            self.error(a.value.pos, Some(&label), format!("id can't be {}: expected a whole number (0 for a new widget)", short(&inline(&v))));
+                            ok = false;
+                        }
+                    },
+                    Some(v) => match node_field(kind, name) {
+                        Some(field) => { own.insert(field.into(), v); }
+                        None => { props.insert(name.into(), v); }
+                    },
+                },
+            }
+        }
+        let kind = kind?;
+        if !ok {
+            return None;
+        }
+        let mut v = Map::new();
+        if let Some(id) = own.remove("id") {
+            v.insert("id".into(), id);
+        }
+        v.insert("kind".into(), json!(call.name));
+        if !props.is_empty() {
+            v.insert("props".into(), Value::Object(props));
+        }
+        v.extend(own);
+        let mut v = Value::Object(v);
+        if !self.check(kind, &v, call, &label) {
+            return None;
+        }
+        if let Some(c) = children {
+            v["children"] = Value::Array(c);
+        }
+        Some(v)
+    }
+
+    /// One widget's own arguments (its JSON without children) completed and read as the builder reads them; a
+    /// problem is said at the argument it comes from. Whether it is fine.
+    fn check(&mut self, kind: Kind, own: &Value, call: &Call, label: &str) -> bool {
+        match read_widget(own) {
+            Ok(unknown) if unknown.is_empty() => true,
+            Ok(unknown) => {
+                for path in unknown {
+                    self.unknown_field(kind, &path, call, label);
+                }
+                false
+            }
+            Err(whole) => {
+                let before = self.errors.len();
+                for a in call.args.iter().filter(|a| !["id", "children", "child"].contains(&a.name.as_str())) {
+                    let Some(value) = self.json(&a.value, Some(label)) else { continue };
+                    let mut single = json!({ "kind": call.name });
+                    match node_field(Some(kind), &a.name) {
+                        Some(field) => single[field] = value.clone(),
+                        None => single["props"] = json!({ a.name.clone(): value.clone() }),
+                    }
+                    if let Err(e) = read_widget(&single) {
+                        self.error(a.value.pos, Some(label), wrong_value(kind, &a.name, &value, &e));
+                    }
+                }
+                if self.errors.len() == before {
+                    self.error(call.pos, Some(label), whole);
+                }
+                false
+            }
+        }
+    }
+
+    /// A field of a widget that doesn't exist (`props.fontsize`, `props.button.foo`, `inspector.bar`), said at its
+    /// argument with the nearest name.
+    fn unknown_field(&mut self, kind: Kind, path: &str, call: &Call, label: &str) {
+        let parts: Vec<&str> = path.split('.').collect();
+        let (arg, rest) = match parts.as_slice() {
+            ["props", arg, rest @ ..] => (arg.to_string(), rest),
+            [field, rest @ ..] => (node_arg(Some(kind), field), rest),
+            [] => return,
+        };
+        let arg = arg.as_str();
+        let pos = call.args.iter().find(|a| a.name == arg).map_or(call.pos, |a| a.pos);
+        let template = crate::storage::template_value(kind);
+        if rest.is_empty() {
+            let mut known = crate::widgets::agent_names(kind);
+            known.extend(["id", "children", "child"].map(String::from));
+            known.extend(NODE_FIELDS.iter().map(|f| node_arg(Some(kind), f)));
+            known.extend(template["props"].as_object().into_iter().flatten().map(|(k, _)| k.clone()));
+            let hint = crate::ai_builder::closest(arg, &known).map(|k| format!("; did you mean {k}?")).unwrap_or_else(|| format!(" ({} takes {}…; see get_schema)", call.name, known.iter().take(6).cloned().collect::<Vec<_>>().join(", ")));
+            self.error(pos, Some(label), format!("unknown argument {arg}{hint}"));
+        } else {
+            // The object the field was in, in a new widget of the kind: its fields are the ones to suggest.
+            let (field, within) = rest.split_last().expect("rest isn't empty");
+            let base = if parts.first() == Some(&"props") { &template["props"] } else { &template };
+            let first = if parts.first() == Some(&"props") { parts[1] } else { parts[0] };
+            let at = std::iter::once(&first).chain(within).try_fold(base, |at, k| at.get(*k));
+            let known: Vec<String> = at.and_then(|x| x.as_object()).map(|o| o.keys().cloned().collect()).unwrap_or_default();
+            let hint = crate::ai_builder::closest(field, &known).map(|k| format!("; did you mean '{k}'?")).unwrap_or_default();
+            self.error(pos, Some(label), format!("{arg}: the field '{}' doesn't exist{hint}", rest.join(".")));
+        }
+    }
+}
+
+/// A widget's JSON (no children) completed and read: the fields that don't exist, or why it can't be read.
+fn read_widget(own: &Value) -> Result<Vec<String>, String> {
+    let mut v = own.clone();
+    v["children"] = json!([]);
+    crate::ai_builder::fix_node(&mut v, &mut HashSet::new())?;
+    let mut unknown = vec![];
+    let _: Node = serde_ignored::deserialize(v, |p| unknown.push(p.to_string())).map_err(|e: serde_json::Error| e.to_string())?;
+    Ok(unknown)
+}
+
+/// A long value cut for a message.
+fn short(s: &str) -> String {
+    match s.chars().count() > 60 {
+        true => s.chars().take(57).collect::<String>() + "…",
+        false => s.to_string(),
+    }
+}
+
+/// Why a value doesn't fit an argument, with what it takes.
+fn wrong_value(kind: Kind, name: &str, value: &Value, error: &str) -> String {
+    let error = error.strip_prefix(&format!("{kind:?}: ")).unwrap_or(error);
+    let shown = short(&inline(value));
+    let Some(prop) = crate::widgets::spec(kind).and_then(|s| s.props.iter().find(|p| p.name == name)) else {
+        return format!("{name} can't be {shown}: {error}");
+    };
+    if !error.contains("can't be") {
+        return error.replace(&format!("\"{name}\""), name);
+    }
+    use crate::widgets::PropType;
+    let expected = match prop.ty {
+        PropType::Text => "a string".to_string(),
+        PropType::Number => "a number".to_string(),
+        PropType::Integer => "a whole number".to_string(),
+        PropType::Bool => "true or false".to_string(),
+        PropType::Color => "a colour: a theme colour name ('Primary'), '#RRGGBB' or '#AARRGGBB'".to_string(),
+        PropType::Choice(c) => format!("one of {}", c.iter().map(|x| format!("'{x}'")).collect::<Vec<_>>().join(", ")),
+        PropType::Object => "a map or a list, as get_schema describes it".to_string(),
+    };
+    format!("{name} can't be {shown}: expected {expected}{}", if prop.optional { " or null" } else { "" })
+}
+
+/// An unknown widget kind, with the nearest one, or what to write instead of a Flutter widget that is a setting here.
+fn unknown_kind(name: &str, kinds: &[String]) -> String {
+    let setting = match name {
+        "Padding" => Some("padding is a prop of every widget: padding: [start, top, end, bottom] on the widget itself"),
+        "Center" | "Align" => Some("alignment is a prop of every widget (align) on the widget itself"),
+        "Expanded" | "Flexible" => Some("expansion is a prop of every widget (flex, flexible) on the widget itself"),
+        "SizedBox" => Some("write a Container with width and height, or a Spacer"),
+        "Scaffold" => Some("the page is the Scaffold: write its widgets under root:"),
+        "SingleChildScrollView" => Some("make the Column or Row scrollable (scrollable: true)"),
+        "GestureDetector" | "InkWell" => Some("actions are a prop of every widget (flows) on the widget itself"),
+        _ => None,
+    };
+    match (setting, crate::ai_builder::closest(name, kinds)) {
+        (Some(s), _) => format!("{name} isn't a widget of the builder: {s}"),
+        (None, Some(k)) => format!("unknown widget {name}; did you mean {k}?"),
+        (None, None) => format!("unknown widget {name} (the widgets are the kinds get_schema describes: Column, Row, Container, Text, Button…)"),
+    }
 }
 
 #[cfg(test)]
