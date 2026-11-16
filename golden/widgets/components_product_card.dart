@@ -58,7 +58,7 @@ class _ProductCardWidgetState extends State<ProductCardWidget> {
           style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
         ),
         widget.content ?? const SizedBox.shrink(),
-        widget.oldFooter ?? const SizedBox.shrink(),
+        const SizedBox.shrink(),
         EmptyBadgeWidget(),
       ],
     );

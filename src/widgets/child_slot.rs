@@ -4,8 +4,8 @@
 //! nothing fills it (the widget's width / height); the component's Child Widget parameters are
 //! crate::extra::child_slot_names (the data model, shared with the instances and the tree).
 //!
-//! Kept as it was (PLAN_MIGRATION.md, bugs): a ChildSlot whose parameter is gone is still written `widget.<name>`, a
-//! field the component's class no longer has (the project lists the error).
+//! A ChildSlot whose parameter is gone (the project lists the error) writes only `const SizedBox.shrink()`, what it
+//! shows without a value (it was written `widget.<name> ?? …`, a field the component's class no longer has).
 
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{from, PropSpec, PropType, WidgetSpec};
@@ -56,9 +56,16 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
     super::panel::draw_sections(ui, &q, SPEC.sections, &mut ctx);
 }
 
-/// `widget.<parameter> ?? const SizedBox.shrink()`: a nullable parameter without a default child.
-pub fn code(n: &Node) -> String {
-    format!("widget.{} ?? const SizedBox.shrink()", camel(&n.props.label))
+/// `widget.<parameter> ?? const SizedBox.shrink()`: a nullable parameter without a default child. A slot of a component
+/// that no longer has its parameter (`orphaned`, an error the project lists) writes only what it shows without a value:
+/// the class has no such field.
+pub fn code(project: &crate::model::Project, n: &Node) -> String {
+    let fallback = "const SizedBox.shrink()";
+    let owner = project.components.iter().find(|c| c.root.find(n.id).is_some());
+    if owner.is_some_and(|c| !crate::extra::child_slot_names(c).contains(&n.props.label)) {
+        return fallback.into();
+    }
+    format!("widget.{} ?? {fallback}", camel(&n.props.label))
 }
 
 /// _orphanedChildSlotErrors (0x13f546c): the component's ChildSlots whose parameter is gone. `project_issues` checks

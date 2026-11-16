@@ -5672,6 +5672,24 @@ mod tests {
         assert!(got.contains("spots: [...List.generate((FFAppState().points).length, (i) => FlSpot(i.toDouble(), (FFAppState().points)[i].toDouble()))]"), "\n{got}");
     }
 
+    /// A ChildSlot whose Child Widget parameter is gone writes what it shows without a value (`const
+    /// SizedBox.shrink()`), not `widget.<name> ?? …`, a field the class no longer has; the project still lists the error.
+    #[test]
+    fn a_child_slot_without_its_parameter_writes_its_fallback() {
+        use crate::model::{Component, VarType, Variable};
+        let mut p = bug_project();
+        let mut root = Node::new(Kind::Column);
+        root.id = 9600;
+        root.inspector.component_parameters.push(Variable::new("content", VarType::ChildWidget, ""));
+        let slot = |id: u64, name: &str| { let mut n = Node::new(Kind::ChildSlot); n.id = id; n.props.label = name.into(); n };
+        root.children = vec![slot(9601, "content"), slot(9602, "oldFooter")];
+        p.components.push(Component { id: 9603, name: "Card".into(), root });
+        let got = crate::codegen::component_file(&p, &p.components[0]).text;
+        assert!(got.contains("        widget.content ?? const SizedBox.shrink(),\n        const SizedBox.shrink(),\n"), "\n{got}");
+        assert!(!got.contains("oldFooter"), "\n{got}");
+        assert_eq!(crate::widgets::child_slot::orphaned(&p.components[0]).len(), 1);
+    }
+
     /// Each kind is in the registry once.
     #[test]
     fn each_kind_has_one_spec() {

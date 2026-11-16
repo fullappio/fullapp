@@ -1079,7 +1079,7 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             // ChildSlotCodeGen.internalGenerateCode (0x430ae4): crate::widgets::child_slot.
-            Kind::ChildSlot => self.line(ind, &format!("{},", crate::widgets::child_slot::code(n))),
+            Kind::ChildSlot => self.line(ind, &format!("{},", crate::widgets::child_slot::code(self.project, n))),
             Kind::CheckboxGroup => {
                 let c = crate::widgets::checkbox_group::code(self, n);
                 self.call(&c, ind);
