@@ -598,47 +598,45 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              SizedBox(width: null, height: (FFAppState().value).toDouble(), child:
-                FFSwipeableStack(height: (FFAppState().value).toDouble(), loop: FFAppState().flag, direction: FFAppState().name, displayCount: (FFAppState().count).round(), nextCardScale: (FFAppState().value).toDouble(), maxAngle: (FFAppState().value).toDouble(), threshold: (FFAppState().value).toDouble(), backCardOffset: Offset((FFAppState().value).toDouble(), (FFAppState().value).toDouble()), controller: _ffSwipeableStackControllers['9504'] ??= FFSwipeableStackController(), children:
-                  [
-                    Card(
-                      clipBehavior: Clip.antiAliasWithSaveLayer,
-                      color: FlutterFlowTheme.of(context).secondaryBackground,
-                      elevation: 4.0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                      child:
-                        ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/41/600',
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                        )),
-                    ),
-                    Card(
-                      clipBehavior: Clip.antiAliasWithSaveLayer,
-                      color: FlutterFlowTheme.of(context).secondaryBackground,
-                      elevation: 4.0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                      child:
-                        ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/43/600',
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                        )),
-                    ),
-                    Card(
-                      clipBehavior: Clip.antiAliasWithSaveLayer,
-                      color: FlutterFlowTheme.of(context).secondaryBackground,
-                      elevation: 4.0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
-                      child:
-                        ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/45/600',
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                        )),
-                    ),
-                  ],
-                ),
+              FFSwipeableStack(height: (FFAppState().value).toDouble(), loop: FFAppState().flag, direction: FFAppState().name, displayCount: (FFAppState().count).round(), nextCardScale: (FFAppState().value).toDouble(), maxAngle: (FFAppState().value).toDouble(), threshold: (FFAppState().value).toDouble(), backCardOffset: Offset((FFAppState().value).toDouble(), (FFAppState().value).toDouble()), controller: _ffSwipeableStackControllers['9504'] ??= FFSwipeableStackController(), children:
+                [
+                  Card(
+                    clipBehavior: Clip.antiAliasWithSaveLayer,
+                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    elevation: 4.0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
+                    child:
+                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/41/600',
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                      )),
+                  ),
+                  Card(
+                    clipBehavior: Clip.antiAliasWithSaveLayer,
+                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    elevation: 4.0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
+                    child:
+                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/43/600',
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                      )),
+                  ),
+                  Card(
+                    clipBehavior: Clip.antiAliasWithSaveLayer,
+                    color: FlutterFlowTheme.of(context).secondaryBackground,
+                    elevation: 4.0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
+                    child:
+                      ClipRRect(borderRadius: BorderRadius.circular(16.0), child: Image.network('https://picsum.photos/seed/45/600',
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                      )),
+                  ),
+                ],
               ),
             ),
             Expanded(flex: 1, child:

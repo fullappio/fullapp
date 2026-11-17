@@ -194,9 +194,10 @@ pub fn own_bound_size(kind: Kind) -> (bool, bool) {
     match kind {
         Kind::Container | Kind::Button | Kind::Image | Kind::PageView | Kind::Carousel | Kind::CountController | Kind::GoogleMap
         | Kind::LanguageSelector | Kind::PdfViewer | Kind::CustomWidget | Kind::Signature | Kind::RadioButton | Kind::Expandable
-        | Kind::FlippableCard | Kind::StaticMap | Kind::AdBanner | Kind::ShaderFill => (true, true),
+        | Kind::FlippableCard | Kind::StaticMap | Kind::AdBanner | Kind::ShaderFill | Kind::VideoPlayer | Kind::YoutubePlayer
+        | Kind::WebView | Kind::MediaDisplay => (true, true),
         Kind::Slider | Kind::DropDown | Kind::IconButton | Kind::CircleImage => (true, false),
-        Kind::Divider | Kind::VerticalDivider | Kind::ProgressBar | Kind::DragTarget | Kind::MuxBroadcast => (false, true),
+        Kind::Divider | Kind::VerticalDivider | Kind::ProgressBar | Kind::DragTarget | Kind::MuxBroadcast | Kind::SwipeableStack => (false, true),
         _ => (false, false),
     }
 }
@@ -535,8 +536,9 @@ mod tests {
         };
         let both = [Kind::Container, Kind::Button, Kind::Image, Kind::PageView, Kind::Carousel, Kind::CountController, Kind::GoogleMap,
             Kind::LanguageSelector, Kind::PdfViewer, Kind::Signature, Kind::RadioButton, Kind::Expandable, Kind::FlippableCard, Kind::StaticMap,
-            Kind::AdBanner, Kind::ShaderFill, Kind::Slider, Kind::DropDown, Kind::IconButton, Kind::CircleImage];
-        let height_only = [Kind::Divider, Kind::VerticalDivider, Kind::ProgressBar, Kind::DragTarget, Kind::MuxBroadcast];
+            Kind::AdBanner, Kind::ShaderFill, Kind::Slider, Kind::DropDown, Kind::IconButton, Kind::CircleImage,
+            Kind::VideoPlayer, Kind::YoutubePlayer, Kind::WebView, Kind::MediaDisplay];
+        let height_only = [Kind::Divider, Kind::VerticalDivider, Kind::ProgressBar, Kind::DragTarget, Kind::MuxBroadcast, Kind::SwipeableStack];
         for (kind, width) in both.iter().map(|k| (*k, true)).chain(height_only.iter().map(|k| (*k, false))) {
             let mut p = Project::blank("Sizes");
             p.app_state.push(crate::model::Variable::new("w", crate::model::VarType::Double, "40"));
