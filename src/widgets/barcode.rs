@@ -1,12 +1,13 @@
 //! Barcode in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): barcode_widget's BarcodeWidget, a 2D code
 //! (QR code, Data Matrix, PDF417, Aztec) or a 1D one (Code 128 … ITF) of a text, its size and colours. The package
 //! (barcode_widget, exported by flutter_flow_widgets.dart) stays in codegen::PACKAGES. Its rows are spec rows
-//! (`ROWS`); the stored `text` (Data in old projects, "123456789012" on a new one) stays a stored field, still read by
-//! the export while no Barcode Value is typed.
+//! (`ROWS`); the stored `text` (Data in old projects, "123456789012" on a new one) stays a stored field: an old
+//! project's Data is still read by the export while no Barcode Value is typed nor set from a variable; a new
+//! Barcode's "123456789012" isn't (it exported that text while the panel and the canvas showed https://flutterflow.io/,
+//! and the ⚙ of Barcode Value was exported only once a value was typed).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): a new Barcode exports the stored text "123456789012" while the panel
-//! and the canvas show the row's https://flutterflow.io/; the ⚙ of Barcode Value is exported only once a value is
-//! typed; the ⚙ of Width and Height are shown and saved, never exported.
+//! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Width and Height are exported (they were shown and saved only), and an
+//! emptied Width or Height is left out (it was written 0.0).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -23,6 +24,9 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     panel: &PANEL,
     sections: &[],
 };
+
+/// The stored text of a new Barcode (extra::defaults), not shown by the panel nor the canvas.
+const NEW_TEXT: &str = "123456789012";
 
 /// Barcode Dimensions (label, the agent's name).
 const DIMENSIONS: &[(&str, &str)] = &[("2D Barcode", "2D"), ("1D Barcode", "1D")];
@@ -51,10 +55,10 @@ static PROPS: [PropSpec; 9] = [
     spec_prop!("barcode1D", "Barcode Type", PropType::Choice(&["code128", "code39", "code93", "ean13", "ean8", "upcA", "itf"]), SpecValue::Choice(ONE_D), "type1", None,
         "Barcode's constructor while dimensions is 1D (Barcode.code128()…); null: code128"),
     spec_prop!("data", "Barcode Value", PropType::Text, SpecValue::Text, "value", Some("value"),
-        "the text encoded; null: the stored text when there is one (123456789012 on a new Barcode, exported though the panel shows https://flutterflow.io/), else https://flutterflow.io/; its ⚙ is exported only once a value is set"),
+        "the text encoded; null: an old project's stored Data when there is one, else https://flutterflow.io/"),
     // Not `width` / `height`: the stored ones are the widget's own (not exported).
-    spec_size_prop!("barcodeWidth", "Width", "w", "BarcodeWidget's width: a number, \"<n>%\" of the screen width, or \"inf\"; null: 200; its ⚙ isn't exported"),
-    spec_size_prop!("barcodeHeight", "Height", "h", "BarcodeWidget's height: a number, \"<n>%\" of the screen height, or \"inf\"; null: 200; its ⚙ isn't exported"),
+    spec_size_prop!("barcodeWidth", "Width", "w", "BarcodeWidget's width: a number, \"<n>%\" of the screen width, or \"inf\"; null: 200"),
+    spec_size_prop!("barcodeHeight", "Height", "h", "BarcodeWidget's height: a number, \"<n>%\" of the screen height, or \"inf\"; null: 200"),
     // Not `color`: the stored `color` isn't exported.
     spec_prop!("foregroundColor", "Foreground Color", PropType::Color, SpecValue::Color, "fg", Some("fg"),
         "BarcodeWidget's color (the bars); null: Primary Text; \"\" (Unset): black"),
@@ -75,14 +79,18 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let label = if ws::text(p, k, "dims") == "1D Barcode" { ws::text(p, k, "type1") } else { ws::text(p, k, "type") };
     let barcode = TWO_D.iter().chain(ONE_D).find(|(l, _)| *l == label).map_or("qrCode", |(_, name)| name);
-    let data = if !p.spec.contains_key("value") && !p.text.is_empty() { g.bound_text(p, "text", &p.text) } else { g.spec_text(p, k, "value") };
-    Call::new("BarcodeWidget")
+    // An old project's Data (the stored text) while Barcode Value is neither typed nor set from a variable; not the
+    // text every new Barcode stores, which the panel and the canvas don't show.
+    let old_data = !p.spec.contains_key("value") && !p.bindings.contains_key("value") && (p.bindings.contains_key("text") || (!p.text.is_empty() && p.text != NEW_TEXT));
+    let data = if old_data { g.bound_text(p, "text", &p.text) } else { g.spec_text(p, k, "value") };
+    let mut c = Call::new("BarcodeWidget")
         .one_line()
         .arg("barcode", format!("Barcode.{barcode}()"))
-        .arg("data", data)
-        .arg("width", ws::dim(p, k, "w"))
-        .arg("height", ws::dim(p, k, "h"))
-        .arg("color", g.spec_color(p, k, "fg").unwrap_or_else(|| "Colors.black".into()))
+        .arg("data", data);
+    for (key, name) in [("w", "width"), ("h", "height")] {
+        if let Some(v) = ws::bound_dim(g.project, p, k, key) { c = c.arg(name, v); }
+    }
+    c.arg("color", g.spec_color(p, k, "fg").unwrap_or_else(|| "Colors.black".into()))
         .arg("backgroundColor", g.spec_color(p, k, "bg").unwrap_or_else(|| "Colors.transparent".into()))
         .arg("drawText", g.spec_on(p, k, "show_text"))
 }
@@ -129,5 +137,50 @@ mod tests {
         assert!(e.contains("\"barcode2D\" is one of qrCode, dataMatrix, pdf417, aztec"), "{e}");
         let e = set(&mut p, json!({ "barcodeWidth": "wide%" })).unwrap_err();
         assert!(e.contains("\"barcodeWidth\" can't be"), "{e}");
+    }
+
+    /// A new Barcode exports the Barcode Value the panel and the canvas show, and its ⚙ without a typed value; an old
+    /// project's Data is still read while no value is set.
+    #[test]
+    fn a_new_barcode_exports_what_the_editor_shows() {
+        fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+            n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        let mut p = Project::blank("Bugs");
+        for (name, ty, value) in [("value", crate::model::VarType::Double, "4"), ("flag", crate::model::VarType::Boolean, "true"), ("name", crate::model::VarType::String, "Ada"),
+            ("tint", crate::model::VarType::Color, "#FF5722")] {
+            p.app_state.push(crate::model::Variable::new(name, ty, value));
+        }
+        let mut bound = Node::new(Kind::Barcode);
+        bind(&mut bound, "value", "name", "String");
+        let mut old = Node::new(Kind::Barcode);
+        old.props.text = "OLD-DATA".into();
+        p.pages[0].root.children = vec![Node::new(Kind::Barcode), bound, old];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://flutterflow.io/', width: 200.0,"), "{code}");
+        assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: FFAppState().name, width: 200.0,"), "{code}");
+        assert!(code.contains("data: 'OLD-DATA',") && !code.contains("123456789012"), "{code}");
+    }
+
+    /// The ⚙ of Width and Height are exported; an emptied Width or Height is left out (not 0.0).
+    #[test]
+    fn the_size_from_variables_is_exported_and_an_emptied_one_left_out() {
+        fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+            n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        let mut p = Project::blank("Bugs");
+        for (name, ty, value) in [("value", crate::model::VarType::Double, "4"), ("flag", crate::model::VarType::Boolean, "true"), ("name", crate::model::VarType::String, "Ada"),
+            ("tint", crate::model::VarType::Color, "#FF5722")] {
+            p.app_state.push(crate::model::Variable::new(name, ty, value));
+        }
+        let mut bound = Node::new(Kind::Barcode);
+        bind(&mut bound, "w", "value", "Double");
+        bind(&mut bound, "h", "value", "Double");
+        let mut emptied = Node::new(Kind::Barcode);
+        emptied.props.spec.insert("w".into(), "".into());
+        p.pages[0].root.children = vec![bound, emptied];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(),"), "{code}");
+        assert!(code.contains("data: 'https://flutterflow.io/', height: 200.0,") && !code.contains("width: 0.0"), "{code}");
     }
 }

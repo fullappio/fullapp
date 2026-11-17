@@ -1256,7 +1256,9 @@ impl<'a> Renderer<'a> {
                     painter.add(egui::Shape::line(pts, Stroke::new(line, self.color(&p.color))));
                     if !p.text.is_empty() {
                         let (font, _) = self.font(&p.style, p.font_size, p.bold);
-                        painter.text(c, Align2::CENTER_CENTER, self.resolve(&p.text), font, self.text_color(&ColorRef::None, &p.style));
+                        // Its own Text Color (spec "text_color"), not the Progress Color.
+                        let text_color = crate::widget_specs::decode_color(p.spec.get("text_color").map(String::as_str).unwrap_or(""));
+                        painter.text(c, Align2::CENTER_CENTER, self.resolve(&p.text), font, self.text_color(&text_color, &p.style));
                     }
                 } else {
                     // The bar keeps its own thickness, centred, in a taller box (as Flutter's

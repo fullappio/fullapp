@@ -3,8 +3,8 @@
 //! stays in place while dragging (Child When Dragging › Enable), its third what follows the pointer (Use Custom
 //! Feedback). Its rows are spec rows (`ROWS`). A DragTarget (crate::widgets::drag_target) receives it.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Value is shown and saved, never exported; the feedback writes
-//! the child's code a second time.
+//! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Value is exported in the Draggable's type (it was shown and saved only);
+//! when the feedback is the child, the child's code is written once, in a variable both use (it was written twice).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -41,7 +41,7 @@ static PROPS: [PropSpec; 4] = [
     spec_prop!("dataType", "Type", PropType::Choice(&["string", "int", "double", "bool"]), SpecValue::Choice(TYPES), "type", None,
         "the type of the dragged value (Draggable<T>); null: string"),
     spec_prop!("data", "Value", PropType::Text, SpecValue::Text, "value", Some("value"),
-        "the dragged value as typed: a number for int / double (0 when it isn't one), true for bool; null: \"\"; its ⚙ isn't exported"),
+        "the dragged value as typed: a number for int / double (0 when it isn't one), true for bool; null: \"\""),
     spec_prop!("childWhenDragging", "Child When Dragging › Enable", PropType::Bool, SpecValue::Bool, "child_when_dragging", None,
         "the second child stays in place while the first is dragged; null: false"),
     spec_prop!("customFeedback", "Use Custom Feedback", PropType::Bool, SpecValue::Bool, "custom_feedback", None,
@@ -52,7 +52,8 @@ static PROPS: [PropSpec; 4] = [
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
 /// `Draggable<T>(data: …,` then `feedback:` (the custom feedback or the child, in a transparent Material),
-/// `childWhenDragging:` while enabled and `child:`, for a call written at `ind`.
+/// `childWhenDragging:` while enabled and `child:`, for a call written at `ind`. When the feedback is the child, in
+/// `Builder(builder: (context) {` with `final draggableChild =` the child's code, once.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
@@ -64,6 +65,32 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         "Boolean" => ("bool", (value.trim() == "true").to_string()),
         _ => ("String", dart_str(&value)),
     };
+    // Value from a variable (its ⚙), in the Draggable's type.
+    let data = match crate::bindings::dart_value(g.project, p, "value") {
+        Some(v) => match ty { "int" => format!("({v}).toInt()"), "double" => format!("({v}).toDouble()"), "String" => g.bound_text(p, "value", &value), _ => v },
+        None => data,
+    };
+    let custom = ws::on(p, k, "custom_feedback") && n.children.get(2).is_some();
+    if let Some(child) = n.children.first().filter(|_| !custom) {
+        // The child is both what shows and what follows the pointer: written once.
+        let when = ws::on(p, k, "child_when_dragging").then(|| n.children.get(1)).flatten();
+        let body = g.block(ind + 1, |g, at| {
+            g.line(at, "final draggableChild =");
+            g.node(child, at + 1);
+            let end = g.out.trim_end().len();
+            g.out.truncate(if g.out[..end].ends_with(',') { end - 1 } else { end });
+            g.out.push_str(";\n");
+            g.line(at, &format!("return Draggable<{ty}>(data: {data},"));
+            g.line(at + 1, "feedback: Material(color: Colors.transparent, child: draggableChild),");
+            if let Some(c) = when {
+                g.line(at + 1, "childWhenDragging:");
+                g.node(c, at + 2);
+            }
+            g.line(at + 1, "child: draggableChild,");
+            g.line(at, ");");
+        });
+        return Call::new("Builder").function("builder: (context)", body);
+    }
     let parts = g.block(ind + 1, |g, at| {
         // Feedback shows the child unless "Use Custom Feedback" picks the third child;
         // "Child When Dragging › Enable" puts the second child in place (right/live/draggable-*).
@@ -129,5 +156,26 @@ mod tests {
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("Draggable<String>(data: 'it\\'s',\n"));
         let e = set(&mut p, json!({ "dataType": "list" })).unwrap_err();
         assert!(e.contains("\"dataType\" is one of string, int, double, bool"), "{e}");
+    }
+
+    /// The ⚙ of Value is exported in the Draggable's type.
+    #[test]
+    fn the_value_from_a_variable_is_exported() {
+        let mut p = Project::blank("Drag");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("name", crate::model::VarType::String, "Ada"));
+        let drag = |ty: &str, name: &str, var: &str| {
+            let mut n = Node::new(Kind::Draggable);
+            n.props.spec.insert("type".into(), ty.into());
+            n.props.spec.insert("value".into(), "7".into());
+            n.props.bindings.insert("value".into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": var })).unwrap());
+            n
+        };
+        p.pages[0].root.children = vec![drag("Integer", "value", "Double"), drag("Double", "value", "Double"), drag("String", "name", "String"), drag("String", "value", "Double")];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Draggable<int>(data: (FFAppState().value).toInt(),\n"), "{code}");
+        assert!(code.contains("Draggable<double>(data: (FFAppState().value).toDouble(),\n"), "{code}");
+        assert!(code.contains("Draggable<String>(data: FFAppState().name,\n"), "{code}");
+        assert!(code.contains("Draggable<String>(data: (FFAppState().value).toString(),\n"), "{code}");
     }
 }

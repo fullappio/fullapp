@@ -2,15 +2,15 @@
 //! its ratio picked from the panel's presets or written as a value. With Blur and Transform, a single-child wrapper:
 //! the child is written by `Gen::one_child_block` (`[child][0]`, or `const SizedBox()`).
 //!
-//! Kept as it was: the ratio can come from a variable (binding "aspect", which the export reads), but the panel shows
-//! no ⚙ on its Value.
+//! Fixed (PLAN_MIGRATION.md, bugs): the ratio from a variable (binding "aspect", which the export reads) shows on the
+//! Value's ⚙ (the panel had no ⚙ there, so nothing showed or removed the variable).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::app::MUTED;
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node};
+use crate::model::{Kind, Node, VarType};
 use crate::right::{dropdown, value_box};
 use egui::{vec2, RichText, Ui};
 use serde_json::json;
@@ -39,7 +39,7 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
 /// right/strips/aspectratio: "Aspect Ratio" › Ratio [Custom…], Value.
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, choices) = (ctx.kind, ctx.id, ctx.choices);
+    let (id, choices) = (ctx.id, ctx.choices);
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
     let preset = p.spec.get("ratio").cloned().unwrap_or_else(|| "Custom".into());
@@ -50,7 +50,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
     if preset == "Custom" {
         ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-            crate::bindings::row(ui, "Value", k, id, bindings, choices, |ui| { value_box(ui, ("ar-value", id), &mut p.aspect); });
+            crate::bindings::row_keyed(ui, "Value", id, "aspect", VarType::Double, bindings, choices, |ui| { value_box(ui, ("ar-value", id), &mut p.aspect); });
         });
     }
 }

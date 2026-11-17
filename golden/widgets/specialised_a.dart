@@ -35,6 +35,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   final Map<String, dynamic> _ffEventSubscriptions = {};
   final Map<String, PageController> _ffPageControllers = {};
   final Map<String, ScrollController> _ffScrollControllers = {};
+  final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
@@ -85,21 +86,21 @@ class _HomePageWidgetState extends State<HomePageWidget> {
           children: <Widget>[
             CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall), progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
             LinearPercentIndicator(percent: 0.30, lineHeight: 8.0, animation: false, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall), progressColor: Color(0xFF123456), backgroundColor: FlutterFlowTheme.of(context).secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),
-            CircularPercentIndicator(percent: 0.50, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 12.0, animation: true, animateFromLastPercent: true, startAngle: 90.0, center: Text('50%', style: FlutterFlowTheme.of(context).titleMedium.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)])), progressColor: Color(0xFFFF5722), backgroundColor: FlutterFlowTheme.of(context).accent4),
+            CircularPercentIndicator(percent: 0.50, radius: MediaQuery.sizeOf(context).width * 0.2000, lineWidth: 12.0, animation: true, animateFromLastPercent: true, startAngle: 90.0, center: Text('50%', style: FlutterFlowTheme.of(context).titleMedium.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: Color(0xFFFF5722), backgroundColor: FlutterFlowTheme.of(context).accent4),
             CircularPercentIndicator(percent: 0.50, radius: 32.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall.override(fontWeight: FontWeight.w600)), progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
             CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: false, progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
             SizedBox(width: null, height: (FFAppState().value).toDouble(), child:
               CircularPercentIndicator(percent: (FFAppState().value).toDouble(), radius: (FFAppState().value) / 2, lineWidth: (FFAppState().value).toDouble(), animation: FFAppState().flag, animateFromLastPercent: true, startAngle: FFAppState().value, center: Text(FFAppState().name, style: FlutterFlowTheme.of(context).headlineSmall.override(fontSize: (FFAppState().value).toDouble(), letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble())), progressColor: FFAppState().tint, backgroundColor: FFAppState().tint),
             ),
             SizedBox(width: null, height: (FFAppState().value).toDouble(), child:
-              LinearPercentIndicator(percent: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble(), animation: FFAppState().flag, animateFromLastPercent: true, center: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).headlineSmall), progressColor: FFAppState().tint, backgroundColor: FFAppState().tint, barRadius: Radius.circular(6.0), padding: EdgeInsets.zero),
+              LinearPercentIndicator(percent: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble(), animation: FFAppState().flag, animateFromLastPercent: true, center: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).headlineSmall), progressColor: FFAppState().tint, backgroundColor: FFAppState().tint, barRadius: Radius.circular((FFAppState().value).toDouble() / 2), padding: EdgeInsets.zero),
             ),
-            FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000),
-            FlutterFlowTimer(initialTime: 90500, style: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16),
-            FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble(), letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000),
+            FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['8101'] ??= FlutterFlowTimerController()),
+            FlutterFlowTimer(initialTime: 90500, style: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), countUp: true, format: 'HH:mm:ss', updateInterval: 16, controller: _ffTimerControllers['8102'] ??= FlutterFlowTimerController(), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
+            FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble(), letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble()), countUp: false, format: 'ss', updateInterval: 1000, controller: _ffTimerControllers['8103'] ??= FlutterFlowTimerController()),
             FFButtonWidget(
               onPressed: () async {
-                // Timer(action: Start, widget: 8101)  — needs its online service set up in the exported project
+                _ffTimerControllers['8101']?.start();
               },
               text: 'Button',
               options: FFButtonOptions(
@@ -165,7 +166,7 @@ enableFeedback: true,
             FFTooltipOnFocus(builder: (tooltipController) =>
             AlignedTooltip(
               controller: tooltipController,
-              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]))),
+              content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis)),
               triggerMode: TooltipTriggerMode.manual,
               preferredDirection: AxisDirection.down,
               backgroundColor: Colors.black87,
@@ -206,8 +207,8 @@ safeSetState(() { _ffValues['82041'] = v; });
               offset: (FFAppState().value).toDouble(),
               tailBaseWidth: (FFAppState().value).toDouble(),
               tailLength: (FFAppState().value).toDouble(),
-              waitDuration: const Duration(milliseconds: 100),
-              showDuration: const Duration(milliseconds: 1500),
+              waitDuration: Duration(milliseconds: (FFAppState().value).toInt()),
+              showDuration: Duration(milliseconds: (FFAppState().value).toInt()),
               child:
                 Text('Bound',
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
@@ -312,7 +313,7 @@ safeSetState(() { _ffValues['82041'] = v; });
               ),
             )),
             ClipRRect(borderRadius: BorderRadius.circular((FFAppState().value).toDouble()), child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: (FFAppState().value).toDouble(), sigmaY: 4.0),
+              filter: ImageFilter.blur(sigmaX: (FFAppState().value).toDouble(), sigmaY: (FFAppState().value).toDouble()),
               child: Container(color: FFAppState().tint,
                 child:
                   const SizedBox(),

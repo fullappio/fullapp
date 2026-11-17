@@ -93,7 +93,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 cache: false, overrideCache: false == true, hideIfEmpty: false, pageSize: 0, maxItems: 0,
                 loading: Center(child: Padding(padding: EdgeInsets.all(0), child: const Center(child: CircularProgressIndicator()))),
                 builder: (context, query124) =>
-                BarcodeWidget(barcode: Barcode.qrCode(), data: '123456789012', width: 200.0, height: 200.0, color: FlutterFlowTheme.of(context).primaryText, backgroundColor: Color(0x00000000), drawText: true),
+                BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://flutterflow.io/', width: 200.0, height: 200.0, color: FlutterFlowTheme.of(context).primaryText, backgroundColor: Color(0x00000000), drawText: true),
               ),
               Row(
                 mainAxisSize: MainAxisSize.max,

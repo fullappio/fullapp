@@ -2,7 +2,7 @@
 //! its pointer cursor and whether it is opaque to the pointer. A single-child wrapper, as AspectRatio, Blur and
 //! Transform (`Gen::one_child_block`). Its rows are spec rows (`ROWS`).
 //!
-//! Kept as it was (PLAN_MIGRATION.md, bugs): the ⚙ of Opaque is shown and saved, never exported.
+//! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Opaque is exported (it was shown and saved only).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -32,7 +32,7 @@ pub(crate) static ROWS: &[R] = &[
 
 static PROPS: [PropSpec; 2] = [
     spec_prop!("opaque", "Opaque", PropType::Bool, SpecValue::Bool, "opaque", Some("opaque"),
-        "the region keeps the pointer from the widgets under it; null: false; its ⚙ isn't exported"),
+        "the region keeps the pointer from the widgets under it; null: false"),
     spec_prop!("cursor", "Mouse Cursor", PropType::Choice(&["defer", "basic", "click", "text", "forbidden", "grab", "grabbing", "move", "help", "wait", "precise", "none"]),
         SpecValue::Choice(CURSORS), "cursor", None, "SystemMouseCursors' cursor over the child, defer (MouseCursor.defer: the child's own); null: defer"),
 ];
@@ -49,7 +49,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         Some((_, name)) => format!("SystemMouseCursors.{name}"),
         None => "MouseCursor.defer".to_string(),
     };
-    Call::new("MouseRegion").inline(format!("cursor: {cursor}")).inline(format!("opaque: {}", ws::on(p, n.kind, "opaque"))).children(g.one_child_block(n, ind))
+    Call::new("MouseRegion").inline(format!("cursor: {cursor}")).inline(format!("opaque: {}", g.spec_on(p, n.kind, "opaque"))).children(g.one_child_block(n, ind))
 }
 
 #[cfg(test)]
@@ -87,5 +87,17 @@ mod tests {
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("MouseRegion(cursor: MouseCursor.defer, opaque: false,\n"));
         let e = set(&mut p, json!({ "cursor": "pointer" })).unwrap_err();
         assert!(e.contains("\"cursor\" is one of defer, basic"), "{e}");
+    }
+
+    /// The ⚙ of Opaque is exported.
+    #[test]
+    fn opaque_from_a_variable_is_exported() {
+        let mut p = Project::blank("Mouse");
+        p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
+        let mut mouse = Node::new(Kind::MouseRegion);
+        mouse.props.bindings.insert("opaque".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
+        p.pages[0].root.children.push(mouse);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("MouseRegion(cursor: MouseCursor.defer, opaque: FFAppState().flag,\n"), "{code}");
     }
 }

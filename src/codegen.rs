@@ -1083,7 +1083,7 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::RiveAnimation => {
-                let c = crate::widgets::animation::rive_code(n);
+                let c = crate::widgets::animation::rive_code(self, n);
                 self.call(&c, ind);
             }
             Kind::MediaDisplay => {
@@ -1896,24 +1896,6 @@ pub const FF_CORS_PROXIES: [(&str, &str); 3] = [
     ("asia", "https://asia-southeast1-flutterflowcors.cloudfunctions.net/corsAsia?url="),
 ];
 
-/// The original's continent → region map (Americas, Asia + Oceania, the rest EMEA), from an IANA
-/// time zone name ("Europe/Zurich" → EMEA).
-pub fn proxy_region(zone: &str) -> usize {
-    match zone.split('/').next().unwrap_or("") {
-        "America" => 0,
-        "Asia" | "Australia" | "Pacific" | "Indian" => 2,
-        _ => 1,
-    }
-}
-
-/// The computer's IANA time zone: TZ, else the target of /etc/localtime.
-pub(crate) fn local_time_zone() -> String {
-    if let Ok(tz) = std::env::var("TZ") { if tz.contains('/') { return tz.trim_start_matches(':').to_string(); } }
-    std::fs::read_link("/etc/localtime").ok()
-        .and_then(|p| p.to_str().and_then(|s| s.split("zoneinfo/").nth(1).map(str::to_string)))
-        .unwrap_or_default()
-}
-
 fn valid_package(name:&str) -> bool {name.chars().next().is_some_and(|c|c.is_ascii_lowercase()) && name.chars().all(|c|c.is_ascii_lowercase() || c.is_ascii_digit() || c=='_')}
 fn yaml_version(version:&str) -> String {
     let version=version.trim();
@@ -1991,13 +1973,13 @@ const PACKAGES: &[Pkg] = &[
     Pkg { name: "smooth_page_indicator", version: "1.1.0", export: "", kinds: &[Kind::PageView], actions: &[] },
     Pkg { name: "carousel_slider", version: "5.0.0", export: "export 'package:carousel_slider/carousel_slider.dart';", kinds: &[Kind::Carousel], actions: &[] },
     Pkg { name: "flutter_staggered_grid_view", version: "0.7.0", export: "export 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';", kinds: &[Kind::StaggeredView], actions: &[] },
-    Pkg { name: "flip_card", version: "0.7.0", export: "export 'package:flip_card/flip_card.dart';", kinds: &[Kind::FlippableCard], actions: &[] },
+    Pkg { name: "flip_card", version: "0.7.0", export: "export 'package:flip_card/flip_card.dart';\nexport 'package:flip_card/flip_card_controller.dart';", kinds: &[Kind::FlippableCard], actions: &[] },
     Pkg { name: "sticky_headers", version: "0.3.0+2", export: "export 'package:sticky_headers/sticky_headers.dart';", kinds: &[Kind::StickyHeader], actions: &[] },
     Pkg { name: "flutter_markdown", version: "0.7.3+1", export: "export 'package:flutter_markdown/flutter_markdown.dart';", kinds: &[Kind::Markdown], actions: &[] },
     Pkg { name: "flutter_widget_from_html_core", version: "^0.16.0", export: "export 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart' show HtmlWidget;", kinds: &[Kind::HtmlView], actions: &[] },
     Pkg { name: "barcode_widget", version: "2.0.3", export: "export 'package:barcode_widget/barcode_widget.dart';", kinds: &[Kind::Barcode], actions: &[] },
     Pkg { name: "lottie", version: "3.1.2", export: "export 'package:lottie/lottie.dart' show Lottie, FrameRate;", kinds: &[Kind::LottieAnimation], actions: &[] },
-    Pkg { name: "rive", version: "0.13.20", export: "export 'package:rive/rive.dart' show RiveAnimation;", kinds: &[Kind::RiveAnimation], actions: &[] },
+    Pkg { name: "rive", version: "0.13.20", export: "export 'package:rive/rive.dart' show RiveAnimation, RiveAnimationController, SimpleAnimation, OneShotAnimation;", kinds: &[Kind::RiveAnimation], actions: &[] },
     Pkg { name: "data_table_2", version: "2.5.10", export: "", kinds: &[Kind::PaginatedDataTable], actions: &[] },
     // ShaderWrapperCodeGen.requiredPackagesInternal (0x40c124); 1.5.0 is the first release with
     // all 37 presets the original lists (version estimated).
@@ -2109,11 +2091,15 @@ pub fn widgets_file(project: &Project) -> CodeFile {
         body.push_str(crate::codegen_helpers::YOUTUBE_HELPER);
     }
     if kinds.contains(&Kind::WebView) || kinds.contains(&Kind::GoogleMap) {
-        head.push_str("import 'package:flutter/foundation.dart' show Factory;\nimport 'package:flutter/gestures.dart';\n");
+        head.push_str("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n");
     }
     if kinds.contains(&Kind::WebView) {
         head.push_str("import 'package:webview_flutter/webview_flutter.dart';\n");
         body.push_str(crate::codegen_helpers::WEBVIEW_HELPER);
+    }
+    if kinds.contains(&Kind::LottieAnimation) {
+        head.push_str("import 'package:lottie/lottie.dart' show LottieComposition;\n");
+        body.push_str(crate::codegen_helpers::LOTTIE_HELPER);
     }
     if kinds.contains(&Kind::Tooltip) {
         head.push_str("import 'package:aligned_tooltip/aligned_tooltip.dart';\n");
@@ -2125,7 +2111,8 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     }
     if kinds.contains(&Kind::PdfViewer) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:pdfx/pdfx.dart';\nimport 'package:internet_file/internet_file.dart';\n");
-        body.push_str(crate::codegen_helpers::PDF_HELPER);
+        let proxies: Vec<String> = FF_CORS_PROXIES.iter().map(|(_, url)| dart_str(url)).collect();
+        body.push_str(&crate::codegen_helpers::PDF_HELPER.replace("/*FF_CORS_PROXIES*/", &proxies.join(", ")));
     }
     CodeFile { path: "lib/flutter_flow/flutter_flow_widgets.dart".into(), text: head + &body }
 }
@@ -2171,8 +2158,11 @@ class FFEmbed extends StatelessWidget {
 }
 
 class FFSwipeableStack extends StatefulWidget {
-  const FFSwipeableStack({super.key, required this.children, this.height = 280, this.loop = false, this.direction = 'All', this.displayCount = 3, this.nextCardScale = 0.9, this.maxAngle = 30, this.threshold = 0.5, this.backCardOffset = const Offset(0, 40)});
+  const FFSwipeableStack({super.key, required this.children, this.height = 280, this.loop = false, this.direction = 'All', this.displayCount = 3, this.nextCardScale = 0.9, this.maxAngle = 30, this.threshold = 0.5, this.backCardOffset = const Offset(0, 40), this.cardPadding = EdgeInsets.zero, this.controller});
   final List<Widget> children;
+  /// Card Padding, around each card.
+  final EdgeInsetsGeometry cardPadding;
+  final FFSwipeableStackController? controller;
   final double height;
   final bool loop;
   final String direction;
@@ -2186,9 +2176,64 @@ class FFSwipeableStack extends StatefulWidget {
   State<FFSwipeableStack> createState() => _FFSwipeableStackState();
 }
 
+/// The Swipeable Stack actions (a swipe in each direction, Undo) and Reset Swipeable Stack on an FFSwipeableStack.
+class FFSwipeableStackController {
+  _FFSwipeableStackState? _state;
+  void swipeLeft() => _state?._next();
+  void swipeRight() => _state?._next();
+  void swipeUp() => _state?._next();
+  void swipeDown() => _state?._next();
+  void undo() => _state?._undo();
+  void reset() => _state?._reset();
+}
+
 class _FFSwipeableStackState extends State<FFSwipeableStack> {
   int top = 0;
   Offset drag = Offset.zero;
+  final List<int> history = [];
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?._state = this;
+  }
+
+  @override
+  void didUpdateWidget(FFSwipeableStack old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      if (old.controller?._state == this) old.controller?._state = null;
+      widget.controller?._state = this;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller?._state == this) widget.controller?._state = null;
+    super.dispose();
+  }
+
+  void _next() {
+    final n = widget.children.length;
+    if (n == 0 || (!widget.loop && top >= n)) return;
+    setState(() {
+      history.add(top);
+      top = widget.loop ? (top + 1) % n : top + 1;
+      drag = Offset.zero;
+    });
+  }
+
+  void _undo() {
+    if (history.isEmpty) return;
+    setState(() => top = history.removeLast());
+  }
+
+  void _reset() => setState(() {
+        top = 0;
+        history.clear();
+      });
+
+  Widget card(int index) => Padding(padding: widget.cardPadding, child: widget.children[index]);
 
   @override
   Widget build(BuildContext context) {
@@ -2210,17 +2255,14 @@ class _FFSwipeableStackState extends State<FFSwipeableStack> {
                 child: k > 0
                     ? Transform.translate(
                         offset: widget.backCardOffset * k.toDouble(),
-                        child: Transform.scale(scale: math.pow(widget.nextCardScale, k).toDouble(), child: widget.children[(top + k) % n]),
+                        child: Transform.scale(scale: math.pow(widget.nextCardScale, k).toDouble(), child: card((top + k) % n)),
                       )
                     : GestureDetector(
                         onPanUpdate: (d) => setState(() => drag += Offset(horizontal ? d.delta.dx : 0, vertical ? d.delta.dy : 0)),
-                        onPanEnd: (_) => setState(() {
-                          if (drag.distance > w * widget.threshold) top = widget.loop ? (top + 1) % n : top + 1;
-                          drag = Offset.zero;
-                        }),
+                        onPanEnd: (_) => drag.distance > w * widget.threshold ? _next() : setState(() => drag = Offset.zero),
                         child: Transform.translate(
                           offset: drag,
-                          child: Transform.rotate(angle: (drag.dx / w).clamp(-1.0, 1.0) * widget.maxAngle * math.pi / 180, child: widget.children[top % n]),
+                          child: Transform.rotate(angle: (drag.dx / w).clamp(-1.0, 1.0) * widget.maxAngle * math.pi / 180, child: card(top % n)),
                         ),
                       ),
               ),
@@ -2817,9 +2859,12 @@ class _FlutterFlowCountControllerState extends State<FlutterFlowCountController>
 }
 
 class FlutterFlowTimer extends StatefulWidget {
-  const FlutterFlowTimer({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000});
+  const FlutterFlowTimer({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000, this.textAlign, this.overflow, this.controller});
+  final FlutterFlowTimerController? controller;
   final int initialTime;
   final TextStyle? style;
+  final TextAlign? textAlign;
+  final TextOverflow? overflow;
   final bool countUp;
   final String format;
   final int updateInterval;
@@ -2828,15 +2873,54 @@ class FlutterFlowTimer extends StatefulWidget {
   State<FlutterFlowTimer> createState() => _FlutterFlowTimerState();
 }
 
+/// The Timer actions on a FlutterFlowTimer: Start, Pause, Reset (to its initial time) and Stop (paused and reset).
+class FlutterFlowTimerController {
+  _FlutterFlowTimerState? _state;
+  void start() => _state?._start();
+  void pause() => _state?._pause();
+  void reset() => _state?._reset();
+  void stop() {
+    _state?._pause();
+    _state?._reset();
+  }
+}
+
 class _FlutterFlowTimerState extends State<FlutterFlowTimer> {
   late int ms = widget.initialTime;
   Timer? timer;
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller?._state = this;
+  }
+
+  @override
+  void didUpdateWidget(FlutterFlowTimer old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      if (old.controller?._state == this) old.controller?._state = null;
+      widget.controller?._state = this;
+    }
+  }
+
+  @override
   void dispose() {
+    if (widget.controller?._state == this) widget.controller?._state = null;
     timer?.cancel();
     super.dispose();
   }
+
+  void _start() {
+    if (timer?.isActive ?? false) return;
+    setState(() => timer = Timer.periodic(Duration(milliseconds: widget.updateInterval), (_) => setState(() {
+          ms = widget.countUp ? ms + widget.updateInterval : (ms > widget.updateInterval ? ms - widget.updateInterval : 0);
+        })));
+  }
+
+  void _pause() => setState(() => timer?.cancel());
+
+  void _reset() => setState(() => ms = widget.initialTime);
 
   String _text() {
     final s = ms ~/ 1000;
@@ -2853,16 +2937,8 @@ class _FlutterFlowTimerState extends State<FlutterFlowTimer> {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: () => setState(() {
-          if (timer?.isActive ?? false) {
-            timer!.cancel();
-          } else {
-            timer = Timer.periodic(Duration(milliseconds: widget.updateInterval), (_) => setState(() {
-              ms = widget.countUp ? ms + widget.updateInterval : (ms > widget.updateInterval ? ms - widget.updateInterval : 0);
-            }));
-          }
-        }),
-        child: Text(_text(), style: widget.style),
+        onTap: () => (timer?.isActive ?? false) ? _pause() : _start(),
+        child: Text(_text(), style: widget.style, textAlign: widget.textAlign, overflow: widget.overflow),
       );
 }
 
@@ -3103,7 +3179,9 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
             format!("{ty}? {}, ", crate::actions::ident(&v.name))
         }).collect();
         let mut g = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
+        crate::actions::IN_ACTION_BLOCK.with(|b| b.set(true));
         g.actions(1, &block.actions);
+        crate::actions::IN_ACTION_BLOCK.with(|b| b.set(false));
         if !block.description.trim().is_empty() { b.push_str(&format!("\n/// {}", block.description.trim().replace('\n', "\n/// "))); }
         b.push_str(&format!("\nFuture {name}(BuildContext context, {{{params}dynamic data}}) async {{\n{}}}\n", g.out));
     }
@@ -3233,16 +3311,6 @@ pub fn widget_code(project: &Project, node: &Node) -> String {
 #[cfg(test)]
 mod widget_dump {
     use super::*;
-
-    #[test]
-    fn proxy_region_follows_the_continent() {
-        assert_eq!(FF_CORS_PROXIES[proxy_region("America/New_York")].0, "americas");
-        assert_eq!(FF_CORS_PROXIES[proxy_region("America/Sao_Paulo")].0, "americas");
-        assert_eq!(FF_CORS_PROXIES[proxy_region("Australia/Sydney")].0, "asia");
-        assert_eq!(FF_CORS_PROXIES[proxy_region("Asia/Tokyo")].0, "asia");
-        assert_eq!(FF_CORS_PROXIES[proxy_region("Africa/Lagos")].0, "emea");
-        assert_eq!(FF_CORS_PROXIES[proxy_region("Europe/Zurich")].0, "emea");
-    }
 
     #[test]
     fn dump_default_widgets() {

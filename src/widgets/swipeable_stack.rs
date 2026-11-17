@@ -4,8 +4,9 @@
 //! (`ROWS`); the card the canvas shows is the "Active Page" selector above Visibility, shared with PageView
 //! (`page_view::active_page`, spec "active_page"). The Swipeable Stack actions are in actions.rs.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): Card Padding is shown and saved, never exported; the ⚙ of Card
-//! Display Count, Swipe Threshold, Max Angle and the Back Card Offset are shown and saved, never exported.
+//! Fixed (PLAN_MIGRATION.md, bugs): Card Padding (cardPadding) and the ⚙ of Card Display Count, Swipe Threshold, Max
+//! Angle and the Back Card Offset are exported (they were shown and saved only); the Swipeable Stack actions reach the
+//! stack's controller (`_ffSwipeableStackControllers`; they were exported as comments).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -43,17 +44,17 @@ static PROPS: [PropSpec; 10] = [
     spec_prop!("direction", "Allowed Swipe Direction", PropType::Choice(&["all", "horizontal", "vertical"]), SpecValue::Choice(DIRECTIONS), "direction", Some("direction"),
         "the directions a card can be swiped in; null: all"),
     spec_prop!("displayCount", "Card Display Count", PropType::Number, SpecValue::Number, "count", Some("count"),
-        "the cards shown at once (rounded, at least 1); null: 3; its ⚙ isn't exported"),
+        "the cards shown at once (rounded, at least 1); null: 3"),
     spec_prop!("nextCardScale", "Next Card Scale", PropType::Number, SpecValue::Number, "scale", Some("scale"), "the scale of each card behind the top one; null: 0.9"),
     spec_prop!("threshold", "Swipe Threshold", PropType::Number, SpecValue::Number, "threshold", Some("threshold"),
-        "the share of the width a card must be dragged to go; null or empty: 0.5; its ⚙ isn't exported"),
+        "the share of the width a card must be dragged to go; null or empty: 0.5"),
     spec_prop!("maxAngle", "Max Angle", PropType::Number, SpecValue::Number, "max_angle", Some("max_angle"),
-        "the card's rotation (degrees) at a full width's drag; null or empty: 30; its ⚙ isn't exported"),
+        "the card's rotation (degrees) at a full width's drag; null or empty: 30"),
     spec_prop!("backCardOffsetX", "Back Card Offset › Horizontal", PropType::Number, SpecValue::Number, "offset_x", Some("offset_x"),
-        "backCardOffset's dx for each card behind; null or empty: 0; its ⚙ isn't exported"),
+        "backCardOffset's dx for each card behind; null or empty: 0"),
     spec_prop!("backCardOffsetY", "Back Card Offset › Vertical", PropType::Number, SpecValue::Number, "offset_y", Some("offset_y"),
-        "backCardOffset's dy for each card behind; null or empty: 40; its ⚙ isn't exported"),
-    spec_prop!("cardPadding", "Card Padding", PropType::Object, SpecValue::Padding, "card_pad", None, "[start, top, end, bottom]; null: none; not exported"),
+        "backCardOffset's dy for each card behind; null or empty: 40"),
+    spec_prop!("cardPadding", "Card Padding", PropType::Object, SpecValue::Padding, "card_pad", None, "the padding around each card, [start, top, end, bottom]; null: none"),
     // The card the canvas shows: the selector PageView and Carousel have.
     super::page_view::ACTIVE_PAGE,
 ];
@@ -70,15 +71,25 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let cards = g.block(ind + 1, |g, at| {
         if !g.dynamic_list(n, at, "", None) { g.list(&n.children, at); }
     });
-    Call::new("FFSwipeableStack")
+    // The offsets from variables (their ⚙): not a const Offset then.
+    let (dx, dy) = (g.number(p, "offset_x", ws::opt(p, k, "offset_x").unwrap_or(0.0)), g.number(p, "offset_y", ws::opt(p, k, "offset_y").unwrap_or(40.0)));
+    let constant = if p.bindings.contains_key("offset_x") || p.bindings.contains_key("offset_y") { "" } else { "const " };
+    let count = crate::bindings::dart_value(g.project, p, "count").map_or_else(|| (ws::num(p, k, "count").round() as i64).max(1).to_string(), |v| format!("({v}).round()"));
+    let pad = ws::pad(p, k, "card_pad");
+    let mut c = Call::new("FFSwipeableStack")
         .inline(format!("height: {:.1}", g.number(p, "height", p.height)))
         .inline(format!("loop: {}", g.spec_on(p, k, "loop")))
         .inline(format!("direction: {}", g.spec_text(p, k, "direction")))
-        .inline(format!("displayCount: {}", (ws::num(p, k, "count").round() as i64).max(1)))
+        .inline(format!("displayCount: {count}"))
         .inline(format!("nextCardScale: {:.2}", g.number(p, "scale", ws::num(p, k, "scale"))))
-        .inline(format!("maxAngle: {:.1}", ws::opt(p, k, "max_angle").unwrap_or(30.0)))
-        .inline(format!("threshold: {:.2}", ws::opt(p, k, "threshold").unwrap_or(0.5)))
-        .inline(format!("backCardOffset: const Offset({:.1}, {:.1})", ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(40.0)))
+        .inline(format!("maxAngle: {:.1}", g.number(p, "max_angle", ws::opt(p, k, "max_angle").unwrap_or(30.0))))
+        .inline(format!("threshold: {:.2}", g.number(p, "threshold", ws::opt(p, k, "threshold").unwrap_or(0.5))))
+        .inline(format!("backCardOffset: {constant}Offset({dx:.1}, {dy:.1})"));
+    if pad != [0.0; 4] {
+        c = c.inline(format!("cardPadding: {}", crate::codegen::edge(&pad)));
+    }
+    // The Swipeable Stack actions' controller (actions::controller_fields).
+    c.inline(format!("controller: _ffSwipeableStackControllers['{}'] ??= FFSwipeableStackController()", n.id))
         .inline("children:")
         .open()
         .children(cards)
@@ -110,15 +121,43 @@ mod tests {
         set(&mut p, json!({ "loop": true, "direction": "vertical", "displayCount": 4.6, "nextCardScale": 0.75, "threshold": 0.25, "maxAngle": 15, "backCardOffsetX": 2,
             "backCardOffsetY": -6, "cardPadding": [1, 2, 3, 4], "activePage": 2 })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 5, nextCardScale: 0.75, maxAngle: 15.0, threshold: 0.25, backCardOffset: const Offset(2.0, -6.0), children:\n"), "{code}");
+        assert!(code.contains(&format!("FFSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 5, nextCardScale: 0.75, maxAngle: 15.0, threshold: 0.25, backCardOffset: const Offset(2.0, -6.0), \
+            cardPadding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), controller: _ffSwipeableStackControllers['{id}'] ??= FFSwipeableStackController(), children:\n")), "{code}");
         let spec = &p.pages[0].root.find(id).unwrap().props.spec;
         assert_eq!((spec.get("direction").map(String::as_str), spec.get("card_pad").map(String::as_str), spec.get("active_page").map(String::as_str)), (Some("Vertical"), Some("1,2,3,4"), Some("2")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["direction"], &view["props"]["cardPadding"], &view["props"]["activePage"]), (&json!("vertical"), &json!([1, 2, 3, 4]), &json!(2)));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "loop": null, "direction": null, "displayCount": null, "nextCardScale": null, "threshold": null, "maxAngle": null, "backCardOffsetX": null, "backCardOffsetY": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), children:\n"));
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains(&format!("FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, \
+            backCardOffset: const Offset(0.0, 40.0), cardPadding: EdgeInsetsDirectional.fromSTEB(1.0, 2.0, 3.0, 4.0), \
+            controller: _ffSwipeableStackControllers['{id}'] ??= FFSwipeableStackController(), children:\n")));
         let e = set(&mut p, json!({ "direction": "diagonal" })).unwrap_err();
         assert!(e.contains("\"direction\" is one of all, horizontal, vertical"), "{e}");
+    }
+
+    /// Card Padding and the ⚙ of Card Display Count, Swipe Threshold, Max Angle and the Back Card Offset are exported;
+    /// the Swipeable Stack actions reach the stack's controller.
+    #[test]
+    fn the_stack_takes_its_settings_and_its_actions() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Swipe");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        let mut stack = Node::new(Kind::SwipeableStack);
+        stack.id = 7731;
+        stack.props.spec.insert("card_pad".into(), "4,8,4,8".into());
+        for key in ["count", "threshold", "max_angle", "offset_y"] {
+            stack.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
+        }
+        let mut button = Node::new(Kind::Button);
+        let action = |kind: &str, a: &str| { let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap()); c.params.insert("widget".into(), "7731".into()); c.params.insert("action".into(), a.into()); Action::Do(c) };
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("swipeable_stack", "Swipe Right"), action("swipeable_stack", "Undo"), action("clear_swipeable_stack", "")] });
+        p.pages[0].root.children = vec![stack, button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("displayCount: (FFAppState().value).round(), nextCardScale: 0.90, maxAngle: (FFAppState().value).toDouble(), threshold: (FFAppState().value).toDouble(), \
+            backCardOffset: Offset(0.0, (FFAppState().value).toDouble()), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), \
+            controller: _ffSwipeableStackControllers['7731'] ??= FFSwipeableStackController(), children:"), "{code}");
+        for method in ["swipeRight", "undo", "reset"] { assert!(code.contains(&format!("_ffSwipeableStackControllers['7731']?.{method}();")), "{code}"); }
+        assert!(!code.contains("needs its online service"), "{code}");
     }
 }

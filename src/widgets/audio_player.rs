@@ -6,13 +6,16 @@
 //! `widgets_file`), written only when the project has one; the Play Sound / Stop Sound actions (just_audio) are in
 //! actions.rs. Its rows are spec rows (`ROWS`).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): Pause on Forward Navigation (and its ⚙) and Play in Background aren't
-//! exported, nor the Title Text Style's Text Align and Text Overflow Replacement; the stored `text`, `label`, `fill`
-//! and `radius` of a new player (Audio title, a sample address) have no row and are never exported.
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the stored `text`, `label`, `fill` and `radius` of a new player (Audio
+//! title, a sample address) have no row and are never exported. Fixed: Pause on Forward Navigation (and its ⚙) and Play
+//! in Background are FFAudioPlayer's pauseOnNavigate and playInBackground, the Title Text Style's Text Align and Text
+//! Overflow Replacement its titleAlign and titleOverflow (they were shown and saved only); italic, underline and
+//! strikethrough, which the panel has no Styling row for (right/strips/audioplayer), are neither the agent's nor
+//! exported (they were exported, invisible in the panel).
 
 use super::panel::{spec_rows, Editor, Row};
-use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
-use super::video_player::{IS_ASSET, PAUSE_ON_NAVIGATION};
+use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE};
+use super::video_player::{pause_on_navigation, IS_ASSET, PAUSE_ON_NAVIGATION};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -51,13 +54,13 @@ pub(crate) static ROWS: &[R] = &[
 /// Play in Background (label, the agent's name).
 const BACKGROUND: &[(&str, &str)] = &[("Disabled, restore on foreground", "disabledRestoreOnForeground"), ("Disabled", "disabled"), ("Enabled", "enabled")];
 
-static PROPS: [PropSpec; 27] = [
+static PROPS: [PropSpec; 24] = [
     spec_prop!("title", "Title", PropType::Text, SpecValue::Text, "title", Some("title"), "the title above the track; null: none"),
     PropSpec { label: "Audio Type", help: "the url is an asset of the app (Audio Type Asset); false: a network address (Network); null: false", ..IS_ASSET },
     spec_prop!("url", "Path", PropType::Text, SpecValue::Text, "path", Some("path"), "the audio file's address or asset path; null: a sample file"),
     PAUSE_ON_NAVIGATION,
     spec_prop!("playInBackground", "Play in Background", PropType::Choice(&["disabledRestoreOnForeground", "disabled", "enabled"]), SpecValue::Choice(BACKGROUND),
-        "background", None, "null: disabledRestoreOnForeground; not exported"),
+        "background", None, "assets_audio_player's PlayInBackground; null: disabledRestoreOnForeground"),
     spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "the player's background; null: Secondary Background; \"\": none"),
     spec_prop!("playbackButtonColor", "Playback Button Color", PropType::Color, SpecValue::Color, "button", Some("button"), "null: Primary; \"\": the helper's own"),
     spec_prop!("activeTrackColor", "Active Track Color", PropType::Color, SpecValue::Color, "active", Some("active"), "null: Primary; \"\": the helper's own"),
@@ -72,11 +75,8 @@ static PROPS: [PropSpec; 27] = [
     COLOR,
     LINE_HEIGHT,
     LETTER_SPACING,
-    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..ITALIC },
-    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..UNDERLINE },
-    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..LINE_THROUGH },
-    PropSpec { help: "shown in the panel; not exported", ..TEXT_ALIGN },
-    PropSpec { help: "shown in the panel; not exported", ..OVERFLOW },
+    PropSpec { help: "the title's textAlign", ..TEXT_ALIGN },
+    PropSpec { help: "the title's overflow", ..OVERFLOW },
     SHADOWS,
     spec_prop!("durationThemeStyle", "Playback Duration Text Style › Theme Text Style", PropType::Text, SpecValue::Text, "duration.style", None,
         "the playback duration's theme text style; null: Label Medium"),
@@ -95,18 +95,32 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
+    // No Styling row in the panel (right/strips/audioplayer): the title is never italic, underlined or struck through.
+    let mut title = p.clone();
+    (title.italic, title.underline, title.button.strikethrough) = (false, false, false);
     let mut c = Call::new("FFAudioPlayer")
         .one_line()
         .arg("url", g.spec_text(p, k, "path"))
         .arg("isAsset", (ws::text(p, k, "source") == "Asset").to_string())
         .arg("title", g.spec_text(p, k, "title"))
-        .arg("titleStyle", g.text_style_code(p, if p.style.is_empty() { "Title Large" } else { &p.style }))
+        .arg("titleStyle", g.text_style_code(&title, if p.style.is_empty() { "Title Large" } else { &p.style }))
         .arg("elevation", format!("{:.1}", g.number(p, "elevation", ws::num(p, k, "elevation"))))
         .arg("durationTextStyle", g.spec_style(p, k, "duration"));
     for (key, arg) in [("fill", "fillColor"), ("button", "playbackButtonColor"), ("active", "activeTrackColor"), ("inactive", "inactiveTrackColor")] {
         if let Some(color) = g.spec_color(p, k, key) {
             c = c.arg(arg, color);
         }
+    }
+    for (name, value) in super::text::align_overflow(p) {
+        c = c.arg(if name == "textAlign" { "titleAlign" } else { "titleOverflow" }, value);
+    }
+    if let Some(pause) = pause_on_navigation(g, p, k) {
+        c = c.arg("pauseOnNavigate", pause);
+    }
+    // Play in Background, by name (FFAudioPlayer reads assets_audio_player's PlayInBackground).
+    let background = BACKGROUND.iter().find(|(label, _)| *label == ws::text(p, k, "background")).map_or("disabledRestoreOnForeground", |(_, name)| *name);
+    if background != "disabledRestoreOnForeground" {
+        c = c.arg("playInBackground", crate::codegen::dart_str(background));
     }
     c
 }
@@ -141,7 +155,7 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("FFAudioPlayer(url: 'assets/audios/a.mp3', isAsset: true, title: 'Hi', titleStyle: FlutterFlowTheme.of(context).bodyLarge, elevation: 3.0, \
             durationTextStyle: FlutterFlowTheme.of(context).bodySmall.override(fontSize: 12.0, color: FlutterFlowTheme.of(context).primary), fillColor: Color(0xFF112233), \
-            playbackButtonColor: FlutterFlowTheme.of(context).secondary, inactiveTrackColor: FlutterFlowTheme.of(context).alternate),"), "{code}");
+            playbackButtonColor: FlutterFlowTheme.of(context).secondary, inactiveTrackColor: FlutterFlowTheme.of(context).alternate, playInBackground: 'enabled'),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("background").map(String::as_str), stored.spec.get("duration.size").map(String::as_str)), (Some("Enabled"), Some("12")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -149,5 +163,25 @@ mod tests {
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         let e = set(&mut p, json!({ "playInBackground": "always" })).unwrap_err();
         assert!(e.contains("\"playInBackground\" is one of"), "{e}");
+    }
+
+    /// Pause on Forward Navigation (and its ⚙), Play in Background and the title's Text Align / Overflow are exported;
+    /// italic, underline and strikethrough (no Styling row in the panel) aren't.
+    #[test]
+    fn the_player_takes_its_shown_settings_only() {
+        let mut p = Project::blank("Audio");
+        p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
+        let mut audio = Node::new(Kind::AudioPlayer);
+        audio.props.spec.insert("background".into(), "Enabled".into());
+        audio.props.text_align = crate::model::TextAlignment::Center;
+        audio.props.text_overflow = Some(crate::model::TextOverflowMode::Clip);
+        audio.props.italic = true;
+        audio.props.underline = true;
+        audio.props.bindings.insert("pause_nav".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
+        p.pages[0].root.children.push(audio);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("titleAlign: TextAlign.center, titleOverflow: TextOverflow.clip, pauseOnNavigate: FFAppState().flag, playInBackground: 'enabled'),"), "{code}");
+        assert!(!code.contains("FontStyle.italic") && !code.contains("TextDecoration"), "{code}");
+        assert!(crate::widgets::schema(Kind::AudioPlayer).unwrap()["props"].get("italic").is_none());
     }
 }

@@ -178,20 +178,22 @@ text 1240 1231.5 dd976dff "\u{e986}"
 text 1149 1257 e6e7eaff "App State · value"
 rect 1261.6 1261 24.6 16 fill 1e2024ff stroke 1 333c43ff
 text 1269.6 1261 b4b4b4ff "×"
-text 1149 1296.5 e6e7eaff "Show Full Screen Control"
-rect 1443 1294 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 1304 7 ffffffff
-text 1149 1331.5 e6e7eaff "Pause on Forward Navigation"
-text 1326.8 1331.5 dd976dff "\u{e986}"
-text 1149 1357 e6e7eaff "App State · value"
-rect 1261.6 1361 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1361 b4b4b4ff "×"
-text 1149 1391.5 e6e7eaff "Strict related videos"
-text 1272 1391.5 dd976dff "\u{e986}"
-text 1149 1417 e6e7eaff "App State · value"
-rect 1261.6 1421 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1421 b4b4b4ff "×"
-line 1149 1452 1477 1452 1 2a2c31ff
+text 1149 1291.5 e6e7eaff "Show Full Screen Control"
+text 1302.5 1291.5 dd976dff "\u{e986}"
+text 1149 1317 e6e7eaff "App State · value"
+rect 1261.6 1321 24.6 16 fill 1e2024ff stroke 1 333c43ff
+text 1269.6 1321 b4b4b4ff "×"
+text 1149 1351.5 e6e7eaff "Pause on Forward Navigation"
+text 1326.8 1351.5 dd976dff "\u{e986}"
+text 1149 1377 e6e7eaff "App State · value"
+rect 1261.6 1381 24.6 16 fill 1e2024ff stroke 1 333c43ff
+text 1269.6 1381 b4b4b4ff "×"
+text 1149 1411.5 e6e7eaff "Strict related videos"
+text 1272 1411.5 dd976dff "\u{e986}"
+text 1149 1437 e6e7eaff "App State · value"
+rect 1261.6 1441 24.6 16 fill 1e2024ff stroke 1 333c43ff
+text 1269.6 1441 b4b4b4ff "×"
+line 1149 1472 1477 1472 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

@@ -9,6 +9,22 @@ use crate::model::{ColorRef, Node, Project, Props, TextAlignment, TextOverflowMo
 use serde_json::json;
 
 pub(super) const ALIGNS: &[&str] = &["start", "center", "end", "justify"];
+
+/// The text block's Text Align and Text Overflow Replacement as a Text's arguments (`textAlign`, `overflow`), each only
+/// when set, as the Text arm writes them: the Timer's, ProgressBar's, Tooltip's and AudioPlayer's text.
+pub(super) fn align_overflow(p: &Props) -> Vec<(&'static str, String)> {
+    let mut args = vec![];
+    if p.text_align != TextAlignment::Start {
+        args.push(("textAlign", format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" })));
+    }
+    if let Some(mode) = p.text_overflow { args.push(("overflow", mode.dart().to_string())); }
+    args
+}
+
+/// `, textAlign: …, overflow: …` (each only when set) to close a `Text(…` written on one line.
+pub(super) fn align_overflow_tail(p: &Props) -> String {
+    align_overflow(p).into_iter().map(|(name, value)| format!(", {name}: {value}")).collect()
+}
 pub(super) const OVERFLOWS: &[&str] = &["clip", "ellipsis", "fade", "visible"];
 
 pub static SPEC: WidgetSpec = WidgetSpec {

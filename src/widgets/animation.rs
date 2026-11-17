@@ -5,9 +5,12 @@
 //! Lottie's frames for the canvas by crate::lottie. Their rows are spec rows (`LOTTIE_ROWS`, `RIVE_ROWS`); the stored
 //! `label` (the path of old projects) stays a stored field, still read by the export while no Path is typed.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Path, Width and Height are shown and saved, never exported; a
-//! Rive's Animation Type and Auto Animate (and its ⚙) aren't exported; the Lottie and Rive actions are exported as
-//! comments.
+//! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Path, Width and Height are exported (they were shown and saved only), and
+//! an emptied Width or Height is left out (it was written 0.0). A Rive's animations are its controllers (kept by widget
+//! id in `_ffRiveControllers`): Animation Type picks OneShotAnimation (Once) or SimpleAnimation (Loop), Auto Animate
+//! (and its ⚙) their autoplay (both were shown and saved only; RiveAnimation always played its animations); the Rive
+//! Animation action plays or pauses them. A Lottie a Lottie Animation action targets is in FFLottieAnimation, whose
+//! controller (`_ffLottieControllers`) the action drives (the actions were exported as comments).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{from, spec_prop, spec_size_prop, spec_value, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -76,30 +79,31 @@ const SOURCE_PROP: PropSpec = spec_prop!("source", "Animation Source", PropType:
 static LOTTIE_PROPS: [PropSpec; 8] = [
     SOURCE_PROP,
     spec_prop!("path", "Path", PropType::Text, SpecValue::Text, "path", Some("path"),
-        "the .json file's address or asset path; null: the stored label of an old project when there is one, else a sample animation; its ⚙ isn't exported"),
+        "the .json file's address or asset path; null: the stored label of an old project when there is one, else a sample animation"),
     spec_prop!("animate", "Auto Animate", PropType::Bool, SpecValue::Bool, "auto", Some("auto"), "plays on start; null: true"),
     PropSpec { name: "repeat", label: "Animation Type", ty: PropType::Bool, optional: true, help: "loops (Animation Type Loop); false: once; null: true", binding: None,
         fields: &["spec.type"], get: repeat_value, set: set_repeat },
     spec_prop!("frameRate", "Frame Rate", PropType::Number, SpecValue::Number, "frame_rate", None, "FrameRate's frames per second; null or \"\": the file's"),
     // Not `width` / `height`: the stored ones are the widget's own (not exported).
-    spec_size_prop!("animationWidth", "Width", "w", "Lottie's width: a number, \"<n>%\" of the screen width, or \"inf\"; null: 200; its ⚙ isn't exported"),
-    spec_size_prop!("animationHeight", "Height", "h", "Lottie's height: a number, \"<n>%\" of the screen height, or \"inf\"; null: 200; its ⚙ isn't exported"),
+    spec_size_prop!("animationWidth", "Width", "w", "Lottie's width: a number, \"<n>%\" of the screen width, or \"inf\"; null: 200"),
+    spec_size_prop!("animationHeight", "Height", "h", "Lottie's height: a number, \"<n>%\" of the screen height, or \"inf\"; null: 200"),
     spec_prop!("fit", "Box Fit", PropType::Choice(FIT_NAMES), SpecValue::Choice(FITS), "fit", None, "BoxFit; null: contain"),
 ];
 
 static RIVE_PROPS: [PropSpec; 10] = [
     SOURCE_PROP,
     spec_prop!("path", "Path", PropType::Text, SpecValue::Text, "path", Some("path"),
-        "the .riv file's address or asset path; null: the stored label of an old project when there is one, else a sample animation; its ⚙ isn't exported"),
+        "the .riv file's address or asset path; null: the stored label of an old project when there is one, else a sample animation"),
     spec_prop!("artboard", "Artboard", PropType::Text, SpecValue::Text, "artboard", None, "the artboard's name (trimmed; empty: the file's first); null: New Artboard"),
     PropSpec { name: "animations", label: "Animations", ty: PropType::Object, optional: true, help: "the names of the animations played, a list of texts; null: [\"Main Loop\"]",
         binding: None, fields: &["spec.animations"], get: animations_value, set: set_animations },
-    spec_prop!("animationType", "Animation Type", PropType::Choice(&["once", "loop"]), SpecValue::Choice(RIVE_TYPES), "type", None, "once or loop; null: once; not exported"),
-    spec_prop!("animate", "Auto Animate", PropType::Bool, SpecValue::Bool, "auto", Some("auto"), "plays on start; null: true; not exported (nor its ⚙)"),
+    spec_prop!("animationType", "Animation Type", PropType::Choice(&["once", "loop"]), SpecValue::Choice(RIVE_TYPES), "type", None,
+        "once (OneShotAnimation) or loop (SimpleAnimation); null: once"),
+    spec_prop!("animate", "Auto Animate", PropType::Bool, SpecValue::Bool, "auto", Some("auto"), "plays on start (the controllers' autoplay); null: true"),
     spec_prop!("previewAnimations", "Preview Animations", PropType::Bool, SpecValue::Bool, "preview", None, "the canvas plays the animations; null: false; not exported"),
     // Not `width` / `height`: the stored ones are the widget's own (not exported).
-    spec_size_prop!("animationWidth", "Width", "w", "the Container's width: a number, \"<n>%\" of the screen width, or \"inf\"; null: 150; its ⚙ isn't exported"),
-    spec_size_prop!("animationHeight", "Height", "h", "the Container's height: a number, \"<n>%\" of the screen height, or \"inf\"; null: 130; its ⚙ isn't exported"),
+    spec_size_prop!("animationWidth", "Width", "w", "the Container's width: a number, \"<n>%\" of the screen width, or \"inf\"; null: 150"),
+    spec_size_prop!("animationHeight", "Height", "h", "the Container's height: a number, \"<n>%\" of the screen height, or \"inf\"; null: 130"),
     spec_prop!("fit", "Box Fit", PropType::Choice(FIT_NAMES), SpecValue::Choice(FITS), "fit", None, "BoxFit; null: cover"),
 ];
 
@@ -157,6 +161,11 @@ fn path(p: &Props, kind: Kind) -> String {
     if !p.spec.contains_key("path") && !p.label.is_empty() { p.label.clone() } else { crate::widget_specs::text(p, kind, "path") }
 }
 
+/// The path as Dart: the variable on the Path's ⚙, else the path written.
+fn path_code(g: &Gen, p: &Props, kind: Kind) -> String {
+    crate::bindings::dart_value(g.project, p, "path").unwrap_or_else(|| dart_str(&path(p, kind)))
+}
+
 /// `network` or `asset`, the constructor of the source.
 fn constructor(p: &Props, kind: Kind) -> &'static str {
     if crate::widget_specs::text(p, kind, "source") == "Asset" { "asset" } else { "network" }
@@ -170,9 +179,11 @@ pub fn lottie_code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let mut c = Call::new(&format!("Lottie.{}", constructor(p, k)))
         .one_line()
-        .inline(dart_str(&path(p, k)))
-        .arg("width", ws::dim(p, k, "w"))
-        .arg("height", ws::dim(p, k, "h"))
+        .inline(path_code(g, p, k));
+    for (key, name) in [("w", "width"), ("h", "height")] {
+        if let Some(v) = ws::bound_dim(g.project, p, k, key) { c = c.arg(name, v); }
+    }
+    let mut c = c
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))))
         .arg("animate", g.spec_on(p, k, "auto"));
     if ws::text(p, k, "type") != "Loop" {
@@ -181,26 +192,45 @@ pub fn lottie_code(g: &Gen, n: &Node) -> Call {
     if let Some(f) = ws::opt(p, k, "frame_rate") {
         c = c.arg("frameRate", format!("FrameRate({f:.1})"));
     }
-    c
+    if !crate::actions::lottie_is_controlled(g.project, n.id) {
+        return c;
+    }
+    // Played by the Lottie Animation actions: FFLottieAnimation's controller, Auto Animate and Animation Type its own.
+    let c = c.arg("controller", "animation").arg("onLoaded", "onLoaded");
+    Call::new("FFLottieAnimation")
+        .one_line()
+        .arg("controller", format!("_ffLottieControllers['{}'] ??= FFLottieController()", n.id))
+        .arg("animate", g.spec_on(p, k, "auto"))
+        .arg("repeat", (ws::text(p, k, "type") == "Loop").to_string())
+        .arg("builder", format!("(animation, onLoaded) => {}", c.flat()))
 }
 
 /// `Container(width: …, height: …, child: RiveAnimation.network('…', artboard: …, fit: …, animations: […]))` on one
 /// line (round19/code/RiveAnimation.dart), without the artboard or the animations when there are none.
-pub fn rive_code(n: &Node) -> Call {
+pub fn rive_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
     let animations: Vec<String> = ws::text(p, k, "animations").split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).map(dart_str).collect();
     let artboard = ws::text(p, k, "artboard");
-    let mut rive = Call::new(&format!("RiveAnimation.{}", constructor(p, k))).inline(dart_str(&path(p, k)));
+    let mut rive = Call::new(&format!("RiveAnimation.{}", constructor(p, k))).inline(path_code(g, p, k));
     if !artboard.trim().is_empty() {
         rive = rive.arg("artboard", dart_str(artboard.trim()));
     }
     rive = rive.arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     if !animations.is_empty() {
-        rive = rive.arg("animations", format!("[{}]", animations.join(", ")));
+        // Each animation's controller: played once or looping (Animation Type), on start or not (Auto Animate or its
+        // ⚙), kept by widget id for the Rive Animation action.
+        let controller = if ws::text(p, k, "type") == "Loop" { "SimpleAnimation" } else { "OneShotAnimation" };
+        let autoplay = g.spec_on(p, k, "auto");
+        let controllers: Vec<String> = animations.iter().map(|a| format!("{controller}({a}, autoplay: {autoplay})")).collect();
+        rive = rive.arg("controllers", format!("_ffRiveControllers['{}'] ??= [{}]", n.id, controllers.join(", ")));
     }
-    Call::new("Container").one_line().arg("width", ws::dim(p, k, "w")).arg("height", ws::dim(p, k, "h")).arg_call("child", rive)
+    let mut c = Call::new("Container").one_line();
+    for (key, name) in [("w", "width"), ("h", "height")] {
+        if let Some(v) = ws::bound_dim(g.project, p, k, key) { c = c.arg(name, v); }
+    }
+    c.arg_call("child", rive)
 }
 
 #[cfg(test)]
@@ -257,8 +287,8 @@ mod tests {
         set(&mut p, json!({ "source": "asset", "path": "assets/hero.riv", "artboard": "Hero", "animations": ["Intro", "Idle"], "animationType": "loop",
             "animationWidth": "inf", "animationHeight": 90, "fit": "fitWidth", "previewAnimations": true })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("Container(width: double.infinity, height: 90.0, child: RiveAnimation.asset('assets/hero.riv', artboard: 'Hero', fit: BoxFit.fitWidth, \
-            animations: ['Intro', 'Idle'])),"), "{code}");
+        assert!(code.contains(&format!("Container(width: double.infinity, height: 90.0, child: RiveAnimation.asset('assets/hero.riv', artboard: 'Hero', fit: BoxFit.fitWidth, \
+            controllers: _ffRiveControllers['{id}'] ??= [SimpleAnimation('Intro', autoplay: true), SimpleAnimation('Idle', autoplay: true)])),")), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("animations").map(String::as_str), stored.spec.get("type").map(String::as_str)), (Some("Intro, Idle"), Some("Loop")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -268,5 +298,89 @@ mod tests {
             'https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', fit: BoxFit.cover)),"));
         let e = set(&mut p, json!({ "animations": [1] })).unwrap_err();
         assert!(e.contains("\"animations\" can't be"), "{e}");
+    }
+
+    /// The ⚙ of Path, Width and Height of a Lottie and a Rive are exported; an emptied size is left out (not 0.0).
+    #[test]
+    fn path_and_size_from_variables_are_exported() {
+        fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+            n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        let mut p = Project::blank("Bugs");
+        for (name, ty, value) in [("value", crate::model::VarType::Double, "4"), ("flag", crate::model::VarType::Boolean, "true"), ("name", crate::model::VarType::String, "Ada"),
+            ("tint", crate::model::VarType::Color, "#FF5722")] {
+            p.app_state.push(crate::model::Variable::new(name, ty, value));
+        }
+        let mut lottie = Node::new(Kind::LottieAnimation);
+        bind(&mut lottie, "path", "name", "String");
+        bind(&mut lottie, "w", "value", "Double");
+        lottie.props.spec.insert("h".into(), "".into());
+        let mut rive = Node::new(Kind::RiveAnimation);
+        bind(&mut rive, "path", "name", "String");
+        bind(&mut rive, "h", "value", "Double");
+        rive.props.spec.insert("w".into(), " ".into());
+        p.pages[0].root.children = vec![lottie, rive];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Lottie.network(FFAppState().name, width: (FFAppState().value).toDouble(), fit: BoxFit.contain,"), "{code}");
+        assert!(code.contains("Container(height: (FFAppState().value).toDouble(), child: RiveAnimation.network(FFAppState().name,"), "{code}");
+    }
+
+    /// A Rive's Animation Type and Auto Animate (and its ⚙) are its controllers', kept by widget id; the Rive Animation
+    /// action plays or pauses them.
+    #[test]
+    fn a_rive_plays_its_animations_as_set_and_by_its_action() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+            n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        let mut p = Project::blank("Bugs");
+        for (name, ty, value) in [("value", crate::model::VarType::Double, "4"), ("flag", crate::model::VarType::Boolean, "true"), ("name", crate::model::VarType::String, "Ada"),
+            ("tint", crate::model::VarType::Color, "#FF5722")] {
+            p.app_state.push(crate::model::Variable::new(name, ty, value));
+        }
+        let mut once = Node::new(Kind::RiveAnimation);
+        once.id = 7701;
+        once.props.spec.insert("auto".into(), "false".into());
+        let mut looping = Node::new(Kind::RiveAnimation);
+        looping.id = 7702;
+        looping.props.spec.insert("type".into(), "Loop".into());
+        looping.props.spec.insert("animations".into(), "Idle, Run".into());
+        bind(&mut looping, "auto", "flag", "Boolean");
+        let mut button = Node::new(Kind::Button);
+        let action = |a: &str| { let mut c = crate::actions::new_call(crate::actions::def("rive_animation").unwrap()); c.params.insert("widget".into(), "7702".into()); c.params.insert("action".into(), a.into()); Action::Do(c) };
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("Play"), action("Pause")] });
+        p.pages[0].root.children = vec![once, looping, button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("controllers: _ffRiveControllers['7701'] ??= [OneShotAnimation('Main Loop', autoplay: false)])"), "{code}");
+        assert!(code.contains("controllers: _ffRiveControllers['7702'] ??= [SimpleAnimation('Idle', autoplay: FFAppState().flag), SimpleAnimation('Run', autoplay: FFAppState().flag)])"), "{code}");
+        assert!(code.contains("final Map<String, List<RiveAnimationController>> _ffRiveControllers = {};"), "{code}");
+        assert!(code.contains("for (final controller in _ffRiveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = true; }"), "{code}");
+        assert!(code.contains("for (final controller in _ffRiveControllers['7702'] ?? <RiveAnimationController>[]) { controller.isActive = false; }"), "{code}");
+        assert!(!code.contains("needs its online service"), "{code}");
+    }
+
+    /// A Lottie an action targets is played by its controller: Play, Pause and Stop.
+    #[test]
+    fn the_lottie_actions_drive_its_controller() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Bugs");
+        for (name, ty, value) in [("value", crate::model::VarType::Double, "4"), ("flag", crate::model::VarType::Boolean, "true"), ("name", crate::model::VarType::String, "Ada"),
+            ("tint", crate::model::VarType::Color, "#FF5722")] {
+            p.app_state.push(crate::model::Variable::new(name, ty, value));
+        }
+        let mut lottie = Node::new(Kind::LottieAnimation);
+        lottie.id = 7711;
+        let mut button = Node::new(Kind::Button);
+        let action = |a: &str| { let mut c = crate::actions::new_call(crate::actions::def("lottie_animation").unwrap()); c.params.insert("widget".into(), "7711".into()); c.params.insert("action".into(), a.into()); Action::Do(c) };
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("Play"), action("Pause"), action("Stop")] });
+        p.pages[0].root.children = vec![lottie, Node::new(Kind::LottieAnimation), button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FFLottieAnimation(controller: _ffLottieControllers['7711'] ??= FFLottieController(), animate: true, repeat: true, builder: (animation, onLoaded) => \
+            Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true, controller: animation, onLoaded: onLoaded)),"), "{code}");
+        // The Lottie no action targets stays as it was.
+        assert!(code.contains("            Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),"), "{code}");
+        for method in ["play", "pause", "stop"] { assert!(code.contains(&format!("_ffLottieControllers['7711']?.{method}();")), "{code}"); }
+        assert!(code.contains("final Map<String, FFLottieController> _ffLottieControllers = {};"), "{code}");
+        assert!(crate::codegen::widgets_file(&p).text.contains("class FFLottieController {"));
     }
 }

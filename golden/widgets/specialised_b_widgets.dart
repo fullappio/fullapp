@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 export 'dart:ui' show ImageFilter;
 export 'package:flip_card/flip_card.dart';
+export 'package:flip_card/flip_card_controller.dart';
 
 
 class FFApiResponse {
@@ -45,8 +46,11 @@ class FFEmbed extends StatelessWidget {
 }
 
 class FFSwipeableStack extends StatefulWidget {
-  const FFSwipeableStack({super.key, required this.children, this.height = 280, this.loop = false, this.direction = 'All', this.displayCount = 3, this.nextCardScale = 0.9, this.maxAngle = 30, this.threshold = 0.5, this.backCardOffset = const Offset(0, 40)});
+  const FFSwipeableStack({super.key, required this.children, this.height = 280, this.loop = false, this.direction = 'All', this.displayCount = 3, this.nextCardScale = 0.9, this.maxAngle = 30, this.threshold = 0.5, this.backCardOffset = const Offset(0, 40), this.cardPadding = EdgeInsets.zero, this.controller});
   final List<Widget> children;
+  /// Card Padding, around each card.
+  final EdgeInsetsGeometry cardPadding;
+  final FFSwipeableStackController? controller;
   final double height;
   final bool loop;
   final String direction;
@@ -60,9 +64,64 @@ class FFSwipeableStack extends StatefulWidget {
   State<FFSwipeableStack> createState() => _FFSwipeableStackState();
 }
 
+/// The Swipeable Stack actions (a swipe in each direction, Undo) and Reset Swipeable Stack on an FFSwipeableStack.
+class FFSwipeableStackController {
+  _FFSwipeableStackState? _state;
+  void swipeLeft() => _state?._next();
+  void swipeRight() => _state?._next();
+  void swipeUp() => _state?._next();
+  void swipeDown() => _state?._next();
+  void undo() => _state?._undo();
+  void reset() => _state?._reset();
+}
+
 class _FFSwipeableStackState extends State<FFSwipeableStack> {
   int top = 0;
   Offset drag = Offset.zero;
+  final List<int> history = [];
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?._state = this;
+  }
+
+  @override
+  void didUpdateWidget(FFSwipeableStack old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      if (old.controller?._state == this) old.controller?._state = null;
+      widget.controller?._state = this;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller?._state == this) widget.controller?._state = null;
+    super.dispose();
+  }
+
+  void _next() {
+    final n = widget.children.length;
+    if (n == 0 || (!widget.loop && top >= n)) return;
+    setState(() {
+      history.add(top);
+      top = widget.loop ? (top + 1) % n : top + 1;
+      drag = Offset.zero;
+    });
+  }
+
+  void _undo() {
+    if (history.isEmpty) return;
+    setState(() => top = history.removeLast());
+  }
+
+  void _reset() => setState(() {
+        top = 0;
+        history.clear();
+      });
+
+  Widget card(int index) => Padding(padding: widget.cardPadding, child: widget.children[index]);
 
   @override
   Widget build(BuildContext context) {
@@ -84,17 +143,14 @@ class _FFSwipeableStackState extends State<FFSwipeableStack> {
                 child: k > 0
                     ? Transform.translate(
                         offset: widget.backCardOffset * k.toDouble(),
-                        child: Transform.scale(scale: math.pow(widget.nextCardScale, k).toDouble(), child: widget.children[(top + k) % n]),
+                        child: Transform.scale(scale: math.pow(widget.nextCardScale, k).toDouble(), child: card((top + k) % n)),
                       )
                     : GestureDetector(
                         onPanUpdate: (d) => setState(() => drag += Offset(horizontal ? d.delta.dx : 0, vertical ? d.delta.dy : 0)),
-                        onPanEnd: (_) => setState(() {
-                          if (drag.distance > w * widget.threshold) top = widget.loop ? (top + 1) % n : top + 1;
-                          drag = Offset.zero;
-                        }),
+                        onPanEnd: (_) => drag.distance > w * widget.threshold ? _next() : setState(() => drag = Offset.zero),
                         child: Transform.translate(
                           offset: drag,
-                          child: Transform.rotate(angle: (drag.dx / w).clamp(-1.0, 1.0) * widget.maxAngle * math.pi / 180, child: widget.children[top % n]),
+                          child: Transform.rotate(angle: (drag.dx / w).clamp(-1.0, 1.0) * widget.maxAngle * math.pi / 180, child: card(top % n)),
                         ),
                       ),
               ),
@@ -691,9 +747,12 @@ class _FlutterFlowCountControllerState extends State<FlutterFlowCountController>
 }
 
 class FlutterFlowTimer extends StatefulWidget {
-  const FlutterFlowTimer({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000});
+  const FlutterFlowTimer({super.key, required this.initialTime, this.style, this.countUp = false, this.format = 'mm:ss', this.updateInterval = 1000, this.textAlign, this.overflow, this.controller});
+  final FlutterFlowTimerController? controller;
   final int initialTime;
   final TextStyle? style;
+  final TextAlign? textAlign;
+  final TextOverflow? overflow;
   final bool countUp;
   final String format;
   final int updateInterval;
@@ -702,15 +761,54 @@ class FlutterFlowTimer extends StatefulWidget {
   State<FlutterFlowTimer> createState() => _FlutterFlowTimerState();
 }
 
+/// The Timer actions on a FlutterFlowTimer: Start, Pause, Reset (to its initial time) and Stop (paused and reset).
+class FlutterFlowTimerController {
+  _FlutterFlowTimerState? _state;
+  void start() => _state?._start();
+  void pause() => _state?._pause();
+  void reset() => _state?._reset();
+  void stop() {
+    _state?._pause();
+    _state?._reset();
+  }
+}
+
 class _FlutterFlowTimerState extends State<FlutterFlowTimer> {
   late int ms = widget.initialTime;
   Timer? timer;
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller?._state = this;
+  }
+
+  @override
+  void didUpdateWidget(FlutterFlowTimer old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      if (old.controller?._state == this) old.controller?._state = null;
+      widget.controller?._state = this;
+    }
+  }
+
+  @override
   void dispose() {
+    if (widget.controller?._state == this) widget.controller?._state = null;
     timer?.cancel();
     super.dispose();
   }
+
+  void _start() {
+    if (timer?.isActive ?? false) return;
+    setState(() => timer = Timer.periodic(Duration(milliseconds: widget.updateInterval), (_) => setState(() {
+          ms = widget.countUp ? ms + widget.updateInterval : (ms > widget.updateInterval ? ms - widget.updateInterval : 0);
+        })));
+  }
+
+  void _pause() => setState(() => timer?.cancel());
+
+  void _reset() => setState(() => ms = widget.initialTime);
 
   String _text() {
     final s = ms ~/ 1000;
@@ -727,16 +825,8 @@ class _FlutterFlowTimerState extends State<FlutterFlowTimer> {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: () => setState(() {
-          if (timer?.isActive ?? false) {
-            timer!.cancel();
-          } else {
-            timer = Timer.periodic(Duration(milliseconds: widget.updateInterval), (_) => setState(() {
-              ms = widget.countUp ? ms + widget.updateInterval : (ms > widget.updateInterval ? ms - widget.updateInterval : 0);
-            }));
-          }
-        }),
-        child: Text(_text(), style: widget.style),
+        onTap: () => (timer?.isActive ?? false) ? _pause() : _start(),
+        child: Text(_text(), style: widget.style, textAlign: widget.textAlign, overflow: widget.overflow),
       );
 }
 

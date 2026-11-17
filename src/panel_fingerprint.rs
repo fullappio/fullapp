@@ -3559,6 +3559,21 @@ mod tests {
         compare("aspect_ratio", aspect_ratio_configurations());
     }
 
+    /// A variable the export reads shows on its row's ⚙, which removes it: AspectRatio's Value, HtmlView's HTML, Blur's
+    /// Sigma X, Sigma Y and Should Apply Blur, Barcode's Show Text, VideoPlayer's Auto Play, YoutubePlayer's Show Full
+    /// Screen Control, ProgressBar's Text Color (PLAN_MIGRATION.md, bugs; nothing showed them).
+    #[test]
+    fn a_variable_the_export_reads_shows_on_its_row() {
+        for (kind, key, ty) in [(Kind::AspectRatio, "aspect", "Double"), (Kind::HtmlView, "text", "String"), (Kind::Blur, "value", "Double"), (Kind::Blur, "sigma_y", "Double"),
+            (Kind::Blur, "apply_blur", "Boolean"), (Kind::Barcode, "show_text", "Boolean"), (Kind::VideoPlayer, "autoplay", "Boolean"), (Kind::YoutubePlayer, "fullscreen", "Boolean"),
+            (Kind::ProgressBar, "text_color", "Color")] {
+            let n = paged(kind, |n| bind(&mut n.props, key, ty));
+            let id = n.id;
+            let print = fingerprint_selected(n, id, &[]);
+            assert!(print.contains("App State · value"), "{kind:?} {key}");
+        }
+    }
+
     #[test]
     fn panel_fingerprint_blur() {
         compare("blur", blur_configurations());

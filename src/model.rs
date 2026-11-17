@@ -1809,13 +1809,15 @@ pub enum Trigger {
     OnScrolledToEnd,
     OnScrolledToStart,
     OnScrollDirectionChanged,
+    /// A DragTarget's "On Accept": a Draggable dropped on it.
+    OnAccept,
 }
 
 impl Trigger {
-    pub const ALL: [Trigger; 16] = [Trigger::OnTap, Trigger::OnDoubleTap, Trigger::OnLongPress, Trigger::OnChanged,
+    pub const ALL: [Trigger; 17] = [Trigger::OnTap, Trigger::OnDoubleTap, Trigger::OnLongPress, Trigger::OnChanged,
         Trigger::OnSubmit, Trigger::OnFocusChange, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff,
         Trigger::OnCompleted, Trigger::OnPageSwipe, Trigger::OnToggle, Trigger::OnReorder,
-        Trigger::OnScrolledToEnd, Trigger::OnScrolledToStart, Trigger::OnScrollDirectionChanged];
+        Trigger::OnScrolledToEnd, Trigger::OnScrolledToStart, Trigger::OnScrollDirectionChanged, Trigger::OnAccept];
     pub fn label(self) -> &'static str {
         match self {
             Trigger::OnTap => "On Tap",
@@ -1834,6 +1836,7 @@ impl Trigger {
             Trigger::OnScrolledToEnd => "On Scrolled To End",
             Trigger::OnScrolledToStart => "On Scrolled To Start",
             Trigger::OnScrollDirectionChanged => "On Scroll Direction Changed",
+            Trigger::OnAccept => "On Accept",
         }
     }
 }

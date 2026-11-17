@@ -1,12 +1,13 @@
 //! PdfViewer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a PDF from the network or the app's assets
 //! in FFPdfViewer (a helper class of flutter_flow_widgets.dart over pdfx and internet_file), a network file fetched
-//! through a CORS proxy: the custom one, else FlutterFlow's proxy of the computer's region (codegen::proxy_region). The
+//! through a CORS proxy on the web: the custom one, else FlutterFlow's proxy of the app user's region, chosen by the app
+//! (it was chosen from the exporting computer's time zone, so two computers exported two codes). The
 //! helper class, its imports and the packages stay in codegen.rs (`PACKAGES`, `widgets_file`), written only when the
 //! project has one. Its rows are spec rows (`ROWS`); Width and Height are the widget's own stored `width` / `height`
 //! (the size pair), common stored fields.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): Use Proxy isn't exported (a proxy is always given), nor the Proxy
-//! URL's ⚙; the stored `label` of a new viewer has no row and is never exported.
+//! Kept as it was (PLAN_MIGRATION.md, bugs): the stored `label` of a new viewer has no row and is never exported. Use
+//! Proxy and the Proxy URL's ⚙ are exported (useProxy, proxyUrl; they were shown and saved only).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::video_player::IS_ASSET;
@@ -42,27 +43,29 @@ static PROPS: [PropSpec; 6] = [
     PropSpec { label: "PDF Source", help: "the path is an asset of the app (PDF Source Asset); false: a network address (Network); null: false", ..IS_ASSET },
     spec_prop!("path", "Network Path", PropType::Text, SpecValue::Text, "path", Some("path"), "the PDF's address or asset path; null: a sample PDF"),
     spec_prop!("horizontal", "Horizontal Scroll", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "pages side by side; null: off"),
-    spec_prop!("useProxy", "Use Proxy", PropType::Bool, SpecValue::Bool, "proxy", None, "null: on; not exported (a proxy is always given)"),
+    spec_prop!("useProxy", "Use Proxy", PropType::Bool, SpecValue::Bool, "proxy", None, "a network file goes through a CORS proxy on the web; null: on"),
     spec_prop!("useCustomProxyUrl", "Use Custom Proxy URL", PropType::Bool, SpecValue::Bool, "custom_proxy", None,
-        "the proxy is proxyUrl; off: FlutterFlow's proxy of the computer's region; null: off"),
+        "the proxy is proxyUrl; off: FlutterFlow's proxy of the app user's region; null: off"),
     spec_prop!("proxyUrl", "Proxy URL", PropType::Text, SpecValue::Text, "proxy_url", Some("proxy_url"),
-        "the custom proxy, a prefix of the file's encoded address (trimmed; empty: FlutterFlow's); null: none; its ⚙ isn't exported"),
+        "the custom proxy, a prefix of the file's encoded address (trimmed; empty: FlutterFlow's); null: none"),
 ];
 
 /// The PDF Viewer section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
-/// `FFPdfViewer(path: …, isAsset: …, width: …, height: …, horizontal: …, proxyUrl: …)` on one line.
+/// `FFPdfViewer(path: …, isAsset: …, width: …, height: …, horizontal: …)` on one line, then `useProxy: false` without a
+/// proxy, or the custom `proxyUrl` (written or from its ⚙); FlutterFlow's regional proxy is the app's choice.
 pub fn code(g: &Gen, n: &Node) -> Call {
-    use crate::codegen::{proxy_region, FF_CORS_PROXIES};
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
     let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
     let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
-    // FlutterFlow's regional proxies (App strings); the region picker isn't found.
     let custom = ws::text(p, k, "proxy_url");
-    let proxy = if ws::on(p, k, "custom_proxy") && !custom.trim().is_empty() { dart_str(custom.trim()) } else { dart_str(FF_CORS_PROXIES[proxy_region(&crate::codegen::local_time_zone())].1) };
+    let use_proxy = ws::on(p, k, "proxy");
+    let proxy = if !use_proxy || !ws::on(p, k, "custom_proxy") { None }
+        else if let Some(v) = crate::bindings::dart_value(g.project, p, "proxy_url") { Some(v) }
+        else { (!custom.trim().is_empty()).then(|| dart_str(custom.trim())) };
     Call::new("FFPdfViewer")
         .one_line()
         .arg("path", g.spec_text(p, k, "path"))
@@ -70,7 +73,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("width", w)
         .arg("height", h)
         .arg("horizontal", g.spec_on(p, k, "horizontal"))
-        .arg("proxyUrl", proxy)
+        .arg_if(!use_proxy, "useProxy", || "false".into())
+        .arg_if(proxy.is_some(), "proxyUrl", || proxy.clone().unwrap_or_default())
 }
 
 #[cfg(test)]
@@ -97,15 +101,34 @@ mod tests {
         set(&mut p, json!({ "isAsset": true, "path": "assets/pdfs/a.pdf", "horizontal": true, "useProxy": false, "useCustomProxyUrl": true, "proxyUrl": "https://p.example/?u=" }))
             .unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFPdfViewer(path: 'assets/pdfs/a.pdf', isAsset: true, width: null, height: 300.0, horizontal: true, proxyUrl: 'https://p.example/?u='),"), "{code}");
+        assert!(code.contains("FFPdfViewer(path: 'assets/pdfs/a.pdf', isAsset: true, width: null, height: 300.0, horizontal: true, useProxy: false),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["isAsset"], &view["props"]["useProxy"], &view["props"]["proxyUrl"]), (&json!(true), &json!(false), &json!("https://p.example/?u=")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "isAsset": null, "path": null, "horizontal": null, "useCustomProxyUrl": null })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false, proxyUrl: '"), "{code}");
+        assert!(code.contains("FFPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false, useProxy: false),"), "{code}");
         assert!(!code.contains("https://p.example/"), "{code}");
         let e = set(&mut p, json!({ "horizontal": 1 })).unwrap_err();
         assert!(e.contains("\"horizontal\" can't be 1"), "{e}");
+    }
+
+    /// Use Proxy off and the Proxy URL's ⚙ are exported; FlutterFlow's regional proxy is the app's choice, so the code
+    /// is the same on every computer.
+    #[test]
+    fn the_proxy_settings_are_exported_the_same_everywhere() {
+        let mut p = Project::blank("Pdf");
+        p.app_state.push(crate::model::Variable::new("name", crate::model::VarType::String, "https://proxy/?u="));
+        let mut off = Node::new(Kind::PdfViewer);
+        off.props.spec.insert("proxy".into(), "false".into());
+        let mut bound = Node::new(Kind::PdfViewer);
+        bound.props.spec.insert("custom_proxy".into(), "true".into());
+        bound.props.bindings.insert("proxy_url".into(), serde_json::from_value(json!({ "source": "AppState", "name": "name", "ty": "String" })).unwrap());
+        p.pages[0].root.children = vec![off, bound, Node::new(Kind::PdfViewer)];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("horizontal: false, useProxy: false),") && code.contains("horizontal: false, proxyUrl: FFAppState().name),"), "{code}");
+        assert!(code.contains("horizontal: false),") && !code.contains("flutterflowcors"), "{code}");
+        let widgets = crate::codegen::widgets_file(&p).text;
+        assert!(widgets.contains("static const regionalProxies = ['https://us-central1-flutterflowcors.cloudfunctions.net/corsAmericas?url=',"), "{widgets}");
     }
 }

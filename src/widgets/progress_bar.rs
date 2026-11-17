@@ -3,14 +3,15 @@
 //! shared with Text, crate::widgets::text, and the editor right::text_block). The package (percent_indicator, exported
 //! by flutter_flow_widgets.dart) stays in codegen::PACKAGES. width (a linear bar's Width) stays a common stored field.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): Progress Color and the text block's Text Color are the same field with
-//! the same ⚙ (the panel draws two ⚙ buttons of one id), and the centre text keeps its theme style's colour; the ⚙ of
-//! Thickness (the stored `height`) also sizes the bar's box (`SizedBox(width: null, height: …)`); Text Align and Text
-//! Overflow Replacement are shown, never exported.
+//! Kept as it was (PLAN_MIGRATION.md, bugs): the ⚙ of Thickness (the stored `height`) also sizes the bar's box
+//! (`SizedBox(width: null, height: …)`). Fixed: the text block's Text Color is the centre text's own (spec
+//! "text_color", ⚙ "text_color"; it was Progress Color's field and ⚙, two ⚙ buttons of one id, and the text kept its
+//! style's colour); Text Align and Text Overflow Replacement are the centre Text's (they were shown, never exported); a
+//! linear bar's rounded ends follow the Thickness' ⚙ (they were half the written thickness).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
-use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
+use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::app::MUTED;
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -28,7 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
 };
 
-static PROPS: [PropSpec; 22] = [
+static PROPS: [PropSpec; 23] = [
     // Not `value`: the stored `value` holds it, and is a number of another meaning on other widgets.
     PropSpec { name: "percent", label: "Progress Value", ty: PropType::Number, optional: false, help: "the progress, from 0 to 1", binding: Some("value"), fields: &["value"],
         get: |p| json!(p.value), set: |p, v| { p.value = from("percent", v)?; Ok(()) } },
@@ -43,13 +44,14 @@ static PROPS: [PropSpec; 22] = [
         get: |p| json!(p.form.start_angle), set: |p, v| { p.form.start_angle = from("startAngle", v)?; Ok(()) } },
     PropSpec { name: "animation", label: "Animate Progress", ty: PropType::Bool, optional: false, help: "animate changes of the progress (from the last percent)", binding: Some("animate"), fields: &["form.animate"],
         get: |p| json!(p.form.animate), set: |p, v| { p.form.animate = from("animation", v)?; Ok(()) } },
-    // Not `color`: the stored `color` holds it (the text block's Text Color is the same field), a text's colour elsewhere.
-    PropSpec { name: "progressColor", label: "Progress Color", ty: PropType::Color, optional: true, help: "the progress' colour; the text block's Text Color shows and sets it too (the text keeps its style's colour)", binding: Some("color"),
+    // Not `color`: the stored `color` holds it, a text's colour elsewhere.
+    PropSpec { name: "progressColor", label: "Progress Color", ty: PropType::Color, optional: true, help: "the progress' colour", binding: Some("color"),
         fields: &["color"], get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("progressColor", v)?; Ok(()) } },
     PropSpec { name: "backgroundColor", label: "Background Color", ty: PropType::Color, optional: true, help: "the track's colour", binding: Some("fill"), fields: &["fill"],
         get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("backgroundColor", v)?; Ok(()) } },
     PropSpec { help: "the text in the middle (center); empty for none", ..TEXT },
     PropSpec { help: "a theme text style; empty for Headline Small", ..THEME_STYLE },
+    spec_prop!("textColor", "Text Color", PropType::Color, SpecValue::Color, "text_color", Some("text_color"), "the centre text's colour; null or \"\": its theme style's"),
     FONT_SIZE,
     FONT_WEIGHT,
     BOLD,
@@ -59,8 +61,8 @@ static PROPS: [PropSpec; 22] = [
     LINE_THROUGH,
     LETTER_SPACING,
     LINE_HEIGHT,
-    PropSpec { help: "shown in the panel; the centre Text doesn't take it", ..TEXT_ALIGN },
-    PropSpec { help: "shown in the panel; the centre Text doesn't take it", ..OVERFLOW },
+    PropSpec { help: "the centre Text's textAlign", ..TEXT_ALIGN },
+    PropSpec { help: "the centre Text's overflow", ..OVERFLOW },
     SHADOWS,
 ];
 
@@ -135,11 +137,14 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = &p.form;
+    // The centre text's own colour (spec "text_color" and its ⚙), not the Progress Color.
     let mut text_props = p.clone();
-    text_props.color = ColorRef::None;
+    text_props.color = crate::widget_specs::decode_color(p.spec.get("text_color").map(String::as_str).unwrap_or(""));
     text_props.bindings.remove("color");
+    if let Some(b) = p.bindings.get("text_color") { text_props.bindings.insert("color".into(), b.clone()); }
     let center = (!p.text.is_empty() || p.bindings.contains_key("text"))
-        .then(|| format!("Text({}, style: {})", g.bound_text(p, "text", &p.text), g.text_style_code(&text_props, if p.style.is_empty() { "Headline Small" } else { &p.style })));
+        .then(|| format!("Text({}, style: {}{})", g.bound_text(p, "text", &p.text), g.text_style_code(&text_props, if p.style.is_empty() { "Headline Small" } else { &p.style }),
+            super::text::align_overflow_tail(p)));
     // Animate Progress, Diameter and Start Angle can come from variables (their ⚙).
     let animate = crate::bindings::dart_value(g.project, p, "animate").unwrap_or_else(|| f.animate.to_string());
     let from_last = f.animate || p.bindings.contains_key("animate");
@@ -165,7 +170,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let c = c.arg_if(center.is_some(), "center", || center.clone().unwrap_or_default())
         .arg("progressColor", g.bound_color(p, "color", &p.color))
         .arg("backgroundColor", g.bound_color(p, "fill", &p.fill));
-    if p.circular { c } else { c.arg("barRadius", format!("Radius.circular({:.1})", p.height / 2.0)).arg("padding", "EdgeInsets.zero") }
+    // A linear bar's rounded ends: half the thickness, or of its variable.
+    let radius = crate::bindings::dart_value(g.project, p, "height").map_or_else(|| format!("{:.1}", p.height / 2.0), |v| format!("({v}).toDouble() / 2"));
+    if p.circular { c } else { c.arg("barRadius", format!("Radius.circular({radius})")).arg("padding", "EdgeInsets.zero") }
 }
 
 #[cfg(test)]
@@ -205,5 +212,31 @@ mod tests {
         assert!(code.contains("LinearPercentIndicator(percent: 0.25, lineHeight: 8.0, animation: true, animateFromLastPercent: true, progressColor: Color(0xFF123456), backgroundColor: FlutterFlowTheme.of(context).secondary, barRadius: Radius.circular(4.0), padding: EdgeInsets.zero),\n"), "{code}");
         let e = set(&mut p, json!({ "diameter": "big%" })).unwrap_err();
         assert!(e.contains("\"diameter\" can't be \"big%\""), "{e}");
+    }
+
+    /// The text block's Text Color is the centre text's own (spec "text_color" and its ⚙), not the Progress Color; Text
+    /// Align and Text Overflow Replacement are the centre Text's; a linear bar's rounded ends follow Thickness' ⚙.
+    #[test]
+    fn the_text_has_its_own_colour_and_alignment() {
+        fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+            n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF5722"));
+        let mut bar = Node::new(Kind::ProgressBar);
+        bar.props.color = ColorRef::theme("Secondary");
+        bar.props.spec.insert("text_color".into(), "Tertiary".into());
+        bar.props.text_align = crate::model::TextAlignment::Center;
+        bar.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        let mut bound = Node::new(Kind::ProgressBar);
+        bound.props.circular = false;
+        bind(&mut bound, "text_color", "tint", "Color");
+        bind(&mut bound, "height", "value", "Double");
+        p.pages[0].root.children = vec![bar, bound];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).tertiary), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis), progressColor: FlutterFlowTheme.of(context).secondary,"), "{code}");
+        assert!(code.contains("center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall.override(color: FFAppState().tint)), progressColor: FlutterFlowTheme.of(context).primary,"), "{code}");
+        assert!(code.contains("barRadius: Radius.circular((FFAppState().value).toDouble() / 2), padding: EdgeInsets.zero),"), "{code}");
     }
 }

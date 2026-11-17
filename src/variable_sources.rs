@@ -1512,7 +1512,8 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     } else {
         ""
     };
-    let tables = format!("{tables}{shader_flags}");
+    // The controllers the widget actions reach (actions::controller_fields).
+    let tables = format!("{tables}{shader_flags}{}", crate::actions::controller_fields(project, root));
     // On Scroll Direction Changed remembers each list's last direction (scrollLastDirectionFieldName 0x45d7a4).
     let directions = if crate::widgets::list_view::uses_scroll_direction_trigger(root) { "  final Map<String, ScrollDirection> _ffScrollLastDirections = {};\n" } else { "" };
     // internalGenerateStateInfo (0x49bad4): the values a page reads from its lists.

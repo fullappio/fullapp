@@ -141,10 +141,11 @@ text 1461.5 963.5 969aa1ff "\u{e06f}"
 line 1149 994 1477 994 1 2a2c31ff
 text 1149 1013 e6e7eaff "HtmlView Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
-text 1149 1039 e6e7eaff "HTML"
-rect 1149 1060 328 79.6 fill 16191dff stroke 1 333c43ff
-text 1153 1062 e6e7eaff ""
-line 1149 1150.6 1477 1150.6 1 2a2c31ff
+text 1149 1043.5 e6e7eaff "HTML"
+text 1188.5 1043.5 dd976dff "\u{e986}"
+rect 1149 1069 328 79.6 fill 16191dff stroke 1 333c43ff
+text 1153 1071 e6e7eaff ""
+line 1149 1159.6 1477 1159.6 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

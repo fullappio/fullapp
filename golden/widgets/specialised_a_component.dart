@@ -24,6 +24,7 @@ class _SpecialCardWidgetState extends State<SpecialCardWidget> {
   final Map<String, dynamic> _ffEventSubscriptions = {};
   final Map<String, PageController> _ffPageControllers = {};
   final Map<String, ScrollController> _ffScrollControllers = {};
+  final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
@@ -46,7 +47,7 @@ class _SpecialCardWidgetState extends State<SpecialCardWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall), progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
-        FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000),
+        FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['8603'] ??= FlutterFlowTimerController()),
         FFTooltipOnFocus(builder: (tooltipController) =>
         AlignedTooltip(
           controller: tooltipController,

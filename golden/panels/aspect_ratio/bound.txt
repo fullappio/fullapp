@@ -145,13 +145,15 @@ text 1149 1039 e6e7eaff "Ratio"
 rect 1149 1060 328 32 fill 00000000 stroke 1 333c43ff
 text 1159 1068 e6e7eaff "Custom"
 text 1454 1069 969aa1ff "\u{e06d}"
-text 1149 1098 e6e7eaff "Value"
-rect 1149 1119 160 30 fill 16191dff stroke 1 333c43ff
-text 1153 1126 e6e7eaff "1.0"
-line 1149 1160 1477 1160 1 2a2c31ff
-text 1149 1179 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1179.5 969aa1ff "\u{e06f}"
-line 1149 1210 1477 1210 1 2a2c31ff
+text 1149 1102.5 e6e7eaff "Value"
+text 1185.8 1102.5 dd976dff "\u{e986}"
+text 1149 1128 e6e7eaff "App State · value"
+rect 1261.6 1132 24.6 16 fill 1e2024ff stroke 1 333c43ff
+text 1269.6 1132 b4b4b4ff "×"
+line 1149 1163 1477 1163 1 2a2c31ff
+text 1149 1182 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1182.5 969aa1ff "\u{e06f}"
+line 1149 1213 1477 1213 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

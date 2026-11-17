@@ -2123,8 +2123,8 @@ pub fn draw(r: &mut Renderer, n: &Node, rect: Rect, inner: Rect, depth: usize) {
         Kind::MediaDisplay => {
             use crate::widget_specs as ws;
             let k = Kind::MediaDisplay;
-            // The sheet's Border Radius, Media Path and UI Builder View (Image or Video) once set.
-            let radius = if p.spec.contains_key("radius") { ws::num(p, k, "radius") } else { p.radius };
+            // The sheet's Border Radius (8 until set, as the export), Media Path and UI Builder View (Image or Video) once set.
+            let radius = ws::num(p, k, "radius");
             let path = if p.spec.contains_key("path") { ws::text(p, k, "path") } else { p.label.clone() };
             let seed = if p.spec.contains_key("path") { path.bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619)) } else { p.image_seed };
             let video = if p.spec.contains_key("view") { ws::text(p, k, "view") == "Video" } else { path.ends_with(".mp4") };
@@ -2140,7 +2140,11 @@ pub fn draw(r: &mut Renderer, n: &Node, rect: Rect, inner: Rect, depth: usize) {
             } else if !path.trim().is_empty() {
                 // The photo itself (WidgetsTest capture: a picsum photo, 300 x 300).
                 let _ = hue;
-                crate::media::paint_on_canvas(&painter, r.rt.resolve(&path).trim(), rect, crate::model::ImageFit::Cover, radius * s);
+                // Its Box Fit (Cover until set), as the export.
+                use crate::model::ImageFit as Fit;
+                let fit_name = crate::codegen::fit_dart(&ws::text(p, k, "fit"));
+                let fit = [Fit::Cover, Fit::Contain, Fit::Fill, Fit::FitWidth, Fit::FitHeight, Fit::None, Fit::ScaleDown].into_iter().find(|f| f.dart() == fit_name).unwrap_or(Fit::Cover);
+                crate::media::paint_on_canvas(&painter, r.rt.resolve(&path).trim(), rect, fit, radius * s);
             }
         }
         // FFChildSlotClass.internalBuild (0xb64fb0): in an instance, what fills the slot;
