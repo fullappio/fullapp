@@ -1305,8 +1305,17 @@ de l'agent pour ces tuiles sont celles de la ListTile (`titleStyle` / `subtitleS
 - Après ces fusions (17/11, mabzawork) : 1068 tests, 40 avertissements, T5 et T4 OK, **T6 interrupteur allumé :
   boîtes 100 % (786/786) sur 227 cas**, pixels 99,6. Restent : Scroll To et molette dans l'éditeur, téléchargement
   d'une police non en cache qui bloque une image.
-- ◐ **Étape 7, le reste des widgets** : le travail interrompu (un commit non vérifié) est repris par un agent sur
-  mabzawork, branche `etape7`, avant fusion.
+- ☑ **Étape 7, le reste des widgets** (fusion 5446386, § 3.18) : 37 widgets de plus (ProgressBar, Timer, Markdown,
+  HtmlView, Barcode, Lottie, Rive, médias, cartes, Calendar, Chart, chats, shaders, ConditionalBuilder, FlippableCard,
+  StickyHeader, Expandable, SwipeableStack, tables, ComponentRef, ChildSlot, CustomWidget…) ; le contenu qu'on ne peut
+  pas porter (paquets, médias, code personnalisé) est dessiné par l'ancien canevas dans sa boîte exacte
+  (`layout/reserved.rs`). **88 des 91 widgets ont leur `build`** ; restent RichTextSpan, Tab et SlidableActionWidget,
+  construits par leur parent (`reserved::every_widget_has_its_lowering`). 29 cas T6 (famille « 7 (the rest) ») :
+  **boîtes 100 % (857/857) sur 256 cas**, 1074 tests sous Linux. Restent : pixels du contenu réservé (59 à 90),
+  pas de cas T6 pour vidéo, YouTube, WebView, cartes, PDF, Rive, shaders, audio (ils ne se dessinent pas sous
+  `flutter test` : tests unitaires des boîtes seulement) ; contenu réservé d'un composant dessiné avec le runtime de
+  la page ; cartes de derrière d'une SwipeableStack et face arrière d'une FlippableCard non transformées ; StickyHeader
+  sans vue défilante au-dessus : erreur de l'app non montrée.
 - ☐ Étape 8 (interrupteur allumé par défaut, ancien moteur retiré).
 
 But : le canevas dessine exactement comme Flutter, à froid, sans moteur Flutter.
