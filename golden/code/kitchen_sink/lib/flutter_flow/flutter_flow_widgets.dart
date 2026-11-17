@@ -910,10 +910,11 @@ class _FFCalendarState extends State<FFCalendar> {
 
   bool _booked(DateTime d) => widget.bookedDates.any((b) => _same(d, b));
 
-  /// ISO 8601 week number.
+  /// ISO 8601 week number, on UTC days (a local date's daylight saving hour would cut a day off `inDays`).
   int _week(DateTime d) {
-    final thursday = d.add(Duration(days: 4 - d.weekday));
-    final firstThursday = DateTime(thursday.year, 1, 4);
+    final day = DateTime.utc(d.year, d.month, d.day);
+    final thursday = day.add(Duration(days: 4 - day.weekday));
+    final firstThursday = DateTime.utc(thursday.year, 1, 4);
     return 1 + thursday.difference(firstThursday.add(Duration(days: 4 - firstThursday.weekday))).inDays ~/ 7;
   }
 

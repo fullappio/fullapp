@@ -332,7 +332,9 @@ pub(super) fn perform(
         | Prim::InputDecorator(_)
         | Prim::Chip(_)
         | Prim::StickyHeader { .. }
-        | Prim::RotatedBox { .. } => {
+        | Prim::RotatedBox { .. }
+        | Prim::Table(_)
+        | Prim::LayoutBuilder(_) => {
             unreachable!("multi-child primitives have their own module")
         }
     }

@@ -203,11 +203,15 @@ class _FlutterFlowDataTableState<T> extends State<FlutterFlowDataTable<T>> {
       hidePaginator: !widget.paginated || widget.hidePaginator,
       rowsPerPage: rowsPerPage,
       onPageChanged: widget.onPageChanged,
-      onRowsPerPageChanged: (value) {
-        if (value == null) return;
-        setState(() => controller.rowsPerPage = value);
-        widget.onRowsPerPageChanged?.call(value);
-      },
+      // Not paginated, all the rows are one page (not one of availableRowsPerPage, which PaginatedDataTable2 asserts
+      // while this callback is set) and the paginator is hidden: no callback.
+      onRowsPerPageChanged: widget.paginated
+          ? (value) {
+              if (value == null) return;
+              setState(() => controller.rowsPerPage = value);
+              widget.onRowsPerPageChanged?.call(value);
+            }
+          : null,
       minWidth: widget.minWidth,
       headingRowHeight: widget.headingRowHeight,
       dataRowHeight: widget.dataRowHeight,

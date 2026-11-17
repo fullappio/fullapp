@@ -35,6 +35,8 @@ pub const BODY_LARGE: Inherited = m3(16.0, 0.5, 1.5);
 pub const BODY_MEDIUM: Inherited = m3(14.0, M3_BODY_MEDIUM_LETTER_SPACING, M3_BODY_MEDIUM_HEIGHT);
 pub const LABEL_LARGE: Inherited = m3(14.0, 0.1, 1.43);
 pub const TITLE_MEDIUM: Inherited = m3(16.0, 0.15, 1.5);
+pub const TITLE_SMALL: Inherited = m3(14.0, 0.1, 1.43);
+pub const BODY_SMALL: Inherited = m3(12.0, 0.4, 1.33);
 pub const LABEL_SMALL: Inherited = m3(11.0, 0.5, 1.45);
 pub const NOTHING: Inherited = Inherited { size: 14.0, letter_spacing: None, height: None, leading_distribution: None };
 
@@ -59,9 +61,9 @@ pub fn material_span(text: String, inherit: Inherited, size: Option<f64>, weight
     }
 }
 
-/// The resolved style of a Text's props, with its text.
+/// The resolved style of a Text's props, with its text, in the `DefaultTextStyle` it lands in (`cx.text_inherit`).
 pub fn span(cx: &BuildCx, p: &Props, text: String) -> Span {
-    span_in(cx, p, &p.style, text, BODY_MEDIUM)
+    span_in(cx, p, &p.style, text, cx.text_inherit)
 }
 
 /// The resolved style of `FlutterFlowTheme.of(context).<style>.override(…)` written from `p` (the Text's override:
