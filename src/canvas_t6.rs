@@ -790,13 +790,13 @@ mod tests {
             ])])),
             c("custom_widget", "missing", s, col(vec![w(Kind::CustomWidget, &|p| p.custom_name = "NotInTheProject".into())])),
             c("placeholder", "child", s, col(vec![kids(w(Kind::PlaceholderWidget, &|_| {}), vec![b(80.0, 40.0, "Primary")])])),
-            // An animation, the language selector, a PDF (its error state under `flutter test` fills the box). Video,
-            // YouTube, web views, Google maps, network pictures, Rive and the shaders don't render under `flutter test`
-            // (platform views, FFI, network, shader assets): their boxes are unit tests of layout::reserved.
+            // An animation, the language selector, a table. Video, YouTube, web views, Google maps, PDF (pdfx throws
+            // PlatformNotSupportedException under `flutter test` on Linux), network pictures, Rive and the shaders
+            // don't render under `flutter test` (platform views, FFI, network, shader assets): their boxes are unit
+            // tests of layout::reserved.
             c("lottie", "sized", s, col(vec![w(Kind::LottieAnimation, &|p| spec(p, &[("w", "100"), ("h", "100")]))])),
             c("language_selector", "default", s, col(vec![w(Kind::LanguageSelector, &|_| {})])),
             c("data_table", "rows", [240.0, 260.0], stretch(vec![w(Kind::DataTable, &|_| {})])),
-            c("pdf_viewer", "sized", s, col(vec![w(Kind::PdfViewer, &|p| { p.width_mode = SizeMode::Fixed; p.width = 200.0; p.height_mode = SizeMode::Fixed; p.height = 120.0; })])),
         ]
     }
 
@@ -1336,8 +1336,22 @@ mod tests {
     /// Row, Column, Flex, Stack, Wrap, Spacer, Divider and the scrolling Row / Column; "text" for the cases with a Text
     /// (their boxes also measure the text engine).
     fn family(c: &Case) -> &'static str {
-        if FORMS.contains(&c.widget) { "forms" } else if has_text(c) { "text" } else { "1" }
+        if FORMS.contains(&c.widget) {
+            "forms"
+        } else if REST.contains(&c.widget) {
+            "rest"
+        } else if has_text(c) {
+            "text"
+        } else {
+            "1"
+        }
     }
+
+    /// The widgets of step 7 (the rest: packages, media, components…), gated together whatever their text. `form` and
+    /// `placeholder` (steps 4 and 5) and `signature` (step 6) stay with their step.
+    const REST: [&str; 20] = ["progress_bar", "timer", "barcode", "chart", "calendar", "place_picker", "embed", "chat", "conditional_builder",
+        "flippable_card", "sticky_header", "expandable", "swipeable_stack", "markdown", "html", "component", "custom_widget", "lottie",
+        "language_selector", "data_table"];
 
     /// The widgets of step 6 (forms and tiles), gated together whatever their text.
     const FORMS: [&str; 16] = ["list_tile", "checkbox_list_tile", "switch_list_tile", "slidable_list_tile", "checkbox", "switch", "radio_button",
@@ -1458,7 +1472,7 @@ mod tests {
         }
         summary.push_str(&line("**all**", &all));
         let mut families = String::from("| Family | Cases | Boxes | Pixels | Content | Layout |\n|---|---:|---:|---:|---:|---:|\n");
-        for (family, label) in [("1", "1 (text-free)"), ("text", "with text"), ("forms", "6 (forms and tiles)")] {
+        for (family, label) in [("1", "1 (text-free)"), ("text", "with text"), ("forms", "6 (forms and tiles)"), ("rest", "7 (the rest)")] {
             families.push_str(&line(label, &rows.iter().filter(|r| r.family == family).collect::<Vec<_>>()));
         }
         let mut offenders = String::from("| Widget | Case | Worst boxes (id kind: Flutter → canvas, x,y w×h in dp) |\n|---|---|---|\n");
