@@ -396,3 +396,65 @@ fn the_readme_format_examples_read() {
     assert_eq!(page.on_load.len(), actions.len());
     assert_eq!((page.params.len(), page.state.len(), page.root.children.len()), (1, 1, 2));
 }
+
+/// A component's parameters are `params:` (as a page's), an instance's values `arguments:` (T7 bench, 10: the
+/// agent made a component it couldn't give parameters, and both instances showed the same card). Short forms read as
+/// the panel stores them (inputs of the parameter's type), are written back the same, and export.
+#[test]
+fn component_parameters_and_instance_arguments() {
+    use crate::bindings::{Binding, Input, Source};
+    use crate::model::{VarType, Variable};
+    let mut p = small_project();
+    p.app_state.push(Variable::new("cover", VarType::ImagePath, ""));
+    let text = "Component(name: 'DestinationCard', params: [{'name': 'title', 'ty': 'String'}, {'name': 'nights', 'ty': 'Integer', 'default': '1'}, {'name': 'image', 'ty': 'ImagePath'}, {'name': 'popular', 'ty': 'Boolean'}], root: Column(children: [Text(bindings: {'text': {'source': 'ComponentParameter', 'name': 'title'}})]))";
+    let (card, warnings) = component_from_dart(text, &p, None).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    assert!(warnings.is_empty());
+    let mut nights = Variable::new("nights", VarType::Integer, "1");
+    nights.required = true;
+    assert_eq!(card.root.inspector.component_parameters[..2], [Variable::new("title", VarType::String, ""), nights]);
+    let written = component_to_dart(&p, &card);
+    assert!(written.contains("  params: [\n    {'name': 'title', 'ty': 'String'},\n    {'default': '1', 'name': 'nights', 'ty': 'Integer'},"), "{written}");
+    assert!(!written.contains("component_parameters"), "{written}");
+    assert!(component_from_dart(&written, &p, Some(card.id)).unwrap().0 == card);
+    p.components.push(card.clone());
+    // An instance, by the component's name, with a value as text, a number, a binding and a whole input.
+    let page = "Page(id: 12, name: 'HomePage', root: Column(id: 34, children: [ComponentRef(id: 60, component: 'DestinationCard', arguments: {'title': 'Alpine lodge', 'nights': 5, 'image': {'source': 'AppState', 'name': 'cover'}, 'popular': {'ty': 'String', 'value': 'true'}})]))";
+    let (read, _) = page_from_dart(page, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    let instance = &read.root.children[0];
+    assert_eq!(instance.props.component, card.id);
+    let args = &instance.inspector.component_arguments;
+    assert_eq!(args["title"], Input::literal(VarType::String, "Alpine lodge"));
+    assert_eq!(args["nights"], Input::literal(VarType::Integer, "5"));
+    assert_eq!(args["image"], Input { ty: VarType::ImagePath, value: String::new(), variable: Some(Box::new(Binding::new(Source::AppState, "cover"))) });
+    assert_eq!(args["popular"], Input::literal(VarType::String, "true"), "a whole input is kept as it is");
+    let written = page_to_dart(&p, &read);
+    assert!(written.contains(&format!("component: {},\n        arguments: {{\n          'image': {{'name': 'cover', 'page': null, 'source': 'AppState'}},\n          'nights': '5',\n          'popular': {{'ty': 'String', 'value': 'true', 'variable': null}},\n          'title': 'Alpine lodge',\n", card.id)), "{written}");
+    assert!(page_from_dart(&written, &p, Some(12)).unwrap().0 == read);
+    // Exported with these values.
+    p.pages[0] = read;
+    let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+    assert!(code.contains("title: 'Alpine lodge'") && code.contains("nights: 5") && code.contains("image: FFAppState().cover"), "{code}");
+    // Mistakes: a parameter it doesn't have, a component that doesn't exist.
+    let wrong = page.replace("'title': 'Alpine", "'titel': 'Alpine");
+    assert_eq!(errors_text(&page_from_dart(&wrong, &p, Some(12)).unwrap_err()), "1:127: ComponentRef #60: arguments: DestinationCard has no parameter 'titel': did you mean 'title'? its parameters are title, nights, image, popular");
+    let missing = page.replace("component: 'DestinationCard'", "component: 'DestinationCards'");
+    assert!(errors_text(&page_from_dart(&missing, &p, Some(12)).unwrap_err()).contains("component: no component is named 'DestinationCards'; did you mean 'DestinationCard'?"));
+}
+
+/// A component and a page using it by name, put in together (the component's file comes first): the agent needs no id.
+#[test]
+fn a_new_component_and_its_instance_are_put_in_together() {
+    let dir = std::env::temp_dir().join(format!("flowcraft-dsl-component-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    crate::ai_builder::write_project_file(&dir, &small_project()).unwrap();
+    let src = |text: &str| workspace::Source { shown: String::new(), text: Ok(text.to_string()), target: None };
+    let put = workspace::put(&dir.join("flowcraft"), &[
+        src("Component(name: 'Badge', params: [{'name': 'label', 'ty': 'String'}], root: Text(bindings: {'text': {'source': 'ComponentParameter', 'name': 'label'}}))"),
+        src("Page(name: 'Badges', root: Column(children: [ComponentRef(component: 'Badge', arguments: {'label': 'New'})]))"),
+    ]).unwrap();
+    assert!(put.dart_errors.is_empty() && put.ok, "{:?} {}", put.dart_errors, put.report);
+    let badge = put.project.components.iter().find(|c| c.name == "Badge").unwrap();
+    let page = put.project.pages.iter().find(|pg| pg.name == "Badges").unwrap();
+    assert_eq!(page.root.children[0].props.component, badge.id);
+    let _ = std::fs::remove_dir_all(&dir);
+}

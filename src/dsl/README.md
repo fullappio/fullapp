@@ -28,7 +28,7 @@ final homePage = Page(
 
 ## The file
 
-- One page per file: `final <name> = Page(…);` (a component: `final <name> = Component(id: …, name: …, root: …);`).
+- One page per file: `final <name> = Page(…);` (a component: `final <name> = Component(id: …, name: …, params: […], root: …);`).
 - `Page(…)` takes `id`, `name`, `route`, `root` (its widget tree) and the other page settings that differ from a
   new page, under the names project.json uses (`app_bar`, `on_load`, `params`, `state`, `safe_area`, `background`…).
 - Only pages and components are written in Dart. App state, data types, the theme and the settings stay in
@@ -92,6 +92,9 @@ dynamic, page, components, variables). Read it before writing one; one example o
   [Text(bindings: {'text': {'source': 'DynamicItem', 'name': 'task'}})])`.
 - **A page's parameters and state**: `params: [{'name': 'productId', 'ty': 'String'}]`,
   `state: [{'name': 'count', 'ty': 'Integer', 'default': '0'}]`.
+- **Components**: their parameters and state are written the same way,
+  `Component(name: 'Card', params: [{'name': 'title', 'ty': 'String'}], root: …)`; an instance gives them values with
+  `ComponentRef(component: 'Card', arguments: {'title': 'Alpine lodge'})` (component: its id, or its name).
 
 ## Accepted, as Flutter code often has it
 

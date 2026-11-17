@@ -62,7 +62,7 @@ fn node_field(kind: Option<Kind>, arg: &str) -> Option<&'static str> {
 // ---------------------------------------------------------------- writer
 
 /// A page as the agent reads it in Dart.
-pub fn page_to_dart(_project: &Project, page: &Page) -> String {
+pub fn page_to_dart(project: &Project, page: &Page) -> String {
     let mut v = serde_json::to_value(page).expect("a page is always JSON");
     let mut template = serde_json::to_value(Page::new(&page.name)).expect("a page is always JSON");
     for o in [v.as_object_mut(), template.as_object_mut()].into_iter().flatten() {
@@ -71,6 +71,10 @@ pub fn page_to_dart(_project: &Project, page: &Page) -> String {
     // What differs from a new page, as a project file keeps a widget (crate::storage): read back by
     // `ai_builder::complete_page`.
     crate::storage::strip_defaults(&mut v, &template);
+    // Its parameters and state variables without what a new variable has (read back by complete_variables).
+    for k in ["params", "state"] {
+        if let Some(x) = v.get_mut(k) { compact_variables(x); }
+    }
     let mut args: Vec<(String, Item)> = vec![
         ("id".into(), Item::Value(json!(page.id))),
         ("name".into(), Item::Value(json!(page.name))),
@@ -83,17 +87,28 @@ pub fn page_to_dart(_project: &Project, page: &Page) -> String {
     }
     // Compared with a new page's root (no Fill / Fill on every page): read back from the same (fix_page_root).
     args.push(("root".into(), Item::Widget(crate::ai_builder::compact_page_root(&page.root))));
-    file("page", &page.name, "Page", args)
+    file(project, "page", &page.name, "Page", args)
 }
 
 /// A component as the agent reads it in Dart.
-pub fn component_to_dart(_project: &Project, component: &Component) -> String {
-    let args = vec![
+/// Its parameters and state variables are written `params:` and `state:` (as a page's), not in its root's inspector.
+pub fn component_to_dart(project: &Project, component: &Component) -> String {
+    let mut root = crate::ai_builder::compact_node(&component.root);
+    let mut args = vec![
         ("id".into(), Item::Value(json!(component.id))),
         ("name".into(), Item::Value(json!(component.name))),
-        ("root".into(), Item::Widget(crate::ai_builder::compact_node(&component.root))),
     ];
-    file("component", &component.name, "Component", args)
+    for (field, arg) in COMPONENT_FIELDS {
+        if let Some(mut x) = root.get_mut("inspector").and_then(|i| i.as_object_mut()).and_then(|i| i.remove(field)) {
+            compact_variables(&mut x);
+            args.push((arg.into(), Item::Value(x)));
+        }
+    }
+    if root.get("inspector").and_then(|i| i.as_object()).is_some_and(|i| i.is_empty()) {
+        root.as_object_mut().map(|o| o.remove("inspector"));
+    }
+    args.push(("root".into(), Item::Widget(root)));
+    file(project, "component", &component.name, "Component", args)
 }
 
 enum Item {
@@ -102,12 +117,23 @@ enum Item {
     Widget(Value),
 }
 
-fn file(what: &str, name: &str, constructor: &str, args: Vec<(String, Item)>) -> String {
+/// A component's own fields kept in its root's inspector, and the argument of `Component(…)` each is written as.
+const COMPONENT_FIELDS: [(&str, &str); 2] = [("component_parameters", "params"), ("component_state", "state")];
+
+/// Variables as the files write them: without what a new variable has (`complete_variables` gives it back).
+fn compact_variables(list: &mut Value) {
+    let template = serde_json::to_value(crate::model::Variable::new("", crate::model::VarType::String, "")).expect("a variable is JSON");
+    for v in list.as_array_mut().into_iter().flatten().filter_map(|v| v.as_object_mut()) {
+        v.retain(|k, x| ["name", "ty"].contains(&k.as_str()) || template.get(k) != Some(x));
+    }
+}
+
+fn file(project: &Project, what: &str, name: &str, constructor: &str, args: Vec<(String, Item)>) -> String {
     let shown = name.replace(['\n', '\r'], " ");
     let mut out = format!("// FlowCraft {what} \"{shown}\" — edit it, then check it (see dsl/README.md).\n");
     let lead = format!("final {} = ", variable_name(name, what));
     out.push_str(&lead);
-    out.push_str(&call_multiline(constructor, &args, 0));
+    out.push_str(&call_multiline(constructor, &args, 0, project));
     out.push_str(";\n");
     out
 }
@@ -132,13 +158,13 @@ fn pad(level: usize) -> String {
 }
 
 /// `name(\n  arg: value,\n  …\n)` at `level`.
-fn call_multiline(name: &str, args: &[(String, Item)], level: usize) -> String {
+fn call_multiline(name: &str, args: &[(String, Item)], level: usize, project: &Project) -> String {
     let mut out = format!("{name}(\n");
     for (k, item) in args {
         let lead = (level + 1) * 2 + k.len() + 2;
         let text = match item {
             Item::Value(v) => value(v, level + 1, lead),
-            Item::Widget(w) => widget(w, level + 1, lead),
+            Item::Widget(w) => widget(w, level + 1, lead, project),
         };
         out.push_str(&format!("{}{k}: {text},\n", pad(level + 1)));
     }
@@ -149,7 +175,8 @@ fn call_multiline(name: &str, args: &[(String, Item)], level: usize) -> String {
 
 /// The named arguments of a widget, in order: `id`, `name`, the registry's props (in its order), the other stored
 /// fields, `inspector`, `animations`, `flows`; then its children, if it has them.
-fn widget_args(w: &Value) -> (String, Vec<(String, Value)>, Option<Vec<Value>>) {
+fn widget_args(w: &Value, project: &Project) -> (String, Vec<(String, Value)>, Option<Vec<Value>>) {
+    let mut w = w.clone();
     let kind = w.get("kind").and_then(|k| k.as_str()).unwrap_or_default().to_string();
     let k = serde_json::from_value::<Kind>(json!(kind)).ok();
     let mut args = vec![];
@@ -172,6 +199,16 @@ fn widget_args(w: &Value) -> (String, Vec<(String, Value)>, Option<Vec<Value>>) 
             }
         }
     }
+    // A component instance's values for the component's parameters (inspector.component_arguments).
+    if k == Some(Kind::ComponentRef) {
+        if let Some(arguments) = w.get_mut("inspector").and_then(|i| i.as_object_mut()).and_then(|i| i.remove("component_arguments")) {
+            let component = w.pointer("/props/component").and_then(|c| c.as_u64()).unwrap_or(0);
+            args.push(("arguments".into(), short_arguments(project, component, arguments)));
+        }
+        if w.get("inspector").and_then(|i| i.as_object()).is_some_and(|i| i.is_empty()) {
+            w.as_object_mut().map(|o| o.remove("inspector"));
+        }
+    }
     for field in NODE_FIELDS.iter().skip(1) {
         if let Some(x) = w.get(*field) {
             args.push((node_arg(k, field), x.clone()));
@@ -181,9 +218,29 @@ fn widget_args(w: &Value) -> (String, Vec<(String, Value)>, Option<Vec<Value>>) 
     (kind, args, children)
 }
 
+/// A parameter of a project's component by name.
+fn component_parameter<'p>(project: &'p Project, component: u64, name: &str) -> Option<&'p crate::model::Variable> {
+    project.component(component)?.root.inspector.component_parameters.iter().find(|v| v.name == name)
+}
+
+/// An instance's arguments as the files write them: an input of the parameter's type is its value as text, or the
+/// binding it reads (when it has no value); any other input is written whole. `long_arguments` reads them back.
+fn short_arguments(project: &Project, component: u64, arguments: Value) -> Value {
+    let Value::Object(map) = arguments else { return arguments };
+    Value::Object(map.into_iter().map(|(name, input)| {
+        let ty = component_parameter(project, component, &name).map(|p| serde_json::to_value(p.ty).expect("a type is JSON"));
+        let short = match (ty, input.get("ty"), input.get("value").and_then(|v| v.as_str()), input.get("variable")) {
+            (Some(t), Some(it), Some(value), None | Some(Value::Null)) if t == *it => Some(Value::String(value.to_string())),
+            (Some(t), Some(it), Some(""), Some(b)) if t == *it && b.is_object() => Some(b.clone()),
+            _ => None,
+        };
+        (name, short.unwrap_or(input))
+    }).collect())
+}
+
 /// A widget at `level`, its first line starting at column `lead`: on one line when it has no children and fits.
-fn widget(w: &Value, level: usize, lead: usize) -> String {
-    let (kind, args, children) = widget_args(w);
+fn widget(w: &Value, level: usize, lead: usize, project: &Project) -> String {
+    let (kind, args, children) = widget_args(w, project);
     if children.as_ref().is_none_or(|c| c.is_empty()) {
         let mut parts: Vec<String> = args.iter().map(|(k, x)| format!("{k}: {}", inline(x))).collect();
         if children.is_some() {
@@ -203,7 +260,7 @@ fn widget(w: &Value, level: usize, lead: usize) -> String {
         Some(c) => {
             out.push_str(&format!("{}children: [\n", pad(level + 1)));
             for child in &c {
-                out.push_str(&format!("{}{},\n", pad(level + 2), widget(child, level + 2, (level + 2) * 2)));
+                out.push_str(&format!("{}{},\n", pad(level + 2), widget(child, level + 2, (level + 2) * 2, project)));
             }
             out.push_str(&format!("{}],\n", pad(level + 1)));
         }
@@ -560,12 +617,26 @@ impl<'a> Reader<'a> {
     }
 
     fn component(&mut self, call: &Call) -> Option<Value> {
-        let known: Vec<String> = ["id", "name", "root"].map(String::from).to_vec();
+        let known: Vec<String> = ["id", "name", "params", "state", "root"].map(String::from).to_vec();
         let args = self.own_args(call, "Component", &known);
         let mut item = Map::new();
+        let mut lifted = vec![];
         for a in args {
             if a.name == "root" {
                 if let Some(r) = self.root(a, "Component") { item.insert("root".into(), r); }
+                continue;
+            }
+            // Its parameters and state variables, kept in its root's inspector.
+            if let Some((field, _)) = COMPONENT_FIELDS.iter().find(|(_, arg)| *arg == a.name) {
+                let Some(mut v) = self.json(&a.value, Some("Component")) else { continue };
+                complete_variables(&mut v);
+                if reads::<Vec<crate::model::Variable>>(&v).is_err() {
+                    if !self.explain_value(Shape::Variables, &a.value, &v, "Component", &a.name) {
+                        self.error(a.value.pos, Some("Component"), format!("{} is a list of variables: [{}]", a.name, formats::variable_example()));
+                    }
+                    continue;
+                }
+                lifted.push((*field, a, v));
                 continue;
             }
             let Some(v) = self.json(&a.value, Some("Component")) else { continue };
@@ -580,6 +651,18 @@ impl<'a> Reader<'a> {
         }
         if !call.args.iter().any(|a| a.name == "root") {
             self.error(call.pos, Some("Component"), "the component has no root: add root: Container(…)");
+        }
+        if let Some(root) = item.get_mut("root").filter(|r| r.is_object()) {
+            for (field, a, v) in lifted {
+                if root.pointer(&format!("/inspector/{field}")).is_some() {
+                    self.error(a.pos, Some("Component"), format!("{} is given twice: here and in its root's inspector ({field}); keep {}", a.name, a.name));
+                    continue;
+                }
+                if !root.get("inspector").is_some_and(|i| i.is_object()) {
+                    root["inspector"] = json!({});
+                }
+                root["inspector"][field] = v;
+            }
         }
         Some(Value::Object(item))
     }
@@ -700,6 +783,7 @@ impl<'a> Reader<'a> {
         let mut props = Map::new();
         let mut children: Option<Vec<Value>> = None;
         let mut given: Vec<&Arg> = vec![];
+        let mut arguments: Option<&Arg> = None;
         let mut ok = true;
         for a in &call.args {
             if let Some(first) = given.iter().find(|b| b.name == a.name || (b.name == "child" && a.name == "children") || (b.name == "children" && a.name == "child")) {
@@ -732,6 +816,21 @@ impl<'a> Reader<'a> {
                         ok = false;
                     }
                 },
+                // A component instance's arguments: read once its component is known (below).
+                "arguments" if kind == Some(Kind::ComponentRef) => arguments = Some(a),
+                // A component instance's component by name (one made in the same apply has no id yet to give).
+                "component" if kind == Some(Kind::ComponentRef) && matches!(a.value.kind, ExprKind::Str(_)) => {
+                    let ExprKind::Str(name) = &a.value.kind else { unreachable!() };
+                    match self.project.components.iter().find(|c| c.name.eq_ignore_ascii_case(name.trim())) {
+                        Some(c) => { props.insert("component".into(), json!(c.id)); }
+                        None => {
+                            let names: Vec<String> = self.project.components.iter().map(|c| c.name.clone()).collect();
+                            let hint = crate::ai_builder::closest(name, &names).map(|n| format!("; did you mean '{n}'?")).unwrap_or_default();
+                            self.error(a.value.pos, Some(&label), format!("component: no component is named '{name}'{hint} (the components: {})", if names.is_empty() { "none".into() } else { names.join(", ") }));
+                            ok = false;
+                        }
+                    }
+                }
                 // Flutter's `child:`, read as a list of one.
                 "child" => match &a.value.kind {
                     ExprKind::Call(c) => match self.widget(c) { Some(w) => children = Some(vec![w]), None => ok = false },
@@ -761,6 +860,23 @@ impl<'a> Reader<'a> {
             }
         }
         let kind = kind?;
+        if let Some(a) = arguments {
+            let component = props.get("component").and_then(|c| c.as_u64()).unwrap_or(0);
+            match self.long_arguments(component, &a.value, &label) {
+                Some(_) if own.get("inspector").is_some_and(|i| i.get("component_arguments").is_some()) => {
+                    self.error(a.pos, Some(&label), "arguments are given twice: here and in inspector's component_arguments; keep arguments");
+                    ok = false;
+                }
+                Some(map) => {
+                    let inspector = own.entry("inspector").or_insert_with(|| json!({}));
+                    match inspector.as_object_mut() {
+                        Some(i) => { i.insert("component_arguments".into(), map); }
+                        None => ok = false,
+                    }
+                }
+                None => ok = false,
+            }
+        }
         if !ok {
             return None;
         }
@@ -781,6 +897,56 @@ impl<'a> Reader<'a> {
             v["children"] = Value::Array(c);
         }
         Some(v)
+    }
+
+    /// An instance's `arguments:` as stored (`inspector.component_arguments`, inputs by parameter name), from what
+    /// `short_arguments` writes and what an agent writes: a value (text, a number, true, a list: its text), a binding
+    /// (`{'source': …}`), or a whole input (`{'ty': …, 'value': …}`; ty left out: the parameter's). A parameter the
+    /// component doesn't have is refused with the ones it has.
+    fn long_arguments(&mut self, component: u64, e: &Expr, label: &str) -> Option<Value> {
+        let ExprKind::Map(entries) = &e.kind else {
+            if !matches!(e.kind, ExprKind::Invalid) {
+                self.error(e.pos, Some(label), "arguments is a map of the component's parameters: arguments: {'title': 'Alpine lodge'}");
+            }
+            return None;
+        };
+        let project = self.project;
+        let params: Option<Vec<String>> = project.component(component).map(|c| c.root.inspector.component_parameters.iter().map(|v| v.name.clone()).collect());
+        let mut out = Map::new();
+        let mut ok = true;
+        for (name, at, x) in entries {
+            let Some(v) = self.json(x, Some(label)) else { ok = false; continue };
+            if let Some(names) = params.as_ref().filter(|n| !n.contains(name)) {
+                let hint = crate::ai_builder::closest(name, names).map(|n| format!("did you mean '{n}'? ")).unwrap_or_default();
+                let cname = project.component(component).map(|c| c.name.clone()).unwrap_or_default();
+                self.error(*at, Some(label), format!("arguments: {cname} has no parameter '{name}': {hint}its parameters are {}", if names.is_empty() { "none".to_string() } else { names.join(", ") }));
+                ok = false;
+                continue;
+            }
+            let ty = component_parameter(project, component, name).map(|p| serde_json::to_value(p.ty).expect("a type is JSON")).unwrap_or(json!("String"));
+            let input = match v {
+                Value::Null => continue,
+                Value::Object(o) if o.contains_key("source") => json!({ "ty": ty.clone(), "value": "", "variable": o }),
+                Value::Object(mut o) => {
+                    o.entry("ty").or_insert(ty.clone());
+                    o.entry("value").or_insert(json!(""));
+                    Value::Object(o)
+                }
+                Value::String(text) => json!({ "ty": ty.clone(), "value": text, "variable": null }),
+                other => json!({ "ty": ty.clone(), "value": other.to_string(), "variable": null }),
+            };
+            if reads::<crate::bindings::Input>(&input).is_err() {
+                let path = format!("arguments['{name}']");
+                let shape = if input.pointer("/variable/source").is_some() && input.get("ty") == Some(&ty) && input.get("value") == Some(&json!("")) { Shape::Binding } else { Shape::Input };
+                if !self.explain(shape, x, label, &path) {
+                    self.error(x.pos, Some(label), format!("{path}: a value as text, a binding or an input ({})", formats::input_example()));
+                }
+                ok = false;
+                continue;
+            }
+            out.insert(name.clone(), input);
+        }
+        ok.then_some(Value::Object(out))
     }
 
     /// One widget's own arguments (its JSON without children) completed and read as the builder reads them; a
@@ -845,6 +1011,7 @@ impl<'a> Reader<'a> {
         if rest.is_empty() {
             let mut known = crate::widgets::agent_names(kind);
             known.extend(["id", "children", "child"].map(String::from));
+            if kind == Kind::ComponentRef { known.push("arguments".into()); }
             known.extend(NODE_FIELDS.iter().map(|f| node_arg(Some(kind), f)));
             known.extend(template["props"].as_object().into_iter().flatten().map(|(k, _)| k.clone()));
             let hint = crate::ai_builder::closest(arg, &known).map(|k| format!("; did you mean {k}?")).unwrap_or_else(|| format!(" ({} takes {}…; see get_schema)", call.name, known.iter().take(6).cloned().collect::<Vec<_>>().join(", ")));
