@@ -294,6 +294,12 @@ pub fn preset(ctx: &Context, source: &str, state: ImageState) {
     cache(ctx).lock().unwrap().insert(source.into(), (Instant::now(), state));
 }
 
+/// Marks a context that is never shown (the layout diagnostics'): `load` never reads nor downloads a picture for it,
+/// a picture not loaded there yet stays `Loading` (its texture would never be uploaded nor freed).
+pub fn set_offline(ctx: &Context) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("project_image_offline"), true));
+}
+
 pub fn load(ctx: &Context, source: &str) -> ImageState {
     let cache = cache(ctx);
     {
@@ -301,6 +307,9 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
         if let Some((used, state)) = entries.get_mut(source) {
             *used = Instant::now();
             return state.clone();
+        }
+        if ctx.data(|d| d.get_temp::<bool>(egui::Id::new("project_image_offline"))).unwrap_or(false) {
+            return ImageState::Loading;
         }
         if entries.len() >= 96 {
             if let Some(oldest) = entries

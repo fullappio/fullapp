@@ -65,27 +65,36 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
         mark(cx, b, n, super::tree::Role::Outer, "Visibility");
         return Some(b);
     }
-    let spec = crate::widgets::spec(n.kind);
-    let build = spec.and_then(|s| s.build);
+    let Some(build) = crate::widgets::spec(n.kind).and_then(|s| s.build) else {
+        // A RichText's span, a TabBar's tab, a SlidableListTile's action only exist in their parent, which builds
+        // them (`reserved::every_widget_has_its_lowering`); met on their own, nothing (the export writes nothing).
+        let b = compose::sized_box_shrink(&mut cx.tree, None);
+        mark(cx, b, n, super::tree::Role::Outer, "SizedBox");
+        return Some(b);
+    };
 
     // ---- 9. the widget, built first: the wrappers go around it from the inside out.
-    let (own, legacy) = match build {
-        Some(build) => match super::editor::substitute(cx, n) {
-            Some(b) => (b, false),
-            None => (build(cx, n), false),
-        },
-        None => {
-            let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(super::legacy::LegacyBox::new(n))), None, "Legacy");
-            cx.special.insert(b, Special::Legacy(Rc::new(n.clone())));
-            (b, true)
-        }
+    let parts_from = cx.parts.len();
+    let own = match super::editor::substitute(cx, n) {
+        Some(b) => b,
+        None => build(cx, n),
     };
+    // Its parts (those of its children, built in between, stay theirs).
+    let mut parts = Vec::new();
+    let mut i = parts_from;
+    while i < cx.parts.len() {
+        if cx.parts[i].0 == n.id {
+            parts.push(cx.parts.remove(i).1);
+        } else {
+            i += 1;
+        }
+    }
     mark(cx, own, n, super::tree::Role::Own, "");
     // A Spacer is `Expanded(flex, SizedBox.shrink())`: its parent data moves out with the wrappers.
     let own_flex = cx.tree.node(own).parent_data;
     let mut top = own;
 
-    if !legacy {
+    {
         // ---- 7. padding (Container, Card and Button keep theirs; a Button's own outer padding).
         let p = &n.props;
         // A Button's padding around it (spec "outer_padding"; its `padding` is FFButtonOptions' own): inside the
@@ -108,7 +117,7 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
         top = compose::align(&mut cx.tree, Alignment::new(x as f64, y as f64), Some(top));
         mark(cx, top, n, super::tree::Role::Outer, "Align");
     }
-    if !legacy {
+    {
         // ---- 5. the tap wrapper (InkWell / FFFocusIndicator): no effect on layout.
         if n.flows.iter().any(|f| matches!(f.trigger, Trigger::OnTap | Trigger::OnDoubleTap | Trigger::OnLongPress) && !f.actions.is_empty())
             && !matches!(n.kind, Kind::Button | Kind::IconButton)
@@ -136,7 +145,7 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
         let pd = &mut cx.tree.node_mut(own).parent_data;
         pd.flex = 0;
     }
-    if !legacy {
+    {
         // ---- 1. opacity (the rest of this group only paints).
         let opacity = crate::opacity::native(&n.props.opacity, &cx.ctx, egui::Id::new(("node-opacity", n.id)), cx.project, cx.rt, cx.viewport(), cx.dark, cx.preview(), cx.time);
         if opacity < 1.0 || crate::opacity::dart_open(&n.props.opacity, cx.project).is_some() {
@@ -147,7 +156,7 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
             cx.tree.node_mut(top).parent_data = flex;
         }
     }
-    if shown == Shown::Dimmed && !legacy {
+    if shown == Shown::Dimmed {
         cx.special.insert(placed, Special::Dim);
     }
     cx.nodes.push(NodeBoxes {
@@ -157,14 +166,11 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
         placed,
         own,
         depth: cx.depth,
-        accepts: n.can_take_child(),
         in_component: cx.in_component,
-        legacy,
+        parts,
     });
     // ---- 1. `FFAnimatedWidget`, above the `KeyedSubtree` (so above the node's outer box).
-    if !legacy {
-        top = super::anim::wrap(cx, n, top);
-    }
+    top = super::anim::wrap(cx, n, top);
     Some(top)
 }
 

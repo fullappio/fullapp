@@ -6,9 +6,8 @@
 //! node's box into refs/<widget>/<case>.boxes.json; `cargo test canvas_t6 -- --ignored --nocapture` draws the same
 //! pages with the canvas (no frame, no status bar, no safe area: only the page) at the same logical size and pixel
 //! ratio, and scores each pair: the images, and the canvas's boxes against Flutter's (conception § 3.10, the dump
-//! format `[{ id, kind, role, rect }]` in dp; the boxes come from the renderer's `Placed`, or from the exact engine's
-//! dump with FLOWCRAFT_EXACT_CANVAS=1). golden/canvas/run.sh does the three; golden/canvas/README.md has the baseline
-//! and how to read the scores.
+//! format `[{ id, kind, role, rect }]` in dp, from the exact engine's dump). golden/canvas/run.sh does the three;
+//! golden/canvas/README.md has the baseline and how to read the scores.
 
 #[cfg(test)]
 mod tests {
@@ -997,10 +996,9 @@ mod tests {
     // ------------------------------------------------------------------ canvas images
 
     /// The page drawn by the canvas as the editor draws it (`screen::draw_screen` with the frame, the status bar and
-    /// the safe area off), on a screen of the case's logical size, rasterized at [`DPR`]; with the rectangles the
-    /// renderer placed (one per node, in dp from the page's corner: the screen is at the origin, at scale 1). As the
-    /// preview draws it (the exact canvas's Exact mode, like its boxes): the running app, its animations at rest.
-    fn render(project: &Project, page: &crate::model::Page, size: [f32; 2]) -> (RgbaImage, Vec<crate::render::Placed>) {
+    /// the safe area off), on a screen of the case's logical size, rasterized at [`DPR`]. As the preview draws it
+    /// (Exact mode, like its boxes): the running app, its animations at rest.
+    fn render(project: &Project, page: &crate::model::Page, size: [f32; 2]) -> RgbaImage {
         use crate::screen::{ScreenArgs, ScreenChrome};
         let ctx = egui::Context::default();
         crate::setup_style(&ctx);
@@ -1010,18 +1008,17 @@ mod tests {
         rt.text_scale = Some(1.0);
         let mut textures: HashMap<egui::TextureId, egui::ColorImage> = HashMap::new();
         let mut last = None;
-        let mut placed = vec![];
         // Fonts set in one pass apply from the next.
         for _ in 0..3 {
             let mut input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
             input.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(DPR);
             let out = ctx.run(input, |ctx| {
                 let painter = ctx.layer_painter(egui::LayerId::background());
-                placed = crate::screen::draw_screen(&painter, screen, &ScreenArgs {
+                crate::screen::draw_screen(&painter, screen, &ScreenArgs {
                     chrome: Some(ScreenChrome { frame: false, status_bar: false, safe_area: false }),
                     project, root: &page.root, page: Some(page), rt: &rt, dark: false, preview: true, time: 0.0, anim_t0: 0.0,
                     s: 1.0, viewport: vec2(size[0], size[1]), scroll: 0.0, can_go_back: false, device: &device,
-                }).placed;
+                });
             });
             for (id, delta) in &out.textures_delta.set {
                 let egui::ImageData::Color(src) = &delta.image;
@@ -1048,7 +1045,7 @@ mod tests {
                 for v in &mut mesh.vertices { v.pos = pos2(v.pos.x * DPR, v.pos.y * DPR); }
             }
         }
-        (crate::audit::rasterize(&jobs, &textures, (size[0] * DPR).round() as u32, (size[1] * DPR).round() as u32).expect("rasterize"), placed)
+        crate::audit::rasterize(&jobs, &textures, (size[0] * DPR).round() as u32, (size[1] * DPR).round() as u32).expect("rasterize")
     }
 
     // ------------------------------------------------------------------ comparison
@@ -1242,20 +1239,9 @@ mod tests {
         out
     }
 
-    /// The canvas's boxes in the dump format, from the rectangles the current renderer placed (the `Placed` of a
-    /// node is its box with its padding, without what an `Align` around it gains: conception § 3.5).
-    fn placed_boxes(placed: &[crate::render::Placed]) -> Vec<DumpBox> {
-        placed.iter().map(|p| DumpBox {
-            id: p.id.to_string(),
-            kind: format!("{:?}", p.kind),
-            role: Some("outer".into()),
-            rect: [p.rect.min.x as f64, p.rect.min.y as f64, p.rect.width() as f64, p.rect.height() as f64],
-        }).collect()
-    }
-
-    /// The exact engine's dump of a case's page (JSON), when FLOWCRAFT_EXACT_CANVAS=1: a dump written beforehand by
-    /// the command line (`--layout-dump`) at `$T6_DUMP/<widget>/<case>.json` when there is one, else `layout::dump`
-    /// on the page at the case's size.
+    /// The exact engine's dump of a case's page (JSON): a dump written beforehand by the command line
+    /// (`--layout-dump`) at `$T6_DUMP/<widget>/<case>.json` when there is one, else `layout::dump` on the page at the
+    /// case's size.
     fn exact_dump(project: &Project, page: &crate::model::Page, case: &Case) -> Option<String> {
         if let Some(dir) = std::env::var_os("T6_DUMP") {
             if let Ok(json) = std::fs::read_to_string(Path::new(&dir).join(case.widget).join(format!("{}.json", case.name))) {
@@ -1265,17 +1251,10 @@ mod tests {
         crate::layout::dump::page_on(project, page, &device(case.size)).ok().map(|rows| crate::layout::dump::to_json(&rows))
     }
 
-    /// The canvas's boxes for a case and where they come from: with FLOWCRAFT_EXACT_CANVAS=1 the exact engine's dump
-    /// ([`exact_dump`]) when there is one; otherwise the renderer's `Placed` (the baseline, or the new engine's own
-    /// `Placed` once the switch routes the canvas through it).
-    fn canvas_boxes(project: &Project, page: &crate::model::Page, case: &Case, placed: &[crate::render::Placed]) -> (Vec<DumpBox>, &'static str) {
-        if std::env::var("FLOWCRAFT_EXACT_CANVAS").is_ok_and(|v| v == "1") {
-            if let Some(json) = exact_dump(project, page, case) {
-                let boxes = parse_boxes(&json).unwrap_or_else(|e| panic!("{}/{}: layout dump: {e}", case.widget, case.name));
-                return (boxes, "dump");
-            }
-        }
-        (placed_boxes(placed), "placed")
+    /// The canvas's boxes for a case: the exact engine's dump ([`exact_dump`]).
+    fn canvas_boxes(project: &Project, page: &crate::model::Page, case: &Case) -> Vec<DumpBox> {
+        let json = exact_dump(project, page, case).unwrap_or_else(|| panic!("{}/{}: no layout dump", case.widget, case.name));
+        parse_boxes(&json).unwrap_or_else(|e| panic!("{}/{}: layout dump: {e}", case.widget, case.name))
     }
 
     /// A reference box the canvas doesn't match: what Flutter has, what the canvas has (`None`: no box for the node),
@@ -1432,14 +1411,12 @@ mod tests {
         let background = [background[0], background[1], background[2]];
         let mut rows: Vec<Row> = vec![];
         let mut missing = vec![];
-        let mut sources = std::collections::BTreeSet::new();
         for (case, page) in cases.iter().zip(&project.pages) {
-            let (canvas, placed) = render(&project, page, case.size);
+            let canvas = render(&project, page, case.size);
             let file = format!("{}/{}.png", case.widget, case.name);
             std::fs::create_dir_all(out.join("canvas").join(case.widget)).unwrap();
             canvas.save(out.join("canvas").join(&file)).unwrap();
-            let (canvas_boxes, source) = canvas_boxes(&project, page, case, &placed);
-            sources.insert(source);
+            let canvas_boxes = canvas_boxes(&project, page, case);
             let dump: Vec<serde_json::Value> = canvas_boxes.iter().map(|b| serde_json::json!({ "id": b.id, "kind": b.kind, "role": b.role, "rect": b.rect })).collect();
             write(&out.join("boxes").join(case.widget).join(format!("{}.json", case.name)), &serde_json::to_string_pretty(&dump).unwrap());
             let Ok(reference) = image::open(refs.join(&file)) else { missing.push(file); continue };
@@ -1479,8 +1456,7 @@ mod tests {
         for r in rows.iter().filter(|r| !r.boxes.offenders.is_empty()) {
             offenders.push_str(&format!("| {} | {} | {} |\n", r.widget, r.name, offenders_text(&r.boxes, 3)));
         }
-        let sources: Vec<&str> = sources.into_iter().collect();
-        let report = format!("Canvas boxes from: {}\n\n{families}\n{summary}\n{table}\n{offenders}", sources.join(", "));
+        let report = format!("{families}\n{summary}\n{table}\n{offenders}");
         std::fs::write(out.join("t6.md"), &report).unwrap();
         println!("{report}");
         println!("canvas images: {}\nheatmaps (reference | canvas | differences): {}\ncanvas boxes: {}",

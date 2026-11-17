@@ -1,8 +1,14 @@
-//! The bridge to the old renderer (conception § 3.9), new → old: a widget without `build` is a leaf the old
-//! `Renderer::size` measures (`c.constrain(size(node, max_w·s, max_h·s) / s)`, the old engine only knows maxima)
-//! and `Renderer::draw` paints; the builder's hints are measured the same way. The measurer is the renderer of the
-//! frame being drawn, lent for the duration of a layout (`with_measurer`); without one (diagnostics, tests) such a
-//! leaf is empty.
+//! What is left of the old canvas (conception § 3.19): since step 8 the exact engine lays out and draws every widget,
+//! but the content of a reserved box (`layout::reserved`: Markdown, HTML, tables, calendar, charts, maps, players,
+//! embeds…) is still the old canvas' drawing (`paint`), and the text a few of them lay out themselves is still the old
+//! canvas' measure (`measure`, through `LegacyBox`). The reserved-content work replaces them widget by widget: nothing
+//! else may call into this module. The builder's hints are measured here too (`HintBox`, the editor's own aid).
+//!
+//! The measurer is the renderer of the frame being drawn, lent for the duration of a layout (`with_measurer`);
+//! without one (diagnostics, tests) such a leaf is empty.
+
+pub mod measure;
+pub mod paint;
 
 use super::geom::{Constraints, Size};
 use super::prim::{CustomBox, Intrinsic};
@@ -46,7 +52,8 @@ fn measure<R>(f: impl FnOnce(&mut dyn Measurer) -> R) -> Option<R> {
     Some(f(unsafe { &mut *ptr }))
 }
 
-/// A widget the new engine doesn't build yet.
+/// A reserved content the old canvas measures (`layout::reserved::measured`): `c.constrain(size(node, max_w·s,
+/// max_h·s) / s)`, the old canvas only knowing maxima.
 pub struct LegacyBox {
     node: Node,
     cache: RefCell<HashMap<[u64; 2], Size>>,

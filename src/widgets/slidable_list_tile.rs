@@ -151,10 +151,74 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 /// around the ListTile in its transparent Material (`list_tile::tile_build`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::forms::Dart;
+    use crate::layout::prim::{slidable::SlidableSpec, Prim};
     let mut g = Gen::new(cx.project);
     let d = Dart::parse(&code(&mut g, n, 0).flat()).unwrap_or_default();
     let tile = list_tile::tile_build(cx, n, &d.child().unwrap_or_default(), "ListTile", None);
-    crate::layout::compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(tile), "Slidable")
+    let actions: Vec<&Node> = n.children.iter().filter(|c| c.kind == Kind::SlidableActionWidget).collect();
+    // How open it is: in the preview, as tapped or dragged (`RtVal.on`, `num` in dp); in the editor, Open Slidable
+    // (round14/slidable) shows it open.
+    let (open, drag) = if cx.preview() {
+        let v = cx.rt.vals.get(&n.id);
+        (if v.and_then(|v| v.on).unwrap_or(false) { 1.0 } else { 0.0 }, v.and_then(|v| v.num).unwrap_or(0.0) as f64)
+    } else {
+        let open = cx.ctx.data(|d| d.get_temp::<bool>(egui::Id::new(("slidable-open", n.id)))).unwrap_or(false);
+        (if open { 1.0 } else { 0.0 }, 0.0)
+    };
+    let spec = SlidableSpec { ratio: (actions.len().max(1) as f64 * 0.25).min(1.0), open, drag };
+    let mut kids = vec![tile];
+    if !actions.is_empty() && spec.offset(1.0) > 0.0 {
+        kids.push(action_pane(cx, n, &actions));
+    }
+    let b = crate::layout::compose::multi(&mut cx.tree, Prim::Slidable(spec), &kids, "Slidable");
+    cx.tree.node_mut(b).paint = crate::layout::tree::Paint::Clip { radius: None, oval: false };
+    b
+}
+
+/// The open `ActionPane`: a `Row` of its `SlidableAction`s, each `Expanded(SizedBox.expand(OutlinedButton(…)))`
+/// in its background colour, the button's child `Column(min, [Icon, SizedBox(4), Text(label)])` centred, in the
+/// foreground `ThemeData.estimateBrightnessForColor` picks (black on a light colour, white otherwise), the icon at
+/// the button's 18 and the label in `labelLarge`. Each action's box is a part of the tile (the preview's taps).
+fn action_pane(cx: &mut crate::layout::BuildCx, n: &Node, actions: &[&Node]) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::prim::flex::{FlexSpec, MainAxisAlignment, MainAxisSize};
+    let mut cells = Vec::new();
+    for a in actions {
+        let bg = cx.color(&a.props.color);
+        let luminance = {
+            let lin = |c: u32| {
+                let v = c as f64 / 255.0;
+                if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            };
+            0.2126 * lin((bg >> 16) & 0xFF) + 0.7152 * lin((bg >> 8) & 0xFF) + 0.0722 * lin(bg & 0xFF)
+        };
+        let fg = if (luminance + 0.05) * (luminance + 0.05) > 0.15 { 0xFF00_0000 } else { 0xFFFF_FFFF };
+        let mut column = Vec::new();
+        if !a.props.icon.is_empty() {
+            column.push(super::icon::icon_box(cx, &a.props.icon, 18.0, fg));
+        }
+        let label = crate::render::resolve_text(cx.project, cx.rt, &a.props.text);
+        if !label.is_empty() {
+            if !column.is_empty() {
+                column.push(compose::sized_box(&mut cx.tree, None, Some(4.0), None));
+            }
+            let mut span = crate::layout::style::dart_span(cx, "", label, crate::layout::style::LABEL_LARGE);
+            span.font_family = "Roboto".into();
+            span.font_size = 14.0;
+            span.font_weight = 500;
+            span.letter_spacing = Some(0.1);
+            span.height = Some(1.43);
+            span.color = Some(fg);
+            column.push(crate::layout::forms::text(cx, span, crate::layout::text::TextAlign::Start, Some(1), true, crate::layout::prim::TextOverflow::Ellipsis));
+        }
+        let column = compose::flex(&mut cx.tree, FlexSpec { main_axis_size: MainAxisSize::Min, main_axis_alignment: MainAxisAlignment::Center, ..FlexSpec::column() }, &column);
+        let centred = compose::center(&mut cx.tree, Some(column));
+        let button = compose::colored_box(&mut cx.tree, bg, Some(centred));
+        let cell = compose::sized_box_expand(&mut cx.tree, Some(button));
+        cx.part(n.id, cell);
+        cells.push(compose::expanded(&mut cx.tree, 1, cell));
+    }
+    compose::flex(&mut cx.tree, FlexSpec::row(), &cells)
 }
 
 /// The bindings a SlidableListTile of format 1 or 2 kept without showing or exporting them, which the ListTile's

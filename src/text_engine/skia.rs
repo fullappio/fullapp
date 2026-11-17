@@ -450,6 +450,8 @@ fn build(spec: &ParagraphSpec, settings: &FlutterSettings, collection: &FontColl
 struct Inner {
     para: skt::Paragraph,
     laid_out: Option<u32>,
+    /// The paragraph's text (what tests and tools read back from a painted paragraph).
+    text: Arc<str>,
 }
 
 impl Inner {
@@ -482,7 +484,7 @@ impl SkiaShaped {
         }
         let paint_margin = (size * spec.text_scale * 0.5 + shadow).ceil();
         Self {
-            inner: Arc::new(RefCell::new(Inner { para, laid_out: None })),
+            inner: Arc::new(RefCell::new(Inner { para, laid_out: None, text: spec.text().into() })),
             utf16_len: spec.text().encode_utf16().count() + spec.placeholders.len(),
             paint_margin,
             layouts: RefCell::new(HashMap::new()),
@@ -707,6 +709,13 @@ impl SkiaLines {
             return None;
         }
         Some(TextRaster { width: w, height: h, scale, origin, rgba_premultiplied: rgba })
+    }
+}
+
+impl SkiaLines {
+    /// The paragraph's text.
+    pub fn text(&self) -> Arc<str> {
+        self.inner.borrow().text.clone()
     }
 }
 

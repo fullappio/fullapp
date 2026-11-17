@@ -256,9 +256,12 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     // The component's tree goes into the same box tree, through a context lent the instance's runtime.
     let mut sub = BuildCx::new(project, &runtime, cx.media, cx.platform, cx.mode, cx.dark, cx.text, cx.ctx.clone());
     sub.time = cx.time;
+    sub.anim_t0 = cx.anim_t0;
     sub.tree = std::mem::replace(&mut cx.tree, crate::layout::BoxTree::new());
     sub.nodes = std::mem::take(&mut cx.nodes);
     sub.special = std::mem::take(&mut cx.special);
+    sub.scrolls = std::mem::take(&mut cx.scrolls);
+    sub.parts = std::mem::take(&mut cx.parts);
     sub.depth = cx.depth;
     sub.in_component = cx.in_component.or(Some(id));
     sub.components = std::mem::take(&mut cx.components);
@@ -268,6 +271,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     cx.tree = sub.tree;
     cx.nodes = sub.nodes;
     cx.special = sub.special;
+    cx.scrolls = sub.scrolls;
+    cx.parts = sub.parts;
     cx.components = sub.components;
     root
 }

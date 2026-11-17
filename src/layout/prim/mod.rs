@@ -8,6 +8,7 @@ pub mod flex;
 pub mod forms;
 pub mod paragraph;
 pub mod scroll;
+pub mod slidable;
 mod sticky;
 pub mod stack;
 pub mod viewport;
@@ -94,6 +95,8 @@ pub enum Prim {
     Chip(forms::ChipSpec),
     /// sticky_headers' `RenderStickyHeader` (children: the content, then the header), `overlapHeaders`.
     StickyHeader { overlap: bool },
+    /// flutter_slidable's `Slidable` (children: the content, then the action pane when open).
+    Slidable(slidable::SlidableSpec),
 }
 
 impl Prim {
@@ -123,6 +126,7 @@ impl Prim {
             Prim::InputDecorator(_) => "_RenderDecoration",
             Prim::Chip(_) => "_RenderChip",
             Prim::StickyHeader { .. } => "RenderStickyHeader",
+            Prim::Slidable(_) => "RenderStack",
         }
     }
 }
@@ -247,6 +251,7 @@ fn perform(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
         Prim::InputDecorator(s) => forms::decorator_perform(t, id, &s, c, dry),
         Prim::Chip(s) => forms::chip_perform(t, id, &s, c, dry),
         Prim::StickyHeader { overlap } => sticky::perform(t, id, overlap, c, dry),
+        Prim::Slidable(s) => slidable::perform(t, id, &s, c, dry),
         other => basic::perform(t, id, &other, first_child(t, id), c, dry),
     }
 }
@@ -265,6 +270,7 @@ fn compute_intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) ->
         Prim::InputDecorator(s) => forms::decorator_intrinsic(t, id, &s, dim, extent),
         Prim::Chip(s) => forms::chip_intrinsic(t, id, &s, dim, extent),
         Prim::StickyHeader { overlap } => sticky::intrinsic_size(t, id, overlap, dim, extent),
+        Prim::Slidable(_) => slidable::intrinsic_size(t, id, dim, extent),
         other => basic::intrinsic_size(t, &other, first_child(t, id), dim, extent),
     }
 }
@@ -281,7 +287,7 @@ fn compute_dry_baseline(t: &mut BoxTree, id: BoxId, c: Constraints, which: TextB
         // Their dry baseline: a real layout of a copy is not available; the dry layout positions nothing, so the
         // boxes answer with the real one when laid out (none of the export's parents asks for it dry).
         Prim::ListTile(_) | Prim::InputDecorator(_) | Prim::Chip(_) => None,
-        Prim::StickyHeader { .. } => None,
+        Prim::StickyHeader { .. } | Prim::Slidable(_) => None,
         other => basic::baseline_dry(t, &other, first_child(t, id), c, which),
     }
 }
@@ -303,7 +309,7 @@ fn compute_actual_baseline(t: &mut BoxTree, id: BoxId, which: TextBaseline) -> O
         Prim::ListTile(s) => forms::list_tile_baseline(t, id, &s, which),
         Prim::InputDecorator(s) => forms::decorator_baseline(t, id, &s, which),
         Prim::Chip(_) => first_baseline(t, id, which),
-        Prim::StickyHeader { .. } => None,
+        Prim::StickyHeader { .. } | Prim::Slidable(_) => None,
         Prim::Leaf(_) => None,
         Prim::Custom(c) => c.baseline(t.nodes[id.index()].size, which),
         Prim::Offstage(true) => None,

@@ -403,8 +403,18 @@ pub fn layer(ops: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) ->
     if px[2] <= px[0] || px[3] <= px[1] {
         return true;
     }
-    let (w, h) = ((px[2] - px[0]) as usize, (px[3] - px[1]) as usize);
-    let off = (ox - px[0], oy - px[1]);
+    let (mut w, mut h) = ((px[2] - px[0]) as usize, (px[3] - px[1]) as usize);
+    let mut off = (ox - px[0], oy - px[1]);
+    // A texture can't be larger than the GPU allows (egui panics): a layer that big on the screen (a high zoom) is
+    // rasterized at the largest scale that fits and stretched over the same pixels.
+    let max_side = ctx.input(|i| i.max_texture_side).max(1);
+    let mut k = k;
+    if w.max(h) > max_side {
+        let f = (max_side - 1) as f64 / w.max(h) as f64;
+        k *= f;
+        off = (off.0 * f, off.1 * f);
+        (w, h) = (((w as f64 * f).ceil() as usize).clamp(1, max_side), ((h as f64 * f).ceil() as usize).clamp(1, max_side));
+    }
     let mut hasher = DefaultHasher::new();
     fingerprint(ops, &mut hasher);
     (k.to_bits(), off.0.to_bits(), off.1.to_bits(), w, h).hash(&mut hasher);

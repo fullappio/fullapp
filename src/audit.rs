@@ -1437,7 +1437,7 @@ pub(crate) mod ui_test {
                 _ => None,
             }
         }
-        let pos = output.shapes.iter().find_map(|s| locate(&s.shape, label)).unwrap_or_else(|| {
+        let pos = output.shapes.iter().find_map(|s| locate(&s.shape, label)).or_else(|| canvas_text_at(ctx, app, label)).unwrap_or_else(|| {
             let labels: Vec<_> = output.shapes.iter().filter_map(|shape| match &shape.shape {
                 egui::Shape::Text(text) => Some(text.galley.job.text.as_str()),
                 _ => None,
@@ -1446,6 +1446,26 @@ pub(crate) mod ui_test {
         });
         assert!(pos.x > 0.0 && pos.x < size[0] && pos.y > 0.0 && pos.y < size[1], "Control outside viewport: {label} at {pos}");
         click_at(ctx, app, size, pos);
+    }
+
+    /// The centre of a widget of the canvas (or of the preview) whose text, label or hint is `label`, in the last frame
+    /// drawn: the canvas's text is SkParagraph's, painted as textures, not egui text shapes (`canvas_placed`).
+    pub fn canvas_text_at(ctx: &Context, app: &FlowApp, label: &str) -> Option<egui::Pos2> {
+        if let Some((_, r)) = crate::layout::paint::painted_texts(ctx).into_iter().find(|(t, r)| t == label && r.is_positive()) {
+            return Some(r.center());
+        }
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        let roots = app.project.pages.iter().map(|p| &p.root).chain(app.project.components.iter().map(|c| &c.root));
+        let mut ids = vec![];
+        for root in roots {
+            root.walk(&mut |n: &crate::model::Node| {
+                let p = &n.props;
+                if p.text == label || p.label == label || p.hint == label {
+                    ids.push(n.id);
+                }
+            });
+        }
+        placed.iter().filter(|p| ids.contains(&p.id) && p.rect.is_positive()).max_by_key(|p| p.depth).map(|p| p.rect.center())
     }
 
     pub fn click_at(ctx: &Context, app: &mut FlowApp, size: [f32; 2], pos: egui::Pos2) {

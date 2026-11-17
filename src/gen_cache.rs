@@ -190,6 +190,16 @@ fn fingerprints(project: &Project) -> Vec<u128> {
     }).collect()
 }
 
+/// A fingerprint of the whole project (everything it serializes): what a view computed from it can be kept by.
+pub fn project_fingerprint(project: &Project) -> u128 {
+    let mut fp = Fp::new(Mode::Tree, false);
+    let _ = project.serialize(&mut fp);
+    let mut h = H::new(5);
+    h.wide(fp.main.finish());
+    h.wide(fp.cosmetic.finish());
+    h.finish()
+}
+
 /// A widget tree's (outline, appearance props) hashes.
 fn tree(root: &crate::model::Node, texts: bool) -> (u128, u128) {
     let mut fp = Fp::new(Mode::Tree, texts);

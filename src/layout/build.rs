@@ -62,8 +62,6 @@ pub struct Media {
 /// What a box of the tree stands for besides its primitive, for the paint step.
 #[derive(Clone)]
 pub enum Special {
-    /// A widget without `build`: measured and drawn by the old renderer (conception § 3.9).
-    Legacy(Rc<Node>),
     /// The builder's hint in an empty widget (Builder mode only, § 3.8).
     Hint(Rc<Node>),
     /// The big « Drag Widgets Into … » hint over an empty page root (Builder mode only).
@@ -105,10 +103,9 @@ pub struct NodeBoxes {
     /// The widget's own top box (inside its padding).
     pub own: BoxId,
     pub depth: usize,
-    pub accepts: bool,
     pub in_component: Option<u64>,
-    /// Drawn by the old renderer (its `Placed` come from there).
-    pub legacy: bool,
+    /// The parts its `build` recorded (`BuildCx::part`).
+    pub parts: Vec<BoxId>,
 }
 
 pub type BuildFn = fn(&mut BuildCx, &Node) -> BoxId;
@@ -131,6 +128,8 @@ pub struct BuildCx<'a> {
     pub special: HashMap<BoxId, Special>,
     /// The scroll view of each scrollable node (its `Placed.scroll_extent`, the wheel): step 5.
     pub scrolls: HashMap<u64, BoxId>,
+    /// The parts of a node the preview hits (a chip, a radio, a star…), in the order of their index: `part`.
+    pub parts: Vec<(u64, BoxId)>,
     pub(crate) depth: usize,
     pub(crate) in_component: Option<u64>,
     /// The component instances being lowered, the innermost last (`widgets::component_ref`).
@@ -142,8 +141,8 @@ impl<'a> BuildCx<'a> {
     pub fn new(project: &'a Project, rt: &'a Runtime, media: Media, platform: Platform, mode: Mode, dark: bool, text: &'a dyn TextEngine, ctx: egui::Context) -> BuildCx<'a> {
         BuildCx {
             project, rt, media, platform, mode, dark, time: 0.0, anim_t0: 0.0, text, ctx,
-            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), scrolls: HashMap::new(), depth: 0, in_component: None,
-            components: Vec::new(),
+            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), scrolls: HashMap::new(), parts: Vec::new(), depth: 0,
+            in_component: None, components: Vec::new(),
         }
     }
 
@@ -193,6 +192,12 @@ impl<'a> BuildCx<'a> {
             Some(f) => ScrollOffset::Fraction(f as f64),
             None => ScrollOffset::Pixels(v.scroll as f64),
         })
+    }
+
+    /// Records `b` as the next part of node `id` the preview hits (`Placed::parts`: the i-th option of a
+    /// ChoiceChips, a RadioButton or a CheckboxGroup, a star of a RatingBar, a button of a CountController…).
+    pub fn part(&mut self, id: u64, b: BoxId) {
+        self.parts.push((id, b));
     }
 
     /// Records the scroll view the wheel moves for a node.

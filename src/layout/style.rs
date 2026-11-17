@@ -32,6 +32,7 @@ const fn m3(size: f64, letter_spacing: f64, height: f64) -> Inherited {
     Inherited { size, letter_spacing: Some(letter_spacing), height: Some(height), leading_distribution: Some(LeadingDistribution::Even) }
 }
 pub const BODY_LARGE: Inherited = m3(16.0, 0.5, 1.5);
+pub const BODY_SMALL: Inherited = m3(12.0, 0.4, 1.33);
 pub const BODY_MEDIUM: Inherited = m3(14.0, M3_BODY_MEDIUM_LETTER_SPACING, M3_BODY_MEDIUM_HEIGHT);
 pub const LABEL_LARGE: Inherited = m3(14.0, 0.1, 1.43);
 pub const TITLE_MEDIUM: Inherited = m3(16.0, 0.15, 1.5);

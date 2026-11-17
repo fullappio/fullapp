@@ -560,6 +560,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         fill: d.get("fillColor").and_then(|c| crate::layout::style::dart_color(cx, c)),
         border: FieldBorder::Outline(BorderSide::solid(d.num("borderWidth").unwrap_or(2.0), border_color), d.num("borderRadius").unwrap_or(8.0), 4.0),
         is_empty: false,
+        error: None,
     });
     let w = d.get("width").and_then(|v| f::dart_len(cx, v));
     compose::sized_box(&mut cx.tree, w, None, Some(decorator))

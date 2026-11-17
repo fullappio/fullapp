@@ -106,8 +106,18 @@ pub(crate) fn context_token(ctx: &egui::Context) -> u64 {
 pub fn paint(lines: &Arc<dyn TextLines>, painter: &egui::Painter, pos: egui::Pos2, s: f32) -> bool {
     let Some(l) = lines.as_any().downcast_ref::<SkiaLines>() else { return false };
     let ctx = painter.ctx();
-    let scale = (s * ctx.pixels_per_point()) as f64;
-    let Some(raster) = l.raster(scale) else { return true };
+    let mut scale = (s * ctx.pixels_per_point()) as f64;
+    let Some(mut raster) = l.raster(scale) else { return true };
+    // A texture can't be larger than the GPU allows (egui panics): a paragraph that big on the screen (a long line
+    // at a high zoom) is drawn at the largest scale that fits, stretched.
+    let max_side = ctx.input(|i| i.max_texture_side).max(1);
+    if raster.width.max(raster.height) > max_side {
+        scale *= (max_side - 1) as f64 / raster.width.max(raster.height) as f64;
+        match l.raster(scale) {
+            Some(r) if r.width.max(r.height) <= max_side => raster = r,
+            _ => return true,
+        }
+    }
     let token = context_token(ctx);
     let pass = ctx.cumulative_pass_nr();
     let key = (token, Arc::as_ptr(lines) as *const () as usize, scale.to_bits());
