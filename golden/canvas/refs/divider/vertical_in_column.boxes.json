@@ -1,0 +1,6 @@
+[
+  {"id": 88000, "kind": "Column", "rect": [0.0, 0.0, 40.0, 160.0]},
+  {"id": 88001, "kind": "Container", "rect": [0.0, 0.0, 40.0, 30.0]},
+  {"id": 88002, "kind": "VerticalDivider", "rect": [5.0, 30.0, 30.0, 50.0]},
+  {"id": 88003, "kind": "Container", "rect": [0.0, 80.0, 40.0, 30.0]}
+]

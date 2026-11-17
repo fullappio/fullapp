@@ -2,10 +2,13 @@
 //!
 //! The cases ([`cases`]) are pages of one project. `cargo test canvas_t6_export -- --ignored` writes that project's
 //! generated code into golden/canvas/ (lib/, pubspec.yaml, the list lib/t6_cases.dart); `flutter test
-//! --update-goldens` there renders each page with Flutter into golden/canvas/refs/<widget>/<case>.png; `cargo test
-//! canvas_t6 -- --ignored --nocapture` draws the same pages with the canvas (no frame, no status bar, no safe area:
-//! only the page) at the same logical size and pixel ratio, and scores each pair. golden/canvas/run.sh does the
-//! three; golden/canvas/README.md has the baseline and how to read the scores.
+//! --update-goldens` there renders each page with Flutter into golden/canvas/refs/<widget>/<case>.png, and each
+//! node's box into refs/<widget>/<case>.boxes.json; `cargo test canvas_t6 -- --ignored --nocapture` draws the same
+//! pages with the canvas (no frame, no status bar, no safe area: only the page) at the same logical size and pixel
+//! ratio, and scores each pair: the images, and the canvas's boxes against Flutter's (conception § 3.10, the dump
+//! format `[{ id, kind, role, rect }]` in dp; the boxes come from the renderer's `Placed`, or from the exact engine's
+//! dump with FLOWCRAFT_EXACT_CANVAS=1). golden/canvas/run.sh does the three; golden/canvas/README.md has the baseline
+//! and how to read the scores.
 
 #[cfg(test)]
 mod tests {
@@ -87,7 +90,169 @@ mod tests {
         n
     }
 
+    fn flexible(mut n: Node, flex: u32) -> Node {
+        n.props.flex = flex;
+        n.props.flexible = true;
+        n
+    }
+
+    /// Main Axis Size: min (a field of the widget's inspector, as the panel writes it).
+    fn min_size(mut n: Node) -> Node {
+        n.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(crate::model::VarType::String, "min"));
+        n
+    }
+
+    /// A Container sized by its constraints and its child (Width and Height Auto).
+    fn auto(color: &str) -> Node {
+        boxed(0.0, 0.0, color).with(|p| { p.width_mode = SizeMode::Auto; p.height_mode = SizeMode::Auto; })
+    }
+
+    fn fill(color: &str) -> Node {
+        boxed(0.0, 0.0, color).with(|p| { p.width_mode = SizeMode::Fill; p.height_mode = SizeMode::Fill; })
+    }
+
+    fn with_child(mut n: Node, child: Node) -> Node {
+        n.children.push(child);
+        n
+    }
+
+    fn six(uneven: bool) -> Vec<Node> {
+        let colors = ["Primary", "Secondary", "Tertiary", "Alternate", "Primary", "Secondary"];
+        colors.iter().enumerate().map(|(i, c)| boxed(50.0, if uneven { [30.0, 50.0, 40.0][i % 3] } else { 40.0 }, c)).collect()
+    }
+
+    fn wrap(children: Vec<Node>, f: impl FnOnce(&mut crate::model::Props)) -> Node {
+        layout(Kind::Wrap, children, f)
+    }
+
+    fn divider(f: impl FnOnce(&mut crate::model::Props)) -> Node {
+        Node::new(Kind::Divider).with(f)
+    }
+
+    fn spacer(flex: u32) -> Node {
+        Node::new(Kind::Spacer).with(|p| p.flex = flex)
+    }
+
+    fn scrolling(mut n: Node) -> Node {
+        n.props.scroll.scrollable = true;
+        n
+    }
+
     const LONG: &str = "The quick brown fox jumps over the lazy dog, then naps in the warm afternoon sun.";
+
+    /// The text-free cases of family 1 (conception § 3.11: Container, Row, Column, Flex, Stack, Wrap, Spacer,
+    /// Divider, VerticalDivider): coloured boxes only, so their boxes isolate the layout from the text engine. They
+    /// come after the first set so its node ids stay put.
+    fn layout_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [240.0, 160.0];
+        let b = |w, h, color| boxed(w, h, color);
+        vec![
+            // Row: the alignments the first set leaves out, Main Axis Size, Expanded / Flexible, Align around a child.
+            c("flex_row", "main_end", s, row(MainAxis::End, CrossAxis::Center, three())),
+            c("flex_row", "main_space_around", s, row(MainAxis::SpaceAround, CrossAxis::Center, three())),
+            c("flex_row", "cross_center", s, row(MainAxis::Start, CrossAxis::Center, uneven())),
+            c("flex_row", "cross_stretch", s, row(MainAxis::Start, CrossAxis::Stretch, vec![b(40.0, 30.0, "Primary"), auto("Secondary").with(|p| { p.width = 40.0; p.width_mode = SizeMode::Fixed; }), b(40.0, 45.0, "Tertiary")])),
+            c("flex_row", "min_size", s, column(MainAxis::Center, CrossAxis::Center, vec![min_size(row(MainAxis::Start, CrossAxis::Center, three()).with(|p| p.spacing = 6.0))])),
+            c("flex_row", "flexible", s, row(MainAxis::Start, CrossAxis::Start, vec![b(40.0, 40.0, "Primary"), flexible(b(50.0, 40.0, "Secondary"), 1), flexible(b(300.0, 40.0, "Tertiary"), 1)])),
+            c("flex_row", "flex_mix", s, row(MainAxis::Start, CrossAxis::End,
+                vec![flexed(b(10.0, 30.0, "Primary"), 1), b(30.0, 50.0, "Secondary"), flexible(b(20.0, 40.0, "Tertiary"), 2), flexed(b(10.0, 20.0, "Alternate"), 3)])),
+            c("flex_row", "spacing_between", s, row(MainAxis::SpaceBetween, CrossAxis::Start, three()).with(|p| p.spacing = 20.0)),
+            c("flex_row", "align_self", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), aligned(b(40.0, 40.0, "Secondary"), "0,1"), b(40.0, 40.0, "Tertiary")])),
+            c("flex_row", "intrinsic_stretch", s, {
+                let mut r = row(MainAxis::Start, CrossAxis::Stretch, vec![b(40.0, 30.0, "Primary"), b(40.0, 60.0, "Secondary"), auto("Tertiary").with(|p| { p.width = 40.0; p.width_mode = SizeMode::Fixed; })]);
+                r.props.scroll.intrinsic = true;
+                r
+            }),
+            c("flex_row", "nested", s, column(MainAxis::Start, CrossAxis::Stretch, vec![
+                row(MainAxis::End, CrossAxis::Center, three()),
+                row(MainAxis::Center, CrossAxis::Start, uneven()),
+                row(MainAxis::SpaceEvenly, CrossAxis::End, three()),
+            ])),
+            // Column
+            c("flex_column", "main_end", s, column(MainAxis::End, CrossAxis::Start, three())),
+            c("flex_column", "main_space_between", s, column(MainAxis::SpaceBetween, CrossAxis::Start, three())),
+            c("flex_column", "main_space_evenly", s, column(MainAxis::SpaceEvenly, CrossAxis::Start, three())),
+            c("flex_column", "cross_stretch", s, column(MainAxis::Start, CrossAxis::Stretch, vec![b(40.0, 30.0, "Primary"), auto("Secondary").with(|p| { p.height = 40.0; p.height_mode = SizeMode::Fixed; }), b(80.0, 30.0, "Tertiary")])),
+            c("flex_column", "min_size", s, row(MainAxis::Center, CrossAxis::Center, vec![min_size(column(MainAxis::Center, CrossAxis::Center, uneven()))])),
+            c("flex_column", "flexible", s, column(MainAxis::Start, CrossAxis::Start, vec![b(60.0, 30.0, "Primary"), flexible(b(60.0, 30.0, "Secondary"), 1), flexible(b(60.0, 300.0, "Tertiary"), 1)])),
+            c("flex_column", "flex_mix", s, column(MainAxis::Start, CrossAxis::Center,
+                vec![flexed(b(40.0, 10.0, "Primary"), 1), b(60.0, 30.0, "Secondary"), flexible(b(80.0, 20.0, "Tertiary"), 2), flexed(b(100.0, 10.0, "Alternate"), 1)])),
+            c("flex_column", "fill_width", s, column(MainAxis::Start, CrossAxis::Center, vec![
+                b(0.0, 40.0, "Primary").with(|p| p.width_mode = SizeMode::Fill), b(60.0, 40.0, "Secondary")])),
+            c("flex_column", "spacing_between", s, column(MainAxis::SpaceBetween, CrossAxis::End, three()).with(|p| p.spacing = 10.0)),
+            c("flex_column", "nested", s, row(MainAxis::Start, CrossAxis::Stretch, vec![
+                column(MainAxis::End, CrossAxis::Center, uneven()),
+                column(MainAxis::Center, CrossAxis::End, three()),
+                column(MainAxis::SpaceAround, CrossAxis::Start, uneven()),
+            ])),
+            // Flex (a Row or a Column chosen by Is Horizontal)
+            c("flex", "horizontal", s, layout(Kind::Flex, three(), |p| { p.flex_horizontal = true; p.main_axis = MainAxis::SpaceBetween; p.cross_axis = CrossAxis::Center; })),
+            c("flex", "vertical", s, layout(Kind::Flex, three(), |p| { p.main_axis = MainAxis::Center; p.cross_axis = CrossAxis::End; })),
+            // Stack: children placed by their own Align (the export has no Positioned), a sized Stack, a filling child.
+            c("stack_align", "aligned_children", s, layout(Kind::Stack, vec![
+                b(160.0, 100.0, "Alternate"), aligned(b(40.0, 30.0, "Primary"), "1,1"), aligned(b(40.0, 30.0, "Secondary"), "-1,1"),
+            ], |p| p.align = Align9::TOP_LEFT)),
+            c("stack_align", "sized", s, layout(Kind::Stack, vec![b(60.0, 40.0, "Primary"), aligned(b(30.0, 30.0, "Secondary"), "1,-1")], |p| {
+                p.align = Align9::CENTER;
+                p.width_mode = SizeMode::Fixed;
+                p.width = 200.0;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 120.0;
+            })),
+            c("stack_align", "fill_child", s, layout(Kind::Stack, vec![fill("Alternate"), b(60.0, 40.0, "Primary")], |p| p.align = Align9 { x: 1, y: 1 })),
+            // Wrap
+            c("wrap", "start", s, wrap(six(false), |_| {})),
+            c("wrap", "center", s, wrap(six(false), |p| p.form.wrap_alignment = "Center".into())),
+            c("wrap", "end", s, wrap(six(false), |p| p.form.wrap_alignment = "End".into())),
+            c("wrap", "space_between", s, wrap(six(false), |p| p.form.wrap_alignment = "Space Between".into())),
+            c("wrap", "space_evenly", s, wrap(six(false), |p| p.form.wrap_alignment = "Space Evenly".into())),
+            c("wrap", "cross_center", s, wrap(six(true), |p| { p.form.wrap_cross = "Center".into(); p.form.run_spacing = 12.0; })),
+            c("wrap", "cross_end", s, wrap(six(true), |p| { p.form.wrap_cross = "End".into(); p.spacing = 4.0; })),
+            c("wrap", "vertical", s, wrap(six(false), |p| { p.form.wrap_vertical = true; p.form.run_spacing = 10.0; })),
+            // Container: constraints, padding, alignment, border
+            c("box", "max_constraints", s, auto("Primary").with(|p| { p.container.max_width = 120.0; p.container.max_height = 80.0; })),
+            c("box", "min_constraints", s, row(MainAxis::Start, CrossAxis::Start, vec![
+                with_child(auto("Alternate").with(|p| { p.container.min_width = 100.0; p.container.min_height = 60.0; }), b(40.0, 20.0, "Primary"))])),
+            c("box", "padding_align", s, with_child(b(180.0, 120.0, "Alternate").with(|p| { p.padding = [10.0, 20.0, 30.0, 5.0]; p.align = Align9 { x: 1, y: 1 }; }), b(40.0, 30.0, "Primary"))),
+            c("box", "border_padding", s, with_child(b(160.0, 100.0, "Secondary Background").with(|p| {
+                p.border_width = 6.0;
+                p.border_color = ColorRef::theme("Primary Text");
+                p.padding = [10.0; 4];
+            }), fill("Primary"))),
+            c("box", "fill_width", s, column(MainAxis::Start, CrossAxis::Start, vec![b(0.0, 50.0, "Primary").with(|p| p.width_mode = SizeMode::Fill), b(60.0, 40.0, "Secondary")])),
+            c("box", "nested_padding", s, with_child(b(200.0, 140.0, "Alternate").with(|p| p.padding = [12.0; 4]),
+                with_child(auto("Secondary").with(|p| p.padding = [8.0; 4]), fill("Primary")))),
+            c("box", "auto_in_row", s, row(MainAxis::Center, CrossAxis::Center, vec![with_child(auto("Alternate").with(|p| p.padding = [10.0; 4]), b(40.0, 40.0, "Primary"))])),
+            // Divider and VerticalDivider
+            c("divider", "in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(80.0, 30.0, "Primary"), divider(|_| {}), b(80.0, 30.0, "Secondary")])),
+            c("divider", "in_column_indent", s, column(MainAxis::Start, CrossAxis::Start, vec![b(80.0, 30.0, "Primary"), divider(|p| {
+                p.height = 30.0;
+                p.border_width = 4.0;
+                p.form.indent = Some(20.0);
+                p.form.end_indent = Some(40.0);
+            }), b(80.0, 30.0, "Secondary")])),
+            c("divider", "in_row", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), divider(|_| {}), b(40.0, 40.0, "Secondary")])),
+            c("divider", "in_row_line_width", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), divider(|p| p.form.line_width = Some(60.0)), b(40.0, 40.0, "Secondary")])),
+            c("divider", "vertical_in_row", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), Node::new(Kind::VerticalDivider), b(40.0, 40.0, "Secondary")])),
+            c("divider", "vertical_in_column", s, column(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 30.0, "Primary"),
+                Node::new(Kind::VerticalDivider).with(|p| { p.height = 50.0; p.border_width = 6.0; p.form.line_width = Some(30.0); }), b(40.0, 30.0, "Secondary")])),
+            // Spacer
+            c("spacer", "in_row", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), spacer(1), b(40.0, 40.0, "Secondary")])),
+            c("spacer", "row_flex", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), spacer(1), b(40.0, 40.0, "Secondary"), spacer(2), b(40.0, 40.0, "Tertiary")])),
+            c("spacer", "in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(40.0, 40.0, "Primary"), spacer(1), b(40.0, 40.0, "Secondary")])),
+            c("spacer", "with_expanded", s, row(MainAxis::Start, CrossAxis::Center, vec![flexed(b(10.0, 40.0, "Primary"), 1), spacer(2), b(40.0, 40.0, "Secondary")])),
+            // Scrolling Row and Column, one inside the other (scrolled to the start)
+            c("scroll", "column", s, scrolling(column(MainAxis::Start, CrossAxis::Start, (0..5).map(|i| b(60.0, 50.0, ["Primary", "Secondary", "Tertiary"][i % 3])).collect()))),
+            c("scroll", "row", s, scrolling(row(MainAxis::Start, CrossAxis::Center, (0..5).map(|i| b(70.0, 40.0, ["Primary", "Secondary", "Tertiary"][i % 3])).collect()))),
+            c("scroll", "nested", s, scrolling(column(MainAxis::Start, CrossAxis::Start, vec![
+                b(200.0, 40.0, "Alternate"),
+                scrolling(row(MainAxis::Start, CrossAxis::Center, (0..4).map(|i| b(80.0, 50.0, ["Primary", "Secondary", "Tertiary"][i % 3])).collect()).with(|p| p.spacing = 8.0)),
+                b(200.0, 60.0, "Alternate"),
+                b(200.0, 60.0, "Tertiary"),
+            ]).with(|p| p.spacing = 10.0))),
+        ]
+    }
 
     /// The first set (PLAN_MIGRATION.md, phase 5): Container, Padding / Align, Row, Column, Stack and Text, each case
     /// small and about one setting. Each is the root of its own page.
@@ -179,12 +344,52 @@ mod tests {
                 n.children.push(text(LONG, "Body Medium").with(|p| { p.max_lines = 2; p.text_overflow = Some(TextOverflowMode::Ellipsis); }));
                 n
             }),
-        ]
+        ].into_iter().chain(layout_cases()).collect()
     }
 
-    /// The project with one page per case (no app bar, no safe area), in the order of [`cases`].
+    /// Each node of a tree, parents first.
+    fn walk<'a>(n: &'a Node, out: &mut Vec<&'a Node>) {
+        out.push(n);
+        for c in &n.children { walk(c, out); }
+    }
+
+    fn renumber(n: &mut Node, next: &mut u64) {
+        n.id = *next;
+        *next += 1;
+        n.inspector.testing_key = n.id.to_string();
+        for c in &mut n.children { renumber(c, next); }
+    }
+
+    /// Whether a case has text (its boxes then also depend on the text engine).
+    fn has_text(c: &Case) -> bool {
+        let mut nodes = vec![];
+        walk(&c.root, &mut nodes);
+        nodes.iter().any(|n| n.kind == Kind::Text)
+    }
+
+    /// The device every case is drawn on: a desktop of the case's logical size (square corners, no frame, no safe
+    /// area), so the page is the whole image.
+    fn device(size: [f32; 2]) -> crate::screen::Device {
+        crate::screen::Device { name: "T6", w: size[0], h: size[1], kind: crate::screen::DeviceKind::Desktop, island: false }
+    }
+
+    /// The platform Flutter emulates for a device (decision 2 of the phase 5, PLAN_MIGRATION.md): iOS for an iPhone,
+    /// Android for every other device. The references are made on it (`debugDefaultTargetPlatformOverride`).
+    fn platform(device: &crate::screen::Device) -> &'static str {
+        if device.name.starts_with("iPhone") { "TargetPlatform.iOS" } else { "TargetPlatform.android" }
+    }
+
+    /// The project with one page per case (no app bar, no safe area), in the order of [`cases`]. The nodes of the
+    /// i-th case (from 0) are numbered (i + 1) × 1000 + 0, 1, 2… parents first, the same from run to run, and each has
+    /// its id as its Testing Key: the export wraps it in `KeyedSubtree(key: ValueKey('<id>'))`, which the Flutter test
+    /// finds to read the node's box.
     pub fn project() -> (Project, Vec<Case>) {
-        let cases = cases();
+        let mut cases = cases();
+        for (i, c) in cases.iter_mut().enumerate() {
+            let mut next = (i as u64 + 1) * 1000;
+            renumber(&mut c.root, &mut next);
+            assert!(next < (i as u64 + 2) * 1000, "{}/{}: too many nodes", c.widget, c.name);
+        }
         let mut project = Project::blank("t6_canvas");
         project.package_name = "t6_canvas".into();
         project.pages = cases.iter().map(|c| {
@@ -235,14 +440,23 @@ mod tests {
             let class = file.text.lines().find_map(|l| l.strip_prefix("class ")?.split_once(" extends StatefulWidget").map(|(c, _)| c.to_string()))
                 .unwrap_or_else(|| panic!("no page class in {}", file.path));
             imports.push_str(&format!("import '{}';\n", file.path.trim_start_matches("lib/")));
-            list.push_str(&format!("  T6Case('{}', '{}', {:.1}, {:.1}, () => {class}()),\n", case.widget, case.name, case.size[0], case.size[1]));
+            let mut nodes = vec![];
+            walk(&case.root, &mut nodes);
+            let nodes: Vec<String> = nodes.iter().map(|n| format!("{}: '{:?}'", n.id, n.kind)).collect();
+            list.push_str(&format!("  T6Case('{}', '{}', {:.1}, {:.1}, {}, {{{}}}, () => {class}()),\n",
+                case.widget, case.name, case.size[0], case.size[1], platform(&device(case.size)), nodes.join(", ")));
         }
         write(&dir.join("lib/t6_cases.dart"), &format!(
             "// Written by `cargo test canvas_t6_export -- --ignored` (src/canvas_t6.rs): the T6 cases, one page each.\n\
+             import 'package:flutter/foundation.dart';\n\
              import 'package:flutter/widgets.dart';\n{imports}\n\
              const double t6Dpr = {DPR:.1};\n\n\
-             class T6Case {{\n  const T6Case(this.widget, this.name, this.width, this.height, this.build);\n  \
-             final String widget;\n  final String name;\n  final double width;\n  final double height;\n  final Widget Function() build;\n}}\n\n\
+             class T6Case {{\n  const T6Case(this.widget, this.name, this.width, this.height, this.platform, this.nodes, this.build);\n  \
+             final String widget;\n  final String name;\n  final double width;\n  final double height;\n  \
+             /// The platform Flutter emulates: iOS for a case drawn on an iPhone, Android for the others.\n  \
+             final TargetPlatform platform;\n  \
+             /// Each node of the page (parents first): its id, also its testing key (`ValueKey('<id>')`), and its kind.\n  \
+             final Map<int, String> nodes;\n  final Widget Function() build;\n}}\n\n\
              final t6Cases = <T6Case>[\n{list}];\n"));
         println!("{} cases written to {}", cases.len(), dir.display());
     }
@@ -250,29 +464,30 @@ mod tests {
     // ------------------------------------------------------------------ canvas images
 
     /// The page drawn by the canvas as the editor draws it (`screen::draw_screen` with the frame, the status bar and
-    /// the safe area off), on a screen of the case's logical size, rasterized at [`DPR`].
-    fn render(project: &Project, page: &crate::model::Page, size: [f32; 2]) -> RgbaImage {
-        use crate::screen::{Device, DeviceKind, ScreenArgs, ScreenChrome};
+    /// the safe area off), on a screen of the case's logical size, rasterized at [`DPR`]; with the rectangles the
+    /// renderer placed (one per node, in dp from the page's corner: the screen is at the origin, at scale 1).
+    fn render(project: &Project, page: &crate::model::Page, size: [f32; 2]) -> (RgbaImage, Vec<crate::render::Placed>) {
+        use crate::screen::{ScreenArgs, ScreenChrome};
         let ctx = egui::Context::default();
         crate::setup_style(&ctx);
         let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(size[0], size[1]));
-        // A desktop has square corners without its frame.
-        let device = Device { name: "T6", w: size[0], h: size[1], kind: DeviceKind::Desktop, island: false };
+        let device = device(size);
         let mut rt = crate::canvas::editor_runtime(project);
         rt.text_scale = Some(1.0);
         let mut textures: HashMap<egui::TextureId, egui::ColorImage> = HashMap::new();
         let mut last = None;
+        let mut placed = vec![];
         // Fonts set in one pass apply from the next.
         for _ in 0..3 {
             let mut input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
             input.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(DPR);
             let out = ctx.run(input, |ctx| {
                 let painter = ctx.layer_painter(egui::LayerId::background());
-                crate::screen::draw_screen(&painter, screen, &ScreenArgs {
+                placed = crate::screen::draw_screen(&painter, screen, &ScreenArgs {
                     chrome: Some(ScreenChrome { frame: false, status_bar: false, safe_area: false }),
                     project, root: &page.root, page: Some(page), rt: &rt, dark: false, preview: false, time: 0.0, anim_t0: 0.0,
                     s: 1.0, viewport: vec2(size[0], size[1]), scroll: 0.0, can_go_back: false, device: &device,
-                });
+                }).placed;
             });
             for (id, delta) in &out.textures_delta.set {
                 let egui::ImageData::Color(src) = &delta.image;
@@ -299,7 +514,7 @@ mod tests {
                 for v in &mut mesh.vertices { v.pos = pos2(v.pos.x * DPR, v.pos.y * DPR); }
             }
         }
-        crate::audit::rasterize(&jobs, &textures, (size[0] * DPR).round() as u32, (size[1] * DPR).round() as u32).expect("rasterize")
+        (crate::audit::rasterize(&jobs, &textures, (size[0] * DPR).round() as u32, (size[1] * DPR).round() as u32).expect("rasterize"), placed)
     }
 
     // ------------------------------------------------------------------ comparison
@@ -430,6 +645,183 @@ mod tests {
         Score { pixels: pct(same as f64, (w * h) as f64), content: pct(content_same as f64, content as f64), layout: pct(hit, total), boxes }
     }
 
+    // ------------------------------------------------------------------ boxes
+
+    /// Two boxes match when each of x, y, width and height is within this, in dp (conception § 3.10).
+    const BOX_TOLERANCE: f64 = 0.5;
+
+    /// One box of a layout dump (conception § 3.10, the format of `layout/dump.rs`): `{ id, kind, role, rect }`, the
+    /// rectangle in dp from the page's top-left corner. The Flutter references (`refs/<widget>/<case>.boxes.json`)
+    /// have no role: theirs is always the node's outer box.
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct DumpBox {
+        /// The node's id (a number in the JSON, kept as its decimal text; a string is taken as it is).
+        pub id: String,
+        pub kind: String,
+        /// "outer" (a wrapper of `Gen::node_inner`: padding, Align…), "own" (the widget's top box) or "wrapper" (a box
+        /// inside the widget), as `layout::tree::Role`; any case.
+        pub role: Option<String>,
+        /// x, y, width, height.
+        pub rect: [f64; 4],
+    }
+
+    /// Reads a dump: an array of `{ id, kind, role?, rect }`, `rect` either `[x, y, w, h]` or an object
+    /// `{ x, y, w, h }` (also `left`, `top`, `width`, `height`).
+    pub fn parse_boxes(json: &str) -> Result<Vec<DumpBox>, String> {
+        let value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let items = value.as_array().ok_or("not an array")?;
+        items.iter().enumerate().map(|(i, item)| {
+            let field = |k: &str| item.get(k).ok_or_else(|| format!("box {i}: no {k}"));
+            let id = match field("id")? {
+                serde_json::Value::String(s) => s.clone(),
+                serde_json::Value::Number(n) => n.as_u64().map(|v| v.to_string()).unwrap_or_else(|| n.to_string()),
+                other => return Err(format!("box {i}: id {other}")),
+            };
+            let kind = item.get("kind").and_then(|k| k.as_str()).unwrap_or_default().to_string();
+            let role = item.get("role").and_then(|r| r.as_str()).map(str::to_string);
+            let number = |v: Option<&serde_json::Value>, what: &str| v.and_then(|v| v.as_f64()).ok_or_else(|| format!("box {i}: rect {what}"));
+            let rect = match field("rect")? {
+                serde_json::Value::Array(a) if a.len() == 4 => [number(a.first(), "x")?, number(a.get(1), "y")?, number(a.get(2), "w")?, number(a.get(3), "h")?],
+                serde_json::Value::Object(o) => {
+                    let get = |a: &str, b: &str| number(o.get(a).or_else(|| o.get(b)), a);
+                    [get("x", "left")?, get("y", "top")?, get("w", "width")?, get("h", "height")?]
+                }
+                other => return Err(format!("box {i}: rect {other}")),
+            };
+            Ok(DumpBox { id, kind, role, rect })
+        }).collect()
+    }
+
+    /// The outer box of each node of a dump: the one Flutter's `tester.getRect(find.byKey(ValueKey(id)))` measures,
+    /// the first render box under the node's `KeyedSubtree`, so with its `Align`, `Padding` and bound `SizedBox`
+    /// (Expanded is only parent data). Of the node's boxes that aren't "wrapper", the largest (it holds the others);
+    /// the first of them on a tie. In the order of the nodes' first boxes.
+    pub fn outer_boxes(boxes: &[DumpBox]) -> Vec<DumpBox> {
+        let mut out: Vec<DumpBox> = vec![];
+        let area = |b: &DumpBox| b.rect[2].max(0.0) * b.rect[3].max(0.0);
+        for b in boxes.iter().filter(|b| !b.role.as_deref().is_some_and(|r| r.eq_ignore_ascii_case("wrapper"))) {
+            match out.iter_mut().find(|o| o.id == b.id) {
+                Some(o) => if area(b) > area(o) { *o = b.clone() },
+                None => out.push(b.clone()),
+            }
+        }
+        out
+    }
+
+    /// The canvas's boxes in the dump format, from the rectangles the current renderer placed (the `Placed` of a
+    /// node is its box with its padding, without what an `Align` around it gains: conception § 3.5).
+    fn placed_boxes(placed: &[crate::render::Placed]) -> Vec<DumpBox> {
+        placed.iter().map(|p| DumpBox {
+            id: p.id.to_string(),
+            kind: format!("{:?}", p.kind),
+            role: Some("outer".into()),
+            rect: [p.rect.min.x as f64, p.rect.min.y as f64, p.rect.width() as f64, p.rect.height() as f64],
+        }).collect()
+    }
+
+    /// The exact engine's dump of a case's page (JSON), when FLOWCRAFT_EXACT_CANVAS=1. Until `layout/dump.rs` is
+    /// wired here (step 3: call it on `page` at `case.size` and return its JSON), a dump written beforehand by the
+    /// command line (`--layout-dump`) at `$T6_DUMP/<widget>/<case>.json`.
+    fn exact_dump(_project: &Project, _page: &crate::model::Page, case: &Case) -> Option<String> {
+        let dir = std::env::var_os("T6_DUMP")?;
+        std::fs::read_to_string(Path::new(&dir).join(case.widget).join(format!("{}.json", case.name))).ok()
+    }
+
+    /// The canvas's boxes for a case and where they come from: with FLOWCRAFT_EXACT_CANVAS=1 the exact engine's dump
+    /// ([`exact_dump`]) when there is one; otherwise the renderer's `Placed` (the baseline, or the new engine's own
+    /// `Placed` once the switch routes the canvas through it).
+    fn canvas_boxes(project: &Project, page: &crate::model::Page, case: &Case, placed: &[crate::render::Placed]) -> (Vec<DumpBox>, &'static str) {
+        if std::env::var("FLOWCRAFT_EXACT_CANVAS").is_ok_and(|v| v == "1") {
+            if let Some(json) = exact_dump(project, page, case) {
+                let boxes = parse_boxes(&json).unwrap_or_else(|e| panic!("{}/{}: layout dump: {e}", case.widget, case.name));
+                return (boxes, "dump");
+            }
+        }
+        (placed_boxes(placed), "placed")
+    }
+
+    /// A reference box the canvas doesn't match: what Flutter has, what the canvas has (`None`: no box for the node),
+    /// and the largest difference of the four numbers.
+    #[derive(Clone, Debug)]
+    pub struct Offender {
+        pub id: String,
+        pub kind: String,
+        pub expected: [f64; 4],
+        pub got: Option<[f64; 4]>,
+        pub error: f64,
+    }
+
+    #[derive(Clone, Debug, Default)]
+    pub struct BoxScore {
+        pub matched: usize,
+        pub total: usize,
+        /// The boxes that don't match, the farthest first.
+        pub offenders: Vec<Offender>,
+    }
+
+    impl BoxScore {
+        fn percent(&self) -> f64 {
+            if self.total > 0 { 100.0 * self.matched as f64 / self.total as f64 } else { 100.0 }
+        }
+    }
+
+    /// Each reference box against the canvas's outer box of the same node ([`outer_boxes`]): matched when x, y,
+    /// width and height are all within [`BOX_TOLERANCE`].
+    pub fn compare_boxes(reference: &[DumpBox], canvas: &[DumpBox]) -> BoxScore {
+        let (reference, canvas) = (outer_boxes(reference), outer_boxes(canvas));
+        let mut score = BoxScore { total: reference.len(), ..Default::default() };
+        for r in &reference {
+            let got = canvas.iter().find(|c| c.id == r.id).map(|c| c.rect);
+            let error = got.map_or(f64::INFINITY, |g| (0..4).map(|k| (g[k] - r.rect[k]).abs()).fold(0.0, f64::max));
+            if error <= BOX_TOLERANCE + 1e-9 {
+                score.matched += 1;
+            } else {
+                score.offenders.push(Offender { id: r.id.clone(), kind: r.kind.clone(), expected: r.rect, got, error });
+            }
+        }
+        score.offenders.sort_by(|a, b| b.error.total_cmp(&a.error));
+        score
+    }
+
+    fn rect_text(r: &[f64; 4]) -> String {
+        let n = |v: f64| { let s = format!("{v:.2}"); s.trim_end_matches('0').trim_end_matches('.').to_string() };
+        format!("{},{} {}×{}", n(r[0]), n(r[1]), n(r[2]), n(r[3]))
+    }
+
+    /// The worst offenders of a case, at most `count`: `id Kind expected → got`.
+    fn offenders_text(score: &BoxScore, count: usize) -> String {
+        score.offenders.iter().take(count).map(|o| format!("{} {} {} → {}", o.id, o.kind, rect_text(&o.expected),
+            o.got.as_ref().map_or("absent".to_string(), rect_text))).collect::<Vec<_>>().join(" ; ")
+    }
+
+    /// The family a case gates (conception § 3.11): family 1 for the text-free cases of Container, Padding / Align,
+    /// Row, Column, Flex, Stack, Wrap, Spacer, Divider and the scrolling Row / Column; "text" for the cases with a Text
+    /// (their boxes also measure the text engine).
+    fn family(c: &Case) -> &'static str {
+        if has_text(c) { "text" } else { "1" }
+    }
+
+    #[test]
+    fn boxes_parse_both_rect_forms_and_compare_outer_boxes() {
+        let reference = parse_boxes(r#"[{"id": 1001, "kind": "Row", "rect": [0.0, 0.0, 240.0, 40.0]},
+            {"id": 1002, "kind": "Container", "rect": [10.0, 0.0, 40.0, 40.0]},
+            {"id": 1003, "kind": "Container", "rect": [50.0, 0.0, 40.0, 40.0]}]"#).unwrap();
+        assert_eq!(reference[1], DumpBox { id: "1002".into(), kind: "Container".into(), role: None, rect: [10.0, 0.0, 40.0, 40.0] });
+        let canvas = parse_boxes(r#"[{"id": "1001", "kind": "Row", "role": "Own", "rect": {"x": 0.4, "y": 0, "w": 240, "h": 40}},
+            {"id": 1002, "kind": "Container", "role": "own", "rect": {"left": 20, "top": 10, "width": 20, "height": 20}},
+            {"id": 1002, "kind": "Container", "role": "outer", "rect": [10.3, 0, 40, 40.5]},
+            {"id": 1002, "kind": "Container", "role": "wrapper", "rect": [0, 0, 500, 500]}]"#).unwrap();
+        assert_eq!(outer_boxes(&canvas).iter().map(|b| (b.id.as_str(), b.rect)).collect::<Vec<_>>(),
+            vec![("1001", [0.4, 0.0, 240.0, 40.0]), ("1002", [10.3, 0.0, 40.0, 40.5])]);
+        let score = compare_boxes(&reference, &canvas);
+        assert_eq!((score.matched, score.total), (2, 3));
+        assert_eq!(offenders_text(&score, 3), "1003 Container 50,0 40×40 → absent");
+        let moved = parse_boxes(r#"[{"id": 1001, "kind": "Row", "rect": [0, 0.6, 240, 40]}]"#).unwrap();
+        let score = compare_boxes(&reference[..1], &moved);
+        assert_eq!((score.matched, score.offenders[0].error), (0, 0.6));
+        assert!(parse_boxes(r#"[{"id": 1, "rect": [0, 0, 1]}]"#).is_err());
+    }
+
     /// The reference, the canvas and their differences side by side: in the third, the reference faded, the pixels
     /// past the tolerance in red (darker for a larger difference), the reference's regions in green and the
     /// canvas's in magenta.
@@ -463,8 +855,17 @@ mod tests {
         out
     }
 
-    /// Each case drawn by the canvas and compared to its Flutter reference (golden/canvas/refs/): the score per case
-    /// and per widget, the canvas images, the heatmaps and the tables in $T6_OUT (target/t6 by default).
+    struct Row<'a> {
+        widget: &'a str,
+        name: &'a str,
+        family: &'static str,
+        score: Score,
+        boxes: BoxScore,
+    }
+
+    /// Each case drawn by the canvas and compared to its Flutter reference (golden/canvas/refs/): the image scores and
+    /// the boxes score per case, per widget and per family, the canvas images, the heatmaps, the canvas's boxes
+    /// (`boxes/<widget>/<case>.json`, the dump format) and the tables (`t6.md`) in $T6_OUT (target/t6 by default).
     #[test]
     #[ignore]
     fn canvas_t6() {
@@ -473,38 +874,61 @@ mod tests {
         let out = out_dir();
         let background = project.theme.color("Primary Background", false);
         let background = [background[0], background[1], background[2]];
-        let mut rows: Vec<(&str, &str, Score)> = vec![];
+        let mut rows: Vec<Row> = vec![];
         let mut missing = vec![];
+        let mut sources = std::collections::BTreeSet::new();
         for (case, page) in cases.iter().zip(&project.pages) {
-            let canvas = render(&project, page, case.size);
+            let (canvas, placed) = render(&project, page, case.size);
             let file = format!("{}/{}.png", case.widget, case.name);
             std::fs::create_dir_all(out.join("canvas").join(case.widget)).unwrap();
             canvas.save(out.join("canvas").join(&file)).unwrap();
+            let (canvas_boxes, source) = canvas_boxes(&project, page, case, &placed);
+            sources.insert(source);
+            let dump: Vec<serde_json::Value> = canvas_boxes.iter().map(|b| serde_json::json!({ "id": b.id, "kind": b.kind, "role": b.role, "rect": b.rect })).collect();
+            write(&out.join("boxes").join(case.widget).join(format!("{}.json", case.name)), &serde_json::to_string_pretty(&dump).unwrap());
             let Ok(reference) = image::open(refs.join(&file)) else { missing.push(file); continue };
+            let boxes_file = refs.join(case.widget).join(format!("{}.boxes.json", case.name));
+            let Ok(reference_boxes) = std::fs::read_to_string(&boxes_file) else { missing.push(format!("{}/{}.boxes.json", case.widget, case.name)); continue };
+            let reference_boxes = parse_boxes(&reference_boxes).unwrap_or_else(|e| panic!("{}: {e}", boxes_file.display()));
             let reference = reference.to_rgba8();
             assert_eq!((reference.width(), reference.height()), (canvas.width(), canvas.height()), "{file}: the reference isn't the canvas's size");
             let score = compare(&reference, &canvas, background);
             std::fs::create_dir_all(out.join("diff").join(case.widget)).unwrap();
             heatmap(&reference, &canvas, &score).save(out.join("diff").join(&file)).unwrap();
-            rows.push((case.widget, case.name, score));
+            rows.push(Row { widget: case.widget, name: case.name, family: family(case), score, boxes: compare_boxes(&reference_boxes, &canvas_boxes) });
         }
-        let mut table = String::from("| Widget | Case | Pixels | Content | Layout |\n|---|---|---:|---:|---:|\n");
-        for (widget, name, s) in &rows {
-            table.push_str(&format!("| {widget} | {name} | {:.1} | {:.1} | {:.1} |\n", s.pixels, s.content, s.layout));
+        let boxes_cell = |rs: &[&Row]| {
+            let (m, t) = rs.iter().fold((0, 0), |(m, t), r| (m + r.boxes.matched, t + r.boxes.total));
+            format!("{:.1} ({m}/{t})", if t > 0 { 100.0 * m as f64 / t as f64 } else { 100.0 })
+        };
+        let mean = |rs: &[&Row], f: fn(&Score) -> f64| rs.iter().map(|r| f(&r.score)).sum::<f64>() / rs.len().max(1) as f64;
+        let line = |label: &str, rs: &[&Row]| format!("| {label} | {} | {} | {:.1} | {:.1} | {:.1} |\n", rs.len(), boxes_cell(rs), mean(rs, |s| s.pixels), mean(rs, |s| s.content), mean(rs, |s| s.layout));
+        let all: Vec<&Row> = rows.iter().collect();
+        let mut table = String::from("| Widget | Case | Boxes | Pixels | Content | Layout |\n|---|---|---:|---:|---:|---:|\n");
+        for r in &rows {
+            table.push_str(&format!("| {} | {} | {:.1} ({}/{}) | {:.1} | {:.1} | {:.1} |\n", r.widget, r.name, r.boxes.percent(), r.boxes.matched, r.boxes.total, r.score.pixels, r.score.content, r.score.layout));
         }
-        let mut widgets: Vec<&str> = rows.iter().map(|r| r.0).collect();
-        widgets.dedup();
-        let mut summary = String::from("| Widget | Cases | Pixels | Content | Layout |\n|---|---:|---:|---:|---:|\n");
-        let mean = |rs: &[&(&str, &str, Score)], f: fn(&Score) -> f64| rs.iter().map(|r| f(&r.2)).sum::<f64>() / rs.len().max(1) as f64;
-        let all: Vec<_> = rows.iter().collect();
+        let mut widgets: Vec<&str> = vec![];
+        for r in &rows { if !widgets.contains(&r.widget) { widgets.push(r.widget); } }
+        let mut summary = String::from("| Widget | Cases | Boxes | Pixels | Content | Layout |\n|---|---:|---:|---:|---:|---:|\n");
         for widget in &widgets {
-            let rs: Vec<_> = rows.iter().filter(|r| r.0 == *widget).collect();
-            summary.push_str(&format!("| {widget} | {} | {:.1} | {:.1} | {:.1} |\n", rs.len(), mean(&rs, |s| s.pixels), mean(&rs, |s| s.content), mean(&rs, |s| s.layout)));
+            summary.push_str(&line(widget, &rows.iter().filter(|r| r.widget == *widget).collect::<Vec<_>>()));
         }
-        summary.push_str(&format!("| **all** | {} | {:.1} | {:.1} | {:.1} |\n", all.len(), mean(&all, |s| s.pixels), mean(&all, |s| s.content), mean(&all, |s| s.layout)));
-        std::fs::write(out.join("t6.md"), format!("{summary}\n{table}")).unwrap();
-        println!("{table}\n{summary}");
-        println!("canvas images: {}\nheatmaps (reference | canvas | differences): {}", out.join("canvas").display(), out.join("diff").display());
+        summary.push_str(&line("**all**", &all));
+        let mut families = String::from("| Family | Cases | Boxes | Pixels | Content | Layout |\n|---|---:|---:|---:|---:|---:|\n");
+        for (family, label) in [("1", "1 (text-free)"), ("text", "with text")] {
+            families.push_str(&line(label, &rows.iter().filter(|r| r.family == family).collect::<Vec<_>>()));
+        }
+        let mut offenders = String::from("| Widget | Case | Worst boxes (id kind: Flutter → canvas, x,y w×h in dp) |\n|---|---|---|\n");
+        for r in rows.iter().filter(|r| !r.boxes.offenders.is_empty()) {
+            offenders.push_str(&format!("| {} | {} | {} |\n", r.widget, r.name, offenders_text(&r.boxes, 3)));
+        }
+        let sources: Vec<&str> = sources.into_iter().collect();
+        let report = format!("Canvas boxes from: {}\n\n{families}\n{summary}\n{table}\n{offenders}", sources.join(", "));
+        std::fs::write(out.join("t6.md"), &report).unwrap();
+        println!("{report}");
+        println!("canvas images: {}\nheatmaps (reference | canvas | differences): {}\ncanvas boxes: {}",
+            out.join("canvas").display(), out.join("diff").display(), out.join("boxes").display());
         assert!(missing.is_empty(), "no reference for {missing:?}: run golden/canvas/run.sh (or flutter test --update-goldens in golden/canvas)");
     }
 }
