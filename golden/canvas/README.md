@@ -57,7 +57,7 @@ golden/canvas/run.sh --compare    # comparaison seulement (références déjà l
 ```
 
 Variables : `FLUTTER` (défaut `~/development/flutter/bin/flutter`, testé avec 3.38.9), `PUB_CACHE`, `T6_OUT` (dossier
-de sortie, défaut `target/t6`), `FLOWCRAFT_EXACT_CANVAS=1` et `T6_DUMP` (boîtes du moteur exact, voir « Boîtes »). Les
+de sortie, défaut `target/t6`) et `T6_DUMP` (boîtes écrites d'avance par `--layout-dump`, voir « Boîtes »). Les
 étapes, une par une :
 
 1. `cargo test canvas_t6_export -- --ignored` : écrit `lib/` et `pubspec.yaml`.
@@ -230,16 +230,14 @@ plus grande des boîtes `outer` / `own` (elle contient les autres). Le comparate
 
 ### Source des boîtes du canevas
 
-- Par défaut : les `Placed` du canevas actuel (un rectangle par nœud, à l'échelle 1). Un `Placed` est la boîte du nœud
-  avec son padding mais **sans ce que gagne un Align autour de lui** (conception § 3.5) : les nœuds à `align_self`
-  restent faux tant que le dump ne remplace pas les `Placed`.
-- `FLOWCRAFT_EXACT_CANVAS=1` : le dump du moteur exact (`layout::dump`, appelé par `exact_dump` dans
-  `src/canvas_t6.rs`) ; un fichier `$T6_DUMP/<widget>/<cas>.json` (écrit par `--layout-dump`) le remplace s'il existe. La première ligne de
-  `t6.md` dit la source (`placed` ou `dump`).
+Depuis l'étape 8 (conception § 3.19), le canevas n'a plus qu'un moteur : ses boîtes sont le dump du moteur exact
+(`layout::dump`, appelé par `exact_dump` dans `src/canvas_t6.rs`) ; un fichier `$T6_DUMP/<widget>/<cas>.json` (écrit
+par `--layout-dump`) le remplace s'il existe. (Jusqu'à l'étape 7, sans `FLOWCRAFT_EXACT_CANVAS=1`, c'étaient les
+`Placed` de l'ancien canevas : les chiffres « interrupteur coupé » plus bas en viennent.)
 
 ```sh
-golden/canvas/run.sh --compare                                              # boîtes des Placed (chiffres de départ)
-FLOWCRAFT_EXACT_CANVAS=1 T6_DUMP=<dossier> golden/canvas/run.sh --compare   # boîtes du moteur exact
+golden/canvas/run.sh --compare                         # boîtes du moteur exact
+T6_DUMP=<dossier> golden/canvas/run.sh --compare       # boîtes d'un dump écrit d'avance
 ```
 
 ### Chiffres de départ (17/11/2026, canevas de `646b2c1`, boîtes des `Placed`)
@@ -492,3 +490,11 @@ Tous les cas (256) avec l'interrupteur : boîtes **100 % (857/857)**. Les pixels
 dessiné comme avant par l'ancien canevas dans la boîte exacte : le texte de Markdown et HTML (non analysé), les
 remplaçants `FFEmbed`, le calendrier, la table et le code-barres ; `lottie/sized` (l'animation réseau ne se charge pas
 sous `flutter test`, Flutter ne dessine rien, le canevas son repère).
+
+## Étape 8 (bascule)
+
+L'interrupteur « Exact Layout (beta) » et `FLOWCRAFT_EXACT_CANVAS` n'existent plus : le moteur exact est le canevas
+(éditeur, aperçu, captures, `--layout-dump`, ce banc). Chiffres (17/11/2026, Linux, `golden/canvas/run.sh --compare`) :
+**boîtes 100 % (857/857) sur 256 cas**, pixels 98,7, contenu 91,1, mise en page 92,4 — identiques à ceux de l'étape 7
+avec l'interrupteur allumé (aucune référence changée).
+

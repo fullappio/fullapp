@@ -987,6 +987,75 @@ reste pour les composants écrits sans nœud (séparateur, poignée d'une liste,
   unitaires de `layout/reserved.rs` au lieu de cas T6. Les cas de l'agent précédent qui doublaient ceux des étapes 4 à
   6 (MouseRegion, Draggable, DragTarget, Signature) ont été retirés : ces widgets gardent leur `build` de ces étapes.
 
+### 3.19 Étape 8 réalisée (bascule et nettoyage) : ce qui diffère de cette conception
+
+Le moteur exact est **le** canevas : éditeur (mode Builder), aperçu (mode Exact), captures (`--screenshot`), vignettes
+(storyboard, modèles, aperçu d'un composant, thèmes), `--layout-dump` et T6. Supprimés : Canvas Settings › Exact Layout
+(`CanvasSettings.exact_layout`), `Runtime.exact_canvas`, `FLOWCRAFT_EXACT_CANVAS`, `canvas::enabled` /
+`enabled_anywhere` / `set_setting`. T6 lit toujours le dump : **boîtes 100 % (857/857) sur 256 cas**, références
+inchangées. `src/` de la branche : −4 079 / +2 650 lignes ; `render.rs` 2 220 → 637, `extra.rs` 2 711 → 704.
+
+- **Ancien moteur retiré** (liste du § 3.11, point 8) : `Renderer::size` (l'ancien), `content_size`, `column_sizes`,
+  `row_sizes`, `draw_column`, `draw_row`, `flow_size`, `flow_rects`, `padding_outside`, `extra::content_size`, et avec
+  eux `Renderer::draw` (l'ancien), `draw_inner`, `animate`, `builder_copies`, `with_component`, `list_layout`, les
+  dessins des widgets que le registre construit, `chip_rects` et `tab_bar_geometry` (la géométrie que l'aperçu
+  devinait), le chemin de l'ancien canevas dans `screen::draw_screen`, `Placed.accepts`. **Le pont** : `routes`,
+  `bridge_size`, `bridge_draw`, `Special::Legacy`, `Op::Legacy`, `NodeBoxes.legacy`. Les trois kinds sans `build`
+  (spans, onglets, actions, construits par leur parent) donnent un `SizedBox.shrink` s'ils se trouvent seuls ; le
+  séparateur et la poignée composants d'une liste sont construits par `component_ref::build` (plus par l'ancien
+  moteur).
+- **Ce qui reste de l'ancien canevas** : `src/layout/legacy/` (même chemin `layout::legacy` que `reserved.rs`
+  importait). `mod.rs` : le mesureur prêté (`with_measurer`), `LegacyBox` (pour `reserved::measured`) et `HintBox`
+  (l'indice d'un widget vide, aide de l'éditeur) ; `measure.rs` : l'ancienne mesure de Markdown, HtmlView, DataTable
+  et CustomWidget ; `paint.rs` : l'ancien dessin du contenu réservé (`draw_reserved`, les bras de `draw_inner` et de
+  `extra::draw` des widgets réservés et leurs aides), déplacé tel quel sauf ce qui lisait l'ancien moteur (le
+  ChildSlot réservé n'est que le slot vide, le ComponentRef réservé que le composant manquant ou récursif).
+  `canvas::unrouted` ne fait plus rien et reste pour `reserved.rs`. Le chantier du contenu réservé remplace ces
+  dessins widget par widget.
+- **`Renderer`** n'est plus qu'un contexte de dessin (peintre, zoom, thème, dessins propres, indices, bande de
+  débordement) ; `Renderer::size` / `draw` passent par le moteur exact (`canvas::measure` en contraintes lâches,
+  `canvas::draw_in` serrées), Android, `MediaQuery` de la taille logique ; un composant édité seul et la barre de
+  navigation composant prennent la plateforme de l'appareil.
+- **Show Overflows** : la bande de débordement est dessinée dans l'éditeur seulement avec ce réglage (comme l'ancien
+  canevas et FlutterFlow : « as they will appear in Test Mode »), toujours dans l'aperçu (l'app en mode test) et T6 ;
+  le § 3.13 la dessinait toujours.
+- **Diagnostics** toujours actifs (avertissements « Layout: » dans la barre d'état et la liste des problèmes), un par
+  widget (sa première erreur), gardés tant que l'empreinte du projet (`gen_cache::project_fingerprint`) ne change pas,
+  et calculés dans un contexte egui du fil qui ne charge aucune image (`media::set_offline`).
+- **Dessin** : une opération feuille entièrement hors de ce que montre le peintre n'est pas dessinée ; un texte ou un
+  calque plus grand que la texture maximale du GPU est tramé à l'échelle la plus grande qui tient (egui paniquait).
+- **Aperçu interactif** : chaque `build` désigne les boîtes que l'aperçu touche (`BuildCx::part` → `Placed::parts`) :
+  options d'un RadioButton et d'un CheckboxGroup, boutons d'un CountController, boîte d'un Slider (et sa piste,
+  `slider::track`, la même qu'au dessin), cellules d'un RatingBar (`rating_bar::cells`, axe vertical compris), en-tête
+  d'un Expandable, zone d'une Signature, ligne de saisie d'un TextField, puces d'un ChoiceChips, actions d'une
+  SlidableListTile ouverte ; la boîte réservée d'un contenu réservé (jours d'un calendrier, saisie d'un chat). Les
+  onglets d'un TabBar sont leurs propres boîtes. La boîte de texte vivante d'un TextField se pose sur la ligne de saisie
+  et le canevas dessine le champ sans son texte (`Runtime.live_inputs`). **Erreur d'un champ** (Validate Form) :
+  `_HelperError` de `_RenderDecoration` (écart 4 de Material 3, `bodySmall` en `colorScheme.error`, ou l'`errorStyle`
+  exporté). **SlidableListTile** : nouvelle primitive `Prim::Slidable` (le `Stack` de flutter_slidable avec
+  `ScrollMotion` : le contenu glisse de la partie ouverte du volet, le volet entre par la droite, découpé), le volet
+  (`Row` de `SlidableAction`) n'étant construit qu'ouvert : aperçu (tap ou glissé) et Open Slidable de l'éditeur.
+  **Scroll To Index** fait défiler la liste (plus la page, qui ne défile plus : `pv.scroll`, `scroll_fraction` et
+  `scrollables` supprimés) à partir des boîtes entières des éléments (lignes du dump) ; Scroll To sur une cible qui
+  n'est pas une vue défilante ne bouge rien, comme l'app. La poignée par défaut d'une liste réordonnable est l'élément
+  entier (téléphone).
+- **Polices** : depuis le § 3.14 rien ne bloque une image ; vérifié dans l'application (Xvfb) avec un cache de polices
+  vide et un thème en Lobster / Pacifico : téléchargées en arrière-plan, appliquées avant la 118ᵉ image, même durée
+  qu'avec le cache plein.
+- **Tests** : `layout::paint::painted_texts` (tests seulement) rend les paragraphes peints (le texte du canevas est une
+  texture) ; les `Placed` de la dernière image sont dans les données du contexte (`canvas_placed`). Nouveaux :
+  `preview_gestures_hit_the_exact_boxes`, `preview_tabs_and_scroll_to_index_follow_the_exact_layout`,
+  `a_palette_widget_dropped_on_the_canvas_is_inserted_at_the_pointer`, `hover_wheel_and_zoom_follow_the_exact_canvas`.
+  T4 : seules la barre d'état (compteur d'avertissements), le canevas visible sous le panneau dans la fenêtre de
+  9 000 px des cas (indices de colonnes vides) et les formes vides d'un calque capturé changent.
+- **Bugs trouvés et corrigés** : `diagnose` créait un `egui::Context` à chaque appel (chaque image, par la barre
+  d'état) : toutes les images distantes du projet étaient téléchargées de nouveau à chaque image et leurs textures
+  jamais libérées (18 Go en tests), 10 à 300 ms par image ; textures de plus de 2 048 px (panique d'egui) ; le
+  `ComponentRef` ne passait pas `anim_t0` ni les vues défilantes enregistrées (`scrolls`) au contexte de son arbre ;
+  le curseur du Slider (10 dp au lieu des 24 de la piste dessinée) ; les étoiles d'un RatingBar (pas de taille + 4
+  au toucher, de taille au dessin, axe vertical ignoré) ; les onglets touchés d'après l'ancienne géométrie ; le volet
+  d'une SlidableListTile et la ligne d'erreur d'un champ non dessinés par le moteur exact ; Scroll To Index sans effet.
+
 ---
 
 ## 4 · Estimation et risques
