@@ -379,16 +379,49 @@ mod tests {
         if device.name.starts_with("iPhone") { "TargetPlatform.iOS" } else { "TargetPlatform.android" }
     }
 
-    /// The project with one page per case (no app bar, no safe area), in the order of [`cases`]. The nodes of the
-    /// i-th case (from 0) are numbered (i + 1) × 1000 + 0, 1, 2… parents first, the same from run to run, and each has
-    /// its id as its Testing Key: the export wraps it in `KeyedSubtree(key: ValueKey('<id>'))`, which the Flutter test
-    /// finds to read the node's box.
+    /// The cases of the later steps of the phase 5 (conception § 3.11), each set in a block of ids of its own (see
+    /// [`project`]) so sets written side by side keep their node ids: step 4 (family 2), block 200.
+    fn family2_cases() -> Vec<Case> {
+        vec![]
+    }
+
+    /// Step 5 (scrolling: scroll views, lists, grids, pages, carousels, tabs), block 300.
+    fn scroll_cases() -> Vec<Case> {
+        vec![]
+    }
+
+    /// Step 6 (forms and tiles: list tiles, checkboxes, switches, sliders, chips, text fields, dropdowns…), block 400.
+    fn forms_cases() -> Vec<Case> {
+        vec![]
+    }
+
+    /// Step 7 (the rest: packages, media, maps, charts, animations, components, custom widgets), block 500.
+    fn rest_cases() -> Vec<Case> {
+        vec![]
+    }
+
+    /// The sets of cases with the block of ids each starts at.
+    fn case_sets() -> Vec<(u64, Vec<Case>)> {
+        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases())]
+    }
+
+    /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from
+    /// 0) of the set at block `base` are numbered (base + j + 1) × 1000 + 0, 1, 2… parents first, the same from run to
+    /// run, and each has its id as its Testing Key: the export wraps it in `KeyedSubtree(key: ValueKey('<id>'))`, which
+    /// the Flutter test finds to read the node's box.
     pub fn project() -> (Project, Vec<Case>) {
-        let mut cases = cases();
-        for (i, c) in cases.iter_mut().enumerate() {
-            let mut next = (i as u64 + 1) * 1000;
-            renumber(&mut c.root, &mut next);
-            assert!(next < (i as u64 + 2) * 1000, "{}/{}: too many nodes", c.widget, c.name);
+        let sets = case_sets();
+        let bases: Vec<u64> = sets.iter().map(|s| s.0).collect();
+        let mut cases = Vec::new();
+        for (k, (base, set)) in sets.into_iter().enumerate() {
+            assert!(bases.get(k + 1).is_none_or(|&end| base + set.len() as u64 <= end), "the set at block {base} runs into the next one");
+            for (j, mut c) in set.into_iter().enumerate() {
+                let j = j as u64;
+                let mut next = (base + j + 1) * 1000;
+                renumber(&mut c.root, &mut next);
+                assert!(next < (base + j + 2) * 1000, "{}/{}: too many nodes", c.widget, c.name);
+                cases.push(c);
+            }
         }
         let mut project = Project::blank("t6_canvas");
         project.package_name = "t6_canvas".into();
