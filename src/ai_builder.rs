@@ -2995,7 +2995,8 @@ mod check_tests {
         assert!(ok && report.contains("Already there before this change"), "{report}");
         // A project that exports gets its code too.
         let dir = agent_dir("export");
-        let tasks = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tasks.json").unwrap()).unwrap();
+        // (tiny: tasks no longer exports, its customAction1 isn't Dart.)
+        let tasks = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tiny.json").unwrap()).unwrap();
         let export = prepare_turn(&dir, &tasks, None).unwrap().export;
         assert!(export_note(&export).is_none());
         let export = export.unwrap();

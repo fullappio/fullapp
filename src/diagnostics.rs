@@ -38,6 +38,10 @@ fn blocking_groups(p: &Project) -> Vec<Vec<String>> {
         crate::sources::cloud_package_error(p).into_iter().collect(),
         crate::custom::project_errors(p),
         p.custom_code.iter().filter_map(|file| crate::sources::source_error(file, &p.custom_code).map(|error| format!("{}: {error}", file.name))).collect(),
+        // Dart code that isn't (a stray line, an unclosed bracket); an excluded file isn't compiled, a Cloud Function
+        // isn't Dart.
+        p.custom_code.iter().filter(|file| !file.exclude && file.category != "Cloud Functions")
+            .filter_map(|file| crate::custom::syntax_error(&file.source).map(|error| format!("{}: {error}", file.name))).collect(),
     ]
 }
 
