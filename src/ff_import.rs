@@ -986,7 +986,29 @@ impl Reader<'_> {
             }
             Kind::RichText => { if let Some(style) = text_of(v, "richText.textStyle.themeStyle") { p.style = words(&style); } }
             Kind::Spacer => { if let Some(f) = num(v, "spacer.flexValue.inputValue") { p.flex = f as u32; } }
-            Kind::Wrap => { if let Some(s) = num(v, "wrap.spacingValue.inputValue") { p.spacing = s; } }
+            Kind::Wrap => {
+                // FFWrap (ff_protos, evidence/scaffold-deep/snapshot/text/classes.txt and objs.txt): spacingValue,
+                // runSpacingValue, childAlignment and runAlignment (FFWrapAlignment), crossAxisAlignment
+                // (FFWrapCrossAlignment), direction (FFAxis), verticalDirection, clipBehavior (FFClip).
+                let w = v.get("wrap").cloned().unwrap_or(Value::Null);
+                if let Some(s) = num(&w, "spacingValue.inputValue") { p.spacing = s; }
+                if let Some(s) = num(&w, "runSpacingValue.inputValue") { p.form.run_spacing = s; }
+                let alignment = |name: &str| match name {
+                    "wrap_start" => Some("Start"), "wrap_end" => Some("End"), "wrap_center" => Some("Center"),
+                    "wrap_space_between" => Some("Space Between"), "wrap_space_around" => Some("Space Around"), "wrap_space_evenly" => Some("Space Evenly"), _ => None,
+                };
+                if let Some(a) = text_of(&w, "childAlignment").as_deref().and_then(alignment) { p.form.wrap_alignment = a.into(); }
+                if let Some(a) = text_of(&w, "runAlignment").as_deref().and_then(alignment) { p.form.run_alignment = a.into(); }
+                match text_of(&w, "crossAxisAlignment").as_deref() {
+                    Some("wrap_cross_start") => p.form.wrap_cross = "Start".into(),
+                    Some("wrap_cross_end") => p.form.wrap_cross = "End".into(),
+                    Some("wrap_cross_center") => p.form.wrap_cross = "Center".into(),
+                    _ => {}
+                }
+                match text_of(&w, "direction").as_deref() { Some("FF_AXIS_HORIZONTAL") => p.form.wrap_vertical = false, Some("FF_AXIS_VERTICAL") => p.form.wrap_vertical = true, _ => {} }
+                match text_of(&w, "verticalDirection").as_deref() { Some("FF_VERTICAL_DIRECTION_DOWN") => p.form.vertical_up = false, Some("FF_VERTICAL_DIRECTION_UP") => p.form.vertical_up = true, _ => {} }
+                match text_of(&w, "clipBehavior").as_deref() { Some("FF_CLIP_NONE") => p.form.clip = "No clip".into(), Some("FF_CLIP_ANTI_ALIAS") => p.form.clip = "Anti Alias".into(), _ => {} }
+            }
             Kind::Switch => {
                 let s = v.get("switchWidget").cloned().unwrap_or(Value::Null);
                 if let Some(on) = flag(&s, "initialValueValue.inputValue") { p.checked = on; }
@@ -1632,6 +1654,26 @@ mod tests {
     }
 
     /// Font Awesome and custom icons keep their font, a parameter is found by its key.
+    /// A Wrap keeps what FlutterFlow's YAML says of it: spacing, run spacing, both alignments, cross alignment,
+    /// direction, vertical direction and clip (FFWrap's fields and enum names).
+    #[test]
+    fn a_wrap_reads_all_its_settings() {
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", "name: Sample\n");
+        put("page/id-Scaffold_p1.yaml", "name: Home\n");
+        put("page/id-Scaffold_p1/page-widget-tree-outline.yaml", "node:\n  key: Scaffold_p1\n  body:\n    key: Wrap_w1\n");
+        put("page/id-Scaffold_p1/page-widget-tree-outline/node/id-Scaffold_p1.yaml", "key: Scaffold_p1\ntype: Scaffold\n");
+        put("page/id-Scaffold_p1/page-widget-tree-outline/node/id-Wrap_w1.yaml", "key: Wrap_w1\ntype: Wrap\nprops:\n  wrap:\n    spacingValue:\n      inputValue: 6\n    runSpacingValue:\n      inputValue: 4\n    childAlignment: wrap_space_between\n    runAlignment: wrap_center\n    crossAxisAlignment: wrap_cross_end\n    direction: FF_AXIS_VERTICAL\n    verticalDirection: FF_VERTICAL_DIRECTION_UP\n    clipBehavior: FF_CLIP_ANTI_ALIAS\n");
+        let (project, _) = project_from(&files).unwrap();
+        let mut found = None;
+        project.pages[0].root.walk(&mut |n| if n.kind == Kind::Wrap { found = Some(n.props.clone()) });
+        let p = found.expect("the Wrap");
+        let f = &p.form;
+        assert_eq!((p.spacing, f.run_spacing, f.wrap_alignment.as_str(), f.run_alignment.as_str(), f.wrap_cross.as_str(), f.wrap_vertical, f.vertical_up, f.clip.as_str()),
+            (6.0, 4.0, "Space Between", "Center", "End", true, true, "Anti Alias"));
+    }
+
     #[test]
     fn flutterflow_yaml_reads_with_its_own_defaults() {
         let mut files = BTreeMap::new();
