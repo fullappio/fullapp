@@ -130,26 +130,24 @@ context.safePop();
               optionLabels: ['Rouge', 'C\'est'],
               textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
             ),
-            SizedBox(width: (FFAppState().value).toDouble(), height: null, child:
-              FlutterFlowDropDown<String>(
-                options: FFAppState().names,
-                onChanged: (val) async {
+            FlutterFlowDropDown<String>(
+              options: FFAppState().names,
+              onChanged: (val) async {
 safeSetState(() { _ffValues['9203'] = val; });
 },
-                width: (FFAppState().value).toDouble(),
-                hintText: FFAppState().name,
-                fillColor: FFAppState().tint,
-                borderColor: FFAppState().tint,
-                borderRadius: (FFAppState().value).toDouble(),
-                searchable: true, searchHintText: FFAppState().name,
-                elevation: (FFAppState().value).toDouble(),
-                borderWidth: (FFAppState().value).toDouble(),
-                margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
-                focusBorderColor: FFAppState().tint,
-                menuOffset: const Offset(0.0, 8.0),
-                icon: Icon(Icons.keyboard_arrow_down_rounded, color: FFAppState().tint, size: (FFAppState().value).toDouble()),
-                textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()),
-              ),
+              width: (FFAppState().value).toDouble(),
+              hintText: FFAppState().name,
+              fillColor: FFAppState().tint,
+              borderColor: FFAppState().tint,
+              borderRadius: (FFAppState().value).toDouble(),
+              searchable: true, searchHintText: FFAppState().name,
+              elevation: (FFAppState().value).toDouble(),
+              borderWidth: (FFAppState().value).toDouble(),
+              margin: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
+              focusBorderColor: FFAppState().tint,
+              menuOffset: const Offset(0.0, 8.0),
+              icon: Icon(Icons.keyboard_arrow_down_rounded, color: FFAppState().tint, size: (FFAppState().value).toDouble()),
+              textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()),
             ),
             FlutterFlowDropDown<String>(
               options: ['Option 1', 'Option 2', 'Option 3'],

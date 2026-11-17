@@ -514,9 +514,13 @@ impl<'a> Gen<'a> {
             self.line(ind, &format!("{wrapper}(flex: {}, child:", self.integer(&n.props, "flex", n.props.flex)));
             ind += 1;
         }
-        if n.props.bindings.contains_key("width") || n.props.bindings.contains_key("height") {
-            let width = n.props.bindings.contains_key("width").then(|| self.number(&n.props, "width", n.props.width).to_string()).unwrap_or_else(|| "null".into());
-            let height = n.props.bindings.contains_key("height").then(|| self.number(&n.props, "height", n.props.height).to_string()).unwrap_or_else(|| "null".into());
+        // A size bound to a variable, in a SizedBox around the widget unless the widget writes it itself.
+        let (own_width, own_height) = crate::widgets::own_bound_size(n.kind);
+        let bound_width = n.props.bindings.contains_key("width") && !own_width;
+        let bound_height = n.props.bindings.contains_key("height") && !own_height;
+        if bound_width || bound_height {
+            let width = bound_width.then(|| self.number(&n.props, "width", n.props.width).to_string()).unwrap_or_else(|| "null".into());
+            let height = bound_height.then(|| self.number(&n.props, "height", n.props.height).to_string()).unwrap_or_else(|| "null".into());
             self.line(ind, &format!("SizedBox(width: {width}, height: {height}, child:"));
             ind += 1;
         }

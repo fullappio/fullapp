@@ -467,12 +467,10 @@ safeSetState(() { _ffValues['90031'] = v; });
               builder: (context, candidates, rejected) =>
                 Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: Colors.transparent), borderRadius: BorderRadius.circular(0.0))),
             ),
-            SizedBox(width: null, height: (FFAppState().value).toDouble(), child:
-              DragTarget<String>(
-                onAcceptWithDetails: (details) {},
-                builder: (context, candidates, rejected) =>
-                  Container(height: (FFAppState().value).toDouble(), decoration: BoxDecoration(border: Border.all(color: FFAppState().tint), borderRadius: BorderRadius.circular((FFAppState().value).toDouble()))),
-              ),
+            DragTarget<String>(
+              onAcceptWithDetails: (details) {},
+              builder: (context, candidates, rejected) =>
+                Container(height: (FFAppState().value).toDouble(), decoration: BoxDecoration(border: Border.all(color: FFAppState().tint), borderRadius: BorderRadius.circular((FFAppState().value).toDouble()))),
             ),
             Expanded(flex: 1, child:
               FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), children:

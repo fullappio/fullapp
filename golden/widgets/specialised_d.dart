@@ -145,9 +145,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             FFPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false, proxyUrl: '<region proxy>'),
             FFPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: double.infinity, height: MediaQuery.sizeOf(context).height * 0.70, horizontal: false, proxyUrl: '<region proxy>'),
             FFPdfViewer(path: '', isAsset: false, width: null, height: 300.0, horizontal: false, proxyUrl: '<region proxy>'),
-            SizedBox(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), child:
-              FFPdfViewer(path: FFAppState().name, isAsset: false, width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), horizontal: FFAppState().flag, proxyUrl: 'https://proxy.example/?url='),
-            ),
+            FFPdfViewer(path: FFAppState().name, isAsset: false, width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), horizontal: FFAppState().flag, proxyUrl: 'https://proxy.example/?url='),
           ],
         ),
         ),

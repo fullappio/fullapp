@@ -240,7 +240,7 @@ beforeTextPaste: (text) => true,
 dynamicPressureSupported: true,
 ),),
             ClipRect(child: Signature(controller: _ffSignatures['9613'] ??= SignatureController(penStrokeWidth: 2.0, penColor: Colors.transparent, exportBackgroundColor: Colors.transparent,), backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, height: 120.0,),),
-            SizedBox(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), child:
+            SizedBox(width: (FFAppState().value).toDouble(), height: null, child:
               ClipRect(child: Signature(controller: _ffSignatures['9614'] ??= SignatureController(penStrokeWidth: 2.0, penColor: FFAppState().tint, exportBackgroundColor: Color(0xFFFFFFFF),), backgroundColor: FFAppState().tint, height: (FFAppState().value).toDouble(),),),
             ),
             FFButtonWidget(

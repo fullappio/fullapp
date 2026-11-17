@@ -134,7 +134,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         c.arg_callback("onChanged", head, body)
     };
     match g.dimension(p, "width", p.width_mode, p.width) {
-        Some(w) if p.width_mode == SizeMode::Fixed => Call::new("SizedBox").one_line().arg("width", w).child_inline(c),
+        Some(w) if p.width_mode == SizeMode::Fixed || p.bindings.contains_key("width") => Call::new("SizedBox").one_line().arg("width", w).child_inline(c),
         _ => c,
     }
 }

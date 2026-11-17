@@ -126,11 +126,9 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               custom_widgets.Blank(width: 220.0, height: 100.0),
             ),
             custom_widgets.Blank(width: 220.0, height: 100.0),
-            SizedBox(width: null, height: (FFAppState().value).toDouble(), child:
-              Padding(padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), child:
-                Container(width: 50.0, height: 100.0, child:
-                  custom_widgets.Blank(width: MediaQuery.sizeOf(context).width * 0.50, height: (FFAppState().value).toDouble()),
-                ),
+            Padding(padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), child:
+              Container(width: 50.0, height: 100.0, child:
+                custom_widgets.Blank(width: MediaQuery.sizeOf(context).width * 0.50, height: (FFAppState().value).toDouble()),
               ),
             ),
             custom_widgets.Blank(width: 220.0, height: null),

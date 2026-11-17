@@ -90,9 +90,7 @@ ScaffoldMessenger.of(context).showSnackBar(
 );
 }),
             SizedBox(width: 240.0, child: Slider(min: 0.0, max: 10.0, value: ((_ffValues['9503'] as num?)?.toDouble() ?? 5), activeColor: Color(0xFFFF5722), inactiveColor: Colors.transparent, divisions: 3, onChanged: null)),
-            SizedBox(width: (FFAppState().value).toDouble(), height: null, child:
-              SizedBox(width: (FFAppState().value).toDouble(), child: Slider(min: (FFAppState().value).toDouble(), max: (FFAppState().value).toDouble(), value: FFAppState().value, activeColor: FFAppState().tint, inactiveColor: FFAppState().tint, label: (FFAppState().value).toStringAsFixed(2), onChanged: (v) => safeSetState(() { _ffValues['9504'] = double.parse(v.toStringAsFixed(2)); }))),
-            ),
+            SizedBox(width: (FFAppState().value).toDouble(), child: Slider(min: (FFAppState().value).toDouble(), max: (FFAppState().value).toDouble(), value: FFAppState().value, activeColor: FFAppState().tint, inactiveColor: FFAppState().tint, label: (FFAppState().value).toStringAsFixed(2), onChanged: (v) => safeSetState(() { _ffValues['9504'] = double.parse(v.toStringAsFixed(2)); }))),
             SizedBox(width: MediaQuery.sizeOf(context).width * 0.50, child: Slider(min: 0.0, max: 10.0, value: ((_ffValues['9505'] as num?)?.toDouble() ?? 5), activeColor: FlutterFlowTheme.of(context).primary, inactiveColor: FlutterFlowTheme.of(context).alternate, onChanged: (v) async {
 safeSetState(() { _ffValues['9505'] = v; });
 },
@@ -138,13 +136,11 @@ safeSetState(() { _ffValues['9523'] = c; });
 safeSetState(() { _ffValues['9524'] = c; });
 }, stepSize: 1, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: FlutterFlowTheme.of(context).secondary, disabledColor: Colors.transparent, textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0x80112233), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),
             ),
-            SizedBox(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), child:
-              Container(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), decoration: BoxDecoration(color: FFAppState().tint, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: FlutterFlowTheme.of(context).alternate, width: 2.0)), child:
-                FlutterFlowCountController(count: (FFAppState().count).toInt(), updateCount: (c) async {
+            Container(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), decoration: BoxDecoration(color: FFAppState().tint, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: FlutterFlowTheme.of(context).alternate, width: 2.0)), child:
+              FlutterFlowCountController(count: (FFAppState().count).toInt(), updateCount: (c) async {
 safeSetState(() { _ffValues['9525'] = c; });
 context.safePop();
 }, stepSize: 1, minimum: FFAppState().count, maximum: FFAppState().count, decrementIcon: Icons.remove_rounded, incrementIcon: Icons.add_rounded, iconSize: (FFAppState().value).toDouble(), decrementColor: FFAppState().tint, incrementColor: FFAppState().tint, disabledColor: FFAppState().tint, textStyle: FlutterFlowTheme.of(context).titleLarge.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble(), fontWeight: FontWeight.w600, letterSpacing: (FFAppState().value).toDouble(), lineHeight: (FFAppState().value).toDouble()), contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0)),
-              ),
             ),
           ],
         ),
