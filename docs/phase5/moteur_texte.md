@@ -67,7 +67,17 @@ plus : tabulations, wordSpacing, échelle de texte, struts, plusieurs spans, dé
 relayouts, appariement des graisses, TextHeightBehavior, largeurs fractionnaires). `src/text_engine/tests.rs` les
 compare **à l'égalité exacte** (pas de tolérance) via `text_painter_layout` : **48/48 et 33/33 identiques**. Un test
 par réglage de Flutter montre ce qu'il vaut (rounding hack : `frac_w75.6` change ; hinting et tabulations : sans effet
-avec Inter et CoreText — Inter dessine la tabulation avec son espace —, vérifiés sur le style).
+avec Inter et CoreText — CoreText donne à la tabulation l'espace d'Inter, qui n'a pas de U+0009 —, vérifiés sur le
+style).
+
+**Une référence par système.** Les glyphes sont mis à l'échelle par la plateforme (CoreText sur macOS, FreeType sous
+Linux) : les nombres diffèrent d'environ 1e-4 px (« Hello World » : 75,58809 sur macOS, 75,58676 sous Linux), pour
+Flutter comme pour le moteur. Sur macOS, la référence reste `flutter.json` / `flutter_settings.json` ; ailleurs, le
+banc écrit `flutter.<os>.json` / `flutter_settings.<os>.json` (`flutter.linux.json`…) et les tests prennent ceux du
+système où ils tournent. L'affirmation reste « identique à Flutter sur le même système » : sous Linux (Flutter 3.38.9,
+même banc), **48/48 et 33/33 identiques** aussi. Sous Linux, la tabulation n'a pas de glyphe (FreeType suit la cmap
+d'Inter) : y remplacer les tabulations change `tab_14_w300` et `tab_14_inf`, le test le vérifie ; le hinting reste
+sans effet.
 
 ## Coûts
 

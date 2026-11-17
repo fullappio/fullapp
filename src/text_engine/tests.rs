@@ -219,7 +219,7 @@ fn diff(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
 /// The cases whose dump differs from Flutter's, with their differences.
 fn compare(e: &SkiaTextEngine, cases: &str, reference: &str, basis: TextWidthBasis) -> Vec<(String, Vec<String>)> {
     let cases = golden(cases);
-    let reference = golden(reference);
+    let reference = golden(&per_os(reference));
     let cases = cases.as_array().unwrap();
     assert_eq!(cases.len(), reference.as_array().unwrap().len());
     let mut bad = Vec::new();
@@ -232,6 +232,18 @@ fn compare(e: &SkiaTextEngine, cases: &str, reference: &str, basis: TextWidthBas
         }
     }
     bad
+}
+
+/// The reference of a Flutter on the same OS: the glyph scaler is the platform's (CoreText on macOS, FreeType on
+/// Linux), and their numbers differ by ~1e-4 px. macOS's are `flutter.json`, another OS's `flutter.<os>.json`
+/// (golden/text/flutter_ref writes the one of the OS it runs on).
+fn per_os(reference: &str) -> String {
+    if cfg!(target_os = "macos") {
+        reference.to_string()
+    } else {
+        let stem = reference.strip_suffix(".json").unwrap_or(reference);
+        format!("{stem}.{}.json", std::env::consts::OS)
+    }
 }
 
 fn report(bad: &[(String, Vec<String>)]) -> String {
@@ -299,15 +311,25 @@ fn rounding_hack_off_like_flutter() {
 /// Tabs are replaced by spaces in Flutter; SkParagraph would otherwise shape U+0009 with the font.
 #[test]
 fn tabs_replaced_like_flutter() {
-    // Inter maps U+0009 to its space glyph, so with Inter the setting changes nothing (the tab cases match either
-    // way; the macOS system fonts probed — Helvetica, Times, Courier, Menlo, SF… — give a tab a space's advance too).
+    // On macOS U+0009 gets Inter's space glyph, so the setting changes nothing (the tab cases match either way; the
+    // macOS system fonts probed — Helvetica, Times, Courier, Menlo, SF… — give a tab a space's advance too). Inter's
+    // cmap has no U+0009, so that is CoreText's doing: on Linux (FreeType) the tab has no glyph and the setting moves
+    // the tab cases.
     let e = flipped(FlutterSettings { replace_tab_characters: false, ..Default::default() });
     let bad = compare(&e, "cases_settings.json", "flutter_settings.json", TextWidthBasis::Parent);
-    assert!(bad.is_empty(), "{:?}", ids(&bad));
+    if cfg!(target_os = "macos") {
+        assert!(bad.is_empty(), "{:?}", ids(&bad));
+    } else {
+        assert_eq!(ids(&bad), ["tab_14_w300", "tab_14_inf"]);
+    }
     let mgr = skia_safe::FontMgr::new();
     let bytes = std::fs::read(format!("{}/assets/Inter-Regular.ttf", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let font = skia_safe::Font::from_typeface(mgr.new_from_data(&bytes, None).unwrap(), 14.0);
-    assert_eq!(font.unichar_to_glyph('\t' as i32), font.unichar_to_glyph(' ' as i32));
+    if cfg!(target_os = "macos") {
+        assert_eq!(font.unichar_to_glyph('\t' as i32), font.unichar_to_glyph(' ' as i32));
+    } else {
+        assert_eq!(font.unichar_to_glyph('\t' as i32), 0);
+    }
     // So the setting is checked on the style; the golden tab cases pin the result.
     assert!(engine().paragraph_style(&ParagraphSpec::plain("a\tb", 14.0)).replace_tab_characters());
 }
