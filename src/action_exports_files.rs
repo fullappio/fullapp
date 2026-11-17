@@ -123,28 +123,32 @@ pub fn function_dependencies(p: &Project) -> Vec<(&'static str, &'static str)> {
 }
 
 fn action_utils(p: &Project) -> String {
-    let mut t = String::from(ACTION_UTILS_HEAD);
+    let mut imports: BTreeSet<&str> = ["import 'package:flutter/foundation.dart';", "import 'package:flutter/material.dart';"].into_iter().collect();
+    let mut body = String::from(ACTION_UTILS_HEAD);
     if uses(p, &["download_file"]) {
-        t = t.replacen("import 'package:flutter/material.dart';\n", "import 'package:file_saver/file_saver.dart';\nimport 'package:flutter/material.dart';\nimport 'package:http/http.dart' as http;\n", 1);
-        t.push_str(DOWNLOAD_FILE);
+        imports.extend(["import 'package:file_saver/file_saver.dart';", "import 'package:http/http.dart' as http;"]);
+        body.push_str(DOWNLOAD_FILE);
     }
     if uses(p, &["start_audio_recording", "stop_audio_recording"]) {
-        t = t.replacen("import 'package:flutter/material.dart';\n", "import 'package:flutter/material.dart';\nimport 'package:image_picker/image_picker.dart' show XFile;\nimport 'package:path_provider/path_provider.dart';\nimport 'package:record/record.dart';\n", 1);
-        t.push_str(AUDIO_RECORDING);
+        imports.extend(["import 'package:image_picker/image_picker.dart' show XFile;", "import 'package:path_provider/path_provider.dart';", "import 'package:record/record.dart';"]);
+        body.push_str(AUDIO_RECORDING);
     }
     if uses(p, &["algolia_search"]) {
-        t = t.replacen("import 'package:flutter/material.dart';\n", "import 'dart:convert';\n\nimport 'package:flutter/material.dart';\nimport 'package:http/http.dart' as http;\n", 1);
-        t.push_str(&ALGOLIA.replace("APP_ID", &dart_str(&get(p, "algolia.app_id", ""))).replace("SEARCH_KEY", &dart_str(&get(p, "algolia.search_key", ""))));
+        imports.extend(["import 'dart:convert';", "import 'package:http/http.dart' as http;"]);
+        body.push_str(&ALGOLIA.replace("APP_ID", &dart_str(&get(p, "algolia.app_id", ""))).replace("SEARCH_KEY", &dart_str(&get(p, "algolia.search_key", ""))));
     }
     if uses(p, &["refresh_database_request"]) {
-        t = t.replacen("import 'package:flutter/material.dart';\n", "import 'package:flutter/material.dart';\nimport '/flutter_flow/inspector_runtime.dart';\n", 1);
-        t.push_str(REFRESH);
+        imports.insert("import '/flutter_flow/inspector_runtime.dart';");
+        body.push_str(REFRESH);
     }
     if uses(p, &["map_launcher"]) {
-        t = t.replacen("import 'package:flutter/material.dart';\n", "import 'package:flutter/material.dart';\nimport 'package:url_launcher/url_launcher.dart';\nimport '/flutter_flow/lat_lng.dart';\n", 1);
-        t.push_str(LAUNCH_MAP);
+        imports.extend(["import 'package:url_launcher/url_launcher.dart';", "import '/flutter_flow/lat_lng.dart';"]);
+        body.push_str(LAUNCH_MAP);
     }
-    t
+    // dart: imports first, then packages, then the app's files.
+    let mut sorted: Vec<&str> = imports.into_iter().collect();
+    sorted.sort_by_key(|i| (!i.contains("'dart:"), i.contains("'/"), *i));
+    format!("{}\n{body}", sorted.join("\n"))
 }
 
 /// lib/walkthroughs/walkthroughs.dart: each walkthrough of App Settings as the original's createPageWalkthrough
@@ -162,9 +166,7 @@ fn walkthroughs_file(p: &Project) -> String {
     t
 }
 
-const ACTION_UTILS_HEAD: &str = r#"import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-
+const ACTION_UTILS_HEAD: &str = r#"
 /// The keys of the TabBars the Tab Bar action moves (their Column, under the DefaultTabController), by widget id.
 final Map<String, GlobalKey> ffTabKeys = {};
 
@@ -217,7 +219,7 @@ Future downloadFile({
   await FileSaver.instance.saveFile(
     name: baseFilename,
     bytes: bytes,
-    fileExtension: fileExtension,
+    ext: fileExtension,
     mimeType: MimeType.other,
   );
 }

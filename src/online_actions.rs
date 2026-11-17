@@ -745,7 +745,8 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     if n.chat {
         let users = get(p, "auth.users_collection", "users");
         v.push(CodeFile { path: "lib/flutter_flow/chat/index.dart".into(), text: "export 'flutter_flow_chat_manager.dart';\n".into() });
-        v.push(CodeFile { path: "lib/flutter_flow/chat/flutter_flow_chat_manager.dart".into(), text: CHAT_MANAGER.replace("USERS_COLLECTION", &dart_str(users.trim())) });
+        let _ = users;
+        v.push(CodeFile { path: "lib/flutter_flow/chat/flutter_flow_chat_manager.dart".into(), text: CHAT_MANAGER.into() });
     }
     if has_streaming_api(p) {
         v.push(CodeFile { path: "lib/backend/api_requests/api_streaming.dart".into(), text: API_STREAMING.into() });
@@ -896,7 +897,9 @@ extension _SupabaseBucketExtensions on SupabaseStorageClient {
 /// document. The original's ChatsRecord comes from its Firestore schema code, which this export doesn't generate: the
 /// fields the group methods use are read here.
 const CHAT_MANAGER: &str = r#"import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+
+import '/auth/auth_util.dart';
+import '/backend/backend.dart';
 
 /// The users of a chat action: one user's reference or a list of them.
 List<DocumentReference> ffDocumentReferences(dynamic value) => value is Iterable
@@ -904,38 +907,6 @@ List<DocumentReference> ffDocumentReferences(dynamic value) => value is Iterable
     : value is DocumentReference
         ? [value]
         : [];
-
-/// The signed-in user's document in the users collection.
-DocumentReference? get currentUserReference {
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  return uid == null
-      ? null
-      : FirebaseFirestore.instance.collection(USERS_COLLECTION).doc(uid);
-}
-
-/// A document of the "chats" collection: its users and, for a 1:1 chat, user_a and user_b.
-class ChatsRecord {
-  ChatsRecord._(this.reference, Map<String, dynamic> data)
-      : users = List<DocumentReference>.from(data['users'] ?? const []),
-        userA = data['user_a'] as DocumentReference?,
-        userB = data['user_b'] as DocumentReference?;
-
-  final DocumentReference reference;
-  final List<DocumentReference> users;
-  final DocumentReference? userA;
-  final DocumentReference? userB;
-
-  static CollectionReference get collection =>
-      FirebaseFirestore.instance.collection('chats');
-
-  static ChatsRecord getDocumentFromData(
-          Map<String, dynamic> data, DocumentReference reference) =>
-      ChatsRecord._(reference, data);
-
-  static Stream<ChatsRecord> getDocument(DocumentReference ref) =>
-      ref.snapshots().map((s) =>
-          ChatsRecord._(ref, (s.data() as Map<String, dynamic>?) ?? {}));
-}
 
 class FFChatManager {
   FFChatManager._();
@@ -1473,7 +1444,132 @@ pub fn sample_project() -> Project {
             call("group_chat", &[("type", "Remove Group Members"), ("chat", "{{groupChat}}"), ("users_mode", "Single User"), ("users", "{{selectedUsers.first}}")], None),
         ]),
     ];
+    add_all_actions(&mut p);
     p
+}
+
+/// The rest of the catalogue's actions (crate::action_exports), each with the service it needs, on a page of their own.
+#[cfg(test)]
+fn add_all_actions(p: &mut Project) {
+    for (key, value) in [
+        ("algolia.enabled", "true"), ("algolia.app_id", "APPID"), ("algolia.search_key", "search-key"),
+        ("push.enabled", "true"), ("onesignal.enabled", "true"), ("onesignal.app_id", "onesignal-app"), ("onesignal.api_key", "onesignal-key"),
+        ("stripe.enabled", "true"), ("stripe.publishable", "pk_test_123"), ("stripe.secret", "sk_test_123"), ("stripe.merchant", "Online Actions"),
+        ("braintree.enabled", "true"), ("braintree.tokenization_key", "sandbox_key"), ("braintree.merchant_id", "merchant"), ("braintree.public_key", "public"), ("braintree.private_key", "private"),
+        ("razorpay.enabled", "true"), ("razorpay.key_id", "rzp_test_123"),
+        ("revenuecat.enabled", "true"), ("revenuecat.apple", "appl_key"), ("revenuecat.google", "goog_key"),
+        ("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-1~1"), ("admob.ios_app", "ca-app-pub-1~2"), ("admob.test_ads", "true"),
+        ("gemini.enabled", "true"), ("gemini.api_key", "gemini-key"), ("gemini.web_key_restricted", "true"),
+        ("sqlite.enabled", "true"), ("sqlite.database", "golden/projects/online_actions.db"),
+    ] {
+        p.settings.insert(key.into(), value.into());
+    }
+    p.app_state.push(Variable { is_list: true, ..Variable::new("tags", VarType::String, "[\"red\",\"green\"]") });
+    p.collections.push(DataType { name: "items".into(), fields: vec![Variable::new("name", VarType::String, ""), Variable::new("count", VarType::Integer, "0"), Variable::new("owner", VarType::DocumentReference, "")], folder: String::new() });
+    p.data_types.push(DataType { name: "notes".into(), fields: vec![Variable::new("id", VarType::Integer, ""), Variable::new("title", VarType::String, "")], folder: "Supabase".into() });
+    p.api_calls.push(crate::schema::ApiCall { name: "GetNotes".into(), url: "https://example.com/notes".into(), ..Default::default() });
+    p.ai_agents.push(crate::schema::AiAgent { name: "helper".into(), provider: "OPENAI".into(), model: "gpt-4o-mini".into(), ..Default::default() });
+    let call = |kind: &str, params: &[(&str, &str)], output: Option<&str>| {
+        let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
+        for (k, v) in params {
+            c.params.insert((*k).into(), (*v).into());
+        }
+        if let Some(o) = output {
+            c.output = o.into();
+        }
+        Action::Do(c)
+    };
+    let with_id = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
+    let button = |id: u64, label: &str, actions: Vec<Action>| {
+        let mut b = Node::new(Kind::Button);
+        b.id = id;
+        b.props.text = label.into();
+        b.flows.push(ActionFlow { trigger: Trigger::OnTap, actions });
+        b
+    };
+    let mut boxes = with_id(Kind::CheckboxGroup, 9402);
+    boxes.props.options = vec!["One".into(), "Two".into()];
+    let mut list = with_id(Kind::ListView, 9405);
+    list.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source: "GetNotes".into(), ..Default::default() });
+    list.children.push(Node::new(Kind::Text));
+    let mut tab_bar = Node::new(Kind::TabBar);
+    tab_bar.id = 9403;
+    let page_id = 9500;
+    let home = p.pages[0].id;
+    let mut page = Page::new("ActionsPage");
+    page.id = page_id;
+    page.root.children = vec![
+        with_id(Kind::TextField, 9401), boxes, tab_bar, with_id(Kind::GoogleMap, 9404), list,
+        button(9501, "Firestore", vec![
+            call("create_document", &[("collection", "items"), ("fields", "name: Apple\ncount: 3\nowner: {{currentOwner}}")], Some("createdItem")),
+            call("update_document", &[("document", "{{createdItem.reference}}"), ("collection", "items"), ("fields", "count: 4")], None),
+            call("delete_document", &[("document", "items/old")], None),
+        ]),
+        button(9502, "Supabase", vec![
+            call("insert_row", &[("table", "notes"), ("fields", "title: Hello")], Some("insertedRow")),
+            call("update_row", &[("table", "notes"), ("filter", "id = 1"), ("fields", "title: Hi")], None),
+            call("delete_row", &[("table", "notes"), ("filter", "id = 2")], None),
+            call("query_rows", &[("table", "notes"), ("filter", "id > 0"), ("limit", "5")], Some("rows")),
+        ]),
+        button(9503, "Search", vec![
+            call("sqlite_query", &[("query", "SELECT * FROM items")], None),
+            call("refresh_database_request", &[("widget", "9405")], None),
+            call("algolia_search", &[("index", "items"), ("term", "apple")], None),
+            call("simple_search", &[("list", "tags"), ("term", "re")], None),
+        ]),
+        button(9504, "Sign in", vec![
+            call("login", &[("email", "ada@example.com"), ("password", "secret"), ("then", &home.to_string())], None),
+            call("create_account", &[("email", "ada@example.com"), ("password", "secret"), ("confirm", "secret")], None),
+            call("reset_password", &[("email", "ada@example.com")], None),
+            call("phone_sign_in", &[("phone", "+33600000000"), ("verify_page", &page_id.to_string())], None),
+            call("verify_sms_code", &[("code", "123456"), ("then", &home.to_string())], None),
+            call("update_email", &[("email", "new@example.com")], None),
+            call("update_password", &[("password", "newsecret")], None),
+            call("delete_user", &[], None),
+            call("logout", &[("then", &home.to_string())], None),
+        ]),
+        button(9505, "Widgets", vec![
+            call("expand_image", &[("image", "https://picsum.photos/400")], None),
+            call("map_launcher", &[("title", "Paris")], None),
+            call("tab_bar", &[("widget", "9403"), ("index", "1")], None),
+            call("clear_text_fields", &[("widget", "9401")], None),
+            call("set_form_field", &[("widget", "9401"), ("value", "Typed")], None),
+            call("reset_form_fields", &[], None),
+            call("multiselect", &[("widget", "9402")], None),
+            call("color_picker", &[], None),
+            call("walkthrough", &[], None),
+            call("google_map", &[("widget", "9404")], None),
+            call("update_text_scaling", &[("factor", "1.2")], None),
+            call("update_app_badge_count", &[("count", "3")], None),
+        ]),
+        button(9506, "Media", vec![
+            call("download_file", &[("url", "https://example.com/file.pdf"), ("filename", "file.pdf")], None),
+            call("firebase_analytics", &[("event", "button_clicked")], None),
+            call("upload_save_media", &[], None),
+            call("clear_uploaded_data", &[], None),
+            call("start_audio_recording", &[], None),
+            call("stop_audio_recording", &[], None),
+            call("trigger_push_notification", &[("title", "Hello"), ("message", "World"), ("page", &home.to_string())], None),
+            call("onesignal", &[("email", "ada@example.com")], None),
+        ]),
+        button(9507, "Integrations", vec![
+            call("stripe_payment", &[("email", "ada@example.com")], None),
+            call("braintree", &[], None),
+            call("razorpay", &[], None),
+            call("revenuecat", &[("package", "monthly")], None),
+            call("admob", &[("ad_unit", "ca-app-pub-1/2")], None),
+            call("gemini", &[("prompt", "Hello")], None),
+            call("ai_agent", &[("agent", "helper"), ("message", "Hello")], None),
+            call("image_gen", &[("prompt", "A cat")], None),
+            call("video_gen", &[("prompt", "A cat")], None),
+            call("text_to_speech", &[("text", "Hello")], None),
+            call("speech_to_text", &[("audio", "https://example.com/audio.m4a")], None),
+        ]),
+    ];
+    page.state.push(Variable::new("currentOwner", VarType::DocumentReference, ""));
+    p.pages.push(page);
+    let tours = vec![crate::settings_visual::Tour { id: 1, name: "Intro".into(), page: page_id, steps: vec![crate::settings_visual::TourStep { id: 2, target: 9501, title: "Firestore".into(), description: "Writes items.".into(), ..Default::default() }], ..Default::default() }];
+    p.settings.insert("walk.tours".into(), serde_json::to_string(&tours).unwrap());
 }
 
 #[cfg(test)]

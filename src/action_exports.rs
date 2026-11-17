@@ -303,3 +303,93 @@ pub fn push_users_collection(p: &Project) -> Option<String> {
 pub fn is_walkthrough_target(p: &Project, id: u64) -> bool {
     uses(p, &["walkthrough"]) && crate::settings_visual::tours(p).iter().any(|t| t.steps.iter().any(|s| s.target == id))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> Project {
+        crate::online_actions::sample_project()
+    }
+
+    fn page_calls(p: &Project) -> Vec<(ActionCall, u64)> {
+        let mut v = vec![];
+        for page in &p.pages {
+            page.root.walk(&mut |n| for f in &n.flows {
+                crate::actions::walk(&f.actions, &mut |a| if let Action::Do(c) = a { v.push((c.clone(), page.id)); });
+            });
+        }
+        v
+    }
+
+    fn lines_on(p: &Project, c: &ActionCall, page: u64) -> String {
+        // The code is written while its page is (the form actions reach the fields of their page).
+        let file = crate::codegen::page_file(p, p.page(page).unwrap()).text;
+        let _ = file;
+        crate::actions::dart_lines(c, p).join("\n")
+    }
+
+    /// No action of the catalogue exports a comment any more: every one of the sample project (which uses each, with
+    /// its services) writes code, none of its lines a comment, and the catalogue's fallback writes nothing.
+    #[test]
+    fn every_catalogue_action_exports_code() {
+        let p = sample();
+        let calls = page_calls(&p);
+        for kind in KINDS.iter().chain(crate::online_actions::KINDS) {
+            let (c, page) = calls.iter().find(|(c, _)| c.kind == *kind).unwrap_or_else(|| panic!("{kind} isn't in the sample"));
+            let code = crate::actions::dart_lines(c, &p).join("\n");
+            let page_code = crate::codegen::page_file(&p, p.page(*page).unwrap()).text;
+            assert!(!code.trim().is_empty() || page_code.contains("ffFormValues") || matches!(*kind, "clear_text_fields" | "set_form_field" | "reset_form_fields" | "multiselect"), "{kind} writes nothing");
+            assert!(!code.lines().any(|l| l.trim_start().starts_with("//") && !l.contains("Add the subscription") && !l.contains("in API Manager")), "{kind}: {code}");
+        }
+        let source = include_str!("actions.rs");
+        assert!(!source.contains("needs its online service set up"), "the comment fallback is back");
+        // Every page's code holds the form actions' writes.
+        let actions_page = crate::codegen::page_file(&p, p.page(9500).unwrap()).text;
+        for expected in ["_ffValues['9401'] = ''; _ffValues['9401#']", "_ffValues['9402'] = <String>['One', 'Two'];", "ValueKey('9401-${_ffValues['9401#'] ?? 0}')", "ffAnimateTab('9403', 1);", "key: ffTabKey('9403')", "mapId: '9404'", "KeyedSubtree(key: ffWalkthroughKey('9501'), child:", ":${ffBackendRefreshes['9405'] ?? 0}'"] {
+            assert!(actions_page.contains(expected), "{expected} missing");
+        }
+    }
+
+    #[test]
+    fn backend_actions_are_the_originals_calls() {
+        let p = sample();
+        let calls = page_calls(&p);
+        let code = |kind: &str| { let (c, page) = calls.iter().find(|(c, _)| c.kind == kind).unwrap(); lines_on(&p, c, *page) };
+        assert_eq!(code("create_document"), "var createdItemReference = ItemsRecord.collection.doc();\nawait createdItemReference.set(createItemsRecordData(name: 'Apple', count: 3, owner: currentOwner,));\nfinal createdItem = ItemsRecord.getDocumentFromData(createItemsRecordData(name: 'Apple', count: 3, owner: currentOwner,), createdItemReference);");
+        assert_eq!(code("delete_document"), "await FirebaseFirestore.instance.doc('items/old').delete();");
+        assert_eq!(code("insert_row"), "final insertedRow = await NotesTable().insert({'title': 'Hello'});");
+        assert_eq!(code("update_row"), "await NotesTable().update(data: {'title': 'Hi'}, matchingRows: (rows) => rows.eqOrNull('id', 1),);");
+        assert_eq!(code("query_rows"), "final rows = await NotesTable().queryRows(queryFn: (q) => q.gtOrNull('id', 0), limit: 5,);");
+        assert!(code("simple_search").starts_with("final searchResults = TextSearch(FFAppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re')"));
+        assert_eq!(code("login"), "final user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);\nif (user == null) { return; }\ncontext.goNamed(HomePageWidget.routeName);");
+        let files = crate::codegen::all_files(&p);
+        let backend = files.iter().find(|f| f.path == "lib/backend/backend.dart").unwrap();
+        assert!(backend.text.contains("class ItemsRecord {") && backend.text.contains("Map<String, dynamic> createItemsRecordData({"));
+        let supabase = files.iter().find(|f| f.path == "lib/backend/supabase/supabase.dart").unwrap();
+        assert!(supabase.text.contains("class NotesTable extends SupabaseTable {") && supabase.text.contains("abstract class SupabaseTable {"));
+        assert!(files.iter().any(|f| f.path == "functions/index.js" && f.text.contains("require('./stripe.js')")));
+        let package = files.iter().find(|f| f.path == "functions/package.json").unwrap();
+        assert!(package.text.contains("\"stripe\"") && package.text.contains("\"braintree\""));
+        let deps = crate::project_settings::detected_dependencies(&p);
+        for (name, version) in [("cloud_firestore", "6.10.2"), ("text_search", "1.0.1"), ("purchases_flutter", "10.2.3"), ("image_picker", "1.1.2")] {
+            assert!(deps.iter().any(|d| d.name == name && d.version == version), "{name} {version}");
+        }
+    }
+
+    /// Without the service it needs, each action says so and writes nothing.
+    #[test]
+    fn without_their_service_the_actions_say_so() {
+        let mut p = sample();
+        for key in ["firebase.project_id", "supabase.enabled", "auth.enabled", "algolia.enabled", "stripe.enabled", "onesignal.enabled", "revenuecat.enabled", "admob.enabled", "gemini.enabled", "push.enabled", "sqlite.database", "braintree.enabled", "razorpay.enabled"] {
+            p.settings.remove(key);
+        }
+        let calls = page_calls(&p);
+        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics"].contains(&c.kind.as_str())) {
+            assert!(!problems(c, &p).is_empty(), "{} has no error", c.kind);
+            assert!(crate::actions::dart_lines(c, &p).is_empty(), "{} writes code", c.kind);
+        }
+        let login = calls.iter().find(|(c, _)| c.kind == "login").unwrap();
+        assert_eq!(problems(&login.0, &p), vec!["Login cannot be used because authentication is not enabled.".to_string()]);
+    }
+}

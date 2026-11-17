@@ -343,6 +343,11 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             if matches!(kind, "update_email") && !block {
                 v.push("safeSetState(() {});".into());
             }
+            // Its locals (user, phoneNumberVal…) in a block of their own: two sign-in actions can follow each other.
+            if v.iter().any(|l| l.starts_with("final ")) {
+                v.insert(0, "{".into());
+                v.push("}".into());
+            }
             v
         }
         // The Expand Image generator (pool 0x6b1a8…0x6b1e0): FlutterFlowExpandedImageView in a fading route.
@@ -459,12 +464,14 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             let keep = if block { String::new() } else { format!(" safeSetState(() => ffUploadedFileUrls['{out}'] = {out});") };
             vec![
                 format!("String {out} = '';"),
+                "{".into(),
                 format!("final selectedMedia = await {select};"),
                 "if (selectedMedia != null && selectedMedia.every((m) => validateFileFormat(m.storagePath, context))) {".into(),
                 "  showUploadMessage(context, 'Uploading file...', showLoading: true,);".into(),
                 "  var downloadUrls = <String>[];".into(),
                 format!("  try {{ downloadUrls = {upload}; }} finally {{ ScaffoldMessenger.of(context).hideCurrentSnackBar(); }}"),
                 format!("  if (downloadUrls.length == selectedMedia.length) {{ {out} = downloadUrls.first;{keep} showUploadMessage(context, 'Success!',); }} else {{ showUploadMessage(context, 'Failed to upload data',); return; }}"),
+                "}".into(),
                 "}".into(),
             ]
         }
@@ -504,8 +511,7 @@ pub fn record_field(name: &str) -> String {
 fn reference_dart(value: &str, p: &Project) -> String {
     let v = value.trim();
     if v.starts_with("{{") {
-        let r = crate::custom::value_dart(v, &param("document", "dynamic", false), p);
-        format!("({r} as DocumentReference)")
+        crate::custom::value_dart(v, &param("document", "dynamic", false), p)
     } else {
         format!("FirebaseFirestore.instance.doc({})", dart_str(v))
     }

@@ -1974,12 +1974,13 @@ pub fn extra_export_files(p: &Project) -> Vec<crate::codegen::CodeFile> {
                     .max(1)
                     .to_string(),
             )
+            // A private bucket's files are read through a signed URL, a public one's directly.
             .replace(
-                "PRIVATE_BUCKET",
+                "FILE_URL",
                 if get(p, "supabase.private_bucket", "true") == "true" {
-                    "true"
+                    "await signedUrl(path)"
                 } else {
-                    "false"
+                    "client.storage.from(defaultBucket).getPublicUrl(path)"
                 },
             );
         if p.data_types.iter().any(|t| t.folder == "Supabase" && crate::action_exports::uses_table(p, &t.name)) {
@@ -2025,7 +2026,7 @@ class SupaFlow {
   static Future<void> resetPassword(String email) => client.auth.resetPasswordForEmail(email, redirectTo: redirectUrl.isEmpty ? null : redirectUrl);
   static Future<bool> signInWithOAuth(OAuthProvider provider) => client.auth.signInWithOAuth(provider, redirectTo: redirectUrl.isEmpty ? null : redirectUrl);
   static Future<String> upload(String path, Uint8List bytes) => client.storage.from(defaultBucket).uploadBinary(path, bytes);
-  static Future<String> fileUrl(String path) async => PRIVATE_BUCKET ? await signedUrl(path) : client.storage.from(defaultBucket).getPublicUrl(path);
+  static Future<String> fileUrl(String path) async => FILE_URL;
   static Future<String> signedUrl(String path, {int expiresIn = SIGNED_EXPIRY}) => client.storage.from(defaultBucket).createSignedUrl(path, expiresIn);
 }
 "#;

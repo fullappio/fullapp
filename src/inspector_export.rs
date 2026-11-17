@@ -71,7 +71,9 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
         text.push_str(&format!("\nconst double ffRadiansPerDegree = {RADIANS_PER_DEGREE};\n"));
         text.push_str(include_str!("inspector_animations.dart"));
     }
-    text.push_str("\nStream<dynamic> ffBackendStream(String id, Map<String, dynamic> values, int pageLimit) {\n  final q = ffBackendConfigurations[id] as Map<String, dynamic>;\n  switch (id) {\n");
+    // `q` (the query's settings) only when a query reads them: an unused local otherwise.
+    let reads_settings = queries.iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| matches!(q.kind, QueryKind::Collection | QueryKind::Document | QueryKind::Supabase | QueryKind::Algolia)));
+    text.push_str(&format!("\nStream<dynamic> ffBackendStream(String id, Map<String, dynamic> values, int pageLimit) {{\n{}  switch (id) {{\n", if reads_settings { "  final q = ffBackendConfigurations[id] as Map<String, dynamic>;\n" } else { "" }));
     for node in &queries {
         let query = node.inspector.backend.as_ref().unwrap();
         text.push_str(&format!("    case '{}':\n",node.id));

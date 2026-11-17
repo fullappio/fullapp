@@ -13,9 +13,12 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                 return Some(vec![]);
             }
             vec![
+                format!("String {out} = '';"),
+                "{".into(),
                 format!("final paymentResponse = await processStripePayment(context, amount: {}, currency: {}, customerEmail: {}, description: {}, allowGooglePay: false, allowApplePay: false, themeStyle: ThemeMode.system,);", n("amount", 0.0), t("currency"), t("email"), t("description")),
                 "if (paymentResponse.paymentId == null && paymentResponse.errorMessage != null) { showSnackbar(context, 'Error: ${paymentResponse.errorMessage}',); }".into(),
-                format!("final {out} = paymentResponse.paymentId ?? '';"),
+                format!("{out} = paymentResponse.paymentId ?? '';"),
+                "}".into(),
             ]
         }
         // The Braintree drop-in (pool 0x6bc60…0x6bdb0): its nonce, then processBraintreePayment.
@@ -25,6 +28,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
             }
             vec![
                 format!("String {out} = '';"),
+                "{".into(),
                 "if (kIsWeb) { showSnackbar(context, 'Payments not yet supported on web.'); return; }".into(),
                 format!("final transacAmount = {};", n("amount", 0.0)),
                 format!("final dropInRequest = BraintreeDropInRequest(cardEnabled: true, clientToken: braintreeClientToken(), collectDeviceData: true, paypalRequest: BraintreePayPalRequest(amount: transacAmount.toString(), currencyCode: {}, displayName: 'Payment',),);", t("currency")),
@@ -35,6 +39,7 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
                 "if (paymentResponse.errorMessage != null) { showSnackbar(context, 'Error: ${paymentResponse.errorMessage}'); return; }".into(),
                 "showSnackbar(context, 'Success!');".into(),
                 format!("{out} = paymentResponse.transactionId!;"),
+                "}".into(),
             ]
         }
         // processRazorpayPayment (pool 0x6ab50…0x6abf0).
@@ -213,6 +218,8 @@ pub fn widget_exports(p: &Project) -> String {
     add(uses_cloud_calls(p), "export '/backend/cloud_functions/cloud_functions.dart' show makeCloudCall;");
     add(uses_sqlite(p) && !get(p, "sqlite.database", "").trim().is_empty(), "export '/flutter_flow/sqlite_stub.dart' if (dart.library.io) '/flutter_flow/sqlite_native.dart' show ffSqliteRead;");
     add(uses_media(p) && !media_to_firebase(p) && supabase(p), "export '/backend/supabase/storage/upload_files.dart' show uploadSupabaseStorageFiles;");
+    let tables: Vec<String> = p.data_types.iter().filter(|t| t.folder == "Supabase" && crate::action_exports::uses_table(p, &t.name)).map(|t| format!("{}Table", pascal(&t.name))).collect();
+    add(!tables.is_empty(), &format!("export '/backend/supabase/supabase.dart' show SupaFlow, NullSafePostgrestFilters, {};", tables.join(", ")));
     add(uses(p, &["simple_search"]), "export 'package:text_search/text_search.dart' show TextSearch, TextSearchItem;");
     add(uses(p, &["expand_image"]), "export '/flutter_flow/flutter_flow_expanded_image_view.dart';");
     add(uses(p, &["map_launcher", "download_file", "start_audio_recording", "stop_audio_recording", "algolia_search", "update_text_scaling", "refresh_database_request", "tab_bar", "google_map", "walkthrough"]), "export '/flutter_flow/action_utils.dart';");

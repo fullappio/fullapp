@@ -1271,9 +1271,20 @@ fn hex(c: [u8; 4]) -> String {
 
 pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     CURRENT_PAGE.with(|c| c.set(Some(page.id)));
-    let file = page_file_inner(project, page);
+    let mut file = page_file_inner(project, page);
     CURRENT_PAGE.with(|c| c.set(None));
+    file.text = drop_unused_values(file.text);
     file
+}
+
+/// A page or component whose widgets and actions keep no value leaves out `_ffValues` (an unused field).
+fn drop_unused_values(text: String) -> String {
+    if text.matches("_ffValues").count() != 1 {
+        return text;
+    }
+    let Some(start) = text.find("  final Map<String, dynamic> _ffValues = {") else { return text };
+    let Some(len) = text[start..].find(";\n") else { return text };
+    format!("{}{}", &text[..start], &text[start + len + 2..])
 }
 
 fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
@@ -1505,6 +1516,12 @@ pub fn current_root(project: &Project) -> Option<&Node> {
 }
 
 pub fn component_file(project: &Project, c: &Component) -> CodeFile {
+    let mut file = component_file_inner(project, c);
+    file.text = drop_unused_values(file.text);
+    file
+}
+
+fn component_file_inner(project: &Project, c: &Component) -> CodeFile {
     let mut g = Gen::new(project);
     CURRENT_COMPONENT.with(|cell| cell.set(Some(c.id)));
     g.node(&c.root, 2);
