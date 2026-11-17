@@ -1313,6 +1313,12 @@ pub(crate) fn options_editor(ui: &mut Ui, opts: &mut Vec<String>) {
     }
 }
 
+/// A Button's padding around it (spec "outer_padding", "start,top,end,bottom"); none while unset or unreadable.
+pub(crate) fn outer_padding(p: &Props) -> [f32; 4] {
+    let v: Vec<f32> = p.spec.get("outer_padding").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).unwrap_or_default();
+    if v.len() == 4 { [v[0], v[1], v[2], v[3]] } else { [0.0; 4] }
+}
+
 /// Alignment as the live capture: X and Y fields on the left, reset, and a 3×3 dot grid.
 pub(crate) fn align_grid(ui: &mut Ui, a: &mut Align9) {
     align_grid_keyed(ui, "align-dot", a);
@@ -1809,7 +1815,17 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     }
     if !bare_layout {
     section(ui, &q, "Padding", "padding spacing", |ui| {
-        padding_editor(ui, &mut p.padding, &spacing_tokens);
+        // A Button's padding around it is spec "outer_padding" (its `padding` is Button Padding, inside it).
+        if k == Kind::Button {
+            let before = outer_padding(p);
+            let mut outer = before;
+            padding_editor(ui, &mut outer, &spacing_tokens);
+            if outer != before {
+                if outer == [0.0; 4] { p.spec.remove("outer_padding"); } else { p.spec.insert("outer_padding".into(), outer.map(|v| v.to_string()).join(",")); }
+            }
+        } else {
+            padding_editor(ui, &mut p.padding, &spacing_tokens);
+        }
         ui.add_space(4.0);
         animated_placeholder(ui, "Add Animated Padding");
     });

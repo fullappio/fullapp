@@ -104,9 +104,11 @@ shape inf inf -inf -inf
 text 1308.8 654 8a8b8c99 "T"
 text 1313 654 e6e7eaff ""
 shape inf inf -inf -inf
-text 1172.4 687.5 e6e7eaff "16.0"
+text 1181.3 687.5 8a8b8c99 "L"
+text 1185 687.5 e6e7eaff ""
 shape inf inf -inf -inf
-text 1428.4 687.5 e6e7eaff "16.0"
+text 1436.8 687.5 8a8b8c99 "R"
+text 1441 687.5 e6e7eaff ""
 shape inf inf -inf -inf
 text 1308.8 721 8a8b8c99 "B"
 text 1313 721 e6e7eaff ""

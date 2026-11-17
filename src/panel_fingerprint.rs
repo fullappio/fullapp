@@ -260,6 +260,25 @@ mod tests {
         assert!(fingerprint_selected(node, id, &[]).contains("\"400 - Normal\""));
     }
 
+    /// A Button's common Padding section shows the padding around it (spec "outer_padding": 4 / 8 / 4 / 8), not
+    /// Button Padding (inside it: 16 / 0 / 16 / 0).
+    #[test]
+    fn a_button_padding_section_is_the_one_around_it() {
+        let button = |outer: Option<&str>, inner: [f32; 4]| {
+            let mut node = Node::new(Kind::Button);
+            node.props.padding = inner;
+            if let Some(o) = outer { node.props.spec.insert("outer_padding".into(), o.into()); }
+            let id = node.id;
+            fingerprint_selected(node, id, &[])
+        };
+        // The Padding section, up to its "Add Animated Padding".
+        let section = |shapes: &str| shapes.split("\"Padding\"").nth(1).and_then(|s| s.split("Add Animated Padding").next()).expect("the Padding section").to_string();
+        let plain = section(&button(None, [16.0, 0.0, 16.0, 0.0]));
+        assert!(!plain.contains("\"16.0\""), "{plain}");
+        let around = section(&button(Some("4,8,4,8"), [16.0, 0.0, 16.0, 0.0]));
+        assert!(around.contains("\"8.0\"") && around.contains("\"4.0\"") && !around.contains("\"16.0\""), "{around}");
+    }
+
     /// Clicking in the registry's Text panel changes the Text: italic, centre alignment, Selectable.
     #[test]
     fn panel_edits_reach_the_text() {

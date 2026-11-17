@@ -101,13 +101,17 @@ line 1307 755 1319 755 2 969aa1ff
 line 1155 691.5 1155 703.5 2 969aa1ff
 line 1471 691.5 1471 703.5 2 969aa1ff
 shape inf inf -inf -inf
-text 1302.9 654 e6e7eaff "4.0"
+text 1308.8 654 8a8b8c99 "T"
+text 1313 654 e6e7eaff ""
 shape inf inf -inf -inf
-text 1175.4 687.5 e6e7eaff "8.0"
+text 1181.3 687.5 8a8b8c99 "L"
+text 1185 687.5 e6e7eaff ""
 shape inf inf -inf -inf
-text 1431.4 687.5 e6e7eaff "8.0"
+text 1436.8 687.5 8a8b8c99 "R"
+text 1441 687.5 e6e7eaff ""
 shape inf inf -inf -inf
-text 1302.9 721 e6e7eaff "4.0"
+text 1308.8 721 8a8b8c99 "B"
+text 1313 721 e6e7eaff ""
 rect 1149 771 182.9 30 fill 00000000 stroke 1 262b34ff
 text 1160.5 779.5 969aa1ff "\u{e13d}"
 text 1179 778 969aa1ff "Add Animated Padding"
