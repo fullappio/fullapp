@@ -880,7 +880,15 @@ mod tests {
         }
         assert!(request("GET", "/", "example.com").contains("403 Forbidden"));
         drop(server);
-        assert!(TcpStream::connect(&address).is_err());
+        // Stopped: nothing serves this preview any more. The port is free again, and another test running at the same
+        // time may have been given it since (connecting alone then succeeded: the test failed now and then under load).
+        if let Ok(mut stream) = TcpStream::connect(&address) {
+            stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+            let _ = write!(stream, "GET / HTTP/1.1\r\nHost: {address}\r\n\r\n");
+            let mut response = String::new();
+            let _ = stream.read_to_string(&mut response);
+            assert!(!response.ends_with("preview"), "the stopped server still answers");
+        }
         let _ = std::fs::remove_dir_all(root);
     }
     #[test]

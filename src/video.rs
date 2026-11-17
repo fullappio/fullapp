@@ -190,7 +190,7 @@ mod tests {
 mod playback_probe {
     /// A real video plays: frames keep arriving while it's asked for (needs ffmpeg and a file).
     #[test]
-    #[ignore]
+    #[ignore = "needs ffmpeg and a video file in FLOWCRAFT_TEST_VIDEO"]
     fn frames_arrive() {
         let file = std::env::var("FLOWCRAFT_TEST_VIDEO").unwrap_or_default();
         let ctx = egui::Context::default();
