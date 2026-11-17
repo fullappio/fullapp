@@ -812,9 +812,21 @@ mod tests {
             n.children.clear();
             n
         };
+        let spec = |p: &mut crate::model::Props, pairs: &[(&str, &str)]| {
+            for (k, v) in pairs {
+                p.spec.insert((*k).into(), (*v).into());
+            }
+        };
         vec![
             // The new widget's texts: the subtitle wraps beside the trailing time, the tile grows past 72.
             c("chat", "preview_wraps", s, col(vec![w(Kind::ChatPreview, &|_| {})])),
+            // barcode 2.2.9's codes, the bars where the package puts them (barcode_codes.rs); a 1D code's text in the
+            // Material bodyMedium (Roboto: the test font).
+            c("barcode", "code128_text", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("dims", "1D Barcode"), ("type1", "Code 128"), ("value", "FlowCraft-128"), ("w", "220"), ("h", "100")]))])),
+            c("barcode", "ean13_text", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("dims", "1D Barcode"), ("type1", "EAN-13"), ("value", "590123412345"), ("w", "200"), ("h", "90"), ("fg", "Primary")]))])),
+            c("barcode", "data_matrix", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "Data Matrix"), ("w", "110"), ("h", "110")]))])),
+            c("barcode", "pdf417", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "PDF417"), ("w", "230"), ("h", "100"), ("bg", "Secondary Background")]))])),
+            c("barcode", "aztec", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "Aztec"), ("w", "130"), ("h", "150")]))])),
         ]
     }
 

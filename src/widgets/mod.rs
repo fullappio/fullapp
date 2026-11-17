@@ -22,6 +22,7 @@ pub mod aspect_ratio;
 pub mod audio_player;
 pub mod badge;
 pub mod barcode;
+pub mod barcode_codes;
 pub mod blur;
 pub mod button;
 pub mod calendar;
