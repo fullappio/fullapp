@@ -696,9 +696,11 @@ safeSetState(() { _ffValues['60'] = v; });
                   child: Material(
                     color: Colors.transparent,
                     child: ListTile(
-                      title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge),
-                      subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium),
+                      title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
+                      subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
                       tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                      dense: false,
+                      contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
                     ),
                   ),

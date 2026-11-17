@@ -2941,7 +2941,7 @@ mod check_tests {
         for p in projects {
             write_project_file(&dir, &p).unwrap();
             let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
-            assert!(text.contains("\"format_version\": 2") && text == crate::model::project_to_json(&p), "{}", p.name);
+            assert!(text.contains("\"format_version\": 3") && text == crate::model::project_to_json(&p), "{}", p.name);
             assert!(load_agent_project(&text, &p).unwrap() == p, "{} changed", p.name);
             assert!(crate::model::project_from_json(&text).unwrap() == p, "{} changed", p.name);
             // The check reads it too: nothing new, no field dropped.
@@ -3206,8 +3206,9 @@ mod compact_tests {
         same.props.label.clear();
         same.props.spec.insert("leading_icon".into(), String::new());
         let mut slidable = Node::new(Kind::SlidableListTile);
-        slidable.props.style = "Headline Small".into();
-        slidable.props.subtitle_style = "Body Small".into();
+        slidable.props.list_tile.title.style = "Headline Small".into();
+        slidable.props.list_tile.subtitle.style = "Body Small".into();
+        slidable.props.list_tile.dense = true;
         slidable.props.icon = "arrow_forward_ios".into();
         slidable.props.fill = ColorRef::None;
         slidable.props.radius = 12.0;

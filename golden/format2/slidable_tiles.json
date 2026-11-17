@@ -1,0 +1,756 @@
+{
+  "ai_agents": [],
+  "api_calls": [],
+  "api_groups": [],
+  "app_events": [],
+  "app_state": [
+    {
+      "data_type": "",
+      "default": "home",
+      "is_list": false,
+      "name": "name",
+      "persisted": false,
+      "required": true,
+      "ty": "String"
+    },
+    {
+      "data_type": "",
+      "default": "3",
+      "is_list": false,
+      "name": "count",
+      "persisted": false,
+      "required": true,
+      "ty": "Integer"
+    },
+    {
+      "data_type": "",
+      "default": "#FF5722",
+      "is_list": false,
+      "name": "tint",
+      "persisted": false,
+      "required": true,
+      "ty": "Color"
+    },
+    {
+      "data_type": "",
+      "default": "4",
+      "is_list": false,
+      "name": "value",
+      "persisted": false,
+      "required": true,
+      "ty": "Double"
+    },
+    {
+      "data_type": "",
+      "default": "true",
+      "is_list": false,
+      "name": "flag",
+      "persisted": false,
+      "required": true,
+      "ty": "Boolean"
+    }
+  ],
+  "assets": [],
+  "collections": [],
+  "components": [
+    {
+      "id": 5200,
+      "name": "SwipeRow",
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 5115,
+                "kind": "SlidableActionWidget"
+              }
+            ],
+            "id": 5114,
+            "kind": "SlidableListTile",
+            "props": {
+              "style": "Title Medium",
+              "subtitle_style": "Label Small"
+            }
+          }
+        ],
+        "id": 5116,
+        "kind": "Column"
+      }
+    }
+  ],
+  "constants": [],
+  "current_env": "",
+  "custom_code": [],
+  "data_types": [],
+  "design_tokens": [],
+  "enums": [],
+  "env_values": [],
+  "format_version": 2,
+  "initial_page": 5000,
+  "name": "Slidable tiles",
+  "package_name": "slidable_tiles",
+  "pages": [
+    {
+      "app_bar": {
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Page Title",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 5000,
+      "name": "HomePage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 5101,
+                "kind": "SlidableActionWidget"
+              }
+            ],
+            "id": 5100,
+            "kind": "SlidableListTile"
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 5103,
+                "kind": "SlidableActionWidget"
+              },
+              {
+                "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      "NavigateBack"
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
+                "id": 5104,
+                "kind": "SlidableActionWidget",
+                "name": "Archive action",
+                "props": {
+                  "color": {
+                    "Theme": "Primary"
+                  },
+                  "icon": "",
+                  "text": "Archive"
+                }
+              }
+            ],
+            "id": 5102,
+            "kind": "SlidableListTile",
+            "props": {
+              "fill": {
+                "Custom": [
+                  18,
+                  52,
+                  86,
+                  255
+                ]
+              },
+              "icon": "arrow_forward_ios",
+              "label": "Two new",
+              "radius": 12.0,
+              "style": "Headline Small",
+              "subtitle_style": "Body Small",
+              "text": "Inbox"
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 5106,
+                "kind": "SlidableActionWidget"
+              }
+            ],
+            "id": 5105,
+            "kind": "SlidableListTile",
+            "props": {
+              "bindings": {
+                "color": {
+                  "name": "tint",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "Color"
+                },
+                "fill": {
+                  "name": "tint",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "Color"
+                },
+                "label": {
+                  "name": "count",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "Integer"
+                },
+                "radius": {
+                  "name": "value",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "Double"
+                },
+                "text": {
+                  "name": "name",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "String"
+                }
+              }
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 5108,
+                "kind": "SlidableActionWidget"
+              },
+              {
+                "children": [],
+                "id": 5109,
+                "kind": "SlidableActionWidget"
+              }
+            ],
+            "id": 5107,
+            "kind": "SlidableListTile",
+            "props": {
+              "color": {
+                "Theme": "Secondary Text"
+              },
+              "icon": "arrow_forward_ios_rounded",
+              "radius": 8.0,
+              "style": "Body Medium",
+              "text": "Made slidable"
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 5111,
+                "kind": "SlidableActionWidget"
+              }
+            ],
+            "id": 5110,
+            "kind": "SlidableListTile",
+            "props": {
+              "bindings": {
+                "color": {
+                  "name": "tint",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "Color"
+                },
+                "dense": {
+                  "name": "flag",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "Boolean"
+                },
+                "leading_icon": {
+                  "name": "name",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "String"
+                },
+                "radius_tl": {
+                  "name": "value",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "Double"
+                },
+                "subtitle_text_color": {
+                  "name": "tint",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "Color"
+                },
+                "title_font_size": {
+                  "name": "value",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "Double"
+                },
+                "trailing_icon": {
+                  "name": "name",
+                  "page": null,
+                  "source": "AppState",
+                  "ty": "String"
+                }
+              },
+              "color": {
+                "Theme": "Primary"
+              },
+              "icon": "arrow_forward_ios_rounded",
+              "icon_size": 30.0,
+              "list_tile": {
+                "content_padding": [
+                  8.0,
+                  2.0,
+                  8.0,
+                  2.0
+                ],
+                "dense": true,
+                "radius": [
+                  4.0,
+                  8.0,
+                  12.0,
+                  16.0
+                ],
+                "subtitle": {
+                  "italic": true
+                },
+                "title": {
+                  "color": {
+                    "Theme": "Primary"
+                  },
+                  "size": 18.0
+                }
+              },
+              "radius": 8.0,
+              "spec": {
+                "leading_icon": "home"
+              },
+              "style": "Body Medium"
+            }
+          },
+          {
+            "children": [],
+            "id": 5112,
+            "kind": "SlidableListTile",
+            "props": {
+              "color": {
+                "Theme": "Primary"
+              },
+              "icon": "archive"
+            }
+          },
+          {
+            "children": [],
+            "id": 5113,
+            "kind": "ListTile",
+            "props": {
+              "list_tile": {
+                "title": {
+                  "size": 18.0
+                }
+              },
+              "spec": {
+                "leading_icon": "home"
+              }
+            }
+          }
+        ],
+        "id": 5001,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/homePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    }
+  ],
+  "remote_config": [],
+  "schema_folders": [],
+  "settings": {},
+  "show_nav_bar": false,
+  "storyboard": {},
+  "storyboard_components": [],
+  "test_groups": [],
+  "test_parameters": [],
+  "theme": {
+    "body_font": "Inter",
+    "breakpoints": {
+      "large": 991.0,
+      "medium": 767.0,
+      "small": 479.0
+    },
+    "colors": [
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "name": "Primary"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "name": "Secondary"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "name": "Tertiary"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          255
+        ],
+        "light": [
+          224,
+          227,
+          231,
+          255
+        ],
+        "name": "Alternate"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "name": "Primary Text"
+      },
+      {
+        "dark": [
+          149,
+          161,
+          172,
+          255
+        ],
+        "light": [
+          87,
+          99,
+          108,
+          255
+        ],
+        "name": "Secondary Text"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          241,
+          244,
+          248,
+          255
+        ],
+        "name": "Primary Background"
+      },
+      {
+        "dark": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Secondary Background"
+      },
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "name": "Accent 1"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "name": "Accent 2"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "name": "Accent 3"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          179
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          204
+        ],
+        "name": "Accent 4"
+      },
+      {
+        "dark": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "light": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "name": "Success"
+      },
+      {
+        "dark": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "light": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "name": "Error"
+      },
+      {
+        "dark": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "light": [
+          249,
+          207,
+          88,
+          255
+        ],
+        "name": "Warning"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Info"
+      }
+    ],
+    "dark_mode_supported": true,
+    "heading_font": "Inter Tight",
+    "styles": [
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Large",
+        "size": 64.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Medium",
+        "size": 44.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Small",
+        "size": 36.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Large",
+        "size": 32.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Medium",
+        "size": 28.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Small",
+        "size": 24.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Large",
+        "size": 20.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Medium",
+        "size": 18.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Small",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Small",
+        "size": 12.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Small",
+        "size": 12.0
+      }
+    ],
+    "widgets": []
+  },
+  "updated": 0
+}

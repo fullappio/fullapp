@@ -1814,18 +1814,19 @@ mod tests {
         n
     }
 
-    /// The SlidableListTile panel before it moved to the registry (phase 4): new (one action); its title, subtitle,
-    /// their theme styles, a trailing icon and a colour; no subtitle, icon or colour; Title, Subtitle and Color from
-    /// variables; three actions; no action; a ListTile made slidable (its own props kept).
+    /// The SlidableListTile panel, the ListTile's since format 3 (and Slidable Properties): new (one action); its
+    /// title, subtitle, their theme styles (in their looks), a trailing icon and a colour; no subtitle, icon or colour;
+    /// Title, Subtitle, Icon Color, Color and Border Radius from variables; three actions; no action; a ListTile made
+    /// slidable (its own props kept).
     fn slidable_list_tile_configurations() -> Vec<(&'static str, Node)> {
         vec![
             ("plain", slidable(|_| {})),
             ("styled", slidable(|n| {
                 let p = &mut n.props;
                 p.text = "Inbox".into();
-                p.style = "Headline Small".into();
+                p.list_tile.title.style = "Headline Small".into();
                 p.label = "Two new".into();
-                p.subtitle_style = "Body Small".into();
+                p.list_tile.subtitle.style = "Body Small".into();
                 p.icon = "arrow_forward_ios".into();
                 p.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
             })),

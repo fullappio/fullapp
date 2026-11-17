@@ -351,7 +351,9 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
             p.color = ColorRef::theme("Secondary Text");
         }
         // FFSlidableListTileClass.defaultProto (0xee7280): a ListTile titled "Title" (Title
-        // Large) and "Subtitle" (Label Medium) on Secondary Background, with one action.
+        // Large) and "Subtitle" (Label Medium: the looks of Props.list_tile) on Secondary
+        // Background, with one action. `style` and `subtitle_style` are no longer read (project
+        // format 3) but stay as they were: saved files rely on this template (golden/templates/).
         Kind::SlidableListTile => {
             fill_w(p);
             p.text = "Title".into();
@@ -2215,10 +2217,12 @@ pub fn draw(r: &mut Renderer, n: &Node, rect: Rect, inner: Rect, depth: usize) {
             }
             let tile = rect.translate(vec2(-offset, 0.0));
             painter.rect_filled(tile, rr(r, p.radius), r.color(&p.fill));
-            let (title_font, _) = r.font(&p.style, 0.0, false);
-            let (subtitle_font, _) = r.font(&p.subtitle_style, 0.0, false);
-            let title_col = r.text_color(&ColorRef::None, &p.style);
-            let subtitle_col = r.text_color(&ColorRef::None, &p.subtitle_style);
+            // The ListTile's looks (crate::widgets::list_tile): theme style, size and colour.
+            let (title, subtitle) = (&p.list_tile.title, &p.list_tile.subtitle);
+            let (title_font, _) = r.font(&title.style, title.size, false);
+            let (subtitle_font, _) = r.font(&subtitle.style, subtitle.size, false);
+            let title_col = r.text_color(&title.color, &title.style);
+            let subtitle_col = r.text_color(&subtitle.color, &subtitle.style);
             if p.label.is_empty() {
                 painter.text(tile.left_center() + vec2(16.0 * s, 0.0), Align2::LEFT_CENTER, r.resolve(&p.text), title_font, title_col);
             } else {

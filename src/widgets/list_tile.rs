@@ -5,7 +5,8 @@
 //!
 //! The ListTile itself (round19/code/ListTile.dart, right/strips/listtile) has the same Title and Subtitle sections,
 //! its own Style Properties (Color, Content Padding, the corners, Dense), and leading and trailing icons. Its
-//! "Slidable" switch makes it a SlidableListTile (crate::widgets::slidable_list_tile).
+//! "Slidable" switch makes it a SlidableListTile (crate::widgets::slidable_list_tile): the same tile, props, panel and
+//! code, in a Slidable.
 
 use super::panel::{Cell, Editor, PanelCtx, Row, Section};
 use super::text::{ALIGNS, OVERFLOWS};
@@ -19,7 +20,7 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ListTile,
-    description: "A list tile in a transparent Material: a title and a subtitle (empty for none) with their own text looks, a leading and a trailing icon, a tile colour, padding and corners. The Slidable switch of its panel makes it a SlidableListTile.",
+    description: "A list tile in a transparent Material: a title and a subtitle (empty for none) with their own text looks, a leading and a trailing icon, a tile colour, padding and corners. The Slidable switch of its panel makes it a SlidableListTile (the same tile, with the same props, in a Slidable).",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -29,7 +30,8 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 /// A ListTile's Content Padding while it isn't set.
 const DEFAULT_PADDING: [f32; 4] = [12.0, 0.0, 12.0, 0.0];
 
-static PROPS: [PropSpec; 13] = [
+/// A ListTile's props, a SlidableListTile's too.
+pub(super) static PROPS: [PropSpec; 13] = [
     TITLE,
     SUBTITLE,
     TITLE_STYLE,
@@ -177,7 +179,7 @@ const SUBTITLE_SECTION: Section = Section::Titled("Subtitle", "text style font",
 
 /// A ListTile's Style Properties (right/strips/listtile): Color (its ⚙ on "fill", the tile colour's), Content Padding
 /// (12, 0, 12, 0 while unset), Border Radius with ⚙ in each corner, Dense ⚙.
-static PANEL: [Row; 4] = [
+pub(super) static PANEL: [Row; 4] = [
     Row::Editor(Editor::Custom(tile_color)),
     Row::Editor(Editor::Custom(tile_padding)),
     Row::Editor(Editor::Custom(tile_radius)),
@@ -186,7 +188,7 @@ static PANEL: [Row; 4] = [
 
 /// Title and Subtitle, then "Leading Icon Properties ⚙" and "Trailing Icon Properties ⚙" (right/strips/listtile),
 /// whose ⚙ follow the title and are drawn after the section, whatever the search.
-static LIST_TILE_SECTIONS: [Section; 4] = [
+pub(super) static LIST_TILE_SECTIONS: [Section; 4] = [
     TITLE_SECTION,
     SUBTITLE_SECTION,
     Section::Always(&[Row::Editor(Editor::Custom(leading_icon_section))]),
@@ -320,11 +322,16 @@ pub(super) fn code(g: &Gen, n: &Node, name: &str, control: impl FnOnce(Call) -> 
     Call::new("Material").inline("color: Colors.transparent").child_same_joined(tile)
 }
 
-/// The ListTile in its transparent Material, opened on the same line (round19/code/ListTile.dart): the title and
-/// subtitle with their looks and variables, the leading icon (a String variable keeps the icon set), the trailing icon
-/// (24 and Secondary Text by default), Tile Color, Dense, Content Padding (12 / 0 / 12 / 0 while unset), then the
-/// corners when they differ or one comes from a variable, else Border Radius or its variable.
+/// The ListTile in its transparent Material, opened on the same line (round19/code/ListTile.dart).
 pub fn list_tile_code(g: &Gen, n: &Node) -> Call {
+    Call::new("Material").inline("color: Colors.transparent").child_open(tile_call(g, n))
+}
+
+/// The ListTile of a ListTile or a SlidableListTile (ListTileCodeGen 0x45ab84): the title and subtitle with their
+/// looks and variables, the leading icon (a String variable keeps the icon set), the trailing icon (24 and Secondary
+/// Text by default), Tile Color, Dense, Content Padding (12 / 0 / 12 / 0 while unset), then the corners when they
+/// differ or one comes from a variable, else Border Radius or its variable.
+pub(super) fn tile_call(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let lt = &p.list_tile;
     let mut tile = Call::new("ListTile")
@@ -357,12 +364,11 @@ pub fn list_tile_code(g: &Gen, n: &Node) -> Call {
     } else {
         format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", g.number(p, "radius", r[0]))
     };
-    let tile = tile
+    tile
         .arg("tileColor", g.bound_color(p, "fill", &p.fill))
         .arg("dense", crate::bindings::dart_value(g.project, p, "dense").unwrap_or_else(|| lt.dense.to_string()))
         .arg("contentPadding", edge(&lt.content_padding.unwrap_or(DEFAULT_PADDING)))
-        .arg("shape", shape);
-    Call::new("Material").inline("color: Colors.transparent").child_open(tile)
+        .arg("shape", shape)
 }
 
 #[cfg(test)]

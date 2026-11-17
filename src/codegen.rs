@@ -3993,8 +3993,9 @@ mod tests {
     fn slidable_list_tile_follows_the_original() {
         // FFSlidableListTileClass.defaultProto 0xee7280, FFSlidableActionWidgetClass.defaultProto 0xeeaea8.
         let tile = Node::new(Kind::SlidableListTile);
-        assert_eq!((tile.props.text.as_str(), tile.props.style.as_str()), ("Title", "Title Large"));
-        assert_eq!((tile.props.label.as_str(), tile.props.subtitle_style.as_str()), ("Subtitle", "Label Medium"));
+        // A ListTile with Slidable on: its props are the ListTile's.
+        assert_eq!((tile.props.text.as_str(), tile.props.list_tile.title.style.as_str()), ("Title", "Title Large"));
+        assert_eq!((tile.props.label.as_str(), tile.props.list_tile.subtitle.style.as_str()), ("Subtitle", "Label Medium"));
         assert_eq!(tile.props.fill, ColorRef::theme("Secondary Background"));
         assert_eq!(tile.children.len(), 1);
         let action = &tile.children[0];
@@ -4009,8 +4010,10 @@ mod tests {
         assert!(source.contains("Slidable(\n") && source.contains("motion: const ScrollMotion(),") && source.contains("extentRatio: 0.25,"));
         assert!(source.contains("SlidableAction(\n") && source.contains("label: 'Delete',") && source.contains("backgroundColor: FlutterFlowTheme.of(context).error,") && source.contains("icon: Icons.delete_outline_rounded,"));
         assert!(source.contains("onPressed: (_) { print('SlidableActionWidget pressed ...'); },"));
-        assert!(source.contains("child: Material(") && source.contains("color: Colors.transparent,") && source.contains("title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge),"));
-        assert!(source.contains("subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium),") && balanced(&source));
+        assert!(source.contains("child: Material(") && source.contains("color: Colors.transparent,") && source.contains("title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),"));
+        assert!(source.contains("subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),") && balanced(&source));
+        // The ListTile's own arguments (round19/code/ListTile.dart).
+        assert!(source.contains("tileColor: FlutterFlowTheme.of(context).secondaryBackground,") && source.contains("dense: false,") && source.contains("contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),"));
         let mut two = tile.clone();
         two.children.push(Node::new(Kind::SlidableActionWidget).on_tap(Action::NavigateBack));
         project.pages[0].root.children = vec![two];

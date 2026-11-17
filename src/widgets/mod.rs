@@ -1937,8 +1937,9 @@ mod tests {
     /// one from a variable; leading and trailing icons; no icon, subtitle or colour; its text, subtitle, colour, icons,
     /// Dense and looks from variables; a trailing icon without size, its colour variable without colour. A new
     /// SlidableListTile; two actions (one with On Tap actions, one without icon and named); its title, subtitle,
-    /// colour and radius from variables, an action's text and colour too; no action; no subtitle or colour; a ListTile
-    /// made slidable with three actions (one label with a quote) and an On Tap action of its own.
+    /// colour, radius and Icon Color from variables, an action's text and colour too; no action; no subtitle or colour,
+    /// other theme styles in its looks; a ListTile made slidable with three actions (one label with a quote) and an On
+    /// Tap action of its own. Since format 3 a SlidableListTile writes the ListTile's code in its Slidable.
     #[test]
     fn list_tiles_export_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
@@ -2029,8 +2030,8 @@ mod tests {
         bare_slidable.props.label.clear();
         bare_slidable.props.fill = ColorRef::None;
         bare_slidable.props.icon = "arrow_forward_ios".into();
-        bare_slidable.props.style = "Headline Small".into();
-        bare_slidable.props.subtitle_style = "Body Small".into();
+        bare_slidable.props.list_tile.title.style = "Headline Small".into();
+        bare_slidable.props.list_tile.subtitle.style = "Body Small".into();
         bare_slidable.props.radius = 12.0;
         let mut made_slidable = node(Kind::ListTile, 9716);
         made_slidable.kind = Kind::SlidableListTile;

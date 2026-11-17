@@ -217,7 +217,7 @@ mod tests {
         capture(&path, &p, "Compact", false).unwrap();
         let file = std::fs::read_dir(directory(&path)).unwrap().flatten().next().unwrap().path();
         let text = std::fs::read_to_string(&file).unwrap();
-        assert!(text.contains("\"format_version\": 2") && text.len() * 5 < serde_json::to_string_pretty(&p).unwrap().len());
+        assert!(text.contains("\"format_version\": 3") && text.len() * 5 < serde_json::to_string_pretty(&p).unwrap().len());
         let versions = list(&path).unwrap();
         assert!(versions.len() == 1 && versions[0].label == "Compact" && versions[0].project == p);
         // As an earlier build wrote it.

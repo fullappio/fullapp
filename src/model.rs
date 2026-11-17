@@ -3078,8 +3078,9 @@ impl Theme {
 // ---------------------------------------------------------------- project
 
 /// The format of a saved project (PLAN_MIGRATION.md). A file saved before the number existed is format 1.
-/// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage).
-pub const PROJECT_FORMAT: u32 = 2;
+/// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage). Format 3: a
+/// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3).
+pub const PROJECT_FORMAT: u32 = 3;
 
 fn first_format() -> u32 { 1 }
 
@@ -3122,6 +3123,10 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
     // One step per format, oldest first, on the JSON as saved (widget trees still compact). Format 1 → 2: nothing
     // to convert (format 1 saved every widget whole). A step that changes a default of `widgets::template` must
     // write the old default into the compact widgets of older files first (golden/templates/).
+    // Format 2 → 3: a SlidableListTile takes the ListTile's props (its template is unchanged).
+    if format < 3 {
+        crate::storage::each_widget(v, &mut crate::widgets::slidable_list_tile::upgrade_to_format_3);
+    }
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
     Ok(format >= 2)
 }

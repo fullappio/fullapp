@@ -166,6 +166,19 @@ fn trees(v: &mut Value) -> Vec<(String, &mut Value)> {
     out
 }
 
+/// Every widget of a project's JSON as saved (compact or whole), each before its children, changed by `f` in place.
+pub(crate) fn each_widget(v: &mut Value, f: &mut impl FnMut(&mut Value)) {
+    fn walk(v: &mut Value, f: &mut impl FnMut(&mut Value)) {
+        f(v);
+        for c in v.get_mut("children").and_then(|c| c.as_array_mut()).into_iter().flatten() {
+            walk(c, f);
+        }
+    }
+    for (_, root) in trees(v) {
+        walk(root, f);
+    }
+}
+
 /// Every widget tree of a project's JSON made compact (format 2), in place.
 pub fn compact_project(v: &mut Value) {
     for (_, root) in trees(v) {
@@ -342,10 +355,10 @@ mod tests {
     #[test]
     fn a_newer_format_is_refused_with_a_message() {
         let saved = project_to_json(&Project::blank("Later"));
-        let later = saved.replace("\"format_version\": 2", "\"format_version\": 3");
+        let later = saved.replace("\"format_version\": 3", "\"format_version\": 4");
         assert_eq!(
             project_from_json(&later).unwrap_err(),
-            "This project was saved by a newer FlowCraft Studio (format 3; this one reads up to 2)."
+            "This project was saved by a newer FlowCraft Studio (format 4; this one reads up to 3)."
         );
     }
 

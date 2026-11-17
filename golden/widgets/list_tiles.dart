@@ -167,9 +167,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge),
-                  subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium),
+                  title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
+                  subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
                   tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                  dense: false,
+                  contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
                 ),
               ),
@@ -201,9 +203,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge),
-                  subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium),
+                  title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
+                  subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
                   tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                  dense: false,
+                  contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
                 ),
               ),
@@ -224,9 +228,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleLarge),
-                  subtitle: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).labelMedium),
+                  title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
+                  subtitle: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
                   tileColor: FFAppState().tint,
+                  dense: false,
+                  contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),
                 ),
               ),
@@ -241,9 +247,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge),
-                  subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium),
+                  title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
+                  subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
                   tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                  dense: false,
+                  contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
                 ),
               ),
@@ -264,9 +272,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                  title: Text('Title', style: FlutterFlowTheme.of(context).headlineSmall),
-                  trailing: Icon(Icons.arrow_forward_ios),
+                  title: Text('Title', style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText)),
+                  trailing: Icon(Icons.arrow_forward_ios, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
                   tileColor: Colors.transparent,
+                  dense: false,
+                  contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
                 ),
               ),
@@ -304,10 +314,12 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 child: Material(
                   color: Colors.transparent,
                   child: ListTile(
-                    title: Text('Title', style: FlutterFlowTheme.of(context).bodyMedium),
-                    subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium),
-                    trailing: Icon(Icons.arrow_forward_ios_rounded),
+                    title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
+                    subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
+                    trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
                     tileColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    dense: false,
+                    contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
                   ),
                 ),
