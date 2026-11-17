@@ -8,7 +8,7 @@
 #
 # Variables : FLUTTER (défaut ~/development/flutter/bin/flutter), PUB_CACHE, T6_OUT (images du canevas, cartes des
 # différences, boîtes du canevas et tableaux ; défaut target/t6). FLOWCRAFT_EXACT_CANVAS=1 : les boîtes du canevas
-# viennent du dump du moteur exact ($T6_DUMP/<widget>/<cas>.json tant que layout/dump.rs n'est pas branché) au lieu
+# viennent du dump du moteur exact (layout::dump, ou $T6_DUMP/<widget>/<cas>.json s'il existe) au lieu
 # des Placed du canevas actuel.
 set -euo pipefail
 

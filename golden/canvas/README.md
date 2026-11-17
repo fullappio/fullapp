@@ -233,9 +233,8 @@ plus grande des boîtes `outer` / `own` (elle contient les autres). Le comparate
 - Par défaut : les `Placed` du canevas actuel (un rectangle par nœud, à l'échelle 1). Un `Placed` est la boîte du nœud
   avec son padding mais **sans ce que gagne un Align autour de lui** (conception § 3.5) : les nœuds à `align_self`
   restent faux tant que le dump ne remplace pas les `Placed`.
-- `FLOWCRAFT_EXACT_CANVAS=1` : le dump du moteur exact, aujourd'hui lu dans `$T6_DUMP/<widget>/<cas>.json` (écrit par
-  `--layout-dump`) ; `exact_dump` dans `src/canvas_t6.rs` est l'endroit où brancher `layout::dump` à l'étape 3. Sans
-  dump, les `Placed` (ceux du nouveau moteur si l'interrupteur fait passer le canevas par lui). La première ligne de
+- `FLOWCRAFT_EXACT_CANVAS=1` : le dump du moteur exact (`layout::dump`, appelé par `exact_dump` dans
+  `src/canvas_t6.rs`) ; un fichier `$T6_DUMP/<widget>/<cas>.json` (écrit par `--layout-dump`) le remplace s'il existe. La première ligne de
   `t6.md` dit la source (`placed` ou `dump`).
 
 ```sh
