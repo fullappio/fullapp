@@ -1141,10 +1141,11 @@ pub fn project_report(p: &crate::model::Project, unknown: Vec<String>, known_iss
 /// for 0, a missing or repeated one (`page_ids` holds those already taken), a route from its name when it has none.
 pub(crate) fn complete_page(item: &mut serde_json::Value, name: &str, page_ids: &mut std::collections::HashSet<u64>) {
     let mut template = serde_json::to_value(crate::model::Page::new(name)).unwrap_or_default();
-    // A saved root (it has its id) leaves out what a new widget of its kind has (crate::storage):
-    // fix_node completes it from that template, not from a new page's Column. A new root (id 0 or
-    // none) still takes the new page's root first, as before.
-    if item.pointer("/root/id").and_then(|id| id.as_u64()).is_some_and(|id| id != 0) {
+    // The root is never completed from a new page's Column: a saved root (it has its id) leaves out what a new widget
+    // of its kind has (crate::storage), fix_node completes it from that template; a new root (id 0 or none) is a new
+    // page's root of its own kind (fix_page_root), as the Dart reader reads it. Only a page without a root gets the
+    // new page's.
+    if item.get("root").is_some_and(|r| r.is_object()) {
         template.as_object_mut().map(|o| o.remove("root"));
     }
     fill_missing(item, &template);
@@ -1177,13 +1178,18 @@ pub fn load_agent_project_checked(text: &str, current: &crate::model::Project) -
         if let Some(items) = v.get_mut(list).and_then(|x| x.as_array_mut()) {
             for item in items.iter_mut() {
                 let name = item.get("name").and_then(|x| x.as_str()).unwrap_or("Page").to_string();
+                // A page's new root (id 0 or none) is completed as a new page's root of its kind.
+                let new_root = list == "pages" && item.pointer("/root/id").and_then(|id| id.as_u64()).unwrap_or(0) == 0;
                 if list == "pages" {
                     complete_page(item, &name, &mut page_ids);
                 } else if item.get("id").and_then(|x| x.as_u64()).unwrap_or(0) == 0 {
                     item["id"] = serde_json::json!(crate::model::new_id());
                 }
                 let root = item.get_mut("root").ok_or_else(|| format!("{name} has no \"root\" widget"))?;
-                fix_node(root, &mut seen).map_err(|e| format!("{name}: {e}"))?;
+                match new_root {
+                    true => fix_page_root(root, &mut seen),
+                    false => fix_node(root, &mut seen),
+                }.map_err(|e| format!("{name}: {e}"))?;
             }
         }
     }
@@ -3073,6 +3079,24 @@ mod compact_tests {
         let fresh = crate::model::Page::new("New");
         let v = compact_page_root(&fresh.root);
         assert_eq!(v.as_object().unwrap().keys().collect::<Vec<_>>(), ["id", "kind"], "{v}");
+    }
+
+    /// A new page the agent writes in project.json has a root of its own kind, completed as a new page's root of that
+    /// kind (as the Dart reader and add_page do), never from a new page's Column; a page without a root gets the new
+    /// page's.
+    #[test]
+    fn a_new_page_root_is_completed_from_its_own_kind() {
+        let base = crate::codegen::kitchen_sink();
+        let mut v = serde_json::to_value(&base).unwrap();
+        v["pages"].as_array_mut().unwrap().push(serde_json::json!({ "name": "Stacked", "root": { "kind": "Stack", "children": [{ "kind": "Text" }] } }));
+        v["pages"].as_array_mut().unwrap().push(serde_json::json!({ "name": "Rootless" }));
+        let p = load_agent_project(&v.to_string(), &base).unwrap();
+        let stacked = p.pages.iter().find(|pg| pg.name == "Stacked").unwrap();
+        let expected: crate::model::Node = serde_json::from_value(crate::storage::page_root_template(crate::model::Kind::Stack)).unwrap();
+        assert!(stacked.root.props == expected.props, "{}", compact_node(&stacked.root));
+        assert!(stacked.root.children[0].props == crate::widgets::template(crate::model::Kind::Text).props);
+        let rootless = p.pages.iter().find(|pg| pg.name == "Rootless").unwrap();
+        assert!(rootless.root.kind == crate::model::Kind::Column && rootless.root.props == crate::model::Page::new("Rootless").root.props);
     }
 
     /// Every widget of every test project comes back the same after compact_node → fix_node.
