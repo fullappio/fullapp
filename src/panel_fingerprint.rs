@@ -279,6 +279,29 @@ mod tests {
         assert!(around.contains("\"8.0\"") && around.contains("\"4.0\"") && !around.contains("\"16.0\""), "{around}");
     }
 
+    /// Drawing the panel of a RichText whose theme style is empty (the agent, an import) shows Body Medium and leaves
+    /// the style empty.
+    #[test]
+    fn drawing_a_rich_text_panel_keeps_its_empty_style() {
+        let mut node = Node::new(Kind::RichText);
+        node.props.style = String::new();
+        let id = node.id;
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        project.pages[0].root.children.push(node.clone());
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        for _ in 0..3 {
+            crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 9000.0], vec![]);
+        }
+        assert_eq!(props(&app, id).style, "");
+        assert!(fingerprint_selected(node, id, &[]).contains("\"Body Medium\""));
+    }
+
     /// Clicking in the registry's Text panel changes the Text: italic, centre alignment, Selectable.
     #[test]
     fn panel_edits_reach_the_text() {

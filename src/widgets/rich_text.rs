@@ -36,21 +36,22 @@ pub static SPAN: WidgetSpec = WidgetSpec {
     sections: &SPAN_SECTIONS,
 };
 
-/// "Not exported" in the help of the RichText's own style rows: the code writes its theme text style only.
+/// The RichText's own style rows: the style under every span (its TextSpan's `style:`, the theme text style with
+/// these over it).
 static PROPS: [PropSpec; 10] = [
-    PropSpec { help: "the theme text style under every span", ..THEME_STYLE },
+    PropSpec { help: "the theme text style under every span; empty for Body Medium", ..THEME_STYLE },
     PropSpec { name: "fontFamily", label: "Font Family", ty: PropType::Text, optional: false,
-        help: "empty shows as the theme's Secondary Family, \"Primary Family\" is kept as it is written, or a font's name; not exported", binding: None, fields: &["button.font_family"],
+        help: "empty keeps the theme style's (shown as the theme's Secondary Family), \"Primary Family\" or \"Secondary Family\" for the theme's, or a font's name", binding: None, fields: &["button.font_family"],
         get: |p| json!(p.button.font_family), set: |p, v| { p.button.font_family = from("fontFamily", v)?; Ok(()) } },
-    PropSpec { help: "100 to 900, 0 shows as 400; not exported", ..FONT_WEIGHT },
-    PropSpec { help: "shows Font Weight 600; not exported", ..BOLD },
-    PropSpec { help: "0 shows the theme style's size; not exported", ..FONT_SIZE },
+    PropSpec { help: "100 to 900, 0 (shown as 400) keeps the theme style's", ..FONT_WEIGHT },
+    PropSpec { help: "Font Weight 600", ..BOLD },
+    PropSpec { help: "0 keeps the theme style's size", ..FONT_SIZE },
     // The ⚙ of Text Color is "text_color" (the span's colour is `color`).
-    PropSpec { help: "null shows Primary Text; not exported", binding: Some("text_color"), ..COLOR },
-    PropSpec { help: "not exported", ..LINE_HEIGHT },
-    PropSpec { help: "not exported", ..LETTER_SPACING },
+    PropSpec { help: "null keeps the theme style's (shown as Primary Text)", binding: Some("text_color"), ..COLOR },
+    LINE_HEIGHT,
+    LETTER_SPACING,
     TEXT_ALIGN,
-    PropSpec { name: "maxLines", label: "Max Lines", ty: PropType::Integer, optional: false, help: "0 for no limit; its variable isn't exported", binding: Some("max_lines"), fields: &["max_lines"],
+    PropSpec { name: "maxLines", label: "Max Lines", ty: PropType::Integer, optional: false, help: "0 for no limit", binding: Some("max_lines"), fields: &["max_lines"],
         get: |p| json!(p.max_lines), set: |p, v| { p.max_lines = from("maxLines", v)?; Ok(()) } },
 ];
 
@@ -80,12 +81,14 @@ static PANEL: [Row; 7] = [
     Row::Editor(Editor::Custom(max_lines)),
 ];
 
-/// "Theme Text Style", Body Medium when unset (the panel sets it).
+/// "Theme Text Style", Body Medium while unset (shown, written only when chosen).
 fn theme_style(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    if p.style.is_empty() { p.style = "Body Medium".into(); }
+    let mut chosen = if p.style.is_empty() { "Body Medium".to_string() } else { p.style.clone() };
+    let shown = chosen.clone();
     ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
-    style_combo(ui, ("rt-style", ctx.id), &mut p.style, ctx.theme);
+    style_combo(ui, ("rt-style", ctx.id), &mut chosen, ctx.theme);
+    if chosen != shown { p.style = chosen; }
 }
 
 /// Secondary Family while unset; choosing it unsets the family again.
@@ -349,6 +352,38 @@ fn span_code(g: &mut Gen, span: &Node, ind: usize) -> Call {
     c
 }
 
+/// The style under the spans: the theme text style (Body Medium while unset) with the RichText's Text Color, Font
+/// Size, Font Weight (Bold: 600), Font Family (the theme's Primary / Secondary Family named so), Letter Spacing and
+/// Line Height, each from its ⚙ when one is set, in a Text's order.
+fn rich_style(g: &Gen, p: &Props) -> String {
+    let b = &p.button;
+    let mut extra: Vec<String> = vec![];
+    if p.color != ColorRef::None || p.bindings.contains_key("text_color") {
+        extra.push(format!("color: {}", g.bound_color(p, "text_color", &p.color)));
+    }
+    if p.font_size > 0.0 || p.bindings.contains_key("font_size") {
+        extra.push(format!("fontSize: {:.1}", g.number(p, "font_size", p.font_size)));
+    }
+    if p.bold {
+        extra.push("fontWeight: FontWeight.w600".into());
+    } else if b.font_weight != 400 && b.font_weight != 0 {
+        extra.push(format!("fontWeight: FontWeight.w{}", b.font_weight));
+    }
+    let theme = &g.project.theme;
+    let family = match b.font_family.as_str() { "Primary Family" => theme.heading_font.as_str(), "Secondary Family" => theme.body_font.as_str(), f => f };
+    if !family.is_empty() {
+        extra.push(format!("fontFamily: '{}'", family.replace('\'', "")));
+    }
+    if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") {
+        extra.push(format!("letterSpacing: {:.1}", g.number(p, "letter_spacing", b.letter_spacing)));
+    }
+    if b.line_height > 0.0 || p.bindings.contains_key("line_height") {
+        extra.push(format!("lineHeight: {:.2}", g.number(p, "line_height", b.line_height)));
+    }
+    let base = style(if p.style.is_empty() { "Body Medium" } else { &p.style });
+    if extra.is_empty() { base } else { format!("{base}.override({})", extra.join(", ")) }
+}
+
 /// The import a RichText needs (requiredImportsInternal 0x409edc): TapGestureRecognizer. A page or component holding a
 /// RichText gets it (crate::codegen::page_file, component_file).
 pub const GESTURES_IMPORT: &str = "package:flutter/gestures.dart";
@@ -367,9 +402,9 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         rich = rich.arg("selectionRegistrar", "selectionRegistrar")
             .arg("selectionColor", "DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor");
     }
-    rich = rich.arg_call("text", Call::new("TextSpan").arg_list("children", spans).arg("style", style(&p.style)))
+    rich = rich.arg_call("text", Call::new("TextSpan").arg_list("children", spans).arg("style", rich_style(g, p)))
         .arg_if(p.text_align != TextAlignment::Start, "textAlign", || format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }))
-        .arg_if(p.max_lines > 0, "maxLines", || p.max_lines.to_string());
+        .arg_if(p.max_lines > 0 || p.bindings.contains_key("max_lines"), "maxLines", || g.integer(p, "max_lines", p.max_lines));
     if !selectable {
         return rich;
     }
@@ -445,7 +480,7 @@ mod tests {
                     },
                   ),
                 ],
-                style: FlutterFlowTheme.of(context).titleLarge,
+                style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primary, fontSize: 20.0, fontFamily: 'Inter'),
               ),
               textAlign: TextAlign.center,
               maxLines: 3,
@@ -467,5 +502,31 @@ mod tests {
         assert!(e.contains("\"textAlign\" is one of start, center, end, justify"), "{e}");
         let e = set(&mut p, first, json!({ "fontSize": "big" })).unwrap_err();
         assert!(e.contains("\"fontSize\" can't be \"big\""), "{e}");
+    }
+
+    /// The RichText's own Font Size, Text Color, Font Family (the theme's Primary Family by name), Font Weight, Line
+    /// Height and Letter Spacing, and their ⚙, are the style under its spans; Max Lines' ⚙ is its maxLines; an empty
+    /// theme style is Body Medium.
+    #[test]
+    fn the_rich_text_style_is_exported() {
+        let mut p = Project::blank("Rich");
+        p.app_state.push(crate::model::Variable::new("size", crate::model::VarType::Double, "20"));
+        p.app_state.push(crate::model::Variable::new("lines", crate::model::VarType::Integer, "2"));
+        let mut rich = Node::new(Kind::RichText);
+        rich.props.style = String::new();
+        rich.props.color = ColorRef::theme("Primary");
+        rich.props.button.font_family = "Primary Family".into();
+        rich.props.button.font_weight = 300;
+        rich.props.button.line_height = 1.5;
+        rich.props.button.letter_spacing = 0.5;
+        for (key, name, ty) in [("font_size", "size", "Double"), ("max_lines", "lines", "Integer")] {
+            rich.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        p.pages[0].root.children.push(rich);
+        let heading = p.theme.heading_font.clone();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let style = format!("style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: (FFAppState().size).toDouble(), fontWeight: FontWeight.w300, fontFamily: '{heading}', letterSpacing: 0.5, lineHeight: 1.50),");
+        assert!(code.contains(&style), "{code}");
+        assert!(code.contains("maxLines: (FFAppState().lines).toInt(),"), "{code}");
     }
 }
