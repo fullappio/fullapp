@@ -6,12 +6,12 @@
 //! online). Its rows are spec rows (`ROWS`); Width and Height are the rows' own "w" / "h" (`spec_size_prop!`, an emptied
 //! one is the row's default), not the stored `width` / `height` of a new picker (200 × 40, no row, never exported).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): italic, underline and strikethrough (the agent's) are exported though the
-//! panel has no Styling row (as the original's). An icon from a String variable keeps the icon set (it was written as it
-//! is, `Icon(FFAppState().name, …)`, which Dart refuses).
+//! Decided 17/11, as the original (its panel has no Styling row): italic, underline and strikethrough aren't props of the
+//! agent nor exported; a project that has them keeps them stored. An icon from a String variable keeps the icon set (it
+//! was written as it is, `Icon(FFAppState().name, …)`, which Dart refuses).
 
 use super::panel::{spec_rows, Editor, Row};
-use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
+use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE};
 use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{color, edge, Gen};
 use crate::dart::Call;
@@ -45,7 +45,7 @@ pub(crate) static ROWS: &[R] = &[
     r("Icon Padding", "btn_pad", F::Pad(0.0, 0.0, 0.0, 0.0)),
 ];
 
-static PROPS: [PropSpec; 27] = [
+static PROPS: [PropSpec; 24] = [
     spec_size_prop!("buttonWidth", "Width", "w", "FFButtonOptions' width: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 200"),
     spec_size_prop!("buttonHeight", "Height", "h", "FFButtonOptions' height: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 40"),
     // Not `color` (the stored one is the text's) nor `elevation`, `radius` (other stored fields).
@@ -63,9 +63,6 @@ static PROPS: [PropSpec; 27] = [
     COLOR,
     LINE_HEIGHT,
     LETTER_SPACING,
-    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..ITALIC },
-    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..UNDERLINE },
-    PropSpec { help: "exported; not shown in the panel (no Styling row)", ..LINE_THROUGH },
     PropSpec { help: "FFButtonOptions' textAlign", ..TEXT_ALIGN },
     SHADOWS,
     PropSpec { help: "FFButtonOptions' textOverflow", ..OVERFLOW },
@@ -101,7 +98,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let fill = g.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into());
     let border = g.spec_color(p, k, "border").unwrap_or_else(|| "Colors.transparent".into());
-    let text_style = g.text_style_code(p, if p.style.is_empty() { "Title Small" } else { &p.style });
+    // No Styling row (as the original's): italic, underline and strikethrough stored on the picker aren't written.
+    let mut unstyled = p.clone();
+    (unstyled.italic, unstyled.underline, unstyled.button.strikethrough) = (false, false, false);
+    let text_style = g.text_style_code(&unstyled, if p.style.is_empty() { "Title Small" } else { &p.style });
     // Max Lines beside Text Align (right/strips/placepicker), or its variable.
     let max_lines = crate::bindings::dart_value(g.project, p, "max_lines").or_else(|| ws::opt(p, k, "max_lines").filter(|v| *v >= 1.0).map(|v| format!("{}", v as i64)));
     // The icon can be cleared (Place ×) or come from a variable; a String variable can't be IconData: the icon set
@@ -196,5 +196,30 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("options: FFButtonOptions(width: 200.0, height: (FFAppState().value).toDouble(), color:"), "{code}");
         assert!(code.contains("iconPadding: EdgeInsets.all(0.0), textAlign: TextAlign.center, textOverflow: TextOverflow.ellipsis)),"), "{code}");
+    }
+
+    /// Decided 17/11, as the original (its panel has no Styling row): italic, underline and strikethrough aren't
+    /// exported nor props of the agent; a picker that has them keeps them stored.
+    #[test]
+    fn italic_underline_and_strikethrough_are_neither_exported_nor_props() {
+        let mut p = Project::blank("Picker");
+        let mut picker = Node::new(Kind::PlacePicker);
+        let id = picker.id;
+        picker.props.italic = true;
+        picker.props.underline = true;
+        picker.props.button.strikethrough = true;
+        p.pages[0].root.children.push(picker);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).info), elevation:"), "{code}");
+        assert!(!code.contains("FontStyle.italic") && !code.contains("TextDecoration"), "{code}");
+        let schema = crate::widgets::schema(Kind::PlacePicker).unwrap();
+        let props = schema["props"].as_object().unwrap();
+        assert!(["italic", "underline", "lineThrough"].iter().all(|k| !props.contains_key(*k)), "{props:?}");
+        let names = crate::widgets::agent_names(Kind::PlacePicker);
+        assert!(["italic", "underline", "lineThrough"].iter().all(|k| !names.iter().any(|n| n == k)), "{names:?}");
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "text": "Where?" })).unwrap();
+        let kept = &p.pages[0].root.find(id).unwrap().props;
+        assert!(kept.italic && kept.underline && kept.button.strikethrough);
     }
 }
