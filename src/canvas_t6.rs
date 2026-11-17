@@ -851,6 +851,7 @@ mod tests {
             c("media", "network_image", s, col(vec![w(Kind::MediaDisplay, &|p| { p.width_mode = SizeMode::Fixed; p.width = 150.0; p.height_mode = SizeMode::Fixed; p.height = 100.0;
                 spec(p, &[("path", "https://t6.flowcraft.test/t6_wide.png"), ("radius", "12"), ("fit", "Contain")]); })])),
             c("lottie", "network_file", s, col(vec![w(Kind::LottieAnimation, &|p| spec(p, &[("path", "https://t6.flowcraft.test/t6_lottie.json"), ("w", "120"), ("h", "120"), ("auto", "false")]))])),
+            c("audio", "default", [360.0, 160.0], col(vec![w(Kind::AudioPlayer, &|p| spec(p, &[("title", "Song"), ("path", "https://t6.flowcraft.test/none.mp3")]))])),
         ]
     }
 
@@ -1547,9 +1548,9 @@ mod tests {
 
     /// The widgets of step 7 (the rest: packages, media, components…), gated together whatever their text. `form` and
     /// `placeholder` (steps 4 and 5) and `signature` (step 6) stay with their step.
-    const REST: [&str; 22] = ["progress_bar", "timer", "barcode", "chart", "calendar", "place_picker", "embed", "chat", "conditional_builder",
+    const REST: [&str; 23] = ["progress_bar", "timer", "barcode", "chart", "calendar", "place_picker", "embed", "chat", "conditional_builder",
         "flippable_card", "sticky_header", "expandable", "swipeable_stack", "markdown", "html", "component", "custom_widget", "lottie",
-        "language_selector", "data_table", "paginated_data_table", "media"];
+        "language_selector", "data_table", "paginated_data_table", "media", "audio"];
 
     /// The widgets of step 6 (forms and tiles), gated together whatever their text.
     const FORMS: [&str; 16] = ["list_tile", "checkbox_list_tile", "switch_list_tile", "slidable_list_tile", "checkbox", "switch", "radio_button",
