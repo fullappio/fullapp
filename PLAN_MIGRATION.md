@@ -1289,9 +1289,25 @@ de l'agent pour ces tuiles sont celles de la ListTile (`titleStyle` / `subtitleS
   page, aides de l'éditeur à part, pont avec l'ancien moteur, rayures de débordement, erreurs de contraintes en
   diagnostics, `--layout-dump`. Interrupteur « Exact Layout (beta) » coupé par défaut. **T6 interrupteur allumé :
   boîtes 100 % (371/371), pixels 100,0, contenu 99,9, mise en page 99,6** (vérifié à nouveau après fusion).
-  Reste : animations, Transform et coins arrondis des clips dans l'aperçu exact, Scroll To et molette, AutoSizeText,
-  dégradé du texte, téléchargement d'une police non en cache qui bloque une image.
-- ☐ Étapes 4 à 7 (familles 2 à 7, défilement, formulaires), puis étape 8 (interrupteur allumé, ancien moteur retiré).
+- ☑ **Étape 3, restes** (fusion 377ab41, conception § 3.14) : calques Skia (Transform, clips arrondi et ovale,
+  opacité de groupe, ShaderMask), animations au repos (état après `pumpAndSettle`), AutoSizeText, GradientText, toutes
+  les polices Google. 15 cas `paint` : boîtes 51,7 % → 100 %.
+- ☑ **Étape 4, famille 2** (fusion 9c17690, § 3.15) : Icon, IconButton, ToggleIcon, Button, Card, RichText, Badge,
+  Image, CircleImage, AspectRatio, Blur, Transform, Tooltip, MouseRegion, Draggable, DragTarget, Form. 57 cas : boîtes
+  65,1 % → 100 %. `BoxTree::global_rect` (le `getRect` de Flutter) passe par `transform_to_root` de l'étape 3.
+- ☑ **Étape 5, défilement** (fusion e78491d, § 3.16) : ListView, GridView, StaggeredView, PageView, Carousel, TabBar
+  (`Prim::Viewport`), décalage et Scroll To ; les `Placed` sont découpés par les vues défilantes. 28 cas.
+- ☑ **Étape 6, formulaires et tuiles** (fusion 584f175, § 3.17) : ListTile, SlidableListTile, CheckboxListTile,
+  SwitchListTile, Checkbox, Switch, RadioButton, Slider, RatingBar, CountController, ChoiceChips, CheckboxGroup,
+  TextField, DropDown, PinCode, CreditCardForm, Signature, chacun relisant le Dart de son `code()` ; primitives
+  ListTile, InputDecorator et Chip. 32 cas. Un seul style hérité de Material 3 (`layout::style::Inherited`, les deux
+  agents en avaient chacun écrit un).
+- Après ces fusions (17/11, mabzawork) : 1068 tests, 40 avertissements, T5 et T4 OK, **T6 interrupteur allumé :
+  boîtes 100 % (786/786) sur 227 cas**, pixels 99,6. Restent : Scroll To et molette dans l'éditeur, téléchargement
+  d'une police non en cache qui bloque une image.
+- ◐ **Étape 7, le reste des widgets** : le travail interrompu (un commit non vérifié) est repris par un agent sur
+  mabzawork, branche `etape7`, avant fusion.
+- ☐ Étape 8 (interrupteur allumé par défaut, ancien moteur retiré).
 
 But : le canevas dessine exactement comme Flutter, à froid, sans moteur Flutter.
 
@@ -1467,15 +1483,22 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   arguments d'une action personnalisée perdus sans un mot (`56d429a`), message conseillant une liaison en texte JSON
   (`d356e00`). Restent : lire la valeur d'un widget dans une action, le format des animations, réordonner une liste
   sans action personnalisée.
+- ☑ **Causes du deuxième passage T7** (fusion 58a37c6) : valeur d'un widget dans une action (`{{widget:57}}` ou le nom
+  du widget dans le Dart, `_ffValues` à l'export, groupe « Widget State » dans le builder) ; Update App State interpole
+  `{{nom}}` ; animations dans le Dart en format court (`animationOptions: {'OnPageLoad': {'looping': true}}`) ;
+  une partie d'une grosse page par MCP (`get_page_dart(outline: true)`, `get_page_dart(widget)`,
+  `apply_page_dart(widget)`) ; outils MCP JSON gardés mais dits « Deprecated ». Demandes T7 21 à 24 ajoutées, **pas
+  encore passées** (le banc consomme le compte de la personne). Reste : réordonner une liste sans action personnalisée.
 - Portes : T1 à T5, T7 (objectif : moins d'essais ratés et moins de tokens qu'en phase 1).
 
 ## Phase 7 · Nettoyage et vitesse (≈ 1 à 2 semaines)
 
-- ☐ Cache de génération par fichier (empreinte de la page ou du composant) ; régénération partielle.
+- ☑ Cache de génération par fichier (empreinte de la page ou du composant) ; régénération partielle (`src/gen_cache.rs`,
+  fusion 66642d6).
 - ☐ Les fichiers d'aide Dart passent dans une bibliothèque `flowcraft_runtime` pour que les pages exportées
   restent courtes (décision à prendre : elle change le Dart exporté, donc la référence T5).
-- ☐ Les fichiers générés ne se modifient plus : une modification à la main est signalée comme une erreur
-  (le code personnalisé va dans `lib/custom_code/`).
+- ☑ Les fichiers générés ne se modifient plus : une modification à la main est signalée comme une erreur
+  (le code personnalisé va dans `lib/custom_code/`) (fusion 66642d6).
 - ☐ Suppression des anciens outils MCP JSON et de la conversion de format la plus ancienne si plus utilisée.
 - ☐ Mise à jour de MECHANICS.md, INVENTORY.md, RESTE_A_FAIRE.md.
 
