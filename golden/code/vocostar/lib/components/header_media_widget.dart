@@ -7,6 +7,7 @@ import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/services.dart';
 
 class HeaderMediaWidget extends StatefulWidget {
@@ -131,7 +132,7 @@ class _HeaderMediaWidgetState extends State<HeaderMediaWidget> {
                             ),
                             alignment: AlignmentDirectional(1.0, 0.0),
                             child:
-                              Icon(Icons.solidWindowClose, color: Color(0xFFFFFFFF), size: 24.0),
+                              Icon(FontAwesomeIcons.solidRectangleXmark.data, color: Color(0xFFFFFFFF), size: 24.0),
                           ),
                         ],
                       ),

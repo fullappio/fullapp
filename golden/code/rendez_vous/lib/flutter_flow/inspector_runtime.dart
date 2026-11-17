@@ -1,5 +1,4 @@
 import 'package:flutter_animate/flutter_animate.dart';
-import '/backend/api_requests/api_calls.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';

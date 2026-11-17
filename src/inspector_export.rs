@@ -65,7 +65,9 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     if supabase { text.insert_str(0,"import 'package:supabase_flutter/supabase_flutter.dart';\n"); text.push_str(SUPABASE); }
     if algolia { text.insert_str(0,"import 'package:http/http.dart' as http;\n"); text.push_str(ALGOLIA); }
     if sqlite { text.insert_str(0,"import 'sqlite_stub.dart' if (dart.library.io) 'sqlite_native.dart';\n"); }
-    if uses_query(project,QueryKind::Api) { text.insert_str(0,"import '/backend/api_requests/api_calls.dart';\n"); }
+    // The calls' file exists only with calls (schema::api_file): a query of a deleted call (its error is listed) reads
+    // none, and the import of a missing file didn't compile.
+    if uses_query(project,QueryKind::Api) && !project.api_calls.is_empty() { text.insert_str(0,"import '/backend/api_requests/api_calls.dart';\n"); }
     if uses_animations(project) {
         text.insert_str(0,"import 'package:flutter_animate/flutter_animate.dart';\n");
         text.push_str(&format!("\nconst double ffRadiansPerDegree = {RADIANS_PER_DEGREE};\n"));

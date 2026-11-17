@@ -169,7 +169,13 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         let value = if v.ty == VarType::ChildWidget {
             filled.get(&v.name).cloned().unwrap_or_else(|| "const SizedBox.shrink()".into())
         } else if let Some(input) = n.inspector.component_arguments.get(&v.name) {
-            crate::inspector::input_dart(input, project)
+            // A typed value is written as a value of the parameter's type: an import may have kept it as text
+            // (VocoStar's Header: `clean: 'true'` for a Boolean, `amount: '500000'` for a Double didn't compile).
+            match input.variable {
+                Some(_) => crate::inspector::input_dart(input, project),
+                None if v.is_list => list_literal(v.ty, &input.value),
+                None => state_literal(v.ty, &input.value),
+            }
         } else {
             let input = p.custom_args.get(&v.name).map(String::as_str).unwrap_or(&v.default);
             if v.is_list { list_literal(v.ty, input) } else { state_literal(v.ty, input) }

@@ -47,6 +47,7 @@ import '/pages/user_upload/user_upload_widget.dart';
 import '/pages/onboard04/onboard04_widget.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -194,7 +195,7 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                   ),
                   alignment: AlignmentDirectional(0.0, 0.0),
                   child:
-                    HeaderWidget(clean: 'false', menuVIew: 'false'),
+                    HeaderWidget(clean: false, menuVIew: false),
                 ),
                 Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 20.0, 0.0), child:
                   Column(
@@ -238,7 +239,7 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                                       ),
                                     ),
                                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                                      Icon(Icons.plusCircle, color: FlutterFlowTheme.of(context).primary, size: 24.0),
+                                      Icon(FontAwesomeIcons.circlePlus.data, color: FlutterFlowTheme.of(context).primary, size: 24.0),
                                     ),
                                   ],
                                 ),

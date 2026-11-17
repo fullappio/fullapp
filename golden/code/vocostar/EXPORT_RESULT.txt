@@ -1,1 +1,11 @@
-export failed: logoVocostar.png: Image unavailable: No such file or directory (os error 2)
+export failed: onboard01 › Text #1714: text is set from App State « appBoard », which doesn't exist: choose its variable again
+onboard01 › Text #1715: text is set from App State « appBoard », which doesn't exist: choose its variable again
+onboard03 › Text #1902: text is set from App State « appBoard », which doesn't exist: choose its variable again
+onboard03 › Text #1903: text is set from App State « appBoard », which doesn't exist: choose its variable again
+onboard04 › Text #1928: text is set from App State « appBoard », which doesn't exist: choose its variable again
+onboard04 › Text #1929: text is set from App State « appBoard », which doesn't exist: choose its variable again
+HeaderMedia › Text #1943: text is set from Component Parameters « parameter1 », which doesn't exist: choose its variable again
+CardVocalMedia › Text #1974: text is set from Component Parameters « voiceName », which doesn't exist: choose its variable again
+CardHotReplay › Text #2013: text is set from Component Parameters « voiceName », which doesn't exist: choose its variable again
+CardVocalList › Text #2087: text is set from Component Parameters « voiceName », which doesn't exist: choose its variable again
+Header › Icon #2136: the icon « crownn » doesn't exist: choose it again

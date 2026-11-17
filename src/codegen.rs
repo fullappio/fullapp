@@ -253,9 +253,23 @@ impl<'a> Gen<'a> {
     }
 
     pub(crate) fn bound_text(&self, p: &Props, key: &str, value: &str) -> String {
+        // The value's type: the variable's when it is read as it is (an import may have typed the binding String for a
+        // DateTime parameter, or left it unset), else the binding's.
+        let known = p.bindings.get(key).and_then(|b| match b.operation.as_str() {
+            // Media paths are text in Dart.
+            "" => crate::bindings::declared(self.project, b).map(|v| match v.ty {
+                VarType::ImagePath | VarType::VideoPath | VarType::AudioPath => (VarType::String, v.is_list),
+                t => (t, v.is_list),
+            }),
+            "Number of Items" => Some((VarType::Integer, false)),
+            "Is Set and Not Empty" => Some((VarType::Boolean, false)),
+            _ => None,
+        }.or(b.ty.map(|t| (t, false))));
         match crate::bindings::dart_value(self.project, p, key) {
-            // A text showing a value that isn't text (a date, a number) writes it as text.
-            Some(v) if p.bindings.get(key).and_then(|b| b.ty).is_some_and(|t| t != VarType::String) => format!("({v}).toString()"),
+            // A text showing a value that isn't text (a date, a number, a list) writes it as text (VocoStar's
+            // `Text((widget.createdAt ?? DateTime.now()))`, a DateTime parameter with no type on its binding, didn't
+            // compile).
+            Some(v) if known.is_some_and(|(t, list)| t != VarType::String || list) => format!("({v}).toString()"),
             Some(v) => v,
             None => self.text(value),
         }

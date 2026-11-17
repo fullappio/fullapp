@@ -23,6 +23,14 @@ pub struct Diagnostic {
 /// What stops the export, in groups in the order the export checks them (it reports the first group that has
 /// any): names, files, backend queries, cloud packages, custom code, then sources of custom code.
 pub fn export_groups(p: &Project) -> Vec<Vec<String>> {
+    let mut groups = blocking_groups(p);
+    // Last: what would write Dart that doesn't compile, each said with where it is.
+    groups.push(reference_errors(p).iter().map(|d| describe(p, d)).collect());
+    groups
+}
+
+/// `export_groups` but the references (`reference_errors`, which `of_project` lists with their place).
+fn blocking_groups(p: &Project) -> Vec<Vec<String>> {
     vec![
         crate::document_names::project_errors(p),
         crate::file_editor::project_errors(p),
@@ -46,13 +54,13 @@ pub fn missing_media(p: &Project) -> Vec<String> {
 /// Every problem of the project: what blocks the export, then the editor's own checks (FlowApp::project_issues).
 /// A message both give is listed once.
 pub fn of_project(p: &Project) -> Vec<Diagnostic> {
-    let mut v: Vec<Diagnostic> = export_groups(p)
+    let mut v: Vec<Diagnostic> = blocking_groups(p)
         .into_iter()
         .flatten()
         .chain(missing_media(p))
         .map(|message| Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true })
         .collect();
-    v.extend(code_expression_errors(p));
+    v.extend(reference_errors(p));
     for (severity, message, at) in crate::app::FlowApp::project_issues(p) {
         // The same message on another widget is another problem: only an export check without a place merges.
         if let Some(d) = v.iter_mut().find(|d| d.blocks_export && d.at.is_none() && d.message == message) {
@@ -68,6 +76,53 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
         for (page, node, message) in crate::layout::diagnose(p) {
             v.push(Diagnostic { severity: Severity::Warning, message: format!("Layout: {message}"), at: Some((page, node)), blocks_export: false });
         }
+    }
+    v
+}
+
+/// What the export would write as Dart that doesn't compile, each with its place (they block the export): the code
+/// expressions of the actions that can't be read (`code_expression_errors`), and the props set from a variable that
+/// doesn't exist any more (`missing_variable_errors`).
+pub fn reference_errors(p: &Project) -> Vec<Diagnostic> {
+    let mut v = code_expression_errors(p);
+    v.extend(missing_variable_errors(p));
+    v.extend(unknown_icon_errors(p));
+    v
+}
+
+/// A widget's icon that names no icon (a typo an import kept, VocoStar's "crownn"): the export wrote `Icons.crownn`,
+/// which doesn't compile, and the canvas drew nothing.
+fn unknown_icon_errors(p: &Project) -> Vec<Diagnostic> {
+    let mut v = vec![];
+    let owners = p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root)));
+    for (owner, root) in owners {
+        root.walk(&mut |n| {
+            if !crate::icon_picker::known(&n.props.icon) {
+                let message = format!("the icon « {} » doesn't exist: choose it again", n.props.icon);
+                v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true });
+            }
+        });
+    }
+    v
+}
+
+/// A prop set from a variable of the project (app state, a constant, a page's or component's parameter or state) that
+/// doesn't exist (deleted, renamed, or a name an import kept): the export wrote `FFAppState().appBoard` or
+/// `widget.voiceName`, which don't compile (VocoStar), and nothing said so.
+fn missing_variable_errors(p: &Project) -> Vec<Diagnostic> {
+    use crate::bindings::Source;
+    let mut v = vec![];
+    let owners = p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root)));
+    for (owner, root) in owners {
+        root.walk(&mut |n| {
+            for (key, b) in &n.props.bindings {
+                let checked = matches!(b.source, Source::AppState | Source::Constant | Source::PageState | Source::PageParameter | Source::ComponentParameter | Source::ComponentState);
+                if checked && crate::bindings::declared(p, b).is_none() {
+                    let message = format!("{key} is set from {} « {} », which doesn't exist: choose its variable again", b.source.label(), b.name);
+                    v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true });
+                }
+            }
+        });
     }
     v
 }
@@ -153,6 +208,64 @@ mod tests {
         }
         let found = messages(&p);
         assert!(!found.iter().any(|m| m.contains("action block")), "{found:?}");
+    }
+
+    /// What made VocoStar's export not compile (55 errors of `flutter analyze`, none listed by the builder): props set
+    /// from variables that don't exist, and an icon that names none, are errors that block the export; typed values
+    /// given to a component as text, a date shown by a Text, Font Awesome icons kept by their bare names, and a query of
+    /// a deleted API call are written so that they compile.
+    #[test]
+    fn what_wrote_dart_that_doesnt_compile_is_fixed_or_said() {
+        use crate::bindings::{Binding, Input, Source};
+        use crate::model::{Component, Kind, Node, VarType, Variable};
+        let mut p = crate::model::Project::blank("Refs");
+        let mut card = Component { id: crate::model::new_id(), name: "Card".into(), root: Node::new(Kind::Container) };
+        let mut created = Variable::new("createdAt", VarType::DateTime, "");
+        created.required = true;
+        card.root.inspector.component_parameters = vec![Variable::new("clean", VarType::Boolean, "false"), Variable::new("amount", VarType::Double, ""), created];
+        let mut date = Node::new(Kind::Text);
+        let mut by_param = Binding::new(Source::ComponentParameter, "createdAt");
+        by_param.page = Some(card.id);
+        // As VocoStar's import typed it.
+        by_param.ty = Some(VarType::String);
+        date.props.bindings.insert("text".into(), by_param);
+        let mut gone = Node::new(Kind::Text);
+        let mut missing = Binding::new(Source::ComponentParameter, "voiceName");
+        missing.page = Some(card.id);
+        missing.ty = Some(VarType::String);
+        gone.props.bindings.insert("text".into(), missing);
+        card.root.children = vec![date, gone];
+        let mut instance = Node::new(Kind::ComponentRef);
+        instance.props.component = card.id;
+        instance.inspector.component_arguments.insert("clean".into(), Input::literal(VarType::String, "true"));
+        instance.inspector.component_arguments.insert("amount".into(), Input::literal(VarType::String, "500000"));
+        let mut board = Node::new(Kind::Text);
+        board.props.bindings.insert("text".into(), Binding { ty: Some(VarType::String), ..Binding::new(Source::AppState, "appBoard") });
+        let mut icons: Vec<Node> = ["redoAlt", "google", "solidBell", "crownn", "home"].iter().map(|i| Node::new(Kind::Icon).with(|p| p.icon = i.to_string())).collect();
+        let crownn = icons[3].id;
+        let board_id = board.id;
+        p.pages[0].root.children = vec![instance, board];
+        p.pages[0].root.children.append(&mut icons);
+        p.components.push(card);
+        let errors: Vec<String> = of_project(&p).into_iter().filter(|d| d.blocks_export && d.at.is_some()).map(|d| describe(&p, &d)).collect();
+        assert!(errors.contains(&format!("HomePage › Text #{board_id}: text is set from App State « appBoard », which doesn't exist: choose its variable again")), "{errors:?}");
+        assert!(errors.iter().any(|e| e.starts_with("Card › Text #") && e.ends_with("text is set from Component Parameters « voiceName », which doesn't exist: choose its variable again")), "{errors:?}");
+        assert!(errors.contains(&format!("HomePage › Icon #{crownn}: the icon « crownn » doesn't exist: choose it again")), "{errors:?}");
+        assert_eq!(errors.len(), 3, "{errors:?}");
+        let refused = export_groups(&p).into_iter().find(|g| !g.is_empty()).unwrap();
+        assert_eq!(refused.len(), 3, "{refused:?}");
+        let page = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(page.contains("CardWidget(clean: true, amount: 500000.0, createdAt: "), "{page}");
+        for icon in ["FontAwesomeIcons.rotateRight.data", "FontAwesomeIcons.google.data", "FontAwesomeIcons.solidBell.data", "Icons.home"] {
+            assert!(page.contains(icon), "{icon}: {page}");
+        }
+        assert!(crate::codegen::uses_font_awesome(&p));
+        let card_file = crate::codegen::all_files(&p).into_iter().find(|f| f.path.contains("card_widget.dart")).unwrap().text;
+        assert!(card_file.contains("((widget.createdAt ?? DateTime.now())).toString()"), "{card_file}");
+        // A query of an API call the project no longer has: no import of a calls' file that isn't written.
+        p.pages[0].root.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source: "gone".into(), ..Default::default() });
+        let runtime = crate::inspector_export::files(&p).remove(0).text;
+        assert!(!runtime.contains("api_calls.dart"), "{runtime}");
     }
 
     #[test]

@@ -99,6 +99,7 @@ mod tests {
             project.components.extend(panel_components());
             project.custom_code.extend(panel_custom_widgets());
         }
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -188,6 +189,7 @@ mod tests {
         let mut project = Project::blank("Panels");
         let node = Node::new(Kind::Text);
         let id = node.id;
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -221,7 +223,8 @@ mod tests {
             let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
             app.screenshot = None;
             let mut project = Project::blank("Panels");
-            project.pages[0].root.children.push(node);
+            declare_bound_variables(&mut project, &node);
+        project.pages[0].root.children.push(node);
             app.open_project(project, None);
             app.left = LeftTab::Pages;
             app.selected = Some(id);
@@ -246,6 +249,7 @@ mod tests {
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
         let mut project = Project::blank("Panels");
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -356,6 +360,7 @@ mod tests {
         let mut project = Project::blank("Panels");
         let node = Node::new(Kind::TextField);
         let id = node.id;
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -951,6 +956,7 @@ mod tests {
         let mut node = list(|n| { n.children.truncate(1); generated(n); });
         node.id = crate::model::new_id();
         let id = node.id;
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -1086,7 +1092,8 @@ mod tests {
             let mut node = grid(kind, |_| {});
             node.id = crate::model::new_id();
             let id = node.id;
-            project.pages[0].root.children.push(node);
+            declare_bound_variables(&mut project, &node);
+        project.pages[0].root.children.push(node);
             app.open_project(project, None);
             app.left = LeftTab::Pages;
             app.selected = Some(id);
@@ -1206,6 +1213,7 @@ mod tests {
         app.screenshot = None;
         let mut project = Project::blank("Panels");
         let node = table(|_| {});
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -3498,7 +3506,8 @@ mod tests {
             let mut project = Project::blank("Panels");
             let node = Node::new(kind);
             let id = node.id;
-            project.pages[0].root.children.push(node);
+            declare_bound_variables(&mut project, &node);
+        project.pages[0].root.children.push(node);
             app.open_project(project, None);
             app.left = LeftTab::Pages;
             app.selected = Some(id);
@@ -3549,7 +3558,8 @@ mod tests {
             let mut project = Project::blank("Panels");
             let node = Node::new(kind);
             let id = node.id;
-            project.pages[0].root.children.push(node);
+            declare_bound_variables(&mut project, &node);
+        project.pages[0].root.children.push(node);
             app.open_project(project, None);
             app.left = LeftTab::Pages;
             app.selected = Some(id);
@@ -4068,6 +4078,17 @@ mod tests {
         }
         assert!(differ.is_empty(), "the {widget} panel draws differently:\n{}", differ.join("\n"));
     }
+    /// The app state variables a widget (and its children) is set from exist in the bench's project, of the bindings'
+    /// types: an unknown one is an error of the project (crate::diagnostics), which the status bar under the panel shows.
+    fn declare_bound_variables(project: &mut crate::model::Project, node: &crate::model::Node) {
+        node.walk(&mut |n| {
+            for b in n.props.bindings.values().filter(|b| b.source == crate::bindings::Source::AppState) {
+                if !project.app_state.iter().any(|v| v.name == b.name) {
+                    project.app_state.push(crate::model::Variable::new(&b.name, b.ty.unwrap_or(crate::model::VarType::String), ""));
+                }
+            }
+        });
+    }
 }
 
 #[cfg(test)]
@@ -4102,4 +4123,5 @@ mod icon_size_zero {
             crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 1000.0], vec![]);
         }
     }
+
 }

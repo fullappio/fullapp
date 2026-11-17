@@ -119,7 +119,7 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            HeaderWidget(clean: false, menuVIew: 'true'),
+            HeaderWidget(clean: false, menuVIew: true),
             Container(
               width: MediaQuery.sizeOf(context).width * 1.00,
               height: 40.0,
