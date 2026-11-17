@@ -89,6 +89,9 @@ mod diagnostics;
 mod commands;
 mod dart;
 mod widgets;
+// Phase 5 layout engine, not wired into the canvas yet (step 1 of docs/phase5/conception_mise_en_page.md).
+#[allow(dead_code, unused_imports)]
+mod layout;
 mod panel_fingerprint;
 #[cfg(test)]
 mod baseline;

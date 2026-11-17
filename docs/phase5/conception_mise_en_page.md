@@ -595,6 +595,63 @@ faite que lorsque **ses fixtures T6 sont à 100 % en boîtes** et que le score p
    `column_sizes`, `row_sizes`, `draw_column`, `draw_row`, `flow_size` / `flow_rects`, `padding_outside`,
    `extra::content_size` ; les dessins propres vivent dans `widgets/`.
 
+### 3.12 Étape 1 réalisée (noyau) : ce qui diffère de cette conception
+
+Le noyau est dans `src/layout/` (non branché, `#[allow(dead_code)]` sur le module jusqu'à l'étape 3) :
+`geom.rs`, `tree.rs`, `prim/{mod,basic,flex,stack,wrap,scroll,paragraph}.rs`, `text/{mod,fixed}.rs`, `compose.rs`,
+`tests/`. 123 tests unitaires, dont ≈ 90 portés de `packages/flutter/test/rendering/` avec les mêmes nombres
+(box_constraints, flex, stack, size, wrap, aspect_ratio, limited_box, intrinsic_width, positioned_box, offstage,
+box « Flex and padding », paragraph_intrinsics) et 33 cas propres (règles de TextPainter, cas subtils du § 1.4 et du
+§ 2). Non portés : les tests de peinture, calques, sémantique, test de touche et `toString` détaillés, la moitié
+`RenderListBody` de paragraph_intrinsics, `RenderBaseline` (hors liste) ; les deux tests de flex_test sur un
+`textDirection` absent ou un `spacing` négatif n'ont pas d'objet (types Rust).
+
+Écarts avec les § 3.2 à 3.6, et pourquoi :
+
+- **`compose.rs` (nouveau)** : les compositions des widgets du framework lui-même (Container d'après
+  `container.dart` `build`, SizedBox, Center, Align, Padding, Expanded, Flexible, Spacer, Positioned, DecoratedBox,
+  Opacity…). Les `build` du registre (étape 3) et les tests les appellent comme le Dart exporté appelle ces widgets ;
+  sans ce module, chaque `build` réécrirait la composition de Container. Chaque boîte garde le nom du widget dans
+  `origin.flutter` (pour T6a).
+- **`Prim`** : `Paragraph(Rc<ParagraphBox>)` au lieu de `Paragraph(ParagraphId)` : la boîte porte le texte déjà mis
+  en forme (`Arc<dyn ShapedText>`, construit au `build`) et les propriétés propres à `RenderParagraph` (`softWrap`,
+  `overflow`, `textWidthBasis`) ; il n'y a donc pas de table de paragraphes à tenir à jour. Ajouts :
+  `OverflowBox(OverflowSpec)` (`RenderConstrainedOverflowBox`, racine de nombreux tests de Flutter et widget
+  OverflowBox), `Custom(Rc<dyn CustomBox>)` (feuille à règle propre : boîtes de test de Flutter, plus tard le pont
+  Legacy ou d'autres rendus sur mesure), les pas de `IntrinsicWidth` (tests), `Offstage(bool)`. `Leaf(LeafRule)` =
+  `Fixed(Size)` / `Smallest` / `Biggest`. Restent pour leurs étapes : `Image`, `ShrinkWrapList`, `FillViewport`,
+  `Grid`, `ListTile`, `InputPadding`, `InputDecorator`, `Legacy`.
+- **`RBox`** : en plus du § 3.3, `parent` (pour `localToGlobal`), `constraints` (dernière mise en page réelle),
+  `scroll_extent` (`maxScrollExtent` d'un ScrollView) et `text` (`TextLayout` : lignes + `paintOffset` du dernier
+  `layout`, ce que le dessin lira). `Paint` est une énumération concrète (Decoration, Color, Opacity, Transform, Clip,
+  Material, Hint) ; `Overflow` distingue la bande de Flex, le clip visuel (Stack, Wrap, ScrollView) et le texte coupé
+  ou fondu.
+- **Protocole** : `layout(t, id, c, dry)` comme prévu, plus `dry_layout`, `intrinsic`, `dry_baseline`,
+  `actual_baseline`, `distance_to_baseline`, toutes sur `&mut BoxTree` ; les mémos (intrinsèques, mises en page et
+  lignes de base sèches) sont vidés à toute modification de l'arbre (`node_mut`, comme `markNeedsLayout`), pas boîte
+  par boîte. Les lignes de base sont portées pour toutes les primitives (y compris `CrossAxisAlignment.baseline`,
+  que l'export n'écrit pas) ; comme dans Flutter, `Align` n'a pas de ligne de base sèche (`null`).
+- **Directions** : `Alignment` est déjà résolu (LTR) ; Flex et Wrap gèrent aussi `TextDirection.rtl` et
+  `VerticalDirection.up` parce que les tests de Flutter s'en servent (« Flex RTL »), l'export ne les écrit pas.
+- **Erreurs de contraintes** : enregistrées par la seule mise en page réelle (`BoxTree::errors`, une fois par boîte
+  et message), avec le message de Flutter. Repli : pour Flex, le comportement de Flutter en mode release (les
+  enfants flexibles sont mis en page comme les autres, la Column épouse son contenu) — la mise en page sèche suit la
+  même règle au lieu du `Size.zero` du mode debug, pour que sèche et réelle concordent ; pour toute taille infinie
+  (Stack sans enfant non positionné, AspectRatio non borné, `stretch` non borné, Fill…), le repli générique de
+  `prim::layout` : la plus petite taille permise sur l'axe infini, avec le message « was given an infinite size ».
+- **Texte** : les traits `TextEngine` / `ShapedText` / `TextLines` sont ceux du § 3.6, avec `TextLines::width()`
+  (la largeur d'entrée, nécessaire au `paintOffset` de TextPainter) ; `TextLines::paint(&mut DisplayList, …)` est
+  remplacé par `as_any()` (le « paint handle » : le dessin de l'étape 3 retrouve l'objet du moteur par
+  `downcast_ref`), la liste de dessin n'existant pas encore. `Span`, `Strut`, `TextHeightBehavior`, `Placeholder`,
+  `LineMetrics` reprennent les champs de `dart:ui`. Le moteur de test `text/fixed.rs` a les métriques de la police
+  de test de Flutter (carré de la taille de police, ascent 0,8 em), ce qui permet de porter les tests qui en
+  dépendent ; `text/egui.rs` n'est pas fait (décision 3 : skia-safe, écrit par un autre agent contre ces traits).
+  Les `WidgetSpan` (enfants en ligne) attendent RichText (étape 4) ; leurs `placeholders` sont déjà dans la spec.
+- **Wrap** : la mise en page sèche suit l'algorithme séparé de Flutter (`_computeDryLayout`, sans tolérance), et la
+  ligne de base sèche reproduit l'argument inversé de `computeDryBaseline` (wrap.dart:640).
+- **ScrollView** : `_RenderSingleChildViewport` (axes vers le bas et la droite) ; l'offset est borné et devient le
+  décalage de l'enfant.
+
 ---
 
 ## 4 · Estimation et risques
