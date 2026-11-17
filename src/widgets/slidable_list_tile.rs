@@ -13,7 +13,7 @@ use super::{color_from, color_value, from, list_tile, PropSpec, PropType, Widget
 use crate::app::{FlowApp, ACCENT, MUTED};
 use crate::codegen::{esc, icon, style, Gen};
 use crate::dart::Call;
-use crate::model::{Action, Kind, Node, Trigger};
+use crate::model::{Action, Kind, Node, Trigger, VarType};
 use crate::right::{color_field, row, section, style_combo, switch_line};
 use egui::{Color32, RichText, Ui};
 use serde_json::json;
@@ -45,10 +45,9 @@ static PROPS: [PropSpec; 7] = [
         get: |p| json!(p.subtitle_style), set: |p, v| { p.subtitle_style = from("subtitleThemeStyle", v)?; Ok(()) } },
     PropSpec { name: "trailingIcon", label: "Trailing Icon", ty: PropType::Text, optional: false, help: "the trailing icon's name, written without colour or size; empty for none", binding: None,
         fields: &["icon"], get: |p| json!(p.icon), set: |p, v| { p.icon = from("trailingIcon", v)?; Ok(()) } },
-    // The panel's ⚙ of Color is stored on "color", which the export doesn't read.
-    PropSpec { label: "Color", help: "the tile's fill (null: transparent); from a variable with the binding \"fill\" (the panel's ⚙ of Color isn't exported)", ..list_tile::TILE_COLOR },
-    // Not in the panel; written in the ListTile's shape.
-    PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "every corner of the tile (BorderRadius.circular); not in the panel", binding: Some("radius"),
+    PropSpec { label: "Color", help: "the tile's fill (null: transparent); from a variable with the binding \"fill\"", ..list_tile::TILE_COLOR },
+    // Written in the ListTile's shape.
+    PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "every corner of the tile (BorderRadius.circular)", binding: Some("radius"),
         fields: &["radius"], get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
 ];
 
@@ -63,14 +62,15 @@ static ACTION_PROPS: [PropSpec; 3] = [
 ];
 
 /// "SlidableListTile Properties": Title ⚙, Title Style, Subtitle ⚙, Subtitle Style, Trailing Icon, Color ⚙ (on
-/// "color"), each a property row (bindings::row).
-static PANEL: [Row; 6] = [
+/// "fill"), each a property row (bindings::row), then Border Radius ⚙ (on "radius").
+static PANEL: [Row; 7] = [
     Row::Editor(Editor::Custom(title)),
     Row::Editor(Editor::Custom(title_style)),
     Row::Editor(Editor::Custom(subtitle)),
     Row::Editor(Editor::Custom(subtitle_style)),
     Row::Editor(Editor::Custom(trailing_icon)),
     Row::Editor(Editor::Custom(tile_color)),
+    Row::Editor(Editor::Custom(border_radius)),
 ];
 
 fn title(ui: &mut Ui, ctx: &mut PanelCtx) {
@@ -107,9 +107,19 @@ fn trailing_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
 }
 
+/// Color ⚙, the tile colour: its ⚙ on "fill", the binding the export reads.
 fn tile_color(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, p) = (ctx.id, ctx.theme, &mut *ctx.props);
-    crate::bindings::row(ui, "Color", ctx.kind, id, ctx.bindings, ctx.choices, |ui| color_field(ui, ("slt", id), &mut p.fill, theme, true));
+    crate::bindings::row_keyed(ui, "Color", id, "fill", VarType::Color, ctx.bindings, ctx.choices, |ui| color_field(ui, ("slt", id), &mut p.fill, theme, true));
+}
+
+/// Border Radius ⚙ (every corner of the tile), in half the width.
+fn border_radius(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (id, p) = (ctx.id, &mut *ctx.props);
+    let (bindings, choices) = (&mut *ctx.bindings, ctx.choices);
+    ui.allocate_ui(egui::vec2(ui.available_width() / 2.0, 52.0), |ui| {
+        crate::bindings::row_keyed(ui, "Border Radius", id, "radius", VarType::Double, bindings, choices, |ui| { crate::right::value_box(ui, ("slt-radius", id), &mut p.radius); });
+    });
 }
 
 /// FFSlidableActionWidgetClass.internalPropertyEditors (0xe18a8c): Text, Color and Icon, without ⚙ (the variables
@@ -191,15 +201,16 @@ pub fn missing_actions(n: &Node) -> Option<(u8, String)> {
 }
 
 /// `Slidable(endActionPane: ActionPane(…, children: [the actions]), child: Material(child: ListTile(…)))` for a call
-/// written at `ind`: a quarter of the tile's width per action (extentRatio), the title and subtitle in their theme
-/// styles, the trailing icon, Color and Border Radius.
+/// written at `ind`: a quarter of the tile's width per action (extentRatio, at most the whole width: ActionPane
+/// asserts 0 < extentRatio <= 1), the title and subtitle in their theme styles, the trailing icon, Color and Border
+/// Radius.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let actions: Vec<&Node> = n.children.iter().filter(|c| c.kind == Kind::SlidableActionWidget).collect();
     let calls: Vec<Call> = actions.iter().map(|a| action_code(g, a, ind + 4)).collect();
     let pane = Call::new("ActionPane")
         .arg("motion", "const ScrollMotion()")
-        .arg("extentRatio", format!("{}", actions.len() as f64 * 0.25))
+        .arg("extentRatio", format!("{}", (actions.len().max(1) as f64 * 0.25).min(1.0)))
         .arg_list("children", calls);
     let tile = Call::new("ListTile")
         .arg("title", format!("Text({}, style: {})", g.bound_text(p, "text", &p.text), style(&p.style)))
@@ -275,5 +286,37 @@ mod tests {
         assert_eq!(view["children"][0]["props"]["actionLabel"], json!("Archive"));
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: action, props: json!({ "backgroundColor": 3 }) }).is_err());
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "borderRadius": "big" }) }).is_err());
+    }
+
+    /// ActionPane asserts 0 < extentRatio <= 1: five actions take the whole width, not 1.25.
+    #[test]
+    fn many_actions_take_at_most_the_whole_tile() {
+        let mut p = Project::blank("Slidable");
+        let mut tile = Node::new(Kind::SlidableListTile);
+        tile.children = (0..5).map(|_| Node::new(Kind::SlidableActionWidget)).collect();
+        p.pages[0].root.children.push(tile);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("extentRatio: 1,\n"), "{code}");
+    }
+
+    /// The panel's Color ⚙ is the tile colour's ("fill", which the export reads) and Border Radius has its row and ⚙.
+    #[test]
+    fn the_panel_binds_the_tile_colour_and_shows_the_radius() {
+        use crate::app::{FlowApp, LeftTab, RightTab};
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let tile = Node::new(Kind::SlidableListTile);
+        let id = tile.id;
+        project.pages[0].root.children.push(tile);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        for _ in 0..4 { crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 9000.0], vec![]); }
+        assert!(ctx.read_response(crate::bindings::button_id(id, "fill")).is_some());
+        assert!(ctx.read_response(crate::bindings::button_id(id, "color")).is_none());
+        assert!(ctx.read_response(crate::bindings::button_id(id, "radius")).is_some());
     }
 }
