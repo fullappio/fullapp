@@ -17,8 +17,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 };
 
 static PROPS: [PropSpec; 1] = [
-    PropSpec { name: "flex", label: "Flex", ty: PropType::Integer, optional: false, help: "its share of the free space; 0 counts as 1", binding: Some("flex"), fields: &["flex"],
-        get: |p| json!(p.flex), set: |p, v| { p.flex = from("flex", v)?; Ok(()) } },
+    PropSpec { name: "flex", label: "Flex", ty: PropType::Integer, optional: false, help: "its share of the free space, at most 99 (as the panel takes it); 0 (older projects) counts as 1", binding: Some("flex"), fields: &["flex"],
+        get: |p| json!(p.flex), set: |p, v| {
+            let flex: u32 = from("flex", v)?;
+            // The panel's limit. 0, which older projects hold, stays: shown, drawn and exported as 1, as before.
+            if flex > 99 { return Err(format!("\"flex\" is at most 99, not {flex}")); }
+            p.flex = flex as _;
+            Ok(())
+        } },
 ];
 
 /// The Spacer Properties section: Flex ⚙, half the row wide.
@@ -65,5 +71,9 @@ mod tests {
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("Spacer(flex: 3),"));
         let e = crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "flex": -1 }) }).unwrap_err();
         assert!(e.contains("\"flex\" can't be -1"), "{e}");
+        // The panel's limit: at most 99.
+        let e = crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "flex": 100 }) }).unwrap_err();
+        assert!(e.contains("\"flex\" is at most 99, not 100"), "{e}");
+        assert_eq!(p.pages[0].root.find(id).unwrap().props.flex, 3);
     }
 }
