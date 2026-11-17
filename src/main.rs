@@ -58,6 +58,7 @@ mod inspector;
 mod animations_ui;
 mod custom_editor;
 mod render_check;
+mod canvas_t6;
 mod yaml_edit;
 mod inspector_export;
 mod schema;

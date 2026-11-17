@@ -1,0 +1,9 @@
+# Written by `cargo test canvas_t6_export -- --ignored` (src/canvas_t6.rs) and by run.sh: not kept.
+/lib/
+/test_fonts/
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+/test/failures/
