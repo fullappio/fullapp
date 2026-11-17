@@ -113,8 +113,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let b = &p.button;
     let acts: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
     let mut c = Call::new("FlutterFlowIconButton")
-        .arg_if(p.border_color != ColorRef::None, "borderColor", || g.bound_color(p, "border_color", &p.border_color))
-        .arg_if(p.border_width > 0.0, "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width)))
+        .arg_if(p.border_color != ColorRef::None || p.bindings.contains_key("border_color"), "borderColor", || g.bound_color(p, "border_color", &p.border_color))
+        .arg_if(p.border_width > 0.0 || p.bindings.contains_key("border_width"), "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width)))
         .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(&b.disabled_color))
         .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledIconColor", || color(&b.disabled_text_color))
         .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(&b.hover_color))
@@ -126,7 +126,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     }
     c = c.arg_if(b.disable_options, "disabled", || "true".into())
         .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius)))
-        .arg("buttonSize", format!("{:.1}", g.number(p, "width", p.width)))
+        // Button Size: its ⚙, a share of the screen's width in %, or pixels.
+        .arg("buttonSize", g.dimension(p, "width", crate::model::SizeMode::Fixed, p.width).unwrap_or_default())
         .arg("fillColor", g.bound_color(p, "fill", &p.fill))
         .arg("icon", icon_call(g, p).flat());
     let on_pressed = g.block(ind + 1, |g, at| {
@@ -164,12 +165,33 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.width, n.props.spec.get("width_unit").map(String::as_str), n.props.button.disable_options), (25.0, Some("%"), true));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = "FlutterFlowIconButton(\n              borderColor: Color(0xFF112233),\n              borderWidth: 1.5,\n              disabledColor: FlutterFlowTheme.of(context).alternate,\n              hoverIconColor: Color(0xFF445566),\n              showLoadingIndicator: true,\n              disabled: true,\n              borderRadius: 8.0,\n              buttonSize: 25.0,\n              fillColor: FlutterFlowTheme.of(context).primary,\n              icon: Icon(Icons.star, color: FlutterFlowTheme.of(context).primaryText, size: 20.0),\n              onPressed: () async {\n                context.safePop();\n              },\n            ),";
+        let expected = "FlutterFlowIconButton(\n              borderColor: Color(0xFF112233),\n              borderWidth: 1.5,\n              disabledColor: FlutterFlowTheme.of(context).alternate,\n              hoverIconColor: Color(0xFF445566),\n              showLoadingIndicator: true,\n              disabled: true,\n              borderRadius: 8.0,\n              buttonSize: MediaQuery.sizeOf(context).width * 0.25,\n              fillColor: FlutterFlowTheme.of(context).primary,\n              icon: Icon(Icons.star, color: FlutterFlowTheme.of(context).primaryText, size: 20.0),\n              onPressed: () async {\n                context.safePop();\n              },\n            ),";
         assert!(code.contains(expected), "{code}");
         // The agent reads the size back as it wrote it.
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["buttonSize"], serde_json::json!("25%"));
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "buttonSize": 44 }) }).unwrap();
         assert!(!p.pages[0].root.find(id).unwrap().props.spec.contains_key("width_unit"));
+    }
+
+    /// Button Size in % is a share of the screen's width, as the panel shows it; a variable on Border Color or Border
+    /// Width is written even while the panel's colour is unset or its width 0.
+    #[test]
+    fn percent_size_and_bound_border_are_exported() {
+        let mut p = Project::blank("IconButton");
+        p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF0000"));
+        p.app_state.push(crate::model::Variable::new("w", crate::model::VarType::Double, "2"));
+        let mut button = Node::new(Kind::IconButton);
+        button.props.width = 20.0;
+        button.props.spec.insert("width_unit".into(), "%".into());
+        button.props.border_color = crate::model::ColorRef::None;
+        button.props.border_width = 0.0;
+        for (key, name, ty) in [("border_color", "tint", "Color"), ("border_width", "w", "Double")] {
+            button.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        p.pages[0].root.children.push(button);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("buttonSize: MediaQuery.sizeOf(context).width * 0.20,"), "{code}");
+        assert!(code.contains("borderColor: FFAppState().tint,") && code.contains("borderWidth: (FFAppState().w).toDouble(),"), "{code}");
     }
 }

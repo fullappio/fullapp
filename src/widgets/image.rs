@@ -433,9 +433,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 /// `Container(width: d, height: d, …circle…,` and the picture filling it as its child, on one line.
 pub fn circle_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let d = g.number(p, "width", p.width);
+    // Diameter: its ⚙, a share of the screen's width in %, or pixels.
+    let d = g.dimension(p, "width", SizeMode::Fixed, p.width).unwrap_or_default();
     let image = picture(g, p).arg("width", "double.infinity").arg("height", "double.infinity").arg("fit", format!("BoxFit.{}", p.image_fit.dart())).arg("errorBuilder", ERROR_ICON);
-    Call::new("Container").inline(format!("width: {d:.1}")).inline(format!("height: {d:.1}")).inline("clipBehavior: Clip.antiAlias").inline("decoration: BoxDecoration(shape: BoxShape.circle)")
+    Call::new("Container").inline(format!("width: {d}")).inline(format!("height: {d}")).inline("clipBehavior: Clip.antiAlias").inline("decoration: BoxDecoration(shape: BoxShape.circle)")
         .arg("child", image.flat())
 }
 
@@ -488,7 +489,7 @@ mod tests {
               errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined)),
             )),
             ),
-            Container(width: 40.0, height: 40.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
+            Container(width: MediaQuery.sizeOf(context).width * 0.40, height: MediaQuery.sizeOf(context).width * 0.40, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
               child: Image.network('https://example.com/b.png', cacheWidth: 64, width: double.infinity, height: double.infinity, fit: BoxFit.fitHeight, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
             ),
 ".replace("{id}", &id.to_string());
@@ -506,5 +507,17 @@ mod tests {
         assert!(e.contains("\"fit\" is one of fill, contain"), "{e}");
         let e = set(&mut p, id, json!({ "alignment": "middle" })).unwrap_err();
         assert!(e.contains("\"alignment\" is one of topLeft"), "{e}");
+    }
+
+    /// A CircleImage's Diameter in % is a share of the screen's width, its width and its height.
+    #[test]
+    fn a_percent_diameter_is_exported() {
+        let mut p = Project::blank("Circle");
+        let mut circle = Node::new(Kind::CircleImage);
+        circle.props.width = 30.0;
+        circle.props.spec.insert("width_unit".into(), "%".into());
+        p.pages[0].root.children.push(circle);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Container(width: MediaQuery.sizeOf(context).width * 0.30, height: MediaQuery.sizeOf(context).width * 0.30, clipBehavior"), "{code}");
     }
 }
