@@ -1275,8 +1275,9 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     if uses_focus_border(&page.root) {
         t.push_str("import '/flutter_flow/flutter_flow_focusable_action_detector.dart';\nimport '/flutter_flow/flutter_flow_styled_border.dart';\n");
     }
-    // TextCodeGen.requiredImportsInternal (0x40a73c): declared by the Text's code (crate::widgets::text).
-    for import in [crate::widgets::text::AUTO_SIZE_IMPORT, crate::widgets::text::GRADIENT_IMPORT] {
+    // TextCodeGen.requiredImportsInternal (0x40a73c) and DividerCodeGen.requiredImportsInternal (0x406c60): declared by
+    // the code of a Text (crate::widgets::text) or of a divider whose line isn't solid (crate::widgets::divider).
+    for import in [crate::widgets::text::AUTO_SIZE_IMPORT, crate::widgets::text::GRADIENT_IMPORT, crate::widgets::divider::STYLED_IMPORT] {
         if g.imports.borrow().contains(import) {
             t.push_str(&format!("import '{import}';\n"));
         }
@@ -1479,7 +1480,7 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
         text
     };
     let mut text = text;
-    for import in [crate::widgets::text::AUTO_SIZE_IMPORT, crate::widgets::text::GRADIENT_IMPORT] {
+    for import in [crate::widgets::text::AUTO_SIZE_IMPORT, crate::widgets::text::GRADIENT_IMPORT, crate::widgets::divider::STYLED_IMPORT] {
         if g.imports.borrow().contains(import) {
             text = text.replacen("import 'package:flutter/material.dart';", &format!("import '{import}';\nimport 'package:flutter/material.dart';"), 1);
         }

@@ -962,6 +962,13 @@ impl Reader<'_> {
                 let d = v.get("divider").cloned().unwrap_or(Value::Null);
                 if let Some(c) = colour(&d, "colorValue") { p.color = c; }
                 if let Some(t) = num(&d, "thicknessValue.inputValue") { p.border_width = t; p.height = t; }
+                // FFDivider.lineStyle (FFDividerLineStyle: SOLID, DASHED, DOTTED, DASHDOTTED).
+                match text_of(&d, "lineStyle").as_deref() {
+                    Some("DASHED") => { p.spec.insert("line_style".into(), "Dashed".into()); }
+                    Some("DOTTED") => { p.spec.insert("line_style".into(), "Dotted".into()); }
+                    Some("DASHDOTTED") => { p.spec.insert("line_style".into(), "Dash Dotted".into()); }
+                    _ => {}
+                }
             }
             Kind::Card => {
                 let c = v.get("card").cloned().unwrap_or(Value::Null);

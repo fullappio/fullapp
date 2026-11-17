@@ -1,7 +1,7 @@
 //! VerticalDivider in the widget registry (PLAN_MIGRATION.md, phase 4, family 1); its props and panel rows are
 //! mostly Divider's (crate::widgets::divider).
 
-use super::divider::{COLOR, COLOR_THICKNESS, END_INDENT, INDENT, INDENTS, LINE_STYLE, THICKNESS, WIDTH};
+use super::divider::{styled, COLOR, COLOR_THICKNESS, END_INDENT, INDENT, INDENTS, LINE_STYLE, LINE_STYLE_PROP, THICKNESS, WIDTH};
 use super::panel::{Cell, Editor, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
@@ -18,9 +18,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     sections: &[],
 };
 
-static PROPS: [PropSpec; 6] = [
+static PROPS: [PropSpec; 7] = [
     THICKNESS,
     COLOR,
+    LINE_STYLE_PROP,
     PropSpec { help: "Flutter's width: the space the divider takes across; null for Flutter's 16", ..WIDTH },
     PropSpec { name: "height", label: "Height", ty: PropType::Number, optional: false, help: "the SizedBox's height", binding: Some("height"), fields: &["height"],
         get: |p| json!(p.height), set: |p, v| { p.height = from("height", v)?; Ok(()) } },
@@ -40,11 +41,12 @@ static PANEL: [Row; 4] = [
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = &p.form;
-    let mut divider = Call::new("VerticalDivider");
-    if let Some(w) = f.line_width { divider = divider.arg("width", format!("{w:.1}")); }
-    if let Some(v) = f.indent { divider = divider.arg("indent", format!("{v:.1}")); }
-    if let Some(v) = f.end_indent { divider = divider.arg("endIndent", format!("{v:.1}")); }
-    divider = divider.arg("thickness", format!("{:.1}", g.number(p, "border_width", p.border_width))).arg("color", g.bound_color(p, "color", &p.color));
+    let divider = styled(p, "VerticalDivider", "StyledVerticalDivider", |mut divider| {
+        if let Some(w) = f.line_width { divider = divider.arg("width", format!("{w:.1}")); }
+        if let Some(v) = f.indent { divider = divider.arg("indent", format!("{v:.1}")); }
+        if let Some(v) = f.end_indent { divider = divider.arg("endIndent", format!("{v:.1}")); }
+        divider.arg("thickness", format!("{:.1}", g.number(p, "border_width", p.border_width))).arg("color", g.bound_color(p, "color", &p.color))
+    });
     Call::new("SizedBox").one_line().arg("height", format!("{:.1}", g.number(p, "height", p.height))).child_inline(divider)
 }
 
