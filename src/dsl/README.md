@@ -39,6 +39,9 @@ final homePage = Page(
   are in AGENTS.md), or the MCP tools get_page_dart / apply_page_dart. Both check the same way: nothing is applied
   while a problem remains, a mistake in a file or an error the change leaves in the project (those listed in
   known-issues.txt as already there don't count).
+- To try a form you aren't sure of, check it without touching the project: `--check-dart` takes a file anywhere (a
+  scratch file is checked against this project), and the MCP tool check_page_dart checks a text as apply_page_dart
+  would, writing nothing. Never add test pages to the project.
 
 ## Widgets
 

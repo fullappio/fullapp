@@ -24,6 +24,7 @@ fn tools() -> Value {
         { "name": "get_project", "description": "Summary of the builder project the person is working on: pages, components, app state, data types, theme colours, start page.", "inputSchema": { "type": "object", "properties": {} } },
         { "name": "get_page_dart", "description": "One page or component as Dart, the file flowcraft/dsl/ has for it (see flowcraft/dsl/README.md): Page(id:, name:, route:, root: Column(...)) with every widget as Kind(id:, props under their Flutter names: fontSize, mainAxisAlignment..., children: [...]), each listing only what differs from a new widget. Edit it and send it back whole with apply_page_dart.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
         { "name": "apply_page_dart", "description": "Replace a page or component by its Dart text (as get_page_dart gives it, edited), in one step. Keep the id of every widget you keep; a new widget has no id. A page that doesn't exist yet is added (page: its name). The same checks as --apply-dart: a mistake in the Dart (said with its line:column, widget and fix) or an error the change leaves in the project (said with its page and widget; the problems that were there before your turn don't count) refuses the whole text and changes nothing, with every problem said. Returns the warnings and the project's diagnostics.", "inputSchema": { "type": "object", "properties": { "page": page, "dart": { "type": "string", "description": "The whole Dart text of the page or component" } }, "required": ["page", "dart"] } },
+        { "name": "check_page_dart", "description": "Check a page's or component's Dart text exactly as apply_page_dart would, and write nothing: the same reading, the same checks of the project it would make, the same report. Use it to try a form you aren't sure of (an action, a binding…) instead of adding a test page to the person's project.", "inputSchema": { "type": "object", "properties": { "page": page, "dart": { "type": "string", "description": "The whole Dart text of the page or component" } }, "required": ["dart"] } },
         { "name": "get_page", "description": "One page or component with its whole widget tree as JSON (ids, kinds, props). Each widget lists only what differs from a new widget of its kind; send it back the same way. get_page_dart gives the same page as Dart.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
         { "name": "get_schema", "description": format!("The props a widget kind takes (name, type, default, choices, help), for the kinds described so far ({}). Use these names in get_page, insert_widget and set_props.", crate::widgets::described_kinds()), "inputSchema": { "type": "object", "properties": { "kind": { "type": "string" } }, "required": ["kind"] } },
         { "name": "get_formats", "description": format!("How the parts of a page that aren't widget props are written in the Dart (and JSON): actions (flows, on_load) with every action and its fields, triggers, conditions; bindings of props to variables; generated (dynamic) children; a page's params and state; components' parameters and an instance's arguments; variables. Read it before writing any of them. topic: {}; without one, all of them (the same as flowcraft/dsl/FORMATS.md).", crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")), "inputSchema": { "type": "object", "properties": { "topic": { "type": "string", "enum": crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>() } } } },
@@ -134,7 +135,9 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             return Ok(format!("{o}\nFull tree:\n{tree}"));
         }
         "get_page_dart" => return crate::dsl::workspace::text_of(&p, s(a, "page")).ok_or(format!("no page or component named {}", s(a, "page"))),
-        "apply_page_dart" => {
+        // check_page_dart: everything apply_page_dart does (dsl::workspace::put), then nothing written.
+        "apply_page_dart" | "check_page_dart" => {
+            let check = name == "check_page_dart";
             let dart = s(a, "dart");
             if dart.trim().is_empty() {
                 return Err("dart is missing: the whole Dart text of the page (get_page_dart)".into());
@@ -144,9 +147,10 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             // adds to the project (known issues apart), refuses it and changes nothing.
             let folder = file(dir).parent().map(Path::to_path_buf).unwrap_or_default();
             let put = crate::dsl::workspace::put(&folder, &[crate::dsl::workspace::Source { shown: String::new(), text: Ok(dart.to_string()), target }])?;
+            let unchanged = if check { "Checked only, nothing was changed" } else { "Nothing was changed" };
             if !put.dart_errors.is_empty() {
                 let n = put.dart_errors.len();
-                return Err(format!("Nothing was changed: {n} problem{} in the Dart:\n{}", if n == 1 { "" } else { "s" }, put.dart_errors.join("\n")));
+                return Err(format!("{unchanged}: {n} problem{} in the Dart:\n{}", if n == 1 { "" } else { "s" }, put.dart_errors.join("\n")));
             }
             let item = put.items.first().ok_or("nothing was read from the Dart")?;
             if !put.warnings.is_empty() {
@@ -156,7 +160,11 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
                 return Ok(format!("Nothing to change: this Dart is the {} as it is.{after}", item.what));
             }
             if !put.ok {
-                return Err(format!("Nothing was changed: with this Dart the project would have errors. Fix them in the Dart (or first elsewhere, when they are on another page), then send it again.\n{}{after}", put.report));
+                return Err(format!("{unchanged}: with this Dart the project would have errors. Fix them in the Dart (or first elsewhere, when they are on another page), then send it again.\n{}{after}", put.report));
+            }
+            if check {
+                let verb = if put.start.pages.iter().any(|pg| pg.id == item.id) || put.start.components.iter().any(|c| c.id == item.id) { "change" } else { "add" };
+                return Ok(format!("Checked only, nothing was written: applied with apply_page_dart, this Dart would {verb} the {}.{after}\nDiagnostics:\n{}", item.what, put.report));
             }
             after.push_str(&format!("\nDiagnostics:\n{}", put.report));
             let message = item.message.clone();
@@ -423,6 +431,34 @@ mod tests {
         let (ok, report) = crate::dsl::workspace::check(&cli, true);
         assert!(!ok && report.contains("ERROR: 1 problem to fix:\n- Broken: Navigate To has no page selected") && report.ends_with("Nothing was written: fix the errors above, then apply again."), "{report}");
         assert!(std::fs::read(file(&dir)).unwrap() == saved);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// check_page_dart: everything apply_page_dart does, and nothing written (T7 bench: without it, the agent tried
+    /// its forms in pages it added to the person's project). The same refusals; a good text is said and not applied.
+    #[test]
+    fn check_page_dart_checks_like_apply_and_writes_nothing() {
+        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-check-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::ai_builder::write_project_file(&dir, &Project::blank("Check")).unwrap();
+        let dsl = dir.join(crate::dsl::workspace::DIR);
+        let saved = (std::fs::read(file(&dir)).unwrap(), std::fs::read_dir(dsl.join("pages")).unwrap().count());
+        let unchanged = || (std::fs::read(file(&dir)).unwrap(), std::fs::read_dir(dsl.join("pages")).unwrap().count()) == saved;
+        let probe = "Page(name: 'Probe', root: Column(children: [Button(text: 'Go', flows: [{'trigger': 'OnTap', 'actions': [{'ShowSnackBar': {'message': 'Hi'}}]}])]))";
+        let e = call(&dir, "check_page_dart", &json!({ "dart": probe })).unwrap_err();
+        assert!(e.starts_with("Checked only, nothing was changed: 1 problem in the Dart:\n1:") && e.contains("ShowSnackBar: millis is missing"), "{e}");
+        assert_eq!(e.replacen("Checked only, nothing was changed", "Nothing was changed", 1), call(&dir, "apply_page_dart", &json!({ "dart": probe })).unwrap_err());
+        let broken = "Page(name: 'Broken', on_load: [{'NavigateTo': {'page': 999}}], root: Column())";
+        let e = call(&dir, "check_page_dart", &json!({ "dart": broken })).unwrap_err();
+        assert!(e.starts_with("Checked only, nothing was changed: with this Dart the project would have errors.") && e.contains("- Broken: Navigate To has no page selected"), "{e}");
+        let good = probe.replace("'Hi'}", "'Hi', 'millis': 4000}");
+        let out = call(&dir, "check_page_dart", &json!({ "dart": good })).unwrap();
+        assert!(out.starts_with("Checked only, nothing was written: applied with apply_page_dart, this Dart would add the page Probe (id ") && out.contains("\nDiagnostics:\nOK: 2 pages"), "{out}");
+        assert!(unchanged(), "check_page_dart wrote something");
+        let home = call(&dir, "get_page_dart", &json!({ "page": "HomePage" })).unwrap();
+        let out = call(&dir, "check_page_dart", &json!({ "page": "HomePage", "dart": home.replacen("root: Column(", "root: Column(children: [Text(text: 'New')], ", 1) })).unwrap();
+        assert!(out.contains("this Dart would change the page HomePage"), "{out}");
+        assert!(unchanged());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

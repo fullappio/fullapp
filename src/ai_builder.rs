@@ -1353,7 +1353,10 @@ the builder, so build what they ask *in the builder's project*:\n\n\
   the ids FlowCraft gave new widgets.\n\
 - With the `flutterflow_ai` MCP tools it is the same: get_page_dart gives a page or component as Dart,\n\
   apply_page_dart replaces it with your edited text in one step, after the same checks as --apply-dart (or refuses\n\
-  it and changes nothing, saying every problem).\n\
+  it and changes nothing, saying every problem); check_page_dart checks a text the same way and writes nothing.\n\
+- **Test before you apply, never in the project**: to try a form you aren't sure of, check a scratch file\n\
+  (`\"{exe}\" --check-dart scratch/try.dart` takes a file anywhere, checked against this project) or use\n\
+  check_page_dart. Never add test or probe pages to the person's project.\n\
 - **Actions, bindings, generated children, page params/state, component parameters**: their formats, with every\n\
   action and its fields, are in flowcraft/dsl/FORMATS.md (MCP: get_formats). Read it before writing them.\n\
 - App state, data types, the theme and the settings are not Dart: use the MCP tools (get_project, update_app_state,\n\

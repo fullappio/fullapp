@@ -214,10 +214,14 @@ pub fn read(p: &Project, text: &str, target: Option<&str>) -> Result<Read, Vec<D
     }
 }
 
-/// The folder holding the project.json the Dart files of `target` belong to: the nearest one up from it.
-fn project_folder(target: &Path) -> Option<PathBuf> {
-    let start = if target.is_dir() { target } else { target.parent()? };
-    start.ancestors().find(|a| a.join("project.json").is_file()).map(Path::to_path_buf)
+/// The folder holding the project.json the Dart files of `target` belong to: the nearest one up from it (a
+/// `project.json`, or the agent's folder's `flowcraft/project.json`), else the one of the folder the command runs in
+/// (`cwd`): a scratch file anywhere is checked against the agent's project.
+fn project_folder(target: &Path, cwd: &Path) -> Option<PathBuf> {
+    let start = if target.is_dir() { target.to_path_buf() } else { target.parent().map(Path::to_path_buf).unwrap_or_default() };
+    let start = if start.as_os_str().is_empty() { cwd.to_path_buf() } else if start.is_absolute() { start } else { cwd.join(start) };
+    let here = |a: &Path| [a.to_path_buf(), a.join("flowcraft")].into_iter().find(|f| f.join("project.json").is_file());
+    start.ancestors().find_map(here).or_else(|| cwd.ancestors().find_map(here))
 }
 
 /// The `.dart` files of `target`: itself, or those in the folder and below it, in order.
@@ -345,8 +349,13 @@ pub fn put(folder: &Path, sources: &[Source]) -> Result<Put, String> {
 /// merges it into the builder like any change of the agent's, and rewrites the files applied as FlowCraft writes
 /// them (new widgets have their ids); on any problem, in a file or in the project, nothing is written.
 pub fn check(target: &Path, apply: bool) -> (bool, String) {
-    let Some(folder) = project_folder(target) else {
-        return (false, format!("ERROR: no project.json found next to {} (the Dart files are in flowcraft/dsl/, next to flowcraft/project.json)", target.display()));
+    check_in(target, apply, &std::env::current_dir().unwrap_or_default())
+}
+
+/// `check`, run in the folder `cwd` (where a scratch file's project is looked for when none is above it).
+pub fn check_in(target: &Path, apply: bool, cwd: &Path) -> (bool, String) {
+    let Some(folder) = project_folder(target, cwd) else {
+        return (false, format!("ERROR: no project.json found next to {} or in the folder the command runs in (the Dart files are in flowcraft/dsl/, next to flowcraft/project.json)", target.display()));
     };
     let project_file = folder.join("project.json");
     let files = dart_files(target);
@@ -586,6 +595,32 @@ mod tests {
         let (ok, report) = check(&dsl, false);
         assert!(!ok && report.contains("login_page.dart: page LoginPage (id ") && report.ends_with("copy.dart: keep one file for it"), "{report}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// --check-dart on a scratch file outside flowcraft/dsl (T7 bench: refused, "no project.json found next to …"):
+    /// checked against the agent's project, found above it or in the folder the command runs in; nothing written.
+    #[test]
+    fn a_scratch_file_is_checked_against_the_agent_s_project() {
+        let dir = scratch("scratch-file");
+        crate::ai_builder::write_project_file(&dir, &Project::blank("Scratch")).unwrap();
+        let saved = std::fs::read(dir.join(crate::ai_builder::PROJECT_FILE)).unwrap();
+        let page = "Page(name: 'Try', root: Column(children: [Text(text: 'x')]))";
+        // In a folder of the agent's own (its project is flowcraft/project.json above it).
+        std::fs::create_dir_all(dir.join("scratch")).unwrap();
+        std::fs::write(dir.join("scratch/try.dart"), page).unwrap();
+        let (ok, report) = check_in(&dir.join("scratch/try.dart"), false, Path::new("/"));
+        assert!(ok && report.contains(": page Try (id ") && report.contains("Checked only, nothing was written"), "{report}");
+        // Anywhere else: the project of the folder the command runs in.
+        let elsewhere = scratch("scratch-elsewhere");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::write(elsewhere.join("try.dart"), page.replace("'x'", "x")).unwrap();
+        let (ok, report) = check_in(&elsewhere.join("try.dart"), false, &dir);
+        assert!(!ok && report.contains("try.dart:1:54: x is a Dart variable"), "{report}");
+        let (ok, report) = check_in(&elsewhere.join("try.dart"), false, &elsewhere);
+        assert!(!ok && report.starts_with("ERROR: no project.json found"), "{report}");
+        assert!(std::fs::read(dir.join(crate::ai_builder::PROJECT_FILE)).unwrap() == saved, "a check wrote the project");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&elsewhere);
     }
 
     /// A command-line run (or the MCP server) counts ids from 1: a new widget still gets an id no widget of the
