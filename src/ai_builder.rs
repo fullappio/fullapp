@@ -1329,7 +1329,7 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - Run commands directly in this folder (it is already the working directory): no `cd`, no absolute paths.\n\
 - Apply a first useful change to the builder early, then refine it; changes appear live while you work.\n\
 - For builder-only edits, use the project check above. Flutter dependency installation, analysis and builds are\n  unnecessary. If you change custom Dart code or dependencies, run `flutter pub get` and `flutter analyze` once\n  at the end and fix errors. Editing files and running these finite checks in this folder is allowed.\n\
-- FlowCraft writes the files under lib/ and pubspec.yaml when the project is exported again. It keeps any file you\n  changed since it last wrote it (it remembers what it wrote in .flowcraft/generated.json), so your edits stay,\n  but that file then no longer follows changes made in the builder.\n\
+- FlowCraft writes the files under lib/ and pubspec.yaml when the project is exported again. A generated file changed\n  since it last wrote it (it remembers what it wrote in .flowcraft/generated.json) is kept but reported as an\n  error and no longer follows the builder: never edit generated files, put custom code in lib/custom_code/.\n\
 - Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FlowCraft when ready. Finish after applying and checking the project.\n"
     )
 }
@@ -1395,7 +1395,7 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - Run commands directly in this folder (it is already the working directory): no `cd`, no absolute paths.\n\
 - Apply a first useful change to the builder early, then refine it; changes appear live while you work.\n\
 - For builder-only edits, use the checks above. Flutter dependency installation, analysis and builds are\n  unnecessary. If you change custom Dart code or dependencies, run `flutter pub get` and `flutter analyze` once\n  at the end and fix errors. Editing files and running these finite checks in this folder is allowed.\n\
-- FlowCraft writes the files under lib/ and pubspec.yaml when the project is exported again. It keeps any file you\n  changed since it last wrote it (it remembers what it wrote in .flowcraft/generated.json), so your edits stay,\n  but that file then no longer follows changes made in the builder.\n\
+- FlowCraft writes the files under lib/ and pubspec.yaml when the project is exported again. A generated file changed\n  since it last wrote it (it remembers what it wrote in .flowcraft/generated.json) is kept but reported as an\n  error and no longer follows the builder: never edit generated files, put custom code in lib/custom_code/.\n\
 - Never start `flutter run`, a server, a watcher or another persistent command in an AI turn. The person uses\n  Preview or Local Run in FlowCraft when ready. Finish after applying and checking the project.\n"
     );
     // FlowCraft's part of the file, between two lines it finds again: rewritten before each message, the person's
@@ -1609,7 +1609,14 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
             }
             app.ai.kept = export.kept.clone();
             if !export.kept.is_empty() && app.ai.turns == 0 {
-                chat.push(line(Role::Info, format!("Kept your changes in {} (they no longer follow the builder)", export.kept.join(", "))));
+                // Generated code changed by hand: an error each (crate::codegen::hand_edit_errors); the rest a notice.
+                let others: Vec<&str> = export.kept.iter().filter(|k| !crate::codegen::is_generated_code(k)).map(String::as_str).collect();
+                if !others.is_empty() {
+                    chat.push(line(Role::Info, format!("Kept your changes in {} (they no longer follow the builder)", others.join(", "))));
+                }
+                for e in crate::codegen::hand_edit_errors(&export.kept) {
+                    chat.push(line(Role::Error, e));
+                }
             }
         }
         // The agent still works on the builder's project (flowcraft/): it may well be asked to fix these errors.

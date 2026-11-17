@@ -2,6 +2,7 @@
 
 use crate::model::*;
 
+#[derive(Clone)]
 pub struct CodeFile {
     pub path: String,
     pub text: String,
@@ -3160,12 +3161,10 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     if project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(|root| uses_kind(root, Kind::PaginatedDataTable)) {
         v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_data_table.dart".into(), text: include_str!("flutter_flow_data_table.dart").into() });
     }
-    for p in &project.pages {
-        v.push(page_file(project, p));
-    }
-    for c in &project.components {
-        v.push(component_file(project, c));
-    }
+    // page_file and component_file, reusing the files whose inputs didn't change (crate::gen_cache).
+    let (pages, components) = crate::gen_cache::tree_files(project);
+    v.extend(pages);
+    v.extend(components);
     for d in &project.data_types {
         v.push(struct_file(d));
     }
@@ -3318,6 +3317,23 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     crate::file_editor::finish_export(project, dir, &kept)?;
     let skills = crate::skills::sync_workspace(project, dir)?;
     Ok((files.len()+images.len()+skills, kept))
+}
+
+/// Generated code is not edited by hand (PLAN_MIGRATION.md phase 7): of the files an export kept because someone
+/// changed them, the generated Dart and pubspec.yaml are each reported as an error, which says where custom code goes.
+/// The changed file itself is never overwritten nor deleted (Lock gives the generated version back). Platform files and
+/// images keep the plain notice: native edits have their own editor (crate::file_editor), as in FlutterFlow.
+pub fn hand_edit_errors(kept: &[String]) -> Vec<String> {
+    kept.iter().filter(|path| is_generated_code(path)).map(|path| format!(
+        "{path} was changed outside FlowCraft since it was generated: generated files aren't edited by hand. Put custom \
+         code in lib/custom_code/ (Custom Code), then Lock {path} to get the generated version back. Your version is kept \
+         until then, and no longer follows the builder."
+    )).collect()
+}
+
+/// Generated code: the Dart under lib/ and pubspec.yaml (not the platform files nor the images).
+pub fn is_generated_code(path: &str) -> bool {
+    path.starts_with("lib/") || path == "pubspec.yaml"
 }
 
 pub fn export(project: &Project, dir: &std::path::Path) -> std::io::Result<usize> {
@@ -4935,6 +4951,18 @@ mod tests {
         let v3 = vec![CodeFile { path: "lib/a.dart".into(), text: "three".into() }];
         assert_eq!(write_generated(&dir, &v3).unwrap(), (0, vec!["lib/a.dart".to_string()]));
         assert_eq!(std::fs::read_to_string(dir.join("lib/a.dart")).unwrap(), "edited by an agent");
+    }
+
+    /// A generated Dart file or pubspec.yaml changed by hand is an error saying where custom code goes; a changed
+    /// platform file or image isn't (native edits have their own editor).
+    #[test]
+    fn hand_edits_of_generated_code_are_errors() {
+        let kept = ["lib/pages/home/home_widget.dart", "pubspec.yaml", "android/app/src/main/AndroidManifest.xml", "assets/images/a.png"].map(String::from);
+        let errors = hand_edit_errors(&kept);
+        assert_eq!(errors.len(), 2);
+        assert!(errors[0].starts_with("lib/pages/home/home_widget.dart was changed outside FlowCraft"));
+        assert!(errors.iter().all(|e| e.contains("lib/custom_code/") && e.contains("Lock")));
+        assert!(hand_edit_errors(&[]).is_empty());
     }
 
     /// Brackets outside string literals must balance in every generated file.
