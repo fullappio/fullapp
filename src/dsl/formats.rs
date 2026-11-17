@@ -198,9 +198,24 @@ fn catalogue_line(d: &ActionDef) -> String {
     // Their arguments are params of their own, one per parameter of the custom code (`arguments` isn't read).
     if matches!(d.id, "custom_action" | "custom_function") {
         s.push_str(": name: the custom code's name; arg:<parameter>: each parameter's value, e.g. 'arg:oldIndex': '{{reorderableOldIndex}}'");
+    } else if d.id == "cloud_function_call" {
+        s.push_str(": name: a Firebase Cloud Function of the project (category 'Cloud Functions'); arg:<parameter>: each parameter's value. Its output has succeeded, errorCode, resultAsString, jsonBody and data ({{x.succeeded}}…). Needs Firebase (Settings › Firebase)");
+    } else if d.id == "supabase_edge_function_call" {
+        s.push_str(": name: a Supabase Edge Function of the project (category 'Edge Functions'); arg:<parameter>: each body value. Needs Supabase");
+    } else if d.id == "supabase_rpc_call" {
+        s.push_str(": function: a Postgres function of the Supabase schema (Settings › Supabase › Get Schema); arg:<argument>: each argument's value (one with a default in Postgres may be left out). Needs Supabase");
     } else if !d.params.is_empty() {
         s.push_str(": ");
         s.push_str(&d.params.iter().map(param_text).collect::<Vec<_>>().join("; "));
+    }
+    if d.id == "api_call" {
+        s.push_str("; or call: an API call of the API Calls tab (then method, url, headers and body aren't read), arg:<variable>: each of its variables' value; for a call processing a streaming response (Process Streaming Response): on_message, on_error, on_close: action block names run with the message (or error) as their data ({{data.serverSentEvent.data}}), key: the Stream Subscription Key that cancel_streaming_response cancels");
+    }
+    if d.id == "group_chat" {
+        s.push_str(" (users: a variable holding the users' document references, or one user's with users_mode 'Single User'; chat: the chat document's variable for 'Add Group Members' / 'Remove Group Members'; needs Firebase Auth and the 'chats' and 'chat_messages' collections)");
+    }
+    if d.id == "generate_current_page_link" {
+        s.push_str(" (short 'false': the app's deep link to the page, from App Details › Routing & Deep Linking; short links need FlutterFlow Dynamic Links)");
     }
     if d.id == "update_app_state" {
         s.push_str(&format!("; index: number or {{{{name}}}}, for {}", StateOp::ALL.iter().filter(|o| o.needs_index()).map(|o| format!("'{}'", o.label())).collect::<Vec<_>>().join(", ")));

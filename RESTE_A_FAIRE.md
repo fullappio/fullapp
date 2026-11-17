@@ -1,4 +1,4 @@
-# Ce qui manque pour que la reconstruction soit complète · 14 novembre 2026 (mis à jour)
+# Ce qui manque pour que la reconstruction soit complète · 14 novembre 2026 (mis à jour le 17 novembre)
 
 ## Ce qu'il reste à faire
 
@@ -15,12 +15,11 @@
    Chart, Media Display, Static Map, Language Selector, Place Picker, Staggered View, Swipeable Stack,
    Expandable et le lecteur PDF (l'original utilise ses propres classes ou d'autres paquets) ; intl
    reste « any » (l'original indique 0.20.3, le Flutter local impose 0.20.2).
-3. **Bloqué** : réponses d'API en continu et « Cancel Streaming Response » (le libellé du réglage
-   n'existe pas dans l'original) ; la suite de « Refactor Project » après « Create Commit ».
-4. **Impossible hors ligne** (compte et serveurs FlutterFlow) : 6 actions (Cloud Function, Supabase
-   Edge Function et RPC, Delete Data, Generate Current Page Link, Group Chat) et l'envoi de « Upload
-   Signature » ; 12 modules (compte et offres, communauté, marketplace, partage, éditeur Firestore,
-   commentaires, IA FlutterFlow).
+3. **Export Flutter encore réduit à un commentaire** : 51 actions du catalogue (voir § 2).
+4. **Impossible hors ligne** (compte et serveurs FlutterFlow) : les liens courts de « Generate Current
+   Page Link » (FlutterFlow Dynamic Links, service payant du compte) et le verrou de « Refactor
+   Project » entre plusieurs éditeurs ; 12 modules (compte et offres, communauté, marketplace,
+   partage, éditeur Firestore, commentaires, IA FlutterFlow).
 5. **Pas encore mesuré** : 82 valeurs de mechanics.json restent estimées (surtout des réglages propres
    à la reconstruction : limites de l'aperçu, largeurs de fenêtres, délais, réglages par défaut de
    l'IA) ; le comportement des valeurs face à l'original en marche.
@@ -41,10 +40,10 @@ paliers du zoom, durée d'animation par défaut, 12 versions exactes de paquets.
 - **Fait le 14/11/2026 (deuxième passe)** : effets « Shader Fill » exécutés dans le canevas avec leur vrai GLSL, texte en dégradé dessiné, défilement propre à chaque zone défilante dans l'aperçu, barres de défilement du thème (aperçu et export), menu développeur de l'original (Open in VS Code, Refactor Project → « Create Commit », Download Project YAMLs), option « Slidable » du ListTile avec « Open Slidable », couleurs « Accents », « Status » et sombres des 10 thèmes prédéfinis relevées, tailles des 60 appareils relevées, tailles par défaut du PageView, du Carousel et de la Signature, Font Awesome 11 (version de l'original), Google Maps et lecteur PDF exportés avec leurs vrais paquets (styles de carte de l'original).
 - **Fait le 14/11/2026 (troisième passe)** : effets « Shader Wrapper » appliqués à l'image de leur enfant, focus clavier dans l'aperçu, numéros de semaine et dates réservées du calendrier, composant de barre de navigation personnalisé (paramètres « Action », contrat et messages de l'original, création et export), marqueurs LatLng de Google Maps, proxy par défaut du lecteur PDF, « Show Tooltip on Focus » exporté, action blocks avec leurs propres paramètres, fichiers de thème dans « Download Project YAMLs », Signature et import Coolors corrigés d'après l'original, versions exactes des paquets relevées dans l'original, refus « Change undone » d'une colonne défilante impossible.
 - **Estimé faute de capture** : version de http imposée en « dependency_overrides », versions de just_audio et local_auth, nom et mise en page du composant de barre de navigation créé, mise en page de l'éditeur d'action block, marquage des dates réservées, façon dont l'original connaît le continent pour le proxy PDF. (Vérifiés depuis : seuils de défilement 50 / 120, largeur de la grille 1056, marges du Tab Bar en boutons.)
-- **Différences assumées** : l'onglet Font Awesome liste les icônes Solid et Regular, sans les logos de marques ; les drapeaux ne viennent que des codes de langue qui portent un pays ; le thème clair recolore l'éditeur sombre ; « Download Project YAMLs » n'écrit pas encore tous les réglages ni les propriétés de chaque widget ; après « Create Commit », la suite de « Refactor Project » n'est pas connue.
+- **Différences assumées** : l'onglet Font Awesome liste les icônes Solid et Regular, sans les logos de marques ; les drapeaux ne viennent que des codes de langue qui portent un pays ; le thème clair recolore l'éditeur sombre ; « Download Project YAMLs » n'écrit pas encore tous les réglages ni les propriétés de chaque widget (la vue « Refactor Project » ne peut donc changer que ce que ces fichiers écrivent et relisent).
 - **Vérifié absent de l'original** : un « widget par défaut » pour un emplacement Child Widget.
-- **Bloqué** : réponses d'API en continu et « Cancel Streaming Response » (le nom du réglage est introuvable dans l'original).
-- **Impossible hors ligne** : compte et offres, partage public, communauté, commentaires, Firestore hébergé, IA FlutterFlow, Cloud Functions, Supabase distant, liens dynamiques, chat de groupe, stockage en ligne.
+- **Fait le 17/11/2026** : les huit actions qui appellent les services du projet (Custom Cloud Function Call, Supabase Edge Function Call, Supabase Rpc Call, Delete Data, l'envoi d'Upload Signature, les réponses d'API en continu avec Cancel Streaming Response Subscription, Generate Current Page Link, Group Chat Action) : l'éditeur ne joint pas ces services (l'aperçu les simule), mais l'app exportée appelle le Firebase ou le Supabase du projet avec le code de l'original ; la suite de « Refactor Project » (vue de refactorisation).
+- **Impossible hors ligne** : compte et offres, partage public, communauté, commentaires, Firestore hébergé, IA FlutterFlow, liens courts FlutterFlow Dynamic Links, verrou de refactorisation entre éditeurs.
 - **Pas encore mesuré** : le comportement des valeurs de MECHANICS.md face à l'original en marche (la vérification le signale).
 
 
@@ -67,26 +66,25 @@ Liste établie à partir de l'inventaire des fonctions du programme original
 comparaisons avec ses captures et vidéos. Tout ce qui n'est pas listé ici est
 présent dans la reconstruction, ce qui ne prouve pas un comportement identique à 100 %.
 
-## 1. Actions encore absentes (7 sur 94)
+## 1. Actions encore absentes (0 sur 94)
 
 L'original compte en fait 94 actions (quatre n'avaient pas été comptées). « Scroll To » a été refait comme dans l'original (zone visée, pourcentage ou pixels, décalage, durée, courbe). « Scroll To Index » est ajouté : il fait défiler une liste générée jusqu'à un élément (alignement au début ou au milieu, avec ou sans animation), et la liste visée est exportée comme dans l'original en « ScrollablePositionedList » ; ses erreurs sont reprises. Les listes ont aussi maintenant, comme dans l'original, « Reorderable » (avec poignée par défaut, sur tout l'élément ou un composant, et l'action « On Reorder ») et « Start at End » (ouvrir la liste déjà en bas), avec leurs erreurs ; les listes ont aussi le séparateur en composant et l'espacement au début et à la fin ; les déclencheurs « On Scrolled To End », « On Scrolled To Start » et « On Scroll Direction Changed » sont faits (le seuil de fin de défilement est estimé) ; les actions « On Reorder » reçoivent l'ancien et le nouveau rang (« Old Index », « New Index »), et « On Scrolled To End / Start » la position et la longueur de défilement ; « On Scroll Direction Changed » reçoit aussi la direction (« Scroll Direction ») ; les valeurs de défilement et des éléments visibles (premier, dernier, liste des éléments visibles, position, longueur, direction) sont proposées dans « Widget State » ; dans l'aperçu, on peut maintenant glisser un élément pour le déplacer (« On Reorder » reçoit les mêmes rangs que dans l'app) et faire glisser une tuile pour montrer ses actions.
 
 Les actions de classe personnalisée (« Call Method », « Set Field », « Call Static Method », « Set Static Field ») sont faites : les classes sont lues dans le code Dart personnalisé ; l'instance se saisit comme une valeur, faute de type de variable « classe personnalisée ».
 
-Faisables hors ligne :
-- **Cancel Streaming Response Subscription** : arrêter une réponse d'API reçue en continu (les appels d'API en continu ne sont pas reproduits non plus).
+Les sept dernières sont faites le 17/11/2026 (`src/online_actions.rs`, MECHANICS.md « Actions calling online services ») : leur code exporté est celui des générateurs de l'original, relu dans sa table d'objets ; le panneau reprend ses libellés ; l'agent les lit et les écrit (format Dart, get_formats) ; chacune a les erreurs de l'original, dont celle d'un projet sans le service (Firebase, Firebase Auth, Supabase, liens profonds) :
+- **Custom Cloud Function Call** : `FirebaseFunctions…httpsCallable('<nom>').call({…})`, réponse typée `<Nom>CloudFunctionCallResponse` (succeeded, errorCode, resultAsString, jsonBody, data) ; la catégorie « Firebase Cloud Function » du sélecteur liste les fonctions du projet.
+- **Supabase Edge Function Call** et **Supabase Rpc Call** : `Supabase.instance.client.functions.invoke(…)` et `SupaFlow.client.rpc(…)` ; les Edge Functions se déclarent dans l'onglet Cloud Functions (« Supabase Edge Function », Verify JWT, paramètres) et s'exportent dans `supabase/functions/` ; les fonctions Postgres viennent du schéma importé par « Get Schema ».
+- **Delete Data** : `FirebaseStorage.instance.refFromURL(…).delete()` ou `deleteSupabaseFileFromPublicUrl(…)` selon la destination.
+- **Cancel Streaming Response Subscription**, avec les **réponses d'API en continu** : le réglage « Process Streaming Response » existe bien dans l'original (le libellé avait été mal cherché) ; l'action API Call appelle aussi un appel de l'onglet API Calls, avec ses variables, ses « Streaming Response Actions » et sa « Stream Subscription Key ». Seule différence : les trois rappels (On Message, On Error, On Close) sont des action blocks, qui reçoivent le message en `data`, car une action ne contient pas d'autres listes d'actions dans ce modèle.
+- **Generate Current Page Link** : Firebase Dynamic Links est arrêté (août 2025) et l'original le dit lui-même ; sans « Generate Short Link », il exporte le lien profond ordinaire de la page (schéma et hôte de « Routing & Deep Linking »), ce que fait la reconstruction ; les liens courts passent par FlutterFlow Dynamic Links, service payant hébergé par FlutterFlow (domaine attribué par ses serveurs) : l'action donne alors l'erreur de l'original.
+- **Group Chat Action** : `FFChatManager.instance.createChat / addGroupMembers / removeGroupMembers` sur la collection « chats », avec les vérifications de l'original (Firebase Auth, collections « chats » et « chat_messages », champs). Seul « Navigate to Chat Page » n'est pas repris : il ouvre la page de chat de FlutterFlow, alors que le widget ChatPage de la reconstruction est une boîte de remplacement.
 
-Liées à un service en ligne :
-- **Custom Cloud Function Call**, **Supabase Edge Function Call**, **Supabase Rpc Call** : ils appellent un serveur.
-- **Delete Data** : il supprime un média du stockage en ligne.
-- **Generate Current Page Link** : il passe par les liens dynamiques hébergés.
-- **Group Chat Action** : il utilise le chat de groupe Firebase.
+## 2. Actions présentes mais dont l'export Flutter est un commentaire (51)
 
-## 2. Action présente mais incomplète à l'export Flutter (1)
+L'envoi d'« Upload Signature » est fait (Firebase Storage, dossier de l'utilisateur, messages de l'original). En revanche, l'éditeur et l'aperçu ont ces 51 actions, mais leur export Flutter n'écrit qu'un commentaire (« needs its online service set up in the exported project ») : Firestore (Create / Update / Delete Document), Supabase (Insert / Update / Delete Row, Query Rows), SQLite Query, Refresh Database Request, Algolia Search, Simple Search, l'authentification (Login, Log Out, Create Account, Reset Password, Phone Sign In, Verify SMS Code, Update Email, Update Password, Delete User), Expand Image, Launch Map, Tab Bar, Clear Text Fields, Set Form Field, Reset Form Fields, Clear All/Select All, Color Picker, Walkthrough, Google Map, Update Text Scaling, Update App Badge Count, Download File, Google Analytics Event, Upload/Save Media, Clear Uploaded Data, Start / Stop Audio Recording, Trigger Push Notification, OneSignal, Stripe, Braintree, Razorpay, RevenueCat, AdMob, Gemini, AI Agent, Generate Image / Video, Text to Speech, Speech to Text. C'est un chantier à part entière (le code de chaque générateur est dans la table d'objets de l'original, comme pour les actions ci-dessus).
 
-- **Upload Signature** : l'image est préparée (et « Signature is empty. » s'affiche si elle est vide), mais l'envoi vers le stockage en ligne n'est pas reproduit.
-
-À noter aussi : la donnée d'un événement est transmise aux blocs d'actions avec son type exact ; les blocs d'actions ont maintenant leurs propres paramètres (nom, description, paramètres, actions) et sont exportés comme des fonctions.
+À noter aussi : la donnée d'un événement est transmise aux blocs d'actions avec son type exact ; les blocs d'actions ont maintenant leurs propres paramètres (nom, description, paramètres, actions) et sont exportés comme des fonctions, avec les imports des pages (un bloc qui contenait une action utilisant l'état ou les utilitaires de l'app ne compilait pas).
 
 ## 3. Modules qui dépendent des services en ligne de FlutterFlow (12)
 
@@ -99,7 +97,7 @@ Ils ne sont pas reconstruits, car ils demandent un compte et les serveurs Flutte
 
 ## 4. Éléments de l'éditeur dont le rôle n'est pas encore décodé
 
-- Dans le « Developer Menu » : ce que fait **Refactor Project** après « Create Commit » (Open in VS Code et Download Project YAMLs sont faits).
+Aucun. **Refactor Project** est fait le 17/11/2026 (`src/refactor.rs`) : après « Create Commit », l'original ouvre sa vue de refactorisation, décodée dans ses chaînes (sa mise en page n'est pas capturée) : les fichiers YAML du projet à modifier, « Search across files... » (Match Case, Match Whole Word, Use Regular Expression), « Replace with... » et « Replace All », « Find key references » (la clé d'une page, d'un composant ou d'un type de données), « Create Commit (N) » qui applique toutes les modifications (ou aucune, en disant quel fichier ne peut pas l'être) et garde une version, « Cancel refactor » (« Cancel the project refactor? », « Keep refactor »). Le verrou qui empêche les autres éditeurs de modifier le projet pendant ce temps est un service des serveurs FlutterFlow, sans objet pour un projet édité sur un seul ordinateur.
 
 ## 5. Valeurs encore estimées
 
@@ -114,6 +112,6 @@ Ils ne sont pas reconstruits, car ils demandent un compte et les serveurs Flutte
 
 Shader Wrapper et Shader Fill sont dans la palette (« Base Elements ») avec les 38 effets de l'original, leurs réglages et leur export (paquet material_palette) ; chaque effet a ses paramètres (valeurs et couleurs par défaut, curseurs) et les exporte comme l'original ; les shaders personnalisés sont faits ; les effets sont rendus dans l'éditeur avec leur vrai GLSL, y compris sur l'image de l'enfant d'un Shader Wrapper ; la couleur de fond n'a pas de réglage dans l'original (les réglages de toucher « Tap Animation » sont faits) ; l'action « Shader Animation » (démarrer, arrêter, relancer un shader) est faite comme dans l'original.
 
-Les textes peuvent être rendus sélectionnables (réglage « Selectable » d'un Text, ou « Enable Text Selection » pour toute l'app dans App Details), avec l'erreur de l'original quand un texte sélectionnable a des actions ; le Rich Text devient sélectionnable avec « Enable Text Selection » comme dans l'original ; la bordure de focus clavier (« Focus Configuration » dans l'onglet Documentation) est faite pour les widgets avec actions, avec la variante WidgetSpan du Rich Text ; l'ordre de focus, le groupe de parcours et l'exclusion du focus sont faits aussi, ainsi que les boutons et le parcours au clavier dans l'aperçu. Les réponses d'API en continu (et l'action « Cancel Streaming Response ») attendent : le libellé du réglage dans l'éditeur d'API n'est pas dans le programme de l'original.
+Les textes peuvent être rendus sélectionnables (réglage « Selectable » d'un Text, ou « Enable Text Selection » pour toute l'app dans App Details), avec l'erreur de l'original quand un texte sélectionnable a des actions ; le Rich Text devient sélectionnable avec « Enable Text Selection » comme dans l'original ; la bordure de focus clavier (« Focus Configuration » dans l'onglet Documentation) est faite pour les widgets avec actions, avec la variante WidgetSpan du Rich Text ; l'ordre de focus, le groupe de parcours et l'exclusion du focus sont faits aussi, ainsi que les boutons et le parcours au clavier dans l'aperçu. Les réponses d'API en continu (« Process Streaming Response ») et l'action « Cancel Streaming Response Subscription » sont faites (voir § 1).
 
 Le Text a maintenant « Animate Changes » (changements de style animés, 600 ms par défaut) comme l'original ; son dégradé de couleur (GradientText, dessiné aussi dans l'éditeur) et sa taille automatique (AutoSizeText) sont faits aussi ; « Text Overflow Replacement » est fait aussi.

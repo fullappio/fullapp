@@ -67,7 +67,8 @@ FreeType au lieu de CoreText, ≈ 1e-4 px), panneaux `golden/panels/<widget>/<ca
 pipette d'écran est celle d'AppKit ; les caractères absents d'Inter, ✕…, pris dans les polices de secours d'egui faute
 d'Arial Unicode), T5 `golden/code/medica/EXPORT_RESULT.linux.txt` (medica nomme une image par un chemin de /Users/…
 qui n'existe que sur le Mac). T6 sous Linux : `--check` échoue sur les 11 cas avec texte (images et décimales des
-boîtes de Flutter), boîtes du canevas à 100 % ; règle à décider.
+boîtes de Flutter), boîtes du canevas à 100 %. **Règle décidée le 17/11** : sous Linux, T6 ne juge que les boîtes
+(`--compare`) ; le Mac est la seule référence des pixels (les PNG des nouveaux cas sont refaits sur le Mac à la fusion).
 
 ---
 
@@ -1504,8 +1505,9 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
 
 - ☑ Cache de génération par fichier (empreinte de la page ou du composant) ; régénération partielle (`src/gen_cache.rs`,
   fusion 66642d6).
-- ☐ Les fichiers d'aide Dart passent dans une bibliothèque `flowcraft_runtime` pour que les pages exportées
-  restent courtes (décision à prendre : elle change le Dart exporté, donc la référence T5).
+- ✗ Les fichiers d'aide Dart passent dans une bibliothèque `flowcraft_runtime` pour que les pages exportées
+  restent courtes. **Décidé le 17/11 : non** ; l'export garde `lib/flutter_flow/` comme FlutterFlow (une bibliothèque
+  à part changerait le Dart exporté et l'éloignerait de l'original).
 - ☑ Les fichiers générés ne se modifient plus : une modification à la main est signalée comme une erreur
   (le code personnalisé va dans `lib/custom_code/`) (fusion 66642d6).
 - ☐ Suppression des anciens outils MCP JSON et de la conversion de format la plus ancienne si plus utilisée.

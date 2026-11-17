@@ -2147,6 +2147,8 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if pkgs.iter().any(|p| p.name == "permission_handler") {
         head.push_str("export 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
     }
+    // What the actions calling online services use (crate::online_actions).
+    head.push_str(&crate::online_actions::widget_exports(project));
     if http {
         head.push_str("import 'dart:convert';\nimport 'package:http/http.dart' as http;\n");
     }
@@ -3248,7 +3250,12 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
         a.push_str(&format!("\nFuture<dynamic> {n}(BuildContext context) async {{\n  // TODO: write this custom action\n  return null;\n}}\n"));
     }
     v.push(CodeFile { path: "lib/custom_code/actions/index.dart".into(), text: a });
-    let mut b = String::from("import 'package:flutter/material.dart';\n\n// Action blocks: reusable groups of actions.\n");
+    let mut b = String::from("import 'package:flutter/material.dart';\n");
+    // A defined block's actions are written as a page's: they use what pages import (and call other blocks).
+    if project.action_blocks.iter().any(|b| !b.actions.is_empty()) {
+        b.push_str("import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/actions/action_blocks.dart' as action_blocks;\n");
+    }
+    b.push_str("\n// Action blocks: reusable groups of actions.\n");
     // Defined blocks: their parameters as named arguments and their actions as the body.
     for block in &project.action_blocks {
         let name = crate::actions::ident(&block.name);
@@ -3273,6 +3280,8 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     v.push(crate::variable_sources::export_file(project));
     v.extend(crate::inspector_export::files(project));
     v.extend(crate::sources::export_files(project));
+    v.extend(crate::online_actions::export_files(project));
+    v.extend(crate::online_actions::edge_files(project));
     v.extend(crate::schema::extra_files(project));
     v.extend(crate::localization::export_files(project));
     v.extend(crate::project_settings::extra_export_files(project));

@@ -1420,7 +1420,9 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     let firestore_query = crate::inspector_export::uses_firestore(p);
     let location = uses_global(p, "Current Device Location");
     let supabase = auth && crate::settings::get(p, "auth.type", "Firebase Auth") == "Supabase" && crate::settings::get(p, "supabase.enabled", "false") == "true";
-    if remote || firebase_auth || firestore_query { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }
+    // The actions calling Firebase (Cloud Functions, Storage, chat) need it initialised too (crate::online_actions).
+    let firebase_actions = crate::online_actions::uses_firebase(p);
+    if remote || firebase_auth || firestore_query || firebase_actions { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }
     if remote { text.insert_str(0, "import 'package:firebase_remote_config/firebase_remote_config.dart';\n"); }
     if firebase_auth { text.insert_str(0, "import 'package:firebase_auth/firebase_auth.dart';\n"); }
     if supabase { text.insert_str(0, "import 'package:supabase_flutter/supabase_flutter.dart';\n"); }
@@ -1432,7 +1434,7 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     text.push_str("  String remoteString(String key) => (_remote[key] ?? '').toString();\n  int remoteInt(String key) => (_remote[key] as num?)?.toInt() ?? 0;\n  double remoteDouble(String key) => (_remote[key] as num?)?.toDouble() ?? 0.0;\n  bool remoteBool(String key) => _remote[key] == true;\n  dynamic remoteJson(String key) { final value = _remote[key]; return value is String ? jsonDecode(value) : value; }\n");
     text.push_str(if firebase_auth { "  bool get loggedIn => Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;\n" } else if supabase { "  bool get loggedIn => Supabase.instance.client.auth.currentUser != null;\n" } else { "  bool get loggedIn => false;\n" });
     text.push_str("  Future<void> initialize() async {\n");
-    if remote || firebase_auth || firestore_query {
+    if remote || firebase_auth || firestore_query || firebase_actions {
         text.push_str("    try { if (Firebase.apps.isEmpty) await Firebase.initializeApp(); } catch (error) { debugPrint('Firebase initialization failed: $error'); }\n");
     }
     if firebase_auth { text.push_str("    if (Firebase.apps.isNotEmpty) FirebaseAuth.instance.authStateChanges().listen((_) => notifyListeners());\n"); }

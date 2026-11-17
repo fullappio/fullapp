@@ -1129,16 +1129,18 @@ safeSetState(() { _ffValues['184'] = val; });
                     soundPlayer!.setUrl('').then((_) => soundPlayer!.play());
                     soundPlayer?.stop();
                     safeSetState(() { _ffSignatures['']?.clear(); });
-                    final uploadedSignatureUrlImage = await _ffSignatures['']?.toPngBytes();
-                    if (uploadedSignatureUrlImage == null) { showSnackbar(context, 'Signature is empty.'); return; }
-                    // Uploading needs the online storage service; the PNG bytes are in uploadedSignatureUrlImage.
-                    String? uploadedSignatureUrl;
                     // Start Audio Recording()  — needs its online service set up in the exported project
                     // Stop Audio Recording()  — needs its online service set up in the exported project
                     dynamic recordedAudio;
                     // Trigger Push Notification(page: 1)  — needs its online service set up in the exported project
                     // OneSignal Notification()  — needs its online service set up in the exported project
                     await Share.share('');
+                    final currentPageLink = (() {
+                      final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');
+                      return '' + uri.path +
+                          (uri.hasQuery ? '?${uri.query}' : '') +
+                          (uri.hasFragment ? '#${uri.fragment}' : '');
+                    })();
                     // Stripe Payment(amount: 1000, currency: usd)  — needs its online service set up in the exported project
                     dynamic paymentId;
                     // Braintree Payment(amount: 10, currency: USD)  — needs its online service set up in the exported project

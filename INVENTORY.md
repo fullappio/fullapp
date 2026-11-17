@@ -4,18 +4,18 @@ Source : les noms de fonctions du programme original (App.framework, SHA-256 f83
 
 ## Actions (94 dans l'original)
 
-intégré : 85 · non intégré : 8 · partiel : 1
+intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 17/11/2026 ; 51 actions intégrées s'exportent encore en commentaire, RESTE_A_FAIRE.md § 2)
 
 | Action (original) | Fonction | Dans la reconstruction | Statut | Remarque |
 |---|---|---|---|---|
-| Call Method / Set Field / Call Static Method / Set Static Field (`CustomInterfaceMethodCallActionClass`) | 0x244c680 | — | non intégré | appel de méthode/champ de classe personnalisée : non intégré |
-| Cancel Streaming Response Subscription (`CancelStreamingResponseSubscriptionActionClass`) | 0x244ad50 | — | non intégré | réponses API en flux continu : non intégré |
-| Custom Cloud Function Call (`CustomCloudFunctionCallActionClass`) | 0x244c9a4 | — | non intégré | appel de Cloud Function (service en ligne) : non intégré |
-| Delete Data (`DeleteDataActionClass`) | 0x244e614 | — | non intégré | suppression de média stocké en ligne : non intégré |
-| Generate Current Page Link (`GenerateCurrentPageLinkActionClass`) | 0x244fc5c | — | non intégré | liens dynamiques (service en ligne) : non intégré |
-| Group Chat Action (`ChatActionActionClass`) | 0x244b020 | — | non intégré | chat de groupe Firebase (service en ligne) : non intégré |
-| Supabase Edge Function Call (`SupabaseEdgeFunctionCallActionClass`) | 0x2454ddc | — | non intégré | Edge Functions Supabase (service en ligne) : non intégré |
-| Supabase Rpc Call (`SupabaseRpcCallActionClass`) | 0x24551c4 | — | non intégré | fonctions RPC Supabase (service en ligne) : non intégré |
+| Call Method / Set Field / Call Static Method / Set Static Field (`CustomInterfaceMethodCallActionClass`) | 0x244c680 | class_call_method, class_set_field, class_call_static_method, class_set_static_field | intégré | ajouté (src/custom_classes.rs) |
+| Cancel Streaming Response Subscription (`CancelStreamingResponseSubscriptionActionClass`) | 0x244ad50 | cancel_streaming_response | intégré | ajouté avec les réponses d'API en continu (« Process Streaming Response ») ; export selon le pool 0x6bbf0 |
+| Custom Cloud Function Call (`CustomCloudFunctionCallActionClass`) | 0x244c9a4 | cloud_function_call | intégré | ajouté ; export selon le pool 0x6b820…0x6b900 (cloud_functions) |
+| Delete Data (`DeleteDataActionClass`) | 0x244e614 | delete_data | intégré | ajouté ; Firebase Storage ou Supabase Storage (pool 0x6b270…0x6b290) |
+| Generate Current Page Link (`GenerateCurrentPageLinkActionClass`) | 0x244fc5c | generate_current_page_link | intégré | ajouté ; lien profond ordinaire (Firebase Dynamic Links arrêté) ; les liens courts FlutterFlow Dynamic Links dépendent du compte FlutterFlow |
+| Group Chat Action (`ChatActionActionClass`) | 0x244b020 | group_chat | intégré | ajouté ; FFChatManager sur Firestore (pool 0x6bb38…0x6bb90) |
+| Supabase Edge Function Call (`SupabaseEdgeFunctionCallActionClass`) | 0x2454ddc | supabase_edge_function_call | intégré | ajouté ; Edge Functions déclarées dans l'onglet Cloud Functions (pool 0x6b770…0x6b7c8) |
+| Supabase Rpc Call (`SupabaseRpcCallActionClass`) | 0x24551c4 | supabase_rpc_call | intégré | ajouté ; fonctions Postgres du schéma importé (pool 0x6b628…0x6b698) |
 | AI Agent (`AiAgentActionClass`) | 0x2449258 | ai_agent | intégré |  |
 | AdMob (`AdMobActionClass`) | 0x2448d24 | admob | intégré |  |
 | Add Local App Event Handler (`AddLocalAppEventHandlerActionClass`) | 0x2448bd4 | add_local_app_event_handler | intégré | ajouté ; export selon 0x1134ec0 |
@@ -97,7 +97,7 @@ intégré : 85 · non intégré : 8 · partiel : 1
 | Update State (`RebuildActionClass`) | 0x2451620 | rebuild | intégré |  |
 | Update Text Scaling Factor (`UpdateTextScalingFactorActionClass`) | 0x245605c | update_text_scaling | intégré |  |
 | Upload Data (`UploadDataActionClass`) | 0x2456200 | upload_save_media | intégré |  |
-| Upload Signature (`UploadSignatureActionClass`) | 0x2456614 | upload_signature | partiel | ajouté ; envoi vers le stockage en ligne non reproduit (export Flutter partiel) |
+| Upload Signature (`UploadSignatureActionClass`) | 0x2456614 | upload_signature | intégré | ajouté ; envoi vers Firebase Storage (dossier de l'utilisateur) selon 0x1166948 |
 | Validate Form (`ValidateFormActionActionClass`) | 0x24566e0 | validate_form | intégré |  |
 | Video Generation Agent (`AiVideoGenActionClass`) | 0x2449a30 | video_gen | intégré |  |
 | Wait (Delay) (`WaitActionActionClass`) | 0x24567ac | wait | intégré |  |

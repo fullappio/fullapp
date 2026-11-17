@@ -191,6 +191,7 @@ pub fn new_file(project: &Project, category: &str) -> SourceFile {
         "Widgets" => "CustomWidget",
         "Functions" => "customFunction",
         "Cloud Functions" => "cloudFunction",
+        crate::online_actions::EDGE => "edgeFunction",
         _ => "customAction",
     };
     let name = (1..)
@@ -218,6 +219,12 @@ pub fn new_file(project: &Project, category: &str) -> SourceFile {
     update_signature(&mut file);
     if category == "Cloud Functions" {
         file.source = crate::sources::cloud_boilerplate_with_region(&file, &crate::settings::get(project, "firebase.region", ""));
+    }
+    // A Supabase Edge Function verifies the caller's JWT unless turned off (Supabase's default); its code is Supabase's
+    // template.
+    if category == crate::online_actions::EDGE {
+        file.cloud.require_authentication = true;
+        file.source = crate::online_actions::edge_boilerplate(&file);
     }
     file
 }
@@ -289,6 +296,10 @@ pub fn managed_function(file: &mut SourceFile) {
 pub fn update_signature(file: &mut SourceFile) {
     if file.category == "Cloud Functions" {
         file.source = crate::sources::cloud_boilerplate(file);
+        return;
+    }
+    // An Edge Function's TypeScript is the person's: its definition never rewrites it.
+    if file.category == crate::online_actions::EDGE {
         return;
     }
     let body = file
@@ -984,7 +995,7 @@ pub fn definition_ui(ui: &mut Ui, file: &mut SourceFile) {
         if file.category != "Widgets" {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Return type");
-                egui::ComboBox::from_id_salt("ret").selected_text(&file.return_type).show_ui(ui, |ui| { for t in TYPES.iter().copied().chain((file.category == "Cloud Functions").then_some("JSON")).chain(std::iter::once("void")) { ui.selectable_value(&mut file.return_type, t.into(), t); } });
+                egui::ComboBox::from_id_salt("ret").selected_text(&file.return_type).show_ui(ui, |ui| { for t in TYPES.iter().copied().chain(crate::sources::is_server(file).then_some("JSON")).chain(std::iter::once("void")) { ui.selectable_value(&mut file.return_type, t.into(), t); } });
                 ui.checkbox(&mut file.return_list, "Is List"); ui.checkbox(&mut file.return_nullable, "Nullable");
             });
         }
