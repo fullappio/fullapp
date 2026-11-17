@@ -11,6 +11,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_palette/material_palette.dart';
 import '/flutter_flow/flutter_flow_data_table.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
+import 'package:badges/badges.dart' as badges;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -757,7 +758,7 @@ safeSetState(() { _ffValues['60'] = v; });
                 FFPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false),
                 CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall), progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
                 Container(width: 200.0, height: 40.0, padding: const EdgeInsets.symmetric(horizontal: 12.0), decoration: BoxDecoration(color: FlutterFlowTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, style: FlutterFlowTheme.of(context).bodyMedium, value: FFLocalizations.resolveCode(Localizations.localeOf(context)), onChanged: (v) { if (v != null) setAppLanguage(context, v); }, items: FFLocalizations.supportedLocales.map((locale) => DropdownMenuItem(value: locale.toString(), child: Text(locale.toString()))).toList()))),
-                Badge(isLabelVisible: true, label: Text('1', style: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), backgroundColor: FlutterFlowTheme.of(context).primary, textColor: Color(0xFFFFFFFF), padding: EdgeInsets.all(8.0), alignment: AlignmentDirectional.topEnd),
+                badges.Badge(badgeContent: Text('1', style: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: FlutterFlowTheme.of(context).primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),
                 Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: FlutterFlowTheme.of(context).primary, barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: FlutterFlowTheme.of(context).accent1))]))),
                 FFEmbed(kind: 'Live broadcast', url: '', height: 200.0),
                 FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['150'] ??= FlutterFlowTimerController()),
@@ -890,7 +891,6 @@ safeSetState(() { _ffValues['170'] = v; });
                   activeColor: FlutterFlowTheme.of(context).primary,
                   checkColor: FlutterFlowTheme.of(context).info,
                   side: BorderSide(width: 2, color: FlutterFlowTheme.of(context).alternate),
-                  checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
                   visualDensity: VisualDensity.compact,
                   dense: false,
                   controlAffinity: ListTileControlAffinity.trailing,

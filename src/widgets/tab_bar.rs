@@ -102,6 +102,9 @@ macro_rules! label_value {
     };
 }
 
+/// Text Align and Text Overflow Replacement of the two label styles: kept as in the original (decided 17/11).
+const NOT_EXPORTED_AS_ORIGINAL: &str = "shown in the panel and saved, but not exported, as in the original (TabBarCodeGen writes only labelStyle / unselectedLabelStyle, and a TextStyle has no alignment or overflow): no effect on the tabs";
+
 // Not `padding` / `elevation`: those stored fields are the widget's padding and a shadow.
 static PROPS: [PropSpec; 44] = [
     PropSpec { name: "tabBarStyle", label: "Tab Bar Style", ty: PropType::Choice(&["indicator", "button", "toggleButton"]), optional: false,
@@ -125,10 +128,10 @@ static PROPS: [PropSpec; 44] = [
     label_value!("labelFontSize", "Font Size", PropType::Number, "font_size", Some("font_size"), "0 keeps the theme style's size", font_size),
     label_value!("labelLineHeight", "Line Height", PropType::Number, "button.line_height", Some("line_height"), "a multiple of the font size; 0 keeps the theme's", button.line_height),
     label_value!("labelLetterSpacing", "Letter Spacing", PropType::Number, "button.letter_spacing", Some("letter_spacing"), "", button.letter_spacing),
-    PropSpec { name: "labelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: "shown in the panel, not exported", binding: None, fields: &["text_align"],
+    PropSpec { name: "labelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: NOT_EXPORTED_AS_ORIGINAL, binding: None, fields: &["text_align"],
         get: |p| align_value(p.text_align), set: |p, v| { p.text_align = align_from("labelTextAlign", v)?; Ok(()) } },
     label_value!("labelShadows", "Shadows", PropType::Object, "button.text_shadows", None, "a list of [x, y, blur]", button.text_shadows),
-    PropSpec { name: "labelOverflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: "shown in the panel, not exported", binding: None,
+    PropSpec { name: "labelOverflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
         fields: &["text_overflow"], get: |p| overflow_value(p.text_overflow), set: |p, v| { p.text_overflow = overflow_from("labelOverflow", v)?; Ok(()) } },
     label_value!("labelItalic", "Italic", PropType::Bool, "italic", None, "no row in the panel; exported in labelStyle", italic),
     label_value!("labelUnderline", "Underline", PropType::Bool, "underline", None, "no row in the panel; exported in labelStyle", underline),
@@ -140,11 +143,11 @@ static PROPS: [PropSpec; 44] = [
     bar_value!("unselectedLabelFontSize", "Font Size", PropType::Number, false, unselected_size, Some("unselected_size"), "0 keeps the theme style's size"),
     bar_value!("unselectedLabelLineHeight", "Line Height", PropType::Number, false, unselected_line_height, Some("unselected_line_height"), "0 keeps the theme's"),
     bar_value!("unselectedLabelLetterSpacing", "Letter Spacing", PropType::Number, false, unselected_letter_spacing, Some("unselected_letter_spacing"), ""),
-    PropSpec { name: "unselectedLabelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: "shown in the panel, not exported", binding: None,
+    PropSpec { name: "unselectedLabelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
         fields: &["tab_bar.unselected_align"], get: |p| align_value(p.tab_bar.unselected_align),
         set: |p, v| { p.tab_bar.unselected_align = align_from("unselectedLabelTextAlign", v)?; Ok(()) } },
     bar_value!("unselectedLabelShadows", "Shadows", PropType::Object, false, unselected_shadows, None, "a list of [x, y, blur]"),
-    PropSpec { name: "unselectedLabelOverflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: "shown in the panel, not exported", binding: None,
+    PropSpec { name: "unselectedLabelOverflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
         fields: &["tab_bar.unselected_overflow"], get: |p| overflow_value(p.tab_bar.unselected_overflow),
         set: |p, v| { p.tab_bar.unselected_overflow = overflow_from("unselectedLabelOverflow", v)?; Ok(()) } },
     bar_color!("indicatorColor", "Color", indicator_color, Some("indicator_color"), "the indicator's colour (indicator style)"),
@@ -709,6 +712,17 @@ fn tab_code(g: &Gen, tab: &Node) -> Call {
 mod tests {
     use crate::model::{ColorRef, Kind, Node, Project, TabBarStyle, TextAlignment, TextOverflowMode};
     use serde_json::{json, Value};
+
+    /// Decided 17/11: the label styles' Text Align and Text Overflow Replacement stay as in the original (shown, saved,
+    /// not exported: TabBarCodeGen writes only labelStyle / unselectedLabelStyle); their help says so.
+    #[test]
+    fn label_align_and_overflow_say_they_are_not_exported_as_in_the_original() {
+        let schema = crate::widgets::schema(Kind::TabBar).unwrap();
+        for name in ["labelTextAlign", "labelOverflow", "unselectedLabelTextAlign", "unselectedLabelOverflow"] {
+            let help = schema["props"][name]["help"].as_str().unwrap();
+            assert!(help.contains("as in the original") && help.contains("no effect on the tabs"), "{name}: {help}");
+        }
+    }
 
     #[test]
     fn the_schemas_tell_every_prop() {
