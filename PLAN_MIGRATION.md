@@ -1314,12 +1314,78 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   d'espaces : à mesurer au banc T7). Il est plus court que le project.json indenté que l'agent édite sans MCP sur 7
   projets sur 8 (de 7 à 42 % ; tiny, 2 widgets, est 28 % plus long à cause des champs de sa page). Le gain attendu du
   Dart est dans la justesse (l'agent écrit du Flutter), à vérifier en T7.
-- ☐ **Commandes de l'agent** : `flowcraft check` (essai à blanc, diagnostics) et `flowcraft apply` (application
-  comme une seule commande annulable, avec contrôle de révision et version enregistrée).
-- ☐ **MCP** : `get_schema`, `get_page_dart`, `apply_page_dart`, `validate`, `get_diagnostics`,
-  `get_widget_code` ; les anciens outils JSON restent un temps pour compatibilité.
-- ☐ **Contexte de l'agent** : `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` réécrits ; `PROJECT_CONTEXT.md`
-  (pages, composants, état, thème) ; code généré fourni en lecture seule dans `generated_code/`.
+- ☑ **Espace de travail Dart** (17/11, étape 2) : au début de chaque tour, `write_project_file` écrit aussi
+  `flowcraft/dsl/pages/<page>.dart`, `flowcraft/dsl/components/<composant>.dart` et `flowcraft/dsl/README.md`
+  (`dsl::workspace::write_files`). Noms en snake_case ASCII (`TasksPage` → `tasks_page.dart`) ; un nom partagé ou sans
+  lettre prend l'id (`home_page_12`). Écrit deux fois : les mêmes octets ; un fichier juste n'est pas réécrit ; les
+  `.dart` de pages supprimées sont retirés. Pendant le tour, `dsl::workspace::refresh` tient à jour les fichiers que
+  l'agent n'a pas touchés après un outil MCP ou un `--apply-dart` (celui qu'il modifie reste). Exemple (tasks) :
+  `flowcraft/dsl/README.md`, `pages/tasks_page.dart`, `pages/page2.dart`, `components/component1.dart`.
+- ☑ **Commandes de l'agent** (17/11) : `--check-dart <fichier ou dossier>` (essai à blanc) et `--apply-dart` (dans
+  `main.rs`, comme `--check-project` ; `dsl::workspace::check`). Les fichiers sont lus dans l'ordre contre le
+  project.json le plus proche au-dessus, chacun comme une commande (`PutPage` / `PutComponent`, nouvelles dans
+  `commands.rs` ; page remplacée : celle de l'id déclaré, sinon du nom, sinon ajoutée ; elle garde son id), puis le
+  rapport de `--check-project` sur le projet obtenu (`ai_builder::project_report`, problèmes connus à part).
+  `--apply-dart` écrit project.json (format 2) : le guetteur, `apply_pending` et `merge_agent` l'amènent dans
+  l'éditeur, **sans nouveau chemin** (donc fusion avec les changements de la personne, version « Before AI » du tour,
+  une annulation). Une erreur dans un fichier (`fichier:ligne:colonne: …`), une erreur nouvelle du projet ou deux
+  fichiers pour une page : code 1, rien d'écrit. Les fichiers appliqués sont réécrits comme FlowCraft les écrit
+  (ids des nouveaux widgets) ; le fichier d'une nouvelle page prend le nom de la page. Sorties :
+  ```
+  $ --check-dart flowcraft/dsl
+  ERROR: 1 problem in the Dart files, nothing was checked further:
+  flowcraft/dsl/pages/tasks_page.dart:51:7: unknown widget Txt; did you mean Text?
+  $ --apply-dart flowcraft/dsl
+  flowcraft/dsl/pages/tasks_page.dart: page TasksPage (id 110), changed
+  2 files unchanged
+  OK: 2 pages, 19 widgets, 38 generated files
+  Applied to flowcraft/project.json: FlowCraft brings it into the builder (merged with the person's changes).
+  The files applied are rewritten as FlowCraft reads them: new widgets have their ids.
+  ```
+  Pas de commande « flowcraft » à part ni de contrôle de révision : la fusion à trois versions de la phase 2 suffit.
+  Corrigé au passage : un processus hors éditeur (CLI, serveur MCP) comptait les ids depuis 1, un widget neuf pouvait
+  reprendre l'id d'un widget existant (`model::bump_ids` au chargement ; `apply_pending` aussi après la fusion).
+- ☑ **MCP** (17/11) : `get_page_dart(page)` (page ou composant, nom ou id → le texte du fichier) et
+  `apply_page_dart(page, dart)` (lu, posé comme une seule commande, donc une écriture de project.json et une
+  annulation ; une page inconnue est ajoutée ; au moindre problème rien ne change et chaque problème est dit avec
+  ligne:colonne ; renvoie les avertissements et les diagnostics comme `get_diagnostics`). Tous les anciens outils
+  restent (`get_schema`, `get_diagnostics`, `get_widget_code` existaient déjà) ; `validate` n'a pas été ajouté :
+  `get_diagnostics` et `apply_page_dart` le font.
+- ☑ **Contexte de l'agent** (17/11) : `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` réécrits (`write_agent_files_for`) :
+  pages et composants = fichiers Dart de `flowcraft/dsl/`, props aux noms Flutter (`get_schema`), ids gardés,
+  `--check-dart` puis `--apply-dart` (ou `get_page_dart` / `apply_page_dart`), état de l'app / types de données /
+  thème par MCP ou project.json, règles d'avant gardées. La partie de FlowCraft est entre deux lignes repères,
+  réécrite à chaque message, les notes de la personne gardées (avant, un AGENTS.md à jour n'était jamais réécrit).
+  `PROJECT_CONTEXT.md` et `generated_code/` **non faits** : `get_project` et lib/ (déjà dans le dossier) en tiennent
+  lieu ; à décider après T7.
+- ☑ **Moins de bruit** (17/11) : dans les vues de l'agent seulement (`get_page`, Dart), la racine d'une page est
+  comparée à celle d'une page neuve (`storage::page_root_template` : modèle du type plus `model::new_page_root`, que
+  `Page::new` utilise) ; relue du même modèle (`ai_builder::fix_page_root`). Plus de `height_mode: 'Fill', width_mode:
+  'Fill'` sur chaque page. Format enregistré inchangé (T5 identique) ; aller-retour exact vérifié (JSON :
+  `page_roots_read_back_the_same_against_a_new_pages_root`, Dart : `every_page_and_component_reads_back_the_same`).
+- **Tailles en tokens** (`cargo test dart_view_sizes -- --ignored --nocapture`), plus grande page de chaque projet,
+  « caractères / 4 · motif » où le motif est `[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+|\s+|[^\sA-Za-z\d]` (une suite
+  d'espaces = 1 token) :
+
+  | projet | page | widgets | get_page (JSON compact) | JSON indenté (project.json) | Dart | Dart sans indentation |
+  |---|---|---|---|---|---|---|
+  | kitchen_sink | HomePage | 151 | 6 297 · 12 486 | 16 605 · 15 925 | 12 199 · 12 419 | 5 596 · 12 418 |
+  | ai_small | HomePage | 5 | 712 · 1 413 | 1 328 · 1 841 | 1 219 · 1 908 | 878 · 1 907 |
+  | medica | DoctorsPage | 194 | 21 481 · 46 000 | 95 735 · 60 440 | 55 771 · 48 454 | 20 684 · 48 453 |
+  | rendez_vous | HomePage | 77 | 6 899 · 14 142 | 27 660 · 17 788 | 20 606 · 15 320 | 6 681 · 15 319 |
+  | tasks | TasksPage | 11 | 1 010 · 2 076 | 1 956 · 2 632 | 1 521 · 2 484 | 1 125 · 2 483 |
+  | tiny | HomePage | 2 | 204 · 434 | 441 · 565 | 564 · 893 | 386 · 892 |
+  | travel_app | SavedPage | 36 | 3 304 · 7 098 | 8 985 · 9 009 | 5 579 · 7 584 | 3 308 · 7 583 |
+  | vocostar | UserPlayerMedia | 29 | 1 016 · 1 981 | 3 012 · 2 607 | 1 892 · 2 250 | 1 064 · 2 249 |
+
+  Lecture : compté par le motif, l'indentation ne coûte presque rien (une suite d'espaces = 1 token), le Dart vaut
+  0,99 à 1,2 fois `get_page` (1,35 et 2,1 sur les deux plus petites pages, à cause des champs de la page) et moins que
+  le project.json indenté sur 6 projets sur 8 (−6 à −22 %). Le motif compte plus que caractères / 4 pour le
+  JSON compact (chaque `"`, `:`, `,` est un token) : l'écart réel sera mesuré en T7 avec le tokeniseur de l'agent.
+  Espace de travail écrit à chaque tour (build release) : medica 14 fichiers, 1,1 Mo, 0,64 s ; vocostar 40 fichiers,
+  0,22 s ; les autres moins de 0,1 s.
+- ☐ **Reste à valider : le banc T7** (vrais agents sur une vingtaine de demandes, avec le compte de la personne) :
+  essais ratés, temps et tokens, Dart contre JSON / MCP. Rien n'en a été lancé.
 - Portes : T1 à T5, T7 (objectif : moins d'essais ratés et moins de tokens qu'en phase 1).
 
 ## Phase 7 · Nettoyage et vitesse (≈ 1 à 2 semaines)

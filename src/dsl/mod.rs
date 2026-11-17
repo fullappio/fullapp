@@ -22,9 +22,7 @@
 //! `ai_builder::complete_page`), so the Dart view and the JSON view are one and the same data.
 //!
 //! Only pages and components are written in Dart; app state, data types, theme and settings stay JSON (MCP) for now.
-
-// Step 1 of phase 6: the format alone. The agent's commands and MCP tools use it in step 2.
-#![allow(dead_code)]
+//! The agent's files, `--check-dart` / `--apply-dart` and the MCP tools: `workspace`.
 
 mod parse;
 pub mod workspace;
