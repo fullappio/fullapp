@@ -16,15 +16,15 @@ text 1465.4 8978.5 b4b4b4ff "Help"
 rect 1381.7 8974 55.7 24 fill 00000000 stroke 0 00000000
 text 1381.7 8979 b4b4b4ff "\u{e077}"
 text 1399.7 8978.5 b4b4b4ff "1 Error"
-rect 1299.2 8974 72.5 24 fill 00000000 stroke 0 00000000
-text 1299.2 8979 b4b4b4ff "\u{e193}"
-text 1317.2 8978.5 b4b4b4ff "Warnings"
-rect 1198.7 8974 90.5 24 fill 00000000 stroke 0 00000000
-text 1198.7 8979 b4b4b4ff "\u{e1c2}"
-text 1216.7 8978.5 b4b4b4ff "Suggestions"
-rect 1107.1 8974 81.5 24 fill 00000000 stroke 0 00000000
-text 1107.1 8979 b4b4b4ff "\u{e117}"
-text 1125.1 8978.5 b4b4b4ff "Comments"
+rect 1296.1 8974 75.6 24 fill 00000000 stroke 0 00000000
+text 1296.1 8979 b4b4b4ff "\u{e193}"
+text 1314.1 8978.5 b4b4b4ff "1 Warning"
+rect 1195.6 8974 90.5 24 fill 00000000 stroke 0 00000000
+text 1195.6 8979 b4b4b4ff "\u{e1c2}"
+text 1213.6 8978.5 b4b4b4ff "Suggestions"
+rect 1104 8974 81.5 24 fill 00000000 stroke 0 00000000
+text 1104 8979 b4b4b4ff "\u{e117}"
+text 1122 8978.5 b4b4b4ff "Comments"
 shape inf inf -inf -inf
 shape inf inf -inf -inf
 rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
