@@ -301,3 +301,11 @@ pub fn material(t: &mut BoxTree, spec: MaterialSpec, child: Option<BoxId>) -> Bo
 pub fn input_padding(t: &mut BoxTree, min: super::geom::Size, child: Option<BoxId>) -> BoxId {
     single(t, Prim::InputPadding(min), child, "_InputPadding")
 }
+
+/// `RotatedBox(quarterTurns:)`: the layout turned (`Prim::RotatedBox`), the paint turned about the box's centre.
+pub fn rotated_box(t: &mut BoxTree, quarter_turns: u8, child: Option<BoxId>) -> BoxId {
+    let b = single(t, Prim::RotatedBox { quarter_turns }, child, "RotatedBox");
+    let angle = quarter_turns as f64 * std::f64::consts::FRAC_PI_2;
+    t.node_mut(b).paint = Paint::Transform(Transform::rotate(angle, Alignment::CENTER));
+    b
+}

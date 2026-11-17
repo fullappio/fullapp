@@ -837,6 +837,15 @@ mod tests {
             // The back face at rest, edge-on (rotateY(pi / 2)): a box without width at the card's centre.
             c("flippable_card", "both_faces", s, col(vec![kids(w(Kind::FlippableCard, &|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; p.height_mode = SizeMode::Fixed; p.height = 100.0; }),
                 vec![fill("Primary"), fill("Secondary")])])),
+            // fl_chart 1.0.0: bars, a pie, a straight dashed line with its dots, grid and border, axis names, a legend.
+            c("chart", "bar", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("type", "Bar"), ("w", "220"), ("h", "140")]))])),
+            c("chart", "pie", [240.0, 200.0], col(vec![w(Kind::Chart, &|p| spec(p, &[("type", "Pie"), ("w", "200"), ("h", "180")]))])),
+            c("chart", "line_grid", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "140"), ("grid", "true"), ("border", "true"),
+                ("curved", "false"), ("dashed", "true"), ("dots", "true"), ("fill_below", "false")]))])),
+            c("chart", "titles", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "150"), ("x_title", "Days"), ("y_title", "Sales")]))])),
+            c("chart", "legend", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "140"), ("legend_on", "true"), ("legend", "Sales")]))])),
+            c("chart", "labels", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "150"), ("x_labels", "true"), ("x_interval", "1"), ("y_labels", "true"),
+                ("y_interval", "2"), ("y_reserved", "28"), ("x_reserved", "22")]))])),
         ]
     }
 

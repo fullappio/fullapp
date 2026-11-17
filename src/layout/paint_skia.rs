@@ -306,6 +306,10 @@ fn sk_paint(paint: &super::sketch::SketchPaint) -> Paint {
     if let Some((g, r)) = &paint.shader {
         p.set_shader(shader(g, r));
     }
+    if let Some(d) = &paint.dash {
+        let intervals: Vec<f32> = d.iter().map(|v| *v as f32).collect();
+        p.set_path_effect(skia_safe::PathEffect::dash(&intervals, 0.0));
+    }
     p
 }
 

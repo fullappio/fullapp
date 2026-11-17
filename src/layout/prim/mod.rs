@@ -94,6 +94,9 @@ pub enum Prim {
     Chip(forms::ChipSpec),
     /// sticky_headers' `RenderStickyHeader` (children: the content, then the header), `overlapHeaders`.
     StickyHeader { overlap: bool },
+    /// `RenderRotatedBox`: the child laid out in the constraints turned a quarter (an odd count), the box its size
+    /// turned, the child centred (its paint turned by the box's `Paint::Transform`).
+    RotatedBox { quarter_turns: u8 },
 }
 
 impl Prim {
@@ -123,6 +126,7 @@ impl Prim {
             Prim::InputDecorator(_) => "_RenderDecoration",
             Prim::Chip(_) => "_RenderChip",
             Prim::StickyHeader { .. } => "RenderStickyHeader",
+            Prim::RotatedBox { .. } => "RenderRotatedBox",
         }
     }
 }
@@ -247,6 +251,17 @@ fn perform(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
         Prim::InputDecorator(s) => forms::decorator_perform(t, id, &s, c, dry),
         Prim::Chip(s) => forms::chip_perform(t, id, &s, c, dry),
         Prim::StickyHeader { overlap } => sticky::perform(t, id, overlap, c, dry),
+        Prim::RotatedBox { quarter_turns } => {
+            let odd = quarter_turns % 2 == 1;
+            let Some(child) = first_child(t, id) else { return c.smallest() };
+            let cc = if odd { Constraints { min_w: c.min_h, max_w: c.max_h, min_h: c.min_w, max_h: c.max_w } } else { c };
+            let cs = layout(t, child, cc, dry);
+            let size = if odd { Size::new(cs.h, cs.w) } else { cs };
+            if !dry {
+                t.nodes[child.index()].offset = crate::layout::geom::Offset::new((size.w - cs.w) / 2.0, (size.h - cs.h) / 2.0);
+            }
+            size
+        }
         other => basic::perform(t, id, &other, first_child(t, id), c, dry),
     }
 }
@@ -265,6 +280,19 @@ fn compute_intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) ->
         Prim::InputDecorator(s) => forms::decorator_intrinsic(t, id, &s, dim, extent),
         Prim::Chip(s) => forms::chip_intrinsic(t, id, &s, dim, extent),
         Prim::StickyHeader { overlap } => sticky::intrinsic_size(t, id, overlap, dim, extent),
+        Prim::RotatedBox { quarter_turns } => {
+            let turned = if quarter_turns % 2 == 1 {
+                match dim {
+                    Intrinsic::MinWidth => Intrinsic::MinHeight,
+                    Intrinsic::MaxWidth => Intrinsic::MaxHeight,
+                    Intrinsic::MinHeight => Intrinsic::MinWidth,
+                    Intrinsic::MaxHeight => Intrinsic::MaxWidth,
+                }
+            } else {
+                dim
+            };
+            first_child(t, id).map_or(0.0, |c| intrinsic(t, c, turned, extent))
+        }
         other => basic::intrinsic_size(t, &other, first_child(t, id), dim, extent),
     }
 }
@@ -281,7 +309,7 @@ fn compute_dry_baseline(t: &mut BoxTree, id: BoxId, c: Constraints, which: TextB
         // Their dry baseline: a real layout of a copy is not available; the dry layout positions nothing, so the
         // boxes answer with the real one when laid out (none of the export's parents asks for it dry).
         Prim::ListTile(_) | Prim::InputDecorator(_) | Prim::Chip(_) => None,
-        Prim::StickyHeader { .. } => None,
+        Prim::StickyHeader { .. } | Prim::RotatedBox { .. } => None,
         other => basic::baseline_dry(t, &other, first_child(t, id), c, which),
     }
 }
@@ -303,7 +331,7 @@ fn compute_actual_baseline(t: &mut BoxTree, id: BoxId, which: TextBaseline) -> O
         Prim::ListTile(s) => forms::list_tile_baseline(t, id, &s, which),
         Prim::InputDecorator(s) => forms::decorator_baseline(t, id, &s, which),
         Prim::Chip(_) => first_baseline(t, id, which),
-        Prim::StickyHeader { .. } => None,
+        Prim::StickyHeader { .. } | Prim::RotatedBox { .. } => None,
         Prim::Leaf(_) => None,
         Prim::Custom(c) => c.baseline(t.nodes[id.index()].size, which),
         Prim::Offstage(true) => None,

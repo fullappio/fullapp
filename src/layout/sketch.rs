@@ -150,19 +150,25 @@ pub struct SketchPaint {
     pub stroke: Option<Stroke>,
     pub shader: Option<(ShaderGradient, Rect)>,
     pub anti_alias: bool,
+    /// Dash intervals (on, off, …) along the path, from its start (`dashPath` / `DashPathEffect`).
+    pub dash: Option<Vec<f64>>,
 }
 
 impl SketchPaint {
     pub fn fill(color: u32) -> SketchPaint {
-        SketchPaint { color, stroke: None, shader: None, anti_alias: true }
+        SketchPaint { color, stroke: None, shader: None, anti_alias: true, dash: None }
     }
     pub fn stroke(color: u32, width: f64, cap: Cap) -> SketchPaint {
-        SketchPaint { color, stroke: Some(Stroke { width, cap, join: Join::Miter }), shader: None, anti_alias: true }
+        SketchPaint { color, stroke: Some(Stroke { width, cap, join: Join::Miter }), shader: None, anti_alias: true, dash: None }
     }
     pub fn with_join(mut self, join: Join) -> SketchPaint {
         if let Some(s) = &mut self.stroke {
             s.join = join;
         }
+        self
+    }
+    pub fn with_dash(mut self, dash: Option<Vec<f64>>) -> SketchPaint {
+        self.dash = dash.filter(|d| d.len() >= 2 && d.iter().any(|v| *v > 0.0));
         self
     }
     /// How far the paint reaches out of the path (half a stroke, more at a miter join).
