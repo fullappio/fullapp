@@ -102,7 +102,7 @@ famille, par widget, par cas, et les pires boîtes de chaque cas).
 Carte des différences : référence | canevas | différences. Dans la troisième, la référence pâlie, en rouge les pixels
 au-delà de la tolérance (plus saturé = plus loin), en vert les boîtes de la référence, en magenta celles du canevas.
 
-## Chiffres de départ (17/11/2026, canevas de `dedae41`)
+## Chiffres de départ (17/11/2026, canevas de `c057d9d`)
 
 | Widget | Cas | Pixels | Contenu | Mise en page |
 |---|---:|---:|---:|---:|
@@ -242,7 +242,7 @@ golden/canvas/run.sh --compare                                              # bo
 FLOWCRAFT_EXACT_CANVAS=1 T6_DUMP=<dossier> golden/canvas/run.sh --compare   # boîtes du moteur exact
 ```
 
-### Chiffres de départ (17/11/2026, canevas de `11fdf6d`, boîtes des `Placed`)
+### Chiffres de départ (17/11/2026, canevas de `646b2c1`, boîtes des `Placed`)
 
 | Famille | Cas | Boîtes | Pixels | Contenu | Mise en page |
 |---|---:|---:|---:|---:|---:|

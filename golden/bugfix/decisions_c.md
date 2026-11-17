@@ -6,7 +6,7 @@ lot 3). La personne a choisi l'option A.
 
 | Widget | Bug | Issue |
 |---|---|---|
-| SlidableListTile | Une ListTile rendue Slidable garde ses props, mais l'export ne lit que le style du thème `style` (Body Medium pour une ListTile : le titre passe de Title Large à bodyMedium) ; les looks du titre et du sous-titre, l'icône de tête, la taille et la couleur de l'icône de fin, Content Padding, les coins et Dense sont ignorés, et le panneau ne les montre plus (vu dans le test) | **Corrigé le 17/11** (`2d092cb`) : option A, comme l'original (FFSlidableListTileClass 0xee7280 est une ListTile avec Slidable, ListTileCodeGen 0x45ab84) : la SlidableListTile garde son type mais a les props, le panneau (Style Properties, Title, Subtitle, Leading / Trailing Icon Properties, puis Slidable Properties) et le code de la ListTile, écrit dans le Slidable ; l'interrupteur Slidable garde tout le réglage. Format 3 : les tuiles des fichiers de format 1 et 2 s'ouvrent montrant ce qu'elles montraient (`style` / `subtitle_style` deviennent les styles de thème des looks ; ce qu'elles ne montraient ni n'exportaient redevient celui d'une tuile neuve). Aucun modèle changé. L'agent lit et écrit les noms de la ListTile (titleStyle / subtitleStyle au lieu de titleThemeStyle / subtitleThemeStyle) |
+| SlidableListTile | Une ListTile rendue Slidable garde ses props, mais l'export ne lit que le style du thème `style` (Body Medium pour une ListTile : le titre passe de Title Large à bodyMedium) ; les looks du titre et du sous-titre, l'icône de tête, la taille et la couleur de l'icône de fin, Content Padding, les coins et Dense sont ignorés, et le panneau ne les montre plus (vu dans le test) | **Corrigé le 17/11** (`2fcc64a`) : option A, comme l'original (FFSlidableListTileClass 0xee7280 est une ListTile avec Slidable, ListTileCodeGen 0x45ab84) : la SlidableListTile garde son type mais a les props, le panneau (Style Properties, Title, Subtitle, Leading / Trailing Icon Properties, puis Slidable Properties) et le code de la ListTile, écrit dans le Slidable ; l'interrupteur Slidable garde tout le réglage. Format 3 : les tuiles des fichiers de format 1 et 2 s'ouvrent montrant ce qu'elles montraient (`style` / `subtitle_style` deviennent les styles de thème des looks ; ce qu'elles ne montraient ni n'exportaient redevient celui d'une tuile neuve). Aucun modèle changé. L'agent lit et écrit les noms de la ListTile (titleStyle / subtitleStyle au lieu de titleThemeStyle / subtitleThemeStyle) |
 
 ## Modèle choisi et pourquoi
 
@@ -60,7 +60,7 @@ Les deux tests de conversion échouent sans l'étape (vérifié).
 ## Export, panneau, agent
 
 - Export : `golden/widgets/list_tiles.dart` (six SlidableListTile seulement) et T5 (kitchen_sink, une tuile : 2 lignes
-  changées, 2 ajoutées) ; explications ligne à ligne dans le message de `2d092cb`.
+  changées, 2 ajoutées) ; explications ligne à ligne dans le message de `2fcc64a`.
 - Panneau : 7 références `golden/panels/slidable_list_tile/*` ré-enregistrées (le panneau de la ListTile plus Slidable
   Properties) ; `list_tile/*` identiques. Configuration « styled » réglée dans les looks.
 - Agent : les props d'une SlidableListTile sont celles de la ListTile (`titleStyle`, `subtitleStyle`, `contentPadding`,
