@@ -1,0 +1,7 @@
+{
+  "name": "cloud-functions",
+  "private": true,
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "dependencies": { "firebase-admin": "*", "firebase-functions": "*" }
+}

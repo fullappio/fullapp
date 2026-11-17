@@ -1172,7 +1172,7 @@ fn file_explorer(app: &mut FlowApp, ui: &mut Ui) {
         let components: Vec<_> = app.project.components.iter().filter(|component| component.name.to_lowercase().contains(&query))
             .filter(|c|!folder_config.folders.iter().any(|f|f.components.contains(&c.id)))
             .map(|component| (component.id, component.name.clone())).collect();
-        let custom: Vec<_> = app.project.custom_code.iter().enumerate().filter(|(_, file)| file.category!="Cloud Functions" && file.name.to_lowercase().contains(&query))
+        let custom: Vec<_> = app.project.custom_code.iter().enumerate().filter(|(_, file)| !crate::sources::is_server(file) && file.name.to_lowercase().contains(&query))
             .filter(|(_,file)|!query.is_empty()||!folder_config.folders.iter().any(|f|f.sources.contains(&crate::sources::source_path(file))))
             .map(|(index, file)| (index, file.name.clone(), file.category == "Widgets")).collect();
         for folder in &folder_config.folders {

@@ -730,9 +730,12 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     if get(p, "supabase.enabled", "false") == "true" {
         add("supabase_flutter", "^2.0.0", "Supabase integration".into());
     }
+    for (name, version, reason) in crate::online_actions::packages(p) {
+        add(name, version, reason.into());
+    }
     for file in &p.custom_code {
         // Cloud functions aren't Dart of the app; excluded files aren't compiled.
-        if file.category == "Cloud Functions" || file.exclude {
+        if file.category == "Cloud Functions" || file.category == crate::online_actions::EDGE || file.exclude {
             continue;
         }
         for name in imports(&file.source) {

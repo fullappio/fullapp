@@ -18,7 +18,7 @@ pub(crate) fn key(id: u64) -> String {
     (0..8).map(|_| { let c = digits[(v % 36) as usize] as char; v /= 36; c }).collect()
 }
 
-fn name_key(name: &str) -> String {
+pub(crate) fn name_key(name: &str) -> String {
     key(name.bytes().fold(1469598103934665603u64, |h, b| (h ^ b as u64).wrapping_mul(1099511628211)))
 }
 
