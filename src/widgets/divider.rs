@@ -50,6 +50,83 @@ pub fn uses_styled_divider(project: &Project) -> bool {
     project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
 }
 
+/// The dashes and gaps of a line that isn't solid, in logical pixels: styled_divider's `_dashPattern` (1.0.6,
+/// styled_divider.dart:335): units of the thickness (at least 1), rounded; dotted 1 1, dashed 5 2, dash-dotted 3 1 1 1.
+pub fn dash_pattern(p: &Props) -> Option<Vec<f32>> {
+    let units: &[f32] = match line_style_name(p) {
+        "dotted" => &[1.0, 1.0],
+        "dashed" => &[5.0, 2.0],
+        "dashdotted" => &[3.0, 1.0, 1.0, 1.0],
+        _ => return None,
+    };
+    let unit = p.border_width.max(1.0);
+    Some(units.iter().map(|u| (u * unit).round()).collect())
+}
+
+/// The line of a Divider (horizontal) or VerticalDivider as the canvas draws it in `rect`: solid, the line through the
+/// middle; a styled one (StyledDivider, `rect` its half-thick box: `build`), DottedDecoration's stroke along the box's
+/// bottom (left) edge, the line's centre, in the dashes of `dash_pattern`.
+pub fn paint_line(painter: &egui::Painter, rect: egui::Rect, horizontal: bool, stroke: egui::Stroke, p: &Props, scale: f32) {
+    painter.extend(line_shapes(rect, horizontal, stroke, p, scale));
+}
+
+/// `paint_line`'s shapes.
+fn line_shapes(rect: egui::Rect, horizontal: bool, stroke: egui::Stroke, p: &Props, scale: f32) -> Vec<egui::Shape> {
+    use egui::pos2;
+    let Some(pattern) = dash_pattern(p) else {
+        let line = match horizontal {
+            true => [pos2(rect.left(), rect.center().y), pos2(rect.right(), rect.center().y)],
+            false => [pos2(rect.center().x, rect.top()), pos2(rect.center().x, rect.bottom())],
+        };
+        return vec![egui::Shape::line_segment(line, stroke)];
+    };
+    let line = match horizontal {
+        true => [pos2(rect.left(), rect.bottom()), pos2(rect.right(), rect.bottom())],
+        false => [pos2(rect.left(), rect.top()), pos2(rect.left(), rect.bottom())],
+    };
+    let dashes: Vec<f32> = pattern.iter().step_by(2).map(|d| d * scale).collect();
+    let gaps: Vec<f32> = pattern.iter().skip(1).step_by(2).map(|g| g * scale).collect();
+    egui::Shape::dashed_line_with_offset(&line, stroke, &dashes, &gaps, 0.0)
+}
+
+/// The line's Container: solid, Divider's (`height` / `width` the thickness, the indents as margin, the border on the
+/// bottom / left edge); styled, styled_divider's (1.0.6, styled_divider.dart:299): half as thick, a margin of the other
+/// half after it, its box reserved (drawn by `paint_line`, DottedDecoration's stroke along that edge).
+pub(super) fn line_box(cx: &mut crate::layout::BuildCx, n: &Node, horizontal: bool) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::Edges;
+    use crate::layout::tree::{Border, BorderSide, Decoration};
+    let p = &n.props;
+    let f = &p.form;
+    let thickness = p.border_width as f64;
+    let (indent, end) = (f.indent.unwrap_or(0.0) as f64, f.end_indent.unwrap_or(0.0) as f64);
+    if dash_pattern(p).is_none() {
+        let side = BorderSide::solid(thickness, cx.color(&p.color));
+        let (border, extent, margin) = match horizontal {
+            true => (Border { bottom: side, ..Border::default() }, (None, Some(thickness)), Edges::ltrb(indent, 0.0, end, 0.0)),
+            false => (Border { left: side, ..Border::default() }, (Some(thickness), None), Edges::ltrb(0.0, indent, 0.0, end)),
+        };
+        return compose::container(&mut cx.tree, ContainerSpec {
+            width: extent.0,
+            height: extent.1,
+            margin: Some(margin),
+            decoration: Some(Decoration { border: Some(border), ..Decoration::default() }),
+            ..ContainerSpec::default()
+        });
+    }
+    let half = thickness / 2.0;
+    let (extent, margin) = match horizontal {
+        true => ((None, Some(half)), Edges::ltrb(indent, 0.0, end, half)),
+        false => ((Some(half), None), Edges::ltrb(half, indent, 0.0, end)),
+    };
+    let line = compose::container(&mut cx.tree, ContainerSpec { width: extent.0, height: extent.1, margin: Some(margin), ..ContainerSpec::default() });
+    // The box inside the margin (the Container's ConstrainedBox) is the line's: drawn by the old renderer.
+    if let Some(&inner) = cx.tree.children(line).first() {
+        crate::layout::reserved::content(cx, n, inner);
+    }
+    line
+}
+
 /// `name` for a solid line, else the styled_divider package's `styled` with its lineStyle (written last).
 pub(super) fn styled(p: &Props, name: &str, styled: &str, args: impl FnOnce(Call) -> Call) -> Call {
     match line_style_name(p) {
@@ -104,23 +181,14 @@ fn line_style(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5), with Material's `Divider.build`
 /// (material/divider.dart): [SizedBox(width: lineWidth)] › SizedBox(height: height ?? 16) › Center ›
 /// Container(height: thickness, margin: indent / endIndent, bottom border of the thickness). Unbounded across (in a
-/// Row) it is 0 wide, as in the app. The styled (dashed, dotted) one takes the same room.
+/// Row) it is 0 wide, as in the app. The styled (dashed, dotted) one takes the same room, its line `line_box`'s.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::compose::{self, ContainerSpec};
-    use crate::layout::geom::Edges;
-    use crate::layout::tree::{Border, BorderSide, Decoration};
+    use crate::layout::compose;
     let p = &n.props;
     let f = &p.form;
-    let thickness = p.border_width as f64;
     // No `height:` while it equals the thickness: Material 3's space, 16.
     let height = if p.bindings.contains_key("height") || p.height != p.border_width { p.height as f64 } else { 16.0 };
-    let side = BorderSide::solid(thickness, cx.color(&p.color));
-    let line = compose::container(&mut cx.tree, ContainerSpec {
-        height: Some(thickness),
-        margin: Some(Edges::ltrb(f.indent.unwrap_or(0.0) as f64, 0.0, f.end_indent.unwrap_or(0.0) as f64, 0.0)),
-        decoration: Some(Decoration { border: Some(Border { bottom: side, ..Border::default() }), ..Decoration::default() }),
-        ..ContainerSpec::default()
-    });
+    let line = line_box(cx, n, true);
     let centered = compose::center(&mut cx.tree, Some(line));
     let mut b = compose::sized_box(&mut cx.tree, None, Some(height), Some(centered));
     cx.tree.node_mut(b).origin.flutter = "Divider";
@@ -151,6 +219,39 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 #[cfg(test)]
 mod tests {
     use crate::model::{Kind, Node, Project};
+
+    /// The canvas drew every line solid; a styled one (StyledDivider) is drawn as styled_divider 1.0.6 does: its
+    /// dashes (5 2, 1 1, 3 1 1 1 times the thickness) along the edge of its half-thick box, the line's centre; the
+    /// divider keeps its room (its outer box is the same as a solid one's).
+    #[test]
+    fn a_styled_line_is_drawn_dashed() {
+        use egui::{pos2, Rect, Shape, Stroke, Color32};
+        let mut p = Node::new(Kind::Divider).props;
+        p.border_width = 2.0;
+        let stroke = Stroke::new(2.0, Color32::BLACK);
+        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 1.0));
+        let solid = super::line_shapes(rect, true, stroke, &p, 1.0);
+        assert!(matches!(solid.as_slice(), [Shape::LineSegment { points, .. }] if points[0].y == 0.5 && points[1].x == 100.0));
+        for (style, pattern, count) in [("Dashed", vec![10.0, 4.0], 8), ("Dotted", vec![2.0, 2.0], 25), ("Dash Dotted", vec![6.0, 2.0, 2.0, 2.0], 17)] {
+            p.spec.insert("line_style".into(), style.into());
+            assert_eq!(super::dash_pattern(&p), Some(pattern), "{style}");
+            let shapes = super::line_shapes(rect, true, stroke, &p, 1.0);
+            assert_eq!(shapes.len(), count, "{style}");
+            assert!(shapes.iter().all(|s| matches!(s, Shape::LineSegment { points, .. } if points[0].y == 1.0)), "{style}");
+        }
+        // The room it takes: its outer box, as a solid one's.
+        let mut project = Project::blank("Lines");
+        let (mut solid, mut dashed) = (Node::new(Kind::Divider), Node::new(Kind::Divider));
+        dashed.props.spec.insert("line_style".into(), "Dashed".into());
+        solid.props.form.indent = Some(10.0);
+        dashed.props.form.indent = Some(10.0);
+        let ids = [solid.id, dashed.id];
+        project.pages[0].root.children = vec![solid, dashed];
+        let device = crate::screen::Device { name: "Lines", w: 240.0, h: 400.0, kind: crate::screen::DeviceKind::Desktop, island: false };
+        let rows = crate::layout::dump::page_on(&project, &project.pages[0], &device).unwrap();
+        let outer = |id: u64| rows.iter().find(|r| r.id == id && r.role == "outer").map(|r| (r.rect[2], r.rect[3])).unwrap();
+        assert_eq!(outer(ids[0]), outer(ids[1]));
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

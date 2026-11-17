@@ -41,19 +41,10 @@ static PANEL: [Row; 4] = [
 /// `code()` lowered, with Material's `VerticalDivider.build` (material/divider.dart): SizedBox(height) ›
 /// SizedBox(width: lineWidth ?? 16) › Center › Container(width: thickness, margin: indent / endIndent, left border).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::compose::{self, ContainerSpec};
-    use crate::layout::geom::Edges;
-    use crate::layout::tree::{Border, BorderSide, Decoration};
+    use crate::layout::compose;
     let p = &n.props;
     let f = &p.form;
-    let thickness = p.border_width as f64;
-    let side = BorderSide::solid(thickness, cx.color(&p.color));
-    let line = compose::container(&mut cx.tree, ContainerSpec {
-        width: Some(thickness),
-        margin: Some(Edges::ltrb(0.0, f.indent.unwrap_or(0.0) as f64, 0.0, f.end_indent.unwrap_or(0.0) as f64)),
-        decoration: Some(Decoration { border: Some(Border { left: side, ..Border::default() }), ..Decoration::default() }),
-        ..ContainerSpec::default()
-    });
+    let line = super::divider::line_box(cx, n, false);
     let centered = compose::center(&mut cx.tree, Some(line));
     let divider = compose::sized_box(&mut cx.tree, Some(f.line_width.unwrap_or(16.0) as f64), None, Some(centered));
     cx.tree.node_mut(divider).origin.flutter = "VerticalDivider";

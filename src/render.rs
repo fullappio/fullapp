@@ -1275,13 +1275,10 @@ impl<'a> Renderer<'a> {
                 }
                 // No path: nothing, as the original's builder (no picture of our own).
             }
-            Kind::Divider => {
-                let y = rect.center().y;
-                painter.line_segment([pos2(rect.left(), y), pos2(rect.right(), y)], Stroke::new(p.border_width.max(0.5) * s, self.color(&p.color)));
-            }
-            Kind::VerticalDivider => {
-                let x = rect.center().x;
-                painter.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(p.border_width.max(0.5) * s, self.color(&p.color)));
+            // Solid through the middle; dashed, dotted (StyledDivider) along the edge of its reserved box.
+            Kind::Divider | Kind::VerticalDivider => {
+                let stroke = Stroke::new(p.border_width.max(0.5) * s, self.color(&p.color));
+                crate::widgets::divider::paint_line(&painter, rect, n.kind == Kind::Divider, stroke, p, s);
             }
             Kind::ProgressBar => {
                 let v = self.rt(n.id).and_then(|r| r.num).unwrap_or(p.value).clamp(0.0, 1.0);
