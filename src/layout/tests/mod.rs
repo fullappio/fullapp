@@ -9,6 +9,7 @@ mod paragraph;
 mod proxy;
 mod stack;
 mod subtle;
+mod viewport;
 mod wrap;
 
 use super::geom::{Alignment, Constraints, Size, TextBaseline};

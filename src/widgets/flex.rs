@@ -378,8 +378,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         b = if n.kind == Kind::Row { compose::intrinsic_height(&mut cx.tree, Some(b)) } else { compose::intrinsic_width(&mut cx.tree, Some(b)) };
     }
     if sc.scrollable {
-        let offset = cx.rt.vals.get(&n.id).map_or(0.0, |v| v.scroll as f64);
-        b = compose::scroll_view(&mut cx.tree, axis, offset, Some(b));
+        let offset = cx.scroll_offset(n.id).unwrap_or(crate::layout::prim::ScrollOffset::Pixels(0.0));
+        b = compose::scroll_view_at(&mut cx.tree, axis, offset, Some(b));
+        cx.scrollable(n.id, b);
     }
     b
 }

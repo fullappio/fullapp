@@ -360,6 +360,52 @@ mod tests {
         for c in &mut n.children { renumber(c, next); }
     }
 
+    /// The nodes Flutter doesn't build (no box to measure): the pages of a PageView or a TabBar other than the one
+    /// shown at first (`PageView` lays out no page past its viewport: no cache extent), with their content.
+    fn unbuilt(root: &Node) -> std::collections::HashSet<u64> {
+        let mut out = std::collections::HashSet::new();
+        let mut all = vec![];
+        walk(root, &mut all);
+        for n in all {
+            let hidden: Vec<&Node> = match n.kind {
+                Kind::PageView => {
+                    let shown = (n.props.page_view.initial_index as usize).min(n.children.len().saturating_sub(1));
+                    n.children.iter().enumerate().filter(|(i, _)| *i != shown).map(|(_, c)| c).collect()
+                }
+                Kind::TabBar => {
+                    let (_, pages) = crate::model::tab_bar_parts(n);
+                    let shown = (n.props.tab_bar.initial_index as usize).min(pages.len().saturating_sub(1));
+                    pages.into_iter().enumerate().filter(|(i, _)| *i != shown).map(|(_, c)| c).collect()
+                }
+                // `PageView(viewportFraction:)` builds the pages that meet the view, the shown one centred (no cache).
+                Kind::Carousel => {
+                    let c = &n.props.carousel;
+                    let count = n.children.len();
+                    let shown = (c.initial_index as usize).min(count.saturating_sub(1));
+                    let f = c.viewport_fraction as f64;
+                    n.children.iter().enumerate().filter(|(i, _)| {
+                        // The page of item i, the shown page being 0: around it when infinite.
+                        let k = if c.loop_items {
+                            let d = (*i + count - shown) % count;
+                            if d > count / 2 { d as f64 - count as f64 } else { d as f64 }
+                        } else {
+                            *i as f64 - shown as f64
+                        };
+                        let start = (1.0 - f) / 2.0 + k * f;
+                        !(start < 1.0 && start + f > 0.0)
+                    }).map(|(_, c)| c).collect()
+                }
+                _ => vec![],
+            };
+            for h in hidden {
+                let mut sub = vec![];
+                walk(h, &mut sub);
+                out.extend(sub.iter().map(|n| n.id));
+            }
+        }
+        out
+    }
+
     /// Whether a case has text (its boxes then also depend on the text engine).
     fn has_text(c: &Case) -> bool {
         let mut nodes = vec![];
@@ -385,9 +431,146 @@ mod tests {
         vec![]
     }
 
+    /// An Additional Properties field of a widget (`scrollDirection`, `shrinkWrap`…), as its panel writes it.
+    fn field(mut n: Node, key: &str, value: &str) -> Node {
+        let ty = if value == "true" || value == "false" { crate::model::VarType::Boolean } else { crate::model::VarType::String };
+        n.inspector.widget_fields.insert(key.into(), crate::bindings::Input::literal(ty, value));
+        n
+    }
+
+    fn list(children: Vec<Node>, f: impl FnOnce(&mut crate::model::Props)) -> Node {
+        layout(Kind::ListView, children, f)
+    }
+
+    fn colors(i: usize) -> &'static str {
+        ["Primary", "Secondary", "Tertiary", "Alternate"][i % 4]
+    }
+
+    /// `count` boxes of the given size, the colours in turn.
+    fn boxes(count: usize, w: f32, h: f32) -> Vec<Node> {
+        (0..count).map(|i| boxed(w, h, colors(i))).collect()
+    }
+
+    /// A page of a PageView / tab of a TabBar: its slot (`PlaceholderWidget`) holding the content.
+    fn slot(child: Node) -> Node {
+        layout(Kind::PlaceholderWidget, vec![child], |_| {})
+    }
+
+    fn page_view(pages: Vec<Node>, f: impl FnOnce(&mut crate::model::Props)) -> Node {
+        layout(Kind::PageView, pages.into_iter().map(slot).collect(), |p| {
+            p.width_mode = SizeMode::Fill;
+            p.height_mode = SizeMode::Fixed;
+            p.height = 140.0;
+            f(p);
+        })
+    }
+
+    fn tab_bar(pages: Vec<Node>, f: impl FnOnce(&mut crate::model::Props)) -> Node {
+        let children = pages.into_iter().enumerate().flat_map(|(i, page)| [crate::extra::default_tab(i), slot(page)]).collect();
+        layout(Kind::TabBar, children, f)
+    }
+
+    /// A widget the export wraps in `Expanded` (GridView, StaggeredView, PageView and TabBar have Flex 1 when added),
+    /// in a Column as on a page.
+    fn in_column(n: Node) -> Node {
+        column(MainAxis::Start, CrossAxis::Start, vec![n])
+    }
+
     /// Step 5 (scrolling: scroll views, lists, grids, pages, carousels, tabs), block 300.
     fn scroll_cases() -> Vec<Case> {
-        vec![]
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [240.0, 160.0];
+        let b = |w, h, color| boxed(w, h, color);
+        vec![
+            // ListView: items stretched across, one after the other; the viewport shrink-wraps them up to its room.
+            c("list", "vertical", s, list(boxes(4, 60.0, 50.0), |_| {})),
+            c("list", "spacing", s, list(boxes(3, 80.0, 40.0), |p| p.spacing = 10.0)),
+            c("list", "start_end_spacing", s, list(boxes(3, 80.0, 30.0), |p| {
+                p.spacing = 6.0;
+                p.list_view.start_spacing = Some(12.0);
+                p.list_view.end_spacing = Some(8.0);
+            })),
+            c("list", "apply_to_start_end", s, list(boxes(3, 80.0, 30.0), |p| { p.spacing = 8.0; p.list_view.apply_to_start_end = true; })),
+            c("list", "horizontal", s, field(list(boxes(5, 70.0, 40.0), |p| p.spacing = 4.0), "scrollDirection", "horizontal")),
+            c("list", "horizontal_in_container", s, column(MainAxis::Start, CrossAxis::Start, vec![
+                with_child(b(0.0, 80.0, "Alternate").with(|p| p.width_mode = SizeMode::Fill),
+                    field(list(boxes(4, 60.0, 40.0), |p| p.spacing = 8.0), "scrollDirection", "horizontal")),
+            ])),
+            c("list", "in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(200.0, 30.0, "Alternate"), list(boxes(2, 60.0, 30.0), |_| {}), b(100.0, 20.0, "Tertiary")])),
+            c("list", "expanded_no_shrink", s, column(MainAxis::Start, CrossAxis::Center, vec![
+                b(120.0, 30.0, "Alternate"),
+                flexed(field(list(boxes(2, 60.0, 30.0), |_| {}), "shrinkWrap", "false"), 1),
+                b(120.0, 20.0, "Tertiary"),
+            ])),
+            c("list", "row_items", s, list((0..3).map(|i| row(MainAxis::SpaceBetween, CrossAxis::Center, vec![b(40.0, 30.0, colors(i)), b(60.0, 20.0, colors(i + 1))])).collect(), |p| p.spacing = 12.0)),
+            // Start at End: the export jumps to the end after the first frame (a scroll offset that isn't 0).
+            c("list", "start_at_end", s, list(boxes(5, 60.0, 50.0), |p| p.list_view.start_at_end = true)),
+            // GridView: each child tight in its cell.
+            c("grid", "two_columns", s, in_column(layout(Kind::GridView, boxes(4, 30.0, 30.0), |p| { p.columns = 2; p.spacing = 10.0; p.aspect = 1.5; }))),
+            c("grid", "three_columns", s, in_column(layout(Kind::GridView, boxes(6, 30.0, 30.0), |p| { p.columns = 3; p.spacing = 8.0; p.form.main_spacing = Some(4.0); p.aspect = 1.0; }))),
+            c("grid", "end_spacing", s, in_column(layout(Kind::GridView, boxes(3, 30.0, 30.0), |p| {
+                p.columns = 3;
+                p.spacing = 6.0;
+                p.aspect = 2.0;
+                p.list_view.start_spacing = Some(10.0);
+                p.list_view.end_spacing = Some(20.0);
+            }))),
+            c("grid", "horizontal", s, in_column(field(layout(Kind::GridView, boxes(5, 30.0, 30.0), |p| { p.columns = 2; p.spacing = 10.0; p.aspect = 1.0; }), "scrollDirection", "horizontal"))),
+            c("grid", "in_column", s, column(MainAxis::Start, CrossAxis::Center, vec![b(120.0, 24.0, "Alternate"),
+                layout(Kind::GridView, boxes(4, 30.0, 30.0), |p| { p.columns = 4; p.spacing = 4.0; p.aspect = 1.0; p.flex = 0; })])),
+            // StaggeredView (MasonryGridView): each child at the column's width, in the first shortest column.
+            c("staggered", "two_columns", s, in_column(layout(Kind::StaggeredView, (0..5).map(|i| b(40.0, [40.0, 70.0, 30.0, 50.0, 20.0][i], colors(i))).collect(), |p| { p.columns = 2; p.spacing = 8.0; }))),
+            c("staggered", "three_columns", s, in_column(layout(Kind::StaggeredView, (0..6).map(|i| b(40.0, [30.0, 50.0, 20.0, 40.0, 30.0, 60.0][i], colors(i))).collect(), |p| {
+                p.columns = 3;
+                p.spacing = 4.0;
+                p.form.main_spacing = Some(10.0);
+                p.list_view.start_spacing = Some(6.0);
+            }))),
+            // PageView: each page tight to the view (in its margin), the shown one in view, the dots over them.
+            c("page_view", "default", s, in_column(page_view(vec![fill("Primary"), fill("Secondary"), fill("Tertiary")], |_| {}))),
+            c("page_view", "initial_page", s, in_column(page_view(vec![fill("Primary"), b(60.0, 40.0, "Secondary"), fill("Tertiary")], |p| p.page_view.initial_index = 1))),
+            c("page_view", "no_margin_expanding", s, in_column(page_view(vec![fill("Secondary"), fill("Tertiary"), fill("Primary"), fill("Alternate")], |p| {
+                p.page_view.margin = [0.0; 4];
+                p.page_view.expansion_factor = 3.0;
+                p.page_view.initial_index = 2;
+                p.page_view.indicator_y = -1.0;
+            }))),
+            c("page_view", "vertical", s, in_column(page_view(vec![column(MainAxis::Center, CrossAxis::Center, boxes(2, 60.0, 30.0)), fill("Tertiary")], |p| {
+                p.page_view.vertical = true;
+                p.page_view.show_indicator = false;
+                p.page_view.margin = [8.0, 8.0, 8.0, 8.0];
+            }))),
+            // TabBar: the bar (its tabs aren't keyed in the export), then the shown tab's page in an Expanded TabBarView.
+            c("tab_bar", "default", s, in_column(tab_bar(vec![fill("Primary"), fill("Secondary"), fill("Tertiary")], |_| {}))),
+            c("tab_bar", "initial_bottom", s, in_column(tab_bar(vec![fill("Primary"), column(MainAxis::Start, CrossAxis::Start, boxes(2, 50.0, 30.0))], |p| {
+                p.tab_bar.initial_index = 1;
+                p.tab_bar.at_bottom = true;
+            }))),
+            // Carousel (carousel_slider): pages of half the view, the shown one centred; not enlarged (the scale of the
+            // others is a transform, not yet in the boxes).
+            c("carousel", "infinite", s, layout(Kind::Carousel, vec![slot(fill("Primary")), slot(fill("Secondary")), slot(fill("Tertiary"))], |p| {
+                p.width_mode = SizeMode::Fill;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 120.0;
+                p.carousel.shrink_factor = 0.0;
+            })),
+            c("carousel", "centered_first", s, layout(Kind::Carousel, vec![slot(b(60.0, 40.0, "Primary")), slot(b(60.0, 40.0, "Secondary")), slot(b(60.0, 40.0, "Tertiary"))], |p| {
+                p.width_mode = SizeMode::Fill;
+                p.height_mode = SizeMode::Fixed;
+                p.height = 120.0;
+                p.carousel.shrink_factor = 0.0;
+                p.carousel.loop_items = false;
+                p.carousel.initial_index = 0;
+                p.carousel.center_items = true;
+            })),
+            // Scrolling Row and Column elsewhere than at the root.
+            c("scroll_more", "column_in_expanded", s, row(MainAxis::Start, CrossAxis::Stretch, vec![b(60.0, 40.0, "Alternate"),
+                flexed(scrolling(column(MainAxis::Start, CrossAxis::Start, boxes(4, 80.0, 50.0))), 1)])),
+            c("scroll_more", "row_in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(100.0, 30.0, "Alternate"),
+                scrolling(row(MainAxis::Start, CrossAxis::Start, boxes(4, 90.0, 40.0)).with(|p| p.spacing = 6.0)), b(100.0, 30.0, "Tertiary")])),
+            c("scroll_more", "list_in_scrolling_column", s, scrolling(column(MainAxis::Start, CrossAxis::Start, vec![b(160.0, 40.0, "Alternate"),
+                list(boxes(3, 60.0, 40.0), |p| p.spacing = 4.0), b(160.0, 40.0, "Tertiary")]))),
+        ]
     }
 
     /// Step 6 (forms and tiles: list tiles, checkboxes, switches, sliders, chips, text fields, dropdowns…), block 400.
@@ -475,7 +658,11 @@ mod tests {
             imports.push_str(&format!("import '{}';\n", file.path.trim_start_matches("lib/")));
             let mut nodes = vec![];
             walk(&case.root, &mut nodes);
-            let nodes: Vec<String> = nodes.iter().map(|n| format!("{}: '{:?}'", n.id, n.kind)).collect();
+            // Only the nodes the app builds under their key: not a tab of a TabBar (written without its node's
+            // wrappers) nor the content of a page that isn't shown.
+            let unbuilt = unbuilt(&case.root);
+            let nodes: Vec<String> = nodes.iter().filter(|n| file.text.contains(&format!("ValueKey('{}')", n.id)) && !unbuilt.contains(&n.id))
+                .map(|n| format!("{}: '{:?}'", n.id, n.kind)).collect();
             list.push_str(&format!("  T6Case('{}', '{}', {:.1}, {:.1}, {}, {{{}}}, () => {class}()),\n",
                 case.widget, case.name, case.size[0], case.size[1], platform(&device(case.size)), nodes.join(", ")));
         }

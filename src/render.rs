@@ -94,6 +94,8 @@ pub struct Placed {
     pub in_component: Option<u64>,
     /// How far a scrollable can scroll, in logical pixels (0 for the others).
     pub scroll_extent: f32,
+    /// A scrollable along the horizontal axis (the wheel's sideways delta moves it).
+    pub scroll_horizontal: bool,
 }
 
 pub struct Renderer<'a> {
@@ -1110,6 +1112,7 @@ impl<'a> Renderer<'a> {
             accepts: n.can_take_child(),
             in_component: self.comp_stack.first().copied(),
             scroll_extent: 0.0,
+            scroll_horizontal: false,
         });
         let dim = !n.props.visible && !self.preview;
         let s = self.s;

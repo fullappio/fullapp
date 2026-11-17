@@ -29,7 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::rules::multi_child,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The number of columns (or rows on a horizontal grid): `columns`, shared with StaggeredView. Not `columns`: a
@@ -187,6 +187,33 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         c = c.arg(key, value);
     }
     c.children(g.children_block(n, ind, None))
+}
+
+/// `code()` lowered (conception § 3.5, step 5): `GridView(padding:, gridDelegate:
+/// SliverGridDelegateWithFixedCrossAxisCount(…), scrollDirection:, shrinkWrap:, children:)` = a viewport
+/// (shrink-wrapping unless Shrink Wrap is off) around `SliverPadding(padding)` › `SliverGrid`, each child tight in its
+/// cell.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::geom::{Axis, Edges};
+    use crate::layout::prim::{ScrollOffset, SliverLayout, ViewportSpec};
+    let p = &n.props;
+    let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
+    let axis = if horizontal { Axis::Horizontal } else { Axis::Vertical };
+    let (lead, trail) = (p.list_view.start_spacing.unwrap_or(0.0) as f64, p.list_view.end_spacing.unwrap_or(0.0) as f64);
+    let padding = if horizontal { Edges::ltrb(lead, 0.0, trail, 0.0) } else { Edges::ltrb(0.0, lead, 0.0, trail) };
+    let sliver = SliverLayout::Grid {
+        count: p.columns.max(1) as usize,
+        main_spacing: p.form.main_spacing.unwrap_or(p.spacing) as f64,
+        cross_spacing: p.spacing as f64,
+        aspect: p.aspect as f64,
+    };
+    let children = cx.children(n);
+    let shrink_wrap = crate::layout::scrolling::field_on(n, "shrinkWrap", true);
+    let offset = cx.scroll_offset(n.id).unwrap_or(ScrollOffset::Pixels(0.0));
+    let b = compose::viewport(&mut cx.tree, ViewportSpec { axis, shrink_wrap, padding, sliver, offset }, &children, "GridView");
+    cx.scrollable(n.id, b);
+    b
 }
 
 #[cfg(test)]

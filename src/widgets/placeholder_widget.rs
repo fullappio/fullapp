@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 1] = [
@@ -42,6 +42,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) {
     match n.children.first() {
         Some(c) => g.node(c, ind),
         None => g.call(&Call::new("Container").one_line(), ind),
+    }
+}
+
+/// `code()` lowered: the child as it is, or an empty `Container()` (`LimitedBox(0, 0)` › `ConstrainedBox.expand`).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    match n.children.first() {
+        Some(c) => cx.child(c),
+        None => crate::layout::compose::container(&mut cx.tree, Default::default()),
     }
 }
 

@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 7] = [
@@ -120,6 +120,31 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.call(&c, at);
     });
     Call::new("Builder").function("builder: (context)", body)
+}
+
+/// `code()` lowered (conception § 3.5, step 5): `Builder` › `MasonryGridView.count(crossAxisCount:,
+/// mainAxisSpacing:, crossAxisSpacing:, shrinkWrap:, padding:?, itemBuilder:)` = a viewport (`RenderViewport`, as big
+/// as allowed, unless Shrink Wrap is on) around `SliverPadding` › `SliverMasonryGrid` (flutter_staggered_grid_view
+/// 0.7.0): each child at the column's width, in the first shortest column. Without Start / End Spacing the scroll
+/// view's padding is the implicit `MediaQuery` one.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::geom::{Axis, Edges};
+    use crate::layout::prim::{ScrollOffset, SliverLayout, ViewportSpec};
+    let p = &n.props;
+    let lv = &p.list_view;
+    let padding = if lv.start_spacing.is_some() || lv.end_spacing.is_some() {
+        Edges::ltrb(0.0, lv.start_spacing.unwrap_or(0.0) as f64, 0.0, lv.end_spacing.unwrap_or(0.0) as f64)
+    } else {
+        crate::layout::scrolling::implicit_padding(cx, Axis::Vertical)
+    };
+    let sliver = SliverLayout::Masonry { count: p.columns.max(1) as usize, main_spacing: p.form.main_spacing.unwrap_or(p.spacing) as f64, cross_spacing: p.spacing as f64 };
+    let children = cx.children(n);
+    let shrink_wrap = p.spec.get("shrink_wrap").is_some_and(|v| v == "true");
+    let offset = cx.scroll_offset(n.id).unwrap_or(ScrollOffset::Pixels(0.0));
+    let b = compose::viewport(&mut cx.tree, ViewportSpec { axis: Axis::Vertical, shrink_wrap, padding, sliver, offset }, &children, "MasonryGridView");
+    cx.scrollable(n.id, b);
+    b
 }
 
 #[cfg(test)]

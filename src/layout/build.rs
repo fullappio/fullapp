@@ -91,6 +91,8 @@ pub struct BuildCx<'a> {
     pub tree: BoxTree,
     pub nodes: Vec<NodeBoxes>,
     pub special: HashMap<BoxId, Special>,
+    /// The scroll view of each scrollable node (its `Placed.scroll_extent`, the wheel): step 5.
+    pub scrolls: HashMap<u64, BoxId>,
     pub(crate) depth: usize,
     pub(crate) in_component: Option<u64>,
 }
@@ -100,7 +102,7 @@ impl<'a> BuildCx<'a> {
     pub fn new(project: &'a Project, rt: &'a Runtime, media: Media, platform: Platform, mode: Mode, dark: bool, text: &'a dyn TextEngine, ctx: egui::Context) -> BuildCx<'a> {
         BuildCx {
             project, rt, media, platform, mode, dark, time: 0.0, text, ctx,
-            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), depth: 0, in_component: None,
+            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), scrolls: HashMap::new(), depth: 0, in_component: None,
         }
     }
 
@@ -139,6 +141,22 @@ impl<'a> BuildCx<'a> {
         let mut r = n.clone();
         r.props = crate::bindings::resolve_in(&n.props, Some(self.project), self.rt, self.viewport(), self.dark);
         r
+    }
+
+    /// Where the runtime has a node's scroll view (conception § 3.8): a Scroll To fraction of its furthest offset,
+    /// else its offset in dp (the wheel), else `None` (the app's initial offset).
+    pub fn scroll_offset(&self, id: u64) -> Option<super::prim::ScrollOffset> {
+        use super::prim::ScrollOffset;
+        let v = self.rt.vals.get(&id)?;
+        Some(match v.scroll_fraction {
+            Some(f) => ScrollOffset::Fraction(f as f64),
+            None => ScrollOffset::Pixels(v.scroll as f64),
+        })
+    }
+
+    /// Records the scroll view the wheel moves for a node.
+    pub fn scrollable(&mut self, id: u64, b: BoxId) {
+        self.scrolls.insert(id, b);
     }
 
     /// A colour of the theme or custom, ARGB.

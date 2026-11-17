@@ -568,6 +568,9 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     rt.show_overflows = app.canvas_settings.show_overflows;
     rt.exact_canvas = app.canvas_settings.exact_layout;
     crate::layout::canvas::set_setting(app.canvas_settings.exact_layout);
+    for (id, offset) in &app.canvas_view_scroll {
+        rt.vals.entry(*id).or_default().scroll = *offset;
+    }
     let root = match app.root() {
         Some(r) => r.clone(),
         None => return,
@@ -595,9 +598,21 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     // scroll the canvas content with the wheel when it is taller than the screen
     let canvas_resp = ui.interact(screen_rect, ui.id().with("screen"), Sense::click_and_drag());
     if canvas_resp.hovered() {
-        let (dy, zoom_delta) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+        let (delta, zoom_delta) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
+        let dy = delta.y;
+        // The exact canvas: the wheel moves the deepest scroll view under the pointer, the page itself never
+        // scrolls (conception § 3.8).
+        let view = if crate::layout::canvas::enabled(&rt) && delta != egui::Vec2::ZERO {
+            canvas_resp.hover_pos().and_then(|at| out.placed.iter().filter(|p| p.scroll_extent > 0.0 && p.rect.contains(at)).max_by_key(|p| p.depth))
+        } else {
+            None
+        };
         if zoom_delta != 1.0 {
             app.zoom = Some((s * zoom_delta).clamp(ZOOM_LEVELS[0], ZOOM_LEVELS[ZOOM_LEVELS.len() - 1]));
+        } else if let Some(area) = view {
+            let d = if area.scroll_horizontal && delta.x != 0.0 { delta.x } else { dy };
+            let offset = app.canvas_view_scroll.entry(area.id).or_insert(0.0);
+            *offset = (*offset - d / s.max(0.01)).clamp(0.0, area.scroll_extent);
         } else if dy != 0.0 {
             let max = (out.content_h - out.body.height()).max(0.0);
             app.canvas_scroll = (app.canvas_scroll - dy).clamp(0.0, max);
@@ -1271,13 +1286,16 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
     let out = draw_screen(&screen_painter, shown, &args);
     pv.scrollables = out.placed.iter().filter(|p| p.scroll_extent > 0.0).map(|p| p.id).collect();
     // The wheel over a scrollable moves it (its deepest one), not the page.
-    let (wheel, pointer) = ui.input(|i| (i.smooth_scroll_delta.y, i.pointer.hover_pos()));
+    let (delta, pointer) = ui.input(|i| (i.smooth_scroll_delta, i.pointer.hover_pos()));
+    let wheel = delta.y;
     let mut wheel_used = false;
-    if wheel != 0.0 {
+    if delta != egui::Vec2::ZERO {
         if let Some(area) = pointer.and_then(|at| out.placed.iter().filter(|p| p.scroll_extent > 0.0 && p.rect.contains(at)).max_by_key(|p| p.depth)) {
+            // A horizontal scroll view takes the sideways delta (a vertical wheel when there is none).
+            let d = if area.scroll_horizontal && delta.x != 0.0 { delta.x } else { delta.y };
             let state = pv.rt.vals.entry(area.id).or_default();
             let current = state.scroll_fraction.take().map(|f| f * area.scroll_extent).unwrap_or(state.scroll);
-            state.scroll = (current - wheel / s.max(0.01)).clamp(0.0, area.scroll_extent);
+            state.scroll = (current - d / s.max(0.01)).clamp(0.0, area.scroll_extent);
             wheel_used = true;
             ui.ctx().request_repaint();
         }
@@ -1296,7 +1314,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         let moving = wheel != 0.0;
         let mut bars: Vec<(Rect, f32, f32)> = Vec::new();
         if furthest > 0.0 { bars.push((out.body, pv.scroll / furthest.max(1.0), out.body.height() / out.content_h.max(1.0))); }
-        for area in out.placed.iter().filter(|p| p.scroll_extent > 0.0) {
+        for area in out.placed.iter().filter(|p| p.scroll_extent > 0.0 && !p.scroll_horizontal) {
             let state = pv.rt.vals.get(&area.id);
             let offset = state.and_then(|v| v.scroll_fraction).unwrap_or_else(|| state.map(|v| v.scroll).unwrap_or(0.0) / area.scroll_extent.max(1.0));
             let visible = area.rect.height() / (area.rect.height() + area.scroll_extent * s).max(1.0);
@@ -2222,6 +2240,11 @@ mod exact_canvas {
 
     /// The page drawn at zoom 1 on a frameless screen of `size` (no status bar, no safe area), and the texts drawn.
     fn draw(project: &Project, size: [f32; 2], exact: bool, preview: bool) -> (ScreenOut, Vec<String>) {
+        draw_with(project, size, exact, preview, |_| {})
+    }
+
+    /// `draw` with the runtime's values set by `f` (scroll offsets…).
+    fn draw_with(project: &Project, size: [f32; 2], exact: bool, preview: bool, f: impl Fn(&mut crate::render::Runtime)) -> (ScreenOut, Vec<String>) {
         fn walk(shape: &egui::Shape, v: &mut Vec<String>) {
             match shape {
                 egui::Shape::Text(t) => v.push(t.galley.job.text.clone()),
@@ -2236,6 +2259,7 @@ mod exact_canvas {
         let mut rt = super::editor_runtime(project);
         rt.text_scale = Some(1.0);
         rt.exact_canvas = exact;
+        f(&mut rt);
         let page = &project.pages[0];
         let mut last = None;
         for _ in 0..2 {
@@ -2457,5 +2481,31 @@ mod exact_canvas {
         assert_eq!(row("own"), [180.0, 0.0, 60.0, 40.0]);
         let json = crate::layout::dump::to_json(&rows);
         assert!(json.contains("\"role\": \"outer\"") && json.contains("\"rect\": ["), "{json}");
+    }
+
+    /// Step 5: a list scrolled by the runtime (the wheel's offset in dp, or a Scroll To fraction of its furthest offset)
+    /// moves its items; the rectangle of an item is cut to the list's view (scrolled out: nothing left to hover or
+    /// pick), and the list says how far it scrolls, vertically, for the wheel.
+    #[test]
+    fn a_scrolled_list_moves_and_cuts_its_items() {
+        let list = with_children(Kind::ListView, (0..4).map(|_| boxed(60.0, 50.0)).collect());
+        let (lid, ids): (u64, Vec<u64>) = (list.id, list.children.iter().map(|c| c.id).collect());
+        let mut project = page(vec![]);
+        project.pages[0].root = list;
+        let rect = |out: &ScreenOut, id: u64| out.placed.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id}")).rect;
+        let (out, _) = draw_with(&project, [240.0, 160.0], true, true, |rt| rt.vals.entry(lid).or_default().scroll = 30.0);
+        let l = out.placed.iter().find(|p| p.id == lid).unwrap();
+        assert_eq!((l.scroll_extent, l.scroll_horizontal), (40.0, false));
+        assert_eq!(rect(&out, ids[0]), egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(240.0, 20.0)));
+        assert_eq!(rect(&out, ids[3]), egui::Rect::from_min_max(egui::pos2(0.0, 120.0), egui::pos2(240.0, 160.0)));
+        let rows = out.exact_rows.expect("rows");
+        assert_eq!(rows.iter().find(|r| r.id == ids[0] && r.role == "outer").unwrap().rect, [0.0, -30.0, 240.0, 50.0]);
+        // Scroll To (a fraction) wins over the offset: the end.
+        let (out, _) = draw_with(&project, [240.0, 160.0], true, true, |rt| {
+            let v = rt.vals.entry(lid).or_default();
+            v.scroll = 30.0;
+            v.scroll_fraction = Some(1.0);
+        });
+        assert_eq!(rect(&out, ids[0]), egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(240.0, 10.0)));
     }
 }

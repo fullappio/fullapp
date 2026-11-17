@@ -1,0 +1,7 @@
+[
+  {"id": 325000, "kind": "Carousel", "rect": [0.0, 0.0, 240.0, 120.0]},
+  {"id": 325001, "kind": "PlaceholderWidget", "rect": [90.0, 0.0, 60.0, 120.0]},
+  {"id": 325002, "kind": "Container", "rect": [90.0, 0.0, 60.0, 120.0]},
+  {"id": 325003, "kind": "PlaceholderWidget", "rect": [210.0, 0.0, 60.0, 120.0]},
+  {"id": 325004, "kind": "Container", "rect": [210.0, 0.0, 60.0, 120.0]}
+]

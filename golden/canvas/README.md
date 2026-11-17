@@ -294,3 +294,42 @@ Les cas de la famille 1 sous 100 % en boîtes, et pourquoi (Flutter → canevas,
 
 Avec texte : hauteurs de ligne et largeurs des paragraphes (héritage Material 3, voir plus haut), presque toutes les
 boîtes `Text` sont fausses, et avec elles les boîtes qui les entourent.
+
+## Étape 5 · défilement (`scroll_cases()`, bloc 300)
+
+28 cas, sans texte sauf les onglets du TabBar (conception § 3.15). Les widgets qui ont Flex 1 à l'ajout (GridView,
+StaggeredView, PageView, TabBar) sont posés dans une Column, comme sur une page (l'`Expanded` de l'export hors d'un
+Flex est une erreur de Flutter).
+
+| Groupe | Cas |
+|---|---|
+| `list` | vertical, spacing, start_end_spacing, apply_to_start_end, horizontal, horizontal_in_container, in_column, expanded_no_shrink (Shrink Wrap off dans un Expanded), row_items, start_at_end (offset de départ non nul : l'export saute à la fin) |
+| `grid` | two_columns, three_columns, end_spacing, horizontal, in_column (Flex 0, rétréci à son contenu) |
+| `staggered` | two_columns, three_columns (MasonryGridView, flutter_staggered_grid_view 0.7.0) |
+| `page_view` | default, initial_page (page 1 : offset non nul), no_margin_expanding (points ExpandingDots en haut), vertical |
+| `tab_bar` | default, initial_bottom (onglet 1 au départ, barre en bas) |
+| `carousel` | infinite (page 10000 + 1), centered_first (sans défilement infini, centré) ; sans agrandissement |
+| `scroll_more` | column_in_expanded, row_in_column, list_in_scrolling_column |
+
+Le banc : `canvas_test.dart` trouve aussi les clés hors scène (`skipOffstage: false`, un élément sorti de la vue mais
+construit) ; `t6_cases.dart` ne liste que les nœuds dont l'export écrit la clé (pas les onglets d'un TabBar) et que
+Flutter construit (pas les pages non montrées d'un PageView ou d'un TabBar, ni les éléments d'un Carousel hors de la
+vue). Les 95 références d'avant reviennent octet pour octet ; `pubspec.yaml` gagne carousel_slider,
+flutter_staggered_grid_view et smooth_page_indicator.
+
+Chiffres (17/11/2026), interrupteur coupé (`Placed` de l'ancien canevas) → allumé (`FLOWCRAFT_EXACT_CANVAS=1`, dump) :
+
+| Widget | Cas | Boîtes avant | Boîtes après | Pixels avant | Pixels après |
+|---|---:|---:|---:|---:|---:|
+| list | 10 | 43.1 (25/58) | **100.0** (58/58) | 57.0 | 100.0 |
+| grid | 5 | 27.3 (9/33) | **100.0** (33/33) | 46.8 | 99.6 |
+| staggered | 2 | 60.0 (9/15) | **100.0** (15/15) | 90.0 | 99.8 |
+| page_view | 4 | 77.8 (14/18) | **100.0** (18/18) | 78.1 | 100.0 |
+| tab_bar | 2 | 40.0 (4/10) | **100.0** (10/10) | 62.8 | 65.6 |
+| carousel | 2 | 50.0 (6/12) | **100.0** (12/12) | 85.9 | 100.0 |
+| scroll_more | 3 | 86.4 (19/22) | **100.0** (22/22) | 82.5 | 100.0 |
+| **étape 5** | 28 | 51.2 (86/168) | **100.0** (168/168) | 65.8 | 97.5 |
+
+Tous les cas (123) avec l'interrupteur : 100 % (539/539). `tab_bar/initial_bottom` reste bas en pixels : l'image du
+canevas est dessinée en mode Builder, où un TabBar montre l'onglet actif de l'éditeur (0, comme l'ancien canevas) et
+non l'Initial Tab Index ; ses boîtes (dump, mode Exact) sont justes.

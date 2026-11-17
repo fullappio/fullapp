@@ -18,6 +18,7 @@ pub mod geom;
 pub mod legacy;
 pub mod paint;
 pub mod prim;
+pub mod scrolling;
 pub mod style;
 pub mod text;
 pub mod tree;

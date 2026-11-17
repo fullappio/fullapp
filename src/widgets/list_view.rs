@@ -30,7 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::rules::multi_child,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(lower),
 };
 
 const SEPARATORS: [(SeparatorType, &str); 2] = [(SeparatorType::Spacing, "spacing"), (SeparatorType::Component, "component")];
@@ -794,6 +794,65 @@ fn positioned_with_positions(g: &mut Gen, n: &Node, ind: usize, list: &str, vari
         g.line(at, "},");
     });
     Call::new("Builder").arg_block(builder)
+}
+
+/// `code()` lowered (conception § 3.5, step 5): `ListView(padding:, shrinkWrap:, scrollDirection:, children:
+/// [...].divide(separator))` = a viewport (`RenderShrinkWrappingViewport` unless Shrink Wrap is off) around
+/// `SliverPadding(padding)` › `SliverList`; a reorderable generated list (`ReorderableListView.builder`) wraps each
+/// item as its drag handle says (on Android and iOS the default handles are the whole item, nothing drawn); the
+/// scroll listeners, `Builder`s and `KeepAlive`s have no box. Its offset is the runtime's, else its end when it
+/// Starts at End (the export jumps there after the first frame).
+pub fn lower(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::geom::{Axis, Edges};
+    use crate::layout::prim::{ScrollOffset, ViewportSpec};
+    use crate::layout::tree::Positioned;
+    let p = &n.props;
+    let lv = &p.list_view;
+    let horizontal = crate::model::list_horizontal(n);
+    let axis = if horizontal { Axis::Horizontal } else { Axis::Vertical };
+    let component_separator = crate::model::list_separator_component(cx.project, n).map(|c| c.id);
+    // `padding_code`.
+    let padding = if lv.apply_to_start_end && component_separator.is_none() {
+        let v = p.spacing.max(0.0) as f64;
+        if horizontal { Edges::symmetric(v, 0.0) } else { Edges::symmetric(0.0, v) }
+    } else {
+        let (start, end) = (lv.start_spacing.unwrap_or(0.0) as f64, lv.end_spacing.unwrap_or(0.0) as f64);
+        if horizontal { Edges::ltrb(start, 0.0, end, 0.0) } else { Edges::ltrb(0.0, start, 0.0, end) }
+    };
+    let reorderable = lv.reorderable && n.inspector.dynamic.is_some() && !crate::actions::uses_positioned_list(cx.project, n);
+    let kids = cx.children(n);
+    let mut children = Vec::with_capacity(kids.len() * 2);
+    for (i, k) in kids.into_iter().enumerate() {
+        if i > 0 && !lv.reorderable {
+            // `separator_code`: the component in its SizedBox, else the spacing.
+            if let Some(component) = component_separator {
+                let leaf = crate::layout::scrolling::component_leaf(cx, component);
+                let (w, h) = (lv.separator_width.map(|v| v as f64), lv.separator_height.map(|v| v as f64));
+                children.push(compose::sized_box(&mut cx.tree, w, h, Some(leaf)));
+            } else if p.spacing > 0.0 {
+                let v = Some(p.spacing as f64);
+                children.push(if horizontal { compose::sized_box(&mut cx.tree, v, None, None) } else { compose::sized_box(&mut cx.tree, None, v, None) });
+            }
+        }
+        let item = match lv.drag_handle {
+            // `Stack(children: [item, Positioned.fill(Align(centerEnd, MouseRegion(ReorderableDragStartListener(<Handle>Widget()))))])`.
+            DragHandle::Custom if reorderable && cx.project.component(lv.drag_component).is_some() => {
+                let handle = crate::layout::scrolling::component_leaf(cx, lv.drag_component);
+                let align = compose::align(&mut cx.tree, crate::layout::geom::Alignment::CENTER_RIGHT, Some(handle));
+                let fill = compose::positioned(&mut cx.tree, Positioned::FILL, align);
+                compose::stack(&mut cx.tree, Default::default(), &[k, fill])
+            }
+            _ => k,
+        };
+        children.push(item);
+    }
+    let shrink_wrap = crate::layout::scrolling::field_on(n, "shrinkWrap", true);
+    let offset = cx.scroll_offset(n.id).unwrap_or(if starts_at_end_as_plain_list(cx.project, n) { ScrollOffset::Fraction(1.0) } else { ScrollOffset::Pixels(0.0) });
+    let spec = ViewportSpec { shrink_wrap, offset, ..ViewportSpec::list(axis, padding) };
+    let b = compose::viewport(&mut cx.tree, spec, &children, if reorderable { "ReorderableListView" } else { "ListView" });
+    cx.scrollable(n.id, b);
+    b
 }
 
 #[cfg(test)]

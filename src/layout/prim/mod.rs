@@ -8,12 +8,15 @@ pub mod flex;
 pub mod paragraph;
 pub mod scroll;
 pub mod stack;
+pub mod viewport;
 pub mod wrap;
 
 pub use basic::{CustomBox, LeafRule, OverflowFit, OverflowSpec};
 pub use flex::{CrossAxisAlignment, FlexSpec, MainAxisAlignment, MainAxisSize};
 pub use paragraph::{ParagraphBox, TextOverflow, TextWidthBasis};
+pub use scroll::ScrollOffset;
 pub use stack::{StackFit, StackSpec};
+pub use viewport::{SliverLayout, ViewportSpec};
 pub use wrap::{WrapAlignment, WrapCrossAlignment, WrapSpec};
 
 use super::geom::{Alignment, Axis, Constraints, Edges, Size, TextBaseline};
@@ -69,8 +72,11 @@ pub enum Prim {
     Offstage(bool),
     /// `RenderParagraph` (+ `TextPainter`).
     Paragraph(Rc<ParagraphBox>),
-    /// `_RenderSingleChildViewport` (SingleChildScrollView): unbounded main axis, offset in dp.
-    ScrollView { axis: Axis, offset: f64 },
+    /// `_RenderSingleChildViewport` (SingleChildScrollView): unbounded main axis.
+    ScrollView { axis: Axis, offset: ScrollOffset },
+    /// `RenderShrinkWrappingViewport` / `RenderViewport` with one padded sliver (ListView, GridView, MasonryGridView,
+    /// PageView, TabBarView).
+    Viewport(ViewportSpec),
     /// A box without children whose size follows a fixed rule.
     Leaf(LeafRule),
     /// A box without children with its own layout (tests' render boxes, later the legacy bridge or ListTile).
@@ -96,6 +102,7 @@ impl Prim {
             Prim::Offstage(_) => "RenderOffstage",
             Prim::Paragraph(_) => "RenderParagraph",
             Prim::ScrollView { .. } => "_RenderSingleChildViewport",
+            Prim::Viewport(v) => v.flutter_name(),
             Prim::Leaf(_) => "RenderBox",
             Prim::Custom(c) => c.name(),
         }
@@ -217,6 +224,7 @@ fn perform(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
         Prim::Wrap(spec) => wrap::perform(t, id, &spec, c, dry),
         Prim::Paragraph(p) => paragraph::perform(t, id, &p, c, dry),
         Prim::ScrollView { axis, offset } => scroll::perform(t, id, axis, offset, c, dry),
+        Prim::Viewport(spec) => viewport::perform(t, id, &spec, c, dry),
         other => basic::perform(t, id, &other, first_child(t, id), c, dry),
     }
 }
@@ -229,6 +237,8 @@ fn compute_intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) ->
         Prim::Wrap(spec) => wrap::intrinsic_size(t, id, &spec, dim, extent),
         Prim::Paragraph(p) => paragraph::intrinsic_size(&p, dim, extent),
         Prim::ScrollView { .. } => first_child(t, id).map_or(0.0, |c| intrinsic(t, c, dim, extent)),
+        // `RenderViewportBase` doesn't support intrinsics (it asserts in debug): 0 in release.
+        Prim::Viewport(_) => 0.0,
         other => basic::intrinsic_size(t, &other, first_child(t, id), dim, extent),
     }
 }
@@ -241,7 +251,7 @@ fn compute_dry_baseline(t: &mut BoxTree, id: BoxId, c: Constraints, which: TextB
         Prim::Wrap(spec) => wrap::baseline_dry(t, id, &spec, c, which),
         Prim::Paragraph(p) => paragraph::baseline_dry(&p, c),
         // `_RenderSingleChildViewport` has no baseline (single_child_scroll_view.dart:482).
-        Prim::ScrollView { .. } => None,
+        Prim::ScrollView { .. } | Prim::Viewport(_) => None,
         other => basic::baseline_dry(t, &other, first_child(t, id), c, which),
     }
 }
@@ -259,7 +269,7 @@ fn compute_actual_baseline(t: &mut BoxTree, id: BoxId, which: TextBaseline) -> O
             // RenderParagraph always answers with the alphabetic baseline (paragraph.dart:886).
             t.nodes[id.index()].text.as_ref().map(|l| l.lines.alphabetic_baseline())
         }
-        Prim::ScrollView { .. } => None,
+        Prim::ScrollView { .. } | Prim::Viewport(_) => None,
         Prim::Leaf(_) => None,
         Prim::Custom(c) => c.baseline(t.nodes[id.index()].size, which),
         Prim::Offstage(true) => None,
