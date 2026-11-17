@@ -577,7 +577,8 @@ fn animations_go_back_and_forth_in_short() {
     let err = |dart: &str| errors_text(&page_from_dart(&agent.replace("animationOptions: {'OnPageLoad': {'looping': true, 'reverse': true}}", dart), &p, Some(12)).unwrap_err());
     let e = err("animationOptions: {'OnPageLoad': {'loop': true}}");
     assert!(e.contains("Icon (new): animationOptions['OnPageLoad']: 'loop' isn't an option: ") && e.ends_with("the options are apply_initial, apply_same, hide_before, looping, reverse"), "{e}");
-    assert!(err("animationOptions: {'OnLoad': {'looping': true}}").contains("'OnLoad' isn't a trigger of animations: did you mean 'OnPageLoad'?"));
+    let e = err("animationOptions: {'OnLoad': {'looping': true}}");
+    assert!(e.contains("'OnLoad' isn't a trigger of animations: ") && e.ends_with("they are 'OnPageLoad', 'OnActionTrigger'"), "{e}");
     let wrong = agent.replace("'duration_ms': 1200", "'duration': 1200");
     let e = errors_text(&page_from_dart(&wrong, &p, Some(12)).unwrap_err());
     assert!(e.contains("animations[0]: ") && e.contains("'duration' isn't one of its fields") && e.contains("get_formats('animations')"), "{e}");
