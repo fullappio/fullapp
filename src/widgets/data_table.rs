@@ -117,7 +117,7 @@ macro_rules! table_size {
 }
 
 static PROPS: [PropSpec; 32] = [
-    table_value!("numRows", "Number of Rows (Optional)", PropType::Integer, true, num_rows, "the total number of rows (null: the list's length); written only as the row count of a table whose rows aren't generated from a list"),
+    table_value!("numRows", "Number of Rows (Optional)", PropType::Integer, true, num_rows, "the total number of rows the paginator counts (FlutterFlowDataTable's numRows; null: the list's length)"),
     table_value!("builderRows", "UI Builder Number of Rows (Optional)", PropType::Integer, false, builder_rows, "the rows the editor draws (4 by default); the exported row count of a table whose rows aren't generated, without numRows"),
     table_value!("builderColumns", "UI Builder Number of Columns (Optional)", PropType::Integer, true, builder_columns, "the columns the editor draws while Number of Columns comes from a variable (null: the variable's value); not exported"),
     table_value!("paginated", "Paginated", PropType::Bool, false, paginated, "whether the table is paginated"),
@@ -180,7 +180,7 @@ static DATA_TABLE_PROPS: [PropSpec; 2] = [
     PropSpec { name: "columnLabels", label: "Columns", ty: PropType::Object, optional: false, help: "the columns' labels, a list of texts", binding: None, fields: &["options"],
         get: |p| json!(p.options), set: |p, v| { p.options = from("columnLabels", v)?; Ok(()) } },
     PropSpec { name: "rowCount", label: "Rows", ty: PropType::Integer, optional: false,
-        help: "the number of sample rows (at least 1 written); the panel's ⚙ (binding columns) isn't exported", binding: Some("columns"), fields: &["columns"],
+        help: "the number of sample rows (at least 1 written); from a variable with the binding \"columns\"", binding: Some("columns"), fields: &["columns"],
         get: |p| json!(p.columns), set: |p, v| { p.columns = from("rowCount", v)?; Ok(()) } },
 ];
 
@@ -445,9 +445,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             g.line(at + 1, "),");
             g.line(at, "),");
         } else {
+            // As many cells as columns (DataRow asserts it): a column without its cell (headers set one by one,
+            // the cells missing) has an empty one.
             g.line(at, "cells: [");
-            for cell in cells.iter().take(headers.len()) {
-                g.node(cell, at + 1);
+            for i in 0..headers.len() {
+                match cells.get(i) {
+                    Some(cell) => g.node(cell, at + 1),
+                    None => g.line(at + 1, "const SizedBox(),"),
+                }
             }
             g.line(at, "].map((c) => DataCell(c)).toList(),");
         }
@@ -465,6 +470,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     Call::new("FlutterFlowDataTable<dynamic>")
         .arg("controller", format!("_ffDataTableControllers['{}'] ??= FlutterFlowDataTableController<dynamic>()", n.id))
         .arg("data", data)
+        .arg_if(t.num_rows.is_some(), "numRows", || t.num_rows.unwrap_or_default().to_string())
         .arg_block(columns_builder)
         .arg_call("dataRowBuilder", data_row)
         .arg("paginated", t.paginated.to_string())
@@ -514,13 +520,17 @@ fn column(g: &mut Gen, header: &Node, ind: usize, prefix: &str) -> Call {
         .arg_if(hp.sortable, "onSort", || "onSortChanged".into())
 }
 
-/// `DataTable(`: a DataColumn per label, then List.generate of the row count (at least 1) sample rows.
+/// `DataTable(`: a DataColumn per label, then List.generate of the row count (at least 1, or its variable) sample
+/// rows. Without any column (DataTable asserts some) the table is an empty `const SizedBox()`.
 pub fn data_table_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
+    if p.options.is_empty() {
+        return Call::new("const SizedBox").one_line();
+    }
     let cols: Vec<String> = p.options.iter().map(|c| format!("DataColumn(label: Text({}))", g.text(c))).collect();
     Call::new("DataTable")
         .arg("columns", format!("[{}]", cols.join(", ")))
-        .arg("rows", format!("List.generate({}, (i) => DataRow(cells: List.generate({}, (j) => DataCell(Text(j == 0 ? 'Row ${{i + 1}}' : 'Value $j')))))", p.columns.max(1), p.options.len().max(1)))
+        .arg("rows", format!("List.generate({}, (i) => DataRow(cells: List.generate({}, (j) => DataCell(Text(j == 0 ? 'Row ${{i + 1}}' : 'Value $j')))))", g.integer(p, "columns", p.columns.max(1)), p.options.len()))
 }
 
 #[cfg(test)]
@@ -664,5 +674,43 @@ mod tests {
         assert!(!view["props"].as_object().unwrap().contains_key("options") && !view["props"].as_object().unwrap().contains_key("columns"), "{view}");
         let e = set(&mut p, id, json!({ "columnLabels": "Id" })).unwrap_err();
         assert!(e.contains("\"columnLabels\" can't be \"Id\""), "{e}");
+    }
+
+    fn bind(n: &mut Node, key: &str) {
+        n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "count", "ty": "Integer" })).unwrap());
+    }
+
+    /// A DataTable's Rows from a variable (its ⚙) is exported; without any column it writes an empty box, not a
+    /// DataTable without columns.
+    #[test]
+    fn a_data_table_row_variable_and_no_columns() {
+        let mut p = Project::blank("Tables");
+        p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "3"));
+        let mut bound = Node::new(Kind::DataTable);
+        bound.props.options = vec!["Id".into()];
+        bind(&mut bound, "columns");
+        let mut empty = Node::new(Kind::DataTable);
+        empty.props.options.clear();
+        p.pages[0].root.children = vec![bound, empty];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("rows: List.generate((FFAppState().count).toInt(), (i) => DataRow(cells: List.generate(1,"), "{code}");
+        assert!(!code.contains("columns: []") && code.contains("const SizedBox(),"), "{code}");
+    }
+
+    /// Number of Rows is FlutterFlowDataTable's numRows; columns from a variable without any cell still give each
+    /// row as many cells as headers.
+    #[test]
+    fn a_paginated_table_writes_num_rows_and_a_cell_per_column() {
+        let mut p = Project::blank("Tables");
+        p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "3"));
+        let mut table = Node::new(Kind::PaginatedDataTable);
+        table.props.data_table.num_rows = Some(40);
+        table.children.retain(|c| c.kind == Kind::DataTableHeader);
+        let headers = table.children.len();
+        bind(&mut table, "num_columns");
+        p.pages[0].root.children.push(table);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("numRows: 40,\n"), "{code}");
+        assert!(!code.contains("cells: [].map") && code.matches("const SizedBox(),").count() >= headers, "{code}");
     }
 }

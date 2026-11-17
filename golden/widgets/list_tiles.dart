@@ -138,14 +138,14 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               subtitle: Text((FFAppState().count).toString(), style: FlutterFlowTheme.of(context).labelMedium.override(color: FFAppState().tint)),
               trailing: Icon(Icons.arrow_forward_ios_rounded, color: FFAppState().tint, size: 24.0),
               tileColor: FFAppState().tint,
-              dense: false,
+              dense: FFAppState().flag,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
             )),
             Material(color: Colors.transparent, child: ListTile(
               title: Text('Title', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText)),
               subtitle: Text('Subtitle', style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, color: FFAppState().tint, size: 24.0),
               tileColor: FlutterFlowTheme.of(context).secondaryBackground,
               dense: false,
               contentPadding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 12.0, 0.0),
@@ -234,7 +234,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             Slidable(
               endActionPane: ActionPane(
                 motion: const ScrollMotion(),
-                extentRatio: 0,
+                extentRatio: 0.25,
                 children: [
                 ],
               ),

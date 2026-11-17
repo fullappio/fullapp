@@ -35,6 +35,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   final Map<String, PageController> _ffPageControllers = {};
   final Map<String, ScrollController> _ffScrollControllers = {};
   final Map<String, dynamic> _ffCarouselControllers = {};
+  final Map<String, ExpandableController> _ffExpandableControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
@@ -44,6 +45,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
     for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }
     for (final controller in _ffPageControllers.values) { controller.dispose(); }
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
+    for (final controller in _ffExpandableControllers.values) { controller.dispose(); }
     super.dispose();
   }
   @override
@@ -330,7 +332,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                   children: [
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
                       PageView(
-                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: 0),
+                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: (FFAppState().count).toInt().clamp(0, 2)),
                         scrollDirection: Axis.horizontal,
                         children: [
                           Column(
@@ -359,22 +361,14 @@ safeSetState(() { _ffValues['7004'] = value; });
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: 0),
+                        controller: _ffPageControllers['7005'] ??= PageController(initialPage: (FFAppState().count).toInt().clamp(0, 2)),
                         count: 3,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
                           await _ffPageControllers['7005']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
                           safeSetState(() {});
                         },
-                        effect: smooth_page_indicator.SlideEffect(
-                          spacing: 8.0,
-                          radius: 8.0,
-                          dotWidth: 8.0,
-                          dotHeight: 8.0,
-                          dotColor: FlutterFlowTheme.of(context).accent1,
-                          activeDotColor: FlutterFlowTheme.of(context).primary,
-                          paintStyle: PaintingStyle.fill,
-                        ),
+                        effect: (FFAppState().value) > 1 ? smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (FFAppState().value).toDouble(), spacing: (FFAppState().value).toDouble(), radius: (FFAppState().value).toDouble(), dotWidth: (FFAppState().value).toDouble(), dotHeight: (FFAppState().value).toDouble(), dotColor: FFAppState().tint, activeDotColor: FFAppState().tint, paintStyle: PaintingStyle.fill) : smooth_page_indicator.SlideEffect(spacing: (FFAppState().value).toDouble(), radius: (FFAppState().value).toDouble(), dotWidth: (FFAppState().value).toDouble(), dotHeight: (FFAppState().value).toDouble(), dotColor: FFAppState().tint, activeDotColor: FFAppState().tint, paintStyle: PaintingStyle.fill),
                       ),
                     )),
                   ],
@@ -543,21 +537,28 @@ safeSetState(() { _ffValues['7004'] = value; });
                       PageView(
                         controller: _ffPageControllers['7009'] ??= PageController(initialPage: 0),
                         scrollDirection: Axis.horizontal,
-                        children: [
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                            ],
-                          ),
-                        ],
+                        children:
+                          (() {
+                            final items7009 = ((FFAppState().items) as List? ?? const []);
+                            return List<Widget>.generate(items7009.length, (itemIndex) {
+                              final item = items7009[itemIndex];
+                              return [
+                                Column(
+                                  mainAxisSize: MainAxisSize.max,
+                                  mainAxisAlignment: MainAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                  ],
+                                ),
+                              ].first;
+                            });
+                          })(),
                       ),
                     ),
                     Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
                       smooth_page_indicator.SmoothPageIndicator(
                         controller: _ffPageControllers['7009'] ??= PageController(initialPage: 0),
-                        count: 1,
+                        count: (((FFAppState().items) as List? ?? const [])).length,
                         axisDirection: Axis.horizontal,
                         onDotClicked: (i) async {
                           await _ffPageControllers['7009']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
@@ -747,13 +748,14 @@ disableGesture: true,
                 carouselController: _ffCarouselControllers['7105'] ??= CarouselSliderController(),
                 options: CarouselOptions(
                   initialPage: 1,
-                  viewportFraction: 0.5,
-                  disableCenter: true,
-                  enlargeCenterPage: true,
-                  enlargeFactor: 0.25,
+                  viewportFraction: (FFAppState().value).toDouble(),
+                  disableCenter: !(FFAppState().flag),
+                  enlargeCenterPage: (FFAppState().value) != 0,
+                  enlargeFactor: (FFAppState().value).toDouble(),
                   enableInfiniteScroll: true,
                   scrollDirection: Axis.horizontal,
-                  autoPlay: false,
+                  autoPlay: FFAppState().flag,
+                  autoPlayAnimationDuration: Duration(milliseconds: (FFAppState().count).toInt()), autoPlayInterval: Duration(milliseconds: ((FFAppState().count).toInt() + (FFAppState().count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,
                 ),
               ),
             ),
@@ -807,61 +809,128 @@ disableGesture: true,
               ),
             ),
             Expanded(flex: 1, child:
-              ExpansionTile(
-                title: Text('Expandable header', style: FlutterFlowTheme.of(context).titleMedium),
-                initiallyExpanded: false,
-                showTrailingIcon: true,
-                expandedAlignment: Alignment.center,
-                children: <Widget>[
-                ],
+              Container(
+                child: ExpandableNotifier(
+                  controller: _ffExpandableControllers['7201'] ??= ExpandableController(initialExpanded: false),
+                  child: ExpandablePanel(
+                    header: Text('Expandable header', style: FlutterFlowTheme.of(context).titleMedium),
+                    collapsed: Container(),
+                    expanded: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                      ],
+                    ),
+                    theme: ExpandableThemeData(
+                      tapHeaderToExpand: true,
+                      tapBodyToExpand: false,
+                      tapBodyToCollapse: false,
+                      headerAlignment: ExpandablePanelHeaderAlignment.center,
+                      hasIcon: true,
+                      expandIcon: Icons.expand_more,
+                      collapseIcon: Icons.expand_less,
+                    ),
+                  ),
+                ),
               ),
             ),
             Expanded(flex: 1, child:
-              ExpansionTile(
-                title: Text('It\'s here', style: FlutterFlowTheme.of(context).titleMedium),
-                initiallyExpanded: true,
-                showTrailingIcon: false,
-                backgroundColor: FlutterFlowTheme.of(context).primary, collapsedBackgroundColor: FlutterFlowTheme.of(context).primary,
-                iconColor: Color(0xFFE53935), collapsedIconColor: Color(0xFFE53935),
-                expandedAlignment: Alignment.centerLeft,
-                children: <Widget>[
-                  Text('Body',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                    ],
-                  ),
-                ],
+              Container(
+                width: 240.0,
+                height: 120.0,
+                color: FlutterFlowTheme.of(context).primary,
+                child: ExpandableNotifier(
+                  controller: _ffExpandableControllers['7202'] ??= ExpandableController(initialExpanded: true),
+                  child: ExpandablePanel(
+                    header: Text('It\'s here', style: FlutterFlowTheme.of(context).titleMedium),
+                    collapsed: Container(),
+                    expanded: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text('Body',
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.max,
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                          ],
+                        ),
+                      ],
+                    ),
+                    theme: ExpandableThemeData(
+                      tapHeaderToExpand: false,
+                      tapBodyToExpand: true,
+                      tapBodyToCollapse: true,
+                      headerAlignment: ExpandablePanelHeaderAlignment.top,
+                      hasIcon: false,
+                      expandIcon: Icons.add,
+                      collapseIcon: Icons.remove,
+                      iconSize: 20.0,
+                      iconColor: Color(0xFFE53935),
+                    ),
+                  
+maintainState: true,
+),
+                ),
               ),
             ),
             Expanded(flex: 1, child:
-              ExpansionTile(
-                title: Text('Expandable header', style: FlutterFlowTheme.of(context).titleMedium),
-                initiallyExpanded: false,
-                showTrailingIcon: true,
-                expandedAlignment: Alignment.centerRight,
-                children: <Widget>[
-                  Text('Body',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+              Container(
+                child: ExpandableNotifier(
+                  controller: _ffExpandableControllers['7203'] ??= ExpandableController(initialExpanded: false),
+                  child: ExpandablePanel(
+                    header: Text('Expandable header', style: FlutterFlowTheme.of(context).titleMedium),
+                    collapsed: Container(),
+                    expanded: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text('Body',
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                        ),
+                      ],
+                    ),
+                    theme: ExpandableThemeData(
+                      tapHeaderToExpand: true,
+                      tapBodyToExpand: false,
+                      tapBodyToCollapse: false,
+                      headerAlignment: ExpandablePanelHeaderAlignment.bottom,
+                      hasIcon: true,
+                      expandIcon: Icons.expand_more,
+                      collapseIcon: Icons.expand_less,
+                    ),
                   ),
-                ],
+                ),
               ),
             ),
             Expanded(flex: 1, child:
               SizedBox(width: (FFAppState().value).toDouble(), height: null, child:
-                ExpansionTile(
-                  title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleMedium),
-                  initiallyExpanded: FFAppState().flag,
-                  showTrailingIcon: FFAppState().flag,
-                  backgroundColor: FFAppState().tint, collapsedBackgroundColor: FFAppState().tint,
-                  iconColor: FFAppState().tint, collapsedIconColor: FFAppState().tint,
-                  expandedAlignment: Alignment.center,
-                  children: <Widget>[
-                  ],
+                Container(
+                  width: (FFAppState().value).toDouble(),
+                  color: FFAppState().tint,
+                  child: ExpandableNotifier(
+                    controller: _ffExpandableControllers['7204'] ??= ExpandableController(initialExpanded: FFAppState().flag),
+                    child: ExpandablePanel(
+                      header: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleMedium),
+                      collapsed: Container(),
+                      expanded: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                        ],
+                      ),
+                      theme: ExpandableThemeData(
+                        tapHeaderToExpand: true,
+                        tapBodyToExpand: FFAppState().flag,
+                        tapBodyToCollapse: false,
+                        headerAlignment: ExpandablePanelHeaderAlignment.center,
+                        hasIcon: FFAppState().flag,
+                        expandIcon: Icons.expand_more,
+                        collapseIcon: Icons.expand_less,
+                        iconSize: (FFAppState().value).toDouble(),
+                        iconColor: FFAppState().tint,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -987,7 +1056,7 @@ reverse: true,
                 ],
               ),
             ),
-            StickyHeader(overlapHeaders: false,
+            StickyHeader(overlapHeaders: FFAppState().flag,
               header:
                 [
                   Container(

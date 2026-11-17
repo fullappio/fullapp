@@ -159,14 +159,14 @@ shape 1232.9 1236.9 9.8 6.3
 text 1157 1232 b4b4b4ff "ItemDivider"
 text 1149 1262.5 e6e7eaff "Width"
 text 1187.9 1262.5 dd976dff "\u{e986}"
-text 1149 1288 e6e7eaff "App State · value"
-rect 1261.6 1292 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1292 b4b4b4ff "×"
+rect 1149 1288 24 24 fill 00000000 stroke 0 00000000
+text 1170 1292 b4b4b4ff ""
+rect 1152 1293 14 14 fill 1e2024ff stroke 1 333c43ff
 text 1149 1322.5 e6e7eaff "Height"
 text 1192 1322.5 dd976dff "\u{e986}"
-text 1149 1348 e6e7eaff "App State · value"
-rect 1261.6 1352 24.6 16 fill 1e2024ff stroke 1 333c43ff
-text 1269.6 1352 b4b4b4ff "×"
+rect 1149 1348 24 24 fill 00000000 stroke 0 00000000
+text 1170 1352 b4b4b4ff ""
+rect 1152 1353 14 14 fill 1e2024ff stroke 1 333c43ff
 text 1149 1382.5 e6e7eaff "Items Spacing"
 text 1237.1 1382.5 dd976dff "\u{e986}"
 text 1149 1408 e6e7eaff "App State · value"

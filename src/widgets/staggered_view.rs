@@ -4,12 +4,10 @@
 //! (flutter_staggered_grid_view) stays in codegen::PACKAGES. It shares GridView's props (crate::widgets::grid_view:
 //! crossAxisCount, crossAxisSpacing, mainAxisSpacing, the same stored fields) and Start / End Spacing (Row's, Column's,
 //! ListView's); Shrink Wrap and Scrollable are entries of its spec (`spec.shrink_wrap`, `spec.scrollable`). It is
-//! always vertical and has no Additional Properties fields.
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the panel's ⚙ (Cross Axis Count, Cross Axis Spacing, Main Axis
-//! Spacing, Start / End Spacing) are saved under their own keys and never exported (the export reads a variable on
-//! "spacing", which the panel never sets); Additional Flutter Properties are never written (they are looked for in a
-//! `StaggeredView(` the code doesn't have); a Cross Axis Count under 1 is written as 1.
+//! always vertical and has no Additional Properties fields. The panel's ⚙ keep their variables under their own keys
+//! (cross_axis_count, cross_axis_spacing, main_axis_spacing, start_spacing, end_spacing), which the export reads; its
+//! Additional Flutter Properties go into the MasonryGridView (inspector::insert_additional). A Cross Axis Count under
+//! 1 is written as 1.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -30,12 +28,12 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 };
 
 static PROPS: [PropSpec; 7] = [
-    PropSpec { help: "the number of columns; written as 1 when under 1; its ⚙ (cross_axis_count) isn't exported", binding: Some("cross_axis_count"), ..super::grid_view::CROSS_AXIS_COUNT },
-    PropSpec { help: "the space between two columns; its ⚙ (cross_axis_spacing) isn't exported", binding: Some("cross_axis_spacing"), ..super::grid_view::CROSS_AXIS_SPACING },
-    PropSpec { help: "the space between two children of a column; null: crossAxisSpacing; its ⚙ (main_axis_spacing) isn't exported", binding: Some("main_axis_spacing"),
+    PropSpec { help: "the number of columns; written as 1 when under 1", binding: Some("cross_axis_count"), ..super::grid_view::CROSS_AXIS_COUNT },
+    PropSpec { help: "the space between two columns", binding: Some("cross_axis_spacing"), ..super::grid_view::CROSS_AXIS_SPACING },
+    PropSpec { help: "the space between two children of a column; null: crossAxisSpacing", binding: Some("main_axis_spacing"),
         ..super::grid_view::MAIN_AXIS_SPACING },
-    PropSpec { help: "the padding before the first row; null for none; its ⚙ isn't exported", ..super::flex::START_SPACING },
-    PropSpec { help: "the padding after the last row; null for none; its ⚙ isn't exported", ..super::flex::END_SPACING },
+    PropSpec { help: "the padding before the first row; null for none", ..super::flex::START_SPACING },
+    PropSpec { help: "the padding after the last row; null for none", ..super::flex::END_SPACING },
     spec_prop!("shrinkWrap", "Shrink Wrap", PropType::Bool, SpecValue::Bool, "shrink_wrap", None, "as tall as its children instead of the space it is given; null: false"),
     spec_prop!("scrollable", "Scrollable", PropType::Bool, SpecValue::Bool, "scrollable",
         None, "false: not scrollable (NeverScrollableScrollPhysics); null: true, scrolls vertically"),
@@ -93,8 +91,8 @@ fn shrink_wrap_and_scrollable(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// `Builder(builder: (context) {`, `final children =` its children (or the generated list) `;`, then `return
 /// MasonryGridView.count(…);` on one line: the column count (1 or more), the main spacing (the cross one while unset),
-/// the cross spacing (or a variable on "spacing"), Shrink Wrap, NeverScrollableScrollPhysics when not scrollable,
-/// Start / End Spacing as its padding when either is set, and the children by index.
+/// the cross spacing, each maybe its variable, Shrink Wrap, NeverScrollableScrollPhysics when not scrollable, Start /
+/// End Spacing (or their variables) as its padding when either is set, and the children by index.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let body = g.block(ind + 1, |g, at| {
         g.line(at, "final children =");
@@ -104,13 +102,18 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         let p = &n.props;
         let lv = &p.list_view;
         let scrollable = p.spec.get("scrollable").map(|v| v != "false").unwrap_or(true);
+        // The panel's ⚙ keep their variables under their own keys; an older variable on "spacing" stays the cross
+        // spacing's.
+        let cross = if p.bindings.contains_key("cross_axis_spacing") { "cross_axis_spacing" } else { "spacing" };
+        let ends = lv.start_spacing.is_some() || lv.end_spacing.is_some() || p.bindings.contains_key("start_spacing") || p.bindings.contains_key("end_spacing");
         let c = Call::new("MasonryGridView.count").one_line().statement("return ")
-            .arg("crossAxisCount", p.columns.max(1).to_string())
-            .arg("mainAxisSpacing", format!("{:.1}", p.form.main_spacing.unwrap_or(p.spacing)))
-            .arg("crossAxisSpacing", format!("{:.1}", g.number(p, "spacing", p.spacing)))
+            .arg("crossAxisCount", g.integer(p, "cross_axis_count", p.columns.max(1)))
+            .arg("mainAxisSpacing", format!("{:.1}", g.number(p, "main_axis_spacing", p.form.main_spacing.unwrap_or(p.spacing))))
+            .arg("crossAxisSpacing", format!("{:.1}", g.number(p, cross, p.spacing)))
             .arg("shrinkWrap", p.spec.get("shrink_wrap").is_some_and(|v| v == "true").to_string())
             .arg_if(!scrollable, "physics", || "const NeverScrollableScrollPhysics()".into())
-            .arg_if(lv.start_spacing.is_some() || lv.end_spacing.is_some(), "padding", || format!("EdgeInsets.fromLTRB(0, {:.1}, 0, {:.1})", lv.start_spacing.unwrap_or(0.0), lv.end_spacing.unwrap_or(0.0)))
+            .arg_if(ends, "padding", || format!("EdgeInsets.fromLTRB(0, {:.1}, 0, {:.1})",
+                g.number(p, "start_spacing", lv.start_spacing.unwrap_or(0.0)), g.number(p, "end_spacing", lv.end_spacing.unwrap_or(0.0))))
             .arg("itemCount", "children.length")
             .arg("itemBuilder", "(context,index) => children[index]");
         g.call(&c, at);
@@ -138,8 +141,24 @@ mod tests {
         assert_eq!(props["shrinkWrap"]["default"], Value::Null);
         assert_eq!(props["scrollable"]["default"], Value::Null);
         assert_eq!(props["scrollable"]["nullable"], json!(true));
-        // The variables the export ignores are said so.
-        assert!(props["crossAxisSpacing"]["help"].as_str().unwrap().contains("isn't exported"));
+    }
+
+    /// The panel's ⚙ are exported (count, both spacings, Start / End Spacing), and so are its Additional Flutter
+    /// Properties.
+    #[test]
+    fn the_panel_variables_and_additional_properties_are_exported() {
+        let mut p = Project::blank("Staggered");
+        p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "3"));
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        let mut view = Node::new(Kind::StaggeredView).kids(vec![Node::new(Kind::Text)]);
+        for (key, name, ty) in [("cross_axis_count", "count", "Integer"), ("cross_axis_spacing", "value", "Double"), ("main_axis_spacing", "value", "Double"),
+            ("start_spacing", "value", "Double"), ("end_spacing", "count", "Integer")] {
+            view.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        view.inspector.additional_properties = "cacheExtent: 100.0,".into();
+        p.pages[0].root.children.push(view);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("return MasonryGridView.count(crossAxisCount: (FFAppState().count).toInt(), mainAxisSpacing: (FFAppState().value).toDouble(), crossAxisSpacing: (FFAppState().value).toDouble(), shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, (FFAppState().value).toDouble(), 0, (FFAppState().count).toDouble()), itemCount: children.length, itemBuilder: (context,index) => children[index],\ncacheExtent: 100.0,\n);"), "{code}");
     }
 
     /// The agent's props reach the view and its Dart: three columns, both spacings, Start / End Spacing, Shrink Wrap

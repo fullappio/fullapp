@@ -40,6 +40,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   final Map<String, ScrollController> _ffScrollControllers = {};
   final Map<String, dynamic> _ffCarouselControllers = {};
   final Map<String, FlutterFlowDataTableController<dynamic>> _ffDataTableControllers = {};
+  final Map<String, ExpandableController> _ffExpandableControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
@@ -50,6 +51,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
     for (final controller in _ffPageControllers.values) { controller.dispose(); }
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     for (final controller in _ffDataTableControllers.values) { controller.dispose(); }
+    for (final controller in _ffExpandableControllers.values) { controller.dispose(); }
     super.dispose();
   }
   String pageField1 = '';
@@ -354,117 +356,132 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                                                                                 child: TabBarView(
                                                                                   children: [
                                                                                     SizedBox(height: 40.0, child: VerticalDivider(thickness: 1.0, color: FlutterFlowTheme.of(context).alternate)),
-                                                                                    ExpansionTile(
-                                                                                      title: Text(FFLocalizations.of(context).getText('txt_0bcf244d67e407c2', fallback: 'Expandable header', variables: {}), style: FlutterFlowTheme.of(context).titleMedium),
-                                                                                      initiallyExpanded: false,
-                                                                                      showTrailingIcon: true,
-                                                                                      expandedAlignment: Alignment.center,
-                                                                                      children: <Widget>[
-                                                                                        Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,
-                                                                                          children: <Widget>[
-                                                                                            Container(
-                                                                                              width: double.infinity,
-                                                                                              height: 180.0,
-                                                                                              child: CarouselSlider(
-                                                                                                items:
-                                                                                                  [
-                                                                                                    ClipRRect(borderRadius: BorderRadius.circular(12.0), child: Image.network('https://picsum.photos/seed/10/600',
-                                                                                                      width: double.infinity,
-                                                                                                      height: double.infinity,
-                                                                                                      fit: BoxFit.cover,
-                                                                                                    )),
-                                                                                                    ClipRRect(borderRadius: BorderRadius.circular(12.0), child: Image.network('https://picsum.photos/seed/11/600',
-                                                                                                      width: double.infinity,
-                                                                                                      height: double.infinity,
-                                                                                                      fit: BoxFit.cover,
-                                                                                                    )),
-                                                                                                    ClipRRect(borderRadius: BorderRadius.circular(12.0), child: Image.network('https://picsum.photos/seed/12/600',
-                                                                                                      width: double.infinity,
-                                                                                                      height: double.infinity,
-                                                                                                      fit: BoxFit.cover,
-                                                                                                    )),
-                                                                                                    [
-                                                                                                      Text(FFLocalizations.of(context).getText('txt_5842d8fe7282a548', fallback: 'Shown when the condition is true', variables: {}),
-                                                                                                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                                                                                                      ),
-                                                                                                      Form(
-                                                                                                        autovalidateMode: AutovalidateMode.disabled,
-                                                                                                        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-                                                                                                          children: <Widget>[
-                                                                                                            TextFormField(
-                                                                                                              initialValue: (_ffValues['330'] ?? '').toString(),
-                                                                                                              focusNode: _ffFocus['330'],
-                                                                                                              onChanged: (v) async {
+                                                                                    Container(
+                                                                                      child: ExpandableNotifier(
+                                                                                        controller: _ffExpandableControllers['321'] ??= ExpandableController(initialExpanded: false),
+                                                                                        child: ExpandablePanel(
+                                                                                          header: Text(FFLocalizations.of(context).getText('txt_0bcf244d67e407c2', fallback: 'Expandable header', variables: {}), style: FlutterFlowTheme.of(context).titleMedium),
+                                                                                          collapsed: Container(),
+                                                                                          expanded: Column(
+                                                                                            mainAxisSize: MainAxisSize.min,
+                                                                                            children: <Widget>[
+                                                                                              Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,
+                                                                                                children: <Widget>[
+                                                                                                  Container(
+                                                                                                    width: double.infinity,
+                                                                                                    height: 180.0,
+                                                                                                    child: CarouselSlider(
+                                                                                                      items:
+                                                                                                        [
+                                                                                                          ClipRRect(borderRadius: BorderRadius.circular(12.0), child: Image.network('https://picsum.photos/seed/10/600',
+                                                                                                            width: double.infinity,
+                                                                                                            height: double.infinity,
+                                                                                                            fit: BoxFit.cover,
+                                                                                                          )),
+                                                                                                          ClipRRect(borderRadius: BorderRadius.circular(12.0), child: Image.network('https://picsum.photos/seed/11/600',
+                                                                                                            width: double.infinity,
+                                                                                                            height: double.infinity,
+                                                                                                            fit: BoxFit.cover,
+                                                                                                          )),
+                                                                                                          ClipRRect(borderRadius: BorderRadius.circular(12.0), child: Image.network('https://picsum.photos/seed/12/600',
+                                                                                                            width: double.infinity,
+                                                                                                            height: double.infinity,
+                                                                                                            fit: BoxFit.cover,
+                                                                                                          )),
+                                                                                                          [
+                                                                                                            Text(FFLocalizations.of(context).getText('txt_5842d8fe7282a548', fallback: 'Shown when the condition is true', variables: {}),
+                                                                                                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                                                                                                            ),
+                                                                                                            Form(
+                                                                                                              autovalidateMode: AutovalidateMode.disabled,
+                                                                                                              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                                                                                children: <Widget>[
+                                                                                                                  TextFormField(
+                                                                                                                    initialValue: (_ffValues['330'] ?? '').toString(),
+                                                                                                                    focusNode: _ffFocus['330'],
+                                                                                                                    onChanged: (v) async {
 safeSetState(() { _ffValues['330'] = v; });
 },
-                                                                                                              obscureText: false,
-                                                                                                              decoration: InputDecoration(
-                                                                                                                labelText: FFLocalizations.of(context).getText('txt_ef49aec68fd1dc66', fallback: 'Name', variables: {}),
-                                                                                                                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                                                                                                                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                filled: true,
-                                                                                                                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
-                                                                                                              ),
-                                                                                                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                                                                                                            ),
-                                                                                                            TextFormField(
-                                                                                                              initialValue: (_ffValues['331'] ?? '').toString(),
-                                                                                                              focusNode: _ffFocus['331'],
-                                                                                                              onChanged: (v) async {
+                                                                                                                    obscureText: false,
+                                                                                                                    decoration: InputDecoration(
+                                                                                                                      labelText: FFLocalizations.of(context).getText('txt_ef49aec68fd1dc66', fallback: 'Name', variables: {}),
+                                                                                                                      labelStyle: FlutterFlowTheme.of(context).labelMedium,
+                                                                                                                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                      filled: true,
+                                                                                                                      fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                                                                                                                    ),
+                                                                                                                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                                                                                                                  ),
+                                                                                                                  TextFormField(
+                                                                                                                    initialValue: (_ffValues['331'] ?? '').toString(),
+                                                                                                                    focusNode: _ffFocus['331'],
+                                                                                                                    onChanged: (v) async {
 safeSetState(() { _ffValues['331'] = v; });
 },
-                                                                                                              obscureText: false,
-                                                                                                              decoration: InputDecoration(
-                                                                                                                labelText: FFLocalizations.of(context).getText('txt_d1f44f1a8bc20e67', fallback: 'Email', variables: {}),
-                                                                                                                labelStyle: FlutterFlowTheme.of(context).labelMedium,
-                                                                                                                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
-                                                                                                                filled: true,
-                                                                                                                fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                                                                                                                    obscureText: false,
+                                                                                                                    decoration: InputDecoration(
+                                                                                                                      labelText: FFLocalizations.of(context).getText('txt_d1f44f1a8bc20e67', fallback: 'Email', variables: {}),
+                                                                                                                      labelStyle: FlutterFlowTheme.of(context).labelMedium,
+                                                                                                                      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).alternate, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                      focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), borderRadius: BorderRadius.circular(8.0)),
+                                                                                                                      filled: true,
+                                                                                                                      fillColor: FlutterFlowTheme.of(context).secondaryBackground,
+                                                                                                                    ),
+                                                                                                                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                                                                                                                  ),
+                                                                                                                  FFButtonWidget(
+                                                                                                                    onPressed: () async {
+                                                                                                                    },
+                                                                                                                    text: FFLocalizations.of(context).getText('txt_b3d4f79d9d8b71e5', fallback: 'Submit', variables: {}),
+                                                                                                                    options: FFButtonOptions(
+                                                                                                                      iconPadding: EdgeInsets.all(0.0),
+                                                                                                                      width: double.infinity,
+                                                                                                                      height: 40.0,
+                                                                                                                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                                                                                                      color: FlutterFlowTheme.of(context).primary,
+                                                                                                                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+                                                                                                                      elevation: 0.0,
+                                                                                                                      borderRadius: BorderRadius.circular(8.0),
+                                                                                                                    ),
+                                                                                                                  ),
+                                                                                                                  ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
+                                                                                                                    child:
+                                                                                                                      const SizedBox(),
+                                                                                                                  ),
+                                                                                                                ].divide(SizedBox(height: 12.0)),
                                                                                                               ),
-                                                                                                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                                                                                                             ),
-                                                                                                            FFButtonWidget(
-                                                                                                              onPressed: () async {
-                                                                                                              },
-                                                                                                              text: FFLocalizations.of(context).getText('txt_b3d4f79d9d8b71e5', fallback: 'Submit', variables: {}),
-                                                                                                              options: FFButtonOptions(
-                                                                                                                iconPadding: EdgeInsets.all(0.0),
-                                                                                                                width: double.infinity,
-                                                                                                                height: 40.0,
-                                                                                                                padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                                                                                                color: FlutterFlowTheme.of(context).primary,
-                                                                                                                textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
-                                                                                                                elevation: 0.0,
-                                                                                                                borderRadius: BorderRadius.circular(8.0),
-                                                                                                              ),
-                                                                                                            ),
-                                                                                                            ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
-                                                                                                              child:
-                                                                                                                const SizedBox(),
-                                                                                                            ),
-                                                                                                          ].divide(SizedBox(height: 12.0)),
-                                                                                                        ),
+                                                                                                          ][true ? 0 : 1],
+                                                                                                        ],
+                                                                                                      carouselController: _ffCarouselControllers['326'] ??= CarouselSliderController(),
+                                                                                                      options: CarouselOptions(
+                                                                                                        initialPage: 1,
+                                                                                                        viewportFraction: 0.5,
+                                                                                                        disableCenter: true,
+                                                                                                        enlargeCenterPage: true,
+                                                                                                        enlargeFactor: 0.25,
+                                                                                                        enableInfiniteScroll: true,
+                                                                                                        scrollDirection: Axis.horizontal,
+                                                                                                        autoPlay: false,
                                                                                                       ),
-                                                                                                    ][true ? 0 : 1],
-                                                                                                  ],
-                                                                                                carouselController: _ffCarouselControllers['326'] ??= CarouselSliderController(),
-                                                                                                options: CarouselOptions(
-                                                                                                  initialPage: 1,
-                                                                                                  viewportFraction: 0.5,
-                                                                                                  disableCenter: true,
-                                                                                                  enlargeCenterPage: true,
-                                                                                                  enlargeFactor: 0.25,
-                                                                                                  enableInfiniteScroll: true,
-                                                                                                  scrollDirection: Axis.horizontal,
-                                                                                                  autoPlay: false,
-                                                                                                ),
+                                                                                                    ),
+                                                                                                  ),
+                                                                                                ],
                                                                                               ),
-                                                                                            ),
-                                                                                          ],
+                                                                                            ],
+                                                                                          ),
+                                                                                          theme: ExpandableThemeData(
+                                                                                            tapHeaderToExpand: true,
+                                                                                            tapBodyToExpand: false,
+                                                                                            tapBodyToCollapse: false,
+                                                                                            headerAlignment: ExpandablePanelHeaderAlignment.center,
+                                                                                            hasIcon: true,
+                                                                                            expandIcon: Icons.expand_more,
+                                                                                            collapseIcon: Icons.expand_less,
+                                                                                          ),
                                                                                         ),
-                                                                                      ],
+                                                                                      ),
                                                                                     ),
                                                                                   ],
                                                                                 ),

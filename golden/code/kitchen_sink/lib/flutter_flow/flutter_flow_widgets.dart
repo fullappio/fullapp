@@ -10,6 +10,7 @@ export 'package:pin_code_fields/pin_code_fields.dart';
 export 'package:carousel_slider/carousel_slider.dart';
 export 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 export 'package:flip_card/flip_card.dart';
+export 'package:expandable/expandable.dart';
 export 'package:sticky_headers/sticky_headers.dart';
 export 'package:flutter_markdown/flutter_markdown.dart';
 export 'package:barcode_widget/barcode_widget.dart';

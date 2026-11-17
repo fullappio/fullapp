@@ -179,7 +179,7 @@ primary: false,
             ),
             Expanded(flex: 1, child:
               GridView(
-                padding: EdgeInsets.fromLTRB(0, (FFAppState().value).toDouble(), 0, (FFAppState().value).toDouble()),
+                padding: (FFAppState().flag) ? EdgeInsets.fromLTRB((FFAppState().value).toDouble(), 0, (FFAppState().value).toDouble(), 0) : EdgeInsets.fromLTRB(0, (FFAppState().value).toDouble(), 0, (FFAppState().value).toDouble()),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: (FFAppState().count).toInt(), crossAxisSpacing: (FFAppState().value).toDouble(), mainAxisSpacing: (FFAppState().value).toDouble(), childAspectRatio: (FFAppState().value).toDouble()),
                 scrollDirection: (FFAppState().flag) ? Axis.horizontal : Axis.vertical,
                 shrinkWrap: FFAppState().flag,
@@ -373,7 +373,7 @@ cacheExtent: 100.0,
                       style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                     ),
                   ];
-                return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, itemCount: children.length, itemBuilder: (context,index) => children[index]);
+                return MasonryGridView.count(crossAxisCount: (FFAppState().count).toInt(), mainAxisSpacing: (FFAppState().value).toDouble(), crossAxisSpacing: (FFAppState().value).toDouble(), shrinkWrap: false, padding: EdgeInsets.fromLTRB(0, (FFAppState().value).toDouble(), 0, (FFAppState().value).toDouble()), itemCount: children.length, itemBuilder: (context,index) => children[index]);
               }),
             ),
             Expanded(flex: 1, child:
@@ -401,7 +401,9 @@ cacheExtent: 100.0,
                       style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                     ),
                   ];
-                return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, itemCount: children.length, itemBuilder: (context,index) => children[index]);
+                return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, itemCount: children.length, itemBuilder: (context,index) => children[index],
+cacheExtent: 100.0,
+);
               }),
             ),
           ],

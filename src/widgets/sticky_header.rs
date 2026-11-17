@@ -1,9 +1,7 @@
 //! StickyHeader in the widget registry (PLAN_MIGRATION.md, phase 4, family 5): sticky_headers' StickyHeader, its first
 //! child the header that stays on top, the others its content in a Column (a header Container and three ListTiles on
 //! a new one, extra::default_children). The package (sticky_headers, exported by flutter_flow_widgets.dart) stays in
-//! codegen::PACKAGES. Its one row is a spec row (`ROWS`).
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Allow Header Overlap is shown and saved, never exported.
+//! codegen::PACKAGES. Its one row is a spec row (`ROWS`); its ⚙ is exported.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -30,7 +28,7 @@ pub(crate) static ROWS: &[R] = &[
 
 static PROPS: [PropSpec; 1] = [
     spec_prop!("overlapHeaders", "Allow Header Overlap", PropType::Bool, SpecValue::Bool, "overlap", Some("overlap"),
-        "the content scrolls under the header instead of below it; null: false; its ⚙ isn't exported"),
+        "the content scrolls under the header instead of below it; null: false"),
 ];
 
 /// The Sticky Header Properties section: Allow Header Overlap ⚙.
@@ -50,7 +48,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.list(n.children.get(1..).unwrap_or_default(), at + 1);
         g.line(at, "),");
     });
-    Call::new("StickyHeader").inline(format!("overlapHeaders: {}", crate::widget_specs::on(&n.props, n.kind, "overlap"))).arg_block(parts)
+    Call::new("StickyHeader").inline(format!("overlapHeaders: {}", g.spec_on(&n.props, n.kind, "overlap"))).arg_block(parts)
 }
 
 #[cfg(test)]
@@ -85,5 +83,17 @@ mod tests {
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("StickyHeader(overlapHeaders: false,\n"));
         let e = set(&mut p, json!({ "overlapHeaders": "yes" })).unwrap_err();
         assert!(e.contains("\"overlapHeaders\" can't be \"yes\""), "{e}");
+    }
+
+    /// Allow Header Overlap from a variable (its ⚙) is exported.
+    #[test]
+    fn the_overlap_variable_is_exported() {
+        let mut p = Project::blank("Sticky");
+        p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
+        let mut sticky = Node::new(Kind::StickyHeader);
+        sticky.props.bindings.insert("overlap".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
+        p.pages[0].root.children.push(sticky);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("StickyHeader(overlapHeaders: FFAppState().flag,\n"), "{code}");
     }
 }

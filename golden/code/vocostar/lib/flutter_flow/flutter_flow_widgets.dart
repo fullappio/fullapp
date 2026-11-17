@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 export 'dart:ui' show ImageFilter;
 export 'package:percent_indicator/percent_indicator.dart';
+export 'package:expandable/expandable.dart';
 export 'package:lottie/lottie.dart' show Lottie, FrameRate;
 import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';

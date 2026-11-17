@@ -182,10 +182,15 @@ text 1185.2 1462.5 dd976dff "\u{e986}"
 text 1149 1488 e6e7eaff "App State · value"
 rect 1261.6 1492 24.6 16 fill 1e2024ff stroke 1 333c43ff
 text 1269.6 1492 b4b4b4ff "×"
-line 1149 1523 1477 1523 1 2a2c31ff
-text 1149 1542 e6e7eaff "Additional Flutter Properties"
-text 1461.5 1542.5 969aa1ff "\u{e06f}"
-line 1149 1573 1477 1573 1 2a2c31ff
+text 1149 1522.5 e6e7eaff "Border Radius"
+text 1236 1522.5 dd976dff "\u{e986}"
+text 1149 1548 e6e7eaff "App State · value"
+rect 1261.6 1552 24.6 16 fill 1e2024ff stroke 1 333c43ff
+text 1269.6 1552 b4b4b4ff "×"
+line 1149 1583 1477 1583 1 2a2c31ff
+text 1149 1602 e6e7eaff "Additional Flutter Properties"
+text 1461.5 1602.5 969aa1ff "\u{e06f}"
+line 1149 1633 1477 1633 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

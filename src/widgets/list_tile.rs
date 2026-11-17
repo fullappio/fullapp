@@ -11,7 +11,7 @@ use super::panel::{Cell, Editor, PanelCtx, Row, Section};
 use super::text::{ALIGNS, OVERFLOWS};
 use super::{color_from, color_value, from, spec_prop, toggle, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::app::{MUTED, TEXT};
-use crate::codegen::{color, edge, icon, Gen};
+use crate::codegen::{color, edge, Gen};
 use crate::dart::Call;
 use crate::model::{ColorRef, Kind, Node, TextAlignment, TextLook, TextOverflowMode, VarType};
 use egui::{vec2, FontId, RichText, Ui};
@@ -34,27 +34,30 @@ static PROPS: [PropSpec; 13] = [
     SUBTITLE,
     TITLE_STYLE,
     SUBTITLE_STYLE,
-    // The panel's ⚙ of Color is stored on "color" (Icon Color's), which the export writes on the trailing icon.
-    PropSpec { label: "Color", help: "the tile's fill (null: transparent); from a variable with the binding \"fill\" (the panel's ⚙ of Color sets trailingIconColor's)", ..TILE_COLOR },
+    PropSpec { label: "Color", help: "the tile's fill (null: transparent); from a variable with the binding \"fill\"", ..TILE_COLOR },
     PropSpec { help: "[start, top, end, bottom], or null for 12, 0, 12, 0", ..CONTENT_PADDING },
     // Not the shared tile's `borderRadius` (list_tile.radius): a ListTile writes BorderRadius.circular of `radius`
     // unless its corners differ.
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false,
-        help: "every corner (BorderRadius.circular), unless cornerRadii differ or one of them comes from a variable; the panel sets it to cornerRadii's top left corner",
+        help: "every corner (BorderRadius.circular), unless cornerRadii differ or one of them comes from a variable; while cornerRadii are set, it sets each of them too",
         binding: Some("radius"), fields: &["radius"],
-        get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
+        get: |p| json!(p.radius), set: |p, v| {
+            p.radius = from("borderRadius", v)?;
+            if p.list_tile.radius.is_some() { p.list_tile.radius = Some([p.radius; 4]); }
+            Ok(())
+        } },
     PropSpec { name: "cornerRadii", label: "Border Radius", ty: PropType::Object, optional: true,
-        help: "the corners the panel edits: null until set (the panel then copies borderRadius into them), every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …}; different corners, or one from a variable (bindings \"radius_tl\", \"radius_tr\", \"radius_bl\", \"radius_br\"), write BorderRadius.only of them",
+        help: "the corners the panel edits: null until set (the panel shows borderRadius in each until one is changed), every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …}; different corners, or one from a variable (bindings \"radius_tl\", \"radius_tr\", \"radius_bl\", \"radius_br\"), write BorderRadius.only of them",
         binding: None, fields: &["list_tile.radius"],
         get: |p| corners_value(&p.list_tile.radius), set: |p, v| { p.list_tile.radius = set_corners("cornerRadii", v)?; Ok(()) } },
-    PropSpec { help: "its variable isn't exported", binding: Some("dense"), ..DENSE },
+    PropSpec { binding: Some("dense"), ..DENSE },
     spec_prop!("leadingIcon", "Leading Icon Properties › Icon", PropType::Text, SpecValue::Text, "leading_icon", Some("leading_icon"),
         "the leading icon's name; null for none; a String variable on it keeps this icon (a String isn't IconData)"),
-    PropSpec { name: "trailingIcon", label: "Trailing Icon Properties › Icon", ty: PropType::Text, optional: false, help: "the trailing icon's name; empty for none; its variable isn't exported",
+    PropSpec { name: "trailingIcon", label: "Trailing Icon Properties › Icon", ty: PropType::Text, optional: false, help: "the trailing icon's name; empty for none; a String variable on it keeps this icon (a String isn't IconData)",
         binding: Some("trailing_icon"), fields: &["icon"], get: |p| json!(p.icon), set: |p, v| { p.icon = from("trailingIcon", v)?; Ok(()) } },
     PropSpec { name: "trailingIconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "the trailing icon's size; 0 for 24", binding: None, fields: &["icon_size"],
         get: |p| json!(p.icon_size), set: |p, v| { p.icon_size = from("trailingIconSize", v)?; Ok(()) } },
-    PropSpec { name: "trailingIconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the trailing icon's colour; null writes Secondary Text (a variable is then ignored)",
+    PropSpec { name: "trailingIconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the trailing icon's colour; null writes Secondary Text",
         binding: Some("color"), fields: &["color"], get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("trailingIconColor", v)?; Ok(()) } },
 ];
 
@@ -172,10 +175,10 @@ pub(super) static SECTIONS: [Section; 2] = [TITLE_SECTION, SUBTITLE_SECTION];
 const TITLE_SECTION: Section = Section::Titled("Title", "text style font", &[Row::Editor(Editor::Custom(title))]);
 const SUBTITLE_SECTION: Section = Section::Titled("Subtitle", "text style font", &[Row::Editor(Editor::Custom(subtitle))]);
 
-/// A ListTile's Style Properties (right/strips/listtile): Color (its ⚙ on "color"), Content Padding (12, 0, 12, 0
-/// while unset), Border Radius with ⚙ in each corner, Dense ⚙.
+/// A ListTile's Style Properties (right/strips/listtile): Color (its ⚙ on "fill", the tile colour's), Content Padding
+/// (12, 0, 12, 0 while unset), Border Radius with ⚙ in each corner, Dense ⚙.
 static PANEL: [Row; 4] = [
-    Row::Property("Color", Editor::Color("tileColor", "ltc", "")),
+    Row::Editor(Editor::Custom(tile_color)),
     Row::Editor(Editor::Custom(tile_padding)),
     Row::Editor(Editor::Custom(tile_radius)),
     Row::BoundSwitch("Dense", "dense", VarType::Boolean, "dense"),
@@ -190,6 +193,13 @@ static LIST_TILE_SECTIONS: [Section; 4] = [
     Section::Always(&[Row::Editor(Editor::Custom(trailing_icon_section))]),
 ];
 
+/// "Color ⚙": the tile colour, its ⚙ on "fill" (the one the export reads; "color" is the trailing icon's).
+fn tile_color(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let (id, theme) = (ctx.id, ctx.theme);
+    let p = &mut *ctx.props;
+    crate::bindings::row_keyed(ui, "Color", id, "fill", VarType::Color, ctx.bindings, ctx.choices, |ui| crate::right::color_chip(ui, ("ltc", id), &mut p.fill, theme, ColorRef::None));
+}
+
 /// Content Padding, 12 / 0 / 12 / 0 while unset; set once changed.
 fn tile_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
     let lt = &mut ctx.props.list_tile;
@@ -198,14 +208,18 @@ fn tile_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
     if pad != lt.content_padding.unwrap_or(DEFAULT_PADDING) { lt.content_padding = Some(pad); }
 }
 
-/// The corners, Border Radius copied into them while unset, and Border Radius then following the top left one.
+/// The corners, Border Radius in each while unset; once one is changed they are set and Border Radius follows the top
+/// left one. Drawing the panel changes nothing.
 fn tile_radius(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let p = &mut *ctx.props;
-    let lt = &mut p.list_tile;
-    if lt.radius.is_none() { lt.radius = Some([p.radius; 4]); }
-    crate::right::corner_radius_editor_bound(ui, ("lt-radius", id), &mut lt.radius, Some((id, &mut *ctx.bindings, ctx.choices)));
-    p.radius = lt.radius.map(|r| r[0]).unwrap_or(p.radius);
+    let shown = Some(p.list_tile.radius.unwrap_or([p.radius; 4]));
+    let mut corners = shown;
+    crate::right::corner_radius_editor_bound(ui, ("lt-radius", id), &mut corners, Some((id, &mut *ctx.bindings, ctx.choices)));
+    if corners != shown {
+        p.list_tile.radius = corners;
+        if let Some(r) = corners { p.radius = r[0]; }
+    }
 }
 
 /// Where the ⚙ after a section's title goes, from the cursor before the section.
@@ -324,22 +338,28 @@ pub fn list_tile_code(g: &Gen, n: &Node) -> Call {
     } else if let Some(leading) = chosen {
         tile = tile.arg("leading", format!("Icon({})", g.bound_icon(p, "leading_icon", leading)));
     }
-    if !p.icon.is_empty() {
+    // The trailing icon or its variable (as the leading one: a String variable keeps the icon set), its colour or the
+    // colour's variable (Secondary Text while neither is set).
+    let trailing_bound = p.bindings.get("trailing_icon").is_some_and(|b| b.ty != Some(VarType::String));
+    if !p.icon.is_empty() || trailing_bound {
         let size = if p.icon_size > 0.0 { p.icon_size } else { 24.0 };
-        let colour = if p.color == ColorRef::None { color(&ColorRef::theme("Secondary Text")) } else { g.bound_color(p, "color", &p.color) };
-        tile = tile.arg("trailing", format!("Icon({}, color: {colour}, size: {size:.1})", icon(&p.icon)));
+        let colour = if p.color == ColorRef::None && !p.bindings.contains_key("color") { color(&ColorRef::theme("Secondary Text")) } else { g.bound_color(p, "color", &p.color) };
+        tile = tile.arg("trailing", format!("Icon({}, color: {colour}, size: {size:.1})", g.bound_icon(p, "trailing_icon", &p.icon)));
     }
     let k = crate::right::RADIUS_KEYS;
     let corner_bound = k.iter().any(|key| p.bindings.contains_key(*key));
-    let shape = match lt.radius {
-        Some(r) if r.iter().any(|v| *v != r[0]) || corner_bound => format!(
+    // Corners never set are Border Radius in each, as the panel shows them.
+    let r = lt.radius.unwrap_or([p.radius; 4]);
+    let shape = if r.iter().any(|v| *v != r[0]) || corner_bound {
+        format!(
             "RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1})))",
-            g.number(p, k[0], r[0]), g.number(p, k[1], r[1]), g.number(p, k[2], r[2]), g.number(p, k[3], r[3])),
-        _ => format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", g.number(p, "radius", p.radius)),
+            g.number(p, k[0], r[0]), g.number(p, k[1], r[1]), g.number(p, k[2], r[2]), g.number(p, k[3], r[3]))
+    } else {
+        format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", g.number(p, "radius", r[0]))
     };
     let tile = tile
         .arg("tileColor", g.bound_color(p, "fill", &p.fill))
-        .arg("dense", lt.dense.to_string())
+        .arg("dense", crate::bindings::dart_value(g.project, p, "dense").unwrap_or_else(|| lt.dense.to_string()))
         .arg("contentPadding", edge(&lt.content_padding.unwrap_or(DEFAULT_PADDING)))
         .arg("shape", shape);
     Call::new("Material").inline("color: Colors.transparent").child_open(tile)
@@ -397,5 +417,66 @@ mod tests {
         for wrong in [json!({ "cornerRadii": { "top": 1 } }), json!({ "leadingIcon": 3 }), json!({ "trailingIconColor": "#12" })] {
             assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: wrong.clone() }).is_err(), "{wrong}");
         }
+    }
+
+    fn bind(p: &mut crate::model::Props, key: &str, name: &str, ty: &str) {
+        p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+    }
+
+    /// The tile's ⚙ the panel shows are exported: Icon Color's while the colour is unset, Dense's, a corner's while
+    /// the corners were never set (Border Radius in the others), the trailing icon's when its variable gives an icon.
+    #[test]
+    fn the_tile_variables_reach_the_dart() {
+        use crate::model::{ColorRef, VarType, Variable};
+        let mut p = Project::blank("ListTile");
+        p.app_state.push(Variable::new("tint", VarType::Color, "#FF5722"));
+        p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(Variable::new("value", VarType::Double, "4"));
+        let mut tile = Node::new(Kind::ListTile);
+        tile.props.color = ColorRef::None;
+        tile.props.list_tile.radius = None;
+        tile.props.radius = 12.0;
+        bind(&mut tile.props, "color", "tint", "Color");
+        bind(&mut tile.props, "dense", "flag", "Boolean");
+        bind(&mut tile.props, "radius_tl", "value", "Double");
+        let mut no_icon = Node::new(Kind::ListTile);
+        no_icon.props.icon.clear();
+        // An icon that isn't a String (an imported icon parameter).
+        bind(&mut no_icon.props, "trailing_icon", "glyph", "Json");
+        p.pages[0].root.children = vec![tile, no_icon];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        for line in ["trailing: Icon(Icons.arrow_forward_ios_rounded, color: FFAppState().tint, size: 24.0),", "dense: FFAppState().flag,",
+            "trailing: Icon(FFAppState().glyph, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),",
+            "shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular((FFAppState().value).toDouble()), topRight: Radius.circular(12.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(12.0))),"] {
+            assert!(code.contains(line), "{line}\n{code}");
+        }
+        assert_eq!(code.matches("trailing: Icon(").count(), 2, "{code}");
+    }
+
+    /// The ListTile panel: Color's ⚙ is the tile colour's ("fill"), not Icon Color's (no egui id drawn twice); drawing
+    /// it leaves corners never set as they are.
+    #[test]
+    fn the_panel_binds_the_tile_colour_and_changes_nothing() {
+        use crate::app::{FlowApp, LeftTab, RightTab};
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let mut tile = Node::new(Kind::ListTile);
+        tile.props.list_tile.radius = None;
+        tile.props.radius = 12.0;
+        let id = tile.id;
+        project.pages[0].root.children.push(tile);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        let before = app.project.pages[0].root.find(id).unwrap().props.clone();
+        for _ in 0..4 {
+            let out = crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 9000.0], vec![]);
+            assert!(!out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.job.text.contains("First use of widget ID"))));
+        }
+        assert!(ctx.read_response(crate::bindings::button_id(id, "fill")).is_some());
+        assert_eq!(app.project.pages[0].root.find(id).unwrap().props, before);
     }
 }

@@ -124,7 +124,7 @@ static PROPS: [PropSpec; 44] = [
     label_value!("labelBold", "Bold", PropType::Bool, "bold", None, "the same as labelFontWeight 600 (kept from imported projects)", bold),
     label_value!("labelFontSize", "Font Size", PropType::Number, "font_size", Some("font_size"), "0 keeps the theme style's size", font_size),
     label_value!("labelLineHeight", "Line Height", PropType::Number, "button.line_height", Some("line_height"), "a multiple of the font size; 0 keeps the theme's", button.line_height),
-    label_value!("labelLetterSpacing", "Letter Spacing", PropType::Number, "button.letter_spacing", Some("letter_spacing"), "written with one decimal", button.letter_spacing),
+    label_value!("labelLetterSpacing", "Letter Spacing", PropType::Number, "button.letter_spacing", Some("letter_spacing"), "", button.letter_spacing),
     PropSpec { name: "labelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: "shown in the panel, not exported", binding: None, fields: &["text_align"],
         get: |p| align_value(p.text_align), set: |p, v| { p.text_align = align_from("labelTextAlign", v)?; Ok(()) } },
     label_value!("labelShadows", "Shadows", PropType::Object, "button.text_shadows", None, "a list of [x, y, blur]", button.text_shadows),
@@ -139,7 +139,7 @@ static PROPS: [PropSpec; 44] = [
     bar_value!("unselectedLabelFontWeight", "Font Weight", PropType::Integer, false, unselected_weight, None, "100 to 900; 0 keeps the theme style's weight"),
     bar_value!("unselectedLabelFontSize", "Font Size", PropType::Number, false, unselected_size, Some("unselected_size"), "0 keeps the theme style's size"),
     bar_value!("unselectedLabelLineHeight", "Line Height", PropType::Number, false, unselected_line_height, Some("unselected_line_height"), "0 keeps the theme's"),
-    bar_value!("unselectedLabelLetterSpacing", "Letter Spacing", PropType::Number, false, unselected_letter_spacing, Some("unselected_letter_spacing"), "written with one decimal"),
+    bar_value!("unselectedLabelLetterSpacing", "Letter Spacing", PropType::Number, false, unselected_letter_spacing, Some("unselected_letter_spacing"), ""),
     PropSpec { name: "unselectedLabelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: "shown in the panel, not exported", binding: None,
         fields: &["tab_bar.unselected_align"], get: |p| align_value(p.tab_bar.unselected_align),
         set: |p, v| { p.tab_bar.unselected_align = align_from("unselectedLabelTextAlign", v)?; Ok(()) } },
@@ -173,7 +173,7 @@ static PROPS: [PropSpec; 44] = [
 ];
 
 static TAB_PROPS: [PropSpec; 6] = [
-    PropSpec { name: "text", label: "Text", ty: PropType::Text, optional: false, help: "the tab's label (the panel has no ⚙; the export reads the binding text)", binding: Some("text"),
+    PropSpec { name: "text", label: "Text", ty: PropType::Text, optional: false, help: "the tab's label; from a variable with the binding \"text\"", binding: Some("text"),
         fields: &["text"], get: |p| json!(p.text), set: |p, v| { p.text = from("text", v)?; Ok(()) } },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "a Material icon's name (\"home\"); empty for none", binding: None, fields: &["icon"],
         get: |p| json!(p.icon), set: |p, v| { p.icon = from("icon", v)?; Ok(()) } },
@@ -453,10 +453,11 @@ fn uniform_margin(ui: &mut Ui, salt: (&str, u64), label: &str, p: &mut [f32; 4])
     }
 }
 
-/// The tab's Text, then "Edit Label Style", which selects its TabBar (`PanelCtx::select_parent`).
+/// The tab's Text ⚙ (its variable on "text", which the export writes), then "Edit Label Style", which selects its
+/// TabBar (`PanelCtx::select_parent`).
 fn tab_label(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    row(ui, "Text", |ui| { ui.text_edit_singleline(&mut p.text); });
+    crate::bindings::row_keyed(ui, "Text", ctx.id, "text", VarType::String, ctx.bindings, ctx.choices, |ui| { ui.text_edit_singleline(&mut p.text); });
     if ui.button("Edit Label Style").on_hover_text("You can edit the label style from the TabBar properties. Click here to do so.").clicked() {
         ctx.select_parent = true;
     }
@@ -490,16 +491,24 @@ pub fn tab_panel(app: &mut FlowApp, ui: &mut Ui) {
     let parent = app.selected.and_then(|id| app.root().and_then(|r| r.parent_of(id))).map(|(p, _)| p);
     let theme = app.project.theme.clone();
     let q = app.prop_query.clone();
+    // The variables Text's ⚙ offers, as in a widget's own panel (right::widget_props).
+    let mut choices = crate::inspector::scoped_choices(app);
+    if app.page().is_none() {
+        crate::variable_sources::extend_widget_choices(app.root(), &mut choices);
+    }
     let Some(n) = app.selected_node_mut() else { return };
-    // No ⚙ on the tab's rows: a variable on its text (an import, the agent) is kept as it is.
     let mut bindings = n.props.bindings.clone();
-    let mut ctx = PanelCtx { kind: Kind::Tab, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &[], assets: &[], custom_icons: &[],
+    let mut ctx = PanelCtx { kind: Kind::Tab, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &choices, assets: &[], custom_icons: &[],
         spacing_tokens: &[], fields: &mut n.inspector.widget_fields, children: &n.children, media_directory: std::path::Path::new(""), imported: None, undone: false,
         testing_key: &mut n.inspector.testing_key, query: &q, components: &[], paginated: false, index_host: None, name: "", columns: None, select_parent: false, vars: &[],
         custom_code: &[], component_definitions: &[], component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
     super::panel::draw(ui, TAB.panel, &mut ctx);
     super::panel::draw_sections(ui, &q, TAB.sections, &mut ctx);
-    if ctx.select_parent {
+    let select_parent = ctx.select_parent;
+    if n.props.bindings != bindings {
+        n.props.bindings = bindings;
+    }
+    if select_parent {
         app.selected = parent;
     }
 }
@@ -532,7 +541,7 @@ pub fn uses_button_tab_bar(root: &Node) -> bool {
 
 /// `DefaultTabController(length, initialIndex, child: Column(children: [bar, Expanded(child: TabBarView(…))]))` for a
 /// call written at `ind`, the bar after the pages when it is at the bottom. Initial Tab Index is at most the last tab
-/// (or its variable, toInt()); Prevent Swiping writes NeverScrollableScrollPhysics (`(v) ? … : null` from a variable);
+/// (its variable too, toInt().clamp(…)); Prevent Swiping writes NeverScrollableScrollPhysics (`(v) ? … : null` from a variable);
 /// a missing page is `Container()`; with Keep Tab State Alive each page is built by a KeepAliveWidgetWrapper
 /// (shouldWrapInKeepAliveWidget 0x18d9e8, wrapInKeepAliveWidget 0x18d980).
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
@@ -540,7 +549,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let t = &p.tab_bar;
     let (tabs, pages) = crate::model::tab_bar_parts(n);
     let initial = match crate::bindings::dart_value(g.project, p, "initial_tab_index") {
-        Some(v) => format!("({v}).toInt()"),
+        Some(v) => format!("({v}).toInt().clamp(0, {})", tabs.len().saturating_sub(1)),
         None => (t.initial_index as usize).min(tabs.len().saturating_sub(1)).to_string(),
     };
     // The Column's children are written at ind + 3, the TabBarView's arguments at ind + 5.
@@ -655,7 +664,7 @@ fn unselected_style(g: &Gen, p: &Props) -> String {
     if t.unselected_weight != 0 { extra.push_str(&format!("fontWeight: FontWeight.w{}, ", t.unselected_weight)); }
     // Each possibly a variable (⚙: right/strips/tabbar).
     if t.unselected_size > 0.0 || p.bindings.contains_key("unselected_size") { extra.push_str(&format!("fontSize: {:.1}, ", g.number(p, "unselected_size", t.unselected_size))); }
-    if t.unselected_letter_spacing != 0.0 || p.bindings.contains_key("unselected_letter_spacing") { extra.push_str(&format!("letterSpacing: {:.1}, ", g.number(p, "unselected_letter_spacing", t.unselected_letter_spacing))); }
+    if t.unselected_letter_spacing != 0.0 || p.bindings.contains_key("unselected_letter_spacing") { extra.push_str(&format!("letterSpacing: {}, ", g.number(p, "unselected_letter_spacing", crate::codegen::dart_f32(t.unselected_letter_spacing)))); }
     if t.unselected_line_height > 0.0 || p.bindings.contains_key("unselected_line_height") { extra.push_str(&format!("lineHeight: {:.2}, ", g.number(p, "unselected_line_height", t.unselected_line_height))); }
     if !t.unselected_shadows.is_empty() {
         let shadows: Vec<String> = t.unselected_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();
@@ -816,5 +825,43 @@ mod tests {
         assert!(!view["props"].as_object().unwrap().contains_key("padding") && !view["props"].as_object().unwrap().contains_key("icon_inline"), "{view}");
         let e = set(&mut p, tab, json!({ "iconMargin": 4 })).unwrap_err();
         assert!(e.contains("\"iconMargin\" can't be 4"), "{e}");
+    }
+
+    /// Letter Spacing of both label styles is written as set (0.25, not 0.2); Initial Tab Index from a variable is at
+    /// most the last tab, as the panel's value.
+    #[test]
+    fn letter_spacing_and_bound_initial_index_are_exact() {
+        let mut p = Project::blank("Tabs");
+        p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "9"));
+        let mut bar = Node::new(Kind::TabBar);
+        bar.props.button.letter_spacing = 0.25;
+        bar.props.tab_bar.custom_unselected_style = true;
+        bar.props.tab_bar.unselected_letter_spacing = 0.75;
+        bar.props.bindings.insert("initial_tab_index".into(), serde_json::from_value(json!({ "source": "AppState", "name": "count", "ty": "Integer" })).unwrap());
+        let tabs = crate::model::tab_bar_parts(&bar).0.len();
+        p.pages[0].root.children.push(bar);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        for line in ["letterSpacing: 0.25)".to_string(), "letterSpacing: 0.75)".to_string(), format!("initialIndex: (FFAppState().count).toInt().clamp(0, {}),", tabs - 1)] {
+            assert!(code.contains(&line), "{line}\n{code}");
+        }
+    }
+
+    /// A tab's Text has its ⚙ in the tab's panel (the variable the export writes can be seen and taken off).
+    #[test]
+    fn the_tab_panel_shows_the_text_variable() {
+        use crate::app::{FlowApp, LeftTab, RightTab};
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let bar = Node::new(Kind::TabBar);
+        let tab = crate::model::tab_bar_parts(&bar).0[0].id;
+        project.pages[0].root.children.push(bar);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(tab);
+        app.right = RightTab::Properties;
+        for _ in 0..3 { crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 9000.0], vec![]); }
+        assert!(ctx.read_response(crate::bindings::button_id(tab, "text")).is_some());
     }
 }

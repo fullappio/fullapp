@@ -223,6 +223,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             FlutterFlowDataTable<dynamic>(
               controller: _ffDataTableControllers['9903'] ??= FlutterFlowDataTableController<dynamic>(),
               data: List.generate(25, (index) => index),
+              numRows: 25,
               columnsBuilder: (onSortChanged) => [
                 DataColumn2(
                   label: DefaultTextStyle.merge(
@@ -573,6 +574,9 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 selected: selected,
                 onSelectChanged: onSelectChanged,
                 cells: [
+                  const SizedBox(),
+                  const SizedBox(),
+                  const SizedBox(),
                 ].map((c) => DataCell(c)).toList(),
               ),
               paginated: true,
@@ -731,10 +735,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               columns: [DataColumn(label: Text('Id')), DataColumn(label: Text('It\'s'))],
               rows: List.generate(7, (i) => DataRow(cells: List.generate(2, (j) => DataCell(Text(j == 0 ? 'Row ${i + 1}' : 'Value $j'))))),
             ),
-            DataTable(
-              columns: [],
-              rows: List.generate(1, (i) => DataRow(cells: List.generate(1, (j) => DataCell(Text(j == 0 ? 'Row ${i + 1}' : 'Value $j'))))),
-            ),
+            const SizedBox(),
           ],
         ),
         ),

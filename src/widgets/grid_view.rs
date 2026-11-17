@@ -165,7 +165,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let lead = format!("{:.1}", g.number(p, "start_spacing", lead_v));
     let trail = format!("{:.1}", g.number(p, "end_spacing", trail_v));
     let padding = if lead_v > 0.0 || trail_v > 0.0 || p.bindings.contains_key("start_spacing") || p.bindings.contains_key("end_spacing") {
-        if horizontal { format!("EdgeInsets.fromLTRB({lead}, 0, {trail}, 0)") } else { format!("EdgeInsets.fromLTRB(0, {lead}, 0, {trail})") }
+        let across = format!("EdgeInsets.fromLTRB({lead}, 0, {trail}, 0)");
+        let down = format!("EdgeInsets.fromLTRB(0, {lead}, 0, {trail})");
+        // Is Horizontal from a variable: the padding follows the axis the variable gives.
+        match crate::bindings::dart_value(g.project, p, "scroll_horizontal") {
+            Some(v) => format!("({v}) ? {across} : {down}"),
+            None if horizontal => across,
+            None => down,
+        }
     } else {
         "EdgeInsets.zero".to_string()
     };
@@ -243,5 +250,20 @@ mod tests {
         assert!(code.contains("physics: const NeverScrollableScrollPhysics(),"), "{code}");
         let e = set(&mut p, json!({ "crossAxisCount": "three" })).unwrap_err();
         assert!(e.contains("\"crossAxisCount\" can't be \"three\""), "{e}");
+    }
+
+    /// Is Horizontal from a variable: Start / End Spacing go on the axis the variable gives, not the panel switch's.
+    #[test]
+    fn the_end_spacing_follows_the_bound_axis() {
+        let mut p = Project::blank("Grids");
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
+        let mut grid = Node::new(Kind::GridView).kids(vec![Node::new(Kind::Text)]);
+        grid.props.list_view.start_spacing = Some(16.0);
+        grid.props.list_view.end_spacing = Some(8.0);
+        grid.props.bindings.insert("scroll_horizontal".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
+        p.pages[0].root.children.push(grid);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("padding: (FFAppState().flag) ? EdgeInsets.fromLTRB(16.0, 0, 8.0, 0) : EdgeInsets.fromLTRB(0, 16.0, 0, 8.0),"), "{code}");
+        assert!(code.contains("scrollDirection: (FFAppState().flag) ? Axis.horizontal : Axis.vertical,"), "{code}");
     }
 }
