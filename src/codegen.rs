@@ -218,12 +218,18 @@ pub(crate) fn dim(mode: SizeMode, v: f32) -> Option<String> {
 pub(crate) struct Gen<'a> {
     pub(crate) project: &'a Project,
     pub(crate) out: String,
-    pub(crate) uses_state: bool,
+    /// In cells: a callback's body is written on a generator of its own (`callback_body`, from code that only reads
+    /// this one), whose imports and use of the app state come back here.
+    pub(crate) uses_state: std::cell::Cell<bool>,
     /// Imports the code written so far needs, declared where it is built (crate::dart::Call::imports).
-    pub(crate) imports: std::collections::BTreeSet<&'static str>,
+    pub(crate) imports: std::cell::RefCell<std::collections::BTreeSet<&'static str>>,
 }
 
 impl<'a> Gen<'a> {
+    pub(crate) fn new(project: &'a Project) -> Self {
+        Gen { project, out: String::new(), uses_state: Default::default(), imports: Default::default() }
+    }
+
     pub(crate) fn text(&self, value: &str) -> String { crate::localization::expression(self.project, value) }
 
     /// An icon's IconData: its binding when that gives one, else the icon set. An icon passed to a
@@ -313,7 +319,7 @@ impl<'a> Gen<'a> {
 
     /// Write a call built as a tree (crate::dart).
     pub(crate) fn call(&mut self, c: &crate::dart::Call, ind: usize) {
-        self.imports.extend(c.all_imports());
+        self.imports.borrow_mut().extend(c.all_imports());
         let mut lines = vec![];
         c.lines(ind, &mut lines);
         for (i, l) in lines {
@@ -349,7 +355,7 @@ impl<'a> Gen<'a> {
                 Action::UpdateAppState { variable, op, value, index } if op.is_list_op() => {
                     let stmt = list_update_dart(self.project, variable, *op, value, index);
                     if !stmt.starts_with("//") {
-                        self.uses_state = true;
+                        self.uses_state.set(true);
                     }
                     self.line(ind, &stmt);
                     if !stmt.starts_with("//") {
@@ -357,7 +363,7 @@ impl<'a> Gen<'a> {
                     }
                 }
                 Action::UpdateAppState { variable, op, value, .. } => {
-                    self.uses_state = true;
+                    self.uses_state.set(true);
                     let v = camel(variable);
                     let ty = self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.ty).unwrap_or(VarType::String);
                     let lit = if let Some(binding) = crate::custom::decode(value) { crate::custom::function_dart(&binding, self.project) } else { literal(ty, value) };
@@ -616,7 +622,7 @@ impl<'a> Gen<'a> {
     /// The body of a callback (`variable` set to the new value, kept in `_ffValues`; the actions of `triggers`, On
     /// Toggled On / Off under their test), written at the margin on a generator of its own.
     pub(crate) fn callback_body(&self, n:&Node, triggers:&[Trigger], variable:&str) -> String {
-        let mut g=Gen{project:self.project,out:String::new(),uses_state:false,imports:Default::default()};
+        let mut g=Gen::new(self.project);
         if !variable.is_empty() {g.line(0,&format!("safeSetState(() {{ _ffValues['{}'] = {variable}; }});",n.id));}
         for flow in &n.flows {if triggers.contains(&flow.trigger) {
             let conditional=match flow.trigger {Trigger::OnToggledOn=>Some(format!("{variable} == true")),Trigger::OnToggledOff=>Some(format!("{variable} == false")),_=>None};
@@ -624,6 +630,8 @@ impl<'a> Gen<'a> {
             g.actions(usize::from(conditional.is_some()),&flow.actions);
             if conditional.is_some(){g.line(0,"}");}
         }}
+        self.imports.borrow_mut().extend(g.imports.into_inner());
+        if g.uses_state.get() { self.uses_state.set(true); }
         g.out
     }
 
@@ -1230,7 +1238,7 @@ fn hex(c: [u8; 4]) -> String {
 }
 
 pub fn page_file(project: &Project, page: &Page) -> CodeFile {
-    let mut g = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
+    let mut g = Gen::new(project);
     let class = pascal(&page.name);
     let body_start = g.out.len();
     g.node(&page.root, 4);
@@ -1269,7 +1277,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     }
     // TextCodeGen.requiredImportsInternal (0x40a73c): declared by the Text's code (crate::widgets::text).
     for import in [crate::widgets::text::AUTO_SIZE_IMPORT, crate::widgets::text::GRADIENT_IMPORT] {
-        if g.imports.contains(import) {
+        if g.imports.borrow().contains(import) {
             t.push_str(&format!("import '{import}';\n"));
         }
     }
@@ -1313,7 +1321,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
         t.push('\n');
     }
     {
-        let mut lg = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
+        let mut lg = Gen::new(project);
         lg.actions(3, &page.on_load);
         t.push_str("  @override\n  void initState() {\n    super.initState();\n    ffVariableServices.addListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }\n    SchedulerBinding.instance.addPostFrameCallback((_) async {\n");
         t.push_str(&lg.out);
@@ -1440,7 +1448,7 @@ thread_local! {
 pub fn current_component() -> Option<u64> { CURRENT_COMPONENT.with(|c| c.get()) }
 
 pub fn component_file(project: &Project, c: &Component) -> CodeFile {
-    let mut g = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
+    let mut g = Gen::new(project);
     CURRENT_COMPONENT.with(|cell| cell.set(Some(c.id)));
     g.node(&c.root, 2);
     CURRENT_COMPONENT.with(|cell| cell.set(None));
@@ -1472,7 +1480,7 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     };
     let mut text = text;
     for import in [crate::widgets::text::AUTO_SIZE_IMPORT, crate::widgets::text::GRADIENT_IMPORT] {
-        if g.imports.contains(import) {
+        if g.imports.borrow().contains(import) {
             text = text.replacen("import 'package:flutter/material.dart';", &format!("import '{import}';\nimport 'package:flutter/material.dart';"), 1);
         }
     }
@@ -3106,7 +3114,7 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
             let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
             format!("{ty}? {}, ", crate::actions::ident(&v.name))
         }).collect();
-        let mut g = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
+        let mut g = Gen::new(project);
         g.actions(1, &block.actions);
         if !block.description.trim().is_empty() { b.push_str(&format!("\n/// {}", block.description.trim().replace('\n', "\n/// "))); }
         b.push_str(&format!("\nFuture {name}(BuildContext context, {{{params}dynamic data}}) async {{\n{}}}\n", g.out));
@@ -3229,7 +3237,7 @@ pub fn export(project: &Project, dir: &std::path::Path) -> std::io::Result<usize
 
 /// One widget's exported code (for comparing with the original's "Copy Widget Code").
 pub fn widget_code(project: &Project, node: &Node) -> String {
-    let mut g = Gen { project, out: String::new(), uses_state: false, imports: Default::default() };
+    let mut g = Gen::new(project);
     g.node(node, 0);
     g.out
 }
@@ -3264,6 +3272,20 @@ mod widget_dump {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A callback's body, written on a generator of its own, gives its use of the app state (and its imports) to the
+    /// generator of the page: a Switch's On Toggled On updating the app state.
+    #[test]
+    fn a_callback_body_keeps_its_state_and_imports() {
+        let mut p = Project::blank("Callbacks");
+        p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "false"));
+        let mut switch = Node::new(Kind::Switch);
+        switch.flows.push(ActionFlow { trigger: Trigger::OnToggledOn, actions: vec![Action::UpdateAppState { variable: "flag".into(), op: StateOp::Set, value: "true".into(), index: String::new() }] });
+        let mut g = Gen::new(&p);
+        g.node(&switch, 0);
+        assert!(g.out.contains("FFAppState().flag = true;"), "{}", g.out);
+        assert!(g.uses_state.get());
+    }
 
     #[test]
     fn nested_dynamic_children_warn_beyond_three_levels() {
