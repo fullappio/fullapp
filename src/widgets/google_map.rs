@@ -9,14 +9,16 @@
 //! fields with no row in this section.
 //!
 //! The ⚙ of the marker sources, of the centre, of the zoom and of Show Compass are exported; Update Page On Map Move
-//! rebuilds the page when the camera stops. Kept (PLAN_MIGRATION.md, bugs): Document markers give none (Firestore);
-//! Marker Icon's Asset has no image to choose, the default marker is exported.
+//! rebuilds the page when the camera stops. Kept (PLAN_MIGRATION.md, bugs): Document markers give none (Firestore).
+//! Decided 17/11: Marker Icon's Asset has a Marker Image row right after it (the project's image assets, drawn here by
+//! `rows`), exported as FFGoogleMap's markerImage (BitmapDescriptor.asset) with the project's assets (`media::sources`).
 
-use super::panel::{spec_rows, Editor, Row};
+use super::panel::{Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{camel, dart_str, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node, Project, Props, VarType};
+use egui::{RichText, Ui};
 use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -40,6 +42,8 @@ pub(crate) static ROWS: &[R] = &[
     r("Marker LatLngs", "marker_latlngs", F::Long("")).when("markers=Multiple&marker_type=LatLng"),
     r("Marker Data Types", "marker_datas", F::Long("")).when("markers=Multiple&marker_type=Data Type"),
     r("Marker Icon", "marker_icon", F::Choice(&["Default", "Asset"], "Default")),
+    // No capture of the original for it: an asset picker (`marker_image`), shown with Asset only.
+    r("Marker Image", "marker_image", F::Text("")).when("marker_icon=Asset"),
     r("Marker Color", "marker_color", F::Choice(&["Violet", "Red", "Orange", "Yellow", "Green", "Cyan", "Azure", "Blue", "Magenta", "Rose"], "Violet")),
     r("Map Type", "map_type", F::Choice(&["Roadmap", "Satellite", "Terrain", "Hybrid"], "Roadmap")),
     r("Map Style", "map_style", F::Choice(&["Standard", "Silver", "Retro", "Dark", "Night", "Aubergine"], "Standard")),
@@ -66,7 +70,7 @@ const HUES: &[(&str, &str)] = &[("Violet", "violet"), ("Red", "red"), ("Orange",
 const MAP_TYPES: &[(&str, &str)] = &[("Roadmap", "normal"), ("Satellite", "satellite"), ("Terrain", "terrain"), ("Hybrid", "hybrid")];
 const MAP_STYLES: &[(&str, &str)] = &[("Standard", "standard"), ("Silver", "silver"), ("Retro", "retro"), ("Dark", "dark"), ("Night", "night"), ("Aubergine", "aubergine")];
 
-static PROPS: [PropSpec; 25] = [
+static PROPS: [PropSpec; 26] = [
     spec_prop!("numMarkers", "Num Markers", PropType::Choice(&["multiple", "single", "none"]), SpecValue::Choice(NUM_MARKERS), "markers", None,
         "how many markers: none, a single one or several; null: none"),
     spec_prop!("markerType", "Marker Type", PropType::Choice(&["document", "latLng", "dataType"]), SpecValue::Choice(MARKER_TYPES), "marker_type", None,
@@ -83,7 +87,9 @@ static PROPS: [PropSpec; 25] = [
         "several LatLng markers: \"lat, lng\" a line (lines that aren't one are left out), or the name of an app state LatLng list; null: none; its ⚙: a list of LatLngs"),
     spec_prop!("markerDataTypes", "Marker Data Types", PropType::Text, SpecValue::Text, "marker_datas", Some("marker_datas"),
         "several Data Type markers: the name of an app state list of a data type (its first LatLng field); null: none; its ⚙: a list of a data type"),
-    spec_prop!("markerIcon", "Marker Icon", PropType::Choice(&["default", "asset"]), SpecValue::Choice(MARKER_ICONS), "marker_icon", None, "null: default; Asset has no image to choose (the default marker is exported)"),
+    spec_prop!("markerIcon", "Marker Icon", PropType::Choice(&["default", "asset"]), SpecValue::Choice(MARKER_ICONS), "marker_icon", None, "null: default; asset: the markerImage picture (BitmapDescriptor.asset), the default marker while it has none"),
+    spec_prop!("markerImage", "Marker Image", PropType::Text, SpecValue::Text, "marker_image", None,
+        "with markerIcon asset: the markers' picture, an image asset of the project (its path as the project's assets list it); null or \"\": none"),
     spec_prop!("markerHue", "Marker Color", PropType::Choice(&["violet", "red", "orange", "yellow", "green", "cyan", "azure", "blue", "magenta", "rose"]), SpecValue::Choice(HUES),
         "marker_color", None, "the markers' colour (BitmapDescriptor.hue<Name>); null: violet"),
     spec_prop!("mapType", "Map Type", PropType::Choice(&["normal", "satellite", "terrain", "hybrid"]), SpecValue::Choice(MAP_TYPES), "map_type", None,
@@ -112,7 +118,43 @@ static PROPS: [PropSpec; 25] = [
 ];
 
 /// The Google Map section: its rows.
-static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(rows))];
+
+/// The spec rows, with Marker Image drawn as an asset picker (the project's image assets) where its row is.
+fn rows(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let at = ROWS.iter().position(|r| r.key == "marker_image").expect("the Marker Image row");
+    let draw = |ui: &mut Ui, ctx: &mut PanelCtx, range: std::ops::Range<usize>| {
+        crate::right::spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, range);
+    };
+    draw(ui, ctx, 0..at);
+    if crate::widget_specs::visible(ctx.props, ctx.kind, &ROWS[at]) { marker_image(ui, ctx); }
+    draw(ui, ctx, at + 1..usize::MAX);
+}
+
+/// Marker Image: its label, then None or one of the project's image assets (as an Image's Asset Image).
+fn marker_image(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let assets = ctx.assets;
+    let p = &mut *ctx.props;
+    let current = crate::widget_specs::text(p, Kind::GoogleMap, "marker_image");
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        ui.label(RichText::new("Marker Image").color(crate::app::MUTED).size(12.5));
+    });
+    let shown = if current.is_empty() { "None".to_string() } else { crate::media::name(&current) };
+    crate::right::dropdown(ui, &shown, |ui| {
+        if ui.selectable_label(current.is_empty(), "None").clicked() { p.spec.remove("marker_image"); ui.close(); }
+        for a in assets.iter().filter(|a| crate::media::asset_kind(a) == crate::media::AssetKind::Image) {
+            if ui.selectable_label(*a == current, crate::media::name(a)).clicked() { p.spec.insert("marker_image".into(), a.clone()); ui.close(); }
+        }
+    });
+}
+
+/// The markers' picture with Marker Icon "Asset" (none while it has no image): a project asset.
+pub fn marker_image_source(p: &Props) -> Option<String> {
+    use crate::widget_specs::text;
+    let image = text(p, Kind::GoogleMap, "marker_image").trim().to_string();
+    (text(p, Kind::GoogleMap, "marker_icon") == "Asset" && !image.is_empty()).then_some(image)
+}
 
 /// The LatLng markers typed in the marker source (widget_specs.rs before the registry) ("lat, lng" a line, in range), by Num Markers and Marker Type: the
 /// first one only for a single marker.
@@ -213,6 +255,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("traffic", g.spec_on(p, k, "traffic"))
         .arg("markers", markers_code(g.project, p))
         .arg("markerHue", format!("BitmapDescriptor.{hue}"))
+        // Marker Icon "Asset": the chosen image, as the app's asset (media::export_path).
+        .arg_if(marker_image_source(p).is_some(), "markerImage", || format!("'{}'", crate::media::export_path(&marker_image_source(p).unwrap_or_default())))
         .arg("centerOnMarkerTap", g.spec_on(p, k, "center_tap"));
     // Update Page On Map Move: the page is rebuilt each time the camera stops (onCameraIdle).
     if ws::on(p, k, "update_move") { c.arg("onCameraIdle", "() => safeSetState(() {})") } else { c }
@@ -296,5 +340,47 @@ mod tests {
             markerHue: BitmapDescriptor.hueViolet, centerOnMarkerTap: true, onCameraIdle: () => safeSetState(() {})),"), "{code}");
         assert!(code.contains("zoom: (FFAppState().value).toDouble(), mapType:") && code.contains("markers: [FFAppState().shop].map((e) => ffLatLngOf(e is Map ? e['where'] : e.where)).whereType<LatLng>().toList(),"), "{code}");
         assert!(code.contains("markers: [FFAppState().spot].map((e) => ffLatLngOf(e)).whereType<LatLng>().toList(),"), "{code}");
+    }
+
+    /// Decided 17/11: Marker Icon "Asset" has a Marker Image row right after it (shown only with Asset); the image is
+    /// FFGoogleMap's markerImage (BitmapDescriptor.asset), exported with the project's assets; the agent sets it as
+    /// markerImage. Default, or Asset without an image, keeps the hue's default marker.
+    #[test]
+    fn an_asset_marker_icon_exports_its_image() {
+        use crate::widget_specs as ws;
+        let rows = super::ROWS;
+        let at = rows.iter().position(|r| r.key == "marker_icon").unwrap();
+        assert_eq!((rows[at + 1].label, rows[at + 1].key), ("Marker Image", "marker_image"));
+        let mut n = Node::new(Kind::GoogleMap);
+        assert!(!ws::visible(&n.props, Kind::GoogleMap, &rows[at + 1]));
+        n.props.spec.insert("marker_icon".into(), "Asset".into());
+        assert!(ws::visible(&n.props, Kind::GoogleMap, &rows[at + 1]));
+
+        let mut p = Project::blank("Map");
+        let image = "/tmp/media/pin_0123456789abcdef.png".to_string();
+        p.assets.push(image.clone());
+        let map = Node::new(Kind::GoogleMap);
+        let id = map.id;
+        p.pages[0].root.children = vec![map, n];
+        let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
+        set(&mut p, json!({ "markerIcon": "asset", "markerImage": image })).unwrap();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let path = crate::media::export_path(&image);
+        assert!(path.starts_with("assets/images/pin_"), "{path}");
+        assert!(code.contains(&format!("markerHue: BitmapDescriptor.hueViolet, markerImage: '{path}', centerOnMarkerTap: true),")), "{code}");
+        // Asset without an image: the default marker, as before.
+        assert_eq!(code.matches("markerImage:").count(), 1, "{code}");
+        let widgets = crate::codegen::widgets_file(&p).text;
+        assert!(widgets.contains("gm.BitmapDescriptor.asset(const ImageConfiguration(size: Size.square(48)), image)") && widgets.contains("final String? markerImage;"), "{widgets}");
+        assert!(crate::codegen::pubspec(&p).text.contains(&format!("    - {path}\n")));
+        // An image only on the map (not in the project's assets) is exported too.
+        p.assets.clear();
+        assert!(crate::media::sources(&p).contains(&image));
+        // Default: no markerImage.
+        set(&mut p, json!({ "markerIcon": null })).unwrap();
+        assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains("markerImage:"));
+        assert!(!crate::media::sources(&p).contains(&image));
+        let schema = crate::widgets::schema(Kind::GoogleMap).unwrap();
+        assert_eq!(schema["props"]["markerImage"]["type"], json!("string"));
     }
 }

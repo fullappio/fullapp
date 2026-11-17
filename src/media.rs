@@ -180,6 +180,10 @@ pub fn sources(project: &Project) -> BTreeSet<String> {
             {
                 sources.insert(n.props.image_path.trim().into());
             }
+            // A Google Map's Marker Image (Marker Icon "Asset").
+            if n.kind == Kind::GoogleMap {
+                if let Some(image) = crate::widgets::google_map::marker_image_source(&n.props) { sources.insert(image); }
+            }
             // A custom shader's .frag file ("Shader Asset").
             if matches!(n.kind, Kind::ShaderWrapper | Kind::ShaderFill) && n.props.shader.custom && !n.props.shader.asset.trim().is_empty() {
                 sources.insert(n.props.shader.asset.trim().into());
