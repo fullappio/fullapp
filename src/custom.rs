@@ -407,6 +407,14 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
     }
     if let Some(key) = value.strip_prefix("{{").and_then(|v| v.strip_suffix("}}")) {
         let key = key.trim();
+        // A code expression (crate::code_expr): its names read as `{{name}}` is; one that can't be read is an error of
+        // the project (crate::diagnostics), written null.
+        if let Some(source) = crate::code_expr::of_key(key) {
+            return match crate::code_expr::parse(source) {
+                Ok(e) => crate::code_expr::dart(&e, &|name: &str| value_dart(&format!("{{{{{name}}}}}"), &Parameter::default(), project)),
+                Err(_) => "null".into(),
+            };
+        }
         // A widget's value ({{widget:57}}).
         if let Some(id) = crate::variable_sources::widget_ref(key) {
             return crate::variable_sources::widget_value_dart(id, project);

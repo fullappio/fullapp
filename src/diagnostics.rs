@@ -52,6 +52,7 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
         .chain(missing_media(p))
         .map(|message| Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true })
         .collect();
+    v.extend(code_expression_errors(p));
     for (severity, message, at) in crate::app::FlowApp::project_issues(p) {
         // The same message on another widget is another problem: only an export check without a place merges.
         if let Some(d) = v.iter_mut().find(|d| d.blocks_export && d.at.is_none() && d.message == message) {
@@ -66,6 +67,49 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
     if crate::layout::canvas::enabled_anywhere() {
         for (page, node, message) in crate::layout::diagnose(p) {
             v.push(Diagnostic { severity: Severity::Warning, message: format!("Layout: {message}"), at: Some((page, node)), blocks_export: false });
+        }
+    }
+    v
+}
+
+/// Code expressions (`{{= …}}`, crate::code_expr) of the actions that can't be read: the export would write invalid Dart.
+fn code_expression_errors(p: &Project) -> Vec<Diagnostic> {
+    fn strings(v: &serde_json::Value, out: &mut Vec<String>) {
+        match v {
+            serde_json::Value::String(s) => out.push(s.clone()),
+            serde_json::Value::Array(a) => a.iter().for_each(|x| strings(x, out)),
+            serde_json::Value::Object(o) => o.values().for_each(|x| strings(x, out)),
+            _ => {}
+        }
+    }
+    let errors = |actions: serde_json::Value| -> Vec<String> {
+        let mut texts = vec![];
+        strings(&actions, &mut texts);
+        let mut found = vec![];
+        for text in texts {
+            let mut rest = text.as_str();
+            while let Some(i) = rest.find("{{") {
+                let Some(j) = rest[i..].find("}}") else { break };
+                if let Some(e) = crate::code_expr::of_key(&rest[i + 2..i + j]).and_then(crate::code_expr::error) {
+                    found.push(e);
+                }
+                rest = &rest[i + j + 2..];
+            }
+        }
+        found
+    };
+    let mut v = vec![];
+    let owners = p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root)));
+    for (owner, root) in owners {
+        root.walk(&mut |n| {
+            for message in errors(serde_json::to_value(&n.flows).unwrap_or_default()) {
+                v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true });
+            }
+        });
+    }
+    for pg in &p.pages {
+        for message in errors(serde_json::to_value(&pg.on_load).unwrap_or_default()) {
+            v.push(Diagnostic { severity: Severity::Error, message, at: Some((pg.id, 0)), blocks_export: true });
         }
     }
     v
@@ -86,6 +130,30 @@ pub fn describe(p: &Project, d: &Diagnostic) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An action that runs an action block that doesn't exist was exported as an empty function, without a word; it
+    /// is an error now, as an action without its custom code is.
+    #[test]
+    fn an_action_block_that_doesn_t_exist_is_an_error() {
+        use crate::model::{Action, ActionFlow, Kind, Node, Trigger};
+        let mut p = crate::model::Project::blank("Blocks");
+        let mut call = crate::actions::new_call(crate::actions::def("action_block").unwrap());
+        call.params.insert("name".into(), "saveAll".into());
+        let mut periodic = crate::actions::new_call(crate::actions::def("start_periodic_action").unwrap());
+        periodic.params.insert("block".into(), "tick".into());
+        let mut button = Node::new(Kind::Button);
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(call), Action::Do(periodic)] });
+        p.pages[0].root.children.push(button);
+        let messages = |p: &crate::model::Project| of_project(p).into_iter().filter(|d| d.severity == Severity::Error).map(|d| d.message).collect::<Vec<_>>();
+        let found = messages(&p);
+        assert!(found.iter().any(|m| m.contains("Action Block has no action block selected")), "{found:?}");
+        assert!(found.iter().any(|m| m.contains("Start Periodic Action runs the action block tick that doesn't exist")), "{found:?}");
+        for name in ["saveAll", "tick"] {
+            p.action_blocks.push(crate::model::ActionBlock { id: crate::model::new_id(), name: name.into(), description: String::new(), params: vec![], actions: vec![], page: None });
+        }
+        let found = messages(&p);
+        assert!(!found.iter().any(|m| m.contains("action block")), "{found:?}");
+    }
 
     #[test]
     fn a_missing_image_blocks_the_export_and_shows_in_the_list() {
