@@ -57,6 +57,8 @@ pub struct RootOut {
     pub placed: Vec<Placed>,
     pub rows: Vec<super::dump::Row>,
     pub errors: Vec<LayoutError>,
+    /// The tap regions of the preview (`BuildCx::hits`) on the screen, cut to the scroll views around them.
+    pub hits: Vec<(u64, i64, egui::Rect)>,
 }
 
 /// Where and how a root is laid out.
@@ -101,7 +103,16 @@ pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
     }
     let offset = egui::vec2((a.origin.x - a.screen.x) / s, (a.origin.y - a.screen.y) / s);
     let rows = super::dump::rows(&cx, (offset.x as f64, offset.y as f64));
-    RootOut { size, placed, rows, errors: cx.tree.errors.clone() }
+    let hits = cx.hits.iter().map(|(node, value, b)| {
+        let mut r = cx.tree.global_rect(*b);
+        if let Some(c) = super::paint::scroll_clip(&cx, *b) {
+            let (x0, y0) = (r.x.max(c.x), r.y.max(c.y));
+            r = super::geom::Rect::new(x0, y0, (r.right().min(c.right()) - x0).max(0.0), (r.bottom().min(c.bottom()) - y0).max(0.0));
+        }
+        let rect = egui::Rect::from_min_size(a.origin + egui::vec2(r.x as f32 * s, r.y as f32 * s), egui::vec2(r.w as f32 * s, r.h as f32 * s));
+        (*node, *value, rect)
+    }).collect();
+    RootOut { size, placed, rows, errors: cx.tree.errors.clone(), hits }
 }
 
 /// A font downloaded in the background asks this context for a frame when it lands (`text_engine::fonts`).

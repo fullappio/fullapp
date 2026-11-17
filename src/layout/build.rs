@@ -134,6 +134,9 @@ pub struct BuildCx<'a> {
     pub special: HashMap<BoxId, Special>,
     /// The scroll view of each scrollable node (its `Placed.scroll_extent`, the wheel): step 5.
     pub scrolls: HashMap<u64, BoxId>,
+    /// The parts of a widget a tap of the preview acts on, by value (a calendar's day, a table's page step): node id,
+    /// value, box (`RootOut::hits`).
+    pub hits: Vec<(u64, i64, BoxId)>,
     pub(crate) depth: usize,
     pub(crate) in_component: Option<u64>,
     /// The component instances being lowered, the innermost last (`widgets::component_ref`).
@@ -149,7 +152,7 @@ impl<'a> BuildCx<'a> {
     pub fn new(project: &'a Project, rt: &'a Runtime, media: Media, platform: Platform, mode: Mode, dark: bool, text: &'a dyn TextEngine, ctx: egui::Context) -> BuildCx<'a> {
         BuildCx {
             project, rt, media, platform, mode, dark, time: 0.0, anim_t0: 0.0, text, ctx,
-            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), scrolls: HashMap::new(), depth: 0, in_component: None,
+            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), scrolls: HashMap::new(), hits: Vec::new(), depth: 0, in_component: None,
             components: Vec::new(), text_inherit: super::style::BODY_MEDIUM,
         }
     }

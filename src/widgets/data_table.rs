@@ -1000,14 +1000,26 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             super::calendar::icon_button(cx, icon, color, 0.0)
         };
         let (back, next) = (first_row > 0, first_row + rows_per_page < row_count);
+        // A tap of the preview turns the page (`RtVal.sel`): the value is the page it goes to.
+        let last_page = pages as i64 - 1;
+        let hit = |cx: &mut BuildCx, b: crate::layout::BoxId, enabled: bool, to: i64| {
+            if enabled {
+                cx.hits.push((n.id, to, b));
+            }
+            b
+        };
         if t.show_first_last {
-            row.push(button(cx, "skip_previous", back));
+            let b = button(cx, "skip_previous", back);
+            row.push(hit(cx, b, back, 0));
         }
-        row.push(button(cx, "chevron_left", back));
+        let b = button(cx, "chevron_left", back);
+        row.push(hit(cx, b, back, page as i64 - 1));
         row.push(gap(cx, 24.0));
-        row.push(button(cx, "chevron_right", next));
+        let b = button(cx, "chevron_right", next);
+        row.push(hit(cx, b, next, page as i64 + 1));
         if t.show_first_last {
-            row.push(button(cx, "skip_next", next));
+            let b = button(cx, "skip_next", next);
+            row.push(hit(cx, b, next, last_page));
         }
         row.push(gap(cx, 14.0));
         let row = compose::flex(&mut cx.tree, FlexSpec::default(), &row);

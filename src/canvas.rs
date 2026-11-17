@@ -1734,7 +1734,10 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::Calendar => {
                 if resp.clicked() {
-                    if let (Some(q), Some((_, days))) = (pointer, calendar_layout.iter().find(|c| c.0 == pl.id)) {
+                    // The exact canvas's day cells, else the old geometry.
+                    let exact: Vec<(u32, Rect)> = out.hits.iter().filter(|h| h.0 == pl.id && h.1 >= 1).map(|h| (h.1 as u32, h.2)).collect();
+                    let days = if out.exact_rows.is_some() { Some(exact) } else { calendar_layout.iter().find(|c| c.0 == pl.id).map(|c| c.1.clone()) };
+                    if let (Some(q), Some(days)) = (pointer, days) {
                         if let Some((d, _)) = days.iter().find(|(_, r)| r.contains(q)) {
                             // Date Range: the first tap starts the range, the next later day ends it.
                             let range = crate::widget_specs::text(p, k, "selection") == "Date Range";
@@ -1744,6 +1747,14 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                             }
                             changed = true;
                         }
+                    }
+                }
+            }
+            Kind::PaginatedDataTable if out.exact_rows.is_some() => {
+                // The page buttons of the exact canvas's footer.
+                if let (true, Some(q)) = (resp.clicked(), pointer) {
+                    if let Some(h) = out.hits.iter().find(|h| h.0 == pl.id && h.2.contains(q)) {
+                        v.sel = Some(h.1.max(0) as usize);
                     }
                 }
             }

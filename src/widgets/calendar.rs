@@ -437,7 +437,13 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
                         child: Some(c),
                         ..ContainerSpec::default()
                     });
-                    compose::proxy(&mut cx.tree, Paint::None, Some(b), "GestureDetector")
+                    let tap = compose::proxy(&mut cx.tree, Paint::None, Some(b), "GestureDetector");
+                    // A tap picks the day (`RtVal.sel` / `.num`: a day of the first month shown, as `picked` reads it).
+                    let relative = day - days_from_civil(iy, im, 1) + 1;
+                    if relative >= 1 {
+                        cx.hits.push((n.id, relative, tap));
+                    }
+                    tap
                 };
                 kids.push(compose::expanded(&mut cx.tree, 1, cell));
             }
@@ -577,5 +583,34 @@ mod tests {
             DateTime.tryParse(e.toString())).whereType<DateTime>().toList(),") && code.contains("initialDate: FFAppState().day,"), "{code}");
         assert!(code.contains("bookedDates: [DateTime.parse('2026-11-20'), DateTime.tryParse('it\\'s')].whereType<DateTime>().toList(),"), "{code}");
         assert!(code.contains(&format!("onChange: (range) async {{\nsafeSetState(() {{ _ffValues['{id}'] = range; }});\n")) && code.contains("Picked"), "{code}");
+    }
+
+    /// The day cells the new engine lays out are the preview's tap regions (`BuildCx::hits`, read by canvas.rs): one
+    /// per day shown, in order, each the cell's box.
+    #[test]
+    fn day_cells_are_the_tap_regions() {
+        use crate::layout::{BuildCx, Constraints, Edges, Media, Mode, Platform, Size};
+        let mut p = Project::blank("Calendar");
+        let mut cal = Node::new(Kind::Calendar);
+        for (k, v) in [("initial", "2020-02-01"), ("fixed", "true"), ("row_h", "30")] {
+            cal.props.spec.insert(k.into(), v.into());
+        }
+        let id = cal.id;
+        p.pages[0].root.children.push(cal);
+        let rt = crate::canvas::editor_runtime(&p);
+        let engine = crate::layout::text::fixed::FixedTextEngine;
+        let media = Media { size: Size::new(300.0, 600.0), padding: Edges::ZERO, text_scale: 1.0 };
+        let mut cx = BuildCx::new(&p, &rt, media, Platform::Android, Mode::Exact, false, &engine, egui::Context::default());
+        let root = crate::layout::wrap::node(&mut cx, &p.pages[0].root, false).unwrap();
+        crate::layout::layout_root(&mut cx.tree, root, Constraints::loose(Size::new(300.0, 600.0)));
+        let days: Vec<i64> = cx.hits.iter().filter(|h| h.0 == id).map(|h| h.1).collect();
+        // February 2020 (29 days) then the first days of March in the six weeks.
+        assert_eq!(&days[..29], &(1..=29).collect::<Vec<_>>()[..]);
+        // 2020-02-01 is a Saturday (the last column), the 2nd a Sunday (the first column of the next week), the 3rd a
+        // Monday; each cell is `Container(height: 30, margin: 2)` in a seventh of the width.
+        let cell = |d: i64| cx.tree.global_rect(cx.hits.iter().find(|h| h.0 == id && h.1 == d).unwrap().2);
+        let (sat, sun, mon) = (cell(1), cell(2), cell(3));
+        assert!((sat.x - 6.0 * 300.0 / 7.0).abs() < 0.01 && sun.x == 0.0 && (mon.x - 300.0 / 7.0).abs() < 0.01, "{sat:?} {sun:?} {mon:?}");
+        assert!(sun.y > sat.y && sun.y == mon.y, "{sat:?} {sun:?}");
     }
 }
