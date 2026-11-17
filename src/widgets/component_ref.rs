@@ -346,4 +346,35 @@ mod tests {
         let next = code.lines().skip_while(|l| !l.trim_start().starts_with("content: Text('Inside',")).nth(1).unwrap();
         assert!(next.len() - next.trim_start().len() > depth, "{code}");
     }
+
+    /// A widget painted in its box inside a component (conception § 3.18, the content of a package widget) gets the
+    /// instance's values: its node is resolved in the runtime of the instance (its parameters), not the page's.
+    #[test]
+    fn painted_content_reads_the_instance_runtime() {
+        use crate::layout::build::Special;
+        use crate::layout::{BuildCx, Constraints, Edges, Media, Mode, Platform, Size};
+        let mut p = Project::blank("Instances");
+        let mut root = Node::new(Kind::Column);
+        root.inspector.component_parameters = vec![Variable::new("site", VarType::String, "https://default.test")];
+        let mut web = Node::new(Kind::WebView);
+        web.props.bindings.insert("label".into(), serde_json::from_value(json!({ "source": "ComponentParameter", "name": "site", "ty": "String", "page": 78 })).unwrap());
+        root.children.push(web);
+        p.components.push(Component { id: 78, name: "Site".into(), root });
+        let mut i = Node::new(Kind::ComponentRef);
+        i.props.component = 78;
+        i.inspector.component_arguments.insert("site".into(), crate::bindings::Input::literal(VarType::String, "https://instance.test"));
+        p.pages[0].root.children.push(i);
+        let rt = crate::canvas::editor_runtime(&p);
+        let engine = crate::layout::text::fixed::FixedTextEngine;
+        let media = Media { size: Size::new(300.0, 800.0), padding: Edges::ZERO, text_scale: 1.0 };
+        let mut cx = BuildCx::new(&p, &rt, media, Platform::Android, Mode::Exact, false, &engine, egui::Context::default());
+        let page_root = p.pages[0].root.clone();
+        let top = crate::layout::wrap::node(&mut cx, &page_root, false).unwrap();
+        crate::layout::layout_root(&mut cx.tree, top, Constraints::loose(Size::new(300.0, 800.0)));
+        let painted: Vec<String> = cx.special.values().filter_map(|s| match s {
+            Special::Paint(n, _) if n.kind == Kind::WebView => Some(n.props.label.clone()),
+            _ => None,
+        }).collect();
+        assert_eq!(painted, ["https://instance.test"]);
+    }
 }
