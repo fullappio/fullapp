@@ -3,8 +3,8 @@
 //! (`_ffSignatures`, keyed by the widget's id: variable_sources), where the Clear Signatures and Upload Signature
 //! actions (crate::actions) reach it. The package (signature) stays in codegen::PACKAGES.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the width (a fixed one, or in %) is shown and saved, never exported
-//! unless it comes from a variable; a height from a variable adds a SizedBox around the widget besides its own.
+//! Its width (fixed, in % or from a variable) is the Signature's own `width`. Kept as it was (PLAN_MIGRATION.md, bugs):
+//! a height from a variable adds a SizedBox around the widget besides its own.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
@@ -77,6 +77,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("controller", format!("_ffSignatures['{}'] ??= {}", n.id, controller.flat()))
         .arg("backgroundColor", g.bound_color(p, "fill", &p.fill))
         .arg("height", format!("{:.1}", g.number(p, "height", p.height)));
+    // Width fixed, in % of the screen or from a variable; unset or ∞, the parent's.
+    let width = g.dimension(p, "width", p.width_mode, p.width).filter(|_| p.width_mode == crate::model::SizeMode::Fixed || p.bindings.contains_key("width"));
+    let signature = match width { Some(w) => signature.arg("width", w), None => signature };
     Call::new("ClipRect").one_line().trailing_comma().child_inline(signature)
 }
 
@@ -114,5 +117,22 @@ mod tests {
         assert_eq!((&view["props"]["penColor"], &view["props"]["backgroundColor"], &view["props"]["exportBackgroundColor"]), (&json!("#FF5722"), &json!(null), &json!("Primary")));
         assert!(view["props"].get("color").is_none() && view["props"].get("fill").is_none(), "{view}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "penStrokeWidth": "thick" }) }).is_err());
+    }
+
+    /// A fixed width, or one in % of the screen, is the Signature's width (bug: shown and saved, never exported).
+    #[test]
+    fn a_fixed_width_is_exported() {
+        let mut p = Project::blank("Bugs");
+        let mut fixed = Node::new(Kind::Signature);
+        fixed.props.width_mode = crate::model::SizeMode::Fixed;
+        fixed.props.width = 300.0;
+        let mut percent = Node::new(Kind::Signature);
+        percent.props.width_mode = crate::model::SizeMode::Fixed;
+        percent.props.width = 80.0;
+        percent.props.spec.insert("width_unit".into(), "%".into());
+        p.pages[0].root.children = vec![fixed, percent, Node::new(Kind::Signature)];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("height: 120.0, width: 300.0,)") && code.contains("height: 120.0, width: MediaQuery.sizeOf(context).width * 0.80,)"), "{code}");
+        assert_eq!(code.matches("width: ").count(), 2, "{code}");
     }
 }

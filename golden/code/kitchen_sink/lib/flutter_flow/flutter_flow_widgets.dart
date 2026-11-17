@@ -235,11 +235,12 @@ class _FFCheckboxGroupState extends State<FFCheckboxGroup> {
 }
 
 class FFCreditCardForm extends StatelessWidget {
-  const FFCreditCardForm({super.key, this.obscureNumber = true, this.obscureCvv = false, this.spacing = 12, this.textStyle, this.borderType = 'Outline', this.filled = true, this.borderColor, this.fillColor, this.borderWidth = 1, this.borderRadius = 8, this.contentPadding, this.dense = false});
+  const FFCreditCardForm({super.key, this.obscureNumber = true, this.obscureCvv = false, this.spacing = 12, this.textStyle, this.textAlign = TextAlign.start, this.borderType = 'Outline', this.filled = true, this.borderColor, this.fillColor, this.borderWidth = 1, this.borderRadius = 8, this.contentPadding, this.dense = false});
   final bool obscureNumber;
   final bool obscureCvv;
   final double spacing;
   final TextStyle? textStyle;
+  final TextAlign textAlign;
   final String borderType;
   final bool filled;
   final Color? borderColor;
@@ -257,12 +258,12 @@ class FFCreditCardForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-        TextFormField(obscureText: obscureNumber, style: textStyle, keyboardType: TextInputType.number, decoration: _decoration('Card number')),
+        TextFormField(obscureText: obscureNumber, style: textStyle, textAlign: textAlign, keyboardType: TextInputType.number, decoration: _decoration('Card number')),
         SizedBox(height: spacing),
         Row(children: [
-          Expanded(child: TextFormField(style: textStyle, keyboardType: TextInputType.datetime, decoration: _decoration('MM/YY'))),
+          Expanded(child: TextFormField(style: textStyle, textAlign: textAlign, keyboardType: TextInputType.datetime, decoration: _decoration('MM/YY'))),
           SizedBox(width: spacing),
-          Expanded(child: TextFormField(obscureText: obscureCvv, style: textStyle, keyboardType: TextInputType.number, decoration: _decoration('CVV'))),
+          Expanded(child: TextFormField(obscureText: obscureCvv, style: textStyle, textAlign: textAlign, keyboardType: TextInputType.number, decoration: _decoration('CVV'))),
         ]),
       ]);
 }
