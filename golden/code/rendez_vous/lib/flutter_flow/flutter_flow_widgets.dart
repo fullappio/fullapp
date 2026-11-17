@@ -657,7 +657,7 @@ class _FlutterFlowChoiceChipsState extends State<FlutterFlowChoiceChips> {
 }
 
 class FlutterFlowCountController extends StatefulWidget {
-  const FlutterFlowCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
+  const FlutterFlowCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
   final int count;
   final void Function(int) updateCount;
   final int stepSize;
@@ -670,6 +670,8 @@ class FlutterFlowCountController extends StatefulWidget {
   final Color? incrementColor;
   final Color? disabledColor;
   final TextStyle? textStyle;
+  final TextAlign? textAlign;
+  final TextOverflow? overflow;
   final EdgeInsetsGeometry contentPadding;
 
   @override
@@ -692,7 +694,7 @@ class _FlutterFlowCountControllerState extends State<FlutterFlowCountController>
         padding: widget.contentPadding,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(icon: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor), onPressed: canDecrement ? () => _set(count - widget.stepSize) : null),
-          Text('$count', style: widget.textStyle),
+          Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow),
           IconButton(icon: Icon(widget.incrementIcon, size: widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor), onPressed: canIncrement ? () => _set(count + widget.stepSize) : null),
         ]),
       );

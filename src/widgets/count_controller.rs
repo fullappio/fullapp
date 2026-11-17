@@ -4,9 +4,7 @@
 //! (the text block's props, shared with Text: crate::widgets::text) and the content padding.
 //!
 //! Older projects kept the limits in the stored `min` / `max` behind `limit`: they are exported while Minimum and
-//! Maximum are unset, and the panel moves them there when edited. As the export always wrote them, the variables of
-//! Border Color and Elevation (their ⚙) are not exported (PLAN_MIGRATION.md, bugs); an icon from a String variable
-//! keeps the icon set.
+//! Maximum are unset, and the panel moves them there when edited. An icon from a String variable keeps the icon set.
 
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
@@ -14,7 +12,7 @@ use super::{color_from, color_value, from, icon::ICON_HELP, value, PropSpec, Pro
 use crate::app::MUTED;
 use crate::codegen::{color, edge, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, VarType};
+use crate::model::{ColorRef, Kind, Node, TextAlignment, VarType};
 use crate::right::{color_chip, number_box, optional_box, sub_section, switch_line};
 use egui::{RichText, Ui};
 use serde_json::json;
@@ -80,8 +78,8 @@ static PROPS: [PropSpec; 30] = [
     LINE_THROUGH,
     LETTER_SPACING,
     LINE_HEIGHT,
-    PropSpec { help: "shown in the panel; the count's style doesn't take it", ..TEXT_ALIGN },
-    PropSpec { help: "shown in the panel; the count's style doesn't take it", ..OVERFLOW },
+    PropSpec { help: "the count's alignment (textAlign)", ..TEXT_ALIGN },
+    PropSpec { help: "the count's overflow (overflow)", ..OVERFLOW },
     SHADOWS,
     PropSpec { name: "contentPadding", label: "Content Padding", ty: PropType::Object, optional: false, help: "around the count, between the buttons: [start, top, end, bottom]", binding: None,
         fields: &["form.content_padding"], get: |p| json!(p.form.content_padding), set: |p, v| { p.form.content_padding = from("contentPadding", v)?; Ok(()) } },
@@ -89,13 +87,13 @@ static PROPS: [PropSpec; 30] = [
     // BoxDecoration).
     PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the box's colour; null for Secondary Background", binding: Some("fill"), fields: &["fill"],
         get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
-    PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "null for none; its variable isn't exported", binding: Some("border_color"), fields: &["border_color"],
+    PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "null for none", binding: Some("border_color"), fields: &["border_color"],
         get: |p| color_value(&p.border_color), set: |p, v| { p.border_color = color_from("borderColor", v)?; Ok(()) } },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "", binding: None, fields: &["border_width"],
         get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("borderWidth", v)?; Ok(()) } },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "every corner", binding: None, fields: &["radius"],
         get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
-    PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the box's shadow; its variable isn't exported", binding: Some("elevation"), fields: &["elevation"],
+    PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the box's shadow", binding: Some("elevation"), fields: &["elevation"],
         get: |p| json!(p.elevation), set: |p, v| { p.elevation = from("elevation", v)?; Ok(()) } },
 ];
 
@@ -215,15 +213,26 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("incrementColor", g.bound_color(p, "increment_color", &f.increment_color))
         .arg("disabledColor", g.bound_color(p, "disabled_icon_color", &f.disabled_icon_color))
         .arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Title Large" } else { &p.style }))
+        // Count Text Style's Text Align and Text Overflow Replacement, on the count's Text.
+        .arg_if(p.text_align != TextAlignment::Start, "textAlign", || format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::End => "end", _ => "justify" }))
+        .arg_if(p.text_overflow.is_some(), "overflow", || p.text_overflow.map(|m| m.dart()).unwrap_or_default().to_string())
         .arg("contentPadding", edge(&f.content_padding));
-    // Container Properties (right/strips/counterbutton): the box around the controller.
+    // Container Properties (right/strips/counterbutton): the box around the controller, Border Color and Elevation
+    // from their variables when they have some.
     let fill = if p.fill == ColorRef::None { color(&ColorRef::theme("Secondary Background")) } else { g.bound_color(p, "fill", &p.fill) };
-    let border = if p.border_color == ColorRef::None { "Colors.transparent".to_string() } else { color(&p.border_color) };
+    let border = if p.border_color == ColorRef::None && !p.bindings.contains_key("border_color") { "Colors.transparent".to_string() } else { g.bound_color(p, "border_color", &p.border_color) };
+    let shadow = match crate::bindings::dart_value(g.project, p, "elevation") {
+        Some(_) => {
+            let e = g.number(p, "elevation", p.elevation);
+            Some(format!("[BoxShadow(blurRadius: {e} * 2, color: Color(0x33000000), offset: Offset(0, {e}))]"))
+        }
+        None => (p.elevation > 0.0).then(|| format!("[BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0, {:.1}))]", p.elevation * 2.0, p.elevation)),
+    };
     let decoration = Call::new("BoxDecoration")
         .arg("color", fill)
         .arg("borderRadius", format!("BorderRadius.circular({:.1})", p.radius))
         .arg("border", format!("Border.all(color: {border}, width: {:.1})", p.border_width))
-        .arg_if(p.elevation > 0.0, "boxShadow", || format!("[BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0, {:.1}))]", p.elevation * 2.0, p.elevation));
+        .arg_if(shadow.is_some(), "boxShadow", || shadow.clone().unwrap_or_default());
     Call::new("Container")
         .inline(format!("width: {}", g.dimension(p, "width", p.width_mode, p.width).unwrap_or("120.0".into())))
         .inline(format!("height: {}", g.dimension(p, "height", p.height_mode, p.height).unwrap_or("40.0".into())))
@@ -268,5 +277,36 @@ mod tests {
         let expected = format!("            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: FlutterFlowTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:\n              FlutterFlowCountController(count: (_ffValues['{id}'] as int?) ?? 3, updateCount: (c) async {{\nsafeSetState(() {{ _ffValues['{id}'] = c; }});\n}}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: FlutterFlowTheme.of(context).secondary, disabledColor: Colors.transparent, textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "minimum": "one" }) }).is_err());
+    }
+
+    fn bug_code(nodes: Vec<Node>) -> (String, String) {
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF5722"));
+        p.pages[0].root.children = nodes;
+        (crate::codegen::page_file(&p, &p.pages[0]).text, crate::codegen::widgets_file(&p).text)
+    }
+
+    /// The ⚙ of Border Color and Elevation are exported (bug: shown and saved, never exported).
+    #[test]
+    fn the_border_color_and_elevation_variables_are_exported() {
+        let mut counter = Node::new(Kind::CountController);
+        for (key, name, ty) in [("border_color", "tint", "Color"), ("elevation", "value", "Double")] {
+            counter.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        let (code, _) = bug_code(vec![counter]);
+        assert!(code.contains("border: Border.all(color: FFAppState().tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (FFAppState().value).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (FFAppState().value).toDouble()))]"), "{code}");
+    }
+
+    /// Text Align and Text Overflow Replacement of Count Text Style are exported (bug: shown and saved, never
+    /// exported).
+    #[test]
+    fn the_counts_text_align_and_overflow_are_exported() {
+        let mut counter = Node::new(Kind::CountController);
+        counter.props.text_align = crate::model::TextAlignment::Center;
+        counter.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        let (code, widgets) = bug_code(vec![counter]);
+        assert!(code.contains("textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,"), "{code}");
+        assert!(widgets.contains("Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow)"), "{widgets}");
     }
 }
