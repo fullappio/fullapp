@@ -3,9 +3,6 @@
 //! radius, the checked label's text block (props of crate::widgets::text, editor right::text_block) and the unchecked
 //! label's style (spec rows, `ROWS`). The page keeps the options ticked; onChanged runs no action (the panel offers
 //! none on this widget).
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of each option and of the unchecked label's size are shown and
-//! saved, never exported.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
@@ -70,7 +67,7 @@ static PROPS: [PropSpec; 26] = [
     PropSpec { help: "shown in the panel; not exported", ..TEXT_ALIGN },
     PropSpec { help: "shown in the panel; not exported", ..OVERFLOW },
     spec_prop!("uncheckedThemeStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "unchecked.style", None, "the unchecked labels' theme text style (uncheckedTextStyle); null: Body Medium"),
-    spec_prop!("uncheckedFontSize", "Font Size", PropType::Number, SpecValue::Number, "unchecked.size", Some("unchecked.size"), "null or \"\": the style's (its ⚙ isn't exported)"),
+    spec_prop!("uncheckedFontSize", "Font Size", PropType::Number, SpecValue::Number, "unchecked.size", Some("unchecked.size"), "null or \"\": the style's"),
     spec_prop!("uncheckedTextColor", "Text Color", PropType::Color, SpecValue::Color, "unchecked.color", Some("unchecked.color"), "null or \"\": the style's"),
 ];
 

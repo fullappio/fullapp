@@ -100,7 +100,7 @@ class _PriseRendezVousPageWidgetState extends State<PriseRendezVousPageWidget> {
                 onChanged: (val) async {
 safeSetState(() { _ffValues['20'] = val; });
 },
-                width: 100.0,
+                width: double.infinity,
                 hintText: FFLocalizations.of(context).getText('txt_7faca0a36ba047d3', fallback: 'Sélectionnez un service', variables: {}),
                 fillColor: Colors.transparent,
                 borderColor: Colors.transparent,

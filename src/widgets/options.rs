@@ -23,9 +23,10 @@ pub(super) fn options_code(g: &Gen, p: &Props, written: &[String]) -> String {
     crate::bindings::dart_value(g.project, p, "options").unwrap_or_else(|| format!("[{}]", written.join(", ")))
 }
 
-/// The written options as Dart texts (each one translated when it has translations).
+/// The written options as Dart texts (each one translated when it has translations), or the variable set on one
+/// (its ⚙, "option_0", "option_1"…).
 pub(super) fn written(g: &Gen, p: &Props) -> Vec<String> {
-    p.options.iter().map(|o| g.text(o)).collect()
+    p.options.iter().enumerate().map(|(i, o)| crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| g.text(o))).collect()
 }
 
 /// onChanged keeping the selected value in `_ffValues` then running the On Selected actions (and the On Changed

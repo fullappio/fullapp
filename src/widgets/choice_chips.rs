@@ -247,8 +247,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         let (head, body) = options::on_changed(g, n);
         call.arg_callback("onChanged", head, body)
     };
+    // Row Spacing, or its variable; unset, Chip Spacing's (its variable included).
+    let row_spacing = if c.row_spacing.is_some() || p.bindings.contains_key("row_spacing") { g.number(p, "row_spacing", c.row_spacing.unwrap_or(p.spacing)) } else { g.number(p, "spacing", p.spacing) };
     call.arg("chipSpacing", format!("{:.1}", g.number(p, "spacing", p.spacing)))
-        .arg("rowSpacing", format!("{:.1}", g.number(p, "row_spacing", c.row_spacing.unwrap_or(p.spacing))))
+        .arg("rowSpacing", format!("{row_spacing:.1}"))
         .arg("multiselect", c.multiselect.to_string())
         .arg("requireSelection", crate::bindings::dart_value(g.project, p, "require_selection").unwrap_or_else(|| c.require_selection.to_string()))
         .arg("initiallySelected", initial)
@@ -293,5 +295,18 @@ mod tests {
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["alignment"], &view["props"]["optionIcons"], &view["props"]["rowSpacing"]), (&json!("spaceBetween"), &json!(["today", ""]), &json!(null)));
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "selectedChipStyle": { "shape": 1 } }) }).is_err());
+    }
+
+    /// Row Spacing left unset follows Chip Spacing, its variable included (bug: the written Chip Spacing).
+    #[test]
+    fn unset_row_spacing_follows_the_chip_spacing_variable() {
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        let mut chips = Node::new(Kind::ChoiceChips);
+        chips.props.chips.row_spacing = None;
+        chips.props.bindings.insert("spacing".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
+        p.pages[0].root.children.push(chips);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("chipSpacing: (FFAppState().value).toDouble(), rowSpacing: (FFAppState().value).toDouble(),"), "{code}");
     }
 }

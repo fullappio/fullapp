@@ -514,7 +514,8 @@ impl<'a> Gen<'a> {
             self.line(ind, &format!("{wrapper}(flex: {}, child:", self.integer(&n.props, "flex", n.props.flex)));
             ind += 1;
         }
-        if n.props.bindings.contains_key("width") || n.props.bindings.contains_key("height") {
+        // A RadioButton's "width" / "height" are each option's size (crate::widgets::radio_button), not the widget's.
+        if (n.props.bindings.contains_key("width") || n.props.bindings.contains_key("height")) && n.kind != Kind::RadioButton {
             let width = n.props.bindings.contains_key("width").then(|| self.number(&n.props, "width", n.props.width).to_string()).unwrap_or_else(|| "null".into());
             let height = n.props.bindings.contains_key("height").then(|| self.number(&n.props, "height", n.props.height).to_string()).unwrap_or_else(|| "null".into());
             self.line(ind, &format!("SizedBox(width: {width}, height: {height}, child:"));
@@ -2494,7 +2495,7 @@ class _FlutterFlowIconButtonState extends State<FlutterFlowIconButton> {
 }
 
 class FlutterFlowDropDown<T> extends StatefulWidget {
-  const FlutterFlowDropDown({super.key, required this.options, this.onChanged, this.width, this.hintText, this.fillColor, this.borderColor, this.borderRadius = 8, this.initialOption, this.disabled = false, this.multiSelect = false, this.onMultiChanged, this.searchable = false, this.searchHintText, this.maxHeight, this.elevation = 2, this.textStyle, this.borderWidth = 2, this.margin, this.hidesUnderline = false, this.isOverButton = true, this.icon, this.optionLabels, this.focusBorderColor, this.menuOffset = Offset.zero});
+  const FlutterFlowDropDown({super.key, required this.options, this.onChanged, this.width, this.hintText, this.fillColor, this.borderColor, this.borderRadius = 8, this.initialOption, this.disabled = false, this.multiSelect = false, this.onMultiChanged, this.searchable = false, this.searchHintText, this.maxHeight, this.elevation = 2, this.textStyle, this.borderWidth = 2, this.margin, this.hidesUnderline = false, this.isOverButton = true, this.icon, this.optionLabels, this.focusBorderColor, this.menuOffset = Offset.zero, this.textOverflow});
   final double borderWidth;
   final EdgeInsetsGeometry? margin;
   // The box is outlined, so there is no underline to hide; kept for the settings it's given.
@@ -2504,6 +2505,7 @@ class FlutterFlowDropDown<T> extends StatefulWidget {
   final List<String>? optionLabels;
   final Color? focusBorderColor;
   final Offset menuOffset;
+  final TextOverflow? textOverflow;
   final List<T> options;
   final void Function(T?)? onChanged;
   final double? width;
@@ -2556,12 +2558,12 @@ class _FlutterFlowDropDownState<T> extends State<FlutterFlowDropDown<T>> {
                         setState(() => v == true ? selected.add(o) : selected.remove(o));
                         widget.onMultiChanged?.call(List.of(selected));
                       },
-                child: Text(_label(widget.options.indexOf(o)), style: widget.textStyle),
+                child: Text(_label(widget.options.indexOf(o)), style: widget.textStyle, overflow: widget.textOverflow),
               ),
           ],
           builder: (context, controller, child) => InkWell(
             onTap: widget.disabled ? null : () => controller.isOpen ? controller.close() : controller.open(),
-            child: InputDecorator(decoration: _decoration, child: Text(selected.isEmpty ? (widget.hintText ?? '') : selected.join(', '), style: widget.textStyle)),
+            child: InputDecorator(decoration: _decoration, child: Text(selected.isEmpty ? (widget.hintText ?? '') : selected.join(', '), style: widget.textStyle, overflow: widget.textOverflow)),
           ),
         ),
       );
@@ -2592,7 +2594,7 @@ class _FlutterFlowDropDownState<T> extends State<FlutterFlowDropDown<T>> {
         elevation: widget.elevation.round(),
         menuMaxHeight: widget.maxHeight,
         icon: widget.icon,
-        items: [for (var i = 0; i < widget.options.length; i++) DropdownMenuItem<T>(value: widget.options[i], child: Text(_label(i)))],
+        items: [for (var i = 0; i < widget.options.length; i++) DropdownMenuItem<T>(value: widget.options[i], child: Text(_label(i), overflow: widget.textOverflow))],
         onChanged: widget.disabled
             ? null
             : (v) {
