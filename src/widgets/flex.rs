@@ -21,7 +21,7 @@ pub static ROW: WidgetSpec = WidgetSpec {
     kind: Kind::Row,
     description: "Children side by side, from start to end. Main Axis Size is the Additional Properties field mainAxisSize.",
     props: &ROW_PROPS,
-    rules: super::rules::multi_child,
+    rules: super::rules::row_column,
     panel: &ROW_PANEL,
     sections: &[],
 };
@@ -30,7 +30,7 @@ pub static COLUMN: WidgetSpec = WidgetSpec {
     kind: Kind::Column,
     description: "Children one under the other, from top to bottom. Main Axis Size is the Additional Properties field mainAxisSize.",
     props: &COLUMN_PROPS,
-    rules: super::rules::multi_child,
+    rules: super::rules::row_column,
     panel: &COLUMN_PANEL,
     sections: &[],
 };
@@ -39,7 +39,7 @@ pub static FLEX: WidgetSpec = WidgetSpec {
     kind: Kind::Flex,
     description: "Children along a direction chosen by a value (a Row or a Column). Main Axis Size is the Additional Properties field mainAxisSize.",
     props: &FLEX_PROPS,
-    rules: super::rules::multi_child,
+    rules: super::rules::row_column,
     panel: &FLEX_PANEL,
     sections: &[],
 };
@@ -344,6 +344,28 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 mod tests {
     use crate::model::{CrossAxis, Kind, MainAxis, Node, Project, ScrollPhysics};
     use serde_json::json;
+
+    /// Scroll actions on a Row, Column or Flex (the agent, an older project) aren't exported: a warning says so,
+    /// one per trigger holding actions; a ListView's are exported and don't warn.
+    #[test]
+    fn scroll_actions_outside_a_list_warn() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let p = Project::blank("Scroll");
+        let snack = || vec![Action::ShowSnackBar { message: "End".into(), millis: 4000 }];
+        for kind in [Kind::Row, Kind::Column, Kind::Flex] {
+            let mut n = Node::new(kind);
+            n.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: snack() });
+            n.flows.push(ActionFlow { trigger: Trigger::OnScrollDirectionChanged, actions: snack() });
+            n.flows.push(ActionFlow { trigger: Trigger::OnScrolledToStart, actions: vec![] });
+            let got = (crate::widgets::spec(kind).unwrap().rules)(&p, &n);
+            let name = kind.label();
+            assert_eq!(got, vec![(1, format!("{name}: On Scrolled To End actions aren't exported; only a ListView has this trigger.")),
+                (1, format!("{name}: On Scroll Direction Changed actions aren't exported; only a ListView has this trigger."))]);
+        }
+        let mut list = Node::new(Kind::ListView);
+        list.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: snack() });
+        assert!((crate::widgets::spec(Kind::ListView).unwrap().rules)(&p, &list).is_empty());
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

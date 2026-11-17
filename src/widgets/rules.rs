@@ -36,6 +36,19 @@ pub fn multi_child(_: &Project, n: &Node) -> Vec<(u8, String)> {
     nested_dynamic(n).into_iter().collect()
 }
 
+/// The rules of a Row, Column or Flex: a multi-child layout's, then a warning for each scroll trigger holding actions
+/// (On Scrolled To End / Start, On Scroll Direction Changed: the agent or an older project could set them; the
+/// original offers them on a ListView only, ListViewCodeGen 0x45b400), which the code leaves out.
+pub fn row_column(p: &Project, n: &Node) -> Vec<(u8, String)> {
+    let mut v = multi_child(p, n);
+    for trigger in [crate::model::Trigger::OnScrolledToEnd, crate::model::Trigger::OnScrolledToStart, crate::model::Trigger::OnScrollDirectionChanged] {
+        if n.flows.iter().any(|f| f.trigger == trigger && !f.actions.is_empty()) {
+            v.push((1, format!("{}: {} actions aren't exported; only a ListView has this trigger.", n.kind.label(), trigger.label())));
+        }
+    }
+    v
+}
+
 /// RichTextSpanCodeGen.projectErrorsInternal (0x4e1204): the spans among the children of a widget that isn't a
 /// RichText, each an error on the span (its id). `project_issues` checks it on the parent, before the parent's
 /// rules (the nested dynamic children warning of a Row came after it), so it stays there rather than in the span's.
