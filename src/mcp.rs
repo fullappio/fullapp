@@ -23,7 +23,7 @@ fn tools() -> Value {
     json!([
         { "name": "get_project", "description": "Summary of the builder project the person is working on: pages, components, app state, data types, theme colours, start page.", "inputSchema": { "type": "object", "properties": {} } },
         { "name": "get_page_dart", "description": "One page or component as Dart, the file flowcraft/dsl/ has for it (see flowcraft/dsl/README.md): Page(id:, name:, route:, root: Column(...)) with every widget as Kind(id:, props under their Flutter names: fontSize, mainAxisAlignment..., children: [...]), each listing only what differs from a new widget. Edit it and send it back whole with apply_page_dart.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
-        { "name": "apply_page_dart", "description": "Replace a page or component by its Dart text (as get_page_dart gives it, edited), in one step. Keep the id of every widget you keep; a new widget has no id. A page that doesn't exist yet is added (page: its name). Any problem refuses the whole text and changes nothing: each one is said with its line:column, widget and fix. Returns the warnings and the project's diagnostics.", "inputSchema": { "type": "object", "properties": { "page": page, "dart": { "type": "string", "description": "The whole Dart text of the page or component" } }, "required": ["page", "dart"] } },
+        { "name": "apply_page_dart", "description": "Replace a page or component by its Dart text (as get_page_dart gives it, edited), in one step. Keep the id of every widget you keep; a new widget has no id. A page that doesn't exist yet is added (page: its name). The same checks as --apply-dart: a mistake in the Dart (said with its line:column, widget and fix) or an error the change leaves in the project (said with its page and widget; the problems that were there before your turn don't count) refuses the whole text and changes nothing, with every problem said. Returns the warnings and the project's diagnostics.", "inputSchema": { "type": "object", "properties": { "page": page, "dart": { "type": "string", "description": "The whole Dart text of the page or component" } }, "required": ["page", "dart"] } },
         { "name": "get_page", "description": "One page or component with its whole widget tree as JSON (ids, kinds, props). Each widget lists only what differs from a new widget of its kind; send it back the same way. get_page_dart gives the same page as Dart.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
         { "name": "get_schema", "description": format!("The props a widget kind takes (name, type, default, choices, help), for the kinds described so far ({}). Use these names in get_page, insert_widget and set_props.", crate::widgets::described_kinds()), "inputSchema": { "type": "object", "properties": { "kind": { "type": "string" } }, "required": ["kind"] } },
         { "name": "get_diagnostics", "description": "Check the project like the builder does: every error to fix with the page and widget it is on, warnings, and the problems that were there before your changes.", "inputSchema": { "type": "object", "properties": {} } },
@@ -138,18 +138,29 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             if dart.trim().is_empty() {
                 return Err("dart is missing: the whole Dart text of the page (get_page_dart)".into());
             }
-            let target = Some(s(a, "page")).filter(|t| !t.trim().is_empty());
-            let read = crate::dsl::workspace::read(&p, dart, target).map_err(|errors| {
-                let n = errors.len();
-                format!("Nothing was changed: {n} problem{} in the Dart:\n{}", if n == 1 { "" } else { "s" }, errors.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n"))
-            })?;
-            if !read.warnings.is_empty() {
-                after.push_str(&format!("\nWarnings:\n{}", read.warnings.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")));
+            let target = Some(s(a, "page")).filter(|t| !t.trim().is_empty()).map(str::to_string);
+            // The same checks as --apply-dart (dsl::workspace::put): a problem in the Dart, or an error the change
+            // adds to the project (known issues apart), refuses it and changes nothing.
+            let folder = file(dir).parent().map(Path::to_path_buf).unwrap_or_default();
+            let put = crate::dsl::workspace::put(&folder, &[crate::dsl::workspace::Source { shown: String::new(), text: Ok(dart.to_string()), target }])?;
+            if !put.dart_errors.is_empty() {
+                let n = put.dart_errors.len();
+                return Err(format!("Nothing was changed: {n} problem{} in the Dart:\n{}", if n == 1 { "" } else { "s" }, put.dart_errors.join("\n")));
             }
-            if !read.changed {
-                return Ok(format!("Nothing to change: this Dart is the {} as it is.{after}", read.what));
+            let item = put.items.first().ok_or("nothing was read from the Dart")?;
+            if !put.warnings.is_empty() {
+                after.push_str(&format!("\nWarnings:\n{}", put.warnings.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")));
             }
-            commands::apply(&mut p, read.command)?
+            if !item.changed {
+                return Ok(format!("Nothing to change: this Dart is the {} as it is.{after}", item.what));
+            }
+            if !put.ok {
+                return Err(format!("Nothing was changed: with this Dart the project would have errors. Fix them in the Dart (or first elsewhere, when they are on another page), then send it again.\n{}{after}", put.report));
+            }
+            after.push_str(&format!("\nDiagnostics:\n{}", put.report));
+            let message = item.message.clone();
+            p = put.project;
+            message
         }
         "get_diagnostics" => return Ok(crate::ai_builder::check_report(&file(dir)).1),
         "get_schema" => {
@@ -212,9 +223,6 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
     // the generated code must still build from it
     let _ = crate::codegen::all_files(&p);
     save(dir, &before, &p)?;
-    if name == "apply_page_dart" {
-        after.push_str(&format!("\nDiagnostics:\n{}", crate::ai_builder::check_report(&file(dir)).1));
-    }
     Ok(format!("{out}. The builder shows it after this turn.{after}"))
 }
 
@@ -352,6 +360,50 @@ mod tests {
         assert!(out.starts_with("Added page Login (id "), "{out}");
         assert!(dir.join(crate::dsl::workspace::DIR).join("pages/login.dart").exists());
         assert!(call(&dir, "get_page_dart", &json!({ "page": "Nope" })).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// apply_page_dart checks like --apply-dart (both are dsl::workspace::put): a page that leaves a new error in the
+    /// project is refused with the error and where it is (page, widget), and nothing changes, neither project.json
+    /// nor the Dart files; an error listed in known-issues.txt (there before the turn) doesn't block.
+    #[test]
+    fn apply_page_dart_refuses_new_project_errors_like_apply_dart() {
+        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-strict-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut p = Project::blank("Strict");
+        // The person's error, there before the turn: known-issues.txt lists it.
+        p.pages[0].on_load = vec![crate::model::Action::NavigateTo { page: 999 }];
+        crate::ai_builder::write_project_file(&dir, &p).unwrap();
+        let known = std::fs::read_to_string(dir.join("flowcraft").join(crate::ai_builder::KNOWN_ISSUES_FILE)).unwrap();
+        assert!(known.contains("Navigate To has no page selected"), "{known}");
+        // It doesn't block a page that adds nothing wrong.
+        let out = call(&dir, "apply_page_dart", &json!({ "page": "Login", "dart": "Page(name: 'Login', root: Column(children: [Text(text: 'Hi')]))" })).unwrap();
+        assert!(out.starts_with("Added page Login (id ") && out.contains("\nDiagnostics:\nOK: 2 pages") && out.contains("Already there before this change"), "{out}");
+        let dsl = dir.join(crate::dsl::workspace::DIR);
+        let files = |d: &Path| -> Vec<(PathBuf, Vec<u8>)> {
+            let mut v: Vec<(PathBuf, Vec<u8>)> = std::fs::read_dir(d.join("pages")).unwrap().flatten().map(|e| (e.path(), std::fs::read(e.path()).unwrap())).collect();
+            v.sort();
+            v
+        };
+        let (saved, dart_files) = (std::fs::read(file(&dir)).unwrap(), files(&dsl));
+        // The same error made by the agent, on a new page and on a widget of an existing page: refused, every
+        // error said with its page and widget, nothing changed.
+        let broken = "Page(name: 'Broken', on_load: [{'NavigateTo': {'page': 999}}], root: Column(children: [Text(text: 'Oops')]))";
+        let e = call(&dir, "apply_page_dart", &json!({ "page": "Broken", "dart": broken })).unwrap_err();
+        assert!(e.starts_with("Nothing was changed: with this Dart the project would have errors.") && e.contains("ERROR: 1 problem to fix:\n- Broken: Navigate To has no page selected"), "{e}");
+        assert!(e.contains("Already there before this change"), "known issues are said apart: {e}");
+        let login = call(&dir, "get_page_dart", &json!({ "page": "Login" })).unwrap();
+        let button = login.replacen("Text(", "Button(text: 'Go', flows: [{'actions': [{'NavigateTo': {'page': 999}}], 'trigger': 'OnTap'}]),\n Text(", 1);
+        assert!(button != login);
+        let e = call(&dir, "apply_page_dart", &json!({ "page": "Login", "dart": button })).unwrap_err();
+        assert!(e.starts_with("Nothing was changed: with this Dart the project would have errors.") && e.contains("- Login › Button #"), "{e}");
+        assert!(std::fs::read(file(&dir)).unwrap() == saved && files(&dsl) == dart_files, "a refused page changed something");
+        // --apply-dart refuses the same file for the same reason.
+        let cli = dsl.join("pages/broken.dart");
+        std::fs::write(&cli, broken).unwrap();
+        let (ok, report) = crate::dsl::workspace::check(&cli, true);
+        assert!(!ok && report.contains("ERROR: 1 problem to fix:\n- Broken: Navigate To has no page selected") && report.ends_with("Nothing was written: fix the errors above, then apply again."), "{report}");
+        assert!(std::fs::read(file(&dir)).unwrap() == saved);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

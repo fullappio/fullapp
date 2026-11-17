@@ -1348,10 +1348,12 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - **Check, then apply** what you edited: `\"{exe}\" --check-dart flowcraft/dsl` reads every file and prints each\n\
   problem with its file:line:column, widget and fix, then the project's diagnostics; it writes nothing.\n\
   `\"{exe}\" --apply-dart flowcraft/dsl` does the same checks and, when nothing is wrong, puts the pages into the\n\
-  builder (one file works too). Nothing is applied while a problem remains. The files applied are rewritten with\n\
+  builder (one file works too). Nothing is applied while a problem remains: a mistake in a file, or an error the\n\
+  change leaves in the project (those listed as already there don't count). The files applied are rewritten with\n\
   the ids FlowCraft gave new widgets.\n\
 - With the `flutterflow_ai` MCP tools it is the same: get_page_dart gives a page or component as Dart,\n\
-  apply_page_dart replaces it with your edited text in one step (or refuses it, saying every problem).\n\
+  apply_page_dart replaces it with your edited text in one step, after the same checks as --apply-dart (or refuses\n\
+  it and changes nothing, saying every problem).\n\
 - App state, data types, the theme and the settings are not Dart: use the MCP tools (get_project, update_app_state,\n\
   create_data_type) or edit `{PROJECT_FILE}` (see flowcraft/README.md). The JSON tools for pages (get_page,\n\
   add_page, insert_widget, replace_widget, set_props, delete_widget, move_widget, delete_page) still work, as do\n\

@@ -239,17 +239,105 @@ fn dart_files(target: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// A line of a message about `file`: `file:8:7: …` for a place in it, else `file: …`.
+/// A line of a message about `file`: `file:8:7: …` for a place in it, else `file: …`; the message alone without a file
+/// (the MCP tool's text).
 fn at(file: &str, message: &str) -> String {
-    match message.starts_with(|c: char| c.is_ascii_digit()) {
-        true => format!("{file}:{message}"),
-        false => format!("{file}: {message}"),
+    match (file.is_empty(), message.starts_with(|c: char| c.is_ascii_digit())) {
+        (true, _) => message.to_string(),
+        (false, true) => format!("{file}:{message}"),
+        (false, false) => format!("{file}: {message}"),
     }
 }
 
+/// A Dart text to put into the project (`put`).
+pub struct Source {
+    /// Where it comes from, said before each message about it (a file); empty for the MCP tool's text.
+    pub shown: String,
+    /// The text, or why it can't be read.
+    pub text: Result<String, String>,
+    /// What it replaces (`read`'s target); None: the page or component it declares.
+    pub target: Option<String>,
+}
+
+/// One text put in (`put`).
+pub struct PutItem {
+    /// Its index in the sources.
+    pub source: usize,
+    /// `page HomePage (id 12)`.
+    pub what: String,
+    pub id: u64,
+    pub changed: bool,
+    /// What the command said (`Replaced page HomePage (id 12)`); empty when unchanged.
+    pub message: String,
+}
+
+/// What putting Dart texts into a project gives: the project before and after, and whether it may be written.
+pub struct Put {
+    pub start: Project,
+    pub project: Project,
+    /// The problems in the Dart, each said where it is: while there is one, nothing is checked further.
+    pub dart_errors: Vec<String>,
+    pub warnings: Vec<String>,
+    pub items: Vec<PutItem>,
+    /// Whether the project made may be written: no problem in the Dart and no error of the project that isn't in
+    /// known-issues.txt (`ai_builder::project_report`).
+    pub ok: bool,
+    /// The project's report (`project_report`: OK or each new error with its page and widget, warnings, known
+    /// issues apart); empty when the Dart has problems.
+    pub report: String,
+}
+
+/// The one way Dart is put into the agent's project, for `--check-dart` / `--apply-dart` and the MCP tool
+/// apply_page_dart, so that they refuse the same things: the project.json of `folder` (flowcraft/) read as
+/// `--check-project` reads it, each text read against it in order and put in as one command, then the diagnostics
+/// of the project they make, the problems of `folder`'s known-issues.txt apart. Nothing is written here. Err: the
+/// project itself can't be read.
+pub fn put(folder: &Path, sources: &[Source]) -> Result<Put, String> {
+    let project_file = folder.join("project.json");
+    let text = std::fs::read_to_string(&project_file).unwrap_or_default();
+    let base = crate::model::project_from_json(&text).map_err(|e| format!("{} can't be read: {e}", project_file.display()))?;
+    crate::model::bump_ids(&base);
+    let (start, unknown) = crate::ai_builder::load_agent_project_checked(&text, &base)?;
+    let mut p = start.clone();
+    let (mut dart_errors, mut warnings, mut items) = (vec![], vec![], Vec::<PutItem>::new());
+    for (i, src) in sources.iter().enumerate() {
+        let shown = src.shown.as_str();
+        let dart = match &src.text {
+            Ok(t) => t,
+            Err(e) => {
+                dart_errors.push(at(shown, &format!("can't be read: {e}")));
+                continue;
+            }
+        };
+        match read(&p, dart, src.target.as_deref()) {
+            Err(es) => dart_errors.extend(es.iter().map(|e| at(shown, &e.to_string()))),
+            Ok(r) => {
+                if let Some(other) = items.iter().find(|it| it.id == r.id) {
+                    dart_errors.push(at(shown, &format!("{} is also in {}: keep one file for it", r.what, sources[other.source].shown)));
+                    continue;
+                }
+                warnings.extend(r.warnings.iter().map(|w| at(shown, w)));
+                let mut message = String::new();
+                if r.changed {
+                    match crate::commands::apply(&mut p, r.command) {
+                        Ok(m) => message = m,
+                        Err(e) => dart_errors.push(at(shown, &e)),
+                    }
+                }
+                items.push(PutItem { source: i, what: r.what, id: r.id, changed: r.changed, message });
+            }
+        }
+    }
+    let (ok, report) = match dart_errors.is_empty() {
+        true => crate::ai_builder::project_report(&p, unknown, &folder.join(crate::ai_builder::KNOWN_ISSUES_FILE)),
+        false => (false, String::new()),
+    };
+    Ok(Put { start, project: p, dart_errors, warnings, items, ok, report })
+}
+
 /// `--check-dart` (`apply` false) and `--apply-dart`: the Dart files of `target` (a file, or a folder such as
-/// flowcraft/dsl) read against the project.json next to them, in order, each as one command; then the diagnostics of
-/// the project they make (`ai_builder::project_report`, known issues apart). Whether all is well, and the report.
+/// flowcraft/dsl) put into the project.json next to them (`put`, shared with the MCP tool apply_page_dart).
+/// Whether all is well, and the report.
 ///
 /// Checking writes nothing. Applying writes the project into project.json (format 2), where FlowCraft picks it up and
 /// merges it into the builder like any change of the agent's, and rewrites the files applied as FlowCraft writes
@@ -263,55 +351,19 @@ pub fn check(target: &Path, apply: bool) -> (bool, String) {
     if files.is_empty() {
         return (false, format!("ERROR: no .dart file in {}", target.display()));
     }
-    let text = std::fs::read_to_string(&project_file).unwrap_or_default();
-    let base = match crate::model::project_from_json(&text) {
-        Ok(p) => p,
-        Err(e) => return (false, format!("ERROR: {} can't be read: {e}", project_file.display())),
-    };
-    crate::model::bump_ids(&base);
-    let (start, unknown) = match crate::ai_builder::load_agent_project_checked(&text, &base) {
-        Ok(loaded) => loaded,
+    let sources: Vec<Source> = files.iter().map(|f| Source { shown: f.display().to_string(), text: std::fs::read_to_string(f).map_err(|e| e.to_string()), target: None }).collect();
+    let Put { start, project: p, dart_errors: errors, warnings, items, ok, report } = match put(&folder, &sources) {
+        Ok(put) => put,
         Err(e) => return (false, format!("ERROR: {e}")),
     };
-    let mut p = start.clone();
-    let (mut errors, mut warnings, mut lines) = (vec![], vec![], vec![]);
-    let mut unchanged = 0;
-    // Each page or component put in, with the file it came from.
-    let mut put: Vec<(u64, PathBuf, bool)> = vec![];
-    for f in &files {
-        let shown = f.display().to_string();
-        let dart = match std::fs::read_to_string(f) {
-            Ok(t) => t,
-            Err(e) => {
-                errors.push(format!("{shown}: can't be read: {e}"));
-                continue;
-            }
-        };
-        match read(&p, &dart, None) {
-            Err(es) => errors.extend(es.iter().map(|e| at(&shown, &e.to_string()))),
-            Ok(r) => {
-                if let Some((_, other, _)) = put.iter().find(|(id, _, _)| *id == r.id) {
-                    errors.push(format!("{shown}: {} is also in {}: keep one file for it", r.what, other.display()));
-                    continue;
-                }
-                warnings.extend(r.warnings.iter().map(|w| at(&shown, w)));
-                match r.changed {
-                    true => lines.push(format!("{shown}: {}, changed", r.what)),
-                    false => unchanged += 1,
-                }
-                put.push((r.id, f.clone(), r.changed));
-                if r.changed {
-                    if let Err(e) = crate::commands::apply(&mut p, r.command) {
-                        errors.push(format!("{shown}: {e}"));
-                    }
-                }
-            }
-        }
-    }
     if !errors.is_empty() {
         let n = errors.len();
         return (false, format!("ERROR: {n} problem{} in the Dart file{}, nothing was {}:\n{}", if n == 1 { "" } else { "s" }, if files.len() == 1 { "" } else { "s" }, if apply { "applied" } else { "checked further" }, errors.join("\n")));
     }
+    let mut lines: Vec<String> = items.iter().filter(|it| it.changed).map(|it| format!("{}: {}, changed", sources[it.source].shown, it.what)).collect();
+    let unchanged = items.iter().filter(|it| !it.changed).count();
+    // Each page or component put in and changed, with the file it came from.
+    let changed: Vec<(u64, &PathBuf)> = items.iter().filter(|it| it.changed).map(|it| (it.id, &files[it.source])).collect();
     if unchanged > 0 {
         lines.push(format!("{unchanged} file{} unchanged", if unchanged == 1 { "" } else { "s" }));
     }
@@ -319,10 +371,8 @@ pub fn check(target: &Path, apply: bool) -> (bool, String) {
     if !warnings.is_empty() {
         out.push_str(&format!("\nWarnings (Dart, not blocking):\n{}", warnings.iter().map(|w| format!("- {w}")).collect::<Vec<_>>().join("\n")));
     }
-    let (ok, report) = crate::ai_builder::project_report(&p, unknown, &folder.join(crate::ai_builder::KNOWN_ISSUES_FILE));
     out.push('\n');
     out.push_str(&report);
-    let changed: Vec<&(u64, PathBuf, bool)> = put.iter().filter(|(_, _, c)| *c).collect();
     match (ok, apply) {
         (false, true) => out.push_str("\nNothing was written: fix the errors above, then apply again."),
         (false, false) => {}
@@ -339,7 +389,7 @@ pub fn check(target: &Path, apply: bool) -> (bool, String) {
             if agent_dir.join(DIR).is_dir() {
                 let dsl = std::fs::canonicalize(agent_dir.join(DIR)).ok();
                 let mut force = vec![];
-                for (id, f, _) in &changed {
+                for (id, f) in &changed {
                     let Some(rel) = file_of(&p, *id) else { continue };
                     let (here, there) = (std::fs::canonicalize(f).ok(), std::fs::canonicalize(agent_dir.join(&rel)).ok());
                     // Applied from another file of the folder (a new page's file named otherwise, a renamed page):

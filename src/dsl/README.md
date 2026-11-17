@@ -36,7 +36,9 @@ final homePage = Page(
 - A new page is a new file in `pages/` (no `id`); it takes its page's file name once applied. Deleting a file doesn't
   delete its page (use delete_page).
 - Check your files, then apply them: `--check-dart flowcraft/dsl`, then `--apply-dart flowcraft/dsl` (the commands
-  are in AGENTS.md), or the MCP tools get_page_dart / apply_page_dart. Nothing is applied while a problem remains.
+  are in AGENTS.md), or the MCP tools get_page_dart / apply_page_dart. Both check the same way: nothing is applied
+  while a problem remains, a mistake in a file or an error the change leaves in the project (those listed in
+  known-issues.txt as already there don't count).
 
 ## Widgets
 
