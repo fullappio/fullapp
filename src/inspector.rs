@@ -1728,6 +1728,10 @@ pub fn insert_additional(code: &str, kind: Kind, arguments: &str) -> String {
         code.match_indices("Text(").map(|(i, _)| i)
             .find(|&i| { let before = &code[..i]; before.is_empty() || before.ends_with("AutoSize") || before.ends_with("Gradient") || !before.ends_with(|c: char| c.is_alphanumeric() || c == '_') })
             .map(|i| i + "Text".len())
+    } else if kind == Kind::StaggeredView {
+        // A StaggeredView's MasonryGridView comes after its children (`final children = …; return
+        // MasonryGridView.count(…)`): the last one is its own.
+        code.rfind("MasonryGridView.count(").map(|start| start + "MasonryGridView.count".len())
     } else {
         code.find(constructor).and_then(|start| code[start..].find('(').map(|i|start+i))
     };

@@ -68,10 +68,10 @@ static PROPS: [PropSpec; 20] = [
         help: "the id of the component between two items, while separatorType is component; null for none", binding: None, fields: &["list_view.separator_component"],
         get: |p| component_value(p.list_view.separator_component), set: |p, v| { p.list_view.separator_component = set_component("separatorComponent", v)?; Ok(()) } },
     PropSpec { name: "separatorWidth", label: "Width", ty: PropType::Number, optional: true,
-        help: "the separator component's width; null for its own (the panel's ⚙ beside it sets the list's own width)", binding: None, fields: &["list_view.separator_width"],
+        help: "the separator component's width; null for its own", binding: Some("separator_width"), fields: &["list_view.separator_width"],
         get: |p| json!(p.list_view.separator_width), set: |p, v| { p.list_view.separator_width = from("separatorWidth", v)?; Ok(()) } },
     PropSpec { name: "separatorHeight", label: "Height", ty: PropType::Number, optional: true,
-        help: "the separator component's height; null for its own (the panel's ⚙ beside it sets the list's own height)", binding: None, fields: &["list_view.separator_height"],
+        help: "the separator component's height; null for its own", binding: Some("separator_height"), fields: &["list_view.separator_height"],
         get: |p| json!(p.list_view.separator_height), set: |p, v| { p.list_view.separator_height = from("separatorHeight", v)?; Ok(()) } },
     PropSpec { help: "the space between two items (a SizedBox along the axis) while separatorType is spacing", ..super::flex::SPACING },
     PropSpec { help: "the spacing as the list's padding before the first item and after the last too (not with a component separator)", ..super::flex::APPLY_TO_START_END },
@@ -145,15 +145,24 @@ pub fn written_default(key: &str) -> Option<&'static str> {
     }
 }
 
+/// Whether the list's own code (`code`, its items' code inside) is a ScrollablePositionedList: one comes before any
+/// ListView. A positioned list among its items doesn't make it one.
+fn positioned_code(code: &str) -> bool {
+    match (code.find("ScrollablePositionedList."), code.find(Kind::ListView.dart_name())) {
+        (Some(positioned), Some(list)) => positioned < list,
+        (positioned, _) => positioned.is_some(),
+    }
+}
+
 /// An Additional Properties field `apply_advanced` leaves out of `code`: Primary in a ScrollablePositionedList, which
-/// has no such argument (whatever widget's code holds the list, as it has always been checked).
+/// has no such argument (the list's own, not one among its items).
 pub fn advanced_left_out(key: &str, code: &str) -> bool {
-    key == "primary" && code.contains("ScrollablePositionedList.")
+    key == "primary" && positioned_code(code)
 }
 
 /// The constructor the Additional Properties go into: the ScrollablePositionedList's, else the first ListView.
 pub fn constructor(code: &str) -> &'static str {
-    if code.contains("ScrollablePositionedList.") { "ScrollablePositionedList." } else { Kind::ListView.dart_name() }
+    if positioned_code(code) { "ScrollablePositionedList." } else { Kind::ListView.dart_name() }
 }
 
 /// The ListView Properties section (right/strips/listview): Axis, List Separator Type (its component and size),
@@ -185,8 +194,8 @@ fn component_name(components: &[(u64, String)], id: u64) -> String {
     components.iter().find(|(cid, _)| *cid == id).map(|(_, name)| name.clone()).unwrap_or_default()
 }
 
-/// List Separator Type (disabled on a reorderable list), then its Component Name, Width and Height. Width and Height
-/// are property rows named like the widget's own size: their ⚙ sets the list's width / height (bindings::field).
+/// List Separator Type (disabled on a reorderable list), then its Component Name, Width and Height, whose ⚙ are the
+/// separator's ("separator_width", "separator_height"), not the list's size.
 fn separator(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (kind, id, choices, components) = (ctx.kind, ctx.id, ctx.choices, ctx.components);
     let bindings = &mut *ctx.bindings;
@@ -209,8 +218,8 @@ fn separator(ui: &mut Ui, ctx: &mut PanelCtx) {
                 }
             }).response.on_hover_text("The component that will render as a separator between list items.");
         });
-        crate::bindings::row(ui, "Width", kind, id, bindings, choices, |ui| optional_number(ui, &mut lv.separator_width, 0.0));
-        crate::bindings::row(ui, "Height", kind, id, bindings, choices, |ui| optional_number(ui, &mut lv.separator_height, 0.0));
+        crate::bindings::row_keyed(ui, "Width", id, "separator_width", VarType::Double, bindings, choices, |ui| optional_number(ui, &mut lv.separator_width, 0.0));
+        crate::bindings::row_keyed(ui, "Height", id, "separator_height", VarType::Double, bindings, choices, |ui| optional_number(ui, &mut lv.separator_height, 0.0));
     }
 }
 
@@ -410,7 +419,7 @@ fn padding_code(g: &Gen, n: &Node) -> String {
 }
 
 /// What separates the items (_isSeparated 0x45e0f0): the component, as
-/// `SizedBox(width: <w|null>, height: <h|null>, child: <Component>Widget())`
+/// `SizedBox(width: <w|null>, height: <h|null>, child: <Component>Widget())`, each size maybe its variable
 /// (_generateSeparatorComponentCode 0x45e210), else the spacing as `SizedBox(height: …)`
 /// (`width:` on a horizontal list); none without spacing. Reorderable lists have none.
 fn separator_code(g: &Gen, n: &Node) -> Option<String> {
@@ -419,8 +428,12 @@ fn separator_code(g: &Gen, n: &Node) -> Option<String> {
         return None;
     }
     if let Some(component) = crate::model::list_separator_component(g.project, n) {
-        let dimension = |v: Option<f32>| v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".into());
-        return Some(format!("SizedBox(width: {}, height: {}, child: {}Widget({}))", dimension(p.list_view.separator_width), dimension(p.list_view.separator_height), pascal(&component.name), super::component_ref::default_args(component)));
+        let dimension = |key: &str, v: Option<f32>| match crate::bindings::dart_value(g.project, p, key) {
+            Some(var) => format!("({var}).toDouble()"),
+            None => v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".into()),
+        };
+        return Some(format!("SizedBox(width: {}, height: {}, child: {}Widget({}))", dimension("separator_width", p.list_view.separator_width), dimension("separator_height", p.list_view.separator_height),
+            pascal(&component.name), super::component_ref::default_args(component)));
     }
     (p.spacing > 0.0 || p.bindings.contains_key("spacing"))
         .then(|| format!("SizedBox({}: {:.1})", if crate::model::list_horizontal(n) { "width" } else { "height" }, g.number(p, "spacing", p.spacing)))
@@ -462,27 +475,28 @@ enum Body {
 }
 
 /// ListViewCodeGen.internalGenerateCode (0x45b400): a ScrollablePositionedList (Scroll To Index, a binding on the
-/// visible items), a reorderable generated list, or a ListView, in its scroll listeners; the Empty List Widget around a
-/// ListView of generated children. `ind` is where the call is written.
+/// visible items), a reorderable generated list, or a ListView, in its scroll listeners; the Empty List Widget around
+/// any list of generated children. `ind` is where the call is written.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
-    match g.dynamic_items(n) {
-        Some((list, item)) if crate::actions::uses_positioned_list(g.project, n) => scroll_listener(g, n, ind, &Body::Positioned(list, item)),
-        Some((list, item)) if n.props.list_view.reorderable => scroll_listener(g, n, ind, &Body::Reorderable(list, item)),
-        _ => match empty_list_widget_code(g, n) {
-            // Empty List Widget: a Builder returns it while the generated list is empty.
-            Some((list, widget)) => {
-                let body = g.block(ind + 1, |g, at| {
-                    g.line(at, &format!("if (({list}).isEmpty) {{"));
-                    g.line(at + 1, &format!("return {widget};"));
-                    g.line(at, "}");
-                    g.line(at, "return");
-                    let c = scroll_listener(g, n, at, &Body::Plain).statement("");
-                    g.call(&c, at);
-                });
-                Call::new("Builder").function("builder: (context)", body)
-            }
-            None => scroll_listener(g, n, ind, &Body::Plain),
-        },
+    let body = match g.dynamic_items(n) {
+        Some((list, item)) if crate::actions::uses_positioned_list(g.project, n) => Body::Positioned(list, item),
+        Some((list, item)) if n.props.list_view.reorderable => Body::Reorderable(list, item),
+        _ => Body::Plain,
+    };
+    match empty_list_widget_code(g, n) {
+        // Empty List Widget: a Builder returns it while the generated list is empty.
+        Some((list, widget)) => {
+            let body = g.block(ind + 1, |g, at| {
+                g.line(at, &format!("if (({list}).isEmpty) {{"));
+                g.line(at + 1, &format!("return {widget};"));
+                g.line(at, "}");
+                g.line(at, "return");
+                let c = scroll_listener(g, n, at, &body).statement("");
+                g.call(&c, at);
+            });
+            Call::new("Builder").function("builder: (context)", body)
+        }
+        None => scroll_listener(g, n, ind, &body),
     }
 }
 
@@ -803,8 +817,8 @@ mod tests {
         assert_eq!(props["reorderable"]["default"], json!(false));
         assert_eq!(props["emptyListWidgetType"]["default"], Value::Null);
         assert_eq!(props["emptyListWidgetType"]["choices"], json!(["component", "image"]));
-        // The separator's Width / Height ⚙ in the panel is the list's own size, not theirs.
-        assert!(props["separatorWidth"].get("bindable").is_none());
+        // The separator's Width / Height ⚙ are the separator's own.
+        assert_eq!((&props["separatorWidth"]["bindable"], &props["separatorHeight"]["bindable"]), (&json!("separator_width"), &json!("separator_height")));
         // The Additional Properties fields are told in the description.
         let description = schema["description"].as_str().unwrap();
         for field in ["scrollDirection", "shrinkWrap", "primary", "reverse", "physics"] {
@@ -867,5 +881,61 @@ mod tests {
         assert!(e.contains("\"dragHandle\" is one of default, entireItem, custom"), "{e}");
         let e = set(&mut p, sid, json!({ "separatorType": "line" })).unwrap_err();
         assert!(e.contains("\"separatorType\" is one of spacing, component"), "{e}");
+    }
+
+    /// A project with the app state list `items`, `value` and the components ItemDivider (4501) and NoItems (4502).
+    fn project() -> Project {
+        let mut p = Project::blank("Lists");
+        let mut items = crate::model::Variable::new("items", VarType::String, "[\"A\",\"B\"]");
+        items.is_list = true;
+        p.app_state.push(items);
+        p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
+        for (id, name) in [(4501, "ItemDivider"), (4502, "NoItems")] {
+            p.components.push(Component { id, name: name.into(), root: Node::new(Kind::Container) });
+        }
+        p
+    }
+
+    /// Its children generated from `items`.
+    fn generated(n: &mut Node) {
+        n.children.truncate(1);
+        let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "items");
+        value.ty = Some(VarType::String);
+        n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+    }
+
+    /// The separator component's Width / Height ⚙ size the separator, not the list; the Empty List Widget shows on a
+    /// reorderable list and on a list moved by Scroll To Index; Primary is written on a list holding a positioned
+    /// list among its items.
+    #[test]
+    fn separator_variables_empty_widget_and_primary() {
+        let mut p = project();
+        let bind = |n: &mut Node, key: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap()); };
+        let texts = || vec![Node::new(Kind::Text), Node::new(Kind::Text)];
+        let mut separated = Node::new(Kind::ListView).kids(texts());
+        separated.props.list_view.separator = SeparatorType::Component;
+        separated.props.list_view.separator_component = 4501;
+        bind(&mut separated, "separator_height");
+        let mut reorderable = Node::new(Kind::ListView).kids(texts());
+        generated(&mut reorderable);
+        reorderable.props.list_view.reorderable = true;
+        reorderable.props.list_view.show_empty = true;
+        reorderable.props.list_view.empty_component = 4502;
+        let mut positioned = Node::new(Kind::ListView).kids(texts());
+        generated(&mut positioned);
+        positioned.props.list_view.show_empty = true;
+        positioned.props.list_view.empty_component = 4502;
+        let target = positioned.id;
+        let mut outer = Node::new(Kind::ListView).kids(vec![positioned]);
+        outer.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));
+        let mut call = crate::actions::new_call(crate::actions::def("scroll_to_index").unwrap());
+        call.params.insert("widget".into(), target.to_string());
+        let button = Node::new(Kind::Button).on_tap(crate::model::Action::Do(call));
+        p.pages[0].root.children = vec![separated, reorderable, outer, button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("SizedBox(width: null, height: (FFAppState().value).toDouble(), child: ItemDividerWidget())"), "{code}");
+        assert!(!code.contains("SizedBox(width: null, height: null, child:"), "{code}");
+        assert_eq!(code.matches("return NoItemsWidget();").count(), 2, "{code}");
+        assert!(code.contains("primary: true,"), "{code}");
     }
 }
