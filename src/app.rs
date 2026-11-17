@@ -1973,10 +1973,12 @@ impl FlowApp {
     pub fn open_in_vscode(&mut self) {
         let dir = self.path.as_ref().and_then(|p| p.parent().map(|d| d.join(format!("{}-code", self.project.package_name))))
             .unwrap_or_else(|| std::env::temp_dir().join(format!("{}-code", self.project.package_name)));
-        match crate::codegen::export(&self.project, &dir) {
-            Ok(_) => {
+        match crate::codegen::export_report(&self.project, &dir) {
+            Ok((_, kept)) => {
                 let opened = std::process::Command::new("open").args(["-a", "Visual Studio Code"]).arg(&dir).status().map(|s| s.success()).unwrap_or(false);
-                if opened { self.toast(format!("Opened {} in VS Code", dir.display())); } else { self.toast("Visual Studio Code isn't installed on this computer."); }
+                // Generated files edited in VS Code are kept, and reported (crate::codegen::hand_edit_errors).
+                if let Some(error) = crate::codegen::hand_edit_errors(&kept).first() { self.toast(error.clone()); }
+                else if opened { self.toast(format!("Opened {} in VS Code", dir.display())); } else { self.toast("Visual Studio Code isn't installed on this computer."); }
             }
             Err(e) => self.toast(format!("Couldn't export the code: {e}")),
         }

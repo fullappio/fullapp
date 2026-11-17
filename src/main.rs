@@ -43,6 +43,7 @@ mod rive_file;
 mod lottie;
 mod video;
 mod codegen_helpers;
+mod gen_cache;
 mod widget_templates;
 mod marketplace;
 mod ff_import;
@@ -446,8 +447,17 @@ fn main() -> eframe::Result<()> {
             println!("generated {} files in {dir}", files.len());
             return Ok(());
         }
-        match codegen::export(&p, std::path::Path::new(dir)) {
-            Ok(n) => println!("wrote {n} files to {dir}"),
+        match codegen::export_report(&p, std::path::Path::new(dir)) {
+            Ok((n, kept)) => {
+                println!("wrote {n} files to {dir}");
+                // Generated files changed by hand are errors (kept, never overwritten); other kept files are notices.
+                let errors = codegen::hand_edit_errors(&kept);
+                for file in kept.iter().filter(|f| !codegen::is_generated_code(f)) { eprintln!("kept your changes in {file}"); }
+                if !errors.is_empty() {
+                    for e in &errors { eprintln!("error: {e}"); }
+                    std::process::exit(1);
+                }
+            }
             Err(e) => { eprintln!("export failed: {e}"); std::process::exit(1); }
         }
         return Ok(());

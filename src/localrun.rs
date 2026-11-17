@@ -1082,7 +1082,8 @@ pub fn podfile_hash(bytes: &[u8]) -> String {
 }
 
 /// Write the generated files; files changed since FlowCraft last wrote them are kept (see codegen::write_generated)
-/// and reported as "[CLI WARN] Kept your changes in …".
+/// and reported at the next Code Export: "[CLI ERROR] …" for generated code (codegen::hand_edit_errors), "[CLI WARN]
+/// Kept your changes in …" for the others.
 fn write_files(dir: &Path, files: &[crate::codegen::CodeFile], project: &crate::model::Project) -> std::io::Result<usize> {
     let errors = crate::file_editor::project_errors(project);
     if !errors.is_empty() { return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, errors.join("\n"))); }
@@ -1183,8 +1184,13 @@ fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
                     say(format!("Wrote {n} generated files"));
                     let kept_exports = take_kept();
                     let preserved = crate::file_editor::preserve_kept(&dir, &kept_exports);
-                    for k in &kept_exports {
+                    // Generated code changed by hand is an error (the file is kept, never overwritten); a changed
+                    // platform file or image stays a notice (codegen::hand_edit_errors).
+                    for k in kept_exports.iter().filter(|k| !crate::codegen::is_generated_code(k)) {
                         say(format!("[CLI WARN] Kept your changes in {k} (changed since FlowCraft wrote it)"));
+                    }
+                    for e in crate::codegen::hand_edit_errors(&kept_exports) {
+                        say(format!("[CLI ERROR] {e}"));
                     }
                     for l in crate::settings::patch_permissions(&dir, &perms) {
                         say(l);
