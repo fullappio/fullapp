@@ -4,3 +4,5 @@
 /shots/
 /evidence/
 .DS_Store
+# Agents' worktrees
+/.claude/
