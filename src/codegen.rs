@@ -1302,6 +1302,11 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
         t.push_str(crate::widgets::page_view::PAGE_INDICATOR_IMPORT);
         t.push('\n');
     }
+    // BadgeCodeGen: the badges package with its prefix (crate::widgets::badge).
+    if uses_kind(&page.root, Kind::Badge) {
+        t.push_str(crate::widgets::badge::IMPORT);
+        t.push('\n');
+    }
     t.push_str("import 'package:flutter/material.dart';\n");
     // ScrollDirection (On Scroll Direction Changed) comes from the rendering library.
     if crate::widgets::list_view::imports_scroll_direction(&page.root) {
@@ -1474,6 +1479,11 @@ pub fn component_file(project: &Project, c: &Component) -> CodeFile {
     };
     let text = if crate::widgets::page_view::uses_page_indicator(&c.root) {
         text.replacen("import 'package:flutter/material.dart';", &format!("{}\nimport 'package:flutter/material.dart';", crate::widgets::page_view::PAGE_INDICATOR_IMPORT), 1)
+    } else {
+        text
+    };
+    let text = if uses_kind(&c.root, Kind::Badge) {
+        text.replacen("import 'package:flutter/material.dart';", &format!("{}\nimport 'package:flutter/material.dart';", crate::widgets::badge::IMPORT), 1)
     } else {
         text
     };
@@ -2030,6 +2040,9 @@ const PACKAGES: &[Pkg] = &[
     Pkg { name: "pdfx", version: "2.9.2", export: "", kinds: &[Kind::PdfViewer], actions: &[] },
     Pkg { name: "internet_file", version: "1.2.0", export: "", kinds: &[Kind::PdfViewer], actions: &[] },
     // The original's Tooltip package and version (Project Dependencies, round16/deps).
+    // The original's Badge package and version (Project Dependencies, round16/deps), imported with its prefix
+    // (crate::widgets::badge::IMPORT).
+    Pkg { name: "badges", version: "2.0.2", export: "", kinds: &[Kind::Badge], actions: &[] },
     Pkg { name: "aligned_tooltip", version: "0.0.1", export: "export 'package:aligned_tooltip/aligned_tooltip.dart' show AlignedTooltip;", kinds: &[Kind::Tooltip], actions: &[] },
 ];
 

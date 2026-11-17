@@ -70,10 +70,13 @@ animation on an Image); the history ends on "Start of session history", Pixel 9,
    12 / 0 / 12 / 0, radius 8; Checkbox / Switch List Tiles in Material with dense written and
    activeThumbColor; GridView, Markdown, Google Map, PageView, Staggered View, Swipeable Stack,
    Expandable and Tab Bar start Expanded (flex 1); a new Slider is the Android one. Still different
-   by design (the rebuild's own helper classes): Calendar, Google Map, Badge (the original uses the
-   badges package), Chart (FlutterFlowLineChart), Media Display, Static Map, Language Selector, Place
-   Picker, Staggered View, Swipeable Stack, Expandable, PDF Viewer (the original's
-   FlutterFlowPdfViewer takes networkPath), the Checkbox's Theme wrapper.
+   by design (the rebuild's own helper classes): Calendar, Google Map, Chart (FlutterFlowLineChart),
+   Media Display, Static Map, Language Selector, Place Picker, Staggered View, Swipeable Stack,
+   Expandable, PDF Viewer (the original's FlutterFlowPdfViewer takes networkPath), the Checkbox's
+   Theme wrapper. The Badge is now the original's: the badges package (2.0.2, imported `as badges`)
+   with badgeContent, showBadge, shape circle, badgeColor, elevation, padding, position,
+   animationType scale and toAnimate (decided 17/11; the padding stays written as the rebuild's
+   other EdgeInsets, the label's text without FFLocalizations).
 2. List scroll thresholds from the original's code with "scroll to end" and offset variables
    (round19/code/ListView-scroll-*.dart): 50.0 from the end, rebuild every 120.0 of offset, in a
    NotificationListener<ScrollMetricsNotification>. The rebuild writes the same.

@@ -10,6 +10,7 @@ import '/components/price_tag_widget.dart';
 import '/pages/home_page/home_page_widget.dart';
 import '/pages/saved_page/saved_page_widget.dart';
 import '/pages/profile_page/profile_page_widget.dart';
+import 'package:badges/badges.dart' as badges;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -135,7 +136,7 @@ class _DestinationDetailsWidgetState extends State<DestinationDetailsWidget> {
                           style: FlutterFlowTheme.of(context).headlineMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                         ),
                       ),
-                      Badge(isLabelVisible: true, label: Text('\$220', style: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), backgroundColor: FlutterFlowTheme.of(context).primary, textColor: Color(0xFFFFFFFF), padding: EdgeInsets.all(8.0), alignment: AlignmentDirectional.topEnd),
+                      badges.Badge(badgeContent: Text('\$220', style: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), showBadge: true, shape: badges.BadgeShape.circle, badgeColor: FlutterFlowTheme.of(context).primary, elevation: 4.0, padding: EdgeInsets.all(8.0), position: badges.BadgePosition.topEnd(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),
                     ],
                   ),
                   Text('5 night stay',
