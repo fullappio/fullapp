@@ -243,28 +243,79 @@ fn repeated_ids_get_new_ones_with_a_warning() {
     assert!(ids[0] == 56 && ids[1] != 56 && ids[2] != 99, "{ids:?}");
 }
 
+/// Tokens as a tokenizer-like pattern counts them, `[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+|\s+|[^\sA-Za-z\d]`: a word or a
+/// capitalised part of one, a run of capitals, a number, a run of white space (one token), any other character.
+/// Closer to a real tokenizer than characters / 4, which counts every space of the indentation.
+fn tokens(s: &str) -> usize {
+    let c: Vec<char> = s.chars().collect();
+    let (mut i, mut n) = (0, 0);
+    let run = |mut i: usize, f: fn(&char) -> bool| { while i < c.len() && f(&c[i]) { i += 1; } i };
+    while i < c.len() {
+        let x = c[i];
+        i = if x.is_ascii_lowercase() || (x.is_ascii_uppercase() && c.get(i + 1).is_some_and(char::is_ascii_lowercase)) {
+            run(i + 1, char::is_ascii_lowercase)
+        } else if x.is_ascii_uppercase() {
+            // (?![a-z]): the last capital of a run followed by a small letter starts the next word.
+            let j = run(i, char::is_ascii_uppercase);
+            if c.get(j).is_some_and(char::is_ascii_lowercase) { j - 1 } else { j }
+        } else if x.is_ascii_digit() {
+            run(i, char::is_ascii_digit)
+        } else if x.is_whitespace() {
+            run(i, |c| c.is_whitespace())
+        } else {
+            i + 1
+        };
+        n += 1;
+    }
+    n
+}
+
+#[test]
+fn tokens_are_counted_like_the_pattern() {
+    // HTML, Parser, ' ', font, Size, ':', ' ', 24, '.', 0, ',', '  \n ', x, é
+    assert_eq!(tokens("HTMLParser fontSize: 24.0,  \n xé"), 14);
+    assert_eq!(tokens("ABc"), 2);
+    assert_eq!(tokens(""), 0);
+}
+
 /// Sizes of the Dart view and of the agent's JSON view (get_page) of the biggest page of each test project, for
-/// PLAN_MIGRATION.md: `cargo test dart_view_sizes -- --ignored --nocapture`.
+/// PLAN_MIGRATION.md, in tokens two ways: characters / 4, and `tokens` (white space runs count once):
+/// `cargo test dart_view_sizes -- --ignored --nocapture`. Then the cost of the Dart workspace written at the start of
+/// each turn.
 #[test]
 #[ignore]
 fn dart_view_sizes() {
-    println!("| projet | page | widgets | get_page (JSON compact) | arbre JSON seul | JSON indenté (project.json) | Dart | Dart sans indentation | Dart / get_page |");
-    println!("|---|---|---|---|---|---|---|---|---|");
+    println!("| projet | page | widgets | get_page (JSON compact) | JSON indenté (project.json) | Dart | Dart sans indentation | Dart / get_page |");
+    println!("|---|---|---|---|---|---|---|---|");
+    let both = |s: &str| format!("{} / {}", s.chars().count() / 4, tokens(s));
     for (name, p) in test_projects() {
         let Some(page) = p.pages.iter().max_by_key(|pg| crate::ai_builder::compact_node(&pg.root).to_string().len()) else { continue };
-        let tree = crate::ai_builder::compact_node(&page.root).to_string();
+        let tree = crate::ai_builder::compact_page_root(&page.root).to_string();
         let mut outline = String::new();
         crate::mcp::outline(&page.root, 0, &mut outline);
         let get_page = format!("{outline}\nFull tree:\n{tree}");
         let dart = page_to_dart(&p, page);
         let mut widgets = 0;
         page.root.walk(&mut |_| widgets += 1);
-        let t = |s: &str| s.chars().count() / 4;
         // The tree as the agent's project.json shows it (format 2, pretty), and the Dart without its indentation.
         let mut saved = serde_json::to_value(&page.root).unwrap();
         crate::storage::compact_tree(&mut saved);
         let pretty = serde_json::to_string_pretty(&saved).unwrap();
         let flat: String = dart.lines().map(str::trim_start).collect::<Vec<_>>().join("\n");
-        println!("| {name} | {} | {widgets} | {} | {} | {} | {} | {} | {:.0} % |", page.name, t(&get_page), t(&tree), t(&pretty), t(&dart), t(&flat), t(&dart) as f64 * 100.0 / t(&get_page) as f64);
+        println!("| {name} | {} | {widgets} | {} | {} | {} | {} | {:.0} % / {:.0} % |", page.name, both(&get_page), both(&pretty), both(&dart), both(&flat),
+            dart.chars().count() as f64 * 100.0 / get_page.chars().count() as f64, tokens(&dart) as f64 * 100.0 / tokens(&get_page) as f64);
     }
+    println!("\n| projet | pages | composants | fichiers Dart | taille | écriture |");
+    println!("|---|---|---|---|---|---|");
+    let dir = std::env::temp_dir().join(format!("flowcraft-dsl-sizes-{}", std::process::id()));
+    for (name, p) in test_projects() {
+        let _ = std::fs::remove_dir_all(&dir);
+        let start = std::time::Instant::now();
+        workspace::write_files(&dir, &p).unwrap();
+        let took = start.elapsed();
+        let files = workspace::files(&p);
+        let bytes: usize = files.values().map(String::len).sum();
+        println!("| {name} | {} | {} | {} | {} Ko | {:.0} ms |", p.pages.len(), p.components.len(), files.len() - 1, bytes / 1024, took.as_secs_f64() * 1e3);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
