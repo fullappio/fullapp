@@ -190,6 +190,39 @@ mod tests {
         app.project.pages[0].root.find(id).unwrap().props.clone()
     }
 
+    /// The common Alignment grid places the widget in its parent ("align_self", the Align around it); a Container's
+    /// Child Alignment, a Stack's Default Child Alignment and an Image's Image Alignment are grids of their own, with
+    /// ids of their own (no egui "First use / Second use of widget ID"). Clicking the common grid's top right dot sets
+    /// align_self, never the children's alignment.
+    #[test]
+    fn alignment_grids_are_apart() {
+        let size = [1500.0, 9000.0];
+        for kind in [Kind::Container, Kind::Stack, Kind::Image] {
+            let mut node = Node::new(kind);
+            node.props.align = Align9 { x: 1, y: 0 };
+            node.props.form.image_align = Align9 { x: 1, y: 0 };
+            let id = node.id;
+            let shapes = fingerprint_selected(node.clone(), id, &[]);
+            assert!(!shapes.contains("widget ID"), "{kind:?}\n{shapes}");
+            // The common grid comes first: centred (empty fields) as align_self is unset.
+            let grid = shapes.lines().find(|l| l.starts_with("rect ") && l.contains(" 95 95 ")).expect("the grid");
+            let v: Vec<f32> = grid.split(' ').skip(1).take(2).map(|x| x.parse().unwrap()).collect();
+            let ctx = egui::Context::default();
+            let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+            app.screenshot = None;
+            let mut project = Project::blank("Panels");
+            project.pages[0].root.children.push(node);
+            app.open_project(project, None);
+            app.left = LeftTab::Pages;
+            app.selected = Some(id);
+            app.right = RightTab::Properties;
+            crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+            crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(v[0] + 47.5 + 29.0, v[1] + 47.5 - 29.0));
+            let p = props(&app, id);
+            assert_eq!((p.spec.get("align_self").map(String::as_str), p.align, p.form.image_align), (Some("1,-1"), Align9 { x: 1, y: 0 }, Align9 { x: 1, y: 0 }), "{kind:?}");
+        }
+    }
+
     /// Clicking in the registry's Text panel changes the Text: italic, centre alignment, Selectable.
     #[test]
     fn panel_edits_reach_the_text() {

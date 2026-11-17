@@ -13,7 +13,7 @@ use crate::app::{MUTED, RED};
 use crate::codegen::{dart_str, esc, Gen};
 use crate::dart::Call;
 use crate::model::{Align9, ImageFit, Kind, Node, Project, Props, SizeMode, VarType};
-use crate::right::{align_grid, dropdown, lucide_text, seg_bar, toggle};
+use crate::right::{align_grid_keyed, dropdown, lucide_text, seg_bar, toggle};
 use egui::{vec2, RichText, Ui};
 use serde_json::{json, Value};
 
@@ -318,7 +318,7 @@ fn box_fit(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 fn image_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
-    align_grid(ui, &mut ctx.props.form.image_align);
+    align_grid_keyed(ui, "image-align-dot", &mut ctx.props.form.image_align);
 }
 
 /// The picture's load error, if it has one.

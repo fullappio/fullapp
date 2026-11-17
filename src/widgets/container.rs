@@ -9,7 +9,7 @@ use crate::app::{LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT, LUCIDE_SCAN, LUCIDE_
 use crate::codegen::{edge, Gen};
 use crate::dart::Call;
 use crate::model::{ColorRef, Kind, Node, Props, VarType};
-use crate::right::{align_grid, color_chip, dropdown, lucide_text, size_cell, square_check, sub_section, switch_line, toggle};
+use crate::right::{align_grid_keyed, color_chip, dropdown, lucide_text, size_cell, square_check, sub_section, switch_line, toggle};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 use serde_json::{json, Value};
 
@@ -331,7 +331,7 @@ fn background_image(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn child_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
     if sub_section(ui, "", "Child") {
         ui.label(RichText::new("Child Alignment").color(MUTED).size(12.5));
-        align_grid(ui, &mut ctx.props.align);
+        align_grid_keyed(ui, "child-align-dot", &mut ctx.props.align);
     }
 }
 

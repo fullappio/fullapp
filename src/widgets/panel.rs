@@ -7,7 +7,7 @@
 use crate::app::{MUTED, PANEL2, TEXT};
 use crate::bindings::{Bindings, Choice};
 use crate::model::{ColorRef, Kind, Props, TextAlignment, TextOverflowMode, Theme, VarType};
-use crate::right::{align_grid, color_chip, dropdown, font_weight_label, number_box, optional_box, radius_rows, size_pair, style_combo, switch_line, toggle, value_box};
+use crate::right::{align_grid_keyed, color_chip, dropdown, font_weight_label, number_box, optional_box, radius_rows, size_pair, style_combo, switch_line, toggle, value_box};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 
 pub struct PanelCtx<'a> {
@@ -476,7 +476,7 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             });
             if let Some(value) = picked { set_if_changed(kind, p, prop, serde_json::json!(value)); }
         }
-        Editor::AlignGrid => align_grid(ui, &mut p.align),
+        Editor::AlignGrid => align_grid_keyed(ui, "child-align-dot", &mut p.align),
         Editor::TextLine(prop) => {
             let mut text = get(kind, p, prop).as_str().unwrap_or_default().to_string();
             if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center)).changed() {

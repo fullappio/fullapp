@@ -1315,20 +1315,45 @@ pub(crate) fn options_editor(ui: &mut Ui, opts: &mut Vec<String>) {
 
 /// Alignment as the live capture: X and Y fields on the left, reset, and a 3×3 dot grid.
 pub(crate) fn align_grid(ui: &mut Ui, a: &mut Align9) {
-    let a_center = a.x == 0 && a.y == 0;
+    align_grid_keyed(ui, "align-dot", a);
+}
+
+/// `align_grid` whose dots take their ids from `key`: a widget's own grid (Child Alignment…) drawn in the same panel
+/// as the common Alignment one.
+pub(crate) fn align_grid_keyed(ui: &mut Ui, key: &'static str, a: &mut Align9) {
+    let (mut x, mut y) = (a.x as f32, a.y as f32);
+    if align_grid_values(ui, key, &mut x, &mut y) {
+        *a = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 };
+    }
+}
+
+/// The common Alignment section: where the widget sits in its parent ("align_self", the Align around it), unset at
+/// the centre.
+pub(crate) fn align_self_grid(ui: &mut Ui, p: &mut Props) {
+    let (mut x, mut y) = p.spec.get("align_self").and_then(|v| v.split_once(','))
+        .and_then(|(x, y)| Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))).unwrap_or((0.0, 0.0));
+    if align_grid_values(ui, "align-dot", &mut x, &mut y) {
+        if x == 0.0 && y == 0.0 { p.spec.remove("align_self"); } else { p.spec.insert("align_self".into(), format!("{x},{y}")); }
+    }
+}
+
+/// The X and Y fields, reset and dots on `x` / `y` (-1..1); true when they changed.
+fn align_grid_values(ui: &mut Ui, key: &'static str, x: &mut f32, y: &mut f32) -> bool {
+    let a_center = *x == 0.0 && *y == 0.0;
+    let mut changed = false;
     ui.horizontal_top(|ui| {
         let grid = 95.0;
         ui.vertical(|ui| {
             ui.set_width(ui.available_width() - grid - 12.0);
-            for (axis, value) in [("X", &mut a.x), ("Y", &mut a.y)] {
+            for (axis, value) in [("X", &mut *x), ("Y", &mut *y)] {
                 crate::settings_ui::row(ui, 16.0, |ui| {
                     ui.label(RichText::new(axis).color(MUTED).size(12.5));
                     ui.label(lucide_text('\u{e986}', 12.0).family(egui::FontFamily::Name("flutterflow-icons".into())).color(Color32::from_rgb(0xF0, 0x9A, 0x6A)));
                 });
                 // Centre shows as unset, as the capture's empty fields.
-                let mut text = if a_center { String::new() } else { format!("{:.1}", *value as f32) };
+                let mut text = if a_center { String::new() } else { format!("{:.1}", *value) };
                 if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center)).changed() {
-                    if let Ok(v) = text.trim().parse::<f32>() { *value = v.round().clamp(-1.0, 1.0) as i8; }
+                    if let Ok(v) = text.trim().parse::<f32>() { *value = v.clamp(-1.0, 1.0); changed = true; }
                 }
                 ui.add_space(3.0);
             }
@@ -1338,21 +1363,22 @@ pub(crate) fn align_grid(ui: &mut Ui, a: &mut Align9) {
             let hovered = response.hovered();
             ui.painter().text(reset.right_center() - vec2(10.0, 0.0), Align2::CENTER_CENTER, '\u{e148}'.to_string(),
                 FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if hovered { TEXT } else { MUTED });
-            if response.on_hover_text("Reset Alignment").clicked() { *a = Align9 { x: 0, y: 0 }; }
+            if response.on_hover_text("Reset Alignment").clicked() { (*x, *y) = (0.0, 0.0); changed = true; }
             let (r, _) = ui.allocate_exact_size(vec2(grid, grid), Sense::hover());
             ui.painter().rect_filled(r, 8, PANEL2);
-            for y in -1..=1 {
-                for x in -1..=1 {
-                    let c = r.center() + vec2(x as f32 * 29.0, y as f32 * 29.0);
+            for dy in -1i8..=1 {
+                for dx in -1i8..=1 {
+                    let c = r.center() + vec2(dx as f32 * 29.0, dy as f32 * 29.0);
                     let hit = egui::Rect::from_center_size(c, vec2(26.0, 26.0));
-                    let resp = ui.interact(hit, ui.id().with(("align-dot", x, y)), Sense::click());
-                    let on = a.x == x && a.y == y && !(x == 0 && y == 0);
+                    let resp = ui.interact(hit, ui.id().with((key, dx, dy)), Sense::click());
+                    let on = *x == dx as f32 && *y == dy as f32 && !(dx == 0 && dy == 0);
                     if on { ui.painter().circle_filled(c, 4.5, ACCENT_HI); } else { ui.painter().circle_filled(c, 2.0, if resp.hovered() { TEXT } else { MUTED }); }
-                    if resp.clicked() { *a = Align9 { x, y }; }
+                    if resp.clicked() { (*x, *y) = (dx as f32, dy as f32); changed = true; }
                 }
             }
         });
     });
+    changed
 }
 
 // ---------------------------------------------------------------- widget properties
@@ -1788,7 +1814,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
         animated_placeholder(ui, "Add Animated Padding");
     });
     section(ui, &q, "Alignment", "alignment position padding & alignment", |ui| {
-        align_grid(ui, &mut p.align);
+        align_self_grid(ui, p);
         animated_placeholder(ui, "Add Animated Alignment");
     });
     section(ui, &q, "Value Key", "testing key identifier", |ui| {
