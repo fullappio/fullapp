@@ -58,7 +58,7 @@ pub fn classes(project: &Project) -> Vec<DartClass> {
 
 pub fn classes_in(sources: &[SourceFile]) -> Vec<DartClass> {
     let mut out = vec![];
-    for file in sources.iter().filter(|f| f.category != "Cloud Functions") {
+    for file in sources.iter().filter(|f| !crate::sources::is_server(f)) {
         let path = crate::sources::source_path(file);
         let import = format!("import '{}';", path.strip_prefix("lib").unwrap_or(&path));
         for mut class in parse(&file.source) {

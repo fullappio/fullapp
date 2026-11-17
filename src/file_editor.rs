@@ -1145,7 +1145,7 @@ pub fn workspace(app: &mut FlowApp, ui: &mut Ui) {
         app.schema.code_sel=index;
         // Cloud functions keep the source editor; functions, actions and widgets the original's
         // workspace (orig/08-custom-items).
-        if app.project.custom_code[index].category=="Cloud Functions" {crate::sources::editor(app,ui);} else {crate::custom_editor::workspace(app,ui,index);}
+        if crate::sources::is_server(&app.project.custom_code[index]) {crate::sources::editor(app,ui);} else {crate::custom_editor::workspace(app,ui,index);}
         return;
     }
     let Some(mut draft)=app.file_editor.drafts.remove(&path) else {close(app);return};

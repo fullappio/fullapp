@@ -60,6 +60,10 @@ pub struct ApiCall {
     pub cache: bool,
     pub decode_json: bool,
     pub escape: bool,
+    /// "Process Streaming Response" (Advanced Settings; strings 0x1f698, help 0x4add): the endpoint answers with a
+    /// stream of Server-Sent Events, which the API Call action processes with its Streaming Response Actions.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub streaming: bool,
 }
 
 impl Default for ApiCall {
@@ -79,6 +83,7 @@ impl Default for ApiCall {
             cache: false,
             decode_json: true,
             escape: true,
+            streaming: false,
         }
     }
 }
@@ -975,6 +980,7 @@ fn advanced_api_tab(ui: &mut Ui, call: &mut ApiCall) {
     ui.checkbox(&mut call.cache, "Cache API Results");
     ui.checkbox(&mut call.decode_json, "Decode Response as JSON");
     ui.checkbox(&mut call.escape, "Escape Special Characters in variables");
+    ui.checkbox(&mut call.streaming, "Process Streaming Response").on_hover_text("Set to true if this endpoint is configured to return responses to a stream. This will allow API calls to define callback actions to process the response stream.");
 }
 
 fn variables_tab(ui: &mut Ui, c: &mut ApiCall) {
@@ -1667,6 +1673,17 @@ pub fn api_file(p: &Project) -> Option<crate::codegen::CodeFile> {
         return None;
     }
     let mut t = String::from(API_BASE);
+    // A call processing a streaming response (crate::online_actions): the response keeps the stream, which
+    // getStreamedResponse opens (fetch_client on the web), and ApiManager keeps the subscriptions by key.
+    if crate::online_actions::has_streaming_api(p) {
+        t = t.replacen("import 'dart:convert';\n", "import 'dart:async';\nimport 'dart:convert';\n", 1)
+            .replacen("import 'package:http/http.dart' as http;\n", "import 'package:http/http.dart' as http;\n\nimport 'api_streaming.dart';\nimport 'get_streamed_response.dart';\n\nexport 'api_streaming.dart' show ResponseStreamMessage;\n", 1)
+            .replacen("  const ApiCallResponse(this.jsonBody, this.headers, this.statusCode, {this.bodyText = ''});", "  const ApiCallResponse(this.jsonBody, this.headers, this.statusCode, {this.bodyText = '', this.streamedResponse});", 1)
+            .replacen("  final String bodyText;\n", "  final String bodyText;\n  final http.StreamedResponse? streamedResponse;\n", 1)
+            .replacen("class ApiManager {\n", &format!("class ApiManager {{\n{}", crate::online_actions::API_MANAGER_STREAMING), 1)
+            .replacen("    bool cache = false,\n  }) async {\n", "    bool cache = false,\n    bool isStreamingApi = false,\n  }) async {\n", 1)
+            .replacen("    final streamed = await request.send();\n", "    if (isStreamingApi) {\n      final streamed = await getStreamedResponse(request);\n      return ApiCallResponse(null, streamed.headers, streamed.statusCode, streamedResponse: streamed);\n    }\n    final streamed = await request.send();\n", 1);
+    }
     for saved in &p.api_calls {
         let mut connected=saved.clone();
         if connected.group=="Supabase" {
@@ -1712,7 +1729,8 @@ pub fn api_file(p: &Project) -> Option<crate::codegen::CodeFile> {
         if with_body && !c.body.is_empty() {
             t.push_str(&format!("      body: {},\n", fill(&c.body)));
         }
-        t.push_str(&format!("      decodeJson: {},\n      cache: {},\n    );\n  }}\n", c.decode_json, c.cache));
+        let streaming = if c.streaming { "      isStreamingApi: true,\n" } else { "" };
+        t.push_str(&format!("      decodeJson: {},\n      cache: {},\n{streaming}    );\n  }}\n", c.decode_json, c.cache));
         for jp in c.json_paths.iter().filter(|j| !j.key.is_empty()) {
             t.push_str(&format!("\n  static dynamic {}(dynamic response) => getJsonField(response, r'{}');\n", crate::codegen::camel(&jp.key), jp.value.replace('\'', "")));
         }

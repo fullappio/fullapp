@@ -1949,6 +1949,14 @@ mod tests {
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
+        // UPDATE_WIDGET_GOLDEN=1 rewrites the three references (only for a wanted change, with its reason).
+        if std::env::var_os("UPDATE_WIDGET_GOLDEN").is_some() {
+            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/widgets");
+            for (name, text) in [("form_specialised.dart", &got), ("form_specialised_widgets.dart", &widgets), ("form_specialised_pubspec.yaml", &pubspec)] {
+                std::fs::write(dir.join(name), text).unwrap();
+            }
+            return;
+        }
         assert_eq!(got, include_str!("../../golden/widgets/form_specialised.dart"), "\n{got}");
         assert_eq!(widgets, include_str!("../../golden/widgets/form_specialised_widgets.dart"), "\n{widgets}");
         assert_eq!(pubspec, include_str!("../../golden/widgets/form_specialised_pubspec.yaml"), "\n{pubspec}");
