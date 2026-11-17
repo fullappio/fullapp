@@ -1,14 +1,15 @@
 //! Badge in the widget registry (PLAN_MIGRATION.md, phase 4, family 2): Material's Badge with its label, the text
 //! block's props shared with Text (crate::widgets::text) and the text block editor (right::text_block).
 //!
-//! The export writes neither its child, nor Elevation, nor Animate (kept as they were; PLAN_MIGRATION.md, bugs).
+//! The export writes neither Elevation nor Animate: Material's Badge has neither (the original's badges package has
+//! both; PLAN_MIGRATION.md, bugs).
 
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{edge, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node};
+use crate::model::{Kind, Node, TextAlignment};
 use egui::{FontId, RichText, Ui};
 use serde_json::json;
 
@@ -36,8 +37,8 @@ static PROPS: [PropSpec; 21] = [
     LINE_THROUGH,
     LETTER_SPACING,
     LINE_HEIGHT,
-    PropSpec { help: "shown in the panel; the label's Text doesn't take it", ..TEXT_ALIGN },
-    PropSpec { help: "shown in the panel; the label's Text doesn't take it", ..OVERFLOW },
+    PropSpec { help: "the label's", ..TEXT_ALIGN },
+    PropSpec { help: "the label's", ..OVERFLOW },
     SHADOWS,
     PropSpec { name: "isLabelVisible", label: "Show Badge", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["form.show_badge"],
         get: |p| json!(p.form.show_badge), set: |p, v| { p.form.show_badge = from("isLabelVisible", v)?; Ok(()) } },
@@ -91,18 +92,30 @@ fn padding(ui: &mut Ui, ctx: &mut PanelCtx) {
     crate::right::padding_editor(ui, &mut ctx.props.form.badge_padding, ctx.spacing_tokens);
 }
 
-/// `Badge(…)` on one line: Show Badge, the label (the text in its style), the colours, the padding and the corner.
-pub fn code(g: &Gen, n: &Node) -> Call {
+/// `Badge(…)`: Show Badge, the label (the text with its Text Align and Text Overflow Replacement, in its style), the
+/// colours, the padding and the corner; on one line, or with its child (the widget it sits on) after them.
+pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let f = &p.form;
-    let label = format!("Text({}, style: {})", g.bound_text(p, "text", &p.text), g.text_style_code(p, if p.style.is_empty() { "Title Small" } else { &p.style }));
-    Call::new("Badge").one_line()
+    let mut label = Call::new("Text").one_line().inline(g.bound_text(p, "text", &p.text))
+        .arg_if(p.text_align != TextAlignment::Start, "textAlign", || {
+            format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" })
+        });
+    if let Some(mode) = p.text_overflow {
+        label = label.arg("overflow", mode.dart());
+    }
+    label = label.arg("style", g.text_style_code(p, if p.style.is_empty() { "Title Small" } else { &p.style }));
+    let badge = Call::new("Badge")
         .arg("isLabelVisible", f.show_badge.to_string())
-        .arg("label", label)
+        .arg("label", label.flat())
         .arg("backgroundColor", g.bound_color(p, "fill", &p.fill))
         .arg("textColor", g.bound_color(p, "color", &p.color))
         .arg("padding", edge(&f.badge_padding))
-        .arg("alignment", if f.badge_start { "AlignmentDirectional.topStart" } else { "AlignmentDirectional.topEnd" })
+        .arg("alignment", if f.badge_start { "AlignmentDirectional.topStart" } else { "AlignmentDirectional.topEnd" });
+    match g.child_block(n, ind) {
+        Some(child) => badge.children(child),
+        None => badge.one_line(),
+    }
 }
 
 #[cfg(test)]
@@ -135,5 +148,20 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Padding(padding: EdgeInsets.all(1.0), child:\n              Badge(isLabelVisible: false, label: Text('99+', style: FlutterFlowTheme.of(context).bodySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 11.0)), backgroundColor: Color(0xFFE53935), textColor: FlutterFlowTheme.of(context).primaryText, padding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0), alignment: AlignmentDirectional.topStart),"), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "alignment": "bottomEnd" }) }).is_err());
+    }
+
+    /// The badge's child (the agent, an import) is written as Badge's child; Text Align and Text Overflow Replacement
+    /// are the label's.
+    #[test]
+    fn child_alignment_and_overflow_are_exported() {
+        let mut p = Project::blank("Badge");
+        let mut badge = Node::new(Kind::Badge);
+        badge.props.text_align = crate::model::TextAlignment::Center;
+        badge.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        badge.children.push(Node::new(Kind::Icon));
+        p.pages[0].root.children.push(badge);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("label: Text('1', textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: FlutterFlowTheme.of(context).titleSmall"), "{code}");
+        assert!(code.contains("alignment: AlignmentDirectional.topEnd,\n              child:\n                Icon("), "{code}");
     }
 }

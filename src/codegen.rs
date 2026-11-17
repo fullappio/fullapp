@@ -892,7 +892,7 @@ impl<'a> Gen<'a> {
                 self.call(&c, ind);
             }
             Kind::Badge => {
-                let c = crate::widgets::badge::code(self, n);
+                let c = crate::widgets::badge::code(self, n, ind);
                 self.call(&c, ind);
             }
             Kind::TextField => {
