@@ -1232,6 +1232,11 @@ fn action_problem(v: &Value, error: &str) -> String {
             _ => {}
         }
         if let Some((name, x)) = v.pointer("/Do/params").and_then(|p| p.as_object()).and_then(|p| p.iter().find(|(_, x)| !x.is_string())) {
+            // A map or a list isn't a value to write as text (T7 bench: a binding map stringified as JSON was taken
+            // for the right form): say what a param can read instead.
+            if x.is_object() || x.is_array() {
+                return format!("Do: params are all text, {name} can't be {}: a param holds a value ('300', 'true', 'Hello') or reads a variable as '{{{{name}}}}' (app or page state, a constant, an earlier action's result, the trigger's inputs); a binding ({{'source': …}}) can't be a param", short(&inline(x)));
+            }
             return format!("Do: params are all text: write '{name}': '{}', not {}", x.as_str().map(str::to_string).unwrap_or_else(|| x.to_string()), short(&inline(x)));
         }
     }

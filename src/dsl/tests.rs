@@ -333,6 +333,7 @@ fn format_mistakes_are_said_where_they_are() {
     assert!(flow("{'UpdateAppState': {'variable': 'x', 'op': 'Set', 'value': {'source': 'AppState'}}}")[0].contains("invalid type: map, expected a string (a value is text: '42', 'Hello', or '{{name}}' for a variable)"));
     assert!(flow("{'Foo': {}}")[0].starts_with("8:63: Button #57: flows[0].actions[0]: unknown action 'Foo': did you mean Do? the actions are NavigateTo, NavigateBack, ShowSnackBar,"));
     assert_eq!(flow("{'Do': {'kind': 'wait', 'params': {'millis': 300}}}"), ["8:63: Button #57: flows[0].actions[0]: Do: params are all text: write 'millis': '300', not 300"]);
+    assert_eq!(flow("{'Do': {'kind': 'login', 'params': {'email': {'source': 'WidgetState', 'name': '155'}}}}"), ["8:63: Button #57: flows[0].actions[0]: Do: params are all text, email can't be {'name': '155', 'source': 'WidgetState'}: a param holds a value ('300', 'true', 'Hello') or reads a variable as '{{name}}' (app or page state, a constant, an earlier action's result, the trigger's inputs); a binding ({'source': …}) can't be a param"]);
     assert_eq!(flow("{'Do': {'kind': 'waitt', 'params': {}}}"), ["8:63: Button #57: flows[0].actions[0]: Do: unknown action kind 'waitt'; did you mean 'wait'? (every kind and its params: get_formats('actions'))"]);
     assert_eq!(flow("{'Do': {'kind': 'wait', 'params': {'milis': '300'}}}"), ["8:63: Button #57: flows[0].actions[0]: Do: wait has no param 'milis': did you mean 'millis'? its params are millis"]);
     // Inside a Conditional: the nested action, where it is.
