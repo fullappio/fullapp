@@ -2268,17 +2268,8 @@ pub fn draw(r: &mut Renderer, n: &Node, rect: Rect, inner: Rect, depth: usize) {
                 painter.text(pos2(rect.left() + 30.0 * s, cy), Align2::LEFT_CENTER, o, font, col.gamma_multiply(dim));
             }
         }
-        Kind::Signature => {
-            // ClipRect(Signature(backgroundColor: …)): a square box of the background colour.
-            painter.rect_filled(rect, 0.0, r.color(&p.fill));
-            let col = r.color(&p.color);
-            for stroke in &rt.points {
-                let pts: Vec<egui::Pos2> = stroke.iter().map(|(x, y)| pos2(rect.left() + x * rect.width(), rect.top() + y * rect.height())).collect();
-                if pts.len() > 1 {
-                    painter.add(Shape::line(pts, Stroke::new(crate::model::signature_pen_width(p) * s, col)));
-                }
-            }
-        }
+        // ClipRect(Signature(backgroundColor: …)): a square box of the background colour (widgets::signature).
+        Kind::Signature => crate::widgets::signature::paint(r, n, 0, rect),
         // The form the original's builder shows (WidgetsTest capture, 412 x 138): Card number across,
         // Exp. Date and CVV side by side 16 apart, 48 high, each label on its field's top edge,
         // the sample values 4242… (obscured), 12/34 and 123. No card artwork.

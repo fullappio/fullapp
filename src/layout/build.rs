@@ -76,6 +76,9 @@ pub enum Special {
     /// A picture (`RenderImage`): its source as `media::load` reads it, its fit, and the corner radius of the clip
     /// around it (`f64::INFINITY` for a circle).
     Image { source: String, fit: crate::model::ImageFit, radius: f64 },
+    /// A part of a widget it draws itself (a Checkbox's box, a Switch, a star of a RatingBar…): `widgets::<w>::paint`
+    /// with the box's rectangle (conception § 3.7). The `u8` says which part.
+    Paint(Rc<Node>, u8),
 }
 
 /// The boxes of one project node (conception § 3.5).

@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The selected text style and the layout (right/strips/radiobutton), drawn after the text block.
@@ -136,6 +136,57 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         // Allow Unselected and Disable (right/strips/radiobutton).
         .arg_if(ws::on(p, k, "allow_unselected"), "toggleable", || "true".into())
         .arg_if(ws::on(p, k, "disable"), "isDisabled", || "true".into())
+}
+
+/// The option chosen in the canvas: picked in the preview, else Initial Value.
+fn selected(cx_sel: Option<usize>, options: &[String], initial: Option<String>) -> Option<usize> {
+    cx_sel.or_else(|| initial.and_then(|i| options.iter().position(|o| *o == i)))
+}
+
+/// `code()` lowered (conception § 3.5, step 6), as `FlutterFlowRadioButton.build` writes it
+/// (flutter_flow_widgets.dart): `Padding(margin)` › `Wrap(direction, alignment, spacing, runSpacing: spacing)` ›
+/// for each option `SizedBox(height: optionHeight, width: optionWidth)` › `Row(min, [Radio, Text])` (the Text
+/// first with the button on the right). The Radio is 48 × 48 on a phone (radio.dart:732), drawn by `paint`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::forms::{self as f, Dart};
+    use crate::layout::style::BODY_MEDIUM;
+    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options.clone());
+    let sel = selected(f::rt_val(cx, n).and_then(|v| v.sel), &options, d.get("initialValue").and_then(f::dart_string));
+    let style = d.get("textStyle").unwrap_or("").to_string();
+    let selected_style = d.get("selectedTextStyle").map(str::to_string);
+    let right = d.flag("buttonOnRight").unwrap_or(false);
+    let radio = f::toggle_size(f::tap_target_padded(cx), false);
+    let mut items = Vec::new();
+    for (i, o) in options.iter().enumerate() {
+        let st = if sel == Some(i) { selected_style.clone().unwrap_or_else(|| style.clone()) } else { style.clone() };
+        let label = f::dart_text(cx, &st, o, BODY_MEDIUM);
+        let button = f::painted_leaf(cx, n, radio, i.min(254) as u8, "Radio");
+        let row = f::row_min(cx, &if right { [label, button] } else { [button, label] });
+        items.push(compose::sized_box(&mut cx.tree, d.num("optionWidth"), d.num("optionHeight"), Some(row)));
+    }
+    let spacing = d.num("spacing").unwrap_or(0.0);
+    let wrap = f::wrap(cx, d.get("direction") != Some("Axis.horizontal"), d.get("alignment").unwrap_or(""), spacing, spacing, &items);
+    let margin = d.get("margin").and_then(f::dart_edges).unwrap_or(crate::layout::geom::Edges::ZERO);
+    compose::padding(&mut cx.tree, margin, Some(wrap))
+}
+
+/// The radio of option `part` in its box (moved from render.rs): a ring of 9, its dot of 5 when chosen, in the
+/// selected / unselected colours, dimmed when disabled.
+pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = Kind::RadioButton;
+    let s = r.s;
+    let sel = r.rt(n.id).and_then(|v| v.sel).or_else(|| p.options.iter().position(|o| !p.form.initial_option.is_empty() && *o == p.form.initial_option));
+    let on = sel == Some(part as usize);
+    let dim = if ws::on(p, k, "disable") { 0.45 } else { 1.0 };
+    let col = if on { r.sc(p, k, "selected_color") } else { r.sc(p, k, "unselected_color") };
+    r.painter.circle_stroke(rect.center(), 9.0 * s, egui::Stroke::new(2.0 * s, col.gamma_multiply(dim)));
+    if on {
+        r.painter.circle_filled(rect.center(), 5.0 * s, col.gamma_multiply(dim));
+    }
 }
 
 #[cfg(test)]

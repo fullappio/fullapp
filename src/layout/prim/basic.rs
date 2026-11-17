@@ -322,7 +322,15 @@ pub(super) fn perform(
             }
             None => Size::ZERO,
         },
-        Prim::Flex(_) | Prim::Stack(_) | Prim::Wrap(_) | Prim::Paragraph(_) | Prim::ScrollView { .. } | Prim::Viewport(_) => {
+        Prim::Flex(_)
+        | Prim::Stack(_)
+        | Prim::Wrap(_)
+        | Prim::Paragraph(_)
+        | Prim::ScrollView { .. }
+        | Prim::Viewport(_)
+        | Prim::ListTile(_)
+        | Prim::InputDecorator(_)
+        | Prim::Chip(_) => {
             unreachable!("multi-child primitives have their own module")
         }
     }

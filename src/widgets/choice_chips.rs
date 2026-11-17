@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 /// Wrap alignment: the panel's labels and Flutter's WrapAlignment.
@@ -310,4 +310,55 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("chipSpacing: (FFAppState().value).toDouble(), rowSpacing: (FFAppState().value).toDouble(),"), "{code}");
     }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): FlutterFlowChoiceChips as flutter_flow_widgets.dart builds it,
+/// `Wrap(spacing: chipSpacing, runSpacing: rowSpacing, alignment)` of ChoiceChips; a chip is RawChip's
+/// `ConstrainedBox(min 48 × 48 on a phone)` › `Center(widthFactor: 1, heightFactor: 1)` › Material / Ink (its colour
+/// and shape) › `_RenderChip` (Material 3: padding 8, the style's labelPadding) › the label (`labelLarge` merged
+/// with the style's text style, one line, faded). A chip's icon (avatar) is not laid out yet.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::forms::{self as f, Dart};
+    use crate::layout::geom::{Alignment, Constraints, Edges};
+    use crate::layout::prim::{forms::ChipSpec, Prim, TextOverflow};
+    use crate::layout::tree::{Border, BorderSide, Decoration, DecorationPosition, Paint};
+    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options.clone());
+    let rt = f::rt_val(cx, n);
+    let picked: Vec<usize> = match rt {
+        Some(v) if v.sel.is_some() => v.sel.into_iter().collect(),
+        Some(v) if !v.multi.is_empty() => v.multi.clone(),
+        _ => {
+            let initial = d.get("initiallySelected").and_then(f::dart_strings).unwrap_or_default();
+            options.iter().enumerate().filter(|(_, o)| initial.contains(o)).map(|(i, _)| i).collect()
+        }
+    };
+    let selected_style = d.call("selectedChipStyle").unwrap_or_default();
+    let unselected_style = d.call("unselectedChipStyle").unwrap_or_default();
+    let min = if f::tap_target_padded(cx) { 48.0 } else { 0.0 };
+    let mut chips = Vec::new();
+    for (i, o) in options.iter().enumerate() {
+        let on = picked.contains(&i);
+        let style = if on { &selected_style } else { &unselected_style };
+        let span = crate::layout::style::dart_span(cx, style.get("textStyle").unwrap_or(""), o.clone(), crate::layout::style::LABEL_LARGE);
+        let label = f::text(cx, span, crate::layout::text::TextAlign::Start, Some(1), false, TextOverflow::Fade);
+        let label_padding = style.get("labelPadding").and_then(f::dart_edges).unwrap_or(Edges::ltrb(8.0, 0.0, 8.0, 0.0));
+        let chip = compose::single(&mut cx.tree, Prim::Chip(ChipSpec { padding: Edges::all(8.0), label_padding, density_dy: 0.0 }), Some(label), "ChoiceChip");
+        let side = style.get("borderColor").and_then(|c| crate::layout::style::dart_color(cx, c)).map(|c| BorderSide::solid(style.num("borderWidth").unwrap_or(1.0), c));
+        let fill = if on { selected_style.get("backgroundColor") } else { unselected_style.get("backgroundColor") };
+        let decoration = Decoration {
+            color: fill.and_then(|c| crate::layout::style::dart_color(cx, c)),
+            border: side.map(|s| Border { left: s, top: s, right: s, bottom: s }),
+            border_radius: Some(style.get("borderRadius").and_then(f::dart_radius).unwrap_or([8.0; 4])),
+            ..Decoration::default()
+        };
+        // `Ink(decoration: ShapeDecoration(shape))` pads its child by the shape's side (`ShapeDecoration.padding`): the
+        // style's border, else Material 3's default side of width 1 (transparent when selected).
+        let inset = compose::padding(&mut cx.tree, Edges::all(side.map_or(1.0, |s| s.width)), Some(chip));
+        let ink = compose::proxy(&mut cx.tree, Paint::Decoration(decoration, DecorationPosition::Background), Some(inset), "Ink");
+        let centered = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), Some(1.0), Some(ink));
+        chips.push(compose::constrained_box(&mut cx.tree, Constraints::new(min, f64::INFINITY, min, f64::INFINITY), Some(centered)));
+    }
+    f::wrap(cx, false, d.get("alignment").unwrap_or(""), d.num("chipSpacing").unwrap_or(8.0), d.num("rowSpacing").unwrap_or(8.0), &chips)
 }

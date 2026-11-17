@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 const STATIC: &str = "Colors in the signature widget are static. This means they will not change once the widget has initialized.";
@@ -135,5 +135,47 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("height: 120.0, width: 300.0,)") && code.contains("height: 120.0, width: MediaQuery.sizeOf(context).width * 0.80,)"), "{code}");
         assert_eq!(code.matches("width: ").count(), 2, "{code}");
+    }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): `ClipRect` › the signature package's Signature (5.4.0): with a
+/// width or a height, `Center` › `LimitedBox(width ?? ∞, height ?? ∞)` › the background's `DecoratedBox` ›
+/// `ConstrainedBox(tight width ?? ∞ × height ?? ∞)`, drawn by `paint`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::forms::{self as f, Dart};
+    use crate::layout::geom::Constraints;
+    use crate::layout::tree::Paint;
+    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let sig = d.child().unwrap_or_default();
+    let w = sig.get("width").and_then(|v| f::dart_len(cx, v));
+    let h = sig.get("height").and_then(|v| f::dart_len(cx, v));
+    let (mw, mh) = (w.unwrap_or(f64::INFINITY), h.unwrap_or(f64::INFINITY));
+    let pad = compose::constrained_box(&mut cx.tree, Constraints::new(mw, mw, mh, mh), None);
+    cx.special.insert(pad, crate::layout::build::Special::Paint(std::rc::Rc::new(n.clone()), 0));
+    let mut b = pad;
+    if w.is_some() || h.is_some() {
+        b = compose::limited_box(&mut cx.tree, mw, mh, Some(b));
+        b = compose::center(&mut cx.tree, Some(b));
+    }
+    compose::proxy(&mut cx.tree, Paint::Clip { radius: None, oval: false }, Some(b), "ClipRect")
+}
+
+/// The pad in its rectangle (moved from extra.rs): a box of the background colour and the strokes drawn in the
+/// preview.
+pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect) {
+    use egui::{pos2, Shape, Stroke};
+    let p = &n.props;
+    let s = r.s;
+    let painter = &r.painter;
+    painter.rect_filled(rect, 0.0, r.color(&p.fill));
+    let col = r.color(&p.color);
+    if let Some(rt) = r.rt(n.id) {
+        for stroke in &rt.points {
+            let pts: Vec<egui::Pos2> = stroke.iter().map(|(x, y)| pos2(rect.left() + x * rect.width(), rect.top() + y * rect.height())).collect();
+            if pts.len() > 1 {
+                painter.add(Shape::line(pts, Stroke::new(crate::model::signature_pen_width(p) * s, col)));
+            }
+        }
     }
 }

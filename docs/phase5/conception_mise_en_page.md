@@ -880,6 +880,48 @@ Runtime. T6 : 28 cas dans `scroll_cases()` (bloc 300), voir golden/canvas/README
   d'un PageView, d'un TabBar, ni les éléments d'un Carousel hors de la vue). Les 95 références existantes reviennent
   à l'identique.
 
+### 3.17 Étape 6 réalisée (formulaires et tuiles) : ce qui diffère de cette conception
+
+Migrés (`WidgetSpec.build`, à côté de `code()`) : ListTile, SlidableListTile, CheckboxListTile, SwitchListTile,
+Checkbox, Switch, RadioButton, Slider, RatingBar, CountController, ChoiceChips, CheckboxGroup, TextField, DropDown,
+PinCode, CreditCardForm et **Signature** (l'autre widget de formulaire du registre, famille 3). Pas d'ExpandableListTile
+dans le registre (Expandable est de l'étape 5 / 7).
+
+- **Le Dart exporté relu** (`layout/forms.rs` › `Dart`) : chaque `build` appelle le `code()` du widget, l'écrit sur une
+  ligne (`dart::Call::flat`) et en relit les arguments (`Dart::parse`, `dart_edges`, `dart_radius`, `dart_len`,
+  `dart_box_decoration`, `dart_strings`, et `style::dart_span` pour `FlutterFlowTheme.of(context).x.override(…)`) : la
+  composition et les valeurs (styles de texte, paddings, bordures, tailles) sont celles que l'export écrit, sans
+  refaire la logique des props. Un argument venu d'une variable garde la valeur du style.
+- **Primitives** : pas de `prim/material.rs` (l'étape 4 y met `InputPadding`) mais `prim/forms.rs` : `ListTile`
+  (`_RenderListTile._computeSizes`), `InputDecorator` (`_RenderDecoration._layout` + positions de `performLayout` :
+  conteneur, label en ligne, entrée et indice sur la ligne de base, icônes préfixe / suffixe ; pas encore d'icône
+  extérieure, de préfixe / suffixe texte, d'aide, d'erreur ni de compteur : l'export n'en écrit pas sur ces champs)
+  et `Chip` (`_RenderChip._computeSizes`, sans avatar ni icône de suppression). Leur ligne de base sèche est `None`.
+- **Héritage des styles (décision 5)** : `style.rs` gagne `M3Style` (bodyLarge, bodyMedium, labelLarge, titleMedium) :
+  le titre d'une tuile hérite de `bodyLarge` (hauteur 1,5, espacement 0,5), le sous-titre de `bodyMedium`, le label
+  d'une puce de `labelLarge`, le texte d'un champ de `bodyLarge` ⊕ son style ; le label en ligne d'un champ a une
+  hauteur 1 (`_getInlineLabelStyle`), son indice la couleur `onSurfaceVariant` ; le texte d'un DropDown n'hérite de
+  rien (`DefaultTextStyle(style:)` le remplace). Sans `labelStyle` (CreditCardForm), le label est en Roboto 16, que
+  `flutter test` dessine avec sa police de test (carrés) : le score pixels de ce cas le reflète.
+- **Plateforme** : `materialTapTargetSize` padded et densité standard sur iOS comme sur Android (téléphone) : Checkbox
+  et Radio 48 (40 shrinkWrap, −8 en compact), Switch 60 × 48 (60 × 40), IconButton 48. Le Switch adaptatif d'un
+  iPhone garde 60 × 48 (sans les marges de la variante Cupertino) ; aucun cas T6 iOS.
+- **Paquets tiers** : RatingBar (`itemCount × (itemSize + itemPadding)`), PinCode (`Container(height: fieldHeight)` de
+  la largeur offerte), Signature (`Center › LimitedBox › ConstrainedBox` du paquet) : boîte extérieure exacte, dessin
+  d'avant. Slider : `_RenderSlider.computeDryLayout` (largeur et hauteur bornées, sinon 192 × 48).
+- **Dessins propres (§ 3.7)** : `Special::Paint(node, partie)` sur la boîte, `paint::Op::Widget`, puis
+  `widgets::paint_part` → `widgets/<w>.rs::paint(renderer, node, partie, rect)`. Déplacés de `render.rs` / `extra.rs`
+  sans changement et appelés par l'ancien moteur aussi : Checkbox, Switch, Slider, RatingBar, PinCode, Signature. Par
+  morceaux (la boîte de chaque contrôle, le texte en SkParagraph par le moteur) : icônes de tuile, contrôle d'une
+  tuile, radios, cases d'un CheckboxGroup, icônes d'un CountController, flèche d'un DropDown. Le label flottant d'un
+  champ rempli n'est pas encore dessiné (il garde sa place) ; l'ouverture d'une SlidableListTile non plus.
+- **Banc** : `forms_cases()` (bloc 400), famille « forms » dans le rapport. Deux cas ajustés pour que Flutter les
+  dessine : la SlidableListTile sans action (ses actions ne sont pas mises en page volet fermé, `find.byKey` échoue),
+  le CountController à 160 de large (le défaut de 120 déborde dans l'app : 12 + 48 + compte + 48 + 12). **PinCode sans
+  cas T6** : le code exporté plante dans Flutter au démontage de la page (« A FocusNode was used after being disposed » :
+  la page et `pin_code_fields` disposent tous deux `_ffFocus[id]`), bogue de l'export signalé, non corrigé ici (l'export
+  ne change pas pour le canevas).
+
 ---
 
 ## 4 · Estimation et risques

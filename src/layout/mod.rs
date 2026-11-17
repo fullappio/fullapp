@@ -15,6 +15,7 @@ pub mod canvas;
 pub mod compose;
 pub mod dump;
 pub mod editor;
+pub mod forms;
 pub mod geom;
 pub mod legacy;
 pub mod paint;

@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The Credit Card Form rows (right/strips/creditcardform), the Text Style among them.
@@ -166,4 +166,43 @@ mod tests {
         let widgets = crate::codegen::widgets_file(&p).text;
         assert_eq!(widgets.matches("textAlign: textAlign,").count(), 3, "{widgets}");
     }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): FFCreditCardForm as flutter_flow_widgets.dart builds it,
+/// `Column(min, [TextFormField('Card number'), SizedBox(height: spacing), Row([Expanded(TextFormField('MM/YY')),
+/// SizedBox(width: spacing), Expanded(TextFormField('CVV'))])])`, each field its `_decoration(label)` (the border
+/// type, `Colors.grey` without a border colour) through `layout::forms::text_form_field`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::forms::{self as f, Dart};
+    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let spacing = d.num("spacing").unwrap_or(12.0);
+    let style = d.get("textStyle").unwrap_or("FlutterFlowTheme.of(context).bodyMedium").to_string();
+    let align = d.get("textAlign").unwrap_or("TextAlign.start").to_string();
+    let side = format!("BorderSide(color: {}, width: {})", d.get("borderColor").unwrap_or("Color(0xFF9E9E9E)"), d.get("borderWidth").unwrap_or("1.0"));
+    let border = match d.get("borderType").and_then(f::dart_string).as_deref() {
+        Some("None") => "InputBorder.none".to_string(),
+        Some("Underline") => format!("UnderlineInputBorder(borderSide: {side})"),
+        _ => format!("OutlineInputBorder(borderSide: {side}, borderRadius: BorderRadius.circular({}))", d.get("borderRadius").unwrap_or("8.0")),
+    };
+    let field = |cx: &mut crate::layout::BuildCx, label: &str, obscure: bool| {
+        let decoration = format!(
+            "InputDecoration(labelText: '{label}', filled: {}, fillColor: {}, border: {border}, enabledBorder: {border}, contentPadding: {}, isDense: {})",
+            d.get("filled").unwrap_or("true"),
+            d.get("fillColor").unwrap_or("null"),
+            d.get("contentPadding").unwrap_or("null"),
+            d.get("dense").unwrap_or("false"),
+        );
+        let tff = Dart::parse(&format!("TextFormField(obscureText: {obscure}, style: {style}, textAlign: {align}, decoration: {decoration})")).unwrap_or_default();
+        f::text_form_field(cx, &tff, "")
+    };
+    let number = field(cx, "Card number", d.flag("obscureNumber").unwrap_or(true));
+    let gap = compose::sized_box(&mut cx.tree, None, Some(spacing), None);
+    let expiry = field(cx, "MM/YY", false);
+    let expiry = compose::expanded(&mut cx.tree, 1, expiry);
+    let between = compose::sized_box(&mut cx.tree, Some(spacing), None, None);
+    let cvv = field(cx, "CVV", d.flag("obscureCvv").unwrap_or(false));
+    let cvv = compose::expanded(&mut cx.tree, 1, cvv);
+    let row = compose::flex(&mut cx.tree, crate::layout::prim::FlexSpec::default(), &[expiry, between, cvv]);
+    f::column_min(cx, &[number, gap, row])
 }

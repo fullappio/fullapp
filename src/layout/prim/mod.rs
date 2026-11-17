@@ -5,6 +5,7 @@
 
 pub mod basic;
 pub mod flex;
+pub mod forms;
 pub mod paragraph;
 pub mod scroll;
 pub mod stack;
@@ -84,6 +85,12 @@ pub enum Prim {
     /// `button_style_button.dart` `_RenderInputPadding`: at least `minSize` (the 48 × 48 tap target of a Material
     /// button on a phone), the child centred.
     InputPadding(Size),
+    /// `_RenderListTile` (`forms.rs`).
+    ListTile(forms::ListTileSpec),
+    /// `_RenderDecoration`, the InputDecorator (`forms.rs`).
+    InputDecorator(forms::DecoratorSpec),
+    /// `_RenderChip` (`forms.rs`).
+    Chip(forms::ChipSpec),
 }
 
 impl Prim {
@@ -109,6 +116,9 @@ impl Prim {
             Prim::Leaf(_) => "RenderBox",
             Prim::Custom(c) => c.name(),
             Prim::InputPadding(_) => "_RenderInputPadding",
+            Prim::ListTile(_) => "_RenderListTile",
+            Prim::InputDecorator(_) => "_RenderDecoration",
+            Prim::Chip(_) => "_RenderChip",
         }
     }
 }
@@ -229,6 +239,9 @@ fn perform(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
         Prim::Paragraph(p) => paragraph::perform(t, id, &p, c, dry),
         Prim::ScrollView { axis, offset } => scroll::perform(t, id, axis, offset, c, dry),
         Prim::Viewport(spec) => viewport::perform(t, id, &spec, c, dry),
+        Prim::ListTile(s) => forms::list_tile_perform(t, id, &s, c, dry),
+        Prim::InputDecorator(s) => forms::decorator_perform(t, id, &s, c, dry),
+        Prim::Chip(s) => forms::chip_perform(t, id, &s, c, dry),
         other => basic::perform(t, id, &other, first_child(t, id), c, dry),
     }
 }
@@ -243,6 +256,9 @@ fn compute_intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) ->
         Prim::ScrollView { .. } => first_child(t, id).map_or(0.0, |c| intrinsic(t, c, dim, extent)),
         // `RenderViewportBase` doesn't support intrinsics (it asserts in debug): 0 in release.
         Prim::Viewport(_) => 0.0,
+        Prim::ListTile(s) => forms::list_tile_intrinsic(t, id, &s, dim, extent),
+        Prim::InputDecorator(s) => forms::decorator_intrinsic(t, id, &s, dim, extent),
+        Prim::Chip(s) => forms::chip_intrinsic(t, id, &s, dim, extent),
         other => basic::intrinsic_size(t, &other, first_child(t, id), dim, extent),
     }
 }
@@ -256,6 +272,9 @@ fn compute_dry_baseline(t: &mut BoxTree, id: BoxId, c: Constraints, which: TextB
         Prim::Paragraph(p) => paragraph::baseline_dry(&p, c),
         // `_RenderSingleChildViewport` has no baseline (single_child_scroll_view.dart:482).
         Prim::ScrollView { .. } | Prim::Viewport(_) => None,
+        // Their dry baseline: a real layout of a copy is not available; the dry layout positions nothing, so the
+        // boxes answer with the real one when laid out (none of the export's parents asks for it dry).
+        Prim::ListTile(_) | Prim::InputDecorator(_) | Prim::Chip(_) => None,
         other => basic::baseline_dry(t, &other, first_child(t, id), c, which),
     }
 }
@@ -274,6 +293,9 @@ fn compute_actual_baseline(t: &mut BoxTree, id: BoxId, which: TextBaseline) -> O
             t.nodes[id.index()].text.as_ref().map(|l| l.lines.alphabetic_baseline())
         }
         Prim::ScrollView { .. } | Prim::Viewport(_) => None,
+        Prim::ListTile(s) => forms::list_tile_baseline(t, id, &s, which),
+        Prim::InputDecorator(s) => forms::decorator_baseline(t, id, &s, which),
+        Prim::Chip(_) => first_baseline(t, id, which),
         Prim::Leaf(_) => None,
         Prim::Custom(c) => c.baseline(t.nodes[id.index()].size, which),
         Prim::Offstage(true) => None,

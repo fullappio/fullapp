@@ -16,7 +16,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 pub static LIST_TILE: WidgetSpec = WidgetSpec {
@@ -26,7 +26,7 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &TILE_PANEL,
     sections: &list_tile::SECTIONS,
-    build: None,
+    build: Some(tile_build),
 };
 
 /// Visual Density: the panel's labels and Flutter's VisualDensity.
@@ -194,6 +194,37 @@ pub fn tile_code(g: &Gen, n: &Node) -> Call {
             .arg("visualDensity", density(f))
             .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(&f.disabled_colors[0], &active))
     })
+}
+
+/// `code()` lowered (conception § 3.5, step 6): the Checkbox's box, `kMinInteractiveDimension` (padded, the phone's
+/// theme) or 40 (`MaterialTapTargetSize.shrinkWrap`, what the export writes) plus its density's adjustment
+/// (checkbox.dart:515), drawn by `paint`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::forms as f;
+    let d = f::Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let padded = d.get("materialTapTargetSize") != Some("MaterialTapTargetSize.shrinkWrap") && f::tap_target_padded(cx);
+    let size = f::toggle_size(padded, d.get("visualDensity") == Some("VisualDensity.compact"));
+    f::painted_leaf(cx, n, size, 0, "Checkbox")
+}
+
+/// The CheckboxListTile: its ListTile (`list_tile::tile_build`) with the Checkbox the tile makes
+/// (checkbox_list_tile.dart: `materialTapTargetSize: shrinkWrap`, the theme's density: 40 × 40).
+pub fn tile_build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::forms as f;
+    let d = f::Dart::parse(&tile_code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let control = f::painted_leaf(cx, n, f::toggle_size(false, false), 0, "Checkbox");
+    list_tile::tile_build(cx, n, &d, "CheckboxListTile", Some(control))
+}
+
+/// The box of a Checkbox (or of a CheckboxListTile's Checkbox, part 0) in its rectangle (moved from render.rs);
+/// a CheckboxListTile's icons are the ListTile's parts.
+pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
+    let p = &n.props;
+    if part != 0 {
+        return list_tile::paint(r, n, part, rect);
+    }
+    let on = r.rt(n.id).and_then(|v| v.on).unwrap_or(p.checked);
+    r.draw_check_with(rect.center(), on, r.preview_disabled(p, 0).unwrap_or_else(|| r.color(&p.color)), Some(&p.form));
 }
 
 #[cfg(test)]

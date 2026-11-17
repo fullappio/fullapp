@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &LIST_TILE_SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 /// A ListTile's Content Padding while it isn't set.
@@ -370,6 +370,93 @@ pub(super) fn tile_call(g: &Gen, n: &Node) -> Call {
         .arg("dense", crate::bindings::dart_value(g.project, p, "dense").unwrap_or_else(|| lt.dense.to_string()))
         .arg("contentPadding", edge(&lt.content_padding.unwrap_or(DEFAULT_PADDING)))
         .arg("shape", shape)
+}
+
+/// `code()` lowered (conception § 3.5, step 6): `Material(transparent)` › ListTile, read from the exported call.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let g = Gen::new(cx.project);
+    let call = crate::layout::forms::Dart::parse(&list_tile_code(&g, n).flat()).unwrap_or_default();
+    tile_build(cx, n, &call, "ListTile", None)
+}
+
+/// A list tile of the exported Dart (`ListTile`, `CheckboxListTile`, `SwitchListTile.adaptive`, found in `call`'s
+/// child chain) with its control (`CheckboxListTile` / `SwitchListTile`: the leading or trailing box): the title and
+/// subtitle in Material 3's `bodyLarge` / `bodyMedium`, the icons (24, drawn by `paint`), the tile's colour, shape,
+/// padding, density.
+pub(super) fn tile_build(cx: &mut crate::layout::BuildCx, n: &Node, call: &crate::layout::forms::Dart, name: &str, control: Option<crate::layout::BoxId>) -> crate::layout::BoxId {
+    use crate::layout::forms::{self as f, Dart};
+    use crate::layout::geom::Size;
+    use crate::layout::style::{BODY_LARGE, BODY_MEDIUM};
+    let p = &n.props;
+    let d = call.find(name).unwrap_or_default();
+    let text = |cx: &mut crate::layout::BuildCx, arg: &str, value: &str, inherit: crate::layout::style::Inherited| -> Option<crate::layout::BoxId> {
+        let t = Dart::parse(d.get(arg)?)?;
+        let s = crate::render::resolve_text(cx.project, cx.rt, value);
+        let span = crate::layout::style::dart_span(cx, t.get("style").unwrap_or(""), s, inherit);
+        let align = match t.get("textAlign") {
+            Some("TextAlign.center") => crate::layout::text::TextAlign::Center,
+            Some("TextAlign.end") => crate::layout::text::TextAlign::End,
+            Some("TextAlign.justify") => crate::layout::text::TextAlign::Justify,
+            _ => crate::layout::text::TextAlign::Start,
+        };
+        let overflow = match t.get("overflow") {
+            Some("TextOverflow.ellipsis") => crate::layout::prim::TextOverflow::Ellipsis,
+            Some("TextOverflow.fade") => crate::layout::prim::TextOverflow::Fade,
+            Some("TextOverflow.visible") => crate::layout::prim::TextOverflow::Visible,
+            _ => crate::layout::prim::TextOverflow::Clip,
+        };
+        Some(f::text(cx, span, align, None, true, overflow))
+    };
+    let title = match text(cx, "title", &p.text, BODY_LARGE) {
+        Some(b) => b,
+        None => crate::layout::compose::sized_box_shrink(&mut cx.tree, None),
+    };
+    let subtitle = text(cx, "subtitle", &p.label, BODY_MEDIUM);
+    // An Icon is `SizedBox(size, size)` (24 from the IconTheme when not set).
+    let icon = |cx: &mut crate::layout::BuildCx, arg: &str, part: u8| {
+        let i = Dart::parse(d.get(arg)?)?;
+        let size = i.num("size").unwrap_or(24.0);
+        Some(f::painted_leaf(cx, n, Size::new(size, size), part, "Icon"))
+    };
+    let mut leading = icon(cx, "leading", 1);
+    let mut trailing = icon(cx, "trailing", 2);
+    if let Some(c) = control {
+        if d.get("controlAffinity") == Some("ListTileControlAffinity.leading") { leading = Some(c) } else { trailing = Some(c) }
+    }
+    let compact = d.get("visualDensity") == Some("VisualDensity.compact");
+    let density = if compact { (-2.0, -2.0) } else { (0.0, 0.0) };
+    let radius = d.call("shape").and_then(|s| s.get("borderRadius").and_then(f::dart_radius));
+    f::list_tile(cx, f::Tile {
+        leading,
+        title,
+        subtitle,
+        trailing,
+        dense: d.flag("dense").unwrap_or(false),
+        density,
+        padding: d.get("contentPadding").and_then(f::dart_edges),
+        color: d.get("tileColor").and_then(|c| crate::layout::style::dart_color(cx, c)),
+        radius,
+    })
+}
+
+/// The parts of a ListTile the canvas draws (conception § 3.7), in their boxes: 1 the leading icon (the tile's icon
+/// colour, Material 3's `onSurfaceVariant`), 2 the trailing icon (its colour, Secondary Text by default).
+pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
+    let p = &n.props;
+    let (name, color) = match part {
+        1 => (p.spec.get("leading_icon").cloned().unwrap_or_default(), egui::Color32::from_rgb(0x49, 0x45, 0x4F)),
+        _ => (p.icon.clone(), if p.color == ColorRef::None { r.tc("Secondary Text") } else { r.color(&p.color) }),
+    };
+    paint_icon(r, &name, rect, color);
+}
+
+/// An icon glyph filling its box (`Icon`: the glyph at the box's size, centred).
+pub(super) fn paint_icon(r: &crate::render::Renderer, name: &str, rect: egui::Rect, color: egui::Color32) {
+    if name.is_empty() {
+        return;
+    }
+    let size = rect.width().min(rect.height());
+    r.painter.text(rect.center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::icon_picker::font(name, size), color);
 }
 
 #[cfg(test)]

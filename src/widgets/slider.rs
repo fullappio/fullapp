@@ -23,7 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 11] = [
@@ -234,4 +234,35 @@ mod tests {
         let code = bug_code(vec![slider]);
         assert!(code.contains("divisions: (((FFAppState().value).toDouble() - 0.0) / 0.5).round().clamp(1, 1000000).toInt(),"), "{code}");
     }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): the Slider's box (`_RenderSlider.computeDryLayout`: as wide and high
+/// as bounded constraints, else 144 + its parts' 48 wide and 48 high), drawn by `paint`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::prim::Prim;
+    let b = crate::layout::compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(crate::layout::forms::MaxOr { w: 192.0, h: 48.0 })), None, "Slider");
+    cx.special.insert(b, crate::layout::build::Special::Paint(std::rc::Rc::new(n.clone()), 0));
+    b
+}
+
+/// The Slider in its rectangle (moved from render.rs): measured in the original's builder (calendar-0.png), the
+/// track starts 24 dp in from each side, 4 dp tall after the thumb and 6 dp before it, thumb 20 dp across.
+pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect) {
+    use egui::{pos2, CornerRadius, Rect};
+    let p = &n.props;
+    let s = r.s;
+    let painter = &r.painter;
+    let v = r.rt(n.id).and_then(|v| v.num).unwrap_or(p.value);
+    let t = ((v - p.min) / (p.max - p.min).max(0.0001)).clamp(0.0, 1.0);
+    let y = rect.center().y;
+    let inset = (24.0 * s).min(rect.width() / 2.0);
+    let l = rect.left() + inset;
+    let right = rect.right() - inset;
+    let col = r.color(&p.color);
+    let inactive = if p.form.inactive_color == crate::model::ColorRef::None { col.gamma_multiply(0.3) } else { r.color(&p.form.inactive_color) };
+    let x = l + (right - l) * t;
+    let round = |h: f32| CornerRadius::same((h / 2.0) as u8);
+    painter.rect_filled(Rect::from_min_max(pos2(x, y - 2.0 * s), pos2(right, y + 2.0 * s)), round(4.0 * s), inactive);
+    painter.rect_filled(Rect::from_min_max(pos2(l, y - 3.0 * s), pos2(x, y + 3.0 * s)), round(6.0 * s), col);
+    painter.circle_filled(pos2(x, y), 10.0 * s, col);
 }

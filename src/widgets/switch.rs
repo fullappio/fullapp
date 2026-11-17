@@ -17,7 +17,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 pub static LIST_TILE: WidgetSpec = WidgetSpec {
@@ -27,7 +27,7 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &TILE_PANEL,
     sections: &list_tile::SECTIONS,
-    build: None,
+    build: Some(tile_build),
 };
 
 const ACTIVE_TRACK_COLOR: PropSpec = PropSpec { name: "activeTrackColor", label: "Active Track Color", ty: PropType::Color, optional: true, help: "the track while on", binding: Some("active_track"),
@@ -161,6 +161,37 @@ pub fn tile_code(g: &Gen, n: &Node) -> Call {
                 .arg_if(f.inactive_track_color != ColorRef::None || p.bindings.contains_key("inactive_track"), "inactiveTrackColor", || g.bound_color(p, "inactive_track", &f.inactive_track_color)),
         }
     })
+}
+
+/// `code()` lowered (conception § 3.5, step 6): the Switch's box (`Switch._getSwitchSize`, Material 3: 60 × 48 on
+/// a phone, 60 × 40 shrink-wrapped), drawn by `paint`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::forms as f;
+    let d = f::Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let padded = d.get("materialTapTargetSize") != Some("MaterialTapTargetSize.shrinkWrap") && f::tap_target_padded(cx);
+    f::painted_leaf(cx, n, f::switch_size(padded), 0, "Switch")
+}
+
+/// The SwitchListTile: its ListTile with the Switch the tile makes (switch_list_tile.dart: shrink-wrapped, 60 × 40).
+pub fn tile_build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::forms as f;
+    let d = f::Dart::parse(&tile_code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let name = if d.name == "Material" { d.child().map(|c| c.name).unwrap_or_default() } else { d.name.clone() };
+    let control = f::painted_leaf(cx, n, f::switch_size(false), 0, "Switch");
+    list_tile::tile_build(cx, n, &d, &name, Some(control))
+}
+
+/// A Switch (or a SwitchListTile's Switch, part 0) in its rectangle (moved from render.rs): the 52 × 32 track
+/// centred in its box.
+pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
+    let p = &n.props;
+    if part != 0 {
+        return list_tile::paint(r, n, part, rect);
+    }
+    let s = r.s;
+    let on = r.rt(n.id).and_then(|v| v.on).unwrap_or(p.checked);
+    let track = egui::Rect::from_center_size(rect.center(), egui::vec2(52.0 * s, 32.0 * s).min(rect.size()));
+    r.draw_switch_with(track, on, r.preview_disabled(p, 1).unwrap_or_else(|| r.color(&p.color)), Some(&p.form));
 }
 
 #[cfg(test)]

@@ -31,7 +31,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 /// The custom label, hint and error styles (right/textfield), drawn by right::spec_ui in ranges: 0..4 in Label
@@ -549,5 +549,25 @@ mod tests {
         p.pages[0].root.children = vec![field, bound];
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(!code.contains("labelText: '',") && code.matches("labelText: ").count() == 1 && code.contains("labelText: FFAppState().name,"), "{code}");
+    }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): `[SizedBox(width)]` › TextFormField › its InputDecorator
+/// (`layout::forms::text_form_field`), showing what was typed in the preview, else Initial Value.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::forms::{self as f, Dart};
+    let call = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let field = call.find("TextFormField").unwrap_or_default();
+    let value = match f::rt_val(cx, n) {
+        Some(v) => v.text.clone(),
+        None => crate::render::resolve_text(cx.project, cx.rt, &n.props.text_field.initial_value),
+    };
+    let b = f::text_form_field(cx, &field, &value);
+    match call.name.as_str() {
+        "SizedBox" => {
+            let w = call.get("width").and_then(|v| f::dart_len(cx, v));
+            crate::layout::compose::sized_box(&mut cx.tree, w, None, Some(b))
+        }
+        _ => b,
     }
 }

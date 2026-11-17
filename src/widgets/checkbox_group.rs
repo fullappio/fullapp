@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The rows after the options (right/strips/checkboxgroup).
@@ -162,5 +162,61 @@ mod tests {
         assert_eq!((&view["props"]["checkboxBorderColor"], &view["props"]["borderRadius"], &view["props"]["checkColor"]), (&json!("#80112233"), &json!(6.5), &json!("")));
         assert!(view["props"].get("spec").is_none(), "{view}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "itemPadding": "wide" }) }).is_err());
+    }
+}
+
+/// Whether option `i` is ticked in the canvas: ticked in the preview, else Initially Selected (one per line).
+fn ticked(rt: Option<&crate::render::RtVal>, initial: &[String], options: &[String], i: usize) -> bool {
+    match rt {
+        Some(v) if !v.multi.is_empty() => v.multi.contains(&i),
+        _ => options.get(i).is_some_and(|o| initial.iter().any(|s| s.trim() == o.trim())),
+    }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): FFCheckboxGroup as flutter_flow_widgets.dart builds it,
+/// `Column(min)` › for each option `Padding(itemPadding)` › `Row(min, [Checkbox, Padding(labelPadding, Text)])`;
+/// the Checkbox takes the theme's tap target and density (48 × 48 on a phone), drawn by `paint`, the label the text
+/// style (ticked, or without an unchecked style) or the unchecked style.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::forms::{self as f, Dart};
+    use crate::layout::geom::Edges;
+    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options.clone());
+    let initial = d.get("initiallySelected").and_then(f::dart_strings).unwrap_or_default();
+    let item_padding = d.get("itemPadding").and_then(f::dart_edges).unwrap_or(Edges::ZERO);
+    let label_padding = d.get("labelPadding").and_then(f::dart_edges).unwrap_or(Edges::ZERO);
+    let size = f::toggle_size(f::tap_target_padded(cx), false);
+    let mut items = Vec::new();
+    for (i, o) in options.iter().enumerate() {
+        let on = ticked(f::rt_val(cx, n), &initial, &options, i);
+        let style = if on || d.get("uncheckedTextStyle").is_none() { d.get("textStyle") } else { d.get("uncheckedTextStyle") };
+        let check = f::painted_leaf(cx, n, size, i.min(254) as u8, "Checkbox");
+        let label = f::dart_text(cx, style.unwrap_or(""), o, crate::layout::style::BODY_MEDIUM);
+        let label = compose::padding(&mut cx.tree, label_padding, Some(label));
+        let row = f::row_min(cx, &[check, label]);
+        items.push(compose::padding(&mut cx.tree, item_padding, Some(row)));
+    }
+    f::column_min(cx, &items)
+}
+
+/// The box of option `part` (moved from render.rs): Checked / Check Border / Check colours, Border Radius and
+/// Disable from the property sheet (right/strips/checkboxgroup), a 20 dp box centred in the Checkbox.
+pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
+    use crate::widget_specs as ws;
+    use egui::{Align2, CornerRadius, FontId, Stroke, StrokeKind, Vec2};
+    let p = &n.props;
+    let k = Kind::CheckboxGroup;
+    let s = r.s;
+    let initial: Vec<String> = ws::text(p, k, "initial").lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+    let on = ticked(r.rt(n.id), &initial, &p.options, part as usize);
+    let dim = if ws::on(p, k, "disabled") { 0.45 } else { 1.0 };
+    let cr = CornerRadius::same((ws::num(p, k, "radius") * s).clamp(0.0, 255.0) as u8);
+    let b = egui::Rect::from_center_size(rect.center(), Vec2::splat(20.0 * s));
+    if on {
+        r.painter.rect_filled(b, cr, r.sc(p, k, "checked").gamma_multiply(dim));
+        r.painter.text(b.center(), Align2::CENTER_CENTER, "✔", FontId::proportional(13.0 * s), r.sc(p, k, "check").gamma_multiply(dim));
+    } else {
+        r.painter.rect_stroke(b, cr, Stroke::new(2.0 * s, r.sc(p, k, "border").gamma_multiply(dim)), StrokeKind::Inside);
     }
 }

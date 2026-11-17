@@ -49,6 +49,8 @@ pub enum Op {
     Hint { node: Rc<Node>, rect: Rect },
     EmptyRoot { node: Rc<Node>, rect: Rect },
     Dim { rect: Rect },
+    /// A part a widget draws itself (`Special::Paint`), in its box.
+    Widget { node: Rc<Node>, part: u8, rect: Rect },
     /// Flutter's debug overflow indicator on a Flex (`RBox.overflow`).
     OverflowBand { rect: Rect, axis: Axis, amount: f64 },
     /// A constraint error of Flutter (conception § 3.8): hatched in red.
@@ -166,6 +168,7 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>,
         Some(Special::Hint(n)) => out.ops.push(Op::Hint { node: n.clone(), rect }),
         Some(Special::Glyph { icon, size, color }) => out.ops.push(Op::Glyph { rect, icon: icon.clone(), size: *size, color: *color }),
         Some(Special::Image { source, fit, radius }) => out.ops.push(Op::Image { rect, source: source.clone(), fit: *fit, radius: *radius }),
+        Some(Special::Paint(n, part)) => out.ops.push(Op::Widget { node: n.clone(), part: *part, rect }),
         _ => {}
     }
     for c in &b.children {
@@ -366,6 +369,7 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 r.draw_hint(node, to_screen(*rect));
             }
             Op::EmptyRoot { node, rect } => r.empty_hint(to_screen(*rect), node.kind.label()),
+            Op::Widget { node, part, rect } => crate::widgets::paint_part(r, node, *part, to_screen(*rect)),
             Op::Dim { rect } => {
                 painter.rect_filled(to_screen(*rect), CornerRadius::ZERO, Color32::from_rgba_unmultiplied(128, 128, 128, 90));
             }
