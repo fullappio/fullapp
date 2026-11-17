@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 const STATIC: &str = "Colors in the signature widget are static. This means they will not change once the widget has initialized.";
@@ -82,6 +82,21 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let width = g.dimension(p, "width", p.width_mode, p.width).filter(|_| p.width_mode == crate::model::SizeMode::Fixed || p.bindings.contains_key("width"));
     let signature = match width { Some(w) => signature.arg("width", w), None => signature };
     Call::new("ClipRect").one_line().trailing_comma().child_inline(signature)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `ClipRect` › signature 5.4.0 with its
+/// height (and width): `Center › LimitedBox(width ?? ∞, height) › ConstrainedBox(min = max = (width ?? ∞, height))`
+/// (signature.dart:68-133): the room's width, the height capped by the room. The pad is the reserved content.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, geom::Constraints, prim::LeafRule, reserved, tree::Paint};
+    let p = &n.props;
+    let w = cx.dimension(p, "width", p.width_mode, p.width).filter(|_| p.width_mode == crate::model::SizeMode::Fixed || p.bindings.contains_key("width"));
+    let (w, h) = (w.unwrap_or(f64::INFINITY), p.height as f64);
+    let pad = reserved::leaf(cx, n, LeafRule::Smallest);
+    let canvas = compose::constrained_box(&mut cx.tree, Constraints::new(w, w, h, h), Some(pad));
+    let limited = compose::limited_box(&mut cx.tree, w, h, Some(canvas));
+    let center = compose::center(&mut cx.tree, Some(limited));
+    compose::proxy(&mut cx.tree, Paint::Clip { radius: None, oval: false }, Some(center), "ClipRect")
 }
 
 #[cfg(test)]

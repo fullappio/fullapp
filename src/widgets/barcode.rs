@@ -23,7 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The stored text of a new Barcode (extra::defaults), not shown by the panel nor the canvas.
@@ -94,6 +94,39 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c.arg("color", g.spec_color(p, k, "fg").unwrap_or_else(|| "Colors.black".into()))
         .arg("backgroundColor", g.spec_color(p, k, "bg").unwrap_or_else(|| "Colors.transparent".into()))
         .arg("drawText", g.spec_on(p, k, "show_text"))
+}
+
+/// barcode_widget 2.0.3's `RenderBarcode` (painter.dart:141-157, `sizedByParent`): the room it is given; an unbounded
+/// width is twice the height (200 × 100 when both are unbounded), an unbounded height half the width.
+struct BarcodeBox;
+
+impl crate::layout::prim::CustomBox for BarcodeBox {
+    fn name(&self) -> &'static str {
+        "RenderBarcode"
+    }
+    fn dry_layout(&self, c: crate::layout::Constraints) -> crate::layout::Size {
+        let (w, h) = match (c.max_w.is_finite(), c.max_h.is_finite()) {
+            (true, true) => (c.max_w, c.max_h),
+            (false, false) => (200.0, 100.0),
+            (false, true) => (c.max_h * 2.0, c.max_h),
+            (true, false) => (c.max_w, c.max_w / 2.0),
+        };
+        c.constrain(crate::layout::Size::new(w, h))
+    }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `BarcodeWidget(width:, height:)` =
+/// `SizedBox(width, height)` (when either is set) › `RenderBarcode` (widget.dart:159-183), the code reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::Prim, reserved};
+    let p = &n.props;
+    let (w, h) = (reserved::sheet_dim(cx, p, n.kind, "w"), reserved::sheet_dim(cx, p, n.kind, "h"));
+    let code = compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(BarcodeBox)), None, "RenderBarcode");
+    let code = reserved::content(cx, n, code);
+    if w.is_none() && h.is_none() {
+        return code;
+    }
+    compose::sized_box(&mut cx.tree, w, h, Some(code))
 }
 
 #[cfg(test)]

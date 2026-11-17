@@ -1,0 +1,5 @@
+[
+  {"id": 516000, "kind": "Column", "rect": [0.0, 0.0, 80.0, 160.0]},
+  {"id": 516001, "kind": "ConditionalBuilder", "rect": [0.0, 0.0, 80.0, 40.0]},
+  {"id": 516002, "kind": "Container", "rect": [0.0, 0.0, 80.0, 40.0]}
+]

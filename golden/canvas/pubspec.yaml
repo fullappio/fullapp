@@ -11,11 +11,26 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  barcode_widget: 2.0.3
+  expandable: 5.0.1
+  fl_chart: 1.0.0
+  flip_card: 0.7.0
+  flutter_markdown: 0.7.3+1
+  flutter_widget_from_html_core: ^0.16.0
   google_fonts: 6.3.3
+  internet_file: 1.2.0
   intl: any
+  lottie: 3.1.2
+  pdfx: 2.9.2
+  percent_indicator: 4.2.2
   provider: 6.1.5
   shared_preferences: 2.5.3
+  signature: 5.4.0
+  sticky_headers: 0.3.0+2
   url_launcher: 6.3.1
+
+dependency_overrides:
+  http: ^1.2.2
 
 dev_dependencies:
   flutter_test:

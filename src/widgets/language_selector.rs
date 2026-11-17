@@ -26,7 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The Language Selector rows (right/strips/languageselector), drawn by right::spec_ui.
@@ -115,6 +115,20 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("padding", "const EdgeInsets.symmetric(horizontal: 12.0)")
         .arg("decoration", format!("BoxDecoration(color: {bg}, borderRadius: BorderRadius.circular({:.1}), border: Border.all(color: {border}))", g.number(p, "radius", ws::num(p, k, "radius"))))
         .arg_call("child", Call::new("DropdownButtonHideUnderline").arg_call("child", dropdown))
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Container(width:, height:, padding:
+/// symmetric(horizontal: 12), decoration: … Border.all(…))` (the border adds 1 all round) › `DropdownButton
+/// (isExpanded: true)`: as wide as the room, `kMinInteractiveDimension` (48) high. The whole selector is reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::reserved::{self, Dim};
+    use crate::layout::{compose, geom::Edges};
+    let (width, height) = reserved::dims(cx, &n.props);
+    let rule = reserved::RuleBox { w: Dim::Max, h: Dim::Fixed(48.0) };
+    let dropdown = compose::single(&mut cx.tree, crate::layout::prim::Prim::Custom(std::rc::Rc::new(rule)), None, "DropdownButton");
+    let spec = compose::ContainerSpec { width, height, padding: Some(Edges::symmetric(13.0, 1.0)), child: Some(dropdown), ..Default::default() };
+    let b = compose::container(&mut cx.tree, spec);
+    reserved::content(cx, n, b)
 }
 
 #[cfg(test)]

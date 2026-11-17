@@ -30,6 +30,8 @@ pub enum Op {
     OpacityPop,
     /// A widget the old renderer draws (with its subtree) at this depth of the widget tree.
     Legacy { node: Rc<Node>, rect: Rect, depth: usize },
+    /// The content of a widget the new engine sized, drawn by the old renderer in its box (`layout::reserved`).
+    Reserved { node: Rc<Node>, rect: Rect, depth: usize },
     Hint { node: Rc<Node>, rect: Rect },
     EmptyRoot { node: Rc<Node>, rect: Rect },
     Dim { rect: Rect },
@@ -132,6 +134,7 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>,
     match cx.special.get(&id) {
         Some(Special::Legacy(n)) => out.ops.push(Op::Legacy { node: n.clone(), rect, depth: depth.get(&id).copied().unwrap_or(0) }),
         Some(Special::Hint(n)) => out.ops.push(Op::Hint { node: n.clone(), rect }),
+        Some(Special::Reserved(n, d)) => out.ops.push(Op::Reserved { node: n.clone(), rect, depth: *d }),
         _ => {}
     }
     for c in &b.children {
@@ -244,6 +247,7 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 }
             }
             Op::Legacy { node, rect, depth } => r.draw(node, to_screen(*rect), *depth),
+            Op::Reserved { node, rect, depth } => r.draw_reserved(node, to_screen(*rect), *depth),
             Op::Hint { node, rect } => {
                 r.draw_hint(node, to_screen(*rect));
             }

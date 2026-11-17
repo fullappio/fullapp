@@ -7,6 +7,7 @@ pub mod basic;
 pub mod flex;
 pub mod paragraph;
 pub mod scroll;
+mod sticky;
 pub mod stack;
 pub mod wrap;
 
@@ -75,6 +76,8 @@ pub enum Prim {
     Leaf(LeafRule),
     /// A box without children with its own layout (tests' render boxes, later the legacy bridge or ListTile).
     Custom(Rc<dyn CustomBox>),
+    /// sticky_headers' `RenderStickyHeader` (children: the content, then the header), `overlapHeaders`.
+    StickyHeader { overlap: bool },
 }
 
 impl Prim {
@@ -98,6 +101,7 @@ impl Prim {
             Prim::ScrollView { .. } => "_RenderSingleChildViewport",
             Prim::Leaf(_) => "RenderBox",
             Prim::Custom(c) => c.name(),
+            Prim::StickyHeader { .. } => "RenderStickyHeader",
         }
     }
 }
@@ -217,6 +221,7 @@ fn perform(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
         Prim::Wrap(spec) => wrap::perform(t, id, &spec, c, dry),
         Prim::Paragraph(p) => paragraph::perform(t, id, &p, c, dry),
         Prim::ScrollView { axis, offset } => scroll::perform(t, id, axis, offset, c, dry),
+        Prim::StickyHeader { overlap } => sticky::perform(t, id, overlap, c, dry),
         other => basic::perform(t, id, &other, first_child(t, id), c, dry),
     }
 }
@@ -229,6 +234,7 @@ fn compute_intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) ->
         Prim::Wrap(spec) => wrap::intrinsic_size(t, id, &spec, dim, extent),
         Prim::Paragraph(p) => paragraph::intrinsic_size(&p, dim, extent),
         Prim::ScrollView { .. } => first_child(t, id).map_or(0.0, |c| intrinsic(t, c, dim, extent)),
+        Prim::StickyHeader { overlap } => sticky::intrinsic_size(t, id, overlap, dim, extent),
         other => basic::intrinsic_size(t, &other, first_child(t, id), dim, extent),
     }
 }
@@ -241,7 +247,7 @@ fn compute_dry_baseline(t: &mut BoxTree, id: BoxId, c: Constraints, which: TextB
         Prim::Wrap(spec) => wrap::baseline_dry(t, id, &spec, c, which),
         Prim::Paragraph(p) => paragraph::baseline_dry(&p, c),
         // `_RenderSingleChildViewport` has no baseline (single_child_scroll_view.dart:482).
-        Prim::ScrollView { .. } => None,
+        Prim::ScrollView { .. } | Prim::StickyHeader { .. } => None,
         other => basic::baseline_dry(t, &other, first_child(t, id), c, which),
     }
 }
@@ -259,7 +265,7 @@ fn compute_actual_baseline(t: &mut BoxTree, id: BoxId, which: TextBaseline) -> O
             // RenderParagraph always answers with the alphabetic baseline (paragraph.dart:886).
             t.nodes[id.index()].text.as_ref().map(|l| l.lines.alphabetic_baseline())
         }
-        Prim::ScrollView { .. } => None,
+        Prim::ScrollView { .. } | Prim::StickyHeader { .. } => None,
         Prim::Leaf(_) => None,
         Prim::Custom(c) => c.baseline(t.nodes[id.index()].size, which),
         Prim::Offstage(true) => None,

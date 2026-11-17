@@ -54,6 +54,17 @@ pub enum Special {
     EmptyRoot(Rc<Node>),
     /// A hidden widget the editor still shows: greyed over (Builder mode only).
     Dim,
+    /// The content of a widget whose box the new engine sizes and whose drawing stays the old renderer's (a package
+    /// widget: map, video, chart…, conception § 3.5 last row), with its depth in the widget tree (`layout::reserved`).
+    Reserved(Rc<Node>, usize),
+}
+
+/// A component instance being lowered (`ComponentRef`): its component and the instance's filled slots
+/// (`PlaceholderWidget` children, by name), for the `ChildSlot`s of the component's tree.
+#[derive(Clone)]
+pub struct ComponentScope {
+    pub component: u64,
+    pub slots: Vec<(String, Node)>,
 }
 
 /// The boxes of one project node (conception § 3.5).
@@ -93,6 +104,8 @@ pub struct BuildCx<'a> {
     pub special: HashMap<BoxId, Special>,
     pub(crate) depth: usize,
     pub(crate) in_component: Option<u64>,
+    /// The component instances being lowered, the innermost last (`widgets::component_ref`).
+    pub(crate) components: Vec<ComponentScope>,
 }
 
 impl<'a> BuildCx<'a> {
@@ -100,7 +113,7 @@ impl<'a> BuildCx<'a> {
     pub fn new(project: &'a Project, rt: &'a Runtime, media: Media, platform: Platform, mode: Mode, dark: bool, text: &'a dyn TextEngine, ctx: egui::Context) -> BuildCx<'a> {
         BuildCx {
             project, rt, media, platform, mode, dark, time: 0.0, text, ctx,
-            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), depth: 0, in_component: None,
+            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), depth: 0, in_component: None, components: Vec::new(),
         }
     }
 

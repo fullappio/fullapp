@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_video),
 };
 
 pub static MEDIA: WidgetSpec = WidgetSpec {
@@ -36,7 +36,7 @@ pub static MEDIA: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_media),
 };
 
 /// The Video Player rows (right/strips/videoplayer), drawn by right::spec_ui.
@@ -241,6 +241,30 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
         .arg("height", g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into()))
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     Call::new("ClipRRect").one_line().arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius")))).arg_call("child", image)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFVideoPlayer` = `SizedBox(width:,
+/// height:)` around chewie 1.11.3's player, which takes the room it is given (player_with_controls.dart:86-98; an
+/// unbounded side is a constraint error, as in the app once the video has loaded). The player is reserved.
+pub fn build_video(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{prim::LeafRule, reserved};
+    let (w, h) = reserved::dims(cx, &n.props);
+    reserved::sized(cx, n, w, h, LeafRule::Biggest)
+}
+
+/// A Media Display: a video path is an `FFVideoPlayer` ([`build_video`]); a picture `ClipRRect › Image.network(…,
+/// width:, height:)` (`RenderImage`'s size, `layout::reserved::image`).
+pub fn build_media(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let path = ws::text(p, n.kind, "path");
+    let file = path.to_lowercase().split('?').next().unwrap_or("").to_string();
+    if [".mp4", ".mov", ".webm", ".m3u8"].iter().any(|e| file.ends_with(e)) {
+        return build_video(cx, n);
+    }
+    let written = if path.trim().is_empty() { media_sample(p) } else { path.trim().to_string() };
+    let (w, h) = crate::layout::reserved::dims(cx, p);
+    crate::layout::reserved::image(cx, n, &written, w, h)
 }
 
 #[cfg(test)]

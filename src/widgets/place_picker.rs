@@ -26,7 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 // right/strips/placepicker: "Button Default Style" is the panel's own section (widget_specs::title).
@@ -136,6 +136,16 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("text", g.bound_text(p, "text", &p.text))
         .arg("icon", icon_arg)
         .arg_call("options", options)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFButtonWidget` with its options' width
+/// and height (always written): the button's `SizedBox(width, height)`, tight, so its own content can't change it.
+/// The button is reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{prim::LeafRule, reserved};
+    let p = &n.props;
+    let (w, h) = (reserved::sheet_dim_or_default(cx, p, n.kind, "w"), reserved::sheet_dim_or_default(cx, p, n.kind, "h"));
+    reserved::sized(cx, n, Some(w), Some(h), LeafRule::Smallest)
 }
 
 #[cfg(test)]

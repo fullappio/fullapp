@@ -32,7 +32,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 // The text look rows of the chart axes (right/live/chart-xaxis-open).
@@ -660,6 +660,18 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let box_colour = if kind == "Pie" { background.unwrap_or_else(|| "null".into()) } else { "null".into() };
     let size = |key: &str| super::place_picker::spec_dim(g, p, k, key);
     Call::new("Container").one_line().arg("width", size("w")).arg("height", size("h")).arg("color", box_colour).child_inline(body)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Container(width:, height:, color:)`
+/// (its sheet's size, always written) › fl_chart 1.0.0's chart, which takes the room it is given
+/// (render_base_chart.dart:113-121); a legend is a `Stack` over it of the same size. The chart is reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::LeafRule, reserved};
+    let p = &n.props;
+    let (width, height) = (reserved::sheet_dim_or_default(cx, p, n.kind, "w"), reserved::sheet_dim_or_default(cx, p, n.kind, "h"));
+    let chart = compose::leaf(&mut cx.tree, LeafRule::Biggest);
+    let b = compose::container(&mut cx.tree, compose::ContainerSpec { width: Some(width), height: Some(height), child: Some(chart), ..Default::default() });
+    reserved::content(cx, n, b)
 }
 
 #[cfg(test)]

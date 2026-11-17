@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 1] = [
@@ -43,6 +43,13 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) {
         Some(c) => g.node(c, ind),
         None => g.call(&Call::new("Container").one_line(), ind),
     }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a page slot (TabBar, PageView, Carousel)
+/// is its child, or `Container()` (as big as bounded room, else nothing).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    crate::layout::reserved::one_or(cx, n.children.first(), |cx| compose::container(&mut cx.tree, compose::ContainerSpec::default()))
 }
 
 #[cfg(test)]

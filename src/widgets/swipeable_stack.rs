@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// Allowed Swipe Direction (label, the agent's name).
@@ -94,6 +94,47 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .inline("children:")
         .open()
         .children(cards)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFSwipeableStack (codegen.rs) is
+/// `SizedBox(height:) › Padding(symmetric(horizontal: 20, vertical: 25)) › LayoutBuilder › Stack` of the cards shown
+/// (the top one and up to Card Display Count − 1 behind it, the last drawn on top), each `Positioned.fill ›
+/// Padding(cardPadding)`; `SizedBox(height:)` alone once the cards are gone. The cards behind are moved and scaled by
+/// their `Transform` (`backCardOffset × k`, `nextCardScale ^ k`), which only paints in Flutter and isn't drawn here.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::geom::Edges;
+    use crate::layout::prim::StackSpec;
+    use crate::layout::tree::{Paint, Positioned};
+    use crate::layout::{compose, editor};
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let height = p.height as f64;
+    let cards = editor::generated(cx, n).children.clone();
+    let count = cards.len();
+    let looping = ws::on(p, k, "loop");
+    let top = cx.rt.vals.get(&n.id).and_then(|v| v.sel).filter(|_| cx.preview()).unwrap_or(0);
+    if count == 0 || (!looping && top >= count) {
+        return compose::sized_box(&mut cx.tree, None, Some(height), None);
+    }
+    let remaining = if looping { count } else { count - top };
+    let shown = remaining.min((ws::num(p, k, "count").round() as usize).max(1));
+    let pad = ws::pad(p, k, "card_pad");
+    let mut holder = n.clone();
+    holder.inspector.dynamic = None;
+    holder.props.spec.remove("generator");
+    holder.children = (0..shown).rev().map(|i| cards[(top + i) % count].clone()).collect();
+    let built = cx.children(&holder);
+    let mut layers = Vec::with_capacity(built.len());
+    for (j, card) in built.into_iter().enumerate() {
+        let card = compose::padding(&mut cx.tree, Edges::ltrb(pad[0] as f64, pad[1] as f64, pad[2] as f64, pad[3] as f64), Some(card));
+        let behind = j + 1 < shown;
+        let card = if behind { compose::proxy(&mut cx.tree, Paint::None, Some(card), "Transform") } else { card };
+        layers.push(compose::positioned(&mut cx.tree, Positioned::FILL, card));
+    }
+    let stack = compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &layers);
+    let padded = compose::padding(&mut cx.tree, Edges::symmetric(20.0, 25.0), Some(stack));
+    compose::sized_box(&mut cx.tree, None, Some(height), Some(padded))
 }
 
 #[cfg(test)]

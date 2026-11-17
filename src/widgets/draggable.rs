@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// Type (label, the agent's name).
@@ -111,6 +111,13 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         }
     });
     Call::new(&format!("Draggable<{ty}>")).inline(format!("data: {data}")).children(parts)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Draggable` (a proxy) › its child (the
+/// first), or `const SizedBox()`; the feedback and the child while dragging aren't laid out at rest.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let child = crate::layout::reserved::one_child(cx, n);
+    crate::layout::compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(child), "Draggable")
 }
 
 #[cfg(test)]

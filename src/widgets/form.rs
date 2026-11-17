@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 1] = [
@@ -47,6 +47,26 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let sep = (p.spacing > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox(height: {:.1})", g.number(p, "spacing", p.spacing)));
     let column = Call::new("Column").inline("mainAxisSize: MainAxisSize.min").inline("crossAxisAlignment: CrossAxisAlignment.stretch").children(g.children_block(n, ind + 1, sep));
     Call::new("Form").arg("key", format!("_ffFormKeys['{}'] ??= GlobalKey<FormState>()", n.id)).arg("autovalidateMode", "AutovalidateMode.disabled").arg_call("child", column)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Form` (a proxy) › `Column(mainAxisSize:
+/// min, crossAxisAlignment: stretch)` of the children, `SizedBox(height: spacing)` between them.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::geom::Axis;
+    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisSize};
+    use crate::layout::{compose, tree::Paint};
+    let spacing = n.props.spacing as f64;
+    let kids = cx.children(n);
+    let mut children = Vec::with_capacity(kids.len() * 2);
+    for (i, k) in kids.into_iter().enumerate() {
+        if i > 0 && spacing > 0.0 {
+            children.push(compose::sized_box(&mut cx.tree, None, Some(spacing), None));
+        }
+        children.push(k);
+    }
+    let spec = FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() };
+    let column = compose::flex(&mut cx.tree, spec, &children);
+    compose::proxy(&mut cx.tree, Paint::None, Some(column), "Form")
 }
 
 #[cfg(test)]

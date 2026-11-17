@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The PDF Viewer rows (right/strips/pdfviewer), drawn by right::spec_ui.
@@ -76,6 +76,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("horizontal", g.spec_on(p, k, "horizontal"))
         .arg_if(!use_proxy, "useProxy", || "false".into())
         .arg_if(proxy.is_some(), "proxyUrl", || proxy.clone().unwrap_or_default())
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFPdfViewer` = `SizedBox(width:,
+/// height:)` around pdfx 2.9.2's `PdfViewPinch`, which once loaded takes the room it is given (an `InteractiveViewer`,
+/// pdf_view_pinch.dart:507-589). The document is reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{prim::LeafRule, reserved};
+    let (w, h) = reserved::dims(cx, &n.props);
+    reserved::sized(cx, n, w, h, LeafRule::Biggest)
 }
 
 #[cfg(test)]

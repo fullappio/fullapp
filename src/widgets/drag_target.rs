@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 2] = [
@@ -56,6 +56,21 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let c = if body.is_empty() { c.arg("onAcceptWithDetails", "(details) {}") }
         else { c.arg_callback("onAcceptWithDetails", "(details) async {".into(), body.lines().map(String::from).collect()) };
     c.children(builder)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `DragTarget` (a proxy) › its builder's
+/// child, or the empty target `Container(height:, decoration: BoxDecoration(border: Border.all(color), borderRadius))`
+/// (as wide as the room, the border's 1 inside).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::tree::{Border, Decoration, Paint};
+    let p = n.props.clone();
+    let child = crate::layout::reserved::one_or(cx, n.children.first(), |cx| {
+        let r = p.radius as f64;
+        let decoration = Decoration { border: Some(Border::all(1.0, cx.color(&p.border_color))), border_radius: Some([r; 4]), ..Default::default() };
+        compose::container(&mut cx.tree, ContainerSpec { height: Some(p.height as f64), decoration: Some(decoration), ..ContainerSpec::default() })
+    });
+    compose::proxy(&mut cx.tree, Paint::None, Some(child), "DragTarget")
 }
 
 #[cfg(test)]

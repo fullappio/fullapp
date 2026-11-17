@@ -24,7 +24,7 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &CHAT_PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_chat),
 };
 
 pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
@@ -34,7 +34,7 @@ pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &CHAT_PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_chat),
 };
 
 pub static PREVIEW: WidgetSpec = WidgetSpec {
@@ -44,7 +44,7 @@ pub static PREVIEW: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PREVIEW_PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_preview),
 };
 
 // ChatPage and GenUIChat: not `hint` / `fill`, the stored fields (a TextField's hint, a fill), named after what they are.
@@ -119,6 +119,20 @@ pub fn preview_code(g: &Gen, n: &Node) -> Call {
         .arg_call("subtitle", Call::new("Text").inline(g.bound_text(p, "label", &p.label)))
         .arg("trailing", "const Text('12:30')")
         .arg("tileColor", g.bound_color(p, "fill", &p.fill))
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a ChatPage's or GenUIChat's stand-in,
+/// `FFEmbed(height:)` (`embed::stand_in_layout`).
+pub fn build_chat(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    super::embed::stand_in_layout(cx, n, None, Some(n.props.height as f64))
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `ListTile(leading:, title:, subtitle:,
+/// trailing:)`, a two-line tile: as wide as the room, 72 high (material/list_tile.dart `_defaultTileHeight`, Material
+/// 3, standard density); reserved.
+pub fn build_preview(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::reserved::{self, Dim};
+    reserved::rule(cx, n, Dim::Max, Dim::Fixed(72.0))
 }
 
 #[cfg(test)]
