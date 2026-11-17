@@ -207,6 +207,11 @@ pub(crate) fn edge(p: &[f32; 4]) -> String {
     }
 }
 
+/// A double as Dart reads it, not rounded: `0.25`, `2.0`.
+pub(crate) fn dart_f32(v: f32) -> String {
+    if v.fract() == 0.0 { format!("{v:.1}") } else { format!("{v}") }
+}
+
 pub(crate) fn dim(mode: SizeMode, v: f32) -> Option<String> {
     match mode {
         SizeMode::Auto => None,
@@ -744,7 +749,7 @@ impl<'a> Gen<'a> {
             (false, true) => extra.push_str("decoration: TextDecoration.lineThrough, "),
             _ => {}
         }
-        if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") { extra.push_str(&format!("letterSpacing: {:.1}, ", self.number(p, "letter_spacing", b.letter_spacing))); }
+        if b.letter_spacing != 0.0 || p.bindings.contains_key("letter_spacing") { extra.push_str(&format!("letterSpacing: {}, ", self.number(p, "letter_spacing", dart_f32(b.letter_spacing)))); }
         if b.line_height > 0.0 || p.bindings.contains_key("line_height") { extra.push_str(&format!("lineHeight: {:.2}, ", self.number(p, "line_height", b.line_height))); }
         if !b.text_shadows.is_empty() {
             let shadows: Vec<String> = b.text_shadows.iter().map(|s| format!("Shadow(color: Color(0x40000000), offset: Offset({:.1}, {:.1}), blurRadius: {:.1})", s[0], s[1], s[2])).collect();

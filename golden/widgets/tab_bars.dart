@@ -415,7 +415,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                         unselectedLabelColor: Color(0xFF703456),
                         labelPadding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0),
                         labelStyle: FlutterFlowTheme.of(context).bodyLarge.override(fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(1.0, 2.0), blurRadius: 3.0)]),
-                        unselectedLabelStyle: FlutterFlowTheme.of(context).labelMedium.override(fontFamily: 'Roboto', fontWeight: FontWeight.w300, fontSize: 12.0, letterSpacing: 0.2, lineHeight: 1.20, shadows: [Shadow(color: Color(0x40000000), offset: Offset(0.0, 1.0), blurRadius: 2.0), Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
+                        unselectedLabelStyle: FlutterFlowTheme.of(context).labelMedium.override(fontFamily: 'Roboto', fontWeight: FontWeight.w300, fontSize: 12.0, letterSpacing: 0.25, lineHeight: 1.20, shadows: [Shadow(color: Color(0x40000000), offset: Offset(0.0, 1.0), blurRadius: 2.0), Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
                         indicatorColor: Color(0xFF803456),
                         indicatorWeight: 3.0,
                         padding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 4.0),
@@ -612,7 +612,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             Expanded(flex: 1, child:
               DefaultTabController(
                 length: 3,
-                initialIndex: (FFAppState().count).toInt(),
+                initialIndex: (FFAppState().count).toInt().clamp(0, 2),
                 child: Column(
                   children: [
                     Align(
