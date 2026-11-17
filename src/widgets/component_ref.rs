@@ -28,7 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// A custom code widget's or a component instance's parameter values (stored `custom_args`), as the agent reads them:
@@ -221,6 +221,55 @@ pub fn orphaned_slots(p: &Project, n: &Node, page: &str) -> Vec<(u8, String, u64
         }
     }
     v
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `<Component>Widget(…)` builds the
+/// component's own tree (`codegen::component_file`: its root with its wrappers), laid out here by the new engine in
+/// the instance's place, with the instance's arguments as the component's parameters (as `Renderer::with_component`
+/// gives them) and its filled slots for the `ChildSlot`s. A deleted component (or one inside itself) is `const
+/// SizedBox.shrink()`; the editor shows it as the old « Missing component » box (120 × 40, reserved).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::build::{BuildCx, ComponentScope};
+    use crate::layout::{compose, prim::LeafRule, reserved, Size};
+    let id = n.props.component;
+    let project = cx.project;
+    let component = project.component(id).filter(|_| !cx.components.iter().any(|s| s.component == id));
+    let Some(component) = component else {
+        if cx.mode == crate::layout::Mode::Builder {
+            return reserved::leaf(cx, n, LeafRule::Fixed(Size::new(120.0, 40.0)));
+        }
+        return compose::sized_box_shrink(&mut cx.tree, None);
+    };
+    // The parameters' values in the caller's scope (Renderer::with_component).
+    let mut runtime = cx.rt.clone();
+    for parameter in &component.root.inspector.component_parameters {
+        let value = n.inspector.component_arguments.get(&parameter.name)
+            .and_then(|input| match &input.variable {
+                Some(_) if !cx.preview() && input.value.starts_with('[') && input.value.ends_with(']') => Some(input.value.clone()),
+                Some(binding) => crate::variable_sources::evaluate(binding, Some(project), cx.rt, cx.viewport(), cx.dark),
+                None => Some(cx.rt.resolve(&input.value)),
+            })
+            .unwrap_or_else(|| parameter.default.clone());
+        runtime.constants.insert(format!("component.{id}.parameter.{}", parameter.name), value);
+    }
+    let slots = n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget).map(|c| (c.name.clone(), c.clone())).collect();
+    // The component's tree goes into the same box tree, through a context lent the instance's runtime.
+    let mut sub = BuildCx::new(project, &runtime, cx.media, cx.platform, cx.mode, cx.dark, cx.text, cx.ctx.clone());
+    sub.time = cx.time;
+    sub.tree = std::mem::replace(&mut cx.tree, crate::layout::BoxTree::new());
+    sub.nodes = std::mem::take(&mut cx.nodes);
+    sub.special = std::mem::take(&mut cx.special);
+    sub.depth = cx.depth;
+    sub.in_component = cx.in_component.or(Some(id));
+    sub.components = std::mem::take(&mut cx.components);
+    sub.components.push(ComponentScope { component: id, slots });
+    let root = sub.child(&component.root);
+    sub.components.pop();
+    cx.tree = sub.tree;
+    cx.nodes = sub.nodes;
+    cx.special = sub.special;
+    cx.components = sub.components;
+    root
 }
 
 #[cfg(test)]

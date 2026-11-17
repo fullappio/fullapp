@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules,
     panel: &PANEL,
     sections: &SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 3] = [
@@ -165,6 +165,25 @@ pub fn dimension_error(node: &Node) -> Option<&'static str> {
         (false, true) => Some("Height not specified for custom code widget. Set a height, or uncheck 'Enforce Width and Height'."),
         (false, false) => None,
     }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `custom_widgets.<Name>(width:, height:,
+/// …)` runs the project's own code, which the canvas can't lay out: its size is the old canvas' (its Width and Height,
+/// else 220 × 100) within the constraints, the drawing the old placeholder (reserved). Enforce Width and Height puts
+/// it in `Container(width:, height:)` (`custom_widget::enforced_size`, inside its padding); a widget left out of
+/// compilation or without definition is `const SizedBox.shrink()`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, reserved};
+    let p = &n.props;
+    if crate::custom::find(cx.project, "Widgets", &p.custom_name).filter(|f| !f.exclude).is_none() && cx.mode == crate::layout::Mode::Exact {
+        return compose::sized_box_shrink(&mut cx.tree, None);
+    }
+    let widget = reserved::measured(cx, n);
+    if !p.enforce_custom_widget_dimensions {
+        return widget;
+    }
+    let (width, height) = reserved::dims(cx, p);
+    compose::container(&mut cx.tree, compose::ContainerSpec { width, height, child: Some(widget), ..Default::default() })
 }
 
 #[cfg(test)]

@@ -23,7 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The YouTube Player rows (right/strips/youtubeplayer), drawn by right::spec_ui.
@@ -67,6 +67,33 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("showFullScreen", g.spec_on(p, k, "fullscreen"))
         .arg("strictRelatedVideos", g.spec_on(p, k, "strict"))
         .arg_if(pause_on_navigation(g, p, k).is_some(), "pauseOnNavigate", || pause_on_navigation(g, p, k).unwrap_or_default())
+}
+
+/// youtube_player_iframe 5.2.1's `YoutubePlayer` (youtube_player.dart:98-123): `OrientationBuilder › AspectRatio`, the
+/// ratio 16 / 9 in portrait room, the screen's in landscape room (wider than tall: orientation_builder.dart:44).
+struct YoutubeBox {
+    screen: f64,
+}
+
+impl crate::layout::prim::CustomBox for YoutubeBox {
+    fn name(&self) -> &'static str {
+        "RenderAspectRatio"
+    }
+    fn dry_layout(&self, c: crate::layout::Constraints) -> crate::layout::Size {
+        let ratio = if c.max_w > c.max_h { self.screen } else { 16.0 / 9.0 };
+        crate::layout::prim::basic::apply_aspect_ratio(ratio, c)
+    }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFYoutubePlayer` = `SizedBox(width:,
+/// height:) › YoutubePlayer(aspectRatio: 16 / 9)`, the player reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::Prim, reserved};
+    let (w, h) = reserved::dims(cx, &n.props);
+    let screen = cx.media.size.w / cx.media.size.h.max(1.0);
+    let player = compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(YoutubeBox { screen })), None, "AspectRatio");
+    let player = reserved::content(cx, n, player);
+    compose::sized_box(&mut cx.tree, w, h, Some(player))
 }
 
 #[cfg(test)]

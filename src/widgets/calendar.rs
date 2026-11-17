@@ -26,7 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The Calendar rows (right/strips/calendar), drawn by right::spec_ui.
@@ -183,6 +183,86 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         return c.arg("onChange", format!("(range) async {{\n{body}}}"));
     }
     c.arg("onChange", format!("(range) => safeSetState(() {{ _ffValues['{}'] = range; }})", n.id))
+}
+
+/// Days from 1970-01-01 to a civil date (Howard Hinnant's `days_from_civil`).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+/// The civil date of a day count from 1970-01-01.
+fn civil_from_days(z: i64) -> (i64, i64) {
+    let z = z + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m)
+}
+
+/// The month FFCalendar opens on: the Initial Date's (`DateTime.tryParse`), else today's.
+fn focused_month(initial: &str) -> (i64, i64) {
+    let t = initial.trim();
+    let parsed = (t.len() >= 10).then(|| (t[0..4].parse::<i64>().ok(), t[5..7].parse::<i64>().ok())).and_then(|(y, m)| Some((y?, m?)));
+    match parsed.filter(|(_, m)| (1..=12).contains(m)) {
+        Some(ym) => ym,
+        None => {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+            civil_from_days(now.div_euclid(86400))
+        }
+    }
+}
+
+/// The weeks `_FFCalendarState._month` lays out for a month: from the first day's column (Sunday or Monday first) to
+/// the last day, 6 with Fixed Weeks, 1 in Week View.
+fn weeks(year: i64, month: i64, monday: bool, fixed: bool, week_view: bool) -> i64 {
+    let (ny, nm) = if month == 12 { (year + 1, 1) } else { (year, month + 1) };
+    let first = days_from_civil(year, month, 1);
+    let count = days_from_civil(ny, nm, 1) - first;
+    // Dart's weekday: Monday 1 … Sunday 7; 1970-01-01 was a Thursday.
+    let weekday = (first + 3).rem_euclid(7) + 1;
+    let offset = if monday { (weekday + 6) % 7 } else { weekday % 7 };
+    if week_view {
+        1
+    } else if fixed {
+        6
+    } else {
+        (offset + count + 6) / 7
+    }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFCalendar (codegen_helpers.rs) is a
+/// `Column(min)` of months, each a `Column(min)` of the header `Row` (the title, between two `IconButton`s of 48 on
+/// the first month), the days of the week (`Expanded(Center(Text))`) and a `Row` per week of `Container(height:
+/// rowHeight, margin: all(2))`: as wide as the room (the rows are `Row`s), that high. The calendar is reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::reserved::{self, Dim};
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let row_h = ws::num(p, k, "row_h") as f64;
+    let months = (ws::num(p, k, "months").round() as i64).max(1);
+    let line = |cx: &crate::layout::BuildCx, key: &str| reserved::text_height(cx, &reserved::style_props(&ws::text(p, k, key)), "Mon 1".into(), f64::INFINITY);
+    let (title, days) = (line(cx, "title_style"), line(cx, "dow_style"));
+    let (year, month) = focused_month(&ws::text(p, k, "initial"));
+    let mut height = 0.0;
+    for m in 0..months {
+        let total = month - 1 + m;
+        let (y, mo) = (year + total.div_euclid(12), total.rem_euclid(12) + 1);
+        if ws::text(p, k, "header") != "Hidden" {
+            height += if ws::on(p, k, "nav") && m == 0 { title.max(48.0) } else { title };
+        }
+        height += days;
+        height += weeks(y, mo, ws::on(p, k, "monday"), ws::on(p, k, "fixed"), ws::on(p, k, "week")) as f64 * (row_h + 4.0);
+    }
+    reserved::rule(cx, n, Dim::Max, Dim::Fixed(height))
 }
 
 #[cfg(test)]

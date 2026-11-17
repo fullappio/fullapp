@@ -27,7 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 23] = [
@@ -174,6 +174,46 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // A linear bar's rounded ends: half the thickness, or of its variable.
     let radius = crate::bindings::dart_value(g.project, p, "height").map_or_else(|| format!("{:.1}", p.height / 2.0), |v| format!("({v}).toDouble() / 2"));
     if p.circular { c } else { c.arg("barRadius", format!("Radius.circular({radius})")).arg("padding", "EdgeInsets.zero") }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7), percent_indicator 4.2.2:
+/// - circular (circular_percent_indicator.dart:237-317): `Material › Container › Column(min, center, center) ›
+///   Container(width: 2r, height: 2r)`: the ring's square (the stroke is drawn inside it);
+/// - linear (linear_percent_indicator.dart:238-313): `Material › Container › Row(max, center) › Expanded(Container(width:
+///   ∞, height: lineHeight))`: the room's width, the line's height.
+///
+/// The ring or the bar is the reserved content (drawn as before).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::geom::Axis;
+    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, LeafRule, MainAxisAlignment, MainAxisSize};
+    use crate::layout::{compose, reserved, tree::Paint};
+    let p = &n.props;
+    let f = &p.form;
+    let body = if p.circular {
+        // `radius`: the Diameter / 2, or `MediaQuery.sizeOf(context).width * {diameter / 200:.4}`.
+        let r = if p.spec.get("diameter_unit").is_some_and(|u| u == "%") {
+            cx.media.size.w * ((f.diameter as f64 / 200.0) * 10000.0).round() / 10000.0
+        } else {
+            f.diameter as f64 / 2.0
+        };
+        let ring = reserved::leaf(cx, n, LeafRule::Smallest);
+        let square = compose::sized_box(&mut cx.tree, Some(2.0 * r), Some(2.0 * r), Some(ring));
+        let spec = FlexSpec {
+            direction: Axis::Vertical,
+            main_axis_size: MainAxisSize::Min,
+            main_axis_alignment: MainAxisAlignment::Center,
+            cross_axis_alignment: CrossAxisAlignment::Center,
+            ..FlexSpec::default()
+        };
+        compose::flex(&mut cx.tree, spec, &[square])
+    } else {
+        let bar = reserved::leaf(cx, n, LeafRule::Smallest);
+        let line = compose::sized_box(&mut cx.tree, Some(f64::INFINITY), Some(p.height as f64), Some(bar));
+        let line = compose::expanded(&mut cx.tree, 1, line);
+        let spec = FlexSpec { cross_axis_alignment: CrossAxisAlignment::Center, ..FlexSpec::default() };
+        compose::flex(&mut cx.tree, spec, &[line])
+    };
+    compose::proxy(&mut cx.tree, Paint::None, Some(body), "Material")
 }
 
 #[cfg(test)]

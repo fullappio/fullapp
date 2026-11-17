@@ -488,10 +488,10 @@ pub fn circle_code(g: &Gen, n: &Node) -> Call {
 /// `RenderImage._sizeForConstraints` (rendering/image.dart): `tightFor(width, height).enforce(constraints)`, then
 /// the picture's own size (pixels at scale 1) kept in proportion within it; before the picture has loaded, the
 /// smallest size.
-struct ImageBox {
-    width: Option<f64>,
-    height: Option<f64>,
-    natural: Option<crate::layout::Size>,
+pub(crate) struct ImageBox {
+    pub(crate) width: Option<f64>,
+    pub(crate) height: Option<f64>,
+    pub(crate) natural: Option<crate::layout::Size>,
 }
 
 impl ImageBox {

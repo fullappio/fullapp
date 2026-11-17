@@ -46,6 +46,8 @@ pub enum Op {
     ShaderMaskPop,
     /// A widget the old renderer draws (with its subtree) at this depth of the widget tree.
     Legacy { node: Rc<Node>, rect: Rect, depth: usize },
+    /// The content of a widget the new engine sized, drawn by the old renderer in its box (`layout::reserved`).
+    Reserved { node: Rc<Node>, rect: Rect, depth: usize },
     Hint { node: Rc<Node>, rect: Rect },
     EmptyRoot { node: Rc<Node>, rect: Rect },
     Dim { rect: Rect },
@@ -169,6 +171,7 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>,
         Some(Special::Glyph { icon, size, color }) => out.ops.push(Op::Glyph { rect, icon: icon.clone(), size: *size, color: *color }),
         Some(Special::Image { source, fit, radius }) => out.ops.push(Op::Image { rect, source: source.clone(), fit: *fit, radius: *radius }),
         Some(Special::Paint(n, part)) => out.ops.push(Op::Widget { node: n.clone(), part: *part, rect }),
+        Some(Special::Reserved(n, d)) => out.ops.push(Op::Reserved { node: n.clone(), rect, depth: *d }),
         _ => {}
     }
     for c in &b.children {
@@ -360,6 +363,15 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 // Its `Placed` are cut to the clips around it (a widget scrolled out of its list's view).
                 let before = r.out.len();
                 r.draw(node, to_screen(*rect), *depth);
+                let clip = r.painter.clip_rect();
+                for p in &mut r.out[before..] {
+                    p.rect = p.rect.intersect(clip);
+                }
+            }
+            Op::Reserved { node, rect, depth } => {
+                // Like a legacy widget's: the `Placed` of the children it draws are cut to the clips around it.
+                let before = r.out.len();
+                r.draw_reserved(node, to_screen(*rect), *depth);
                 let clip = r.painter.clip_rect();
                 for p in &mut r.out[before..] {
                     p.rect = p.rect.intersect(clip);

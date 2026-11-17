@@ -19,7 +19,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// Its row (right/strips/stickyheader), drawn by right::spec_ui.
@@ -50,6 +50,24 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.line(at, "),");
     });
     Call::new("StickyHeader").inline(format!("overlapHeaders: {}", g.spec_on(&n.props, n.kind, "overlap"))).arg_block(parts)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `StickyHeader(header:, content:
+/// Column(min, children))`, sticky_headers' render box at rest (`prim::sticky`): as wide as the content, the content
+/// under the header (or under it with Overlap Headers). Without a `Scrollable` above, the app throws
+/// (`Scrollable.of(context)!`, widget.dart:63); the canvas lays it out all the same.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::geom::Axis;
+    use crate::layout::prim::{FlexSpec, MainAxisSize, Prim};
+    use crate::layout::{compose, reserved};
+    let header = reserved::one_or(cx, n.children.first(), |cx| compose::sized_box(&mut cx.tree, None, None, None));
+    let mut holder = n.clone();
+    holder.children = n.children.get(1..).unwrap_or_default().to_vec();
+    let kids = cx.children(&holder);
+    let column = FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() };
+    let content = compose::flex(&mut cx.tree, column, &kids);
+    let overlap = crate::widget_specs::on(&n.props, n.kind, "overlap");
+    compose::multi(&mut cx.tree, Prim::StickyHeader { overlap }, &[content, header], "StickyHeader")
 }
 
 #[cfg(test)]

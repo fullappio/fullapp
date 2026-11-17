@@ -420,3 +420,75 @@ Chiffres (17/11/2026), interrupteur coupé (`Placed` de l'ancien canevas) → al
 Tous les cas (123) avec l'interrupteur : 100 % (539/539). `tab_bar/initial_bottom` reste bas en pixels : l'image du
 canevas est dessinée en mode Builder, où un TabBar montre l'onglet actif de l'éditeur (0, comme l'ancien canevas) et
 non l'Initial Tab Index ; ses boîtes (dump, mode Exact) sont justes.
+
+## Étape 7 · le reste des widgets (`rest_cases()`, bloc 500)
+
+26 cas (conception § 3.18), famille « 7 (the rest) » du rapport ; `form/spacing`, `placeholder/child` et
+`signature/sized` sont comptés avec leur étape (4, 5 et 6). Les widgets de paquets sont testés pour leur **boîte
+extérieure** : seuls quand le paquet se dessine sous `flutter test`, sinon (vues de plate-forme, FFI, réseau, shaders,
+PDF : pdfx lève `PlatformNotSupportedException` sous Linux) par les tests unitaires de `src/layout/reserved.rs`. Les
+composants des cas (`T6 Plain`, `T6 Slotted`, ids 599 000 et 599 100) sont ajoutés au projet du banc ; les emplacements
+d'une instance (`PlaceholderWidget` enfants d'un `ComponentRef`) n'ont pas de clé et sortent de la liste des nœuds.
+
+| Groupe | Cas |
+|---|---|
+| `progress_bar` | circular (diamètre 120), circular_small (60, sans texte), linear (hauteur 12) |
+| `timer` | default (son texte, Headline Small) |
+| `signature` | sized (160 × 80) |
+| `barcode` | qr (120 × 120) |
+| `chart` | line (200 × 120) |
+| `calendar` | fixed_weeks (février 2020, six semaines, lignes de 30) |
+| `place_picker` | default (le bouton de ses options) |
+| `embed` | ad_banner, chat_page (hauteur 100), mux_aspect (sans hauteur : `AspectRatio` 16/9) |
+| `chat` | preview (ChatPreview, deux lignes) |
+| `form` | spacing (Spacing 10) |
+| `conditional_builder` | if (la première branche) |
+| `flippable_card` | front (la face avant ; la face arrière, tournée de champ par sa perspective, a une `getRect` nulle) |
+| `sticky_header` | in_scroll (dans une Column défilante) |
+| `expandable` | collapsed, expanded (Initially Expanded) |
+| `swipeable_stack` | one_card |
+| `markdown`, `html` | expanded (Flex 1 dans une Column étirée) |
+| `component` | instance, slot (un emplacement rempli) |
+| `custom_widget` | missing (un widget absent du projet) |
+| `placeholder` | child |
+| `lottie` | sized (100 × 100) |
+| `language_selector` | default |
+| `data_table` | rows (DataTable de Material) |
+
+Chiffres (17/11/2026, Linux), interrupteur coupé (`Placed` de l'ancien canevas) → allumé (`FLOWCRAFT_EXACT_CANVAS=1`,
+dump). Les images de référence de ces cas sont faites sous Linux : elles seront refaites sur le Mac à la fusion (seule
+référence des pixels), les colonnes d'image changeront donc ; leurs boîtes valent pour les deux (les écarts de texte
+entre Linux et macOS sont de l'ordre du millième de dp).
+
+| Widget | Cas | Boîtes (coupé → allumé) | Pixels | Contenu | Mise en page |
+|---|---:|---:|---:|---:|---:|
+| progress_bar | 3 | 100.0 (6/6) → **100.0 (6/6)** | 99.7 | 94.1 | 98.9 |
+| timer | 1 | 0.0 (0/2) → **100.0 (2/2)** | 100.0 | 100.0 | 100.0 |
+| signature (sized) | 1 | 0.0 (0/2) → **100.0 (2/2)** | 100.0 | 100.0 | 100.0 |
+| barcode | 1 | 100.0 (2/2) → **100.0 (2/2)** | 84.5 | 44.4 | 56.9 |
+| chart | 1 | 100.0 (2/2) → **100.0 (2/2)** | 99.6 | 99.4 | 98.4 |
+| calendar | 1 | 0.0 (0/2) → **100.0 (2/2)** | 93.6 | 5.8 | 19.3 |
+| place_picker | 1 | 100.0 (2/2) → **100.0 (2/2)** | 97.5 | 87.9 | 97.3 |
+| embed | 3 | 100.0 (6/6) → **100.0 (6/6)** | 56.7 | 20.6 | 32.8 |
+| chat | 1 | 100.0 (2/2) → **100.0 (2/2)** | 91.7 | 81.5 | 88.0 |
+| form (spacing) | 1 | 25.0 (1/4) → **100.0 (4/4)** | 100.0 | 100.0 | 100.0 |
+| conditional_builder | 1 | 33.3 (1/3) → **100.0 (3/3)** | 100.0 | 100.0 | 100.0 |
+| flippable_card | 1 | 100.0 (3/3) → **100.0 (3/3)** | 100.0 | 100.0 | 100.0 |
+| sticky_header | 1 | 40.0 (2/5) → **100.0 (5/5)** | 100.0 | 100.0 | 100.0 |
+| expandable | 2 | 28.6 (2/7) → **100.0 (7/7)** | 99.9 | 95.2 | 98.5 |
+| swipeable_stack | 1 | 100.0 (3/3) → **100.0 (3/3)** | 100.0 | 100.0 | 100.0 |
+| markdown | 1 | 100.0 (2/2) → **100.0 (2/2)** | 77.2 | 4.8 | 7.4 |
+| html | 1 | 100.0 (2/2) → **100.0 (2/2)** | 90.4 | 3.2 | 7.5 |
+| component | 2 | 80.0 (4/5) → **100.0 (5/5)** | 100.0 | 100.0 | 100.0 |
+| custom_widget | 1 | 0.0 (0/2) → **100.0 (2/2)** | 100.0 | 100.0 | 100.0 |
+| placeholder | 1 | 33.3 (1/3) → **100.0 (3/3)** | 100.0 | 100.0 | 100.0 |
+| lottie | 1 | 100.0 (2/2) → **100.0 (2/2)** | 59.0 | 0.0 | 0.0 |
+| language_selector | 1 | 100.0 (2/2) → **100.0 (2/2)** | 99.3 | 96.4 | 93.9 |
+| data_table | 1 | 50.0 (1/2) → **100.0 (2/2)** | 84.6 | 80.0 | 9.6 |
+| **famille 7** (sans form, placeholder, signature) | 26 | 71.0 (44/62) → **100.0 (62/62)** | 90.2 | 70.7 | 71.9 |
+| **les 29 cas** | 29 | 64.8 (46/71) → **100.0 (71/71)** | | | |
+
+Tous les cas (256) avec l'interrupteur : boîtes **100 % (857/857)**. Les pixels bas sont ceux du contenu réservé,
+dessiné comme avant par l'ancien canevas dans la boîte exacte : le texte de Markdown et HTML (non analysé), les
+remplaçants `FFEmbed`, le calendrier, la table et le code-barres ; `lottie/sized` (l'animation réseau ne se charge pas
+sous `flutter test`, Flutter ne dessine rien, le canevas son repère).

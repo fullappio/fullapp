@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 18] = [
@@ -107,6 +107,30 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("controller", format!("_ffTimerControllers['{}'] ??= FlutterFlowTimerController()", n.id));
     for (name, value) in super::text::align_overflow(p) { c = c.arg(name, value); }
     c
+}
+
+/// The text a FlutterFlowTimer shows (`_FlutterFlowTimerState._text`, codegen.rs): its initial time (or the time the
+/// preview runs at), whole seconds, in its Format.
+pub fn timer_text(seconds: f64, format: &str) -> String {
+    let s = (seconds.max(0.0) * 1000.0) as i64 / 1000;
+    match format {
+        "HH:mm:ss" => format!("{:02}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60),
+        "ss" => format!("{s}"),
+        _ => format!("{:02}:{:02}", s / 60, s % 60),
+    }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FlutterFlowTimer's `GestureDetector ›
+/// Text(_text(), style:, textAlign:, overflow:)` (codegen.rs), the style Headline Small unless set.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, reserved, tree::Paint};
+    let mut p = n.props.clone();
+    if p.style.is_empty() {
+        p.style = "Headline Small".into();
+    }
+    let seconds = cx.rt.vals.get(&n.id).and_then(|v| v.num).unwrap_or(p.value) as f64;
+    let text = reserved::text(cx, &p, timer_text(seconds, &p.form.timer_format));
+    compose::proxy(&mut cx.tree, Paint::None, Some(text), "GestureDetector")
 }
 
 #[cfg(test)]

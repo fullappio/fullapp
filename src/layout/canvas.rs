@@ -130,7 +130,28 @@ fn bridge_media(r: &Renderer) -> Media {
 /// A migrated widget inside a widget the old renderer draws: built and laid out by the new engine with the room
 /// the old one gives (only maxima: `Constraints::loose`).
 pub fn routes(r: &Renderer, n: &Node) -> bool {
-    enabled(r.rt) && crate::widgets::spec(n.kind).is_some_and(|s| s.build.is_some())
+    enabled(r.rt) && crate::widgets::spec(n.kind).is_some_and(|s| s.build.is_some()) && !UNROUTED.with(|u| u.borrow().contains(&n.id))
+}
+
+thread_local! {
+    /// The nodes the old renderer measures or draws itself although their kind is migrated: the content of a
+    /// reserved box (`layout::reserved`), whose size the new engine already decided.
+    static UNROUTED: std::cell::RefCell<Vec<u64>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` with the node `id` going through the old renderer (`routes` is false for it, not for its children).
+pub fn unrouted<R>(id: u64, f: impl FnOnce() -> R) -> R {
+    UNROUTED.with(|u| u.borrow_mut().push(id));
+    struct Pop;
+    impl Drop for Pop {
+        fn drop(&mut self) {
+            UNROUTED.with(|u| {
+                u.borrow_mut().pop();
+            });
+        }
+    }
+    let _pop = Pop;
+    f()
 }
 
 pub fn bridge_size(r: &mut Renderer, n: &Node, max_w: f32, max_h: f32) -> egui::Vec2 {

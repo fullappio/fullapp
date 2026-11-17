@@ -28,7 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// Its rows (right/strips/expandable), drawn by right::spec_ui after Header.
@@ -130,6 +130,60 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { c = c.arg("height", h); }
     if let Some(color) = g.spec_color(p, k, "background") { c = c.arg("color", color); }
     c.arg_call("child", notifier)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Container(width:, height:, color:) ›
+/// ExpandableNotifier › ExpandablePanel` of expandable 5.0.1 (expandable.dart:540-640): a `Column(stretch, max)` of
+/// the header row — `Row(cross: the header alignment)` of `Expanded(Text(…, titleMedium))` and the `ExpandableIcon`
+/// (`Padding(8) › Icon(iconSize)`) — and the body, `AnimatedCrossFade`'s `Stack` (animated_cross_fade.dart:382-390)
+/// of the hidden child (`Positioned(left: 0, top: 0, right: 0)`, not painted) and the shown one, each in its
+/// `Align(topLeft)`: `Container()` collapsed, the children's `Column(min)` expanded.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::geom::{Alignment, Axis, Edges};
+    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisSize, StackSpec};
+    use crate::layout::tree::{Paint, Positioned};
+    use crate::layout::{compose, reserved};
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    // The header: the panel's text in Title Medium, as `Text(…, style: titleMedium)` writes it.
+    let mut header_props = reserved::style_props("Title Medium");
+    header_props.text = p.text.clone();
+    let text = crate::render::resolve_text(cx.project, cx.rt, &p.text);
+    let header = reserved::text(cx, &header_props, text);
+    let mut row = vec![compose::expanded(&mut cx.tree, 1, header)];
+    if ws::on(p, k, "has_icon") {
+        let size = ws::opt(p, k, "icon_size").unwrap_or(24.0) as f64;
+        let icon = compose::sized_box(&mut cx.tree, Some(size), Some(size), None);
+        row.push(compose::padding(&mut cx.tree, Edges::all(8.0), Some(icon)));
+    }
+    let cross = match ws::text(p, k, "header_align").as_str() {
+        "Start" => CrossAxisAlignment::Start,
+        "End" => CrossAxisAlignment::End,
+        _ => CrossAxisAlignment::Center,
+    };
+    let row = compose::flex(&mut cx.tree, FlexSpec { cross_axis_alignment: cross, ..FlexSpec::default() }, &row);
+    let row = compose::proxy(&mut cx.tree, Paint::None, Some(row), "InkWell");
+    // The body: both children are in the tree, the hidden one positioned and invisible.
+    let open = cx.rt.vals.get(&n.id).and_then(|v| v.on).filter(|_| cx.preview()).unwrap_or_else(|| ws::on(p, k, "initial"));
+    let collapsed = compose::container(&mut cx.tree, compose::ContainerSpec::default());
+    let kids = cx.children(n);
+    let column = FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() };
+    let expanded = compose::flex(&mut cx.tree, column, &kids);
+    let (shown, hidden) = if open { (expanded, collapsed) } else { (collapsed, expanded) };
+    let shown = compose::align(&mut cx.tree, Alignment::TOP_LEFT, Some(shown));
+    let hidden = compose::align(&mut cx.tree, Alignment::TOP_LEFT, Some(hidden));
+    let hidden = compose::proxy(&mut cx.tree, Paint::Opacity(0.0), Some(hidden), "FadeTransition");
+    let hidden = compose::positioned(&mut cx.tree, Positioned { left: Some(0.0), top: Some(0.0), right: Some(0.0), ..Positioned::default() }, hidden);
+    let body = compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &[hidden, shown]);
+    let body = compose::proxy(&mut cx.tree, Paint::None, Some(body), "AnimatedSize");
+    let body = compose::proxy(&mut cx.tree, Paint::Clip { radius: None, oval: false }, Some(body), "ClipRect");
+    let panel = FlexSpec { direction: Axis::Vertical, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() };
+    let panel = compose::flex(&mut cx.tree, panel, &[row, body]);
+    let (width, height) = reserved::dims(cx, p);
+    let color = crate::widget_specs::color(p, k, "background");
+    let color = (color != crate::model::ColorRef::None).then(|| cx.color(&color));
+    compose::container(&mut cx.tree, compose::ContainerSpec { width, height, color, child: Some(panel), ..Default::default() })
 }
 
 #[cfg(test)]

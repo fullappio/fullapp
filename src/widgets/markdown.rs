@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 pub static HTML: WidgetSpec = WidgetSpec {
@@ -30,7 +30,7 @@ pub static HTML: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &HTML_PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 2] = [
@@ -83,6 +83,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 pub fn html_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     Call::new("HtmlWidget").one_line().inline(g.bound_text(p, "text", &p.text))
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `MarkdownBody` (flutter_markdown 0.7.3+1,
+/// shrinkWrap and fitContent: a `Column(min, start)` of blocks 8 apart, each a shrink-wrapping `Wrap`) and
+/// `HtmlWidget` (flutter_widget_from_html_core 0.16: a `Column(min, start)`, block elements as wide as the room) lay
+/// out text the canvas doesn't parse: their size is the old renderer's measure of it, within the constraints, and the
+/// text is the reserved content.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    crate::layout::reserved::measured(cx, n)
 }
 
 #[cfg(test)]

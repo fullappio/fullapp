@@ -922,6 +922,71 @@ dans le registre (Expandable est de l'étape 5 / 7).
   la page et `pin_code_fields` disposent tous deux `_ffFocus[id]`), bogue de l'export signalé, non corrigé ici (l'export
   ne change pas pour le canevas).
 
+### 3.18 Étape 7 réalisée (le reste des widgets) : ce qui diffère de cette conception
+
+Migrés (`WidgetSpec.build`, 37 kinds) : ProgressBar, Timer, Markdown, HtmlView, Barcode, LottieAnimation,
+RiveAnimation, VideoPlayer, MediaDisplay, YoutubePlayer, WebView, PdfViewer, GoogleMap, StaticMap, PlacePicker,
+LanguageSelector, Calendar, Chart, MuxBroadcast, AdBanner, ChatPage, GenUIChat, ChatPreview, AudioPlayer,
+ShaderWrapper, ShaderFill, ConditionalBuilder, FlippableCard, StickyHeader, Expandable, SwipeableStack,
+PaginatedDataTable, DataTableHeader, DataTable, ComponentRef, ChildSlot, CustomWidget. Avec les étapes 3 à 6, **88 des
+91 widgets du registre** ont leur `build`. Les trois restants n'existent que dans leur parent, qui les construit : les
+spans d'un RichText (`RichTextSpan`, des `TextSpan` du paragraphe, pas des widgets), les onglets d'un TabBar (`Tab`)
+et les actions d'une SlidableListTile (`SlidableActionWidget`, non mises en page volet fermé). Aucun widget ne passe
+donc plus par `LegacyBox` comme nœud de page (test `reserved::every_widget_has_its_lowering`) ; `Special::Legacy`
+reste pour les composants écrits sans nœud (séparateur, poignée d'une liste, étape 5) et le pont dans l'autre sens
+(ancien → nouveau) pour les enfants qu'un contenu réservé dessine. T6 : 26 cas dans `rest_cases()` (bloc 500), famille
+« 7 (the rest) » du rapport, voir golden/canvas/README.md « Étape 7 ».
+
+- **Emplacement réservé** (`layout/reserved.rs`) : pas de primitive `Custom(node, rect, fn)` dans la liste de dessin
+  mais `Special::Reserved(node, profondeur)` sur la boîte qui porte le contenu, et `paint::Op::Reserved`, dessinée par
+  `Renderer::draw_reserved` : l'ancien dessin du widget dans le rectangle donné par le nouveau moteur (padding,
+  opacité, animations et `align_self` retirés du nœud : ce sont les enveloppes de `layout/wrap.rs`). Le pont ne doit
+  pas renvoyer ce nœud au nouveau moteur : `canvas::unrouted(id, …)` (pile `thread_local`) rend `routes` faux pour lui
+  seul ; ses `Placed` sont retirés (le nouveau moteur donne le sien), ceux des enfants qu'il dessine (en-têtes et
+  cellules d'une table, qui reviennent au nouveau moteur par `bridge_draw`, contraintes serrées à la cellule) restent,
+  coupés aux clips comme ceux d'un `Op::Legacy`. Dans un calque Skia (§ 3.14), un contenu réservé est capturé comme
+  un widget de l'ancien moteur. Le test du pont de `canvas.rs` (un Timer et un StickyHeader, non migrés jusque-là)
+  devient `reserved_content_crosses_the_bridge_both_ways` : une PaginatedDataTable et le Text de son en-tête.
+- **Règles de taille des paquets**, lues dans les sources du cache pub (version de `codegen::PACKAGES`) : vues de
+  plate-forme (WebView, `height ?? 500` ; GoogleMap), PdfViewPinch chargé, chewie, fl_chart, Rive → la place donnée
+  (`Biggest` dans le `SizedBox` / `Container` de l'aide FlutterFlow ; une place non bornée est une erreur de
+  contrainte, comme l'app) ; `RenderBarcode` (la place, 2:1 sur un axe non borné, 200 × 100 sans borne) ;
+  `RenderLottie` (`tightFor(w, h).enforce`, puis la composition, que le canevas ne lit pas, prise à 200 × 200 comme
+  l'ancien canevas) ; MediaDisplay et StaticMap (`RenderImage` : l'`ImageBox` de l'étape 4, taille du cache média
+  quand un côté est libre) ; YoutubePlayer (`AspectRatio` 16/9 en place portrait, le rapport de l'écran en paysage :
+  `apply_aspect_ratio` du noyau) ; percent_indicator (carré 2r dans une `Column(min)`, ligne en `Expanded`) ;
+  material_palette (`CustomPaint(size)`, sinon la place du `LayoutBuilder`, 200 sur un axe non borné). « Exact » =
+  l'app une fois chargée (vidéo, shader, Lottie, PDF), pas l'état d'erreur de `flutter test`.
+- **Compositions natives** (enfants placés par le nouveau moteur) : ConditionalBuilder (la branche choisie : dans
+  l'app la première condition vraie de l'état de l'app, sinon ELSE ; dans l'éditeur la branche « Show in UI Builder »,
+  une branche vide étant une ligne réservée de 40), FlippableCard (`Stack(passthrough, center)` des deux faces, la face
+  tournée non peinte : sa `Transform` de perspective n'est pas jouée), Expandable (`Column(stretch)` de la ligne
+  d'en-tête — `Expanded(Text(titleMedium))` et `Padding(8) › icône` — et du `Stack` d'`AnimatedCrossFade` : l'enfant
+  caché reste dans l'arbre, positionné et invisible), SwipeableStack (les cartes montrées seulement, dans
+  `Positioned.fill › Padding` ; le décalage et l'échelle des cartes de derrière sont des `Transform` de peinture, non
+  jouées : T6 ne teste qu'une carte), StickyHeader (`Prim::StickyHeader`, `RenderStickyHeader` au repos dans
+  `prim/sticky.rs` : contenu puis en-tête en contraintes relâchées, la boîte aussi large que le contenu, aussi haute
+  que les deux, ou que le contenu avec Overlap Headers ; sans `Scrollable` au-dessus l'app lève une erreur que le
+  canevas ne montre pas), Timer (le `Text` de `_text()`, Headline Small par défaut, dans un `GestureDetector`),
+  ShaderWrapper (proxy autour de son enfant), DataTableHeader (son enfant).
+- **Texte non analysé** (Markdown, HtmlView, DataTable, CustomWidget) : `reserved::measured`, la mesure de l'ancien
+  moteur dans les contraintes (sans mesureur, dans les diagnostics, une feuille vide). Calendar et AudioPlayer :
+  hauteur calculée (lignes de texte par le moteur de texte, mois affichés et semaines du mois, `IconButton` de 48 /
+  56), largeur = la place. ChatPreview : la tuile de deux lignes de Material 3 (72). Le texte d'un `FFEmbed` (AdBanner,
+  MuxBroadcast, ChatPage, GenUIChat) en place non bornée n'est pas mesuré (0).
+- **Composants** : `ComponentRef` construit l'arbre du composant dans le même `BoxTree` avec un `BuildCx` prêté une
+  copie du runtime où les paramètres ont la valeur de l'instance (comme `Renderer::with_component`) ;
+  `BuildCx.components` (pile de `ComponentScope`) donne aux `ChildSlot` les emplacements remplis de l'instance (un
+  `ChildSlot` vide : rien dans l'app, sa taille d'aperçu réservée dans l'éditeur). Composant supprimé ou récursif :
+  `SizedBox.shrink` (dans l'éditeur, l'ancienne boîte « Missing component », 120 × 40). Écart : le contenu réservé
+  d'un widget de paquet **dans** un composant est dessiné par l'ancien moteur avec le runtime de la page, pas celui de
+  l'instance (ses valeurs liées sont déjà résolues par le nouveau moteur, pas celles que l'ancien dessin relit).
+- **Banc** : les cas des paquets qui ne se dessinent pas sous `flutter test` (vues de plate-forme, FFI, réseau,
+  fichiers de shader : VideoPlayer, YoutubePlayer, WebView, GoogleMap, PdfViewer — pdfx lève
+  `PlatformNotSupportedException` sous Linux —, images réseau, Rive, shaders, AudioPlayer) ont leurs boîtes en tests
+  unitaires de `layout/reserved.rs` au lieu de cas T6. Les cas de l'agent précédent qui doublaient ceux des étapes 4 à
+  6 (MouseRegion, Draggable, DragTarget, Signature) ont été retirés : ces widgets gardent leur `build` de ces étapes.
+
 ---
 
 ## 4 · Estimation et risques
