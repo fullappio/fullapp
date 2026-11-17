@@ -20,6 +20,10 @@ rfd = "0.16"
 yaml-rust2 = "0.10"
 miniz_oxide = "0.8"
 serde_ignored = "0.1.14"
+sha2 = "0.10"
+# Text engine (phase 5): SkParagraph from Skia m143, the Skia of Flutter 3.38.9. The default features + textlayout are
+# a prebuilt combination (no Skia build, which needs ninja); offline: docs/phase5/moteur_texte.md.
+skia-safe = { version = "=0.91.0", features = ["textlayout"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"

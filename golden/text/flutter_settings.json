@@ -1,0 +1,1960 @@
+[
+ {
+  "id": "tab_14_w300",
+  "width": 300.0,
+  "height": 34.0,
+  "paraHeight": 34.0,
+  "longestLine": 290.1817932128906,
+  "minIntrinsicWidth": 42.616485595703125,
+  "maxIntrinsicWidth": 396.9715881347656,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 2,
+  "lineStarts": [
+   0,
+   42
+  ],
+  "lines": [
+   {
+    "width": 290.1817932128906,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 102.852294921875,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    294.1192932128906,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    102.852294921875,
+    34.0
+   ]
+  ]
+ },
+ {
+  "id": "tab_14_inf",
+  "width": 36.21305847167969,
+  "height": 17.0,
+  "paraHeight": 17.0,
+  "longestLine": 36.21305847167969,
+  "minIntrinsicWidth": 8.690338134765625,
+  "maxIntrinsicWidth": 36.21305847167969,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 1,
+  "lineStarts": [
+   0
+  ],
+  "lines": [
+   {
+    "width": 36.21305847167969,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    36.21305847167969,
+    17.0
+   ]
+  ]
+ },
+ {
+  "id": "ws4_14_w200",
+  "width": 200.0,
+  "height": 68.0,
+  "paraHeight": 68.0,
+  "longestLine": 191.6704864501953,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 703.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 4,
+  "lineStarts": [
+   0,
+   27,
+   57,
+   85
+  ],
+  "lines": [
+   {
+    "width": 177.8523406982422,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 191.6704864501953,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 189.68756103515625,
+    "left": 0.0,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 120.9517822265625,
+    "left": 0.0,
+    "baseline": 64.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    185.7898406982422,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    199.6079864501953,
+    34.0
+   ],
+   [
+    0.0,
+    34.056915283203125,
+    197.62506103515625,
+    51.0
+   ],
+   [
+    0.0,
+    51.056915283203125,
+    120.9517822265625,
+    68.0
+   ]
+  ]
+ },
+ {
+  "id": "ws-2_14_w200",
+  "width": 200.0,
+  "height": 68.0,
+  "paraHeight": 68.0,
+  "longestLine": 179.6704864501953,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 625.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 4,
+  "lineStarts": [
+   0,
+   27,
+   57,
+   85
+  ],
+  "lines": [
+   {
+    "width": 159.8523406982422,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 179.6704864501953,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 165.68756103515625,
+    "left": 0.0,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 114.9517822265625,
+    "left": 0.0,
+    "baseline": 64.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    161.7898406982422,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    181.6079864501953,
+    34.0
+   ],
+   [
+    0.0,
+    34.056915283203125,
+    167.62506103515625,
+    51.0
+   ],
+   [
+    0.0,
+    51.056915283203125,
+    114.9517822265625,
+    68.0
+   ]
+  ]
+ },
+ {
+  "id": "scale1.3_14_w300",
+  "width": 300.0,
+  "height": 66.0,
+  "paraHeight": 66.0,
+  "longestLine": 296.78399658203125,
+  "minIntrinsicWidth": 104.00372314453125,
+  "maxIntrinsicWidth": 847.5665893554688,
+  "alphabeticBaseline": 17.631250381469727,
+  "didExceedMaxLines": false,
+  "lineCount": 3,
+  "lineStarts": [
+   0,
+   37,
+   67
+  ],
+  "lines": [
+   {
+    "width": 295.8533935546875,
+    "left": 0.0,
+    "baseline": 17.605239868164062,
+    "ascent": 17.631250381469727,
+    "descent": 4.3947601318359375,
+    "height": 22.0,
+    "hardBreak": false
+   },
+   {
+    "width": 244.69168090820312,
+    "left": 0.0,
+    "baseline": 39.60523986816406,
+    "ascent": 17.631250381469727,
+    "descent": 4.3947601318359375,
+    "height": 22.0,
+    "hardBreak": false
+   },
+   {
+    "width": 296.78399658203125,
+    "left": 0.0,
+    "baseline": 61.60523986816406,
+    "ascent": 17.631250381469727,
+    "descent": 4.3947601318359375,
+    "height": 22.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    -0.026010513305664062,
+    300.9721374511719,
+    22.0
+   ],
+   [
+    0.0,
+    21.973989486694336,
+    249.81045532226562,
+    44.0
+   ],
+   [
+    0.0,
+    43.97399139404297,
+    296.78399658203125,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "scale2_14_inf",
+  "width": 151.17611694335938,
+  "height": 34.0,
+  "paraHeight": 34.0,
+  "longestLine": 151.17611694335938,
+  "minIntrinsicWidth": 76.28407287597656,
+  "maxIntrinsicWidth": 151.17611694335938,
+  "alphabeticBaseline": 27.125,
+  "didExceedMaxLines": false,
+  "lineCount": 1,
+  "lineStarts": [
+   0
+  ],
+  "lines": [
+   {
+    "width": 151.17611694335938,
+    "left": 0.0,
+    "baseline": 27.23883056640625,
+    "ascent": 27.125,
+    "descent": 6.76116943359375,
+    "height": 34.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.11383056640625,
+    151.17611694335938,
+    34.0
+   ]
+  ]
+ },
+ {
+  "id": "strut14_h1.5_w300",
+  "width": 300.0,
+  "height": 63.0,
+  "paraHeight": 63.0,
+  "longestLine": 299.5682373046875,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 16.809955596923828,
+  "didExceedMaxLines": false,
+  "lineCount": 3,
+  "lineStarts": [
+   0,
+   37,
+   85
+  ],
+  "lines": [
+   {
+    "width": 227.5796356201172,
+    "left": 0.0,
+    "baseline": 16.809955596923828,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 299.5682373046875,
+    "left": 0.0,
+    "baseline": 37.80995559692383,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 116.9517822265625,
+    "left": 0.0,
+    "baseline": 58.80995559692383,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    3.247455596923828,
+    231.5171356201172,
+    20.190540313720703
+   ],
+   [
+    0.0,
+    24.247455596923828,
+    303.5057373046875,
+    41.1905403137207
+   ],
+   [
+    0.0,
+    45.24745559692383,
+    116.9517822265625,
+    62.1905403137207
+   ]
+  ]
+ },
+ {
+  "id": "strut20_force_w300",
+  "width": 300.0,
+  "height": 96.0,
+  "paraHeight": 96.0,
+  "longestLine": 299.5682373046875,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 840.1593017578125,
+  "alphabeticBaseline": 19.375,
+  "didExceedMaxLines": false,
+  "lineCount": 4,
+  "lineStarts": [
+   0,
+   37,
+   85,
+   124
+  ],
+  "lines": [
+   {
+    "width": 227.5796356201172,
+    "left": 0.0,
+    "baseline": 19.17059326171875,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 299.5682373046875,
+    "left": 0.0,
+    "baseline": 43.17059326171875,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 292.7869873046875,
+    "left": 0.0,
+    "baseline": 67.17059326171875,
+    "ascent": 27.125,
+    "descent": 6.76116943359375,
+    "height": 34.0,
+    "hardBreak": false
+   },
+   {
+    "width": 8.411941528320312,
+    "left": 0.0,
+    "baseline": 91.17059326171875,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    5.60809326171875,
+    231.5171356201172,
+    22.551177978515625
+   ],
+   [
+    0.0,
+    29.60809326171875,
+    303.5057373046875,
+    46.551177978515625
+   ],
+   [
+    0.0,
+    53.60809326171875,
+    116.9517822265625,
+    70.55117797851562
+   ],
+   [
+    116.9517822265625,
+    40.04559326171875,
+    179.11654663085938,
+    73.9317626953125
+   ],
+   [
+    179.11654663085938,
+    53.60809326171875,
+    296.7244873046875,
+    70.55117797851562
+   ],
+   [
+    0.0,
+    77.60809326171875,
+    8.411941528320312,
+    94.55117797851562
+   ]
+  ]
+ },
+ {
+  "id": "strut_leading_w300",
+  "width": 300.0,
+  "height": 81.0,
+  "paraHeight": 81.0,
+  "longestLine": 299.5682373046875,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 19.5,
+  "didExceedMaxLines": false,
+  "lineCount": 3,
+  "lineStarts": [
+   0,
+   37,
+   85
+  ],
+  "lines": [
+   {
+    "width": 227.5796356201172,
+    "left": 0.0,
+    "baseline": 19.136474609375,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 299.5682373046875,
+    "left": 0.0,
+    "baseline": 46.136474609375,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 116.9517822265625,
+    "left": 0.0,
+    "baseline": 73.136474609375,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    5.573974609375,
+    231.5171356201172,
+    22.517059326171875
+   ],
+   [
+    0.0,
+    32.573974609375,
+    303.5057373046875,
+    49.517059326171875
+   ],
+   [
+    0.0,
+    59.573974609375,
+    116.9517822265625,
+    76.51705932617188
+   ]
+  ]
+ },
+ {
+  "id": "spans_mixed_w250",
+  "width": 250.0,
+  "height": 46.0,
+  "paraHeight": 46.0,
+  "longestLine": 220.75570678710938,
+  "minIntrinsicWidth": 60.40339660644531,
+  "maxIntrinsicWidth": 411.73583984375,
+  "alphabeticBaseline": 23.25,
+  "didExceedMaxLines": false,
+  "lineCount": 2,
+  "lineStarts": [
+   0,
+   27
+  ],
+  "lines": [
+   {
+    "width": 220.75570678710938,
+    "left": 0.0,
+    "baseline": 23.2047119140625,
+    "ascent": 23.25,
+    "descent": 5.7952880859375,
+    "height": 29.0,
+    "hardBreak": false
+   },
+   {
+    "width": 185.04261779785156,
+    "left": 1.0,
+    "baseline": 42.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    9.6422119140625,
+    37.446044921875,
+    26.585296630859375
+   ],
+   [
+    37.446044921875,
+    -0.0452880859375,
+    74.41764831542969,
+    29.0
+   ],
+   [
+    74.41764831542969,
+    9.6422119140625,
+    226.69320678710938,
+    26.585296630859375
+   ],
+   [
+    1.0,
+    29.056915283203125,
+    186.04261779785156,
+    46.0
+   ]
+  ]
+ },
+ {
+  "id": "spans_height_w200",
+  "width": 200.0,
+  "height": 49.0,
+  "paraHeight": 49.0,
+  "longestLine": 176.05398559570312,
+  "minIntrinsicWidth": 41.64204406738281,
+  "maxIntrinsicWidth": 385.95452880859375,
+  "alphabeticBaseline": 16.809955596923828,
+  "didExceedMaxLines": false,
+  "lineCount": 3,
+  "lineStarts": [
+   0,
+   28,
+   55
+  ],
+  "lines": [
+   {
+    "width": 176.05398559570312,
+    "left": 0.0,
+    "baseline": 16.809955596923828,
+    "ascent": 16.809955596923828,
+    "descent": 4.19004487991333,
+    "height": 21.0,
+    "hardBreak": false
+   },
+   {
+    "width": 161.69601440429688,
+    "left": 0.0,
+    "baseline": 32.20663833618164,
+    "ascent": 11.206636428833008,
+    "descent": 2.793362855911255,
+    "height": 14.0,
+    "hardBreak": false
+   },
+   {
+    "width": 40.32952880859375,
+    "left": 0.0,
+    "baseline": 46.20663833618164,
+    "ascent": 11.206636428833008,
+    "descent": 2.793362855911255,
+    "height": 14.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    3.247455596923828,
+    168.1591033935547,
+    20.190540313720703
+   ],
+   [
+    168.1591033935547,
+    3.247455596923828,
+    179.99148559570312,
+    20.190540313720703
+   ],
+   [
+    0.0,
+    18.64413833618164,
+    165.63351440429688,
+    35.587223052978516
+   ],
+   [
+    0.0,
+    32.64413833618164,
+    40.32952880859375,
+    49.587223052978516
+   ]
+  ]
+ },
+ {
+  "id": "center_short_w300",
+  "width": 33.508544921875,
+  "height": 17.0,
+  "paraHeight": 17.0,
+  "longestLine": 33.508544921875,
+  "minIntrinsicWidth": 33.508544921875,
+  "maxIntrinsicWidth": 33.508544921875,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 1,
+  "lineStarts": [
+   0
+  ],
+  "lines": [
+   {
+    "width": 33.508544921875,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    133.2457275390625,
+    0.056915283203125,
+    166.7542724609375,
+    17.0
+   ]
+  ]
+ },
+ {
+  "id": "right_short_min100_w300",
+  "width": 100.0,
+  "height": 17.0,
+  "paraHeight": 17.0,
+  "longestLine": 13.68182373046875,
+  "minIntrinsicWidth": 13.68182373046875,
+  "maxIntrinsicWidth": 13.68182373046875,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 1,
+  "lineStarts": [
+   0
+  ],
+  "lines": [
+   {
+    "width": 13.68182373046875,
+    "left": 86.31817626953125,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    286.31817626953125,
+    0.056915283203125,
+    300.0,
+    17.0
+   ]
+  ]
+ },
+ {
+  "id": "right_max2_ell_w200",
+  "width": 200.0,
+  "height": 34.0,
+  "paraHeight": 34.0,
+  "longestLine": 199.10231018066406,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": true,
+  "lineCount": 2,
+  "lineStarts": [
+   0,
+   27
+  ],
+  "lines": [
+   {
+    "width": 165.8523406982422,
+    "left": 34.14765930175781,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 187.6079864501953,
+    "left": 0.8976898193359375,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    34.14765930175781,
+    0.056915283203125,
+    203.9375,
+    17.0
+   ],
+   [
+    0.8976898193359375,
+    17.056915283203125,
+    200.0,
+    34.0
+   ]
+  ]
+ },
+ {
+  "id": "center_inf_lines",
+  "width": 110.58808898925781,
+  "height": 34.0,
+  "paraHeight": 34.0,
+  "longestLine": 110.58808898925781,
+  "minIntrinsicWidth": 41.76136779785156,
+  "maxIntrinsicWidth": 110.58808898925781,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 2,
+  "lineStarts": [
+   0,
+   9
+  ],
+  "lines": [
+   {
+    "width": 56.178985595703125,
+    "left": 27.204551696777344,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   },
+   {
+    "width": 110.58808898925781,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    27.204551696777344,
+    0.056915283203125,
+    83.38353729248047,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    110.58808898925781,
+    34.0
+   ]
+  ]
+ },
+ {
+  "id": "right_inf_short",
+  "width": 97.18464660644531,
+  "height": 22.0,
+  "paraHeight": 22.0,
+  "longestLine": 97.18464660644531,
+  "minIntrinsicWidth": 49.039764404296875,
+  "maxIntrinsicWidth": 97.18464660644531,
+  "alphabeticBaseline": 17.4375,
+  "didExceedMaxLines": false,
+  "lineCount": 1,
+  "lineStarts": [
+   0
+  ],
+  "lines": [
+   {
+    "width": 97.18464660644531,
+    "left": 0.0,
+    "baseline": 17.653533935546875,
+    "ascent": 17.4375,
+    "descent": 4.346466064453125,
+    "height": 22.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.216033935546875,
+    97.18464660644531,
+    22.0
+   ]
+  ]
+ },
+ {
+  "id": "justify_w250",
+  "width": 250.0,
+  "height": 51.0,
+  "paraHeight": 51.0,
+  "longestLine": 239.13356018066406,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 3,
+  "lineStarts": [
+   0,
+   37,
+   75
+  ],
+  "lines": [
+   {
+    "width": 250.0,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 250.0,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 177.386474609375,
+    "left": 0.0,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    253.9375,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    253.9375,
+    34.0
+   ],
+   [
+    0.0,
+    34.056915283203125,
+    177.386474609375,
+    51.0
+   ]
+  ]
+ },
+ {
+  "id": "relayout_300_200",
+  "width": 200.0,
+  "height": 68.0,
+  "paraHeight": 68.0,
+  "longestLine": 183.6704864501953,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 4,
+  "lineStarts": [
+   0,
+   27,
+   57,
+   85
+  ],
+  "lines": [
+   {
+    "width": 165.8523406982422,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 183.6704864501953,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 173.68756103515625,
+    "left": 0.0,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 116.9517822265625,
+    "left": 0.0,
+    "baseline": 64.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    169.7898406982422,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    187.6079864501953,
+    34.0
+   ],
+   [
+    0.0,
+    34.056915283203125,
+    177.62506103515625,
+    51.0
+   ],
+   [
+    0.0,
+    51.056915283203125,
+    116.9517822265625,
+    68.0
+   ]
+  ]
+ },
+ {
+  "id": "relayout_center_inf_150",
+  "width": 150.0,
+  "height": 34.0,
+  "paraHeight": 34.0,
+  "longestLine": 143.73867797851562,
+  "minIntrinsicWidth": 61.50852966308594,
+  "maxIntrinsicWidth": 183.43186950683594,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 2,
+  "lineStarts": [
+   0,
+   23
+  ],
+  "lines": [
+   {
+    "width": 143.73867797851562,
+    "left": 3.1306610107421875,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 35.75569152832031,
+    "left": 57.122154235839844,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    3.1306610107421875,
+    0.056915283203125,
+    150.8068389892578,
+    17.0
+   ],
+   [
+    57.122154235839844,
+    17.056915283203125,
+    92.87784576416016,
+    34.0
+   ]
+  ]
+ },
+ {
+  "id": "relayout_wide_then_wider",
+  "width": 36.33238220214844,
+  "height": 17.0,
+  "paraHeight": 17.0,
+  "longestLine": 36.33238220214844,
+  "minIntrinsicWidth": 36.33238220214844,
+  "maxIntrinsicWidth": 36.33238220214844,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 1,
+  "lineStarts": [
+   0
+  ],
+  "lines": [
+   {
+    "width": 36.33238220214844,
+    "left": -0.00000762939453125,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    231.83380126953125,
+    0.056915283203125,
+    268.16619873046875,
+    17.0
+   ]
+  ]
+ },
+ {
+  "id": "empty_14",
+  "width": 0.0,
+  "height": 17.0,
+  "paraHeight": 17.0,
+  "longestLine": -3.4028234663852886e+38,
+  "minIntrinsicWidth": 0.0,
+  "maxIntrinsicWidth": 0.0,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 0,
+  "lineStarts": [],
+  "lines": [],
+  "boxes": []
+ },
+ {
+  "id": "trailing_nl_14",
+  "width": 33.508544921875,
+  "height": 34.0,
+  "paraHeight": 34.0,
+  "longestLine": 33.508544921875,
+  "minIntrinsicWidth": 33.508544921875,
+  "maxIntrinsicWidth": 33.508544921875,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 2,
+  "lineStarts": [
+   0
+  ],
+  "lines": [
+   {
+    "width": 33.508544921875,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   },
+   {
+    "width": 0.0,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    33.508544921875,
+    17.0
+   ]
+  ]
+ },
+ {
+  "id": "long_word_ell_w100",
+  "width": 100.0,
+  "height": 17.0,
+  "paraHeight": 17.0,
+  "longestLine": 99.25283813476562,
+  "minIntrinsicWidth": 215.15061950683594,
+  "maxIntrinsicWidth": 215.15061950683594,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": true,
+  "lineCount": 1,
+  "lineStarts": [
+   0
+  ],
+  "lines": [
+   {
+    "width": 87.75851440429688,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    99.25283813476562,
+    17.0
+   ]
+  ]
+ },
+ {
+  "id": "long_word_wrap_w100",
+  "width": 100.0,
+  "height": 51.0,
+  "paraHeight": 51.0,
+  "longestLine": 97.72160339355469,
+  "minIntrinsicWidth": 215.15061950683594,
+  "maxIntrinsicWidth": 252.2187957763672,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 3,
+  "lineStarts": [
+   0,
+   16,
+   31
+  ],
+  "lines": [
+   {
+    "width": 97.72160339355469,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 93.62503051757812,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 60.872161865234375,
+    "left": 0.0,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    97.72160339355469,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    93.62503051757812,
+    34.0
+   ],
+   [
+    0.0,
+    34.056915283203125,
+    60.872161865234375,
+    51.0
+   ]
+  ]
+ },
+ {
+  "id": "w500_14_w200",
+  "width": 200.0,
+  "height": 68.0,
+  "paraHeight": 68.0,
+  "longestLine": 183.6704864501953,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 4,
+  "lineStarts": [
+   0,
+   27,
+   57,
+   85
+  ],
+  "lines": [
+   {
+    "width": 165.8523406982422,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 183.6704864501953,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 173.68756103515625,
+    "left": 0.0,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 116.9517822265625,
+    "left": 0.0,
+    "baseline": 64.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    169.7898406982422,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    187.6079864501953,
+    34.0
+   ],
+   [
+    0.0,
+    34.056915283203125,
+    177.62506103515625,
+    51.0
+   ],
+   [
+    0.0,
+    51.056915283203125,
+    116.9517822265625,
+    68.0
+   ]
+  ]
+ },
+ {
+  "id": "w800_14_w200",
+  "width": 200.0,
+  "height": 68.0,
+  "paraHeight": 68.0,
+  "longestLine": 192.50498962402344,
+  "minIntrinsicWidth": 84.203857421875,
+  "maxIntrinsicWidth": 674.5555419921875,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 4,
+  "lineStarts": [
+   0,
+   27,
+   57,
+   85
+  ],
+  "lines": [
+   {
+    "width": 172.36013793945312,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 192.50498962402344,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 178.53485107421875,
+    "left": 0.0,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 121.41619873046875,
+    "left": 0.0,
+    "baseline": 64.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    175.60658264160156,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    195.75144958496094,
+    34.0
+   ],
+   [
+    0.0,
+    34.056915283203125,
+    181.78131103515625,
+    51.0
+   ],
+   [
+    0.0,
+    51.056915283203125,
+    121.41619873046875,
+    68.0
+   ]
+  ]
+ },
+ {
+  "id": "w300_14_w200",
+  "width": 200.0,
+  "height": 68.0,
+  "paraHeight": 68.0,
+  "longestLine": 183.6704864501953,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 4,
+  "lineStarts": [
+   0,
+   27,
+   57,
+   85
+  ],
+  "lines": [
+   {
+    "width": 165.8523406982422,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 183.6704864501953,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 173.68756103515625,
+    "left": 0.0,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 116.9517822265625,
+    "left": 0.0,
+    "baseline": 64.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    169.7898406982422,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    187.6079864501953,
+    34.0
+   ],
+   [
+    0.0,
+    34.056915283203125,
+    177.62506103515625,
+    51.0
+   ],
+   [
+    0.0,
+    51.056915283203125,
+    116.9517822265625,
+    68.0
+   ]
+  ]
+ },
+ {
+  "id": "italic_14_w200",
+  "width": 200.0,
+  "height": 68.0,
+  "paraHeight": 68.0,
+  "longestLine": 183.6704864501953,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 4,
+  "lineStarts": [
+   0,
+   27,
+   57,
+   85
+  ],
+  "lines": [
+   {
+    "width": 165.8523406982422,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 183.6704864501953,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 173.68756103515625,
+    "left": 0.0,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 116.9517822265625,
+    "left": 0.0,
+    "baseline": 64.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    169.7898406982422,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    187.6079864501953,
+    34.0
+   ],
+   [
+    0.0,
+    34.056915283203125,
+    177.62506103515625,
+    51.0
+   ],
+   [
+    0.0,
+    51.056915283203125,
+    116.9517822265625,
+    68.0
+   ]
+  ]
+ },
+ {
+  "id": "hb_nofirst_h2_w300",
+  "width": 300.0,
+  "height": 75.0,
+  "paraHeight": 75.0,
+  "longestLine": 299.5682373046875,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 3,
+  "lineStarts": [
+   0,
+   37,
+   85
+  ],
+  "lines": [
+   {
+    "width": 227.5796356201172,
+    "left": 0.0,
+    "baseline": 13.413274765014648,
+    "ascent": 22.413272857666016,
+    "descent": 5.58672571182251,
+    "height": 28.0,
+    "hardBreak": false
+   },
+   {
+    "width": 299.5682373046875,
+    "left": 0.0,
+    "baseline": 41.413272857666016,
+    "ascent": 22.413272857666016,
+    "descent": 5.58672571182251,
+    "height": 28.0,
+    "hardBreak": false
+   },
+   {
+    "width": 116.9517822265625,
+    "left": 0.0,
+    "baseline": 69.41327667236328,
+    "ascent": 22.413272857666016,
+    "descent": 5.58672571182251,
+    "height": 28.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    -0.14922523498535156,
+    231.5171356201172,
+    16.793859481811523
+   ],
+   [
+    0.0,
+    27.85077476501465,
+    303.5057373046875,
+    44.793861389160156
+   ],
+   [
+    0.0,
+    55.85077667236328,
+    116.9517822265625,
+    72.79386138916016
+   ]
+  ]
+ },
+ {
+  "id": "hb_none_h2_even_w300",
+  "width": 300.0,
+  "height": 72.0,
+  "paraHeight": 72.0,
+  "longestLine": 299.5682373046875,
+  "minIntrinsicWidth": 80.00286865234375,
+  "maxIntrinsicWidth": 651.9746704101562,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 3,
+  "lineStarts": [
+   0,
+   37,
+   85
+  ],
+  "lines": [
+   {
+    "width": 227.5796356201172,
+    "left": 0.0,
+    "baseline": 13.090957641601562,
+    "ascent": 19.090957641601562,
+    "descent": 8.909042358398438,
+    "height": 28.0,
+    "hardBreak": false
+   },
+   {
+    "width": 299.5682373046875,
+    "left": 0.0,
+    "baseline": 41.09095764160156,
+    "ascent": 19.090957641601562,
+    "descent": 8.909042358398438,
+    "height": 28.0,
+    "hardBreak": false
+   },
+   {
+    "width": 116.9517822265625,
+    "left": 0.0,
+    "baseline": 68.61941528320312,
+    "ascent": 19.090957641601562,
+    "descent": 8.909042358398438,
+    "height": 28.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    -0.4715423583984375,
+    231.5171356201172,
+    16.471542358398438
+   ],
+   [
+    0.0,
+    27.528457641601562,
+    303.5057373046875,
+    44.47154235839844
+   ],
+   [
+    0.0,
+    55.056915283203125,
+    116.9517822265625,
+    72.0
+   ]
+  ]
+ },
+ {
+  "id": "frac_w75.5",
+  "width": 75.5,
+  "height": 34.0,
+  "paraHeight": 34.0,
+  "longestLine": 38.14204406738281,
+  "minIntrinsicWidth": 38.14204406738281,
+  "maxIntrinsicWidth": 75.58808898925781,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 2,
+  "lineStarts": [
+   0,
+   6
+  ],
+  "lines": [
+   {
+    "width": 33.508544921875,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 38.14204406738281,
+    "left": 0.0,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    37.446044921875,
+    17.0
+   ],
+   [
+    0.0,
+    17.056915283203125,
+    38.14204406738281,
+    34.0
+   ]
+  ]
+ },
+ {
+  "id": "frac_w75.6",
+  "width": 75.58808898925781,
+  "height": 17.0,
+  "paraHeight": 17.0,
+  "longestLine": 75.58808898925781,
+  "minIntrinsicWidth": 38.14204406738281,
+  "maxIntrinsicWidth": 75.58808898925781,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 1,
+  "lineStarts": [
+   0
+  ],
+  "lines": [
+   {
+    "width": 75.58808898925781,
+    "left": 0.0,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.0,
+    0.056915283203125,
+    75.58808898925781,
+    17.0
+   ]
+  ]
+ },
+ {
+  "id": "frac_ls0.3_w137.2",
+  "width": 137.2,
+  "height": 102.0,
+  "paraHeight": 102.0,
+  "longestLine": 135.75857543945312,
+  "minIntrinsicWidth": 83.3028564453125,
+  "maxIntrinsicWidth": 682.274658203125,
+  "alphabeticBaseline": 13.5625,
+  "didExceedMaxLines": false,
+  "lineCount": 6,
+  "lineStarts": [
+   0,
+   21,
+   37,
+   57,
+   75,
+   90
+  ],
+  "lines": [
+   {
+    "width": 135.75857543945312,
+    "left": 0.15000000596046448,
+    "baseline": 13.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 98.38356018066406,
+    "left": 0.15000000596046448,
+    "baseline": 30.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 127.64320373535156,
+    "left": 0.15000000596046448,
+    "baseline": 47.619415283203125,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 118.35284423828125,
+    "left": 0.15000000596046448,
+    "baseline": 64.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 97.64605712890625,
+    "left": 0.15000000596046448,
+    "baseline": 81.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": false
+   },
+   {
+    "width": 83.3028564453125,
+    "left": 0.15000000596046448,
+    "baseline": 98.61941528320312,
+    "ascent": 13.5625,
+    "descent": 3.380584716796875,
+    "height": 17.0,
+    "hardBreak": true
+   }
+  ],
+  "boxes": [
+   [
+    0.15000000596046448,
+    0.056915283203125,
+    140.1460723876953,
+    17.0
+   ],
+   [
+    0.15000000596046448,
+    17.056915283203125,
+    102.77106475830078,
+    34.0
+   ],
+   [
+    0.15000000596046448,
+    34.056915283203125,
+    132.0306854248047,
+    51.0
+   ],
+   [
+    0.15000000596046448,
+    51.056915283203125,
+    122.74036407470703,
+    68.0
+   ],
+   [
+    0.15000000596046448,
+    68.05691528320312,
+    102.03360748291016,
+    85.0
+   ],
+   [
+    0.15000000596046448,
+    85.05691528320312,
+    83.4528579711914,
+    102.0
+   ]
+  ]
+ }
+]
