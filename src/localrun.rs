@@ -1195,6 +1195,9 @@ fn start_export(app: &mut FlowApp, ctx: &egui::Context) {
                     for l in crate::settings::patch_permissions(&dir, &perms) {
                         say(l);
                     }
+                    for l in crate::project_settings::patch_admob(&project, &dir) {
+                        say(l);
+                    }
                     match crate::platform_settings::patch(&project, &dir) {
                         Ok(kept) => for file in kept { say(format!("[CLI WARN] Kept your changes in {file}")); },
                         Err(error) => { say(format!("[CLI ERROR] Platform configuration failed: {error}")); code = 1; }

@@ -91,6 +91,93 @@ pub fn string_dart(value: &str, project: &Project) -> String {
     result.push('\'');
     result
 }
+/// What makes a custom code file not Dart, found without the analyzer (the builder's « Code analyzer is up and
+/// running » never analyzed anything): a character Dart can't read outside a string or a comment (tasks'
+/// customAction1 kept a line « è¨olpèok » and the export said ok), a bracket closed by another or never closed, a
+/// string or a comment never closed. "line L: …", or None.
+pub fn syntax_error(source: &str) -> Option<String> {
+    let chars: Vec<char> = source.chars().collect();
+    let mut line = 1;
+    let mut i = 0;
+    // Open brackets (with their line) and, for each `${` of a string, the string to go back to.
+    enum Open { Bracket(char, usize), Interpolation(char, bool, bool, usize) }
+    let mut open: Vec<Open> = vec![];
+    // Inside a string: (quote, triple, raw, line it started on).
+    let mut string: Option<(char, bool, bool, usize)> = None;
+    let at = |i: usize, s: &str| chars[i..].iter().take(s.chars().count()).copied().eq(s.chars());
+    while i < chars.len() {
+        let c = chars[i];
+        if let Some((q, triple, raw, start)) = string {
+            let close: String = if triple { [q; 3].iter().collect() } else { q.to_string() };
+            if c == '\n' {
+                if !triple { return Some(format!("line {start}: a string isn't closed on its line")); }
+                line += 1;
+            } else if !raw && c == '\\' {
+                if chars.get(i + 1) == Some(&'\n') { line += 1; }
+                i += 2;
+                continue;
+            } else if !raw && at(i, "${") {
+                open.push(Open::Interpolation(q, triple, raw, start));
+                string = None;
+                i += 2;
+                continue;
+            } else if at(i, &close) {
+                string = None;
+                i += close.chars().count();
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+        if at(i, "//") {
+            while i < chars.len() && chars[i] != '\n' { i += 1; }
+            continue;
+        }
+        if at(i, "/*") {
+            let (start, mut depth) = (line, 0);
+            while i < chars.len() {
+                if at(i, "/*") { depth += 1; i += 2; continue; }
+                if at(i, "*/") { depth -= 1; i += 2; if depth == 0 { break; } continue; }
+                if chars[i] == '\n' { line += 1; }
+                i += 1;
+            }
+            if depth > 0 { return Some(format!("line {start}: a /* comment isn't closed")); }
+            continue;
+        }
+        let raw = c == 'r' && matches!(chars.get(i + 1), Some('\'' | '"')) && !chars.get(i.wrapping_sub(1)).is_some_and(|p| i > 0 && (p.is_ascii_alphanumeric() || *p == '_' || *p == '$'));
+        let quote_at = if raw { i + 1 } else { i };
+        if let Some(&q) = chars.get(quote_at).filter(|q| matches!(q, '\'' | '"')).filter(|_| raw || c == '\'' || c == '"') {
+            let triple = at(quote_at, &[q; 3].iter().collect::<String>());
+            string = Some((q, triple, raw, line));
+            i = quote_at + if triple { 3 } else { 1 };
+            continue;
+        }
+        match c {
+            '\n' => line += 1,
+            '(' | '[' | '{' => open.push(Open::Bracket(c, line)),
+            ')' | ']' | '}' => {
+                let want = match c { ')' => '(', ']' => '[', _ => '{' };
+                match open.pop() {
+                    Some(Open::Bracket(o, _)) if o == want => {}
+                    Some(Open::Interpolation(q, triple, raw, start)) if c == '}' => string = Some((q, triple, raw, start)),
+                    Some(Open::Bracket(o, l)) => return Some(format!("line {line}: {c} closes the {o} of line {l}")),
+                    _ => return Some(format!("line {line}: {c} closes nothing")),
+                }
+            }
+            c if c.is_ascii() && (c.is_ascii_graphic() || c.is_ascii_whitespace()) => {}
+            '\u{feff}' | '\u{a0}' => {}
+            c => return Some(format!("line {line}: « {c} » isn't Dart outside a string or a comment")),
+        }
+        i += 1;
+    }
+    if let Some((_, _, _, start)) = string { return Some(format!("line {start}: a string isn't closed")); }
+    match open.pop() {
+        Some(Open::Bracket(o, l)) => Some(format!("line {l}: this {o} is never closed")),
+        Some(Open::Interpolation(_, _, _, l)) => Some(format!("line {l}: a ${{ of a string is never closed")),
+        None => None,
+    }
+}
+
 pub fn label(category: &str) -> &str {
     match category {
         "Actions" => "Custom Actions",
@@ -418,6 +505,14 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
     }
     if let Some(key) = value.strip_prefix("{{").and_then(|v| v.strip_suffix("}}")) {
         let key = key.trim();
+        // A code expression (crate::code_expr): its names read as `{{name}}` is; one that can't be read is an error of
+        // the project (crate::diagnostics), written null.
+        if let Some(source) = crate::code_expr::of_key(key) {
+            return match crate::code_expr::parse(source) {
+                Ok(e) => crate::code_expr::dart(&e, &|name: &str| value_dart(&format!("{{{{{name}}}}}"), &Parameter::default(), project)),
+                Err(_) => "null".into(),
+            };
+        }
         // A widget's value ({{widget:57}}).
         if let Some(id) = crate::variable_sources::widget_ref(key) {
             return crate::variable_sources::widget_value_dart(id, project);
@@ -1004,6 +1099,31 @@ pub fn sample_project() -> Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Custom code that isn't Dart is an error of the project that blocks the export (it said ok for tasks'
+    /// customAction1 and its stray « è¨olpèok » line), said with its line; every other custom file of the test projects
+    /// reads well (strings, raw strings, interpolations, nested comments).
+    #[test]
+    fn custom_code_that_isnt_dart_is_said() {
+        assert_eq!(syntax_error("void f() {\n  return;\n\nè¨olpèok\n}\n").as_deref(), Some("line 4: « è » isn't Dart outside a string or a comment"));
+        assert_eq!(syntax_error("void f() {\n  g(1];\n}").as_deref(), Some("line 2: ] closes the ( of line 2"));
+        assert_eq!(syntax_error("void f() {\n").as_deref(), Some("line 1: this { is never closed"));
+        assert_eq!(syntax_error("var s = 'été';").as_deref(), None);
+        assert_eq!(syntax_error("var s = 'a ${b.map((x) { return '${x}}'; })} c'; /* /* été */ */ // é\nvar r = r'\\d{'; var t = '''\n{ é\n''';").as_deref(), None);
+        assert_eq!(syntax_error("var s = 'open;\n").as_deref(), Some("line 1: a string isn't closed on its line"));
+        let mut found = vec![];
+        let mut projects = vec![crate::codegen::kitchen_sink()];
+        for f in std::fs::read_dir("golden/projects").unwrap().flatten() {
+            projects.push(crate::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
+        }
+        for p in &projects {
+            for file in p.custom_code.iter().filter(|f| f.category != "Cloud Functions") {
+                if let Some(e) = syntax_error(&file.source) { found.push(format!("{} › {}: {e}", p.name, file.name)); }
+            }
+        }
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].ends_with("customAction1: line 8: « è » isn't Dart outside a string or a comment"), "{found:?}");
+    }
 
     #[test]
     fn definitions_preserve_bodies_and_old_projects_load() {

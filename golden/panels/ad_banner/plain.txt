@@ -5,7 +5,7 @@ rect 1457 15.5 1 16 fill 46464646 stroke 0 00000000
 rect 1421 8.5 36 30 fill 4b39efff stroke 0 00000000
 text 1429.5 14 b4b4b4ff "\u{e0ee}"
 rect 1394 11.5 19 24 fill 00000000 stroke 0 00000000
-text 1394 14 b4b4b4ff "\u{e0ba}"
+text 1394 14 5a5a5a80 "\u{e0ba}"
 rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
 text 1364 14.5 b4b4b4ff "\u{e999}"
 rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
@@ -13,15 +13,18 @@ text 1334 14.5 b4b4b4ff "\u{e093}"
 rect 1447.4 8974 44.6 24 fill 00000000 stroke 0 00000000
 text 1447.4 8979 b4b4b4ff "\u{e0f1}"
 text 1465.4 8978.5 b4b4b4ff "Help"
-rect 1361.8 8974 75.5 24 fill 00000000 stroke 0 00000000
-text 1361.8 8979 b4b4b4ff "\u{e226}"
-text 1379.8 8978.5 b4b4b4ff "No issues"
-rect 1261.3 8974 90.5 24 fill 00000000 stroke 0 00000000
-text 1261.3 8979 b4b4b4ff "\u{e1c2}"
-text 1279.3 8978.5 b4b4b4ff "Suggestions"
-rect 1169.8 8974 81.5 24 fill 00000000 stroke 0 00000000
-text 1169.8 8979 b4b4b4ff "\u{e117}"
-text 1187.8 8978.5 b4b4b4ff "Comments"
+rect 1381.7 8974 55.7 24 fill 00000000 stroke 0 00000000
+text 1381.7 8979 b4b4b4ff "\u{e077}"
+text 1399.7 8978.5 b4b4b4ff "1 Error"
+rect 1299.2 8974 72.5 24 fill 00000000 stroke 0 00000000
+text 1299.2 8979 b4b4b4ff "\u{e193}"
+text 1317.2 8978.5 b4b4b4ff "Warnings"
+rect 1198.7 8974 90.5 24 fill 00000000 stroke 0 00000000
+text 1198.7 8979 b4b4b4ff "\u{e1c2}"
+text 1216.7 8978.5 b4b4b4ff "Suggestions"
+rect 1107.1 8974 81.5 24 fill 00000000 stroke 0 00000000
+text 1107.1 8979 b4b4b4ff "\u{e117}"
+text 1125.1 8978.5 b4b4b4ff "Comments"
 shape inf inf -inf -inf
 shape inf inf -inf -inf
 rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
@@ -141,8 +144,16 @@ text 1461.5 963.5 969aa1ff "\u{e06f}"
 line 1149 994 1477 994 1 2a2c31ff
 text 1149 1013 e6e7eaff "AdBanner Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
-text 1149 1039 e6e7eaff "Ads need an ad account; the canvas and the export show a stand-in of the banner's size."
-line 1149 1080 1477 1080 1 2a2c31ff
+text 1149 1039 e6e7eaff "An ad banner needs the AdMob app keys (Settings › AdMob) and an ad unit ID for each platform. Run with test ads until your AdMob app passes review: the ad unit IDs may then stay empty."
+text 1149 1105 e6e7eaff "iOS Ad Unit ID"
+rect 1149 1126 288 20 fill 16191dff stroke 1 333c43ff
+text 1153 1128 8a8b8c99 "ca-app-pub-…/…"
+text 1153 1128 e6e7eaff ""
+text 1149 1152 e6e7eaff "Android Ad Unit ID"
+rect 1149 1173 288 20 fill 16191dff stroke 1 333c43ff
+text 1153 1175 8a8b8c99 "ca-app-pub-…/…"
+text 1153 1175 e6e7eaff ""
+line 1149 1204 1477 1204 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

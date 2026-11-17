@@ -2213,7 +2213,11 @@ pub fn resolve_vars(text: &str, vars: &std::collections::HashMap<String, String>
         out.push_str(&rest[..i]);
         if let Some(j) = rest[i..].find("}}") {
             let key = rest[i + 2..i + j].trim();
-            out.push_str(vars.get(key).map(|s| s.as_str()).unwrap_or(""));
+            match crate::code_expr::of_key(key) {
+                // A code expression (crate::code_expr), computed with the variables' values.
+                Some(source) => out.push_str(&crate::code_expr::parse(source).ok().and_then(|e| crate::code_expr::eval(&e, vars)).unwrap_or_default()),
+                None => out.push_str(vars.get(key).map(|s| s.as_str()).unwrap_or("")),
+            }
             rest = &rest[i + j + 2..];
         } else {
             out.push_str(&rest[i..]);

@@ -248,6 +248,9 @@ pub fn actions() -> String {
         dart_of(&Action::UpdateAppState { variable: "items".into(), op: StateOp::AddToList, value: "{{newItem}}".into(), index: String::new() }),
         dart_of(&Action::UpdateAppState { variable: "items".into(), op: StateOp::SetAtIndex, value: "Milk".into(), index: "0".into() })));
     out.push_str("\nValues: a field holding a value is text: '42', 'true', 'Hello'. In text, {{name}} inserts a variable: an app state or page state variable, a constant, an earlier action's result, an action input of the trigger ('reorderableOldIndex' and 'reorderableNewIndex' on 'OnReorder'). The whole value '{{name}}' is that variable itself.\n\n");
+    out.push_str("**A code expression** (FlutterFlow's Code Expression) computes a value: `{{= …}}` with names of variables (as in {{name}}), numbers, 'text', true / false, `+ - * / %`, comparisons, `&& || !`, `cond ? a : b`, parentheses, an item of a list `items[i]` and `.length`; no calls. For example `{{= count * 2}}`, `{{= items[items.length - 1]}}`.\n\n");
+    out.push_str(&format!("**Moving an item of a reorderable list** (its 'OnReorder', no custom action needed): insert the item at the new index, then remove it from its old place, which moved by one when it was after the new index:\n`{}`\n\n",
+        reorder_example("tasks").iter().map(dart_of).collect::<Vec<_>>().join(", ")));
     out.push_str(&format!("**A widget's value** (what the person typed or chose: a TextField's text, a Switch's or Checkbox's state, a Slider's value, a DropDown's choice…) is `{{{{{WIDGET_REF}57}}}}`, 57 being the widget's id, or `{{{{{WIDGET_REF}emailField}}}}` with the widget's name (`name: 'emailField'` on it: a new widget has no id yet); a widget of the same page or component. For example `{}` and, in a condition, left `'{WIDGET_REF}emailField'`. The files write the id back.\n\n",
         dart_of(&Action::UpdateAppState { variable: "userEmail".into(), op: StateOp::Set, value: format!("{{{{{WIDGET_REF}emailField}}}}"), index: String::new() })));
     out.push_str("### Conditions (Conditional, Loop)\n\n");
@@ -266,6 +269,15 @@ pub fn actions() -> String {
         out.push('\n');
     }
     out
+}
+
+/// The On Reorder actions that move the item of the app state list `list` (crate::code_expr): Insert at Index at the new
+/// index the item at the old one, then Remove from Index its old place (one further when it was after the new index).
+pub fn reorder_example(list: &str) -> [Action; 2] {
+    [
+        Action::UpdateAppState { variable: list.into(), op: StateOp::InsertAtIndex, value: format!("{{{{= {list}[reorderableOldIndex]}}}}"), index: "{{reorderableNewIndex}}".into() },
+        Action::UpdateAppState { variable: list.into(), op: StateOp::RemoveAtIndex, value: String::new(), index: "{{= reorderableOldIndex < reorderableNewIndex ? reorderableOldIndex : reorderableOldIndex + 1}}".into() },
+    ]
 }
 
 fn binding(source: Source, name: &str, page: Option<u64>) -> Binding {
@@ -332,7 +344,7 @@ pub fn dynamic() -> String {
     let mut out = String::from("## Generated (dynamic) children\n\n");
     out.push_str(&format!("{} can repeat their first child for each item of a list:\n\n```dart\nListView(\n  inspector: {{'dynamic': {}}},\n  children: [\n    Text(bindings: {{'text': {}}}),\n  ],\n)\n```\n\n",
         kinds.join(", "), dynamic_example(), dart_of(&Binding::new(Source::DynamicItem, "task"))));
-    out.push_str("- variable: the item's name in the child (a Dart name of 2 letters or more); its index is `<variable>Index`.\n- value: a binding to a list: an app state list, a page state list, a query's rows ('BackendQuery').\n- max_items: show at most this many (left out: all).\n- The first child is the template, repeated: bind its props to the item with source 'DynamicItem' (see bindings). A ListView with reorderable: true needs generated children; its 'OnReorder' actions read {{reorderableOldIndex}} and {{reorderableNewIndex}}.\n");
+    out.push_str("- variable: the item's name in the child (a Dart name of 2 letters or more); its index is `<variable>Index`.\n- value: a binding to a list: an app state list, a page state list, a query's rows ('BackendQuery').\n- max_items: show at most this many (left out: all).\n- The first child is the template, repeated: bind its props to the item with source 'DynamicItem' (see bindings). A ListView with reorderable: true needs generated children; its 'OnReorder' actions read {{reorderableOldIndex}} and {{reorderableNewIndex}} (moving the item: see 'actions', « Moving an item of a reorderable list »).\n");
     out
 }
 

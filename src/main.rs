@@ -2,6 +2,7 @@
 //! Run with `--screenshot <file.png>` to draw about 120 frames, save the window and quit.
 
 mod status_rules;
+mod code_expr;
 mod light_editor;
 mod shader_canvas;
 mod audit;

@@ -88,6 +88,11 @@ bindings, dynamic, animations, page, components, variables). Read it before writ
   `{'NavigateTo': {'page': 12}}`, `{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}`,
   `{'UpdateAppState': {'variable': 'items', 'op': 'AddToList', 'value': '{{newItem}}'}}`, `'NavigateBack'`, or any
   action of the builder's catalogue: `{'Do': {'kind': 'navigate_to', 'params': {'page': '12', 'transition': 'Fade'}}}`.
+- **A code expression** computes a value: `'{{= count * 2}}'`, `'{{= tasks[reorderableOldIndex]}}'` (names, numbers,
+  `+ - * / %`, comparisons, `&& || !`, `? :`, `list[i]`, `.length`). A reorderable list moves its item in its
+  `OnReorder` with Update App State alone: Insert at Index `{{reorderableNewIndex}}` the value
+  `{{= tasks[reorderableOldIndex]}}`, then Remove from Index
+  `{{= reorderableOldIndex < reorderableNewIndex ? reorderableOldIndex : reorderableOldIndex + 1}}`.
 - **A widget's value in an action** (what was typed or chosen): `'{{widget:57}}'`, or `'{{widget:emailField}}'` with
   the widget's `name:` (a new widget has no id yet; the file gets the id back); `'widget:57'` as a condition's left.
 - **Animations**: `animations: [{'trigger': 'OnPageLoad', 'effect': 'Fade', 'duration_ms': 800}]` (what is left out

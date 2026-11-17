@@ -9,7 +9,7 @@ mod tests {
     use crate::model::*;
 
     #[test]
-    #[ignore]
+    #[ignore = "review aid: writes target/rebuild-panel-labels.json"]
     fn dump_panel_labels() {
         let mut out = serde_json::Map::new();
         let kinds: Vec<Kind> = {
