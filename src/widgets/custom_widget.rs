@@ -2,19 +2,17 @@
 //! (Custom Code › Widgets, crate::custom), exported as `custom_widgets.<Name>(width:, height:, <parameter>: <value>, …)`
 //! (every page and component file imports `/custom_code/widgets/index.dart` as `custom_widgets`, `IMPORT`). Each value
 //! is the text the panel keeps by parameter name (`custom_args`, crate::custom::value_dart); an Action parameter is
-//! connected to a trigger whose action flow becomes the callback (`() async {…}`, else `null`), and a flow on On Tap
-//! connected so isn't put in a gesture around the widget (`tap_is_a_callback`). With Enforce Width and Height (on for a
-//! new one), a `Container(width:, height:)` holds it (`enforced_size`, written by `Gen::node_inner` with the other
-//! wrappers). A definition left out of compilation, or none, leaves `const SizedBox.shrink()` and a comment (`MISSING`).
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the Container of Enforce Width and Height reads neither % nor a
-//! variable (`Container(width: 50.0, …)` around a widget 50 % of the screen wide); a flow connected to a callback other
-//! than On Tap is also written in the gesture around the widget.
+//! connected to a trigger whose action flow becomes the callback (`() async {…}`, else `null`), and a flow connected so
+//! isn't put in a gesture around the widget (`callback_triggers`). With Enforce Width and Height (on for a new one), a
+//! `Container(width:, height:)` of the widget's size (a share of the screen, a variable) holds it (`enforced_size`,
+//! written by `Gen::node_inner` with the other wrappers). A definition left out of compilation (a warning, `rules`), or
+//! none (an error), leaves `const SizedBox.shrink()` and a comment (`MISSING`). Drawing the panel stores nothing
+//! (crate::custom::arguments_ui stores a value once edited).
 
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::app::{MUTED, RED};
-use crate::codegen::{dim, pascal, Gen};
+use crate::codegen::{pascal, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node, Project, SizeMode, Trigger};
 use egui::{RichText, Ui};
@@ -24,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CustomWidget,
     description: "A widget of the project's custom code (Custom Code › Widgets), exported as `custom_widgets.<widgetName>(width:, height:, <parameter>: <value>, …)`. `parameters` are the values by parameter name, each the text the panel keeps (\"Rate us\", \"4\", \"true\", \"[\\\"a\\\"]\", \"{{variable}}\"); an Action parameter's value is the trigger (\"On Tap\", \"On Long Press\"…) whose action flow of this widget becomes the callback. The size is the widget's width / height; with enforceWidthAndHeight a Container of that size holds it.",
     props: &PROPS,
-    rules: super::no_rules,
+    rules,
     panel: &PANEL,
     sections: &SECTIONS,
 };
@@ -116,22 +114,36 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
 }
 
 /// Enforce Width and Height (original custom-widget inspector help at 0x41afec0): the first line of the Container
-/// holding the widget, `Container(width: …, height: …, child:`, its stored size (null when automatic).
-pub fn enforced_size(n: &Node) -> Option<String> {
+/// holding the widget, `Container(width: …, height: …, child:`, the size the widget gets (a share of the screen, a
+/// variable: Gen::dimension; null when automatic).
+pub fn enforced_size(g: &Gen, n: &Node) -> Option<String> {
     if n.kind != Kind::CustomWidget || !n.props.enforce_custom_widget_dimensions {
         return None;
     }
-    let width = dim(n.props.width_mode, n.props.width).unwrap_or("null".into());
-    let height = dim(n.props.height_mode, n.props.height).unwrap_or("null".into());
+    let p = &n.props;
+    let width = g.dimension(p, "width", p.width_mode, p.width).unwrap_or("null".into());
+    let height = g.dimension(p, "height", p.height_mode, p.height).unwrap_or("null".into());
     Some(format!("Container(width: {width}, height: {height}, child:"))
 }
 
-/// Whether one of the widget's Action parameters is connected to On Tap: its On Tap flow is then that callback, not a
-/// gesture around the widget.
-pub fn tap_is_a_callback(project: &Project, n: &Node) -> bool {
-    n.kind == Kind::CustomWidget
-        && crate::custom::find(project, "Widgets", &n.props.custom_name)
-            .is_some_and(|file| file.parameters.iter().any(|p| p.ty == "Action" && n.props.custom_args.get(&p.name).is_some_and(|v| v == Trigger::OnTap.label())))
+/// The triggers the widget's Action parameters are connected to (a custom widget's, a component instance's: crate::
+/// widgets::component_ref::callback_triggers): their flows are those callbacks, not gestures around the widget.
+pub fn callback_triggers(project: &Project, n: &Node) -> Vec<Trigger> {
+    if n.kind == Kind::ComponentRef { return super::component_ref::callback_triggers(project, n); }
+    if n.kind != Kind::CustomWidget { return vec![]; }
+    let Some(file) = crate::custom::find(project, "Widgets", &n.props.custom_name) else { return vec![] };
+    file.parameters.iter().filter(|p| p.ty == "Action")
+        .filter_map(|p| n.props.custom_args.get(&p.name).and_then(|v| Trigger::ALL.iter().copied().find(|t| t.label() == v)))
+        .collect()
+}
+
+/// A custom widget whose definition is left out of compilation ("Exclude from compilation"): the export leaves an empty
+/// space (`MISSING`), a warning says so.
+fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
+    match crate::custom::find(project, "Widgets", &n.props.custom_name) {
+        Some(file) if file.exclude => vec![(1, format!("Custom widget '{}' is excluded from compilation: the export leaves an empty space.", file.name))],
+        _ => vec![],
+    }
 }
 
 /// A custom widget naming no widget of the custom code. crate::custom::project_errors checks it with the project's
@@ -188,5 +200,57 @@ mod tests {
         set(&mut p, json!({ "widgetName": "Gone" })).unwrap();
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains(super::MISSING));
         assert!(set(&mut p, json!({ "enforceWidthAndHeight": "yes" })).is_err());
+    }
+
+    /// Enforce Width and Height reads % and the size's variable; a flow connected to a callback (On Long Press) isn't also
+    /// a gesture around the widget; a definition left out of compilation gives a warning.
+    #[test]
+    fn enforced_size_callbacks_and_excluded_definitions() {
+        use crate::model::{Action, ActionFlow, Trigger, VarType, Variable};
+        let mut p = crate::custom::sample_project();
+        p.app_state.push(Variable::new("value", VarType::Double, "4"));
+        let file = p.custom_code.iter_mut().find(|f| f.name == "WelcomeCard").unwrap();
+        file.parameters.push(crate::custom::Parameter { name: "onClear".into(), ty: "Action".into(), ..Default::default() });
+        let mut w = Node::new(Kind::CustomWidget);
+        w.props.custom_name = "WelcomeCard".into();
+        w.props.custom_args.insert("onClear".into(), "On Long Press".into());
+        w.props.width = 50.0;
+        w.props.width_mode = crate::model::SizeMode::Fixed;
+        w.props.spec.insert("width_unit".into(), "%".into());
+        w.props.bindings.insert("height".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value" })).unwrap());
+        w.flows.push(ActionFlow { trigger: Trigger::OnLongPress, actions: vec![Action::ShowSnackBar { message: "Cleared".into(), millis: 4000 }] });
+        let id = w.id;
+        p.pages[0].root.children.push(w);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (FFAppState().value).toDouble(), child:\n"), "{code}");
+        assert!(!code.contains("onLongPress:") && code.contains("onClear: () async {"), "{code}");
+        let node = p.pages[0].root.find(id).unwrap();
+        assert!(super::rules(&p, node).is_empty());
+        p.custom_code.iter_mut().find(|f| f.name == "WelcomeCard").unwrap().exclude = true;
+        let node = p.pages[0].root.find(id).unwrap();
+        assert_eq!(super::rules(&p, node), [(1, "Custom widget 'WelcomeCard' is excluded from compilation: the export leaves an empty space.".to_string())]);
+    }
+
+    /// Selecting a custom widget (its panel drawn) leaves its parameter values as they are: none is added empty.
+    #[test]
+    fn selecting_a_custom_widget_changes_nothing() {
+        use crate::app::{FlowApp, LeftTab, RightTab};
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut p = crate::custom::sample_project();
+        let file = p.custom_code.iter_mut().find(|f| f.name == "WelcomeCard").unwrap();
+        file.parameters.push(crate::custom::Parameter { name: "subtitle".into(), ..Default::default() });
+        let mut w = Node::new(Kind::CustomWidget);
+        w.props.custom_name = "WelcomeCard".into();
+        let id = w.id;
+        p.pages[0].root.children.push(w);
+        app.open_project(p, None);
+        let before = app.project.clone();
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        for _ in 0..3 { crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 2000.0], vec![]); }
+        assert_eq!(app.project.pages[0].root.find(id).unwrap().props.custom_args, before.pages[0].root.find(id).unwrap().props.custom_args);
     }
 }

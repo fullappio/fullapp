@@ -1,12 +1,11 @@
 //! StaticMap in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a Mapbox Static Images picture
 //! (Image.network in a ClipRRect) whose URL is built from the panel: the style, a marker (an image URL, else a pin of
 //! the marker colour), the location, zoom, rotation and tilt, the stored size (clamped to Mapbox's 1…1280) and the API
-//! key. No package or helper class. Its rows are spec rows (`ROWS`); Width and Height are the widget's own stored
-//! `width` / `height` (the size pair), common stored fields.
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the size is exported as the stored numbers (in % or ∞ too) and its ⚙
-//! isn't read; a variable on the zoom, rotation or tilt is written into the URL's text; the ⚙ of the key, the
-//! location, the marker colour and URL aren't exported, nor Cached.
+//! key; a value set from a variable (its ⚙) is interpolated in the URL (`${…}`). With Cached on, CachedNetworkImage
+//! (cached_network_image, crate::widgets::image::uses_cached_images). Its rows are spec rows (`ROWS`); Width and Height
+//! are the widget's own stored `width` / `height` (the size pair), common stored fields: the picture's size, and the
+//! URL's in pixels (a share of the screen, the screen for ∞, or a variable, worked out at run time). Without an API
+//! key (nor its ⚙) the project lists a warning (`rules`), as the canvas shows one.
 
 use super::panel::{spec_rows, Editor, Row};
 use super::video_player::{FITS, FIT_NAMES};
@@ -21,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "A static map picture from Mapbox (Image.network of a Static Images URL in a ClipRRect): the API key, location, style, zoom, tilt, rotation, a \
         marker (a colour or an image URL), the corners and box fit. Width and Height are the widget's stored width / height (the picture's size in pixels).",
     props: &PROPS,
-    rules: super::no_rules,
+    rules,
     panel: &PANEL,
     sections: &[],
 };
@@ -48,22 +47,22 @@ pub(crate) static ROWS: &[R] = &[
 const STYLES: &[(&str, &str)] = &[("Light", "light"), ("Dark", "dark"), ("Streets", "streets"), ("Outdoors", "outdoors"), ("Satellite", "satellite")];
 
 static PROPS: [PropSpec; 12] = [
-    spec_prop!("apiKey", "Mapbox API Key", PropType::Text, SpecValue::Text, "key", Some("key"), "the access token (trimmed); null: none; its ⚙ isn't exported"),
-    spec_prop!("lat", "Location (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lat", Some("lat"), "the latitude, kept as written; null: 9.341465; its ⚙ isn't exported"),
-    spec_prop!("lng", "Location (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lng", Some("lng"), "the longitude, kept as written; null: -79.891704; its ⚙ isn't exported"),
+    spec_prop!("apiKey", "Mapbox API Key", PropType::Text, SpecValue::Text, "key", Some("key"), "the access token (trimmed); null: none; without one (nor its ⚙) the project lists a warning"),
+    spec_prop!("lat", "Location (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lat", Some("lat"), "the latitude, kept as written; null: 9.341465; \"\": 9.341465"),
+    spec_prop!("lng", "Location (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lng", Some("lng"), "the longitude, kept as written; null: -79.891704; \"\": -79.891704"),
     // Not `style`: the stored one is a text style.
     spec_prop!("mapStyle", "Map Style", PropType::Choice(&["light", "dark", "streets", "outdoors", "satellite"]), SpecValue::Choice(STYLES), "style", None,
         "the Mapbox style; null: light"),
-    spec_prop!("zoom", "Map Zoom", PropType::Number, SpecValue::Number, "zoom", Some("zoom"), "null: 12; a variable is written into the URL's text"),
-    spec_prop!("tilt", "Map Tilt", PropType::Number, SpecValue::Number, "tilt", Some("tilt"), "the pitch in degrees; null: 0; a variable is written into the URL's text"),
-    spec_prop!("rotation", "Map Rotation", PropType::Number, SpecValue::Number, "rotation", Some("rotation"), "the bearing in degrees; null: 0; a variable is written into the URL's text"),
+    spec_prop!("zoom", "Map Zoom", PropType::Number, SpecValue::Number, "zoom", Some("zoom"), "null: 12; its variable is interpolated in the URL"),
+    spec_prop!("tilt", "Map Tilt", PropType::Number, SpecValue::Number, "tilt", Some("tilt"), "the pitch in degrees; null: 0; its variable is interpolated in the URL"),
+    spec_prop!("rotation", "Map Rotation", PropType::Number, SpecValue::Number, "rotation", Some("rotation"), "the bearing in degrees; null: 0; its variable is interpolated in the URL"),
     spec_prop!("markerColor", "Map Marker Color", PropType::Color, SpecValue::Color, "marker_color", Some("marker_color"),
-        "a pin of this colour at the location (a theme colour as the theme's light value); null or \"\": no pin; its ⚙ isn't exported"),
+        "a pin of this colour at the location (a theme colour as the theme's light value); null or \"\": no pin"),
     spec_prop!("markerUrl", "Map Marker URL", PropType::Text, SpecValue::Text, "marker_url", Some("marker_url"),
-        "an image marker at the location, before the colour; null: none; its ⚙ isn't exported"),
+        "an image marker at the location, before the colour; null: none"),
     // Not `radius`: the stored one is another field.
     spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "the picture's corners (BorderRadius.circular); null or \"\": 0"),
-    spec_prop!("cached", "Cached", PropType::Bool, SpecValue::Bool, "cached", None, "null: off; not exported"),
+    spec_prop!("cached", "Cached", PropType::Bool, SpecValue::Bool, "cached", None, "the picture kept in the device cache (CachedNetworkImage); null: off"),
     spec_prop!("fit", "Box Fit", PropType::Choice(FIT_NAMES), SpecValue::Choice(FITS), "fit", None, "the picture's BoxFit; null: cover"),
 ];
 
@@ -81,11 +80,21 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
+    // The URL's text, a value set from a variable (its ⚙) interpolated in it: `${…}` (`{{…}}` until written, as dart_str
+    // reads the text typed).
+    let var = |key: &str| crate::bindings::dart_value(g.project, p, key).map(|v| format!("\u{0}{v}\u{1}"));
     let style_id = match ws::text(p, k, "style").as_str() { "Dark" => "dark-v11", "Streets" => "streets-v12", "Outdoors" => "outdoors-v12", "Satellite" => "satellite-v9", _ => "light-v11" };
-    let (lat, lng) = (ws::text(p, k, "lat").trim().to_string(), ws::text(p, k, "lng").trim().to_string());
+    // A coordinate emptied is the row's default.
+    let coordinate = |key: &str| var(key).unwrap_or_else(|| Some(ws::text(p, k, key).trim().to_string()).filter(|s| !s.is_empty())
+        .unwrap_or_else(|| ws::raw(&crate::model::Props::default(), k, key)));
+    let (lat, lng) = (coordinate("lat"), coordinate("lng"));
     let marker_url = ws::text(p, k, "marker_url");
-    let marker = if !marker_url.trim().is_empty() {
+    let marker = if let Some(url) = crate::bindings::dart_value(g.project, p, "marker_url") {
+        format!("url-\u{0}Uri.encodeComponent(({url}).toString().trim())\u{1}({lng},{lat})/")
+    } else if !marker_url.trim().is_empty() {
         format!("url-{}({lng},{lat})/", percent_encode(marker_url.trim()))
+    } else if let Some(c) = crate::bindings::dart_value(g.project, p, "marker_color") {
+        format!("pin-s+\u{0}({c}).toARGB32().toRadixString(16).padLeft(8, '0').substring(2)\u{1}({lng},{lat})/")
     } else {
         match ws::color(p, k, "marker_color") {
             ColorRef::None => String::new(),
@@ -95,15 +104,43 @@ pub fn code(g: &Gen, n: &Node) -> Call {
             }
         }
     };
-    let (w, h) = (p.width.clamp(1.0, 1280.0) as i64, p.height.clamp(1.0, 1280.0) as i64);
-    let url = format!("https://api.mapbox.com/styles/v1/mapbox/{style_id}/static/{marker}{lng},{lat},{},{},{}/{w}x{h}@2x?access_token={}",
-        g.number(p, "zoom", ws::num(p, k, "zoom")), g.number(p, "rotation", ws::num(p, k, "rotation")), g.number(p, "tilt", ws::num(p, k, "tilt")), ws::text(p, k, "key").trim());
-    let image = Call::new("Image.network")
-        .inline(dart_str(&url))
-        .arg("width", format!("{:.1}", p.width))
-        .arg("height", format!("{:.1}", p.height))
+    // The picture's size in pixels (Mapbox: 1…1280): the number set, else worked out at run time from the share of the
+    // screen (%), the screen (∞) or the variable.
+    let (width, height) = (g.dimension(p, "width", p.width_mode, p.width), g.dimension(p, "height", p.height_mode, p.height));
+    let pixels = |size: &Option<String>, stored: f32, axis: &str| match size.as_deref() {
+        Some(fixed) if fixed.parse::<f32>().is_ok() => (stored.clamp(1.0, 1280.0) as i64).to_string(),
+        Some("double.infinity") => format!("\u{0}MediaQuery.sizeOf(context).{axis}.clamp(1, 1280).toInt()\u{1}"),
+        Some(expr) => format!("\u{0}({expr}).clamp(1, 1280).toInt()\u{1}"),
+        None => (stored.clamp(1.0, 1280.0) as i64).to_string(),
+    };
+    let (w, h) = (pixels(&width, p.width, "width"), pixels(&height, p.height, "height"));
+    let number = |key: &str| var(key).unwrap_or_else(|| ws::num(p, k, key).to_string());
+    let key = var("key").unwrap_or_else(|| ws::text(p, k, "key").trim().to_string());
+    let url = format!("https://api.mapbox.com/styles/v1/mapbox/{style_id}/static/{marker}{lng},{lat},{},{},{}/{w}x{h}@2x?access_token={key}",
+        number("zoom"), number("rotation"), number("tilt"));
+    // The text typed as dart_str writes it, each variable as `${…}`.
+    let text = |s: &str| { let quoted = dart_str(s); quoted[1..quoted.len() - 1].to_string() };
+    let url = url.split('\u{0}').enumerate().map(|(i, part)| match part.split_once('\u{1}') {
+        Some((expr, rest)) if i > 0 => format!("${{{expr}}}{}", text(rest)),
+        _ => text(part),
+    }).collect::<String>();
+    // Cached: the device keeps the picture (CachedNetworkImage, cached_network_image).
+    let image = if ws::on(p, k, "cached") { Call::new("CachedNetworkImage").inline(format!("imageUrl: '{url}'")) } else { Call::new("Image.network").inline(format!("'{url}'")) };
+    let image = image
+        .arg("width", width.unwrap_or_else(|| format!("{:.1}", p.width)))
+        .arg("height", height.unwrap_or_else(|| format!("{:.1}", p.height)))
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     Call::new("ClipRRect").one_line().arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius")))).arg_call("child", image)
+}
+
+/// A static map without a Mapbox API Key (nor a variable for it) shows no map: the canvas says so, and the project's
+/// issues too.
+fn rules(_: &crate::model::Project, n: &Node) -> Vec<(u8, String)> {
+    let p = &n.props;
+    if crate::widget_specs::text(p, n.kind, "key").trim().is_empty() && !p.bindings.contains_key("key") {
+        return vec![(1, "Static Map has no Mapbox API Key: please enter a valid API Key.".into())];
+    }
+    vec![]
 }
 
 #[cfg(test)]
@@ -130,7 +167,7 @@ mod tests {
         set(&mut p, json!({ "apiKey": "pk.abc", "lat": 48.856613, "lng": 2.352222, "mapStyle": "streets", "zoom": 14, "tilt": 30, "rotation": 45, "markerColor": "#FF0000",
             "borderRadius": 12, "fit": "contain", "cached": true })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("ClipRRect(borderRadius: BorderRadius.circular(12.0), child: Image.network('https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/\
+        assert!(code.contains("ClipRRect(borderRadius: BorderRadius.circular(12.0), child: CachedNetworkImage(imageUrl: 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/\
             pin-s+ff0000(2.352222,48.856613)/2.352222,48.856613,14,45,30/300x300@2x?access_token=pk.abc', width: 300.0, height: 300.0, fit: BoxFit.contain)),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["markerColor"], &view["props"]["lat"]), (&json!("#FF0000"), &json!(48.856613)));
@@ -143,5 +180,35 @@ mod tests {
             styles/v1/mapbox/light-v11/static/-79.891704,9.341465,12,0,0/300x300@2x?access_token=', width: 300.0, height: 300.0, fit: BoxFit.cover)),"));
         let e = set(&mut p, json!({ "lat": "north" })).unwrap_err();
         assert!(e.contains("\"lat\" can't be \"north\""), "{e}");
+    }
+
+    /// Variables on the key, location, zoom, rotation, tilt, marker colour and URL are interpolated in the URL; a size in %,
+    /// ∞ or from a variable gives the URL's pixels at run time; an emptied latitude is the default one; no key: a warning.
+    #[test]
+    fn variables_sizes_and_key_reach_the_url() {
+        use crate::model::{SizeMode, VarType, Variable};
+        let mut p = Project::blank("Static");
+        for (name, ty) in [("value", VarType::Double), ("token", VarType::String), ("tint", VarType::Color)] { p.app_state.push(Variable::new(name, ty, "")); }
+        let bind = |n: &mut Node, key: &str, name: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name })).unwrap()); };
+        let mut map = Node::new(Kind::StaticMap);
+        for (key, name) in [("key", "token"), ("lat", "value"), ("zoom", "value"), ("rotation", "value"), ("tilt", "value"), ("marker_color", "tint"), ("height", "value")] { bind(&mut map, key, name); }
+        map.props.width = 80.0;
+        map.props.spec.insert("width_unit".into(), "%".into());
+        let mut plain = Node::new(Kind::StaticMap);
+        plain.props.spec.insert("lat".into(), String::new());
+        plain.props.width_mode = SizeMode::Fill;
+        let mut url = Node::new(Kind::StaticMap);
+        bind(&mut url, "marker_url", "token");
+        url.props.spec.insert("key".into(), "pk".into());
+        p.pages[0].root.children.extend([map, plain, url]);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Image.network('https://api.mapbox.com/styles/v1/mapbox/light-v11/static/pin-s+${(FFAppState().tint).toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}\
+            (-79.891704,${FFAppState().value})/-79.891704,${FFAppState().value},${FFAppState().value},${FFAppState().value},${FFAppState().value}/\
+            ${(MediaQuery.sizeOf(context).width * 0.80).clamp(1, 1280).toInt()}x${((FFAppState().value).toDouble()).clamp(1, 1280).toInt()}@2x?access_token=${FFAppState().token}', \
+            width: MediaQuery.sizeOf(context).width * 0.80, height: (FFAppState().value).toDouble(), fit: BoxFit.cover)),"), "{code}");
+        assert!(code.contains("static/-79.891704,9.341465,12,0,0/${MediaQuery.sizeOf(context).width.clamp(1, 1280).toInt()}x300@2x?access_token=', width: double.infinity, height: 300.0,"), "{code}");
+        assert!(code.contains("static/url-${Uri.encodeComponent((FFAppState().token).toString().trim())}(-79.891704,9.341465)/-79.891704,9.341465,12,0,0/300x300@2x?access_token=pk',"), "{code}");
+        let issues: Vec<_> = p.pages[0].root.children.iter().map(|n| super::rules(&p, n).len()).collect();
+        assert_eq!(issues, [0, 1, 0]);
     }
 }

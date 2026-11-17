@@ -8,8 +8,8 @@
 //! The component being generated (`codegen::current_component`, which Execute Callback reads) belongs to the
 //! component's own file, not to its instances: it stays in codegen.rs.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the widget filling a slot is written at the margin, inside the
-//! instance's line; an Action parameter of an instance can't be given (always `null`). A deleted component is written
+//! The widget filling a slot is written at the instance's depth; an Action parameter is connected to a trigger whose flow
+//! becomes its callback (not a gesture around the instance). A deleted component is written
 //! `const SizedBox.shrink() /* Missing component <id> */` (`missing`; it was `MissingWidget()`, a class that doesn't
 //! exist).
 
@@ -82,14 +82,59 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     if let Some(component) = ctx.component_definitions.iter().find(|component| component.id == p.component) {
         for variable in component.root.inspector.component_parameters.iter().filter(|v| v.ty != VarType::ChildWidget) {
-            crate::inspector::component_parameter_ui(ui, variable, ctx.component_arguments, ctx.choices);
+            // An Action parameter is connected to a trigger whose action flow becomes the callback (as a custom
+            // widget's); one set from a variable keeps its editor.
+            if variable.ty == VarType::Action && ctx.component_arguments.get(&variable.name).is_none_or(|input| input.variable.is_none()) {
+                action_parameter_ui(ui, id, variable, ctx.component_arguments, p.custom_args.get(&variable.name).map(String::as_str));
+                continue;
+            }
+            // The value an import left (custom_args) is the one exported until the panel gives one: it's shown.
+            crate::inspector::component_parameter_ui(ui, variable, ctx.component_arguments, ctx.choices, p.custom_args.get(&variable.name).map(String::as_str));
         }
     }
 }
 
-/// `<Name>Widget(<parameter>: <value>, …)` on one line (_generateChildSlotParamsCode 0x188e10 for the Child Widget
-/// parameters): each slot's widget is written first, at the margin, and given as it is.
-pub fn code(g: &mut Gen, n: &Node) -> Option<Call> {
+/// An Action parameter: "<name> [Action]" and the trigger (On Tap, On Long Press…) whose flow is its callback, "Not
+/// connected" for none (stored once chosen, as a literal of the parameter's arguments).
+fn action_parameter_ui(ui: &mut Ui, id: u64, variable: &crate::model::Variable, arguments: &mut std::collections::BTreeMap<String, crate::bindings::Input>, imported: Option<&str>) {
+    use crate::model::Trigger;
+    ui.label(RichText::new(crate::inspector::component_parameter_title(variable)).color(crate::app::MUTED).size(12.5));
+    let current = arguments.get(&variable.name).map(|input| input.value.clone()).or_else(|| imported.map(str::to_string)).unwrap_or_default();
+    let shown = Trigger::ALL.iter().find(|t| t.label() == current).map(|t| t.label()).unwrap_or("Not connected");
+    let mut chosen = shown.to_string();
+    egui::ComboBox::from_id_salt(("cr_action", id, variable.name.as_str())).selected_text(shown).show_ui(ui, |ui| {
+        ui.selectable_value(&mut chosen, "Not connected".to_string(), "Not connected");
+        for trigger in Trigger::ALL { ui.selectable_value(&mut chosen, trigger.label().to_string(), trigger.label()); }
+    });
+    if chosen != shown {
+        let value = if chosen == "Not connected" { String::new() } else { chosen };
+        arguments.insert(variable.name.clone(), crate::bindings::Input::literal(VarType::Action, value));
+    }
+}
+
+/// The trigger an Action parameter of the instance is connected to: the panel's (`component_arguments`), else the value
+/// an import left (`custom_args`); None for a variable or nothing.
+fn action_trigger(n: &Node, v: &crate::model::Variable) -> Option<crate::model::Trigger> {
+    let value = match n.inspector.component_arguments.get(&v.name) {
+        Some(input) if input.variable.is_some() => return None,
+        Some(input) => input.value.clone(),
+        None => n.props.custom_args.get(&v.name).cloned()?,
+    };
+    crate::model::Trigger::ALL.iter().copied().find(|t| t.label() == value)
+}
+
+/// The triggers the instance's Action parameters are connected to: their flows are the callbacks, not gestures around it
+/// (crate::widgets::custom_widget::callback_triggers).
+pub fn callback_triggers(project: &Project, n: &Node) -> Vec<crate::model::Trigger> {
+    let Some(component) = project.component(n.props.component) else { return vec![] };
+    component.root.inspector.component_parameters.iter().filter(|v| v.ty == VarType::Action).filter_map(|v| action_trigger(n, v)).collect()
+}
+
+/// `<Name>Widget(<parameter>: <value>, …)` for a call written at `ind` (_generateChildSlotParamsCode 0x188e10 for the
+/// Child Widget parameters): each slot's widget is written first, at the instance's depth, and given as it is. On one
+/// line, unless an Action parameter is connected to a trigger: its flow is then the callback (`(<arguments>) async {…}`,
+/// one argument a line).
+pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
     let p = &n.props;
     // A deleted component: `missing` instead.
     let name = g.project.component(p.component)?.name.clone();
@@ -97,14 +142,29 @@ pub fn code(g: &mut Gen, n: &Node) -> Option<Call> {
     for slot in n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget) {
         if let Some(content) = slot.children.first() {
             let start = g.out.len();
-            g.node(content, 0);
+            g.node(content, ind + 1);
             let code = g.out.split_off(start);
             filled.insert(slot.name.clone(), code.trim().trim_end_matches(',').to_string());
         }
     }
-    let mut call = Call::new(&format!("{}Widget", pascal(&name))).one_line();
     let project = g.project;
-    for v in project.component(p.component).map(|c| c.root.inspector.component_parameters.as_slice()).unwrap_or_default() {
+    let parameters = project.component(p.component).map(|c| c.root.inspector.component_parameters.clone()).unwrap_or_default();
+    let callbacks = parameters.iter().any(|v| v.ty == VarType::Action && action_trigger(n, v).is_some());
+    let mut call = Call::new(&format!("{}Widget", pascal(&name)));
+    if !callbacks { call = call.one_line(); }
+    for v in &parameters {
+        if v.ty == VarType::Action {
+            if let Some(trigger) = action_trigger(n, v) {
+                let arguments = v.action_args.iter().map(|a| camel(&a.name)).collect::<Vec<_>>().join(", ");
+                let lines = g.block(ind + 1, |g, at| {
+                    g.line(at, &format!("{}: ({arguments}) async {{", camel(&v.name)));
+                    if let Some(flow) = n.flows.iter().find(|f| f.trigger == trigger) { g.actions(at + 1, &flow.actions); }
+                    g.line(at, "},");
+                });
+                call = call.arg_block(lines);
+                continue;
+            }
+        }
         let value = if v.ty == VarType::ChildWidget {
             filled.get(&v.name).cloned().unwrap_or_else(|| "const SizedBox.shrink()".into())
         } else if let Some(input) = n.inspector.component_arguments.get(&v.name) {
@@ -205,5 +265,35 @@ mod tests {
         let e = set(&mut p, json!({ "parameters": "x" })).unwrap_err();
         assert!(e.contains("\"parameters\" can't be"), "{e}");
         assert!(set(&mut p, json!({ "component": "Card" })).is_err());
+    }
+
+    /// An Action parameter connected to a trigger exports that flow as its callback (not as a gesture around the
+    /// instance); the widget filling a slot is written at the instance's depth.
+    #[test]
+    fn action_parameters_and_slots_export() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Instances");
+        let mut root = Node::new(Kind::Column);
+        let mut on_buy = Variable::new("onBuy", VarType::Action, "");
+        on_buy.action_args = vec![Variable::new("count", VarType::Integer, "")];
+        root.inspector.component_parameters = vec![on_buy, Variable::new("content", VarType::ChildWidget, "")];
+        p.components.push(Component { id: 77, name: "Product Card".into(), root });
+        let mut i = Node::new(Kind::ComponentRef);
+        i.props.component = 77;
+        i.inspector.component_arguments.insert("onBuy".into(), crate::bindings::Input::literal(VarType::Action, "On Long Press"));
+        i.flows.push(ActionFlow { trigger: Trigger::OnLongPress, actions: vec![Action::ShowSnackBar { message: "Bought".into(), millis: 4000 }] });
+        let mut slot = Node::new(Kind::PlaceholderWidget);
+        slot.name = "content".into();
+        let mut inside = Node::new(Kind::Text);
+        inside.props.text = "Inside".into();
+        slot.children.push(inside);
+        i.children.push(slot);
+        p.pages[0].root.children.push(i);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("onBuy: (count) async {") && code.contains("Bought") && !code.contains("onLongPress:"), "{code}");
+        let line = code.lines().find(|l| l.trim_start().starts_with("content: Text('Inside',")).unwrap_or_else(|| panic!("{code}"));
+        let depth = line.len() - line.trim_start().len();
+        let next = code.lines().skip_while(|l| !l.trim_start().starts_with("content: Text('Inside',")).nth(1).unwrap();
+        assert!(next.len() - next.trim_start().len() > depth, "{code}");
     }
 }

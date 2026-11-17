@@ -7,17 +7,17 @@
 //! has a shader (`uses_shaders`). The Shader Animation action (start, stop, reset: the shader's running flag in
 //! `_ffShaderAnimRunning`) stays in actions.rs and variable_sources.rs.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): a wrapper whose preset is unknown or a fill's is exported as Ripple (a
-//! fill: Gritty Gradient), with the stored parameters; Shader Asset without a file exports the preset; a ShaderFill's size
-//! reads neither % nor its ⚙ (only a fixed size, else the parent's constraints); Time and the explicit range are written
-//! with two decimals, the tap range with all the digits of the stored f32 (`0.20000000298023224`); no value has a ⚙.
+//! A preset unknown or of the other kind (the panel shows "Unset"), or Shader Asset without a file, draws nothing: a
+//! Container (around the wrapper's child, as the original, 0x47421c; the fill's area). A ShaderFill's size is a fixed
+//! one, a share of the screen or its variable (its panel has Width and Height first, 0xc9bec0), else the parent's
+//! constraints. The numbers are written with their shortest digits (Time 7.125, a range 0.2). No value has a ⚙.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{choice_from, choice_value, color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::app::MUTED;
 use crate::codegen::{color, esc, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props, SizeMode};
+use crate::model::{Kind, Node, Props};
 use crate::right::{color_field, row, toggle};
 use crate::shaders::{dart_double, default_params, preset, presets_for, AnimationMode, Preset, ShaderSettings, TapAnimation, PRESETS};
 use egui::{RichText, Ui};
@@ -39,11 +39,11 @@ pub static FILL: WidgetSpec = WidgetSpec {
     kind: Kind::ShaderFill,
     description: "A material_palette effect filling its area (<Preset>ShaderFill in a LayoutBuilder: gradients, Marble Smear, Fur, Liquid \
         Patina, Metal Smoke…), or a custom fragment shader of the project (shaderMode asset: ShaderFill with its uniforms). Its \
-        size is the widget's stored width / height (200 × 200 when new): a fixed one, else the space the parent gives \
-        (200 when unbounded). Its parameters, animation, cache (on when new) and tap settings.",
+        size is the widget's stored width / height (200 × 200 when new): a fixed one (a number, a share of the screen or its \
+        variable), else the space the parent gives (200 when unbounded). Its parameters, animation, cache (on when new) and tap settings.",
     props: &FILL_PROPS,
     rules: super::no_rules,
-    panel: &PANEL,
+    panel: &FILL_PANEL,
     sections: &[],
 };
 
@@ -236,6 +236,9 @@ static FILL_PROPS: [PropSpec; 26] = shader_props!(FILL_PRESETS);
 /// Animation Behavior and its rows; Persist Taps and Tap Animation; Cache.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 
+/// The ShaderFill's: Width and Height first (FFShaderFillClass.internalPropertyEditors 0xc9bec0), then the rest.
+static FILL_PANEL: [Row; 2] = [Row::Editor(Editor::Size), Row::Editor(Editor::Custom(panel))];
+
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme) = (ctx.kind, ctx.id, ctx.theme);
     let fill = k == Kind::ShaderFill;
@@ -409,15 +412,15 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// generateShaderTapConfigProp (0x471d68): `ShaderAnimationConfig(…)` with only the fields that are set, None when none is.
 fn tap_config(t: &TapAnimation) -> Option<String> {
-    let ms = |v: f32| format!("Duration(milliseconds: ({}).round())", dart_double(v as f64));
+    let ms = |v: f32| format!("Duration(milliseconds: ({}).round())", short(v));
     let mut parts = Vec::new();
     if let Some(v) = t.duration_ms { parts.push(format!("duration: {}", ms(v))); }
     if let Some(c) = &t.curve { parts.push(format!("curve: Curves.{}", crate::actions::curve_name(c))); }
     if let Some(v) = t.delay_ms { parts.push(format!("delay: {}", ms(v))); }
     if let Some(v) = t.reverse { parts.push(format!("reverse: {v}")); }
     if let Some(v) = t.invert { parts.push(format!("invert: {v}")); }
-    if let Some(v) = t.range_start { parts.push(format!("rangeStart: {}", dart_double(v as f64))); }
-    if let Some(v) = t.range_end { parts.push(format!("rangeEnd: {}", dart_double(v as f64))); }
+    if let Some(v) = t.range_start { parts.push(format!("rangeStart: {}", short(v))); }
+    if let Some(v) = t.range_end { parts.push(format!("rangeEnd: {}", short(v))); }
     (!parts.is_empty()).then(|| format!("ShaderAnimationConfig({})", parts.join(", ")))
 }
 
@@ -474,16 +477,16 @@ fn properties(mut c: Call, s: &ShaderSettings, preset: &Preset, running: Option<
             parts.push("invert: true".into());
         }
         if let Some(v) = s.range_start {
-            parts.push(format!("rangeStart: {v:.2}"));
+            parts.push(format!("rangeStart: {}", short(v)));
         }
         if let Some(v) = s.range_end {
-            parts.push(format!("rangeEnd: {v:.2}"));
+            parts.push(format!("rangeEnd: {}", short(v)));
         }
         c = c.arg("animationConfig", format!("ShaderAnimationConfig({})", parts.join(", ")));
     }
     // generateShaderTimeProp (0x4705fc).
     if s.animation_mode == AnimationMode::Implicit {
-        c = c.arg("time", format!("{:.2}", s.time));
+        c = c.arg("time", short(s.time));
     }
     // generateShaderCacheProp (0x47056c): only when set.
     if let Some(cache) = s.cache {
@@ -510,14 +513,21 @@ fn custom_properties(c: Call, s: &ShaderSettings, running: Option<&str>) -> Call
     properties(c, &plain, &PRESETS[2], running)
 }
 
-/// _shaderDimensionsCode (0x471434): a fixed size, or the space the parent gives (200.0 when unbounded), read inside a
-/// LayoutBuilder.
-fn fill_dimension(mode: SizeMode, value: f32, width: bool) -> String {
-    match (mode == SizeMode::Fixed).then_some(value) {
-        Some(v) => format!("{v:.1}"),
+/// _shaderDimensionsCode (0x471434): a fixed size (a number, a share of the screen, or its variable: Gen::dimension), or
+/// the space the parent gives (200.0 when unbounded), read inside a LayoutBuilder.
+fn fill_dimension(g: &Gen, p: &Props, width: bool) -> String {
+    let (key, mode, value) = if width { ("width", p.width_mode, p.width) } else { ("height", p.height_mode, p.height) };
+    match g.dimension(p, key, mode, value).filter(|d| d != "double.infinity") {
+        Some(d) => d,
         None if width => "constraints.maxWidth.isFinite ? constraints.maxWidth : 200.0".into(),
         None => "constraints.maxHeight.isFinite ? constraints.maxHeight : 200.0".into(),
     }
+}
+
+/// A number of the settings (stored as f32) as Dart: its shortest digits (7.125, 0.2), not two decimals nor the f32's
+/// noise (0.20000000298023224).
+fn short(v: f32) -> String {
+    dart_double(v.to_string().parse::<f64>().unwrap_or(v as f64))
 }
 
 /// For a call written at `ind`. A wrapper: ShaderWrapperCodeGen._generatePresetCode (0x47421c), `<Class>(`, the settings
@@ -531,7 +541,16 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let running = crate::actions::shader_animation_targets(g.project).contains(&n.id.to_string()).then(|| format!("(_ffShaderAnimRunning['{}'] ?? false)", n.id));
     let custom = s.custom && !s.asset.trim().is_empty();
     let path = || format!("'{}'", esc(&crate::media::export_path(s.asset.trim())));
+    // The preset drawn: the kind's own (a wrapper's, a fill's); another one or none (the panel shows "Unset"), or Shader
+    // Asset without a file, draws nothing: a Container (0x47421c).
+    let preset = (!s.custom).then(|| preset(&s.preset)).flatten().filter(|p| p.fill == (n.kind == Kind::ShaderFill));
     if n.kind == Kind::ShaderWrapper {
+        if !custom && preset.is_none() {
+            return match g.child_block(n, ind) {
+                Some(child) => Call::new("Container").children(child),
+                None => Call::new("Container").arg("child", "Container()"),
+            };
+        }
         let c = if custom {
             let mut callback = vec![(Some(0), "uniformsCallback: (uniforms, size, time) {".to_string()), (Some(1), "uniforms".into()), (Some(2), "..setSize(size)".into())];
             let uniforms = custom_uniform_lines(s, false);
@@ -546,7 +565,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             callback.push((Some(0), "},".into()));
             custom_properties(Call::new("ShaderWrap").arg("shaderPath", path()).arg_block(callback), s, running.as_deref())
         } else {
-            let preset = preset(&s.preset).filter(|p| !p.fill).unwrap_or(&PRESETS[0]);
+            let preset = preset.unwrap_or(&PRESETS[0]);
             properties(Call::new(preset.class), s, preset, running.as_deref())
         };
         return match g.child_block(n, ind) {
@@ -554,15 +573,18 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             None => c.arg("child", "Container()"),
         };
     }
-    let size = Call::new("").arg("width", fill_dimension(p.width_mode, p.width, true)).arg("height", fill_dimension(p.height_mode, p.height, false));
-    let fill = if custom {
+    let size = Call::new("").arg("width", fill_dimension(g, p, true)).arg("height", fill_dimension(g, p, false));
+    let fill = if !custom && preset.is_none() {
+        // Nothing to draw: the area, empty.
+        Call { name: "Container".into(), ..size }
+    } else if custom {
         let mut callback = vec![(Some(0), "uniformsCallback: (shader, size, time) {".to_string()), (Some(1), "var idx = 0;".into()),
             (Some(1), "shader.setFloat(idx++, size.width);".into()), (Some(1), "shader.setFloat(idx++, size.height);".into()), (Some(1), "shader.setFloat(idx++, time);".into())];
         callback.extend(custom_uniform_lines(s, true).into_iter().map(|line| (Some(1), line)));
         callback.push((Some(0), "},".into()));
         custom_properties(Call { name: "ShaderFill".into(), ..size }.arg("shaderPath", path()).arg_block(callback), s, running.as_deref())
     } else {
-        let preset = preset(&s.preset).filter(|p| p.fill).unwrap_or(&PRESETS[2]);
+        let preset = preset.unwrap_or(&PRESETS[2]);
         properties(Call { name: preset.class.into(), ..size }, s, preset, running.as_deref())
     };
     let mut body = vec![(Some(0), "builder: (context, constraints) {".to_string())];
@@ -600,7 +622,6 @@ mod tests {
         s.animation_mode = AnimationMode::Explicit;
         s.looping = true;
         assert_eq!(lines(&s, ripple, None)[1], "animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (2000.0).round()), delay: Duration(milliseconds: (0.0).round()), loop: true),");
-        assert_eq!(fill_dimension(SizeMode::Fill, 50.0, true), "constraints.maxWidth.isFinite ? constraints.maxWidth : 200.0");
         // generateShaderTapConfigProp 0x471d68: nothing until a tap field is set, and only for tap presets.
         let tappable = preset("TAPPABLE_BURN").unwrap();
         let mut t = ShaderSettings { values: vec![], colors: vec![], ..ShaderSettings::default() };
@@ -675,7 +696,7 @@ mod tests {
                     shader.setFloat(idx++, 2.0);
                   }},
                   animationMode: ShaderAnimationMode.implicit,
-                  time: 2.50,
+                  time: 2.5,
                   cache: true,
                 );
               }},
@@ -699,5 +720,36 @@ mod tests {
         assert!(e.contains("\"curve\" is one of easeIn"), "{e}");
         let e = set(&mut p, fid, json!({ "params": { "speed": "fast" } })).unwrap_err();
         assert!(e.contains("\"params\" can't be \"fast\""), "{e}");
+    }
+
+    /// A preset unknown or of the other kind, or Shader Asset without a file, draws nothing (a Container, around the
+    /// wrapper's child); a fill's size reads % and its variable; Time and the ranges keep their shortest digits.
+    #[test]
+    fn unset_presets_fill_sizes_and_numbers_export_as_shown() {
+        let mut p = Project::blank("Shaders");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        let mut other = Node::new(Kind::ShaderWrapper);
+        other.props.shader.preset = "GRITTY_GRADIENT".into();
+        other.children.push(Node::new(Kind::Text));
+        let mut no_file = Node::new(Kind::ShaderFill);
+        no_file.props.shader.custom = true;
+        no_file.props.shader.asset = String::new();
+        let mut sized = Node::new(Kind::ShaderFill);
+        sized.props.width = 50.0;
+        sized.props.spec.insert("width_unit".into(), "%".into());
+        sized.props.bindings.insert("height".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value" })).unwrap());
+        sized.props.shader.animation_mode = AnimationMode::Implicit;
+        sized.props.shader.time = 7.125;
+        let mut tap = Node::new(Kind::ShaderWrapper);
+        crate::shaders::set_preset(&mut tap.props.shader, "TAPPABLE_BURN");
+        tap.props.shader.animation_mode = AnimationMode::Explicit;
+        tap.props.shader.range_end = Some(0.825);
+        tap.props.shader.tap.range_start = Some(0.2);
+        p.pages[0].root.children.extend([other, no_file, sized, tap]);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(!code.contains("RippleShaderWrap(") && code.matches("GrittyGradientShaderFill(").count() == 1, "{code}");
+        assert!(code.contains("Container(\n") && code.contains("child:\n") && code.contains("return Container(\n"), "{code}");
+        assert!(code.contains("width: MediaQuery.sizeOf(context).width * 0.50,\n") && code.contains("height: (FFAppState().value).toDouble(),\n") && code.contains("time: 7.125,"), "{code}");
+        assert!(code.contains("rangeEnd: 0.825)") && code.contains("rangeStart: 0.2)"), "{code}");
     }
 }

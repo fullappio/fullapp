@@ -4,9 +4,9 @@
 //! (crate::widgets::chat). FFEmbed is always in flutter_flow_widgets.dart (codegen::WIDGETS_BODY); none of these adds
 //! a package.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the stand-in's height is the stored height whatever its mode (a
-//! MuxBroadcast whose height fills or is unset still writes it), an AdBanner's is always 50; the Mux tokens and the
-//! AdMob keys of the settings (`mux.*`, `admob.*`, crate::settings) aren't read by the export.
+//! A MuxBroadcast's stand-in has its height (fixed, a share of the screen, its variable, filling; 16:9 of the width
+//! while unset, as the canvas); an AdBanner's its width and height. The Mux tokens and the AdMob keys of the settings
+//! (`mux.*`, `admob.*`, crate::settings) aren't read by the export (online services).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::WidgetSpec;
@@ -18,7 +18,7 @@ use egui::{RichText, Ui};
 
 pub static MUX: WidgetSpec = WidgetSpec {
     kind: Kind::MuxBroadcast,
-    description: "A Mux live stream (MuxBroadcast). Offline, the export writes a stand-in box \"Live broadcast\" (FFEmbed) of the widget's stored height; the Mux access tokens are in Settings › Mux Livestream. No props of its own: its size is the widget's width / height.",
+    description: "A Mux live stream (MuxBroadcast). Offline, the export writes a stand-in box \"Live broadcast\" (FFEmbed) of the widget's height (16:9 of its width while unset); the Mux access tokens are in Settings › Mux Livestream. No props of its own: its size is the widget's width / height.",
     props: &[],
     rules: super::no_rules,
     panel: &MUX_PANEL,
@@ -27,7 +27,7 @@ pub static MUX: WidgetSpec = WidgetSpec {
 
 pub static AD_BANNER: WidgetSpec = WidgetSpec {
     kind: Kind::AdBanner,
-    description: "An AdMob banner ad (AdBanner). Offline, the export writes a stand-in box \"Ad banner\" (FFEmbed) 50 high; the AdMob app keys are in Settings › AdMob. No props of its own: its size is the widget's width / height (50 high when new).",
+    description: "An AdMob banner ad (AdBanner). Offline, the export writes a stand-in box \"Ad banner\" (FFEmbed) of the widget's width and height; the AdMob app keys are in Settings › AdMob. No props of its own: its size is the widget's width / height (50 high when new).",
     props: &[],
     rules: super::no_rules,
     panel: &AD_PANEL,
@@ -45,22 +45,34 @@ fn mux_panel(ui: &mut Ui, _: &mut PanelCtx) {
 }
 
 fn ad_panel(ui: &mut Ui, _: &mut PanelCtx) {
-    ui.label(RichText::new("Ads need an ad account; the canvas shows a 320×50 stand-in.").color(MUTED).size(12.0));
+    ui.label(RichText::new("Ads need an ad account; the canvas and the export show a stand-in of the banner's size.").color(MUTED).size(12.0));
 }
 
 /// `FFEmbed(kind: '…', url: '', height: …)` on one line: the stand-in of a widget of an online service.
 pub fn stand_in(g: &Gen, kind: &str, height: f32) -> Call {
-    Call::new("FFEmbed").one_line().arg("kind", format!("'{kind}'")).arg("url", g.text("")).arg("height", format!("{height:.1}"))
+    stand_in_box(g, kind).arg("height", format!("{height:.1}"))
 }
 
-/// A MuxBroadcast's stand-in: "Live broadcast", its stored height.
+/// `FFEmbed(kind: '…', url: ''` without its size.
+fn stand_in_box(g: &Gen, kind: &str) -> Call {
+    Call::new("FFEmbed").one_line().arg("kind", format!("'{kind}'")).arg("url", g.text(""))
+}
+
+/// A MuxBroadcast's stand-in: "Live broadcast", its height (a fixed one, a share of the screen, its variable, or the
+/// space it fills); an unset height is the canvas' 16:9 of the width (an AspectRatio around it).
 pub fn mux_code(g: &Gen, n: &Node) -> Call {
-    stand_in(g, "Live broadcast", n.props.height)
+    let p = &n.props;
+    match g.dimension(p, "height", p.height_mode, p.height) {
+        Some(height) => stand_in_box(g, "Live broadcast").arg("height", height),
+        None => Call::new("AspectRatio").one_line().arg("aspectRatio", "16 / 9").arg_call("child", stand_in_box(g, "Live broadcast").arg("height", "null")),
+    }
 }
 
-/// An AdBanner's stand-in: "Ad banner", 50 high.
-pub fn ad_code(g: &Gen, _: &Node) -> Call {
-    stand_in(g, "Ad banner", 50.0)
+/// An AdBanner's stand-in: "Ad banner" of the banner's width and height (across the page, 50 high when new).
+pub fn ad_code(g: &Gen, n: &Node) -> Call {
+    let p = &n.props;
+    let size = |key: &str, mode, value| g.dimension(p, key, mode, value).unwrap_or_else(|| "null".into());
+    stand_in_box(g, "Ad banner").arg("width", size("width", p.width_mode, p.width)).arg("height", size("height", p.height_mode, p.height))
 }
 
 #[cfg(test)]
@@ -77,8 +89,8 @@ mod tests {
         }
     }
 
-    /// Neither takes a prop of its own: the agent's height reaches the broadcast's stand-in, not the banner's; an
-    /// unknown name is refused.
+    /// Neither takes a prop of its own: the agent's height reaches both stand-ins (the banner's width too); an unknown
+    /// name is refused.
     #[test]
     fn set_props_takes_flutter_names() {
         let mut p = Project::blank("Embeds");
@@ -87,9 +99,25 @@ mod tests {
         p.pages[0].root.children.extend([mux, ad]);
         let set = |p: &mut Project, id: u64, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, mux_id, json!({ "height": 300.0 })).unwrap();
-        set(&mut p, ad_id, json!({ "height": 90.0 })).unwrap();
+        set(&mut p, ad_id, json!({ "height": 90.0, "width": 320.0, "width_mode": "Fixed" })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFEmbed(kind: 'Live broadcast', url: '', height: 300.0),") && code.contains("FFEmbed(kind: 'Ad banner', url: '', height: 50.0),"), "{code}");
+        assert!(code.contains("FFEmbed(kind: 'Live broadcast', url: '', height: 300.0),") && code.contains("FFEmbed(kind: 'Ad banner', url: '', width: 320.0, height: 90.0),"), "{code}");
         assert!(set(&mut p, ad_id, json!({ "adUnitId": "x" })).is_err());
+    }
+
+    /// A broadcast whose height fills is double.infinity, one unset 16:9 of its width (as the canvas); a new banner
+    /// spans the page, 50 high.
+    #[test]
+    fn stand_ins_take_their_size_modes() {
+        use crate::model::SizeMode;
+        let mut p = Project::blank("Embeds");
+        let (mut fill, mut unset) = (Node::new(Kind::MuxBroadcast), Node::new(Kind::MuxBroadcast));
+        fill.props.height_mode = SizeMode::Fill;
+        unset.props.height_mode = SizeMode::Auto;
+        p.pages[0].root.children.extend([fill, unset, Node::new(Kind::AdBanner)]);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FFEmbed(kind: 'Live broadcast', url: '', height: double.infinity),"), "{code}");
+        assert!(code.contains("AspectRatio(aspectRatio: 16 / 9, child: FFEmbed(kind: 'Live broadcast', url: '', height: null)),"), "{code}");
+        assert!(code.contains("FFEmbed(kind: 'Ad banner', url: '', width: double.infinity, height: 50.0),"), "{code}");
     }
 }

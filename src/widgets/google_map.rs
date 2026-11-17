@@ -8,9 +8,9 @@
 //! widget's Width and Height are its stored `width` / `height` (the size pair, ⚙ "width" / "height"), common stored
 //! fields with no row in this section.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): Document markers give none; the ⚙ of the marker sources, of the centre,
-//! of the zoom, of Show Compass aren't exported, nor Marker Icon and Update Page On Map Move; a zoom that isn't exact
-//! in 32 bits is written with its noise (11.3: 11.300000190734863).
+//! The ⚙ of the marker sources, of the centre, of the zoom and of Show Compass are exported; Update Page On Map Move
+//! rebuilds the page when the camera stops. Kept (PLAN_MIGRATION.md, bugs): Document markers give none (Firestore);
+//! Marker Icon's Asset has no image to choose, the default marker is exported.
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -74,16 +74,16 @@ static PROPS: [PropSpec; 25] = [
     spec_prop!("markerDocument", "Marker Document", PropType::Text, SpecValue::Text, "marker_document", Some("marker_document"),
         "a single Document marker; null: none; not exported (nor its ⚙)"),
     spec_prop!("markerLatLng", "Marker LatLng", PropType::Text, SpecValue::Text, "marker_latlng", Some("marker_latlng"),
-        "a single LatLng marker: \"lat, lng\", or the name of an app state LatLng variable; null: none; its ⚙ isn't exported"),
+        "a single LatLng marker: \"lat, lng\", or the name of an app state LatLng variable; null: none; its ⚙: a LatLng (or \"lat, lng\" text) variable"),
     spec_prop!("markerDataType", "Marker Data Type", PropType::Text, SpecValue::Text, "marker_data", Some("marker_data"),
-        "a single Data Type marker: the name of an app state data type variable (its first LatLng field); null: none; its ⚙ isn't exported"),
+        "a single Data Type marker: the name of an app state data type variable (its first LatLng field); null: none; its ⚙: a data type variable"),
     spec_prop!("markerDocuments", "Marker Documents", PropType::Text, SpecValue::Text, "marker_documents", Some("marker_documents"),
         "several Document markers, one a line; null: none; not exported (nor its ⚙)"),
     spec_prop!("markerLatLngs", "Marker LatLngs", PropType::Text, SpecValue::Text, "marker_latlngs", Some("marker_latlngs"),
-        "several LatLng markers: \"lat, lng\" a line (lines that aren't one are left out), or the name of an app state LatLng list; null: none; its ⚙ isn't exported"),
+        "several LatLng markers: \"lat, lng\" a line (lines that aren't one are left out), or the name of an app state LatLng list; null: none; its ⚙: a list of LatLngs"),
     spec_prop!("markerDataTypes", "Marker Data Types", PropType::Text, SpecValue::Text, "marker_datas", Some("marker_datas"),
-        "several Data Type markers: the name of an app state list of a data type (its first LatLng field); null: none; its ⚙ isn't exported"),
-    spec_prop!("markerIcon", "Marker Icon", PropType::Choice(&["default", "asset"]), SpecValue::Choice(MARKER_ICONS), "marker_icon", None, "null: default; not exported"),
+        "several Data Type markers: the name of an app state list of a data type (its first LatLng field); null: none; its ⚙: a list of a data type"),
+    spec_prop!("markerIcon", "Marker Icon", PropType::Choice(&["default", "asset"]), SpecValue::Choice(MARKER_ICONS), "marker_icon", None, "null: default; Asset has no image to choose (the default marker is exported)"),
     spec_prop!("markerHue", "Marker Color", PropType::Choice(&["violet", "red", "orange", "yellow", "green", "cyan", "azure", "blue", "magenta", "rose"]), SpecValue::Choice(HUES),
         "marker_color", None, "the markers' colour (BitmapDescriptor.hue<Name>); null: violet"),
     spec_prop!("mapType", "Map Type", PropType::Choice(&["normal", "satellite", "terrain", "hybrid"]), SpecValue::Choice(MAP_TYPES), "map_type", None,
@@ -92,10 +92,10 @@ static PROPS: [PropSpec; 25] = [
     spec_prop!("mapStyle", "Map Style", PropType::Choice(&["standard", "silver", "retro", "dark", "night", "aubergine"]), SpecValue::Choice(MAP_STYLES), "map_style", None,
         "one of the original's styles (FFGoogleMap's style); null: standard (none)"),
     spec_prop!("lat", "Initial Map Center (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lat", Some("lat"),
-        "the centre's latitude, kept as written; null, \"\" or not a number: 13.106061; its ⚙ isn't exported"),
+        "the centre's latitude, kept as written; null, \"\" or not a number: 13.106061"),
     spec_prop!("lng", "Initial Map Center (Lat, Lng)", PropType::Number, SpecValue::Decimal, "lng", Some("lng"),
-        "the centre's longitude, kept as written; null, \"\" or not a number: -59.613158; its ⚙ isn't exported"),
-    spec_prop!("zoom", "Initial Map Zoom", PropType::Number, SpecValue::Number, "zoom", Some("zoom"), "null: 14; \"\": 0; its ⚙ isn't exported"),
+        "the centre's longitude, kept as written; null, \"\" or not a number: -59.613158"),
+    spec_prop!("zoom", "Initial Map Zoom", PropType::Number, SpecValue::Number, "zoom", Some("zoom"), "null: 14; \"\": 0"),
     spec_prop!("interactive", "Allow Interacting with the Map", PropType::Bool, SpecValue::Bool, "interact", None, "scroll, rotate and tilt gestures; null: on"),
     spec_prop!("zooming", "Allow Zooming the Map", PropType::Bool, SpecValue::Bool, "zooming", None,
         "zoom gestures (while interactive); null: on (the panel has no ⚙ for it; the export reads one)"),
@@ -104,11 +104,11 @@ static PROPS: [PropSpec; 25] = [
     spec_prop!("gesturePreference", "Map Takes Gesture Preference", PropType::Bool, SpecValue::Bool, "gestures", None,
         "the map takes the gestures before a scrolling parent; null: off (the panel has no ⚙ for it; the export reads one)"),
     spec_prop!("myLocation", "Show User Location", PropType::Bool, SpecValue::Bool, "user_location", Some("user_location"), "null: off"),
-    spec_prop!("compass", "Show Compass", PropType::Bool, SpecValue::Bool, "compass", Some("compass"), "null: off; its ⚙ isn't exported"),
+    spec_prop!("compass", "Show Compass", PropType::Bool, SpecValue::Bool, "compass", Some("compass"), "null: off"),
     spec_prop!("toolbar", "Show Map Toolbar", PropType::Bool, SpecValue::Bool, "toolbar", None, "null: off (the panel has no ⚙ for it; the export reads one)"),
     spec_prop!("traffic", "Show Traffic on Map", PropType::Bool, SpecValue::Bool, "traffic", Some("traffic"), "null: off"),
     spec_prop!("centerOnMarkerTap", "Center Map on Marker Tap", PropType::Bool, SpecValue::Bool, "center_tap", Some("center_tap"), "null: on"),
-    spec_prop!("updatePageOnMapMove", "Update Page On Map Move", PropType::Bool, SpecValue::Bool, "update_move", None, "null: off; not exported"),
+    spec_prop!("updatePageOnMapMove", "Update Page On Map Move", PropType::Bool, SpecValue::Bool, "update_move", None, "the page is rebuilt when the camera stops (onCameraIdle); null: off"),
 ];
 
 /// The Google Map section: its rows.
@@ -135,14 +135,32 @@ fn markers_code(project: &Project, p: &Props) -> String {
     let k = Kind::GoogleMap;
     let literal = || format!("[{}]", map_markers(p).iter().map(|(lat, lng)| format!("LatLng({lat:?}, {lng:?})")).collect::<Vec<_>>().join(", "));
     let multiple = ws::text(p, k, "markers") == "Multiple";
-    let source = match (ws::text(p, k, "marker_type").as_str(), multiple) {
-        ("LatLng", false) => ws::text(p, k, "marker_latlng"),
-        ("LatLng", true) => ws::text(p, k, "marker_latlngs"),
-        ("Data Type", false) => ws::text(p, k, "marker_data"),
-        ("Data Type", true) => ws::text(p, k, "marker_datas"),
+    let key = match (ws::text(p, k, "marker_type").as_str(), multiple) {
+        ("LatLng", false) => "marker_latlng",
+        ("LatLng", true) => "marker_latlngs",
+        ("Data Type", false) => "marker_data",
+        ("Data Type", true) => "marker_datas",
         _ => return "<LatLng>[]".into(),
     };
     if ws::text(p, k, "markers") == "None" { return "<LatLng>[]".into(); }
+    // The marker source set from a variable (its ⚙): a LatLng (or "lat, lng" text) or a list of them, or a data type
+    // (or a list of one) read through its first LatLng field; a list or not as the variable is declared, else as the
+    // row (Marker LatLngs: a list).
+    if let Some(b) = p.bindings.get(key) {
+        let value = b.dart(project);
+        let declared = crate::bindings::declared(project, b);
+        let is_list = declared.map(|v| v.is_list).unwrap_or(multiple);
+        let read = match declared.filter(|v| v.ty == VarType::DataType) {
+            Some(var) => {
+                let Some(field) = project.data_types.iter().find(|d| d.name == var.data_type).and_then(|d| d.fields.iter().find(|f| f.ty == VarType::LatLng && !f.is_list)) else { return "<LatLng>[]".into() };
+                format!("ffLatLngOf(e is Map ? e[{}] : e.{})", crate::localization::dart_string(&field.name), camel(&field.name))
+            }
+            None => "ffLatLngOf(e)".into(),
+        };
+        return if is_list { format!("(({value}) as List? ?? const []).map((e) => {read}).whereType<LatLng>().toList()") }
+            else { format!("[{value}].map((e) => {read}).whereType<LatLng>().toList()") };
+    }
+    let source = ws::text(p, k, key);
     let Some(var) = project.app_state.iter().find(|v| v.name == source.trim()) else { return literal() };
     let name = camel(&var.name);
     match var.ty {
@@ -175,11 +193,12 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         "Red" => "hueRed", "Orange" => "hueOrange", "Yellow" => "hueYellow", "Green" => "hueGreen", "Cyan" => "hueCyan",
         "Azure" => "hueAzure", "Blue" => "hueBlue", "Magenta" => "hueMagenta", "Rose" => "hueRose", _ => "hueViolet",
     };
-    Call::new("FFGoogleMap")
+    let c = Call::new("FFGoogleMap")
         .one_line()
-        .arg("lat", format!("{:?}", num("lat", 13.106061)))
-        .arg("lng", format!("{:?}", num("lng", -59.613158)))
-        .arg("zoom", format!("{:?}", ws::num(p, k, "zoom") as f64))
+        .arg("lat", g.number(p, "lat", format!("{:?}", num("lat", 13.106061))).to_string())
+        .arg("lng", g.number(p, "lng", format!("{:?}", num("lng", -59.613158))).to_string())
+        // The zoom as typed (its f32's shortest digits: 11.3, not 11.300000190734863), or its variable.
+        .arg("zoom", g.number(p, "zoom", format!("{:?}", ws::num(p, k, "zoom"))).to_string())
         .arg("mapType", format!("MapType.{map_type}"))
         .arg("style", style)
         .arg("width", w)
@@ -189,12 +208,14 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("zoomButtons", g.spec_on(p, k, "zoom_buttons"))
         .arg("gesturePreference", g.spec_on(p, k, "gestures"))
         .arg("myLocation", g.spec_on(p, k, "user_location"))
-        .arg("compass", ws::on(p, k, "compass").to_string())
+        .arg("compass", g.spec_on(p, k, "compass"))
         .arg("toolbar", g.spec_on(p, k, "toolbar"))
         .arg("traffic", g.spec_on(p, k, "traffic"))
         .arg("markers", markers_code(g.project, p))
         .arg("markerHue", format!("BitmapDescriptor.{hue}"))
-        .arg("centerOnMarkerTap", g.spec_on(p, k, "center_tap"))
+        .arg("centerOnMarkerTap", g.spec_on(p, k, "center_tap"));
+    // Update Page On Map Move: the page is rebuilt each time the camera stops (onCameraIdle).
+    if ws::on(p, k, "update_move") { c.arg("onCameraIdle", "() => safeSetState(() {})") } else { c }
 }
 
 #[cfg(test)]
@@ -236,5 +257,44 @@ mod tests {
             traffic: false, markers: <LatLng>[], markerHue: BitmapDescriptor.hueViolet, centerOnMarkerTap: true),"));
         let e = set(&mut p, json!({ "mapType": "space" })).unwrap_err();
         assert!(e.contains("\"mapType\" is one of normal, satellite, terrain, hybrid"), "{e}");
+    }
+
+    /// The ⚙ of the centre, the zoom, Show Compass and the marker sources reach FFGoogleMap (not the typed text); a zoom
+    /// keeps the digits typed; Update Page On Map Move rebuilds the page when the camera stops.
+    #[test]
+    fn variables_zoom_and_map_move_are_exported() {
+        use crate::model::{DataType, VarType, Variable};
+        let mut p = Project::blank("Map");
+        p.app_state.push(Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(Variable::new("spot", VarType::LatLng, ""));
+        let mut spots = Variable::new("spots", VarType::LatLng, "");
+        spots.is_list = true;
+        p.app_state.push(spots);
+        p.data_types.push(DataType { name: "Place".into(), fields: vec![Variable::new("where", VarType::LatLng, "")], folder: String::new() });
+        let mut shop = Variable::new("shop", VarType::DataType, "");
+        shop.data_type = "Place".into();
+        p.app_state.push(shop);
+        let bind = |n: &mut Node, key: &str, name: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name })).unwrap()); };
+        let mut map = Node::new(Kind::GoogleMap);
+        for (key, value) in [("markers", "Multiple"), ("marker_type", "LatLng"), ("marker_latlngs", "1, 2"), ("zoom", "11.3"), ("update_move", "true")] {
+            map.props.spec.insert(key.into(), value.into());
+        }
+        for (key, name) in [("lat", "value"), ("lng", "value"), ("compass", "flag"), ("marker_latlngs", "spots")] { bind(&mut map, key, name); }
+        let mut single = Node::new(Kind::GoogleMap);
+        for (key, value) in [("markers", "Single"), ("marker_type", "Data Type"), ("marker_data", "nothing")] { single.props.spec.insert(key.into(), value.into()); }
+        bind(&mut single, "marker_data", "shop");
+        bind(&mut single, "zoom", "value");
+        let mut one = Node::new(Kind::GoogleMap);
+        for (key, value) in [("markers", "Single"), ("marker_type", "LatLng")] { one.props.spec.insert(key.into(), value.into()); }
+        bind(&mut one, "marker_latlng", "spot");
+        p.pages[0].root.children.extend([map, single, one]);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("FFGoogleMap(lat: (FFAppState().value).toDouble(), lng: (FFAppState().value).toDouble(), zoom: 11.3, mapType: MapType.normal, style: null, \
+            width: double.infinity, height: 250.0, interactive: true, zooming: true, zoomButtons: true, gesturePreference: false, myLocation: false, compass: FFAppState().flag, \
+            toolbar: false, traffic: false, markers: ((FFAppState().spots) as List? ?? const []).map((e) => ffLatLngOf(e)).whereType<LatLng>().toList(), \
+            markerHue: BitmapDescriptor.hueViolet, centerOnMarkerTap: true, onCameraIdle: () => safeSetState(() {})),"), "{code}");
+        assert!(code.contains("zoom: (FFAppState().value).toDouble(), mapType:") && code.contains("markers: [FFAppState().shop].map((e) => ffLatLngOf(e is Map ? e['where'] : e.where)).whereType<LatLng>().toList(),"), "{code}");
+        assert!(code.contains("markers: [FFAppState().spot].map((e) => ffLatLngOf(e)).whereType<LatLng>().toList(),"), "{code}");
     }
 }

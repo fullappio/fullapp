@@ -141,13 +141,25 @@ text 1461.5 963.5 969aa1ff "\u{e06f}"
 line 1149 994 1477 994 1 2a2c31ff
 text 1149 1013 e6e7eaff "ChatPreview Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
-text 1149 1039 e6e7eaff "Name"
-rect 1149 1062 288 20 fill 16191dff stroke 1 333c43ff
-text 1153 1064 e6e7eaff "Sam"
-text 1149 1090 e6e7eaff "Last message"
-rect 1149 1113 288 20 fill 16191dff stroke 1 333c43ff
-text 1153 1115 e6e7eaff "See you tomorrow!"
-line 1149 1146 1477 1146 1 2a2c31ff
+text 1149 1043.5 e6e7eaff "Name"
+text 1187.8 1043.5 dd976dff "\u{e986}"
+rect 1149 1071 288 20 fill 16191dff stroke 1 333c43ff
+text 1153 1073 e6e7eaff "Sam"
+text 1149 1103.5 e6e7eaff "Last message"
+text 1234.8 1103.5 dd976dff "\u{e986}"
+rect 1149 1131 288 20 fill 16191dff stroke 1 333c43ff
+text 1153 1133 e6e7eaff "See you tomorrow!"
+text 1149 1163.5 e6e7eaff "Tile Color"
+text 1209.2 1163.5 dd976dff "\u{e986}"
+rect 1149 1192 18 18 fill ffffffff stroke 1 2a2c31ff
+rect 1175 1189 190 24 fill 1e2024ff stroke 1 333c43ff
+shape 1345.1 1197.9 9.8 6.3
+text 1183 1193 b4b4b4ff "Secondary Background"
+rect 1374 1190 38 22 fill ffffffff stroke 0 00000000
+rect 1373 1189 40 24 fill 00000000 stroke 1 1e2024ff
+rect 1421 1193 41.1 16 fill 1e2024ff stroke 1 333c43ff
+text 1429 1193 b4b4b4ff "Pick"
+line 1149 1224 1477 1224 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

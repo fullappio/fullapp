@@ -7,14 +7,14 @@
 //! `color`, `fill` and `radius` of a new calendar have no row and are never exported. Today's date is the app's, at run
 //! time (the export doesn't depend on it).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Initial Date, Booked Dates and Months Shown aren't exported;
-//! On Changed actions aren't exported (onChange only keeps the dates).
+//! The ⚙ of Initial Date, Booked Dates and Months Shown are exported; a booked date Dart can't read is left out; On
+//! Change actions (the agent's, an old project's: the panel offers none) run after the dates are kept.
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, style, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props};
+use crate::model::{Kind, Node, Props, Trigger, VarType};
 use crate::widget_specs::{h, r, F, R};
 use serde_json::{json, Value};
 
@@ -64,7 +64,7 @@ static PROPS: [PropSpec; 23] = [
         binding: None, fields: &["spec.selection"], get: |p| choice_bool(p, "selection", "Date Range", "Single Date"),
         set: |p, v| set_choice_bool(p, "selection", "Date Range", "Single Date", "rangeSelection", v) },
     spec_prop!("initialDate", "Initial Date", PropType::Text, SpecValue::Text, "initial", Some("initial"),
-        "the month shown first, a date as DateTime.tryParse reads it (2026-11-13); null or empty: today; its ⚙ isn't exported"),
+        "the month shown first, a date as DateTime.tryParse reads it (2026-11-13); null or empty: today; its ⚙: a date, or a text read as one"),
     // Not `color`: the stored one is a text colour.
     spec_prop!("calendarColor", "Color", PropType::Color, SpecValue::Color, "color", Some("color"),
         "the picked days' fill and today's mark (FFCalendar's color); null: Primary; \"\": the helper's own"),
@@ -75,14 +75,14 @@ static PROPS: [PropSpec; 23] = [
     PropSpec { name: "showHeader", label: "Header", ty: PropType::Bool, optional: true, help: "the month's title above the days (Label); false: Hidden; null: true",
         binding: None, fields: &["spec.header"], get: |p| choice_bool(p, "header", "Label", "Hidden"), set: |p, v| set_choice_bool(p, "header", "Label", "Hidden", "showHeader", v) },
     spec_prop!("monthsShown", "Months Shown", PropType::Integer, SpecValue::Number, "months", Some("months"),
-        "months one under the other, at least 1 (rounded); null: 1; its ⚙ isn't exported"),
+        "months one under the other, at least 1 (rounded); null: 1; its ⚙: a number (toInt)"),
     spec_prop!("cellRadius", "Cell Radius", PropType::Number, SpecValue::Number, "cell_radius", Some("cell_radius"), "the day cells' corners (modern); null: 8; \"\": 0"),
     spec_prop!("showOutsideDays", "Show Outside Days", PropType::Bool, SpecValue::Bool, "outside", Some("outside"), "the other months' days in the grid; null: on"),
     spec_prop!("fixedWeeks", "Fixed Weeks", PropType::Bool, SpecValue::Bool, "fixed", Some("fixed"), "always six weeks; null: off"),
     spec_prop!("showWeekNumbers", "Show Week Numbers", PropType::Bool, SpecValue::Bool, "week_numbers", Some("week_numbers"), "ISO week numbers before each week; null: off"),
     spec_prop!("showNavigation", "Show Navigation", PropType::Bool, SpecValue::Bool, "nav", Some("nav"), "the previous / next month arrows; null: on"),
     spec_prop!("bookedDates", "Booked Dates", PropType::Text, SpecValue::Text, "booked", Some("booked"),
-        "reserved dates, struck through and not pickable: dates (2026-11-20) separated by commas or lines; null: none; its ⚙ isn't exported"),
+        "reserved dates, struck through and not pickable: dates (2026-11-20) separated by commas or lines; a text that isn't a date is left out; null: none; its ⚙: a list of dates, a date or such a text"),
     spec_prop!("titleStyle", "Title Style", PropType::Text, SpecValue::Text, "title_style", None, "the month title's theme text style; null: Title Medium"),
     spec_prop!("dayOfWeekStyle", "Day of Week Style", PropType::Text, SpecValue::Text, "dow_style", None, "the weekdays' (and week numbers') theme text style; null: Label Medium"),
     spec_prop!("dateStyle", "Date Style", PropType::Text, SpecValue::Text, "date_style", None, "the days' theme text style; null: Body Medium"),
@@ -130,7 +130,21 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let k = n.kind;
     let initial = ws::text(p, k, "initial");
-    let booked: Vec<String> = ws::text(p, k, "booked").split(['\n', ',']).map(str::trim).filter(|d| !d.is_empty()).map(|d| format!("DateTime.parse({})", dart_str(d))).collect();
+    // A variable's type as declared (else as the binding knows it).
+    let var_type = |key: &str| p.bindings.get(key).map(|b| crate::bindings::declared(g.project, b).map(|v| (v.ty, v.is_list)).unwrap_or((b.ty.unwrap_or(VarType::String), false)));
+    // Booked Dates: a plain date (2026-11-20) as DateTime.parse; another text as DateTime.tryParse, those it can't read
+    // left out (DateTime.parse would throw when the page is shown). From a variable (⚙): a list of dates (or texts), a
+    // date, or a text of dates separated by commas or lines.
+    let plain = |d: &str| d.len() == 10 && d.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() });
+    let booked_text = ws::text(p, k, "booked");
+    let dates: Vec<&str> = booked_text.split(['\n', ',']).map(str::trim).filter(|d| !d.is_empty()).collect();
+    let booked = match (crate::bindings::dart_value(g.project, p, "booked"), var_type("booked")) {
+        (Some(v), Some((_, true))) => format!("(({v}) as List? ?? const []).map((e) => e is DateTime ? e : DateTime.tryParse(e.toString())).whereType<DateTime>().toList()"),
+        (Some(v), Some((VarType::DateTime, false))) => format!("[{v}].whereType<DateTime>().toList()"),
+        (Some(v), _) => format!("({v}).toString().split(RegExp(r'[,\\n]')).map((d) => DateTime.tryParse(d.trim())).whereType<DateTime>().toList()"),
+        (None, _) if dates.iter().all(|d| plain(d)) => format!("[{}]", dates.iter().map(|d| format!("DateTime.parse({})", dart_str(d))).collect::<Vec<_>>().join(", ")),
+        (None, _) => format!("[{}].whereType<DateTime>().toList()", dates.iter().map(|d| if plain(d) { format!("DateTime.parse({})", dart_str(d)) } else { format!("DateTime.tryParse({})", dart_str(d)) }).collect::<Vec<_>>().join(", ")),
+    };
     let mut c = Call::new("FFCalendar")
         .one_line()
         .arg("rangeSelection", (ws::text(p, k, "selection") == "Date Range").to_string())
@@ -138,13 +152,13 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("startOnMonday", g.spec_on(p, k, "monday"))
         .arg("rowHeight", format!("{:.1}", g.number(p, "row_h", ws::num(p, k, "row_h"))))
         .arg("showHeader", (ws::text(p, k, "header") != "Hidden").to_string())
-        .arg("monthsShown", (ws::num(p, k, "months").round() as i64).max(1).to_string())
+        .arg("monthsShown", g.integer(p, "months", (ws::num(p, k, "months").round() as i64).max(1)))
         .arg("cellRadius", format!("{:.1}", g.number(p, "cell_radius", ws::num(p, k, "cell_radius"))))
         .arg("showOutsideDays", g.spec_on(p, k, "outside"))
         .arg("fixedWeeks", g.spec_on(p, k, "fixed"))
         .arg("showNavigation", g.spec_on(p, k, "nav"))
         .arg("showWeekNumbers", g.spec_on(p, k, "week_numbers"))
-        .arg("bookedDates", format!("[{}]", booked.join(", ")))
+        .arg("bookedDates", booked)
         .arg("titleStyle", style(&ws::text(p, k, "title_style")))
         .arg("dayOfWeekStyle", style(&ws::text(p, k, "dow_style")))
         .arg("dateStyle", style(&ws::text(p, k, "date_style")))
@@ -154,8 +168,19 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("inactiveDateStyle", style(&ws::text(p, k, "inactive_style")));
     if let Some(color) = g.spec_color(p, k, "color") { c = c.arg("color", color); }
     if let Some(color) = g.spec_color(p, k, "icon_color") { c = c.arg("iconColor", color); }
-    if !initial.trim().is_empty() { c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(initial.trim()))); }
+    // Initial Date, or its variable (⚙): a date as it is, another value read as text.
+    match (crate::bindings::dart_value(g.project, p, "initial"), var_type("initial")) {
+        (Some(v), Some((VarType::DateTime, false))) => c = c.arg("initialDate", v),
+        (Some(v), _) => c = c.arg("initialDate", format!("DateTime.tryParse(({v}).toString())")),
+        (None, _) if !initial.trim().is_empty() => c = c.arg("initialDate", format!("DateTime.tryParse({})", dart_str(initial.trim()))),
+        _ => {}
+    }
     if ws::text(p, k, "style") == "Classic" { c = c.arg("classic", "true"); }
+    // On Change (the agent's, an old project's): its actions after the dates are kept.
+    if n.flows.iter().any(|f| f.trigger == Trigger::OnChanged && !f.actions.is_empty()) {
+        let body = g.callback_body(n, &[Trigger::OnChanged], "range");
+        return c.arg("onChange", format!("(range) async {{\n{body}}}"));
+    }
     c.arg("onChange", format!("(range) => safeSetState(() {{ _ffValues['{}'] = range; }})", n.id))
 }
 
@@ -210,5 +235,31 @@ mod tests {
         assert_eq!(view["props"]["rangeSelection"], json!("Sometimes"));
         let e = set(&mut p, json!({ "showHeader": 3 })).unwrap_err();
         assert!(e.contains("\"showHeader\" can't be 3"), "{e}");
+    }
+
+    /// The ⚙ of Initial Date, Booked Dates and Months Shown reach FFCalendar; a booked date Dart can't read is left out
+    /// (not DateTime.parse, which throws); On Change actions run in onChange.
+    #[test]
+    fn variables_bad_dates_and_on_change_are_exported() {
+        use crate::model::{Action, ActionFlow, Trigger, VarType, Variable};
+        let mut p = Project::blank("Dates");
+        p.app_state.push(Variable::new("day", VarType::DateTime, ""));
+        p.app_state.push(Variable::new("count", VarType::Integer, "2"));
+        let mut days = Variable::new("days", VarType::DateTime, "");
+        days.is_list = true;
+        p.app_state.push(days);
+        let bind = |n: &mut Node, key: &str, name: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name })).unwrap()); };
+        let mut bound = Node::new(Kind::Calendar);
+        for (key, name) in [("initial", "day"), ("booked", "days"), ("months", "count")] { bind(&mut bound, key, name); }
+        let mut typed = Node::new(Kind::Calendar);
+        typed.props.spec.insert("booked".into(), "2026-11-20, it's".into());
+        typed.flows.push(ActionFlow { trigger: Trigger::OnChanged, actions: vec![Action::ShowSnackBar { message: "Picked".into(), millis: 4000 }] });
+        let id = typed.id;
+        p.pages[0].root.children.extend([bound, typed]);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("monthsShown: (FFAppState().count).toInt(),") && code.contains("bookedDates: ((FFAppState().days) as List? ?? const []).map((e) => e is DateTime ? e : \
+            DateTime.tryParse(e.toString())).whereType<DateTime>().toList(),") && code.contains("initialDate: FFAppState().day,"), "{code}");
+        assert!(code.contains("bookedDates: [DateTime.parse('2026-11-20'), DateTime.tryParse('it\\'s')].whereType<DateTime>().toList(),"), "{code}");
+        assert!(code.contains(&format!("onChange: (range) async {{\nsafeSetState(() {{ _ffValues['{id}'] = range; }});\n")) && code.contains("Picked"), "{code}");
     }
 }

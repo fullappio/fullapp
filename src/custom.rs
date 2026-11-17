@@ -539,7 +539,11 @@ pub fn arguments_ui(
                     .color(MUTED)
                     .size(12.0),
             );
-            let value = args.entry(format!("{prefix}{}", p.name)).or_default();
+            // Drawing changes nothing: a value is stored once edited (an empty one as before).
+            let key = format!("{prefix}{}", p.name);
+            let stored = args.get(&key).cloned();
+            let mut owned = stored.clone().unwrap_or_default();
+            let value = &mut owned;
             if p.ty == "Action" {
                 egui::ComboBox::from_id_salt("callback_trigger")
                     .selected_text(if value.is_empty() {
@@ -554,23 +558,26 @@ pub fn arguments_ui(
                             ui.selectable_value(value, trigger.label().into(), trigger.label());
                         }
                     });
-                return;
-            }
-            ui.horizontal(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(value)
-                        .desired_width((ui.available_width() - 48.0).max(80.0))
-                        .hint_text(if p.nullable { "Optional" } else { "Value" }),
-                );
-                ui.menu_button("{x}", |ui| {
-                    for var in vars {
-                        if ui.button(var).clicked() {
-                            *value = format!("{{{{{var}}}}}");
-                            ui.close();
+            } else {
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(value)
+                            .desired_width((ui.available_width() - 48.0).max(80.0))
+                            .hint_text(if p.nullable { "Optional" } else { "Value" }),
+                    );
+                    ui.menu_button("{x}", |ui| {
+                        for var in vars {
+                            if ui.button(var).clicked() {
+                                *value = format!("{{{{{var}}}}}");
+                                ui.close();
+                            }
                         }
-                    }
+                    });
                 });
-            });
+            }
+            if stored.as_ref() != Some(&owned) && !(stored.is_none() && owned.is_empty()) {
+                args.insert(key, owned);
+            }
         });
     }
 }

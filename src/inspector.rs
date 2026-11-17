@@ -397,9 +397,11 @@ pub fn component_parameter_title(variable: &Variable) -> String {
     format!("{}  [{}]", variable.name, ty)
 }
 
-pub fn component_parameter_ui(ui: &mut Ui, variable: &Variable, arguments: &mut BTreeMap<String, Input>, choices: &[Choice]) {
+/// A component instance's parameter: its input, else the value an import left (`imported`, the one exported), else the
+/// parameter's default.
+pub fn component_parameter_ui(ui: &mut Ui, variable: &Variable, arguments: &mut BTreeMap<String, Input>, choices: &[Choice], imported: Option<&str>) {
     let mut input = arguments.get(&variable.name).cloned()
-        .unwrap_or_else(|| Input::literal(variable.ty, &variable.default));
+        .unwrap_or_else(|| Input::literal(variable.ty, imported.unwrap_or(&variable.default)));
     let before = input.clone();
     let literal_string = variable.ty == VarType::String && !variable.is_list && input.variable.is_none();
     // 0x24b8010: presence and string length are separate checks. An empty

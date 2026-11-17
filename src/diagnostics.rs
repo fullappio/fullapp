@@ -38,7 +38,8 @@ pub fn missing_media(p: &Project) -> Vec<String> {
     crate::media::sources(p)
         .into_iter()
         .filter(|source| !crate::media::is_remote(source) && !std::path::Path::new(source).exists())
-        .map(|source| format!("{}: Image unavailable (no file at {source})", crate::media::name(&source)))
+        // A custom shader's .frag file (Shader Asset) is a shader, not an image.
+        .map(|source| format!("{}: {} unavailable (no file at {source})", crate::media::name(&source), if source.to_lowercase().ends_with(".frag") { "Shader" } else { "Image" }))
         .collect()
 }
 

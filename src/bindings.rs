@@ -427,6 +427,22 @@ pub fn dart_value(project: &Project, props: &Props, key: &str) -> Option<String>
     props.bindings.get(key).map(|b| b.dart(project))
 }
 
+/// The variable a binding reads when the project declares it (app state, constants, design tokens, page and component
+/// state and parameters): its type, whether it's a list, its data type. None for another source or a missing one.
+pub fn declared<'a>(project: &'a Project, b: &Binding) -> Option<&'a Variable> {
+    fn find<'a>(mut vars: impl Iterator<Item = &'a Variable>, name: &str) -> Option<&'a Variable> { vars.find(|v| v.name == name) }
+    match b.source {
+        Source::AppState => find(project.app_state.iter(), &b.name),
+        Source::Constant => find(project.constants.iter(), &b.name),
+        Source::DesignToken => find(project.design_tokens.iter(), &b.name),
+        Source::PageState => find(project.pages.iter().filter(|pg| b.page.is_none_or(|id| pg.id == id)).flat_map(|pg| &pg.state), &b.name),
+        Source::PageParameter => find(project.pages.iter().filter(|pg| b.page.is_none_or(|id| pg.id == id)).flat_map(|pg| &pg.params), &b.name),
+        Source::ComponentState => find(project.components.iter().flat_map(|c| &c.root.inspector.component_state), &b.name),
+        Source::ComponentParameter => find(project.components.iter().filter(|c| b.page.is_none_or(|id| c.id == id)).flat_map(|c| &c.root.inspector.component_parameters), &b.name),
+        _ => None,
+    }
+}
+
 pub struct Number<T> { value: T, expression: Option<String> }
 impl<T: std::fmt::Display> std::fmt::Display for Number<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

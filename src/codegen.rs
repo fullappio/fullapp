@@ -478,12 +478,12 @@ impl<'a> Gen<'a> {
     }
 
     fn node_inner(&mut self, n: &Node, ind: usize, check_visibility: bool) {
-        // A Custom Widget's On Tap flow connected to one of its callbacks (crate::widgets::custom_widget).
-        let callback_tap = crate::widgets::custom_widget::tap_is_a_callback(self.project, n);
+        // A Custom Widget's (a component instance's) flows connected to its callbacks (crate::widgets::custom_widget) aren't gestures.
+        let callbacks = crate::widgets::custom_widget::callback_triggers(self.project, n);
         let tap: Option<Vec<Action>> = n
             .flows
             .iter()
-            .find(|f| f.trigger == Trigger::OnTap && !callback_tap && !f.actions.is_empty() && !matches!(n.kind, Kind::Button | Kind::IconButton))
+            .find(|f| f.trigger == Trigger::OnTap && !callbacks.contains(&f.trigger) && !f.actions.is_empty() && !matches!(n.kind, Kind::Button | Kind::IconButton))
             .map(|f| f.actions.clone());
         let base = ind;
         let mut ind = ind;
@@ -554,7 +554,7 @@ impl<'a> Gen<'a> {
                 ind += 1;
             }
         }
-        let has_other_gestures=n.flows.iter().any(|f|matches!(f.trigger,Trigger::OnDoubleTap|Trigger::OnLongPress)&&!f.actions.is_empty());
+        let has_other_gestures=n.flows.iter().any(|f|matches!(f.trigger,Trigger::OnDoubleTap|Trigger::OnLongPress)&&!f.actions.is_empty()&&!callbacks.contains(&f.trigger));
         // wrapWithFocusIndicator (0x1fb460): with a focus border the tap wrapper is an FFFocusIndicator.
         let focus = (crate::inspector::shows_focus_border(n) && !matches!(n.kind, Kind::TextField | Kind::RadioButton)).then(|| n.inspector.focus_border.clone()).flatten();
         if tap.is_some()||has_other_gestures {
@@ -565,7 +565,7 @@ impl<'a> Gen<'a> {
                 self.line(ind + 1, "},");
             }
             for (trigger, callback) in [(Trigger::OnDoubleTap,"onDoubleTap"),(Trigger::OnLongPress,"onLongPress")] {
-                if let Some(flow)=n.flows.iter().find(|f| f.trigger==trigger && !f.actions.is_empty()) {
+                if let Some(flow)=n.flows.iter().find(|f| f.trigger==trigger && !f.actions.is_empty() && !callbacks.contains(&trigger)) {
                     self.line(ind+1,&format!("{callback}: () async {{")); self.actions(ind+2,&flow.actions); self.line(ind+1,"},");
                 }
             }
@@ -604,7 +604,7 @@ impl<'a> Gen<'a> {
             }
         }
         // A Custom Widget's Enforce Width and Height (crate::widgets::custom_widget).
-        if let Some(line) = crate::widgets::custom_widget::enforced_size(n) {
+        if let Some(line) = crate::widgets::custom_widget::enforced_size(self, n) {
             self.line(ind, &line);
             ind += 1;
         }
@@ -966,7 +966,7 @@ impl<'a> Gen<'a> {
                 Some(c) => self.call(&c, ind),
                 None => self.line(ind, crate::widgets::custom_widget::MISSING),
             },
-            Kind::ComponentRef => match crate::widgets::component_ref::code(self, n) {
+            Kind::ComponentRef => match crate::widgets::component_ref::code(self, n, ind) {
                 Some(c) => self.call(&c, ind),
                 None => self.line(ind, &crate::widgets::component_ref::missing(n)),
             },
@@ -2161,13 +2161,15 @@ enum PageTransitionType { fade, rightToLeft, leftToRight, topToBottom, bottomToT
 
 /// Stand-in for media and online widgets (video, maps, web views, chat): shows what it is and opens its link.
 class FFEmbed extends StatelessWidget {
-  const FFEmbed({super.key, required this.kind, this.url = '', this.height = 200});
+  const FFEmbed({super.key, required this.kind, this.url = '', this.width, this.height = 200});
   final String kind;
   final String url;
-  final double height;
+  final double? width;
+  final double? height;
 
   @override
   Widget build(BuildContext context) => Container(
+        width: width,
         height: height,
         decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
         child: Center(
@@ -2296,31 +2298,6 @@ class _FFSwipeableStackState extends State<FFSwipeableStack> {
   }
 }
 
-class FFChart extends StatelessWidget {
-  const FFChart({super.key, this.type = 'Bar', required this.values, this.color = Colors.indigo, this.height = 220});
-  final String type;
-  final List<double> values;
-  final Color color;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final max = values.fold<double>(1, (a, b) => a > b ? a : b);
-    return SizedBox(
-      height: height,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        for (final v in values)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: FractionallySizedBox(heightFactor: v / max, child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)))),
-            ),
-          ),
-      ]),
-    );
-  }
-}
-
 class FFTableSource extends DataTableSource {
   FFTableSource({required this.rows, required this.cells, this.rowColor, this.alternateRowColor});
   final int rows;
@@ -2423,7 +2400,7 @@ class FFCreditCardForm extends StatelessWidget {
 }
 
 class FFButtonOptions {
-  const FFButtonOptions({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines, this.textOverflow});
+  const FFButtonOptions({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines, this.textAlign, this.textOverflow});
   final BorderSide? hoverBorderSide;
   final double? hoverElevation;
   final Color? iconColor;
@@ -2442,6 +2419,7 @@ class FFButtonOptions {
   final BorderSide? borderSide;
   final BorderRadius? borderRadius;
   final int? maxLines;
+  final TextAlign? textAlign;
   final TextOverflow? textOverflow;
 }
 
@@ -2492,7 +2470,7 @@ class _FFButtonWidgetState extends State<FFButtonWidget> {
     );
     final Widget label = loading
         ? SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2, color: options.textStyle?.color))
-        : Text(widget.text, style: options.textStyle, maxLines: options.maxLines, overflow: options.textOverflow);
+        : Text(widget.text, style: options.textStyle, maxLines: options.maxLines, textAlign: options.textAlign, overflow: options.textOverflow);
     Widget? icon = widget.icon;
     if (icon != null && options.iconColor != null) icon = IconTheme.merge(data: IconThemeData(color: options.iconColor), child: icon);
     if (icon != null && options.iconPadding != null) icon = Padding(padding: options.iconPadding!, child: icon);
@@ -3705,7 +3683,7 @@ mod tests {
         assert!(source.contains("RippleShaderWrap(\n") && source.contains("animationMode: ShaderAnimationMode.continuous,") && source.contains("'Shaded'"), "{source}");
         assert!(source.contains("params: ShaderParams(values: {'frequency': 1.5,") && source.contains("'gradientAngle': 110.41") && source.contains("'bgColor': Color(0xFF202329)"));
         assert!(source.contains("LayoutBuilder(\n") && source.contains("return GrittyGradientShaderFill(") && source.contains("width: 200.0,") && source.contains("cache: true,"));
-        assert!(source.contains("TappableBurnShaderWrap(") && source.contains("interactive: false,") && source.contains("time: 0.50,") && source.contains("child: Container(),"));
+        assert!(source.contains("TappableBurnShaderWrap(") && source.contains("interactive: false,") && source.contains("time: 0.5,") && source.contains("child: Container(),"));
         assert!(source.contains("import 'package:material_palette/material_palette.dart';"));
         assert!(balanced(&source));
         assert!(pubspec(&project).text.contains("material_palette: ^1.5.0"));
