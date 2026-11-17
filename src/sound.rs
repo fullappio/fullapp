@@ -2,9 +2,12 @@
 //! Handler 0x10001bd5c, lookup 0x10001b35c, playback 0x10001b61c,
 //! completion 0x10001b6d4. See MECHANICS.md and evidence/ghidra/sound-*.c.
 
+#[cfg(any(target_os = "macos", test))]
 pub(crate) const DEFAULT_SOUND: &str = "Glass";
+#[cfg(any(target_os = "macos", test))]
 const FALLBACK_SOUND: &str = "Ping";
 
+#[cfg(any(target_os = "macos", test))]
 fn resolve<T>(name: Option<&str>, mut lookup: impl FnMut(&str) -> Option<T>) -> Option<T> {
     lookup(name.unwrap_or(DEFAULT_SOUND)).or_else(|| lookup(FALLBACK_SOUND))
 }

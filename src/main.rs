@@ -119,6 +119,7 @@ use native_window::DEFAULT_INTERFACE_SCALE;
 mod verified {
     // Main 0x100003fd0, Double bits 0x3fd3333333333333 at
     // 0x10000409c..0x1000040a8; accepted only when elapsed > interval.
+    #[cfg(target_os = "macos")]
     pub const SYNTHETIC_PASTE_INTERVAL: f64 = 0.3;
     pub const RADIANS_PER_DEGREE: f64 = 0.017453292519943295;
     pub const STORYBOARD_ZOOM_MIN: f32 = 0.05;

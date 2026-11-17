@@ -6,6 +6,7 @@ const FRAME_KEY: &str = "flutter.ff_agent_window_frame";
 const DECORATIONS_KEY: &str = "flowcraft.agent_window_decorations";
 const WINDOW_TITLE: &str = "FlutterFlow AI Agent";
 // Original 0x100008b3c at 0x100008c68: Double bit pattern 0x4048000000000000.
+#[cfg(target_os = "macos")]
 pub const HEADER_HEIGHT: f64 = crate::native_window::DEFAULT_HEADER_HEIGHT;
 
 pub fn header(ctx: &egui::Context) {

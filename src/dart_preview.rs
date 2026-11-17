@@ -19,10 +19,15 @@ use std::{
 // Full Ghidra results and the separately awaited Craft reads are preserved in
 // evidence/main-preview-deep20261111; these are not Dart editor zoom limits.
 const DEFAULT_PAGE_ZOOM: f64 = f64::from_bits(0x3ff0000000000000);
+#[cfg(target_os = "macos")]
 const USER_SCRIPT_INJECTION_TIME: isize = 0;
+#[cfg(target_os = "macos")]
 const USER_SCRIPT_MAIN_FRAME_ONLY: bool = true;
+#[cfg(target_os = "macos")]
 const WEBVIEW_AUTORESIZING_MASK: usize = 0x12;
+#[cfg(target_os = "macos")]
 const URL_REQUEST_CACHE_POLICY: usize = 0;
+#[cfg(target_os = "macos")]
 const URL_REQUEST_TIMEOUT_SECONDS: f64 = f64::from_bits(0x404e000000000000);
 
 /// Native construction supplies 1.0 only when the Double cast is absent or
@@ -35,6 +40,7 @@ fn renderer_page_zoom(requested: f64) -> f64 {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn zoom_control(ui: &mut egui::Ui, zoom: &mut f64) -> bool {
     let before = *zoom;
     ui.horizontal_wrapped(|ui| {

@@ -12,6 +12,7 @@ pub fn save_light(storage: &mut dyn eframe::Storage, light: bool) {
     storage.set_string(PREFERENCE_KEY, light.to_string());
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn dock_icon_name(bundle_icon: Option<&str>, dark: bool) -> &'static str {
     match (bundle_icon == Some("BetaAppIcon"), dark) {
         (false, false) => "DockIconLight",
@@ -21,6 +22,7 @@ fn dock_icon_name(bundle_icon: Option<&str>, dark: bool) -> &'static str {
     }
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn icon_bytes(name: &str) -> Option<&'static [u8]> {
     Some(match name {
         "DockIconLight" => include_bytes!("../assets/dock/DockIconLight.png"),

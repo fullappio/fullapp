@@ -3,6 +3,7 @@
 
 /// FRINTA rounds to nearest, with ties away from zero, after a lower clamp.
 /// The final ARM64 `fcsel ... mi` caps at 255 (also for unordered/NaN input).
+#[cfg(any(target_os = "macos", test))]
 fn channel(component: f64) -> u8 {
     if component < 1.0 {
         (component.max(0.0) * 255.0).round() as u8
@@ -11,6 +12,7 @@ fn channel(component: f64) -> u8 {
     }
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn argb(red: f64, green: f64, blue: f64, alpha: f64) -> u32 {
     (u32::from(channel(alpha)) << 24)
         | (u32::from(channel(red)) << 16)
@@ -18,6 +20,7 @@ fn argb(red: f64, green: f64, blue: f64, alpha: f64) -> u32 {
         | u32::from(channel(blue))
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn rgba(value: u32) -> [u8; 4] {
     [
         (value >> 16) as u8,

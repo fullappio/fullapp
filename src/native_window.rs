@@ -13,6 +13,7 @@ pub fn interface_scale_update(current: f64, requested: f64) -> Option<f64> {
 }
 // Original detached-window setup 0x100008b3c, fallback at 0x100008c68.
 // Share this recovered value with both native header adapters.
+#[cfg(any(target_os = "macos", test))]
 pub const DEFAULT_HEADER_HEIGHT: f64 = f64::from_bits(0x4048000000000000);
 
 /// Main startup 0x1000047e8, setFrame:display: at 0x100004928.
@@ -71,14 +72,17 @@ pub fn appearance_menu(ui: &mut egui::Ui) {
     let _ = ui;
 }
 
+#[cfg(any(target_os = "macos", test))]
 pub fn title_band_height(scale: f64) -> f64 {
     DEFAULT_HEADER_HEIGHT * scale.min(DEFAULT_INTERFACE_SCALE)
 }
 
 // Original main executable 0x100006f64; exact, case-sensitive preferences.
+#[cfg(any(target_os = "macos", test))]
 #[derive(Debug, PartialEq)]
 enum DoubleClickAction { Minimize, None, Zoom }
 
+#[cfg(any(target_os = "macos", test))]
 fn double_click_action(preference: Option<&str>) -> DoubleClickAction {
     match preference {
         Some("Minimize") => DoubleClickAction::Minimize,
@@ -90,6 +94,7 @@ fn double_click_action(preference: Option<&str>) -> DoubleClickAction {
 // Original 0x100006f64, 0x100006f8c..0x10000701c: a supplied top-origin
 // content-view y must reach the native content/layout height difference.
 // A missing y bypasses the hit test; equality is accepted.
+#[cfg(any(target_os = "macos", test))]
 fn accepts_double_click(y: Option<f64>, content_height: f64, layout_height: f64) -> bool {
     !y.is_some_and(|y| y < content_height - layout_height)
 }
@@ -102,6 +107,7 @@ fn button_origin(first_x: f64, first_height: f64, x: f64, height: f64,
 
 // Original detached-window helper 0x100009ae8 takes a header height directly;
 // unlike the main-window helper it does not cap or scale that height.
+#[cfg(any(target_os = "macos", test))]
 fn header_button_origin(first_x: f64, first_height: f64, x: f64, height: f64,
                         parent_height: f64, flipped: bool, band: f64) -> (f64, f64) {
     let dx = (band - first_height) * 0.5 - first_x;
