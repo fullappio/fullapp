@@ -574,6 +574,48 @@ pub fn patch_permissions(dir: &Path, perms: &[Permission]) -> Vec<String> {
     log
 }
 
+/// The AdMob app keys (Settings › AdMob) of a project with an AdBanner, in the platform files as the original writes
+/// them: `com.google.android.gms.ads.APPLICATION_ID` meta-data in AndroidManifest.xml's `<application>`,
+/// `GADApplicationIdentifier` in Info.plist (google_mobile_ads stops the app at launch without them). A block of its
+/// own, replaced on every export and taken out once the project has no banner or no key (as `patch_permissions`).
+pub fn patch_admob(p: &Project, dir: &Path) -> Vec<String> {
+    let banner = crate::widgets::embed::uses_ad_banner(p);
+    let key = |k: &str| Some(get(p, k, "").trim().to_string()).filter(|v| banner && !v.is_empty());
+    let (start, end) = ("<!-- FlowCraft AdMob -->", "<!-- /FlowCraft AdMob -->");
+    let mut log = vec![];
+    for (relative, value, ios) in [
+        ("android/app/src/main/AndroidManifest.xml", key("admob.android_app"), false),
+        ("ios/Runner/Info.plist", key("admob.ios_app"), true),
+    ] {
+        let path = dir.join(relative);
+        let Ok(mut source) = std::fs::read_to_string(&path) else { continue };
+        let before = source.clone();
+        // The block's lines, from the start of its first to the end of its last.
+        let line_start = |s: &str, at: usize| s[..at].rfind('\n').map_or(0, |i| i + 1);
+        if let (Some(a), Some(b)) = (source.find(start), source.find(end)) {
+            if b >= a {
+                let b = b + end.len() + usize::from(source[b + end.len()..].starts_with('\n'));
+                source.replace_range(line_start(&source, a)..b, "");
+            }
+        }
+        if let Some(value) = value {
+            let (pad, entry, anchor) = if ios {
+                ("\t", format!("<key>GADApplicationIdentifier</key>\n\t<string>{}</string>", xml(&value)), source.rfind("</dict>"))
+            } else {
+                ("        ", format!("<meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"{}\" />", xml(&value)), source.rfind("</application>"))
+            };
+            if let Some(position) = anchor {
+                let position = line_start(&source, position);
+                source.insert_str(position, &format!("{pad}{start}\n{pad}{entry}\n{pad}{end}\n"));
+            }
+        }
+        if source != before && std::fs::write(&path, source).is_ok() {
+            log.push(format!("[CLI INFO] AdMob app key written to {}", path.display()));
+        }
+    }
+    log
+}
+
 #[derive(Clone, Debug)]
 pub struct Dependency {
     pub name: String,
@@ -727,6 +769,8 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     for (name, version) in crate::codegen::widget_dependencies(p) {
         add(&name, &version, "Widgets / action flows / API calls".into());
     }
+    // The original's FlutterFlowAdBanner (crate::widgets::embed); version: the offline package cache's.
+    if crate::widgets::embed::uses_ad_banner(p) { add("google_mobile_ads", "8.0.0", "AdBanner".into()); }
     if get(p, "supabase.enabled", "false") == "true" {
         add("supabase_flutter", "^2.0.0", "Supabase integration".into());
     }

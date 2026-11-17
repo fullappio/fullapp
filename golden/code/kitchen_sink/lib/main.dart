@@ -3,12 +3,14 @@ import 'package:provider/provider.dart';
 import 'app_state.dart';
 import 'flutter_flow/flutter_flow_theme.dart';
 import 'flutter_flow/flutter_flow_util.dart';
+import 'flutter_flow/flutter_flow_widgets.dart' show ffAdMobInitialize;
 import 'pages/home_page/home_page_widget.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'flutter_flow/internationalization.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ffAdMobInitialize();
   await FFLocalizations.initialize();
   await ffVariableServices.initialize();
   final appState = FFAppState();

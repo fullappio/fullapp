@@ -1810,6 +1810,11 @@ pub fn main_file(project: &Project) -> CodeFile {
     t.push_str("\nvoid main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  final appState = FFAppState();\n  await appState.initializePersistedState();\n  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));\n}\n\n");
     t = t.replace("  final appState = FFAppState();", "  await FFLocalizations.initialize();\n  await ffVariableServices.initialize();\n  final appState = FFAppState();");
     if crate::settings::get(project,"supabase.enabled","false")=="true" {t=t.replace("  await FFLocalizations.initialize();","  await SupaFlow.initialize();\n  await FFLocalizations.initialize();");}
+    // An AdBanner starts the Mobile Ads SDK (crate::widgets::embed::admob_initialize).
+    if let Some(init) = crate::widgets::embed::admob_initialize(project) {
+        t = t.replacen("import 'flutter_flow/flutter_flow_util.dart';\n", "import 'flutter_flow/flutter_flow_util.dart';\nimport 'flutter_flow/flutter_flow_widgets.dart' show ffAdMobInitialize;\n", 1);
+        t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n  {init};\n"), 1);
+    }
     t.push_str("class MyApp extends StatefulWidget {\n  @override\n  State<MyApp> createState() => _MyAppState();\n}\n\n");
     t.push_str("class _MyAppState extends State<MyApp> {\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: FFLocalizations.localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [ffRouteObserver],\n      supportedLocales: FFLocalizations.supportedLocales,\n      localeResolutionCallback: (device, supported) => FFLocalizations.parseLocale(FFLocalizations.resolveCode(device)),\n      localizationsDelegates: [FFLocalizations.delegate, FFMaterialDelegate(), FFCupertinoDelegate(), FFWidgetsDelegate()],\n");
     t.push_str(&format!("      title: '{}',\n", esc(&project.name)));
@@ -2169,6 +2174,20 @@ pub fn widgets_file(project: &Project) -> CodeFile {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:pdfx/pdfx.dart';\nimport 'package:internet_file/internet_file.dart';\n");
         let proxies: Vec<String> = FF_CORS_PROXIES.iter().map(|(_, url)| dart_str(url)).collect();
         body.push_str(&crate::codegen_helpers::PDF_HELPER.replace("/*FF_CORS_PROXIES*/", &proxies.join(", ")));
+    }
+    // ChatPage and GenUI Chat (FFChat), a ChatPreview's time from a DateTime variable (ffChatTime), AdBanner
+    // (FlutterFlowAdBanner and ffAdMobInitialize): crate::widgets::chat, crate::widgets::embed.
+    if kinds.contains(&Kind::ChatPage) || kinds.contains(&Kind::GenUIChat) {
+        head.push_str("import 'flutter_flow_theme.dart';\n");
+        body.push_str(crate::codegen_helpers::CHAT_HELPER);
+    }
+    if crate::widgets::chat::uses_date_time(project) {
+        head.push_str("import 'package:intl/intl.dart' show DateFormat;\n");
+        body.push_str(crate::codegen_helpers::CHAT_TIME_HELPER);
+    }
+    if kinds.contains(&Kind::AdBanner) {
+        head.push_str("import 'dart:io' show Platform;\nimport 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:flutter/scheduler.dart' show SchedulerBinding;\nimport 'package:google_mobile_ads/google_mobile_ads.dart';\n");
+        body.push_str(crate::codegen_helpers::AD_BANNER_HELPER);
     }
     CodeFile { path: "lib/flutter_flow/flutter_flow_widgets.dart".into(), text: head + &body }
 }
@@ -3327,6 +3346,7 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     kept.extend(image_kept);
     let preserved = crate::file_editor::preserve_kept(dir, &kept);
     crate::settings::patch_permissions(dir, &crate::settings::enabled_permissions(project));
+    crate::project_settings::patch_admob(project, dir);
     kept.extend(crate::platform_settings::patch(project, dir)?);
     crate::file_editor::restore_kept(preserved)?;
     crate::file_editor::finish_export(project, dir, &kept)?;
