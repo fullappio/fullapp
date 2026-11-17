@@ -2114,7 +2114,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
         body.push_str(crate::codegen_helpers::YOUTUBE_HELPER);
     }
     if kinds.contains(&Kind::WebView) || kinds.contains(&Kind::GoogleMap) {
-        head.push_str("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n");
+        head.push_str("import 'package:flutter/foundation.dart' show Factory;\nimport 'package:flutter/gestures.dart';\n");
     }
     if kinds.contains(&Kind::WebView) {
         head.push_str("import 'package:webview_flutter/webview_flutter.dart';\n");
