@@ -98,7 +98,9 @@ pub fn value_type(kind: Kind) -> Option<VarType> {
         Kind::TextField | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::PinCode => Some(String),
         Kind::Checkbox | Kind::Switch | Kind::CheckboxListTile | Kind::SwitchListTile | Kind::ToggleIcon => Some(Boolean),
         Kind::Slider | Kind::RatingBar | Kind::CountController => Some(Double),
-        Kind::Calendar => Some(DateTime), _ => None,
+        Kind::Calendar => Some(DateTime),
+        // The place chosen (crate::widgets::place_picker, an FFPlace).
+        Kind::PlacePicker => Some(GooglePlace), _ => None,
     }
 }
 
@@ -1042,7 +1044,7 @@ pub fn dart(b: &Binding, project: &Project) -> String {
 }
 fn widget_type(k: Kind) -> VarType { match k {
     Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::ToggleIcon => VarType::Boolean,
-    Kind::Slider | Kind::RatingBar | Kind::CountController => VarType::Double, _ => VarType::String,
+    Kind::Slider | Kind::RatingBar | Kind::CountController => VarType::Double, Kind::PlacePicker => VarType::GooglePlace, _ => VarType::String,
 } }
 
 #[cfg(test)]
@@ -1414,7 +1416,8 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     let revenue = crate::settings::get(p, "revenuecat.enabled", "false") == "true";
     let auth = crate::settings::get(p, "auth.enabled", "false") == "true";
     let firebase_auth = auth && crate::settings::get(p, "auth.type", "Firebase Auth") == "Firebase Auth";
-    let firestore_query = crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Collection) || crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Document);
+    // A Firestore query, or a Google Map's Document markers.
+    let firestore_query = crate::inspector_export::uses_firestore(p);
     let location = uses_global(p, "Current Device Location");
     let supabase = auth && crate::settings::get(p, "auth.type", "Firebase Auth") == "Supabase" && crate::settings::get(p, "supabase.enabled", "false") == "true";
     if remote || firebase_auth || firestore_query { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }

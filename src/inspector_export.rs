@@ -9,6 +9,11 @@ pub fn nodes(project: &Project) -> Vec<&Node> {
     result
 }
 pub fn uses_query(project: &Project, kind: QueryKind) -> bool { nodes(project).iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| q.kind == kind)) }
+/// Whether the app reads Firestore (its packages and `Firebase.initializeApp`): a Firestore Backend Query, or a Google
+/// Map's Document markers (crate::widgets::google_map::uses_firestore).
+pub fn uses_firestore(project: &Project) -> bool {
+    uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document) || crate::widgets::google_map::uses_firestore(project)
+}
 pub fn uses_animations(project: &Project) -> bool { nodes(project).iter().any(|n| !n.animations.is_empty()) }
 
 pub fn query_values(query: &BackendQuery, project: &Project) -> String {

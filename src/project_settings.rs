@@ -748,6 +748,10 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Collection) || crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Document) {
         add("firebase_core", "4.15.2", "Backend Query".into()); add("cloud_firestore", "any", "Backend Query".into());
     }
+    // A Google Map's Document markers read Firestore documents too.
+    if crate::widgets::google_map::uses_firestore(p) {
+        add("firebase_core", "4.15.2", "Google Map Document markers".into()); add("cloud_firestore", "any", "Google Map Document markers".into());
+    }
     if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Supabase) { add("supabase_flutter", "^2.0.0", "Backend Query".into()); }
     if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Algolia) { add("http", "^1.2.2", "Algolia Backend Query".into()); }
     if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Sqlite) { add("sqflite", "2.3.3+1", "SQLite Backend Query".into()); }

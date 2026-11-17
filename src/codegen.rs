@@ -2046,7 +2046,8 @@ const PACKAGES: &[Pkg] = &[
     Pkg { name: "flutter_slidable", version: "^3.1.1", export: "export 'package:flutter_slidable/flutter_slidable.dart';", kinds: &[Kind::SlidableListTile], actions: &[] },
     Pkg { name: "signature", version: "5.4.0", export: "export 'package:signature/signature.dart';", kinds: &[Kind::Signature], actions: &[] },
     Pkg { name: "share_plus", version: "^10.0.2", export: "export 'package:share_plus/share_plus.dart' show Share;", kinds: &[], actions: &["share"] },
-    Pkg { name: "http", version: "^1.2.2", export: "", kinds: &[], actions: &["api_call"] },
+    // The Place Picker calls Google's Places API (New) with it (codegen_helpers::PLACE_PICKER_HELPER).
+    Pkg { name: "http", version: "^1.2.2", export: "", kinds: &[Kind::PlacePicker], actions: &["api_call"] },
     Pkg { name: "flutter_barcode_scanner", version: "git https://github.com/FlutterFlow/flutter_barcode_scanner 3b315cdeb48e06d1758c5110b3d2dbc3e922a7ce", export: "export 'package:flutter_barcode_scanner/flutter_barcode_scanner.dart';", kinds: &[], actions: &["scan_barcode"] },
     Pkg { name: "local_auth", version: "^2.3.0", export: "export 'package:local_auth/local_auth.dart' show LocalAuthentication, AuthenticationOptions;", kinds: &[], actions: &["biometric_verification"] },
     // StopSoundActionCodeGen::requiredPackages 0x290c4f4: "just_audio" (version estimated).
@@ -2118,7 +2119,10 @@ fn used_packages(project: &Project) -> Vec<&'static Pkg> {
 
 pub fn widgets_file(project: &Project) -> CodeFile {
     let pkgs = used_packages(project);
-    let api = pkgs.iter().any(|p| p.name == "http");
+    let (kinds, acts) = usage(project);
+    // The API Call helper; http also for the Place Picker (Google's Places API).
+    let api = acts.contains("api_call") || !project.api_calls.is_empty();
+    let http = pkgs.iter().any(|p| p.name == "http");
     let mut head = String::from("import 'dart:async';\nimport 'dart:math' as math;\nimport 'package:flutter/material.dart';\nimport 'package:url_launcher/url_launcher.dart';\nexport 'dart:ui' show ImageFilter;\n");
     for p in &pkgs {
         if !p.export.is_empty() {
@@ -2129,7 +2133,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if pkgs.iter().any(|p| p.name == "permission_handler") {
         head.push_str("export 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
     }
-    if api {
+    if http {
         head.push_str("import 'dart:convert';\nimport 'package:http/http.dart' as http;\n");
     }
     let mut body = WIDGETS_BODY.to_string();
@@ -2138,7 +2142,6 @@ pub fn widgets_file(project: &Project) -> CodeFile {
         body.push_str(API_HELPER);
     }
     // Helpers of the specialised widgets, with their packages, only when used.
-    let (kinds, _) = usage(project);
     if kinds.contains(&Kind::VideoPlayer) || kinds.contains(&Kind::MediaDisplay) {
         head.push_str("import 'package:video_player/video_player.dart';\nimport 'package:chewie/chewie.dart';\n");
         body.push_str(crate::codegen_helpers::VIDEO_HELPER);
@@ -2169,6 +2172,11 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if kinds.contains(&Kind::GoogleMap) {
         head.push_str("import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;\nexport 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;\nimport '/flutter_flow/lat_lng.dart';\n");
         body.push_str(crate::codegen_helpers::GOOGLE_MAP_HELPER);
+    }
+    if kinds.contains(&Kind::PlacePicker) {
+        head.push_str("import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
+        if !kinds.contains(&Kind::GoogleMap) { head.push_str("import '/flutter_flow/lat_lng.dart';\n"); }
+        body.push_str(crate::codegen_helpers::PLACE_PICKER_HELPER);
     }
     if kinds.contains(&Kind::PdfViewer) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:pdfx/pdfx.dart';\nimport 'package:internet_file/internet_file.dart';\n");
