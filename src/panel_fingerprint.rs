@@ -302,6 +302,16 @@ mod tests {
         assert!(fingerprint_selected(node, id, &[]).contains("\"Body Medium\""));
     }
 
+    /// A RichTextSpan whose Text, Color and Font Size come from variables (an import, the agent) shows each variable
+    /// in its row (with its ⚙ to change or remove it) instead of the value it no longer uses.
+    #[test]
+    fn a_bound_span_shows_its_variables() {
+        let (node, id) = rich_text_span_configurations().into_iter().find(|(name, _, _)| *name == "bound").map(|(_, n, id)| (n, id)).unwrap();
+        let shapes = fingerprint_selected(node, id, &[]);
+        let shown = shapes.lines().filter(|l| l.contains(" · ")).count();
+        assert_eq!(shown, 3, "{shapes}");
+    }
+
     /// Clicking in the registry's Text panel changes the Text: italic, centre alignment, Selectable.
     #[test]
     fn panel_edits_reach_the_text() {

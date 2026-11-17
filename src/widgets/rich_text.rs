@@ -164,7 +164,10 @@ static SPAN_SECTIONS: [Section; 2] = [
     Section::Titled("Text Style", "text style font color size bold italic underline", &[
         Row::Editor(Editor::Custom(|ui, _| { ui.label(RichText::new("Change the text style for this text span.").color(MUTED).size(12.0)); })),
         Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Theme Text Style", |ui| style_combo(ui, ("span-style", ctx.id), &mut ctx.props.style, ctx.theme)))),
-        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Color", |ui| color_field(ui, ("span-color", ctx.id), &mut ctx.props.color, ctx.theme, true)))),
+        Row::Editor(Editor::Custom(|ui, ctx| {
+            let (id, theme, color) = (ctx.id, ctx.theme, &mut ctx.props.color);
+            crate::bindings::row_keyed(ui, "Color", id, "color", VarType::Color, ctx.bindings, ctx.choices, |ui| color_field(ui, ("span-color", id), color, theme, true));
+        })),
         Row::Editor(Editor::Custom(span_font_size)),
         Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Bold", |ui| { ui.checkbox(&mut ctx.props.bold, ""); }))),
         Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Italic", |ui| { ui.checkbox(&mut ctx.props.italic, ""); }))),
@@ -173,16 +176,20 @@ static SPAN_SECTIONS: [Section; 2] = [
     Section::Titled("Testing", "key identifier", &[Row::Editor(Editor::Custom(value_key))]),
 ];
 
+/// "TextSpan" ⚙ and its text, or the variable it comes from.
 fn span_text(ui: &mut Ui, ctx: &mut PanelCtx) {
     ui.label(RichText::new("TextSpan").strong().color(TEXT_COLOR));
-    ui.add(egui::TextEdit::multiline(&mut ctx.props.text).hint_text("Type something...").desired_rows(2).desired_width(f32::INFINITY));
+    let text = &mut ctx.props.text;
+    crate::bindings::row_keyed(ui, "Text", ctx.id, "text", VarType::String, ctx.bindings, ctx.choices, |ui| {
+        ui.add(egui::TextEdit::multiline(text).hint_text("Type something...").desired_rows(2).desired_width(f32::INFINITY));
+    });
     ui.add_space(6.0);
 }
 
-/// 0 to 120 px; 0 keeps the theme style's size.
+/// Font Size ⚙: 0 to 120 px; 0 keeps the theme style's size.
 fn span_font_size(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    row(ui, "Font Size", |ui| {
+    crate::bindings::row_keyed(ui, "Font Size", ctx.id, "font_size", VarType::Double, ctx.bindings, ctx.choices, |ui| {
         ui.add(egui::DragValue::new(&mut p.font_size).range(0.0..=120.0).suffix(" px"));
         ui.label(RichText::new("0 = style").color(MUTED).size(11.0));
     });
@@ -284,15 +291,22 @@ pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
     }
     let theme = app.project.theme.clone();
     let q = app.prop_query.clone();
+    // The variables its Text, Color and Font Size ⚙ offer, as any widget's.
+    let mut choices = crate::inspector::scoped_choices(app);
+    if app.page().is_none() {
+        crate::variable_sources::extend_widget_choices(app.root(), &mut choices);
+    }
     let Some(n) = app.selected_node_mut() else { return };
-    // No ⚙ on the span's rows: the variables it may have (an import, the agent) are kept as they are.
     let mut bindings = n.props.bindings.clone();
-    let mut ctx = PanelCtx { kind: Kind::RichTextSpan, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &[], assets: &[], custom_icons: &[],
+    let mut ctx = PanelCtx { kind: Kind::RichTextSpan, id: n.id, props: &mut n.props, theme: &theme, bindings: &mut bindings, choices: &choices, assets: &[], custom_icons: &[],
         spacing_tokens: &[], fields: &mut n.inspector.widget_fields, children: &n.children, media_directory: std::path::Path::new(""), imported: None, undone: false,
         testing_key: &mut n.inspector.testing_key, query: &q, components: &[], paginated: false, index_host: None, name: "", columns: None, select_parent: false, vars: &[],
         custom_code: &[], component_definitions: &[], component_arguments: &mut n.inspector.component_arguments, open_custom: None, open_flow: None };
     super::panel::draw(ui, SPAN.panel, &mut ctx);
     super::panel::draw_sections(ui, &q, SPAN.sections, &mut ctx);
+    if n.props.bindings != bindings {
+        n.props.bindings = bindings;
+    }
 }
 
 /// A span's text style: its theme style, overridden by what the span changes (the default "bold" span is

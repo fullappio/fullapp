@@ -49,49 +49,53 @@ text 1149 215 b4b4b4ff "\u{e092}"
 rect 1173 211 103.7 24 fill 00000000 stroke 0 00000000
 text 1173 215 b4b4b4ff "Back to RichText"
 text 1149 245 e6e7eaff "TextSpan"
-rect 1149 267 328 35.4 fill 16191dff stroke 1 333c43ff
-text 1153 269 e6e7eaff "Tap"
-text 1149 324.4 e6e7eaff "Text Style"
-text 1461.5 324.9 969aa1ff "\u{e06d}"
-text 1149 350.4 e6e7eaff "Change the text style for this text span."
-text 1149 371.4 e6e7eaff "Theme Text Style"
-rect 1149 392.4 328 32 fill 00000000 stroke 1 252a30ff
-rect 1159 402.4 12 12 fill 14181bff stroke 1 5a5a5aff
-text 1179 400.4 e6e7eaff "Body Medium"
-text 1365.8 401.4 969aa1ff "Normal, 14.0px"
-text 1456.5 401.9 969aa1ff "\u{e06d}"
-text 1149 430.4 e6e7eaff "Color"
-rect 1149 454.4 18 18 fill 00000000 stroke 1 2a2c31ff
-rect 1175 451.4 190 24 fill 1e2024ff stroke 1 333c43ff
-shape 1345.1 460.3 9.8 6.3
-text 1183 455.4 b4b4b4ff "None"
-shape 1374.5 452.9 38.3 21
-rect 1373 451.4 40 24 fill 00000000 stroke 1 1e2024ff
-rect 1421 455.4 41.1 16 fill 1e2024ff stroke 1 333c43ff
-text 1429 455.4 b4b4b4ff "Pick"
-text 1149 481.4 e6e7eaff "Font Size"
-rect 1149 502.4 42 24 fill 1e2024ff stroke 1 333c43ff
-text 1157 506.4 b4b4b4ff "0 px"
-text 1149 502.4 e6e7eaff "0 = style"
-text 1149 532.4 e6e7eaff "Bold"
-rect 1149 553.4 24 24 fill 00000000 stroke 0 00000000
-text 1170 557.4 b4b4b4ff ""
-rect 1152 558.4 14 14 fill 1e2024ff stroke 1 333c43ff
-text 1149 583.4 e6e7eaff "Italic"
-rect 1149 604.4 24 24 fill 00000000 stroke 0 00000000
-text 1170 608.4 b4b4b4ff ""
-rect 1152 609.4 14 14 fill 1e2024ff stroke 1 333c43ff
-text 1149 634.4 e6e7eaff "Underline"
-rect 1149 655.4 24 24 fill 00000000 stroke 0 00000000
-text 1170 659.4 b4b4b4ff ""
-rect 1152 660.4 14 14 fill 1e2024ff stroke 1 333c43ff
-line 1149 690.4 1477 690.4 1 2a2c31ff
-text 1149 709.4 e6e7eaff "Testing"
-text 1461.5 709.9 969aa1ff "\u{e06d}"
-text 1149 735.4 e6e7eaff "Value Key"
-rect 1149 756.4 328 20 fill 16191dff stroke 1 333c43ff
-text 1153 758.4 e6e7eaff ""
-line 1149 787.4 1477 787.4 1 2a2c31ff
+text 1149 271.5 e6e7eaff "Text"
+text 1180 271.5 dd976dff "\u{e986}"
+rect 1149 297 328 35.4 fill 16191dff stroke 1 333c43ff
+text 1153 299 e6e7eaff "Tap"
+text 1149 354.4 e6e7eaff "Text Style"
+text 1461.5 354.9 969aa1ff "\u{e06d}"
+text 1149 380.4 e6e7eaff "Change the text style for this text span."
+text 1149 401.4 e6e7eaff "Theme Text Style"
+rect 1149 422.4 328 32 fill 00000000 stroke 1 252a30ff
+rect 1159 432.4 12 12 fill 14181bff stroke 1 5a5a5aff
+text 1179 430.4 e6e7eaff "Body Medium"
+text 1365.8 431.4 969aa1ff "Normal, 14.0px"
+text 1456.5 431.9 969aa1ff "\u{e06d}"
+text 1149 464.9 e6e7eaff "Color"
+text 1185.2 464.9 dd976dff "\u{e986}"
+rect 1149 493.4 18 18 fill 00000000 stroke 1 2a2c31ff
+rect 1175 490.4 190 24 fill 1e2024ff stroke 1 333c43ff
+shape 1345.1 499.3 9.8 6.3
+text 1183 494.4 b4b4b4ff "None"
+shape 1374.5 491.9 38.3 21
+rect 1373 490.4 40 24 fill 00000000 stroke 1 1e2024ff
+rect 1421 494.4 41.1 16 fill 1e2024ff stroke 1 333c43ff
+text 1429 494.4 b4b4b4ff "Pick"
+text 1149 524.9 e6e7eaff "Font Size"
+text 1207.8 524.9 dd976dff "\u{e986}"
+rect 1149 550.4 42 24 fill 1e2024ff stroke 1 333c43ff
+text 1157 554.4 b4b4b4ff "0 px"
+text 1149 550.4 e6e7eaff "0 = style"
+text 1149 580.4 e6e7eaff "Bold"
+rect 1149 601.4 24 24 fill 00000000 stroke 0 00000000
+text 1170 605.4 b4b4b4ff ""
+rect 1152 606.4 14 14 fill 1e2024ff stroke 1 333c43ff
+text 1149 631.4 e6e7eaff "Italic"
+rect 1149 652.4 24 24 fill 00000000 stroke 0 00000000
+text 1170 656.4 b4b4b4ff ""
+rect 1152 657.4 14 14 fill 1e2024ff stroke 1 333c43ff
+text 1149 682.4 e6e7eaff "Underline"
+rect 1149 703.4 24 24 fill 00000000 stroke 0 00000000
+text 1170 707.4 b4b4b4ff ""
+rect 1152 708.4 14 14 fill 1e2024ff stroke 1 333c43ff
+line 1149 738.4 1477 738.4 1 2a2c31ff
+text 1149 757.4 e6e7eaff "Testing"
+text 1461.5 757.9 969aa1ff "\u{e06d}"
+text 1149 783.4 e6e7eaff "Value Key"
+rect 1149 804.4 328 20 fill 16191dff stroke 1 333c43ff
+text 1153 806.4 e6e7eaff ""
+line 1149 835.4 1477 835.4 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"
