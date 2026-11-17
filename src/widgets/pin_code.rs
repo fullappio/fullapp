@@ -2,7 +2,8 @@
 //! value kept in `_ffValues` and its focus node in `_ffFocus` (variable_sources), with Pin Length (the stored
 //! `columns`), every Pin Code Properties row (spec rows, `ROWS`) and the Pin Code Text Style (the text block: props of
 //! crate::widgets::text, editor right::text_block) as its textStyle (round19/code/PinCode.dart).
-//! Its Text Align and Text Overflow Replacement have no PinCodeTextField argument. The package (pin_code_fields) stays
+//! Its Text Align and Text Overflow Replacement have no PinCodeTextField argument: kept, inert (decided 17/11), their
+//! help says so. The package (pin_code_fields) stays
 //! in codegen::PACKAGES.
 
 use super::panel::{Editor, PanelCtx, Row};
@@ -66,7 +67,7 @@ const HINTS: &[(&str, &str)] = &[("●", "●"), ("*", "*"), ("-", "-"), ("_", "
 const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("Center", "center"), ("End", "end"), ("Space Evenly", "spaceEvenly"), ("Space Around", "spaceAround"), ("Space Between", "spaceBetween")];
 const SHAPES: &[(&str, &str)] = &[("Box", "box"), ("Underline", "underline"), ("Circle", "circle")];
 
-const NOT_EXPORTED: &str = "Pin Code Text Style: shown in the panel; not exported (PinCodeTextField has no text alignment or overflow)";
+const NOT_EXPORTED: &str = "Pin Code Text Style: shown in the panel and saved, but no effect on a PinCode: PinCodeTextField has no such argument (not exported)";
 
 /// A prop of the Pin Code Text Style which PinCodeTextField has no argument for.
 const fn not_exported(p: PropSpec) -> PropSpec {
@@ -216,6 +217,17 @@ mod tests {
         assert_eq!(props["keyboardType"]["default"], json!(null));
         assert_eq!(props["fieldHeight"]["bindable"], json!("field_h"));
         assert_eq!(props["textAlign"]["help"], json!(super::NOT_EXPORTED));
+    }
+
+    /// Decided 17/11: Text Align and Text Overflow Replacement stay (shown, saved, inert); their help tells the agent
+    /// they have no effect on a PinCode.
+    #[test]
+    fn text_align_and_overflow_say_they_have_no_effect() {
+        let schema = crate::widgets::schema(Kind::PinCode).unwrap();
+        for name in ["textAlign", "overflow"] {
+            let help = schema["props"][name]["help"].as_str().unwrap();
+            assert!(help.contains("no effect on a PinCode") && help.contains("PinCodeTextField has no such argument"), "{name}: {help}");
+        }
     }
 
     #[test]
