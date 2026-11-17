@@ -1765,7 +1765,9 @@ pub fn struct_file(dt: &DataType) -> CodeFile {
     for f in &dt.fields {
         let ty = ty_of(f);
         let n = camel(&f.name);
-        let has = format!("has{}{}", n[..1].to_uppercase(), &n[1..]);
+        // By character: a field name may be empty or start with a letter of several bytes (« été »).
+        let mut chars = n.chars();
+        let has = format!("has{}{}", chars.next().map(|c| c.to_uppercase().to_string()).unwrap_or_default(), chars.as_str());
         t.push_str(&format!("  {ty}? _{n};\n"));
         match default_of(f) {
             Some(d) => t.push_str(&format!("  {ty} get {n} => _{n} ?? {d};\n")),
@@ -3380,6 +3382,16 @@ mod widget_dump {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A data type's field named with a letter of several bytes, or not named yet, made the code generation panic
+    /// (`n[..1]` on « été » or ""), which closed the builder (the Code tab and the agent's tools generate the code of
+    /// projects with errors too).
+    #[test]
+    fn data_type_fields_of_any_name_generate() {
+        let dt = DataType { name: "Saison".into(), fields: vec![Variable::new("été", VarType::String, ""), Variable::new("", VarType::Integer, "")], folder: String::new() };
+        let text = struct_file(&dt).text;
+        assert!(text.contains("hasÉté()"), "{text}");
+    }
 
     /// google_fonts names a font after its one weight and style (`GoogleFonts.inter()` is the family `Inter_regular`,
     /// only Inter Regular): `bodyLarge.override(fontWeight: FontWeight.w700)` copied that family and the app drew Regular
