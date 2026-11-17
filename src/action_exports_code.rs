@@ -476,6 +476,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             ]
         }
         // Clear Uploaded Data (pool 0x6ba00…0x6ba18): the uploads kept are forgotten.
+        "clear_uploaded_data" if !media_to_firebase(p) && !supabase(p) => vec![],
         "clear_uploaded_data" => vec![set_state("ffUploadedFileUrls.clear();")],
         // Start / Stop Audio Recording (pool 0x6a5c0…0x6a6c8): the recorder, then its file.
         "start_audio_recording" => vec!["ffAudioRecorder ??= AudioRecorder();".into(), "await startAudioRecording(context, audioRecorder: ffAudioRecorder!,);".into()],

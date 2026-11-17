@@ -184,7 +184,6 @@ class _FFAnimatedWidgetState extends State<FFAnimatedWidget> with TickerProvider
 }
 
 Stream<dynamic> ffBackendStream(String id, Map<String, dynamic> values, int pageLimit) {
-  final q = ffBackendConfigurations[id] as Map<String, dynamic>;
   switch (id) {
     case '4':
       return Stream.error(StateError('Select an existing API call.'));

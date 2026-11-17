@@ -27,7 +27,6 @@ class CardCloneListWidget extends StatefulWidget {
 }
 
 class _CardCloneListWidgetState extends State<CardCloneListWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -171,7 +170,7 @@ class _CardCloneListWidgetState extends State<CardCloneListWidget> {
                           ),
                         ),
                     ),
-                  ][true ? 0 : 1],
+                  ][0],
                 ),
               ],
             ),

@@ -250,7 +250,7 @@ dynamicPressureSupported: true,
             FFButtonWidget(
               onPressed: () async {
                 safeSetState(() { _ffSignatures['9611']?.clear(); });
-                final uploadedSignatureUrlImage = await _ffSignatures['9612']?.toPngBytes();
+                final uploadedSignatureUrlImage = await _ffSignatures['9612']?.toPngBytes(height: 200, width: 300);
                 if (uploadedSignatureUrlImage == null) { showUploadMessage(context, 'Signature is empty.'); return; }
                 showUploadMessage(context, 'Uploading signature...', showLoading: true);
                 final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);

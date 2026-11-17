@@ -88,5 +88,38 @@
       }
     ],
     "folder": ""
+  },
+  {
+    "name": "items",
+    "fields": [
+      {
+        "name": "name",
+        "ty": "String",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      },
+      {
+        "name": "count",
+        "ty": "Integer",
+        "is_list": false,
+        "default": "0",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      },
+      {
+        "name": "owner",
+        "ty": "DocumentReference",
+        "is_list": false,
+        "default": "",
+        "persisted": false,
+        "data_type": "",
+        "required": true
+      }
+    ],
+    "folder": ""
   }
 ]

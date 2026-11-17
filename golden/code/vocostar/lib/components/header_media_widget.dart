@@ -28,7 +28,6 @@ class HeaderMediaWidget extends StatefulWidget {
 }
 
 class _HeaderMediaWidgetState extends State<HeaderMediaWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -104,7 +103,7 @@ class _HeaderMediaWidgetState extends State<HeaderMediaWidget> {
                                   onPressed: () async {
                                   },
                                 ),
-                              ][true ? 0 : 1],
+                              ][0],
                           ),
                         ],
                       ),

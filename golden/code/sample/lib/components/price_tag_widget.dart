@@ -18,7 +18,6 @@ class PriceTagWidget extends StatefulWidget {
 }
 
 class _PriceTagWidgetState extends State<PriceTagWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

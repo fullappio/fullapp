@@ -489,9 +489,10 @@ pub const CATALOG: &[ActionDef] = &[
     a("play_sound", "Play Sound", "Media", "🔊", &[p("audio", "Audio URL or asset path", P::Text, ""), p("volume", "Volume", P::Number, "")], None),
     a("stop_sound", "Stop Sound", "Media", "🔇", &[], None),
     a("clear_signatures", "Clear Signatures", "Widgets", "✍", &[p("widget", "Signature", P::Widget(&[Kind::Signature]), "")], None),
-    // UploadSignatureActionClass: "Signature to Upload", "Crop Exported Image" (its default estimated: the drawn area,
-    // as the export did before the switch).
-    a("upload_signature", "Upload Signature", "Media", "✍", &[p("widget", "Signature to Upload", P::Widget(&[Kind::Signature]), ""), p("crop", "Crop Exported Image", P::Bool, "true")], Some("uploadedSignatureUrl")),
+    // UploadSignatureActionClass: "Signature to Upload", "Crop Exported Image". A new action leaves it off: its
+    // initializeAction (0x11e2fc8, 0x50 bytes like the 52 others that only create the empty message) and
+    // FFUploadSignature (no factory with defaults, unlike FFScrollToIndex 0x11e12c0) set no value.
+    a("upload_signature", "Upload Signature", "Media", "✍", &[p("widget", "Signature to Upload", P::Widget(&[Kind::Signature]), ""), p("crop", "Crop Exported Image", P::Bool, "false")], Some("uploadedSignatureUrl")),
     // DeleteDataActionClass 0x244e614: the storage the file is in and its URL.
     a("delete_data", "Delete Data", "Media", "🗑", &[p("destination", "Destination", P::Choice(crate::online_actions::DESTINATIONS), "Firebase Storage"), p("url", "File URL", P::Text, "")], None),
     a("start_audio_recording", "Start Audio Recording", "Media", "🎙", &[], None),
@@ -524,6 +525,8 @@ pub const CATALOG: &[ActionDef] = &[
         p("users_mode", "Single or Multiple Users", P::Choice(&["Multiple Users", "Single User"]), "Multiple Users"),
         p("users", "Select User", P::Text, ""),
         p("chat", "Chat Document Variable", P::Text, ""),
+        // "Navigate to Chat Page": "If checked, automatically navigates to the new chat."
+        p("navigate", "Navigate to Chat Page", P::Bool, "false"),
     ], Some("groupChat")),
     // Integrations
     a("stripe_payment", "Stripe Payment", "Integrations", "💳", &[p("amount", "Amount (cents)", P::Number, "1000"), p("currency", "Currency", P::Text, "usd"), p("description", "Description", P::Text, ""), p("email", "Customer Email (Required)", P::Text, "")], Some("paymentId")),
@@ -1153,7 +1156,9 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
                 pv.queue.push_front(Action::NavigateTo { page: then });
             }
         }
-        "trigger_push_notification" | "onesignal" => pv.snack = Some((format!("🔔 {}", c.get("title")), time + 3.0)),
+        "trigger_push_notification" => pv.snack = Some((format!("🔔 {}", c.get("title")), time + 3.0)),
+        // "OneSignal Actions doesn't work in Preview Mode."
+        "onesignal" => pv.snack = Some(("OneSignal Actions doesn't work in Preview Mode.".into(), time + 3.0)),
         // The canvas draws shaders as stand-ins, so the preview only records the running flag.
         "shader_animation" => {
             if let Ok(id) = c.get("widget").parse::<u64>() {

@@ -1,3 +1,5 @@
+import '/backend/api_requests/api_calls.dart';
+import 'sqlite_stub.dart' if (dart.library.io) 'sqlite_native.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -90,11 +92,12 @@ class _FFBackendQueryState extends State<FFBackendQuery> {
     }));
 }
 
-final Map<String, dynamic> ffBackendConfigurations = (jsonDecode('{}') as Map).cast<String, dynamic>();
+final Map<String, dynamic> ffBackendConfigurations = (jsonDecode('{"9405":{"kind":"Api","source":"GetNotes","single":false,"limit":0,"single_time":false,"filters":[],"orders":[],"filter_any":false,"ignore_empty":false,"filter_null":false,"hide_if_empty":false,"infinite_scroll":false,"page_size":25,"listen_for_changes":false,"arguments":{},"reference":{"ty":"String","value":"","variable":null},"search":{"ty":"String","value":"","variable":null},"cache":{"enabled":false,"scope":"Page Level","name":"","unique_key":{"ty":"String","value":"","variable":null},"override_cache":{"ty":"Boolean","value":"false","variable":null}},"loading":{"kind":"Default","image_type":"Network","image":"","component":0,"width":100.0,"padding":0.0,"center":true,"view_in_builder":false},"show_empty":false,"empty":{"kind":"Default","image_type":"Network","image":"","component":0,"width":100.0,"padding":0.0,"center":true,"view_in_builder":false}}}') as Map).cast<String, dynamic>();
 
 Stream<dynamic> ffBackendStream(String id, Map<String, dynamic> values, int pageLimit) {
-  final q = ffBackendConfigurations[id] as Map<String, dynamic>;
   switch (id) {
+    case '9405':
+      return Stream.fromFuture(GetNotesCall.call().then((response) { if (!response.succeeded) throw StateError('API returned HTTP ${response.statusCode}'); return response.jsonBody; }));
     default: return Stream.error(StateError('Unknown backend query: $id'));
   }
 }

@@ -169,8 +169,18 @@ pub fn calls(p: &Project) -> Vec<ActionCall> {
     v
 }
 
+/// Whether an action of these kinds writes code (an action missing its service or settings writes none, and needs
+/// neither files nor packages).
 fn uses(p: &Project, kinds: &[&str]) -> bool {
-    calls(p).iter().any(|c| kinds.contains(&c.kind.as_str()))
+    calls(p).iter().any(|c| kinds.contains(&c.kind.as_str()) && writes_code(c, p))
+}
+
+fn writes_code(c: &ActionCall, p: &Project) -> bool {
+    // The form actions write for the fields of their page, known only while it is written.
+    if !KINDS.contains(&c.kind.as_str()) || matches!(c.kind.as_str(), "clear_text_fields" | "set_form_field" | "reset_form_fields" | "multiselect") {
+        return true;
+    }
+    dart_lines(c, p, "output").is_none_or(|lines| !lines.is_empty())
 }
 
 /// Whether the project's Firestore records are written (lib/backend/backend.dart).
@@ -191,7 +201,7 @@ pub fn media_to_firebase(p: &Project) -> bool {
 }
 /// Whether the SQLite helpers are needed by an action.
 pub fn uses_sqlite(p: &Project) -> bool {
-    uses(p, &["sqlite_query"])
+    !get(p, "sqlite.database", "").trim().is_empty() && uses(p, &["sqlite_query"])
 }
 /// Whether lib/backend/cloud_functions/cloud_functions.dart (makeCloudCall) is written.
 pub fn uses_cloud_calls(p: &Project) -> bool {
@@ -362,7 +372,7 @@ mod tests {
         assert_eq!(code("update_row"), "await NotesTable().update(data: {'title': 'Hi'}, matchingRows: (rows) => rows.eqOrNull('id', 1),);");
         assert_eq!(code("query_rows"), "final rows = await NotesTable().queryRows(queryFn: (q) => q.gtOrNull('id', 0), limit: 5,);");
         assert!(code("simple_search").starts_with("final searchResults = TextSearch(FFAppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re')"));
-        assert_eq!(code("login"), "final user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);\nif (user == null) { return; }\ncontext.goNamed(HomePageWidget.routeName);");
+        assert_eq!(code("login"), "{\nfinal user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);\nif (user == null) { return; }\ncontext.goNamed(HomePageWidget.routeName);\n}");
         let files = crate::codegen::all_files(&p);
         let backend = files.iter().find(|f| f.path == "lib/backend/backend.dart").unwrap();
         assert!(backend.text.contains("class ItemsRecord {") && backend.text.contains("Map<String, dynamic> createItemsRecordData({"));

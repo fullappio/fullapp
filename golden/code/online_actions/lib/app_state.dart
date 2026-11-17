@@ -17,4 +17,10 @@ class FFAppState extends ChangeNotifier {
     callback();
     notifyListeners();
   }
+
+  List<String> _tags = ['red', 'green'];
+  List<String> get tags => _tags;
+  set tags(List<String> value) {
+    _tags = value;
+  }
 }

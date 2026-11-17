@@ -1277,14 +1277,18 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     file
 }
 
-/// A page or component whose widgets and actions keep no value leaves out `_ffValues` (an unused field).
-fn drop_unused_values(text: String) -> String {
-    if text.matches("_ffValues").count() != 1 {
-        return text;
+/// A page or component whose widgets and actions keep no value leaves out `_ffValues` (an unused field), and one whose
+/// actions start no shader animation `_ffShaderAnimRunning`.
+fn drop_unused_values(mut text: String) -> String {
+    for (name, declaration) in [("_ffValues", "  final Map<String, dynamic> _ffValues = {"), ("_ffShaderAnimRunning", "  final Map<String, bool> _ffShaderAnimRunning = {")] {
+        if text.matches(name).count() != 1 {
+            continue;
+        }
+        let Some(start) = text.find(declaration) else { continue };
+        let Some(len) = text[start..].find(";\n") else { continue };
+        text = format!("{}{}", &text[..start], &text[start + len + 2..]);
     }
-    let Some(start) = text.find("  final Map<String, dynamic> _ffValues = {") else { return text };
-    let Some(len) = text[start..].find(";\n") else { return text };
-    format!("{}{}", &text[..start], &text[start + len + 2..])
+    text
 }
 
 fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
@@ -2097,9 +2101,10 @@ const PACKAGES: &[Pkg] = &[
     Pkg { name: "share_plus", version: "^10.0.2", export: "export 'package:share_plus/share_plus.dart' show Share;", kinds: &[], actions: &["share"] },
     Pkg { name: "http", version: "^1.2.2", export: "", kinds: &[], actions: &["api_call"] },
     Pkg { name: "flutter_barcode_scanner", version: "git https://github.com/FlutterFlow/flutter_barcode_scanner 3b315cdeb48e06d1758c5110b3d2dbc3e922a7ce", export: "export 'package:flutter_barcode_scanner/flutter_barcode_scanner.dart';", kinds: &[], actions: &["scan_barcode"] },
-    Pkg { name: "local_auth", version: "^2.3.0", export: "export 'package:local_auth/local_auth.dart' show LocalAuthentication, AuthenticationOptions;", kinds: &[], actions: &["biometric_verification"] },
-    // StopSoundActionCodeGen::requiredPackages 0x290c4f4: "just_audio" (version estimated).
-    Pkg { name: "just_audio", version: "^0.9.42", export: "export 'package:just_audio/just_audio.dart' show AudioPlayer;", kinds: &[], actions: &["play_sound", "stop_sound", "text_to_speech"] },
+    Pkg { name: "local_auth", version: "2.3.0", export: "export 'package:local_auth/local_auth.dart' show LocalAuthentication, AuthenticationOptions;", kinds: &[], actions: &["biometric_verification"] },
+    // StopSoundActionCodeGen::requiredPackages 0x290c4f4: "just_audio"; 0.10.4, the original's (snapshot
+    // _Dependency@9ca61, between intl 0.20.3 @9ca63 and local_auth 2.3.0 @9ca5e).
+    Pkg { name: "just_audio", version: "0.10.4", export: "export 'package:just_audio/just_audio.dart' show AudioPlayer;", kinds: &[], actions: &["play_sound", "stop_sound", "text_to_speech"] },
     // The Audio Player widget: FlutterFlow's forks (snapshot _Dependency@9caf7 and @9caf6).
     Pkg { name: "assets_audio_player", version: "git https://github.com/FlutterFlow/Flutter-AssetsAudioPlayer.git 243f9533279b73fa9dae345cc96e5d7d84cac0ac", export: "", kinds: &[Kind::AudioPlayer], actions: &[] },
     Pkg { name: "assets_audio_player_web", version: "git https://github.com/FlutterFlow/Flutter-AssetsAudioPlayerWeb.git cae7ceb6af99f4da1ec27136d312d0ef045c83d9", export: "", kinds: &[Kind::AudioPlayer], actions: &[] },

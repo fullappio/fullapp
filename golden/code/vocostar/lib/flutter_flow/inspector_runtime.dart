@@ -93,7 +93,6 @@ class _FFBackendQueryState extends State<FFBackendQuery> {
 final Map<String, dynamic> ffBackendConfigurations = (jsonDecode('{}') as Map).cast<String, dynamic>();
 
 Stream<dynamic> ffBackendStream(String id, Map<String, dynamic> values, int pageLimit) {
-  final q = ffBackendConfigurations[id] as Map<String, dynamic>;
   switch (id) {
     default: return Stream.error(StateError('Unknown backend query: $id'));
   }

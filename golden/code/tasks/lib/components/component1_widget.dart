@@ -18,7 +18,6 @@ class Component1Widget extends StatefulWidget {
 }
 
 class _Component1WidgetState extends State<Component1Widget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

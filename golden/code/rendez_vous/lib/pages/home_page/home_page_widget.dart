@@ -454,7 +454,7 @@ safeSetState(() { _ffValues['331'] = v; });
                                                                                                                 ].divide(SizedBox(height: 12.0)),
                                                                                                               ),
                                                                                                             ),
-                                                                                                          ][true ? 0 : 1],
+                                                                                                          ][0],
                                                                                                         ],
                                                                                                       carouselController: _ffCarouselControllers['326'] ??= CarouselSliderController(),
                                                                                                       options: CarouselOptions(

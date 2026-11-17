@@ -19,7 +19,6 @@ class Paycreditv1Widget extends StatefulWidget {
 }
 
 class _Paycreditv1WidgetState extends State<Paycreditv1Widget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

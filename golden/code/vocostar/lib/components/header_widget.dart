@@ -20,7 +20,6 @@ class HeaderWidget extends StatefulWidget {
 }
 
 class _HeaderWidgetState extends State<HeaderWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -93,7 +92,7 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                               child:
                                 Icon(Icons.chevron_left_rounded, color: FlutterFlowTheme.of(context).secondary, size: 35.0),
                             ),
-                          ][true ? 0 : 1],
+                          ][0],
                         ],
                       ),
                   ),

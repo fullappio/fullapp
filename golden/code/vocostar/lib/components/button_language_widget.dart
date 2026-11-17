@@ -21,7 +21,6 @@ class ButtonLanguageWidget extends StatefulWidget {
 }
 
 class _ButtonLanguageWidgetState extends State<ButtonLanguageWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

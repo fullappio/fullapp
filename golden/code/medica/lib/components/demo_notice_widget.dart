@@ -18,7 +18,6 @@ class DemoNoticeWidget extends StatefulWidget {
 }
 
 class _DemoNoticeWidgetState extends State<DemoNoticeWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

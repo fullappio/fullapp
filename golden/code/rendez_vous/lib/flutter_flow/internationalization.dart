@@ -45,12 +45,12 @@ class FFLocalizations {
   static Future<void> initialize() async {
     _prefs = await SharedPreferences.getInstance();
     // Migration preserves projects exported by this rebuild before the native trace.
-    if (true && getStoredLocale() == null) {
+    if (getStoredLocale() == null) {
       final legacy = _prefs.getString('ff_language');
       if (legacy != null && legacy.isNotEmpty) { await storeLocale(legacy); }
     }
-    final saved = true ? getStoredLocale() : null;
-    localeNotifier.value = saved != null ? parseLocale(resolveCode(saved)) : (true ? null : parseLocale(defaultCode));
+    final saved = getStoredLocale();
+    localeNotifier.value = saved != null ? parseLocale(resolveCode(saved)) : null;
   }
   static FFLocalizations of(BuildContext context) => Localizations.of<FFLocalizations>(context, FFLocalizations) ?? FFLocalizations(parseLocale(defaultCode));
   static const delegate = FFLocalizationsDelegate();
@@ -64,7 +64,7 @@ class FFLocalizations {
 Future<void> setAppLanguage(BuildContext context, String language) async {
   final code = FFLocalizations.resolveCode(FFLocalizations.parseLocale(language));
   FFLocalizations.localeNotifier.value = FFLocalizations.parseLocale(code);
-  if (true) { await FFLocalizations.storeLocale(code); }
+  await FFLocalizations.storeLocale(code);
 }
 
 // Original public helper at App ARM64 0x3f7a4a0. The rebuild's parseLocale

@@ -291,6 +291,9 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             if missing(c.get("users")) {
                 v.push("Users variable in update group chat action is not properly set.".into());
             }
+            if c.get("navigate") == "true" && matches!(ty, "" | "Create Group Chat") && chat_page(p).is_none() {
+                v.push("Navigate to Chat Page in the group chat action for {owner} needs a page holding a ChatPage widget.".into());
+            }
         }
         "generate_current_page_link" => {
             if c.get("short") == "true" {
@@ -368,6 +371,11 @@ pub fn link_base(p: &Project) -> Option<String> {
 fn users_dart(c: &ActionCall, p: &Project) -> String {
     let any = Parameter { name: "users".into(), ty: "dynamic".into(), is_list: false, nullable: false };
     format!("ffDocumentReferences({})", value(c, "users", &any, p))
+}
+
+/// The page holding a ChatPage widget (Navigate to Chat Page opens it).
+pub fn chat_page(p: &Project) -> Option<&Page> {
+    p.pages.iter().find(|page| page.root.any(&|n| n.kind == Kind::ChatPage))
 }
 
 /// Calls an action block with the stream's value as its `data` (the block's actions read it as {{data}}).
@@ -460,10 +468,15 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             if !signature_target(c, p) {
                 return Some(vec![]);
             }
-            let size = crate::app::find_node(p, id.parse().unwrap_or(0)).filter(|_| c.get("crop") == "false").map(|n| (n.props.width, n.props.height));
-            let png = match size {
-                Some((w, h)) if w > 0.0 && h > 0.0 => format!("toPngBytes(height: {}, width: {})", h.round() as i64, w.round() as i64),
-                _ => "toPngBytes()".into(),
+            // Without Crop Exported Image, the PNG has the signature's size (pool 0x69fe0…0x69ff0: `.toPngBytes(` …
+            // `).round()`): a fixed size, else the screen's width and the default height.
+            let png = match crate::app::find_node(p, id.parse().unwrap_or(0)).filter(|_| c.get("crop") != "true") {
+                Some(n) => {
+                    let w = if n.props.width_mode == SizeMode::Fixed && n.props.width > 0.0 { format!("{}", n.props.width.round() as i64) } else { "MediaQuery.sizeOf(context).width.round()".into() };
+                    let h = if n.props.height > 0.0 { format!("{}", n.props.height.round() as i64) } else { "120".into() };
+                    format!("toPngBytes(height: {h}, width: {w})")
+                }
+                None => "toPngBytes()".into(),
             };
             vec![
                 format!("final {out}Image = await _ffSignatures['{id}']?.{png};"),
@@ -556,7 +569,16 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             }
             // Only a new group chat is the output (adding or removing members changes the chat given).
             let creates = !matches!(c.get("type"), "Add Group Members" | "Remove Group Members");
-            vec![if has_out && creates { format!("final {out} = await {call};") } else { format!("await {call};") }]
+            let mut lines = vec![if has_out && creates { format!("final {out} = await {call};") } else { format!("await {call};") }];
+            // Navigate to Chat Page (pool 0x6bba8…0x6bbd8): the new chat becomes the chat page's, which opens.
+            if creates && c.get("navigate") == "true" && !crate::actions::IN_ACTION_BLOCK.with(|b| b.get()) {
+                if let Some(page) = chat_page(p) {
+                    let chat = if has_out { out.to_string() } else { "null".into() };
+                    lines.push(format!("FFChatManager.instance.currentChat = {chat};"));
+                    lines.push(format!("if (FFChatManager.instance.currentChat != null) {{ context.pushNamed({}Widget.routeName); }}", pascal(&page.name)));
+                }
+            }
+            lines
         }
         _ => return None,
     })
@@ -643,26 +665,28 @@ pub fn has_streaming_api(p: &Project) -> bool {
 pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
     let n = needs(p);
     let mut v = vec![];
+    // The original's versions (its dependency table, snapshot `_Dependency` objects: MECHANICS.md, "Package versions
+    // of the actions").
     if n.cloud_functions || n.firebase_storage || n.chat {
         v.push(("firebase_core", "4.15.2", "Firebase actions"));
     }
     if n.cloud_functions {
-        v.push(("cloud_functions", "any", "Custom Cloud Function Call"));
+        v.push(("cloud_functions", "6.5.1", "Custom Cloud Function Call"));
     }
     if n.firebase_storage {
-        v.push(("firebase_storage", "any", "Delete Data / Upload Signature"));
+        v.push(("firebase_storage", "13.6.1", "Delete Data / Upload Signature"));
     }
     if n.signature_upload || n.chat {
-        v.push(("firebase_auth", "any", "Upload Signature / Group Chat Action"));
+        v.push(("firebase_auth", "6.7.1", "Upload Signature / Group Chat Action"));
     }
     if n.chat {
-        v.push(("cloud_firestore", "any", "Group Chat Action"));
+        v.push(("cloud_firestore", "6.10.2", "Group Chat Action"));
     }
     if n.supabase_client {
         v.push(("supabase_flutter", "^2.0.0", "Supabase Edge Function / RPC / Delete Data"));
     }
     if has_streaming_api(p) {
-        v.push(("fetch_client", "any", "Streaming API responses (web)"));
+        v.push(("fetch_client", "1.1.2", "Streaming API responses (web)"));
     }
     v
 }
@@ -913,6 +937,9 @@ class FFChatManager {
 
   static FFChatManager? _instance;
   static FFChatManager get instance => _instance ??= FFChatManager._();
+
+  /// The chat Navigate to Chat Page opened (the chat page shows it).
+  ChatsRecord? currentChat;
 
   Future<ChatsRecord?> createChat(List<DocumentReference> otherUsers) async {
     final users = {currentUserReference!, ...otherUsers};
@@ -1439,11 +1466,17 @@ pub fn sample_project() -> Project {
             call("share", &[("text", "{{currentPageLink}}")], None),
         ]),
         button(9306, "Chat", vec![
-            call("group_chat", &[("users", "{{selectedUsers}}")], Some("groupChat")),
+            call("group_chat", &[("users", "{{selectedUsers}}"), ("navigate", "true")], Some("groupChat")),
             call("group_chat", &[("type", "Add Group Members"), ("chat", "{{groupChat}}"), ("users", "{{selectedUsers}}")], None),
             call("group_chat", &[("type", "Remove Group Members"), ("chat", "{{groupChat}}"), ("users_mode", "Single User"), ("users", "{{selectedUsers.first}}")], None),
         ]),
     ];
+    let mut chat_room = Page::new("ChatRoom");
+    chat_room.id = 9600;
+    let mut chat_widget = Node::new(Kind::ChatPage);
+    chat_widget.id = 9601;
+    chat_room.root.children = vec![chat_widget];
+    p.pages.push(chat_room);
     add_all_actions(&mut p);
     p
 }
@@ -1649,7 +1682,11 @@ mod tests {
         assert_eq!(lines(&files[1], &p), "await FirebaseStorage.instance.refFromURL(fileUrl).delete();");
         assert_eq!(lines(&files[2], &p), "await deleteSupabaseFileFromPublicUrl(fileUrl);");
         let upload = lines(&files[0], &p);
-        assert!(upload.contains("final uploadedSignatureUrlImage = await _ffSignatures['9201']?.toPngBytes();"));
+        // Crop Exported Image off (a new action's): the signature's size.
+        assert!(upload.contains("final uploadedSignatureUrlImage = await _ffSignatures['9201']?.toPngBytes(height: "), "{upload}");
+        let Action::Do(mut cropped) = files[0].clone() else { panic!() };
+        cropped.params.insert("crop".into(), "true".into());
+        assert!(crate::actions::dart_lines(&cropped, &p).join("\n").contains("_ffSignatures['9201']?.toPngBytes();"));
         assert!(upload.contains("final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);"));
         let all = crate::codegen::all_files(&p);
         assert!(all.iter().any(|f| f.path == "lib/backend/firebase_storage/storage.dart"));
@@ -1698,11 +1735,16 @@ mod tests {
     fn group_chat_actions_call_ffchatmanager_with_the_originals_checks() {
         let p = sample_project();
         let chat = actions_of(&p, 9306);
-        assert_eq!(lines(&chat[0], &p), "final groupChat = await FFChatManager.instance.createChat(ffDocumentReferences(selectedUsers));");
+        assert_eq!(lines(&chat[0], &p), "final groupChat = await FFChatManager.instance.createChat(ffDocumentReferences(selectedUsers));\nFFChatManager.instance.currentChat = groupChat;\nif (FFChatManager.instance.currentChat != null) { context.pushNamed(ChatRoomWidget.routeName); }");
+        let mut no_chat_page = p.clone();
+        no_chat_page.pages.retain(|page| page.id != 9600);
+        let Action::Do(create) = chat[0].clone() else { panic!() };
+        assert!(problems(&create, &no_chat_page).iter().any(|m| m.starts_with("Navigate to Chat Page")));
         assert_eq!(lines(&chat[1], &p), "await FFChatManager.instance.addGroupMembers(groupChat, ffDocumentReferences(selectedUsers));");
         assert_eq!(lines(&chat[2], &p), "await FFChatManager.instance.removeGroupMembers(groupChat!, ffDocumentReferences(selectedUsers.first));");
         let files = crate::codegen::all_files(&p);
-        assert!(files.iter().any(|f| f.path == "lib/flutter_flow/chat/flutter_flow_chat_manager.dart" && f.text.contains("collection('users')")));
+        assert!(files.iter().any(|f| f.path == "lib/flutter_flow/chat/flutter_flow_chat_manager.dart" && f.text.contains("import '/backend/backend.dart';")));
+        assert!(files.iter().any(|f| f.path == "lib/auth/auth_util.dart" && f.text.contains("collection('users')")));
         let mut q = p.clone();
         q.collections.retain(|c| c.name != "chats");
         let Action::Do(c) = chat[0].clone() else { panic!() };
