@@ -43,7 +43,14 @@ golden/agent_bench/run.py --bin <scratch>/bin/flowcraft-studio --out <scratch>/b
   (`project_diff`). `run.py` tire du flux stream-json le modèle, la durée, les tokens (entrée = non mis en cache +
   écrits + lus dans le cache), le coût, les appels d'outil en erreur et les refus de permission (`metrics.json`).
 - La note de réussite (2/1/0) et les erreurs silencieuses se relèvent à la main en lisant `collect.json` et le Dart.
-  Les journaux bruts restent dans le dossier des passages, hors du dépôt.
+  Les journaux bruts restent dans le dossier des passages, hors du dépôt. Un passage arrêté par la limite n'a pas de
+  résultat final : l'entrée est la somme de l'usage de chaque appel, la sortie et le coût restent à estimer.
+
+## Passages
+
+| date | phase | réussite | refus FlowCraft / demande | temps | tokens entrée / sortie | coût |
+|---|---|---|---|---|---|---|
+| 17/11/2026 | 6 (Dart + MCP) · [détail](results/2026-11-17-phase6.md) | 34 / 40 (85 %) | 4,65 (médiane 0) | 46 min 27 s | 21,7 M / 161 k | ≈ 34,6 $ |
 
 ## Demandes
 

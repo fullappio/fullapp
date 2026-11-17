@@ -1,0 +1,1425 @@
+{
+  "ai_agents": [
+    {
+      "audio": false,
+      "description": "",
+      "image": false,
+      "max_tokens": 4096,
+      "model": "gpt-4.1",
+      "name": "Agent A",
+      "pdf": false,
+      "preloaded": [],
+      "provider": "OPENAI",
+      "response_type": "TEXT",
+      "system_message": "You are a helpful assistant.",
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "video": false
+    }
+  ],
+  "api_calls": [
+    {
+      "body": "",
+      "body_type": "JSON",
+      "cache": false,
+      "decode_json": true,
+      "escape": true,
+      "group": "",
+      "headers": [],
+      "json_paths": [],
+      "method": "GET",
+      "name": "NewApiCall1",
+      "private": false,
+      "query": [],
+      "url": "",
+      "variables": []
+    }
+  ],
+  "api_groups": [
+    {
+      "base_url": "",
+      "headers": [],
+      "name": "NewGroup1"
+    }
+  ],
+  "app_events": [],
+  "app_state": [
+    {
+      "data_type": "",
+      "default": "",
+      "is_list": true,
+      "name": "shoppingItems",
+      "persisted": true,
+      "required": true,
+      "ty": "String"
+    },
+    {
+      "data_type": "",
+      "default": "0",
+      "is_list": false,
+      "name": "listVersion",
+      "persisted": false,
+      "required": true,
+      "ty": "Integer"
+    }
+  ],
+  "assets": [
+    "/Users/appmonster/Library/Application Support/FlowCraft Studio/projects/my_ai_app-ai-1794262046389050000-5.media/zlvlxrae_r_a44y_q_i_k_zg_z_t_bff51bbaec930ebc.png"
+  ],
+  "collections": [],
+  "components": [],
+  "constants": [],
+  "current_env": "",
+  "custom_code": [],
+  "data_types": [],
+  "design_tokens": [],
+  "enums": [],
+  "env_values": [],
+  "format_version": 2,
+  "initial_page": 3,
+  "name": "My AI App",
+  "package_name": "my_ai_app",
+  "pages": [
+    {
+      "app_bar": {
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Page Title",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 3,
+      "name": "HomePage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 124,
+            "inspector": {
+              "backend": {
+                "arguments": {},
+                "cache": {
+                  "enabled": false,
+                  "name": "",
+                  "override_cache": {
+                    "ty": "Boolean",
+                    "value": "false",
+                    "variable": null
+                  },
+                  "scope": "Page Level",
+                  "unique_key": {
+                    "ty": "String",
+                    "value": "",
+                    "variable": null
+                  }
+                },
+                "empty": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "filter_any": false,
+                "filter_null": false,
+                "filters": [],
+                "hide_if_empty": false,
+                "ignore_empty": false,
+                "infinite_scroll": false,
+                "kind": "Collection",
+                "limit": 0,
+                "listen_for_changes": false,
+                "loading": {
+                  "center": true,
+                  "component": 0,
+                  "image": "",
+                  "image_type": "Network",
+                  "kind": "Default",
+                  "padding": 0.0,
+                  "view_in_builder": false,
+                  "width": 100.0
+                },
+                "orders": [],
+                "page_size": 25,
+                "reference": {
+                  "ty": "String",
+                  "value": "",
+                  "variable": null
+                },
+                "search": {
+                  "ty": "String",
+                  "value": "",
+                  "variable": null
+                },
+                "show_empty": false,
+                "single": false,
+                "single_time": false,
+                "source": ""
+              }
+            },
+            "kind": "Barcode",
+            "props": {
+              "chips": {
+                "row_spacing": null,
+                "unselected": {
+                  "text": {
+                    "color": {
+                      "Theme": "Info"
+                    }
+                  }
+                }
+              },
+              "height": 90.0,
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width": 220.0
+            }
+          },
+          {
+            "children": [],
+            "id": 126,
+            "kind": "Row",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              }
+            }
+          },
+          {
+            "children": [],
+            "id": 127,
+            "kind": "Button",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              }
+            }
+          },
+          {
+            "children": [],
+            "id": 128,
+            "kind": "Row",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              }
+            }
+          }
+        ],
+        "id": 4,
+        "inspector": {
+          "backend": {
+            "arguments": {},
+            "cache": {
+              "enabled": false,
+              "name": "",
+              "override_cache": {
+                "ty": "Boolean",
+                "value": "false",
+                "variable": null
+              },
+              "scope": "Page Level",
+              "unique_key": {
+                "ty": "String",
+                "value": "",
+                "variable": null
+              }
+            },
+            "empty": {
+              "center": true,
+              "component": 0,
+              "image": "",
+              "image_type": "Network",
+              "kind": "Default",
+              "padding": 0.0,
+              "view_in_builder": false,
+              "width": 100.0
+            },
+            "filter_any": false,
+            "filter_null": false,
+            "filters": [],
+            "hide_if_empty": false,
+            "ignore_empty": false,
+            "infinite_scroll": false,
+            "kind": "Collection",
+            "limit": 0,
+            "listen_for_changes": false,
+            "loading": {
+              "center": true,
+              "component": 0,
+              "image": "",
+              "image_type": "Network",
+              "kind": "Default",
+              "padding": 0.0,
+              "view_in_builder": false,
+              "width": 100.0
+            },
+            "orders": [],
+            "page_size": 25,
+            "reference": {
+              "ty": "String",
+              "value": "",
+              "variable": null
+            },
+            "search": {
+              "ty": "String",
+              "value": "",
+              "variable": null
+            },
+            "show_empty": false,
+            "single": false,
+            "single_time": false,
+            "source": ""
+          },
+          "widget_fields": {
+            "mainAxisSize": {
+              "ty": "String",
+              "value": "max",
+              "variable": null
+            }
+          }
+        },
+        "kind": "Column",
+        "props": {
+          "chips": {
+            "row_spacing": null,
+            "unselected": {
+              "text": {
+                "color": {
+                  "Theme": "Info"
+                }
+              }
+            }
+          },
+          "height_mode": "Fill",
+          "page_view": {
+            "dot_width": 16.0,
+            "expansion_factor": 3.0,
+            "indicator_padding": [
+              16.0,
+              0.0,
+              0.0,
+              16.0
+            ],
+            "indicator_x": -1.0,
+            "radius": 16.0,
+            "update_on_swipe": true
+          },
+          "tab_bar": {
+            "custom_unselected_style": false,
+            "padding": [
+              4.0,
+              4.0,
+              4.0,
+              4.0
+            ]
+          },
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/homePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "field1",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ]
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 56001,
+      "name": "yes",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 56003,
+            "kind": "Text",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "style": "Headline Medium",
+              "text": "Welcome back"
+            }
+          },
+          {
+            "children": [],
+            "id": 56004,
+            "kind": "Text",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "color": {
+                "Theme": "Secondary Text"
+              },
+              "style": "Label Medium",
+              "text": "Sign in to continue."
+            }
+          },
+          {
+            "children": [],
+            "id": 56005,
+            "kind": "TextField",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "label": "Email"
+            }
+          },
+          {
+            "children": [],
+            "id": 56006,
+            "kind": "TextField",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "label": "Password",
+              "obscure": true
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "ShowSnackBar": {
+                      "message": "Signed in",
+                      "millis": 3000
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 56007,
+            "kind": "Button",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "height": 48.0,
+              "radius": 12.0,
+              "text": "Sign In",
+              "width_mode": "Fill"
+            }
+          },
+          {
+            "children": [],
+            "id": 56008,
+            "kind": "Text",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "color": {
+                "Theme": "Secondary Text"
+              },
+              "style": "Label Medium",
+              "text": "Forgot password?",
+              "text_align": "Center"
+            }
+          }
+        ],
+        "id": 56009,
+        "kind": "Column",
+        "props": {
+          "chips": {
+            "row_spacing": null
+          },
+          "cross_axis": "Stretch",
+          "height_mode": "Fill",
+          "padding": [
+            24.0,
+            80.0,
+            24.0,
+            24.0
+          ],
+          "spacing": 16.0,
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/yes",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 56342,
+      "name": "ProbePage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 56346,
+                "kind": "ListTile",
+                "props": {
+                  "text": "Item"
+                }
+              },
+              {
+                "children": [],
+                "id": 56347,
+                "kind": "Text",
+                "props": {
+                  "text": "item"
+                }
+              }
+            ],
+            "id": 56345,
+            "kind": "ListView"
+          },
+          {
+            "children": [],
+            "id": 56348,
+            "kind": "TextField",
+            "props": {
+              "label": "Name"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "UpdateAppState": {
+                      "op": "Set",
+                      "value": "x",
+                      "variable": "shoppingItems"
+                    }
+                  },
+                  "NavigateBack"
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 56349,
+            "kind": "Button",
+            "props": {
+              "text": "Probe"
+            }
+          }
+        ],
+        "id": 56344,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/probePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 56593,
+      "name": "ProbePage2",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 56596,
+                "inspector": {
+                  "widget_fields": {
+                    "text": {
+                      "ty": "String",
+                      "value": "",
+                      "variable": {
+                        "name": "item",
+                        "page": null,
+                        "source": "DynamicItem"
+                      }
+                    }
+                  }
+                },
+                "kind": "Text",
+                "props": {
+                  "text": "x"
+                }
+              }
+            ],
+            "id": 57451,
+            "inspector": {
+              "dynamic": {
+                "max_items": 0,
+                "value": {
+                  "name": "shoppingItems",
+                  "page": null,
+                  "source": "AppState"
+                },
+                "variable": "item"
+              }
+            },
+            "kind": "ListView"
+          }
+        ],
+        "id": 56595,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/probePage2",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 57162,
+      "name": "ProbePage3",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 57165,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "name": "x",
+                  "page": null,
+                  "source": "CombineText"
+                }
+              },
+              "text": "x"
+            }
+          }
+        ],
+        "id": 57164,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/probePage3",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 57274,
+      "name": "ProbePage4",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 57744,
+            "kind": "TextField",
+            "name": "itemField",
+            "props": {
+              "label": "Item"
+            }
+          },
+          {
+            "children": [],
+            "flows": [
+              {
+                "actions": [
+                  {
+                    "Conditional": {
+                      "condition": {
+                        "any": false,
+                        "extra": [],
+                        "left": "FFAppState().shoppingItems.length",
+                        "op": "Equal",
+                        "right": "0"
+                      },
+                      "else_ifs": [],
+                      "otherwise": [
+                        {
+                          "ShowSnackBar": {
+                            "message": "else",
+                            "millis": 1000
+                          }
+                        }
+                      ],
+                      "then": [
+                        {
+                          "ShowSnackBar": {
+                            "message": "then",
+                            "millis": 1000
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Conditional": {
+                      "condition": {
+                        "any": false,
+                        "extra": [],
+                        "left": "itemField",
+                        "op": "IsSet",
+                        "right": ""
+                      },
+                      "else_ifs": [],
+                      "otherwise": [],
+                      "then": []
+                    }
+                  }
+                ],
+                "trigger": "OnTap"
+              }
+            ],
+            "id": 57277,
+            "kind": "Button",
+            "props": {
+              "text": "a"
+            }
+          },
+          {
+            "children": [],
+            "id": 57746,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "name": "itemField",
+                  "page": null,
+                  "source": "WidgetState"
+                }
+              },
+              "text": "y"
+            }
+          },
+          {
+            "children": [],
+            "id": 58304,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "name": "shoppingItems",
+                  "page": null,
+                  "source": "AppState"
+                }
+              },
+              "text": "n"
+            }
+          }
+        ],
+        "id": 57276,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/probePage4",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 58976,
+      "name": "ProbePage5",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 58979,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "args": {
+                    "expression": {
+                      "ty": "String",
+                      "value": "FFAppState().shoppingItems.length.toString()",
+                      "variable": null
+                    }
+                  },
+                  "name": "x",
+                  "page": null,
+                  "source": "CustomExpression"
+                }
+              },
+              "text": "x"
+            }
+          }
+        ],
+        "id": 58978,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/probePage5",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 59129,
+      "name": "ProbePage6",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 59132,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "args": {
+                    "name": {
+                      "ty": "String",
+                      "value": "",
+                      "variable": {
+                        "name": "shoppingItems",
+                        "page": null,
+                        "source": "AppState"
+                      }
+                    }
+                  },
+                  "name": "addItem",
+                  "page": null,
+                  "source": "CustomFunction"
+                }
+              },
+              "text": "x"
+            }
+          },
+          {
+            "children": [],
+            "id": 59133,
+            "kind": "Text",
+            "props": {
+              "bindings": {
+                "text": {
+                  "args": {
+                    "code": {
+                      "ty": "String",
+                      "value": "return 1;",
+                      "variable": null
+                    }
+                  },
+                  "name": "x",
+                  "page": null,
+                  "source": "InlineFunction"
+                }
+              },
+              "text": "x"
+            }
+          }
+        ],
+        "id": 59131,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/probePage6",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    }
+  ],
+  "remote_config": [],
+  "schema_folders": [],
+  "settings": {
+    "admob.enabled": "false",
+    "assets.splash_image": "",
+    "braintree.credentials_migrated": "true",
+    "dl.enabled": "false",
+    "ga.enabled": "false",
+    "gemini.enabled": "true",
+    "mux.enabled": "false",
+    "onesignal.enabled": "true",
+    "razorpay.credentials_migrated": "true",
+    "sqlite.enabled": "false",
+    "sqlite.queries_migrated": "true",
+    "supabase.enabled": "false"
+  },
+  "show_nav_bar": false,
+  "storyboard": {},
+  "storyboard_components": [],
+  "test_groups": [],
+  "test_parameters": [],
+  "theme": {
+    "body_font": "Inter",
+    "breakpoints": {
+      "large": 1200.0,
+      "medium": 900.0,
+      "small": 600.0
+    },
+    "colors": [
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "name": "Primary"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "name": "Secondary"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "name": "Tertiary"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          255
+        ],
+        "light": [
+          224,
+          227,
+          231,
+          255
+        ],
+        "name": "Alternate"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "name": "Primary Text"
+      },
+      {
+        "dark": [
+          149,
+          161,
+          172,
+          255
+        ],
+        "light": [
+          87,
+          99,
+          108,
+          255
+        ],
+        "name": "Secondary Text"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          241,
+          244,
+          248,
+          255
+        ],
+        "name": "Primary Background"
+      },
+      {
+        "dark": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Secondary Background"
+      },
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "name": "Accent 1"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "name": "Accent 2"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "name": "Accent 3"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          204
+        ],
+        "name": "Accent 4"
+      },
+      {
+        "dark": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "light": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "name": "Success"
+      },
+      {
+        "dark": [
+          244,
+          198,
+          73,
+          255
+        ],
+        "light": [
+          244,
+          198,
+          73,
+          255
+        ],
+        "name": "Warning"
+      },
+      {
+        "dark": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "light": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "name": "Error"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Info"
+      }
+    ],
+    "dark_mode_supported": true,
+    "heading_font": "Inter Tight",
+    "styles": [
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Large",
+        "size": 64.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Medium",
+        "size": 44.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Small",
+        "size": 36.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Large",
+        "size": 32.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Medium",
+        "size": 28.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Small",
+        "size": 24.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Large",
+        "size": 20.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Medium",
+        "size": 18.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Small",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Small",
+        "size": 12.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Small",
+        "size": 12.0
+      }
+    ],
+    "widgets": []
+  },
+  "updated": 1794680750
+}

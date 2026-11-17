@@ -1384,8 +1384,15 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   JSON compact (chaque `"`, `:`, `,` est un token) : l'écart réel sera mesuré en T7 avec le tokeniseur de l'agent.
   Espace de travail écrit à chaque tour (build release) : medica 14 fichiers, 1,1 Mo, 0,64 s ; vocostar 40 fichiers,
   0,22 s ; les autres moins de 0,1 s.
-- ☐ **Reste à valider : le banc T7** (vrais agents sur une vingtaine de demandes, avec le compte de la personne) :
-  essais ratés, temps et tokens, Dart contre JSON / MCP. Rien n'en a été lancé.
+- ☑ **Banc T7, premier passage** (17/11, Claude Code, `claude-fable-5-1`, détail :
+  `golden/agent_bench/results/2026-11-17-phase6.md`) : **34 / 40 (85 %)**, 16 demandes justes, 2 en partie, 2 échecs
+  à la limite de 10 minutes ; 93 refus de FlowCraft dont 84 dans les deux échecs (médiane 0) ; 46 min, 21,7 M tokens
+  en entrée, ≈ 34,6 $. Causes : formats des actions / liaisons / enfants dynamiques non décrits (l'agent les apprend
+  par les erreurs de serde), pas d'essai à blanc par MCP (pages d'essai laissées dans le projet), pas d'opération de
+  liste dans `UpdateAppState` ni de paramètres de composant en Dart. Outils : `--prepare-agent`, `--collect-agent`,
+  `golden/agent_bench/run.py`. Pas de passage plus ancien pour comparer (phases 0 et 1 jamais lancées).
+- ☑ `apply_page_dart` aussi strict que `--apply-dart` (une seule fonction, `dsl::workspace::put`) ; un projet qui ne
+  s'exporte pas a quand même son tour d'AI Builder (`ai_builder::prepare_turn`).
 - Portes : T1 à T5, T7 (objectif : moins d'essais ratés et moins de tokens qu'en phase 1).
 
 ## Phase 7 · Nettoyage et vitesse (≈ 1 à 2 semaines)

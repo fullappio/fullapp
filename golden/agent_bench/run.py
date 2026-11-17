@@ -61,8 +61,9 @@ def claude_args(prep, ws):
     ]
 
 
-def metrics(stream_file, timed_out, wall):
+def metrics(stream_file, timed_out, wall, ws=""):
     model, mcp, calls, results, final = None, None, {}, [], None
+    per_message = {}  # usage of each API call (an interrupted run has no final result)
     for line in Path(stream_file).read_text(errors="replace").splitlines():
         try:
             m = json.loads(line)
@@ -72,6 +73,8 @@ def metrics(stream_file, timed_out, wall):
         if t == "system" and m.get("subtype") == "init":
             model, mcp = m.get("model"), m.get("mcp_servers")
         elif t == "assistant":
+            if m.get("parent_tool_use_id") is None and m.get("message", {}).get("id"):
+                per_message[m["message"]["id"]] = m["message"].get("usage") or {}
             for b in m.get("message", {}).get("content", []):
                 if b.get("type") == "tool_use":
                     calls[b["id"]] = {"tool": b["name"], "input": b.get("input", {})}
@@ -89,12 +92,15 @@ def metrics(stream_file, timed_out, wall):
     for tid, err, text in results:
         c = calls.get(tid, {"tool": "?", "input": {}})
         inp = c["input"]
-        what = inp.get("command") or inp.get("file_path") or inp.get("pattern") or inp.get("page") or inp.get("name") or ""
+        what = str(inp.get("command") or inp.get("file_path") or inp.get("pattern") or inp.get("page") or inp.get("name") or "")
+        what = what.replace(str(ws) + "/", "")
         kind = c["tool"]
         if kind == "Bash" and any(f in str(what) for f in CHECKS):
             kind = "Bash " + next(f for f in CHECKS if f in str(what))
         log.append({"tool": kind, "what": str(what)[:160], "error": err, "text": text[:600]})
-    usage = (final or {}).get("usage", {})
+    # Without a final result (time limit), the input comes from each call's usage (the same sum as the result's on
+    # complete runs); the output there is cut short, so it stays unknown.
+    usage = (final or {}).get("usage") or {k: sum((u.get(k) or 0) for u in per_message.values()) for k in ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]}
     tokens_in = sum(usage.get(k, 0) or 0 for k in ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"])
     return {
         "model": model,
@@ -154,7 +160,7 @@ def run(n, project, request, bin_, out, timeout):
     wall = time.time() - start
     col = subprocess.run([bin_, "--collect-agent", str(ws), "--base", str(base), "--out", str(d / "result.json")], capture_output=True, text=True)
     (d / "collect.json").write_text(col.stdout or json.dumps({"loaded": False, "error": col.stderr}))
-    m = metrics(d / "stream.jsonl", timed_out, wall)
+    m = metrics(d / "stream.jsonl", timed_out, wall, ws)
     m["exit_code"] = p.returncode
     (d / "metrics.json").write_text(json.dumps(m, indent=1, ensure_ascii=False))
     return n, m

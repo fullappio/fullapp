@@ -1,0 +1,805 @@
+{
+  "ai_agents": [
+    {
+      "audio": false,
+      "description": "",
+      "image": false,
+      "max_tokens": 4096,
+      "model": "gpt-4.1",
+      "name": "Agent1",
+      "pdf": false,
+      "preloaded": [],
+      "provider": "OPENAI",
+      "response_type": "TEXT",
+      "system_message": "You are a helpful assistant.",
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "video": false
+    }
+  ],
+  "api_calls": [],
+  "api_groups": [],
+  "app_events": [],
+  "app_state": [
+    {
+      "data_type": "",
+      "default": "",
+      "is_list": false,
+      "name": "variable1",
+      "persisted": false,
+      "required": true,
+      "ty": "String"
+    },
+    {
+      "data_type": "",
+      "default": "",
+      "is_list": false,
+      "name": "variable2",
+      "persisted": false,
+      "required": true,
+      "ty": "String"
+    }
+  ],
+  "assets": [],
+  "collections": [],
+  "components": [],
+  "constants": [],
+  "current_env": "",
+  "custom_code": [],
+  "data_types": [],
+  "design_tokens": [],
+  "enums": [],
+  "env_values": [],
+  "format_version": 2,
+  "initial_page": 115,
+  "name": "My App",
+  "package_name": "my_app",
+  "pages": [
+    {
+      "app_bar": {
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Page Title",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 115,
+      "name": "HomePage",
+      "nav_item": null,
+      "on_load": [
+        {
+          "Do": {
+            "disabled": false,
+            "kind": "hide_snack_bar",
+            "output": "",
+            "params": {}
+          }
+        },
+        {
+          "Conditional": {
+            "condition": {
+              "any": false,
+              "extra": [],
+              "left": "",
+              "op": "IsTrue",
+              "right": ""
+            },
+            "else_ifs": [],
+            "otherwise": [],
+            "then": []
+          }
+        }
+      ],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "animations": [
+          {
+            "delay_ms": 0,
+            "duration_ms": 600,
+            "effect": "Fade",
+            "settings": {
+              "curve": "Ease In Out",
+              "original_units": true,
+              "values": {}
+            },
+            "trigger": "OnPageLoad"
+          }
+        ],
+        "children": [
+          {
+            "children": [],
+            "id": 128,
+            "kind": "Row"
+          }
+        ],
+        "flows": [
+          {
+            "actions": [
+              {
+                "Do": {
+                  "disabled": false,
+                  "kind": "data_table",
+                  "output": "",
+                  "params": {
+                    "action": "Next Page",
+                    "widget": ""
+                  }
+                }
+              },
+              {
+                "Do": {
+                  "disabled": false,
+                  "kind": "scroll_to",
+                  "output": "",
+                  "params": {
+                    "position": "Top"
+                  }
+                }
+              },
+              {
+                "Conditional": {
+                  "condition": {
+                    "any": false,
+                    "extra": [],
+                    "left": "",
+                    "op": "IsTrue",
+                    "right": ""
+                  },
+                  "else_ifs": [],
+                  "otherwise": [],
+                  "then": [
+                    {
+                      "Do": {
+                        "disabled": false,
+                        "kind": "set_form_field",
+                        "output": "",
+                        "params": {
+                          "value": "",
+                          "widget": ""
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "Do": {
+                  "disabled": false,
+                  "kind": "reset_form_fields",
+                  "output": "",
+                  "params": {}
+                }
+              }
+            ],
+            "trigger": "OnTap"
+          }
+        ],
+        "id": 116,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill"
+        }
+      },
+      "route": "/homePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": {
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Page2",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 118,
+      "name": "Page2",
+      "nav_item": null,
+      "on_load": [
+        {
+          "NavigateTo": {
+            "page": 118
+          }
+        },
+        {
+          "NavigateTo": {
+            "page": 0
+          }
+        }
+      ],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [],
+        "flows": [
+          {
+            "actions": [
+              {
+                "NavigateTo": {
+                  "page": 0
+                }
+              }
+            ],
+            "trigger": "OnTap"
+          }
+        ],
+        "id": 120,
+        "kind": "Column",
+        "props": {
+          "height_mode": "Fill",
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/page2",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": {
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": true,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Connexion",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 150,
+      "name": "LoginPage",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 153,
+            "kind": "Text",
+            "props": {
+              "style": "Headline Medium",
+              "text": "Bienvenue",
+              "text_align": "Center"
+            }
+          },
+          {
+            "children": [],
+            "id": 154,
+            "kind": "Text",
+            "props": {
+              "color": {
+                "Theme": "Secondary Text"
+              },
+              "text": "Connectez-vous pour continuer",
+              "text_align": "Center"
+            }
+          },
+          {
+            "children": [],
+            "id": 155,
+            "kind": "TextField",
+            "name": "emailField",
+            "props": {
+              "hint": "Entrez votre adresse e-mail",
+              "icon": "email",
+              "label": "E-mail"
+            }
+          },
+          {
+            "children": [],
+            "id": 156,
+            "kind": "TextField",
+            "name": "passwordField",
+            "props": {
+              "hint": "Entrez votre mot de passe",
+              "icon": "lock",
+              "label": "Mot de passe",
+              "obscure": true,
+              "password_toggle": true
+            }
+          },
+          {
+            "children": [],
+            "id": 157,
+            "kind": "Button",
+            "name": "loginButton",
+            "props": {
+              "button": {
+                "font_weight": 600
+              },
+              "padding": [
+                24.0,
+                0.0,
+                24.0,
+                0.0
+              ],
+              "text": "Se connecter"
+            }
+          }
+        ],
+        "id": 152,
+        "kind": "Column",
+        "props": {
+          "cross_axis": "Stretch",
+          "height_mode": "Fill",
+          "main_axis": "Center",
+          "padding": [
+            24.0,
+            24.0,
+            24.0,
+            24.0
+          ],
+          "spacing": 16.0,
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/loginPage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    }
+  ],
+  "remote_config": [],
+  "schema_folders": [],
+  "settings": {
+    "ai.chime": "false",
+    "ai.continue": "true",
+    "ai.mode": "full",
+    "ai.rules.allow": "command(flutter)\ncommand(dart)\ncommand(ls)\ncommand(cat)\ncommand(grep)\ncommand(find)\ncommand(mkdir)\ncommand(head)\ncommand(tail)\ncommand(wc)\ncommand(pod)\ncommand(rtk)\ncommand(cd)",
+    "ai.rules.ask": "",
+    "ai.rules.deny": ""
+  },
+  "show_nav_bar": false,
+  "storyboard": {
+    "118": [
+      446.0,
+      -66.0
+    ]
+  },
+  "storyboard_components": [],
+  "test_groups": [],
+  "test_parameters": [],
+  "theme": {
+    "body_font": "Inter",
+    "breakpoints": {
+      "large": 991.0,
+      "medium": 767.0,
+      "small": 479.0
+    },
+    "colors": [
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "name": "Primary"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "name": "Secondary"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "name": "Tertiary"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          255
+        ],
+        "light": [
+          224,
+          227,
+          231,
+          255
+        ],
+        "name": "Alternate"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "name": "Primary Text"
+      },
+      {
+        "dark": [
+          149,
+          161,
+          172,
+          255
+        ],
+        "light": [
+          87,
+          99,
+          108,
+          255
+        ],
+        "name": "Secondary Text"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          241,
+          244,
+          248,
+          255
+        ],
+        "name": "Primary Background"
+      },
+      {
+        "dark": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Secondary Background"
+      },
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "name": "Accent 1"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "name": "Accent 2"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "name": "Accent 3"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          204
+        ],
+        "name": "Accent 4"
+      },
+      {
+        "dark": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "light": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "name": "Success"
+      },
+      {
+        "dark": [
+          244,
+          198,
+          73,
+          255
+        ],
+        "light": [
+          244,
+          198,
+          73,
+          255
+        ],
+        "name": "Warning"
+      },
+      {
+        "dark": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "light": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "name": "Error"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Info"
+      }
+    ],
+    "dark_mode_supported": true,
+    "heading_font": "Inter Tight",
+    "styles": [
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Large",
+        "size": 64.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Medium",
+        "size": 44.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Small",
+        "size": 36.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Large",
+        "size": 32.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Medium",
+        "size": 28.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Small",
+        "size": 24.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Large",
+        "size": 20.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Medium",
+        "size": 18.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Small",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Small",
+        "size": 12.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Small",
+        "size": 12.0
+      }
+    ],
+    "widgets": []
+  },
+  "updated": 1794076488
+}
