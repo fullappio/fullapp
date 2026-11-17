@@ -103,6 +103,19 @@ impl TextEngine for AppTextEngine {
                 span.font_family_fallback = fallback;
             }
         }
+        // A strut's family resolves like a span's (EditableText's strut is its style's: SelectableText, Markdown).
+        if let Some(strut) = spec.strut.as_mut() {
+            if let Some(family) = strut.font_family.as_mut() {
+                if test_fonts && !TEST_FAMILIES.contains(&family.as_str()) {
+                    *family = "FlutterTest".into();
+                } else {
+                    let italic = strut.font_style == Some(super::FontStyle::Italic);
+                    if let Some((first, _)) = self.family(family, strut.font_weight.unwrap_or(400), italic) {
+                        *family = first;
+                    }
+                }
+            }
+        }
         self.skia.shape(&spec)
     }
 }

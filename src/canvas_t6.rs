@@ -930,6 +930,60 @@ mod tests {
         ]
     }
 
+    /// Markdown and HtmlView drawn by the new engine, block 800 (conception § 3.18, contenu réservé): every construction
+    /// of flutter_markdown's MarkdownBody and flutter_widget_from_html_core's HtmlWidget the canvas lays out, in a
+    /// column that stretches them and lets them take their own height (no Expanded: the box measures the content), the
+    /// texts long enough to wrap.
+    fn markdown_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let stretch = |kids: Vec<Node>| column(MainAxis::Start, CrossAxis::Stretch, kids);
+        let md = |text: &str, selectable: bool| {
+            let mut n = Node::new(Kind::Markdown);
+            n.children.clear();
+            n.props.flex = 0;
+            n.props.text = text.into();
+            n.props.form.selectable = selectable;
+            stretch(vec![n])
+        };
+        let html = |text: &str| {
+            let mut n = Node::new(Kind::HtmlView);
+            n.children.clear();
+            n.props.flex = 0;
+            n.props.text = text.into();
+            stretch(vec![n])
+        };
+        vec![
+            c("markdown", "headings", [240.0, 320.0], md("# Heading one wraps\n## Heading two\n### Heading three\n#### Heading four\n##### Heading five\n###### Heading six\nSetext two\n---", true)),
+            c("markdown", "inline", [240.0, 320.0], md(concat!(
+                "Plain, *italic*, **bold**, ***both***, ~~struck~~ and `inline code` with a [link](https://flutter.dev) ",
+                "and www.example.com in a paragraph that wraps.\nSoft break here,  \nhard break there.",
+            ), true)),
+            c("markdown", "lists", [240.0, 360.0], md(concat!(
+                "- First item that wraps onto a second line\n- Second\n  - Nested one\n  - Nested two\n    1. Deep ordered\n- Third\n\n",
+                "3. Three\n4. Four is a longer item",
+            ), true)),
+            c("markdown", "blocks", [240.0, 360.0], md(concat!(
+                "> A quote that is long enough to wrap\n> over lines\n\n```\nfn main() {}\nlet wide_value = 1;\n```\n\n---\n\n",
+                "After the rule.\n\n    indented code",
+            ), true)),
+            c("markdown", "plain", [240.0, 320.0], md("## Not selectable\nSome *mixed* **text** that wraps in the body.\n\n- One\n  - Nested\n\n1. First", false)),
+            c("html", "headings", [240.0, 360.0], html("<h1>Heading one wraps</h1><h2>Heading two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>")),
+            c("html", "inline", [240.0, 320.0], html(concat!(
+                "<p>Plain, <i>italic</i>, <b>bold</b>, <u>under</u>, <s>struck</s>, <code>code</code> and ",
+                "<a href=\"https://flutter.dev\">a link</a> in a paragraph that wraps.</p>",
+                "<div>Line<br>break, <em>em</em> <strong>strong</strong> <del>del</del>  and   spaces.</div><span>tail &amp; end</span>",
+            ))),
+            c("html", "lists", [240.0, 360.0], html(concat!(
+                "<ul><li>First item that wraps onto two lines</li><li>Second<ul><li>Nested</li><li>Nested two<ul><li>Deep</li></ul></li></ul></li></ul>",
+                "<ol><li>One</li><li>Two</li></ol><ol type=\"a\" start=\"3\"><li>Alpha</li></ol><ol type=\"i\"><li>Roman</li><li>Two</li></ol>",
+            ))),
+            c("html", "blocks", [240.0, 320.0], html(concat!(
+                "<blockquote>A quote that is long enough to wrap</blockquote><hr><pre>\npre text\n  indented</pre>",
+                "<div><p>Inner paragraph</p></div><p>After</p>",
+            ))),
+        ]
+    }
+
     /// The components the step-7 cases place (ids out of every case's block).
     const REST_COMPONENT: u64 = 599_000;
     const REST_SLOT_COMPONENT: u64 = 599_100;
@@ -1012,7 +1066,7 @@ mod tests {
 
     /// The sets of cases with the block of ids each starts at.
     fn case_sets() -> Vec<(u64, Vec<Case>)> {
-        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases()), (900, table_cases())]
+        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases()), (800, markdown_cases()), (900, table_cases())]
     }
 
     /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from
