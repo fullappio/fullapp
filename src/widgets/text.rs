@@ -326,15 +326,33 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5): [SelectionArea] › [AnimatedDefaultTextStyle] ›
-/// `RichText` (Text, AutoSizeText and GradientText alike for now: AutoSizeText's search for the size that fits and
-/// GradientText's shader come later), with the style the app resolves (`layout::style`).
+/// `RichText`, with the style the app resolves (`layout::style`). AutoSizeText is its `LayoutBuilder` finding the
+/// size that fits (`ParagraphBox::auto_size`, minFontSize 12 unless set); GradientText is simple_gradient_text's
+/// `ShaderMask(shaderCallback: gradient over the box) › Text(style: style.copyWith(color: white), textScaler: 1)`.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
+    use crate::layout::geom::Alignment;
     use crate::layout::prim::{ParagraphBox, TextOverflow, TextWidthBasis};
     use crate::layout::text::{ParagraphSpec, TextAlign};
+    use crate::layout::tree::{GradientKind, Paint, ShaderGradient};
     let p = &n.props;
     let text = crate::render::resolve_text(cx.project, cx.rt, &p.text);
-    let mut spec = ParagraphSpec::new(vec![crate::layout::style::span(cx, p, text)]);
+    let mut span = crate::layout::style::span(cx, p, text);
+    let gradient = p.text_gradient.as_ref().map(|g| {
+        // GradientDirection.alignment of simple_gradient_text 1.4.0 (its ttb and btt are each other's).
+        let (begin, end) = match g.direction {
+            crate::model::GradientDirection::Ltr => (Alignment::CENTER_LEFT, Alignment::CENTER_RIGHT),
+            crate::model::GradientDirection::Rtl => (Alignment::CENTER_RIGHT, Alignment::CENTER_LEFT),
+            crate::model::GradientDirection::Ttb => (Alignment::BOTTOM_CENTER, Alignment::TOP_CENTER),
+            crate::model::GradientDirection::Btt => (Alignment::TOP_CENTER, Alignment::BOTTOM_CENTER),
+        };
+        let kind = if g.radial { GradientKind::Radial { center: Alignment::CENTER, radius: g.radius as f64 } } else { GradientKind::Linear { begin, end } };
+        ShaderGradient { kind, colors: span.gradient.take().unwrap_or_default(), stops: None }
+    });
+    if gradient.is_some() {
+        span.color = Some(0xFFFF_FFFF);
+    }
+    let mut spec = ParagraphSpec::new(vec![span]);
     spec.align = match p.text_align {
         TextAlignment::Start => TextAlign::Start,
         TextAlignment::Center => TextAlign::Center,
@@ -342,17 +360,25 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         TextAlignment::Justify => TextAlign::Justify,
     };
     spec.max_lines = (p.max_lines > 0 && p.text_gradient.is_none()).then_some(p.max_lines as u32);
-    spec.text_scale = cx.media.text_scale;
+    // GradientText: `textScaler: TextScaler.linear(textScaleFactor)`, 1 by default.
+    spec.text_scale = if gradient.is_some() { 1.0 } else { cx.media.text_scale };
     let overflow = match p.text_overflow {
         None | Some(TextOverflowMode::Clip) => TextOverflow::Clip,
         Some(TextOverflowMode::Ellipsis) => TextOverflow::Ellipsis,
         Some(TextOverflowMode::Fade) => TextOverflow::Fade,
         Some(TextOverflowMode::Visible) => TextOverflow::Visible,
     };
-    let paragraph = ParagraphBox::new(cx.text, spec, true, overflow, TextWidthBasis::Parent);
+    let paragraph = if p.auto_size && gradient.is_none() {
+        ParagraphBox::auto_size(cx.text, spec, p.min_font_size.map_or(12.0, |v| v as f64), f64::INFINITY, 1.0, overflow)
+    } else {
+        ParagraphBox::new(cx.text, spec, true, overflow, TextWidthBasis::Parent)
+    };
     let mut b = compose::paragraph(&mut cx.tree, paragraph);
-    let name = if p.text_gradient.is_some() { "GradientText" } else if p.auto_size { "AutoSizeText" } else { "Text" };
+    let name = if p.text_gradient.is_some() { "Text" } else if p.auto_size { "AutoSizeText" } else { "Text" };
     cx.tree.node_mut(b).origin.flutter = name;
+    if let Some(g) = gradient {
+        b = compose::proxy(&mut cx.tree, Paint::ShaderMask(g), Some(b), "GradientText");
+    }
     if p.text_animation.is_some() && p.text_gradient.is_none() && !p.auto_size {
         b = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(b), "AnimatedDefaultTextStyle");
     }

@@ -32,11 +32,13 @@ Rien n'est encore branché sur le canevas (étape 3).
 L'export écrit `GoogleFonts.<famille>(…)` avec google_fonts **6.3.3**. Dans l'app, ce paquet choisit la variante la
 plus proche (`_closestMatch`), télécharge `https://fonts.gstatic.com/s/a/<sha256>.ttf`, vérifie longueur et SHA-256,
 et l'enregistre sous `<Famille>_<variante>`. `fonts.rs` refait la même chose avec la même table :
-`google_fonts_table.rs`, générée par `golden/text/google_fonts_table.py` depuis le paquet 6.3.3 (les 15 familles de
-l'éditeur, 178 fichiers ; autre version ou autre famille = relancer le script, la liste est en tête).
+`google_fonts.bin`, générée par `golden/text/google_fonts_table.py` depuis le paquet 6.3.3 : **toutes** les familles
+de `GoogleFonts.asMap()` que l'export accepte (1 709 familles, 6 472 fichiers ; 300 Ko en binaire, les empreintes
+SHA-256 en font l'essentiel ; autre version = relancer le script).
 
-**Téléchargées et mises en cache, pas embarquées** : les 178 fichiers font 22 Mo (dépôt et binaire). Ils arrivent au
-premier usage dans `~/Library/Caches/flowcraft-studio/google_fonts/<sha256>.ttf`, vérifiés comme google_fonts les
+**Téléchargées et mises en cache, pas embarquées** : les fichiers font des gigaoctets (dépôt et binaire). Ils arrivent au
+premier usage, **en arrière-plan** pour le canevas (la police de secours dessine le texte en attendant, puis le texte
+est remis en page à l'arrivée : `fonts::generation`), bloquants pour les tests et le dump, dans `~/Library/Caches/flowcraft-studio/google_fonts/<sha256>.ttf`, vérifiés comme google_fonts les
 vérifie ; le cache est adressé par contenu, donc épinglé par construction. Inter 400/600/700 sont les
 `assets/Inter-*.ttf` de l'éditeur, **identiques octet pour octet** à ceux de google_fonts 6.3.3 : toujours disponibles
 hors ligne, et ce sont eux que la référence Flutter utilise. Caractères absents des polices : police de secours de la
@@ -95,11 +97,9 @@ aucun octet ajouté au dépôt ni au binaire (Inter y est déjà) ; la table fai
 
 ## Points ouverts
 
-- `ParagraphSpec` n'a pas de style racine distinct : le style de paragraphe vient du premier span. Identique pour
-  `Text` ; un `RichText` dont la racine n'a pas de texte propre et dont le premier enfant change la taille aurait un
-  autre style de paragraphe (ne compte que pour un texte vide et l'ellipse).
-- Pas de direction de texte dans le spec (LTR, comme l'export) ; dégradé (`GradientText`) dessiné de la première
-  couleur en attendant le shader.
+- Style racine : `ParagraphSpec::root` (le `TextSpan` racine d'un RichText) donne le style de paragraphe ; sans lui,
+  le premier span, comme pour `Text`.
+- Pas de direction de texte dans le spec (LTR, comme l'export). `GradientText` est un `ShaderMask` au-dessus du texte
+  blanc (conception § 3.14), pas un style du spec.
 - Struts sans famille : dans `flutter test` la famille par défaut est la police de test ; dans l'app c'est la police
   système. Les cas de référence donnent donc une famille au strut.
-- La table ne couvre que les 15 familles de l'éditeur ; l'export accepte toute famille de `GoogleFonts.asMap()`.

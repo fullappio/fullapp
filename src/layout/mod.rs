@@ -9,6 +9,7 @@
 //! The protocol is Flutter's: a parent gives constraints to each child (`prim::layout`), the child picks a size that
 //! satisfies them, the parent writes the child's offset. Logical pixels (dp), `f64`; the zoom only exists at paint.
 
+pub mod anim;
 pub mod build;
 pub mod canvas;
 pub mod compose;
@@ -17,6 +18,7 @@ pub mod editor;
 pub mod geom;
 pub mod legacy;
 pub mod paint;
+pub mod paint_skia;
 pub mod prim;
 pub mod style;
 pub mod text;

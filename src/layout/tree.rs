@@ -2,7 +2,7 @@
 //! hand (the tests, `compose.rs`), then laid out by `prim::layout`. Inputs (`prim`, `children`, `parent_data`,
 //! `paint`, `origin`) are written before layout; results (`constraints`, `size`, `offset`, `overflow`…) by it.
 
-use super::geom::{Axis, Constraints, Edges, Offset, Size};
+use super::geom::{Alignment, Axis, Constraints, Edges, Offset, Size};
 use super::prim::{Intrinsic, Prim};
 use super::text::TextLines;
 use super::LayoutError;
@@ -179,11 +179,84 @@ pub enum DecorationPosition {
     Foreground,
 }
 
-/// A 2D affine transform `[a, b, c, d, e, f]` (x' = a·x + c·y + e, y' = b·x + d·y + f), applied around `origin`.
+/// A 2D affine transform `[a, b, c, d, e, f]` (x' = a·x + c·y + e, y' = b·x + d·y + f) of `RenderTransform`, applied
+/// around `origin` + `alignment.alongSize(size)` (`_effectiveTransform`; the alignment is resolved at paint, against
+/// the box's size). The export's `Transform.rotate` / `.scale` (and flutter_animate's effects) turn around the
+/// centre, `Transform.translate` has no alignment.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Transform {
     pub matrix: [f64; 6],
     pub origin: Offset,
+    pub alignment: Option<Alignment>,
+}
+
+impl Transform {
+    pub const IDENTITY: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+    /// `Transform.rotate(angle:, alignment:)` (`_computeRotation`: exact quarter turns when the sine is ±1 or the
+    /// cosine −1).
+    pub fn rotate(radians: f64, alignment: Alignment) -> Transform {
+        let (sin, cos) = if radians == 0.0 {
+            (0.0, 1.0)
+        } else {
+            let sin = radians.sin();
+            if sin == 1.0 || sin == -1.0 {
+                (sin, 0.0)
+            } else {
+                let cos = radians.cos();
+                if cos == -1.0 { (0.0, -1.0) } else { (sin, cos) }
+            }
+        };
+        Transform { matrix: [cos, sin, -sin, cos, 0.0, 0.0], origin: Offset::ZERO, alignment: Some(alignment) }
+    }
+
+    /// `Transform.scale(scaleX:, scaleY:, alignment:)`.
+    pub fn scale(sx: f64, sy: f64, alignment: Alignment) -> Transform {
+        Transform { matrix: [sx, 0.0, 0.0, sy, 0.0, 0.0], origin: Offset::ZERO, alignment: Some(alignment) }
+    }
+
+    /// `Transform.translate(offset:)`.
+    pub fn translate(dx: f64, dy: f64) -> Transform {
+        Transform { matrix: [1.0, 0.0, 0.0, 1.0, dx, dy], origin: Offset::ZERO, alignment: None }
+    }
+
+    /// The matrix in the coordinates of the box's parent, the box being at `at` with `size`.
+    pub fn effective(&self, at: Offset, size: super::geom::Size) -> [f64; 6] {
+        let mut pivot = self.origin;
+        if let Some(a) = self.alignment {
+            pivot = pivot.plus(a.along_offset(Offset::new(size.w, size.h)));
+        }
+        let (px, py) = (at.x + pivot.x, at.y + pivot.y);
+        let [a, b, c, d, e, f] = self.matrix;
+        [a, b, c, d, e + px - (a * px + c * py), f + py - (b * px + d * py)]
+    }
+}
+
+/// `m1 · m2` (m2 applied first).
+pub fn concat(m1: [f64; 6], m2: [f64; 6]) -> [f64; 6] {
+    let [a1, b1, c1, d1, e1, f1] = m1;
+    let [a2, b2, c2, d2, e2, f2] = m2;
+    [a1 * a2 + c1 * b2, b1 * a2 + d1 * b2, a1 * c2 + c1 * d2, b1 * c2 + d1 * d2, a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1]
+}
+
+pub fn apply(m: [f64; 6], p: Offset) -> Offset {
+    Offset::new(m[0] * p.x + m[2] * p.y + m[4], m[1] * p.x + m[3] * p.y + m[5])
+}
+
+/// The gradient of a `ShaderMask` (simple_gradient_text's `GradientText`): `LinearGradient(begin:, end:)` or
+/// `RadialGradient(center:, radius:)` over the box, colours ARGB, stops evenly spread when `None`.
+#[derive(Clone, PartialEq, Debug)]
+pub struct ShaderGradient {
+    pub kind: GradientKind,
+    pub colors: Vec<u32>,
+    pub stops: Option<Vec<f64>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum GradientKind {
+    Linear { begin: Alignment, end: Alignment },
+    /// `radius` is a fraction of the box's shortest side.
+    Radial { center: Alignment, radius: f64 },
 }
 
 /// The paint effect of a box (conception § 3.7); layout never reads it.
@@ -203,6 +276,8 @@ pub enum Paint {
     Clip { radius: Option<[f64; 4]>, oval: bool },
     /// `Material` / `PhysicalShape`: shape, elevation, color.
     Material { color: u32, elevation: f64, radius: Option<[f64; 4]>, circle: bool },
+    /// `RenderShaderMask` (blend mode `modulate`): the subtree, then the gradient over the box.
+    ShaderMask(ShaderGradient),
     /// The editor's hint for an empty widget (Builder mode only).
     Hint,
 }
@@ -340,6 +415,24 @@ impl BoxTree {
     }
     pub fn offset(&self, id: BoxId) -> Offset {
         self.nodes[id.index()].offset
+    }
+    /// `getTransformTo(null)` when a `Transform` box is among the ancestors (the matrix from the box's coordinates to
+    /// the root's); `None` when only offsets are (then [`Self::global_offset`] is the whole story).
+    pub fn transform_to_root(&self, id: BoxId) -> Option<[f64; 6]> {
+        let mut m = Transform::IDENTITY;
+        let mut transformed = false;
+        let mut cur = id;
+        while let Some(parent) = self.nodes[cur.index()].parent {
+            let o = self.nodes[cur.index()].offset;
+            m = concat([1.0, 0.0, 0.0, 1.0, o.x, o.y], m);
+            let p = &self.nodes[parent.index()];
+            if let Paint::Transform(tr) = &p.paint {
+                m = concat(tr.effective(Offset::ZERO, p.size), m);
+                transformed = true;
+            }
+            cur = parent;
+        }
+        transformed.then_some(m)
     }
     /// `localToGlobal(Offset.zero)`: the sum of the offsets up to the root.
     pub fn global_offset(&self, id: BoxId) -> Offset {

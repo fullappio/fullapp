@@ -152,6 +152,10 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
         in_component: cx.in_component,
         legacy,
     });
+    // ---- 1. `FFAnimatedWidget`, above the `KeyedSubtree` (so above the node's outer box).
+    if !legacy {
+        top = super::anim::wrap(cx, n, top);
+    }
     Some(top)
 }
 

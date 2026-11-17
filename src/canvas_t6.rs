@@ -400,9 +400,70 @@ mod tests {
         vec![]
     }
 
+    /// A page-load animation of one effect, with its fields (the panel's values).
+    fn animated(mut n: Node, effect: crate::model::Effect, values: &[(&str, f64)]) -> Node {
+        let mut a = crate::inspector::new_animation(effect, crate::model::AnimTrigger::OnPageLoad);
+        for (k, v) in values {
+            a.settings.values.insert((*k).into(), crate::bindings::Input::literal(crate::model::VarType::Double, format!("{v:?}")));
+        }
+        n.animations.push(a);
+        n
+    }
+
+    fn opacity(mut n: Node, o: f64) -> Node {
+        n.props.opacity.value = crate::bindings::Input::literal(crate::model::VarType::Double, format!("{o:?}"));
+        n
+    }
+
+    /// The leftovers of step 3 (shared engine: paint and text), block 600: rounded and oval clips, opacity layers,
+    /// transforms (of settled page-load animations: the app's state after `pumpAndSettle`), AutoSizeText, GradientText.
+    fn paint_cases() -> Vec<Case> {
+        use crate::model::{Effect, GradientDirection, TextGradient};
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [240.0, 160.0];
+        let clipped = |radius: f32, circular: bool| {
+            with_child(boxed(140.0, 100.0, "Alternate").with(|p| {
+                p.radius = radius;
+                p.circular = circular;
+                p.container.clip = true;
+            }), boxed(0.0, 0.0, "Primary").with(|p| {
+                p.width_mode = SizeMode::Fill;
+                p.height = 50.0;
+            }))
+        };
+        let gradient = |direction, radial| TextGradient { colors: vec![ColorRef::theme("Primary"), ColorRef::theme("Tertiary")], direction, radial, radius: 1.0 };
+        let in_box = |w: f32, h: f32, child: Node| with_child(boxed(w, h, "Secondary Background").with(|p| p.align = Align9::TOP_LEFT), child);
+        vec![
+            c("paint", "clip_rrect", s, clipped(24.0, false)),
+            c("paint", "clip_oval", s, clipped(0.0, true).with(|p| p.width = 100.0)),
+            c("paint", "opacity_group", s, opacity(with_child(boxed(160.0, 100.0, "Primary").with(|p| p.padding = [20.0; 4]), fill("Secondary")), 0.5)),
+            c("paint", "opacity_text", s, in_box(200.0, 60.0, opacity(text("Half opaque text", "Title Large"), 0.4))),
+            c("paint", "rotate", s, column(MainAxis::Center, CrossAxis::Center, vec![
+                animated(with_child(boxed(120.0, 60.0, "Primary"), boxed(40.0, 20.0, "Secondary")), Effect::Rotate, &[("begin", 0.0), ("end", 0.125)]),
+            ])),
+            c("paint", "scale", s, column(MainAxis::Center, CrossAxis::Center, vec![
+                animated(with_child(boxed(80.0, 50.0, "Primary").with(|p| p.align = Align9::TOP_LEFT), boxed(30.0, 20.0, "Tertiary")), Effect::Scale,
+                    &[("beginX", 1.0), ("beginY", 1.0), ("endX", 1.5), ("endY", 0.8)]),
+            ])),
+            c("paint", "move", s, animated(boxed(60.0, 40.0, "Primary"), Effect::Slide, &[("beginX", 0.0), ("beginY", 0.0), ("endX", 30.0), ("endY", 20.0)])),
+            c("paint", "rotate_text", s, column(MainAxis::Center, CrossAxis::Center, vec![
+                animated(text("Turned text", "Title Large"), Effect::Rotate, &[("begin", 0.0), ("end", -0.05)]),
+            ])),
+            c("paint", "autosize_shrinks", s, in_box(140.0, 40.0, text("Auto sized headline", "Headline Medium").with(|p| { p.auto_size = true; p.min_font_size = Some(10.0); }))),
+            c("paint", "autosize_fits", s, in_box(220.0, 60.0, text("Fits as is", "Headline Medium").with(|p| p.auto_size = true))),
+            c("paint", "autosize_lines", s, in_box(120.0, 80.0, text("A longer text that wraps on several lines", "Title Large").with(|p| { p.auto_size = true; p.max_lines = 2; }))),
+            c("paint", "autosize_min", s, in_box(80.0, 30.0, text("Never below the minimum size", "Headline Medium").with(|p| { p.auto_size = true; p.min_font_size = Some(14.0); }))),
+            c("paint", "gradient_ltr", s, text("Gradient text", "Headline Medium").with(|p| p.text_gradient = Some(gradient(GradientDirection::Ltr, false)))),
+            c("paint", "gradient_ttb", s, column(MainAxis::Start, CrossAxis::Stretch, vec![
+                text("Top to bottom gradient", "Title Large").with(|p| { p.text_gradient = Some(gradient(GradientDirection::Ttb, false)); p.text_align = TextAlignment::Center; }),
+            ])),
+            c("paint", "gradient_radial", s, text("Radial gradient", "Headline Medium").with(|p| p.text_gradient = Some(gradient(GradientDirection::Ltr, true)))),
+        ]
+    }
+
     /// The sets of cases with the block of ids each starts at.
     fn case_sets() -> Vec<(u64, Vec<Case>)> {
-        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases())]
+        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases())]
     }
 
     /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from
@@ -498,7 +559,8 @@ mod tests {
 
     /// The page drawn by the canvas as the editor draws it (`screen::draw_screen` with the frame, the status bar and
     /// the safe area off), on a screen of the case's logical size, rasterized at [`DPR`]; with the rectangles the
-    /// renderer placed (one per node, in dp from the page's corner: the screen is at the origin, at scale 1).
+    /// renderer placed (one per node, in dp from the page's corner: the screen is at the origin, at scale 1). As the
+    /// preview draws it (the exact canvas's Exact mode, like its boxes): the running app, its animations at rest.
     fn render(project: &Project, page: &crate::model::Page, size: [f32; 2]) -> (RgbaImage, Vec<crate::render::Placed>) {
         use crate::screen::{ScreenArgs, ScreenChrome};
         let ctx = egui::Context::default();
@@ -518,7 +580,7 @@ mod tests {
                 let painter = ctx.layer_painter(egui::LayerId::background());
                 placed = crate::screen::draw_screen(&painter, screen, &ScreenArgs {
                     chrome: Some(ScreenChrome { frame: false, status_bar: false, safe_area: false }),
-                    project, root: &page.root, page: Some(page), rt: &rt, dark: false, preview: false, time: 0.0, anim_t0: 0.0,
+                    project, root: &page.root, page: Some(page), rt: &rt, dark: false, preview: true, time: 0.0, anim_t0: 0.0,
                     s: 1.0, viewport: vec2(size[0], size[1]), scroll: 0.0, can_go_back: false, device: &device,
                 }).placed;
             });

@@ -719,6 +719,49 @@ le pont ancien → nouveau), `paint.rs`, `dump.rs`, `style.rs` (nouveau : le sty
   pont dans les deux sens, erreur de contrainte, dump). Les tests existants de `canvas.rs` ne changent pas :
   l'interrupteur est coupé par défaut.
 
+### 3.14 Étape 3, restes (moteur commun : dessin, texte, polices) : ce qui diffère de cette conception
+
+- **Calques (§ 3.7)** : la liste de dessin a `TransformPush/Pop` (matrice dans les dp de la racine, déjà autour de son
+  pivot), `ClipRRect` (coins arrondis ou ovale, anticrénelé ; `ClipPush` reste le clip rectangulaire franc),
+  `OpacityPush/Pop` et `ShaderMaskPush/Pop`. Ce qu'egui ne sait pas dessiner (transformation, clip arrondi, opacité
+  de groupe, masque) est un **calque Skia** (`layout/paint_skia.rs`) : les opérations du calque sont dessinées par
+  Skia comme le moteur de Flutter (`saveLayer` avec l'alpha `round(o × 255)`, `clipRRect` anticrénelé, ombres floutées
+  en sigma, texte par `Paragraph.paint`) dans une texture posée sur les pixels de l'écran, gardée par empreinte des
+  opérations (+ zoom, position sous le pixel) et oubliée après 120 images. Un calque qui contient un widget de l'ancien
+  moteur (ou une aide de l'éditeur) est **capturé** : ses formes egui sont tessellées puis découpées au polygone du
+  clip et transformées sommet par sommet ; son opacité reste celle d'egui, forme par forme. C'est un premier pas du
+  « backend Skia » du § 3.7, limité aux calques : le reste est dessiné par egui comme avant (scores T6 inchangés).
+- **Transform** : `tree::Transform` a gagné `alignment` (résolu au dessin contre la taille de la boîte, comme
+  `RenderTransform._effectiveTransform`) et les constructeurs `rotate` (quarts de tour exacts de `_computeRotation`),
+  `scale`, `translate`. Le dump T6 suit `tester.getRect` : `Rect.fromPoints` des **deux** coins transformés (pas la
+  boîte englobante) ; les `Placed` prennent la boîte englobante des quatre coins. Le widget Transform lui-même
+  appartient à l'étape 4 (`compose::transform` suffit à son `build`).
+- **Animations (§ 3.5)** : `layout/anim.rs`, des proxys Opacity / Transform au-dessus de la boîte extérieure du nœud
+  (le `KeyedSubtree` est sous `FFAnimatedWidget`), seulement en mode Exact. « Au repos » ne veut pas dire « sans
+  effet » mais **l'état de l'app une fois ses animations finies** (`pumpAndSettle` de T6, le dump) : un effet de
+  chargement de page à sa fin (à son début après un aller-retour non bouclé), ce qui est sans effet pour les
+  animations usuelles qui finissent sur le widget dessiné. Horloge de l'aperçu en marche (`time > 0`) : l'effet où
+  l'horloge le met, comme l'aperçu de l'ancien moteur. En mode Builder : rien. Flip et Tilt sans la profondeur de la
+  perspective ; Blur, Saturate, Shimmer et Tint pas encore dessinés. T6 dessine désormais ses images en mode Exact
+  (`preview: true`), comme ses boîtes (sans effet sur les cas des étapes 3).
+- **AutoSizeText** : `ParagraphBox::auto_size`, port de `_calculateFontSize` / `_checkTextFits` d'auto_size_text
+  3.0.0 (minFontSize 12 par défaut, pas 1, maxFontSize infini, `wrapWords`) ; la boîte est le `LayoutBuilder` (pas de
+  mise en page sèche : `Size.zero` ; intrinsèques 0, comme en release). Les contraintes n'arrivant qu'à la mise en
+  page, le texte est mis en forme au `build` pour chaque taille candidate (le moteur les garde en cache).
+- **GradientText** : pas une peinture de premier plan de SkParagraph comme envisagé, mais ce que fait le paquet
+  simple_gradient_text 1.4.0 : `ShaderMask(modulate) › Text(blanc, textScaler 1)`, la boîte proxy portant
+  `Paint::ShaderMask(ShaderGradient)` (dégradé linéaire aux alignements du paquet — ses `ttb` et `btt` sont inversés
+  — ou radial de rayon × le plus petit côté). Le dégradé couvre la boîte du Text, que le paragraphe ne connaît pas au
+  moment de sa mise en forme. `Span::gradient` reste (première couleur) pour qui l'utilise.
+- **RichText** : `ParagraphSpec::root` (style du `TextSpan` racine, source du `ParagraphStyle` et de l'héritage des
+  spans sans famille) ; `None` = le premier span, comme avant. Le `build` de RichText (étape 4) le remplit.
+- **Polices** : la table couvre toutes les familles de google_fonts 6.3.3 (1 709 familles, 6 472 fichiers) dans
+  `src/text_engine/google_fonts.bin` (300 Ko, généré par `golden/text/google_fonts_table.py`, lu une fois). Un fichier
+  absent du disque est téléchargé **en arrière-plan** : le span garde sa famille simple (la police de secours de la
+  plateforme le dessine) ; à l'arrivée `fonts::generation` change, le moteur du canevas résout de nouveau ses familles
+  (ce qui enregistre la police et vide les paragraphes en cache) et egui reçoit une demande d'image. Les tests et le
+  dump restent bloquants (`fonts::set_blocking`).
+
 ---
 
 ## 4 · Estimation et risques

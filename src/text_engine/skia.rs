@@ -66,6 +66,17 @@ const LAYOUT_CACHE_LIMIT: usize = 16;
 /// The largest raster (pixels).
 const RASTER_LIMIT: usize = 64 << 20;
 
+/// A Google family's font for a style ([`SkiaTextEngine::google_font`]).
+#[derive(Clone, Debug, PartialEq)]
+pub enum GoogleFont {
+    /// Registered: the span's family and fallback (`Inter_600`, `[Inter]`).
+    Ready(String, Vec<String>),
+    /// Being downloaded in the background.
+    Pending,
+    /// Outside the table, or its file can't be had.
+    Missing(String),
+}
+
 pub struct SkiaTextEngine {
     config: EngineConfig,
     settings: FlutterSettings,
@@ -129,15 +140,36 @@ impl SkiaTextEngine {
     /// What `GoogleFonts.<family>(fontWeight:, fontStyle:)` does in the app: loads the closest variant's file and
     /// registers it as `<Family>_<variant>`. Returns the span's family and fallback (`Inter_600`, `[Inter]`).
     pub fn load_google_font(&self, store: &FontStore, family: &str, weight: u16, italic: bool) -> Result<(String, Vec<String>), String> {
-        let (mut families, file) = google_fonts_families(family, weight, italic)
-            .ok_or_else(|| format!("{family} is not in the google_fonts table"))?;
+        match self.google_font(store, family, weight, italic, true) {
+            GoogleFont::Ready(first, fallback) => Ok((first, fallback)),
+            GoogleFont::Pending => Err(format!("{family}: downloading")),
+            GoogleFont::Missing(e) => Err(e),
+        }
+    }
+
+    /// [`Self::load_google_font`], but without `block` a file not on disk yet is fetched in the background
+    /// (`fonts::fetch_in_background`) and the answer is `Pending`: the caller draws with the fallback meanwhile.
+    pub fn google_font(&self, store: &FontStore, family: &str, weight: u16, italic: bool, block: bool) -> GoogleFont {
+        let Some((mut families, file)) = google_fonts_families(family, weight, italic) else {
+            return GoogleFont::Missing(format!("{family} is not in the google_fonts table"));
+        };
         if !self.registered.borrow().contains(&families[0]) {
-            let bytes = store.bytes(file)?;
-            self.register_font(&families[0], &bytes)?;
+            let bytes = match store.local_bytes(file) {
+                Some(b) => b,
+                None if block => match store.bytes(file) {
+                    Ok(b) => b,
+                    Err(e) => return GoogleFont::Missing(e),
+                },
+                None if store.allow_download && super::fonts::fetch_in_background(store, file) => return GoogleFont::Pending,
+                None => return GoogleFont::Missing(format!("{family}: no font file")),
+            };
+            if let Err(e) = self.register_font(&families[0], &bytes) {
+                return GoogleFont::Missing(e);
+            }
             self.registered.borrow_mut().insert(families[0].clone());
         }
         let first = families.remove(0);
-        Ok((first, families))
+        GoogleFont::Ready(first, families)
     }
 
     /// New fonts change what earlier paragraphs resolved to.
@@ -193,8 +225,9 @@ impl TextEngine for SkiaTextEngine {
 /// `kDefaultFontSize`.
 const DEFAULT_FONT_SIZE: f64 = 14.0;
 
-/// `txt::ParagraphStyle` (only what `TxtToSkia` reads), from `TextStyle.getParagraphStyle` of the root style. The
-/// layout's spans are resolved, so the root style is the first span's (an empty paragraph has `TextStyle()`'s).
+/// `txt::ParagraphStyle` (only what `TxtToSkia` reads), from `TextStyle.getParagraphStyle` of the root style:
+/// `ParagraphSpec::root` (RichText's root `TextSpan`), else the first span's (a `Text`'s); an empty paragraph without
+/// a root has `TextStyle()`'s.
 struct TxtParagraph {
     weight: u16,
     italic: bool,
@@ -206,7 +239,7 @@ struct TxtParagraph {
 
 impl TxtParagraph {
     fn from_spec(spec: &ParagraphSpec) -> Self {
-        match spec.spans.first() {
+        match spec.root_style() {
             Some(s) => Self {
                 weight: s.font_weight,
                 italic: s.font_style == FontStyle::Italic,
@@ -598,6 +631,33 @@ impl SkiaLines {
         let mut g = self.inner.borrow_mut();
         g.ensure_layout(self.width);
         g.para.get_rects_for_range(start_utf16..end_utf16, RectHeightStyle::Tight, RectWidthStyle::Tight).iter().map(text_box).collect()
+    }
+
+    /// Paints the paragraph on a Skia canvas with its top left at `(x, y)` (`ui.Paragraph.paint`), in the canvas's
+    /// units (logical pixels for the layout's display list).
+    pub fn paint_on(&self, canvas: &skia_safe::Canvas, x: f64, y: f64) {
+        let mut g = self.inner.borrow_mut();
+        g.ensure_layout(self.width);
+        g.para.paint(canvas, (x as f32, y as f32));
+    }
+
+    /// Where the paragraph may paint, in its own coordinates (the line boxes with room for overhangs and shadows):
+    /// `[x, y, w, h]`; `None` without lines or at an infinite aligned width.
+    pub fn paint_bounds(&self) -> Option<[f64; 4]> {
+        if self.lines.is_empty() {
+            return None;
+        }
+        let mut x0: f64 = 0.0;
+        let mut x1: f64 = if self.width.is_finite() { self.width as f64 } else { 0.0 };
+        for l in &self.lines {
+            if !l.left.is_finite() {
+                return None;
+            }
+            x0 = x0.min(l.left);
+            x1 = x1.max(l.left + l.width);
+        }
+        let m = self.paint_margin;
+        Some([x0 - m, -m, x1 - x0 + 2.0 * m, self.height + 2.0 * m])
     }
 
     /// The paragraph drawn at `scale` (cached per scale); `None` without lines or at an infinite aligned width.
