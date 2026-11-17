@@ -119,7 +119,7 @@ class _UserVocalsWidgetState extends State<UserVocalsWidget> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            HeaderWidget(clean: false, menuVIew: 'true'),
+            HeaderWidget(clean: false, menuVIew: true),
             Expanded(flex: 1, child:
               Container(
                 width: MediaQuery.sizeOf(context).width * 1.00,

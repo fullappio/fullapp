@@ -9,7 +9,11 @@
 //! fields with no row in this section.
 //!
 //! The ⚙ of the marker sources, of the centre, of the zoom and of Show Compass are exported; Update Page On Map Move
-//! rebuilds the page when the camera stops. Kept (PLAN_MIGRATION.md, bugs): Document markers give none (Firestore).
+//! rebuilds the page when the camera stops. Document markers, as the original (round16/googlemap-single.png: Marker
+//! Document is a box, "Unset" in red, no text field): Marker Document(s) is a variable only (`document_row`), Firestore
+//! documents (a Firestore Backend Query of the map or a parent, an item of children generated from one, a Document
+//! variable), read through their collection's first LatLng field; unset or unreadable, an error of the widget (`rules`)
+//! and no marker. Firestore's packages and initialisation come with them (`uses_firestore`).
 //! Decided 17/11: Marker Icon's Asset has a Marker Image row right after it (the project's image assets, drawn here by
 //! `rows`), exported as FFGoogleMap's markerImage (BitmapDescriptor.asset) with the project's assets (`media::sources`).
 
@@ -26,7 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     description: "A Google map (FFGoogleMap, over google_maps_flutter): its type and style, centre and zoom, gestures and controls, and markers typed as \"lat, lng\" \
         lines or read from an app state LatLng or data type variable (named in the marker source). Width and Height are the widget's stored width / height.",
     props: &PROPS,
-    rules: super::no_rules,
+    rules,
     panel: &PANEL,
     sections: &[],
     build: Some(build),
@@ -75,15 +79,17 @@ static PROPS: [PropSpec; 26] = [
     spec_prop!("numMarkers", "Num Markers", PropType::Choice(&["multiple", "single", "none"]), SpecValue::Choice(NUM_MARKERS), "markers", None,
         "how many markers: none, a single one or several; null: none"),
     spec_prop!("markerType", "Marker Type", PropType::Choice(&["document", "latLng", "dataType"]), SpecValue::Choice(MARKER_TYPES), "marker_type", None,
-        "where the markers come from: Firestore documents (none exported), LatLngs, or a data type's LatLng field; null: document"),
+        "where the markers come from: Firestore documents (their collection's first LatLng field), LatLngs, or a data type's LatLng field; null: document"),
     spec_prop!("markerDocument", "Marker Document", PropType::Text, SpecValue::Text, "marker_document", Some("marker_document"),
-        "a single Document marker; null: none; not exported (nor its ⚙)"),
+        "a single Document marker: only its ⚙ is read (as the original, a variable): a Firestore document (a Document from Reference or single Query Collection \
+        Backend Query, a generated child's item of one, a Document variable); a typed text isn't read"),
     spec_prop!("markerLatLng", "Marker LatLng", PropType::Text, SpecValue::Text, "marker_latlng", Some("marker_latlng"),
         "a single LatLng marker: \"lat, lng\", or the name of an app state LatLng variable; null: none; its ⚙: a LatLng (or \"lat, lng\" text) variable"),
     spec_prop!("markerDataType", "Marker Data Type", PropType::Text, SpecValue::Text, "marker_data", Some("marker_data"),
         "a single Data Type marker: the name of an app state data type variable (its first LatLng field); null: none; its ⚙: a data type variable"),
     spec_prop!("markerDocuments", "Marker Documents", PropType::Text, SpecValue::Text, "marker_documents", Some("marker_documents"),
-        "several Document markers, one a line; null: none; not exported (nor its ⚙)"),
+        "several Document markers: only its ⚙ is read (as the original, a variable): a list of Firestore documents (a Query Collection Backend Query, a list \
+        Document variable); a typed text isn't read"),
     spec_prop!("markerLatLngs", "Marker LatLngs", PropType::Text, SpecValue::Text, "marker_latlngs", Some("marker_latlngs"),
         "several LatLng markers: \"lat, lng\" a line (lines that aren't one are left out), or the name of an app state LatLng list; null: none; its ⚙: a list of LatLngs"),
     spec_prop!("markerDataTypes", "Marker Data Types", PropType::Text, SpecValue::Text, "marker_datas", Some("marker_datas"),
@@ -121,15 +127,80 @@ static PROPS: [PropSpec; 26] = [
 /// The Google Map section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(rows))];
 
-/// The spec rows, with Marker Image drawn as an asset picker (the project's image assets) where its row is.
+/// The spec rows, with Marker Image drawn as an asset picker (the project's image assets) and Marker Document(s) as a
+/// variable box (`document_row`) where their rows are.
 fn rows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let at = ROWS.iter().position(|r| r.key == "marker_image").expect("the Marker Image row");
     let draw = |ui: &mut Ui, ctx: &mut PanelCtx, range: std::ops::Range<usize>| {
         crate::right::spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, range);
     };
-    draw(ui, ctx, 0..at);
-    if crate::widget_specs::visible(ctx.props, ctx.kind, &ROWS[at]) { marker_image(ui, ctx); }
-    draw(ui, ctx, at + 1..usize::MAX);
+    let mut from = 0;
+    for (at, row) in ROWS.iter().enumerate() {
+        let custom: fn(&mut Ui, &mut PanelCtx, &R) = match row.key {
+            "marker_image" => |ui, ctx, _| marker_image(ui, ctx),
+            "marker_document" | "marker_documents" => document_row,
+            _ => continue,
+        };
+        draw(ui, ctx, from..at);
+        if crate::widget_specs::visible(ctx.props, ctx.kind, row) { custom(ui, ctx, row); }
+        from = at + 1;
+    }
+    draw(ui, ctx, from..usize::MAX);
+}
+
+/// Whether a variable can be Marker Document (`list` false) or Marker Documents: a Backend Query's result (a list for
+/// Multiple), an item of generated children (Single), or a Document variable (a list for Multiple). The export checks
+/// that it is Firestore's (`document_source`).
+fn document_choice(c: &crate::bindings::Choice, list: bool) -> bool {
+    use crate::bindings::Source;
+    match c.binding.source {
+        Source::BackendQuery => c.is_list == list,
+        Source::DynamicItem => !list && !c.binding.name.contains('.') && c.ty == VarType::DataType,
+        _ => c.ty == VarType::Document && c.is_list == list,
+    }
+}
+
+/// Marker Document(s) (round16/googlemap-single.png): its label, then a box showing its variable, or "Unset" in red
+/// while it has none (no text field, as the original's); a click lists the documents it can show.
+fn document_row(ui: &mut Ui, ctx: &mut PanelCtx, row: &R) {
+    use egui::{vec2, Align2, Color32, FontId, Sense, Stroke, StrokeKind};
+    let key = row.key;
+    let list = key == "marker_documents";
+    ui.label(RichText::new(row.label).color(crate::app::MUTED).size(12.5));
+    let bound = ctx.bindings.get(key).cloned();
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+    let edge = if response.hovered() { Color32::from_rgb(0x45, 0x4D, 0x55) } else { crate::app::BORDER };
+    ui.painter().rect_stroke(rect, 8, Stroke::new(1.0, edge), StrokeKind::Inside);
+    let (text, color) = match &bound {
+        Some(b) => {
+            let name = ctx.choices.iter().find(|c| c.binding.source == b.source && c.binding.name == b.name && c.binding.page == b.page)
+                .map(|c| c.label.clone()).unwrap_or_else(|| b.name.clone());
+            (format!("{} · {name}", b.source.label()), crate::app::ACCENT_HI)
+        }
+        None => ("Unset".to_string(), Color32::from_rgb(0xFF, 0x59, 0x63)),
+    };
+    ui.painter().text(rect.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, &text, FontId::proportional(13.0), color);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{}: {text}", row.label)));
+    if bound.is_some() {
+        let x = egui::Rect::from_center_size(rect.right_center() - vec2(16.0, 0.0), vec2(20.0, 20.0));
+        let remove = ui.interact(x, egui::Id::new(("marker-document-remove", ctx.id, key)), Sense::click());
+        ui.painter().text(x.center(), Align2::CENTER_CENTER, "×", FontId::proportional(15.0), crate::app::MUTED);
+        if remove.on_hover_text("Remove Variable").clicked() { ctx.bindings.remove(key); return; }
+    }
+    egui::Popup::menu(&response).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        let documents: Vec<&crate::bindings::Choice> = ctx.choices.iter().filter(|c| c.available && document_choice(c, list)).collect();
+        if documents.is_empty() {
+            ui.label(RichText::new(if list { "No Firestore documents: add a Query Collection Backend Query to the map or a parent, or a Documents list variable." }
+                else { "No Firestore document: add a Document from Reference Backend Query to the map or a parent, or a Document variable." }).color(crate::app::MUTED).size(12.0));
+        }
+        for c in documents {
+            if ui.button(format!("{} · {}", c.binding.source.label(), c.label)).clicked() {
+                let mut b = c.binding.clone();
+                b.ty = Some(VarType::Document);
+                ctx.bindings.insert(key.into(), b);
+                ui.close();
+            }
+        }
+    });
 }
 
 /// Marker Image: its label, then None or one of the project's image assets (as an Image's Asset Image).
@@ -171,8 +242,77 @@ pub fn map_markers(p: &Props) -> Vec<(f64, f64)> {
     }).take(if text(p, k, "markers") == "Single" { 1 } else { usize::MAX }).collect()
 }
 
-/// The markers as a List<LatLng> expression: typed coordinates, an app state LatLng variable, or an app state data type
-/// variable's first LatLng field.
+/// Where Document markers come from: whether the documents are a list, and their collection (`collections`).
+pub(crate) fn document_source(project: &Project, b: &crate::bindings::Binding) -> Result<(bool, String), String> {
+    use crate::bindings::Source;
+    use crate::inspector::QueryKind;
+    let node = |id: Option<u64>| id.and_then(|id| project.pages.iter().find_map(|p| p.root.find(id)).or_else(|| project.components.iter().find_map(|c| c.root.find(id))));
+    match b.source {
+        Source::BackendQuery => {
+            let query = node(b.page).and_then(|n| n.inspector.backend.as_ref()).ok_or("its Backend Query no longer exists")?;
+            if !matches!(query.kind, QueryKind::Collection | QueryKind::Document) {
+                return Err("its Backend Query isn't a Firestore one (Query Collection or Document from Reference)".into());
+            }
+            Ok((query.kind == QueryKind::Collection && !query.single, query.source.clone()))
+        }
+        // The whole item of children generated from a list of Firestore documents: one document.
+        Source::DynamicItem if !b.name.contains('.') => {
+            let value = node(b.page).and_then(|n| n.inspector.dynamic.as_ref()).and_then(|d| d.value.as_ref()).ok_or("its generated children have no list")?;
+            match document_source(project, value)? {
+                (true, collection) => Ok((false, collection)),
+                _ => Err("its generated children aren't made from a list of Firestore documents".into()),
+            }
+        }
+        _ => match crate::bindings::declared(project, b) {
+            Some(v) if v.ty == VarType::Document => Ok((v.is_list, v.data_type.clone())),
+            Some(v) if v.ty == VarType::DocumentReference => Err(format!("{} is a DocumentReference: read its document with a Document from Reference Backend Query", v.name)),
+            _ => Err("it isn't a Firestore document".into()),
+        },
+    }
+}
+
+/// Document markers (Marker Type Document, Num Markers not None): the List<LatLng> expression of the bound documents,
+/// read through the first LatLng field of their collection (a Firestore GeoPoint, `ffLatLngOf`); Err(the widget's error)
+/// when unset or unreadable; None for markers of another type or none.
+pub fn document_markers(project: &Project, p: &Props) -> Option<Result<String, String>> {
+    use crate::widget_specs as ws;
+    let k = Kind::GoogleMap;
+    let multiple = match ws::text(p, k, "markers").as_str() { "Single" => false, "Multiple" => true, _ => return None };
+    if ws::text(p, k, "marker_type") != "Document" { return None; }
+    let (key, label) = if multiple { ("marker_documents", "Marker Documents") } else { ("marker_document", "Marker Document") };
+    let Some(b) = p.bindings.get(key) else {
+        return Some(Err(format!("Google Map's {label} is unset: set it from {} (a Backend Query, a Document variable).",
+            if multiple { "a list of Firestore documents" } else { "a Firestore document" })));
+    };
+    let read = || -> Result<String, String> {
+        let (is_list, collection) = document_source(project, b)?;
+        let schema = project.collections.iter().find(|c| c.name == collection)
+            .ok_or_else(|| if collection.is_empty() { "its collection isn't known".to_string() } else { format!("the collection {collection} doesn't exist") })?;
+        let field = schema.fields.iter().find(|f| f.ty == VarType::LatLng && !f.is_list).ok_or_else(|| format!("the collection {collection} has no LatLng field"))?;
+        // A document as it is (a generated child's item isn't made a String).
+        let mut document = b.clone();
+        document.ty.get_or_insert(VarType::Document);
+        let value = document.dart(project);
+        let read = format!("ffLatLngOf(e is Map ? e[{}] : null)", crate::localization::dart_string(&field.name));
+        let take = if is_list && !multiple { ".take(1)" } else { "" };
+        Ok(if is_list { format!("(({value}) as List? ?? const []){take}.map((e) => {read}).whereType<LatLng>().toList()") }
+            else { format!("[{value}].map((e) => {read}).whereType<LatLng>().toList()") })
+    };
+    Some(read().map_err(|why| format!("Google Map's {label} can't show markers: {why}. Documents must include a LatLng field.")))
+}
+
+/// Whether a map of the project shows Firestore documents (the app then needs Firestore, as for a Firestore query).
+pub fn uses_firestore(project: &Project) -> bool {
+    crate::inspector_export::nodes(project).iter().any(|n| n.kind == Kind::GoogleMap && matches!(document_markers(project, &n.props), Some(Ok(_))))
+}
+
+/// A Google Map's errors: Document markers unset or that can't be read (the original shows "Unset" in red).
+fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
+    match document_markers(project, &n.props) { Some(Err(why)) => vec![(2, why)], _ => vec![] }
+}
+
+/// The markers as a List<LatLng> expression: typed coordinates, an app state LatLng variable, an app state data type
+/// variable's first LatLng field, or Firestore documents (`document_markers`).
 fn markers_code(project: &Project, p: &Props) -> String {
     use crate::widget_specs as ws;
     let k = Kind::GoogleMap;
@@ -183,7 +323,7 @@ fn markers_code(project: &Project, p: &Props) -> String {
         ("LatLng", true) => "marker_latlngs",
         ("Data Type", false) => "marker_data",
         ("Data Type", true) => "marker_datas",
-        _ => return "<LatLng>[]".into(),
+        _ => return document_markers(project, p).and_then(Result::ok).unwrap_or_else(|| "<LatLng>[]".into()),
     };
     if ws::text(p, k, "markers") == "None" { return "<LatLng>[]".into(); }
     // The marker source set from a variable (its ⚙): a LatLng (or "lat, lng" text) or a list of them, or a data type
@@ -350,6 +490,100 @@ mod tests {
             markerHue: BitmapDescriptor.hueViolet, centerOnMarkerTap: true, onCameraIdle: () => safeSetState(() {})),"), "{code}");
         assert!(code.contains("zoom: (FFAppState().value).toDouble(), mapType:") && code.contains("markers: [FFAppState().shop].map((e) => ffLatLngOf(e is Map ? e['where'] : e.where)).whereType<LatLng>().toList(),"), "{code}");
         assert!(code.contains("markers: [FFAppState().spot].map((e) => ffLatLngOf(e)).whereType<LatLng>().toList(),"), "{code}");
+    }
+
+    /// Document markers (round16/googlemap-single.png: a variable, "Unset" in red): a Firestore Backend Query of a parent
+    /// (Query Collection: a list; Document from Reference: one), the item of children generated from one, a Document
+    /// variable, each read through its collection's first LatLng field (a GeoPoint, `ffLatLngOf`); a typed text isn't
+    /// read; unset, another query or a collection without a LatLng field: an error of the widget and no marker. The
+    /// app then has Firestore (packages, initialisation), as with a Firestore query.
+    #[test]
+    fn document_markers_read_their_collections_latlng_field() {
+        use crate::bindings::{Binding, Source};
+        use crate::inspector::{BackendQuery, DynamicChildren, QueryKind};
+        use crate::model::{DataType, VarType, Variable};
+        let mut p = Project::blank("Map");
+        p.collections.push(DataType { name: "places".into(), fields: vec![Variable::new("title", VarType::String, ""), Variable::new("where", VarType::LatLng, "")], folder: String::new() });
+        p.collections.push(DataType { name: "notes".into(), fields: vec![Variable::new("title", VarType::String, "")], folder: String::new() });
+        let map = |markers: &str, key: &str, b: Option<Binding>| {
+            let mut n = Node::new(Kind::GoogleMap);
+            n.props.spec.insert("markers".into(), markers.into());
+            n.props.spec.insert(key.into(), "places/one".into());
+            if let Some(b) = b { n.props.bindings.insert(key.into(), b); }
+            n
+        };
+        let query = |kind: QueryKind, source: &str, children: Vec<Node>| {
+            let mut n = Node::new(Kind::Column);
+            n.inspector.backend = Some(BackendQuery { kind, source: source.into(), ..Default::default() });
+            n.children = children;
+            n
+        };
+        let bound = |source: Source, name: String, page: u64| { let mut b = Binding::new(source, name); b.page = Some(page); b };
+        // Query Collection → Marker Documents; Document from Reference → Marker Document.
+        let mut list = query(QueryKind::Collection, "places", vec![]);
+        list.children.push(map("Multiple", "marker_documents", Some(bound(Source::BackendQuery, format!("query{}", list.id), list.id))));
+        let mut one = query(QueryKind::Document, "places", vec![]);
+        one.children.push(map("Single", "marker_document", Some(bound(Source::BackendQuery, format!("query{}", one.id), one.id))));
+        // Children generated from a Query Collection: each child's map shows its document.
+        let mut rows = query(QueryKind::Collection, "places", vec![]);
+        rows.inspector.dynamic = Some(DynamicChildren { variable: "place".into(), value: Some(bound(Source::BackendQuery, format!("query{}", rows.id), rows.id)), max_items: 0 });
+        rows.children.push(map("Single", "marker_document", Some(bound(Source::DynamicItem, "place".into(), rows.id))));
+        // Errors: unset; an API query; a collection without a LatLng field.
+        let unset = map("Single", "marker_document", None);
+        let unset_id = unset.id;
+        let mut api = query(QueryKind::Api, "GetPlaces", vec![]);
+        api.children.push(map("Multiple", "marker_documents", Some(bound(Source::BackendQuery, format!("query{}", api.id), api.id))));
+        let mut notes = query(QueryKind::Collection, "notes", vec![]);
+        notes.children.push(map("Multiple", "marker_documents", Some(bound(Source::BackendQuery, format!("query{}", notes.id), notes.id))));
+        let (list_id, one_id) = (list.id, one.id);
+        p.pages[0].root.children = vec![list, one, rows, unset, api, notes];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("markers: ((query{list_id}) as List? ?? const []).map((e) => ffLatLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");
+        assert!(code.contains(&format!("markers: [query{one_id}].map((e) => ffLatLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),")), "{code}");
+        assert!(code.contains("markers: [place].map((e) => ffLatLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),"), "{code}");
+        assert_eq!(code.matches("markers: <LatLng>[],").count(), 3, "{code}");
+        assert!(!code.contains("places/one"), "{code}");
+        let issues: Vec<(u8, String)> = crate::inspector_export::nodes(&p).into_iter().filter(|n| n.kind == Kind::GoogleMap).flat_map(|n| super::rules(&p, n)).collect();
+        assert_eq!(issues, vec![
+            (2, "Google Map's Marker Document is unset: set it from a Firestore document (a Backend Query, a Document variable).".into()),
+            (2, "Google Map's Marker Documents can't show markers: its Backend Query isn't a Firestore one (Query Collection or Document from Reference). Documents must include a LatLng field.".into()),
+            (2, "Google Map's Marker Documents can't show markers: the collection notes has no LatLng field. Documents must include a LatLng field.".into()),
+        ]);
+        assert!(super::rules(&p, p.pages[0].root.find(unset_id).unwrap()).len() == 1);
+
+        // A Document variable (no query): Firestore comes with the map.
+        let mut q = Project::blank("Map");
+        q.collections = p.collections.clone();
+        let mut spot = Variable::new("spot", VarType::Document, "");
+        spot.data_type = "places".into();
+        q.app_state.push(spot);
+        let mut reference = Variable::new("spotRef", VarType::DocumentReference, "");
+        reference.data_type = "places".into();
+        q.app_state.push(reference);
+        assert!(!crate::inspector_export::uses_firestore(&q));
+        q.pages[0].root.children.push(map("Single", "marker_document", Some(Binding::new(Source::AppState, "spotRef"))));
+        assert!(!crate::inspector_export::uses_firestore(&q) && !crate::codegen::pubspec(&q).text.contains("cloud_firestore"));
+        let why = super::rules(&q, &q.pages[0].root.children[0]);
+        assert!(why[0].1.contains("spotRef is a DocumentReference: read its document with a Document from Reference Backend Query"), "{why:?}");
+        q.pages[0].root.children[0] = map("Single", "marker_document", Some(Binding::new(Source::AppState, "spot")));
+        assert!(super::rules(&q, &q.pages[0].root.children[0]).is_empty());
+        assert!(crate::codegen::page_file(&q, &q.pages[0]).text.contains("markers: [FFAppState().spot].map((e) => ffLatLngOf(e is Map ? e['where'] : null)).whereType<LatLng>().toList(),"));
+        assert!(crate::inspector_export::uses_firestore(&q));
+        let pubspec = crate::codegen::pubspec(&q).text;
+        assert!(pubspec.contains("cloud_firestore") && pubspec.contains("firebase_core"), "{pubspec}");
+        assert!(crate::variable_sources::export_file(&q).text.contains("await Firebase.initializeApp()"));
+        // Marker Type Document with no markers: nothing to say.
+        q.pages[0].root.children[0].props.spec.insert("markers".into(), "None".into());
+        assert!(super::rules(&q, &q.pages[0].root.children[0]).is_empty() && !crate::inspector_export::uses_firestore(&q));
+    }
+
+    /// A Firestore document's LatLng field is a GeoPoint (latitude / longitude): `ffLatLngOf` reads it, as any object
+    /// with them, and still refuses what isn't a point.
+    #[test]
+    fn lat_lng_of_reads_a_firestore_geopoint() {
+        let file = crate::codegen_helpers::LAT_LNG_FILE;
+        assert!(file.contains("  try {\n    final lat = value.latitude;\n    final lng = value.longitude;\n    if (lat is num && lng is num) return LatLng(lat.toDouble(), lng.toDouble());\n  } on NoSuchMethodError {"), "{file}");
+        assert!(file.contains("if (value is num || value is bool || value is Iterable) return null;"));
     }
 
     /// Decided 17/11: Marker Icon "Asset" has a Marker Image row right after it (shown only with Asset); the image is

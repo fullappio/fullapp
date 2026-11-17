@@ -735,6 +735,11 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
             match c.kind.as_str() {
                 "custom_action" | "custom_function" if crate::custom::find(project, if c.kind == "custom_action" { "Actions" } else { "Functions" }, c.get("name")).is_none() => v.push(format!("{label} has no definition selected")),
                 kind if crate::custom_classes::is_class_action(kind) => v.extend(crate::custom_classes::problems(c, project)),
+                // An action block that doesn't exist (deleted, renamed, or never made) was exported as an empty
+                // function (`// TODO: the actions of this block`): the action did nothing, without a word.
+                "action_block" if !project.action_blocks.iter().any(|b| b.name == c.get("name")) => v.push(format!("{label} has no action block selected")),
+                "start_periodic_action" | "add_local_app_event_handler" if !c.get("block").trim().is_empty() && !project.action_blocks.iter().any(|b| ident(&b.name) == ident(c.get("block"))) =>
+                    v.push(format!("{label} runs the action block {} that doesn't exist", c.get("block").trim())),
                 "navigate_to" if project.page(c.get("page").parse().unwrap_or(0)).is_none() => v.push(format!("{label} has no page selected")),
                 "api_call" if !c.get("call").is_empty() => {}
                 "api_call" | "launch_url" | "download_file" if need("url") => v.push(format!("{label} needs a URL")),

@@ -6,7 +6,7 @@ export 'dart:ui' show ImageFilter;
 export 'package:percent_indicator/percent_indicator.dart';
 export 'package:expandable/expandable.dart';
 export 'package:lottie/lottie.dart' show Lottie, FrameRate;
-import 'package:flutter/foundation.dart' show Factory;
+import 'package:flutter/foundation.dart' show Factory, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:lottie/lottie.dart' show LottieComposition;
@@ -966,8 +966,8 @@ class _FFCalendarState extends State<FFCalendar> {
 class FFWebView extends StatefulWidget {
   const FFWebView({super.key, required this.url, this.html, this.width, this.height, this.verticalScroll = false, this.horizontalScroll = false, this.bypass = false});
   final String url;
-  /// Bypass Domain Restrictions: the page is loaded as it is (no third-party proxy). On the web, a site that refuses to
-  /// be embedded can't be shown without a proxy of your own: put its address in front of the URL below.
+  /// Bypass Domain Restrictions: on the web, the page comes through a CORS proxy (a page that refuses to be framed
+  /// shows all the same), as webviewx_plus's urlBypass.
   final bool bypass;
   final String? html;
   final double? width;
@@ -989,7 +989,7 @@ class _FFWebViewState extends State<FFWebView> {
     if (html != null && html.isNotEmpty) {
       controller.loadHtmlString(html);
     } else {
-      controller.loadRequest(Uri.parse(widget.url));
+      controller.loadRequest(Uri.parse(kIsWeb && widget.bypass ? 'https://api.codetabs.com/v1/proxy/?quest=${Uri.encodeComponent(widget.url)}' : widget.url));
     }
   }
 

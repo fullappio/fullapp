@@ -4383,7 +4383,8 @@ mod tests {
     }
 
     /// `FlowApp::issues()` for GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars, as they came before
-    /// the five moved to the registry (a StaticMap without an API key has a warning of its own since): the checks around them (an unknown
+    /// the five moved to the registry (a StaticMap without an API key has a warning of its own since; since 17/11, Document
+    /// markers unset an error, a PlacePicker without a Google Maps API key a warning): the checks around them (an unknown
     /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
     /// colour) on each kind, and the project above (its data types and marker sources).
     #[test]
@@ -4394,9 +4395,17 @@ mod tests {
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(full, None);
         let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // Document markers unset (17/11: a variable only, "Unset" in red as the original's): an error each
+        // (crate::widgets::google_map's rule).
+        let mut expected: Vec<String> = vec![
+            "2 Google Map's Marker Document is unset: set it from a Firestore document (a Backend Query, a Document variable). Some(9205)".into(),
+            "2 Google Map's Marker Documents is unset: set it from a list of Firestore documents (a Backend Query, a Document variable). Some(9206)".into(),
+        ];
         // A static map without a Mapbox API Key (nor its ⚙): a warning each (crate::widgets::static_map's rule).
-        let mut expected: Vec<String> = [9241, 9243, 9244, 9245, 9246, 9247, 9248, 9249, 9250, 9251, 9252, 9253, 9254].iter()
-            .map(|id| format!("1 Static Map has no Mapbox API Key: please enter a valid API Key. Some({id})")).collect();
+        expected.extend([9241, 9243, 9244, 9245, 9246, 9247, 9248, 9249, 9250, 9251, 9252, 9253, 9254].iter()
+            .map(|id| format!("1 Static Map has no Mapbox API Key: please enter a valid API Key. Some({id})")));
+        // A place picker without a Google Maps API Key (17/11): a warning each (crate::widgets::place_picker's rule).
+        expected.extend((9261..=9269).map(|id| format!("1 Place Picker has no Google Maps API Key: add one in Settings › Google Maps to search places. Some({id})")));
         expected.push("2 Navigate To has no page selected Some(9307)".into());
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = specialised_e_project();
@@ -4434,6 +4443,7 @@ mod tests {
         "2 Focus border width is not set Some(9903)",
         "2 Focus border color is not set Some(9903)",
         "1 PlacePickerOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9903)",
+        "1 Place Picker has no Google Maps API Key: add one in Settings › Google Maps to search places. Some(9903)",
         "2 Navigate To has no page selected Some(9904)",
         "1 Visibility uses an unknown variable \"missing\" Some(9904)",
         "2 Focus border width is not set Some(9904)",
@@ -4634,7 +4644,8 @@ mod tests {
     }
 
     /// The project of `specialised_g_widgets_export_as_before`: MuxBroadcasts, AdBanners, ChatPages, GenUIChats and
-    /// ChatPreviews in their main states (the online ones are stand-ins: FFEmbed), and a component holding one of each.
+    /// ChatPreviews in their main states (MuxBroadcast a stand-in, FFEmbed; the chats FFChat; the banners
+    /// FlutterFlowAdBanner), and a component holding one of each.
     fn specialised_g_project() -> Project {
         use crate::model::{ColorRef, Component, SizeMode, VarType, Variable};
         let mut p = Project::blank("SpecialisedG");
@@ -4642,7 +4653,7 @@ mod tests {
         p.app_state.push(Variable::new("name", VarType::String, "Ada"));
         p.app_state.push(Variable::new("count", VarType::Integer, "1"));
         p.app_state.push(Variable::new("tint", VarType::Color, "#FF5722"));
-        // AdMob and Mux set up in the settings (the export doesn't read them).
+        // AdMob and Mux set up in the settings (the export reads AdMob's: Show Test Ads, unset here, is on).
         for (key, value) in [("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-1~1"), ("admob.ios_app", "ca-app-pub-1~2"), ("mux.enabled", "true")] {
             p.settings.insert(key.into(), value.into());
         }
@@ -4660,7 +4671,7 @@ mod tests {
         mux.props.height_mode = SizeMode::Fill;
         kids.push(mux);
 
-        // AdBanner: new; another height (the stand-in stays 50); a width.
+        // AdBanner: new; another height and a width.
         kids.push(numbered(Kind::AdBanner, 9011));
         let mut ad = numbered(Kind::AdBanner, 9012);
         ad.props.height = 90.0;
@@ -4668,7 +4679,7 @@ mod tests {
         ad.props.width = 320.0;
         kids.push(ad);
 
-        // ChatPage: new; another hint and bubble colour (not exported) and height; the hint and colour from variables.
+        // ChatPage: new; another hint, bubble colour and height; the hint and colour from variables.
         kids.push(numbered(Kind::ChatPage, 9021));
         let mut chat = numbered(Kind::ChatPage, 9022);
         chat.props.hint = "Say hi".into();
@@ -4724,8 +4735,9 @@ mod tests {
     }
 
     /// MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews in their main states, the whole page file (and
-    /// again with two languages: the ChatPreview's texts translated), a component, flutter_flow_widgets.dart (FFEmbed)
-    /// and pubspec.yaml, as the generator wrote them before the five moved to the registry.
+    /// again with two languages: the ChatPreview's texts translated), a component, flutter_flow_widgets.dart (FFEmbed, FFChat,
+    /// FlutterFlowAdBanner) and pubspec.yaml (google_mobile_ads), as the generator wrote them since the chats and the
+    /// banner carry their settings (bugs of PLAN_MIGRATION.md, 17/11).
     #[test]
     fn specialised_g_widgets_export_as_before() {
         let mut p = specialised_g_project();
@@ -5703,7 +5715,7 @@ mod tests {
         bind_var(&mut cleared.props, "icon", "name", "String");
         let got = bug_page(vec![n, cleared]);
         assert!(got.contains("icon: Icon(Icons.map, color: "), "\n{got}");
-        assert!(got.contains("icon: null, options: "), "\n{got}");
+        assert!(got.contains("icon: null, buttonOptions: "), "\n{got}");
         assert!(!got.contains("Icon(FFAppState().name"), "\n{got}");
     }
 

@@ -46,6 +46,7 @@ import '/pages/onboard03/onboard03_widget.dart';
 import '/pages/user_sign_account/user_sign_account_widget.dart';
 import '/pages/user_upload/user_upload_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -184,7 +185,7 @@ class _Onboard04WidgetState extends State<Onboard04Widget> {
                     onPressed: () async {
                     },
                     text: 'Enable Notifications',
-                    icon: Icon(Icons.solidBell, size: 24.0),
+                    icon: Icon(FontAwesomeIcons.solidBell.data, size: 24.0),
                     options: FFButtonOptions(
                       iconPadding: EdgeInsets.all(0.0),
                       width: MediaQuery.sizeOf(context).width * 1.00,

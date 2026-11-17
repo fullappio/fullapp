@@ -95,6 +95,47 @@ fn fa_lookup(name: &str) -> Option<&'static (String, bool, u32)> {
     fa_icons().iter().find(|row| row.0 == name)
 }
 
+/// Font Awesome 5 names font_awesome_flutter still accepts (`redoAlt` = `rotateRight`) and the brands' code points,
+/// from font_awesome_flutter 10.8.0 (assets/fa5-names.json; the names Material doesn't have).
+fn fa5_names() -> &'static (std::collections::HashMap<String, String>, std::collections::HashMap<String, String>) {
+    static NAMES: OnceLock<(std::collections::HashMap<String, String>, std::collections::HashMap<String, String>)> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct Names { aliases: std::collections::HashMap<String, String>, brands: std::collections::HashMap<String, String> }
+        let n: Names = serde_json::from_str(include_str!("../assets/fa5-names.json")).expect("valid bundled Font Awesome 5 names");
+        (n.aliases, n.brands)
+    })
+}
+
+/// An icon value as this build writes it. Older imports kept a Font Awesome icon by its bare name (VocoStar:
+/// "solidBell", "redoAlt", "google"), which was then drawn as nothing and exported `Icons.redoAlt` (no such Material
+/// icon: the app didn't compile): a bare name Material doesn't have is the Font Awesome icon of that name (`fa:`), of
+/// the Font Awesome 6 name a Font Awesome 5 one became, or the brand (`fab:<name>:<code>`).
+pub fn canonical(value: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    if value.is_empty() || value.contains(':') || material_map().contains_key(value) {
+        return Cow::Borrowed(value);
+    }
+    if fa_lookup(value).is_some() {
+        return Cow::Owned(format!("fa:{value}"));
+    }
+    let (aliases, brands) = fa5_names();
+    if let Some(target) = aliases.get(value).filter(|t| fa_lookup(t).is_some()) {
+        return Cow::Owned(format!("fa:{target}"));
+    }
+    match brands.get(value) {
+        Some(code) => Cow::Owned(format!("fab:{value}:{code}")),
+        None => Cow::Borrowed(value),
+    }
+}
+
+/// An icon value names an icon this build knows (a Material, Font Awesome or theme icon); "" is no icon.
+pub fn known(value: &str) -> bool {
+    let value = canonical(value);
+    value.is_empty() || material_map().contains_key(&*value) || value.strip_prefix("fa:").is_some_and(|n| fa_lookup(n).is_some())
+        || brand_parts(&value).is_some() || custom_parts(&value).is_some()
+}
+
 /// The Solid and Regular Font Awesome fonts of the exported package (SIL OFL 1.1).
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     for (name, bytes) in [
@@ -192,6 +233,7 @@ fn custom_parts(value: &str) -> Option<(&str, u32, &str)> {
 
 /// The glyph drawn for an icon value (in the font from [`font`]).
 pub fn glyph(value: &str) -> char {
+    let value = &*canonical(value);
     if let Some((_, code)) = brand_parts(value) { return char::from_u32(code).unwrap_or('?'); }
     if let Some((family, code, _)) = custom_parts(value).filter(|(f, _, _)| font_loaded(f)) {
         let _ = family;
@@ -212,6 +254,7 @@ pub fn font(value: &str, size: f32) -> FontId {
     // panel, or set to 0 by the agent, crashed the editor each time its page was drawn. Drawn tiny instead; the
     // export keeps the stored size.
     let size = if size.is_finite() { size.max(0.1) } else { 0.1 };
+    let value = &*canonical(value);
     if brand_parts(value).is_some() { return FontId::new(size, FontFamily::Name(coded_family(value).into())); }
     if let Some((family, _, _)) = custom_parts(value).filter(|(f, _, _)| font_loaded(f)) { return FontId::new(size, FontFamily::Name(format!("icons-{family}").into())); }
     if let Some(name) = value.strip_prefix("fa:") {
@@ -224,6 +267,7 @@ pub fn font(value: &str, size: f32) -> FontId {
 
 /// The Dart expression of an icon value in the exported app.
 pub fn dart(value: &str) -> String {
+    let value = &*canonical(value);
     // font_awesome_flutter 11 (the original's, App string "font_awesome_flutter: 11.0.0") wraps
     // its icons in FaIconData: Icon() takes the IconData inside.
     if let Some(name) = value.strip_prefix("fa:") { return format!("FontAwesomeIcons.{name}.data"); }
@@ -233,11 +277,13 @@ pub fn dart(value: &str) -> String {
 }
 
 pub fn is_font_awesome(value: &str) -> bool {
+    let value = &*canonical(value);
     value.starts_with("fa:") || brand_parts(value).is_some()
 }
 
 /// The name on the "Icon" button: words capitalised ("event" → "Event"; estimated past one word).
 pub fn label(value: &str) -> String {
+    let value = &*canonical(value);
     let raw = if let Some(name) = value.strip_prefix("fa:") {
         let name = if fa_lookup(name).map(|r| r.1).unwrap_or(true) { name.strip_prefix("solid").filter(|r| r.starts_with(|c: char| c.is_ascii_uppercase())).unwrap_or(name) } else { name };
         let mut out = String::new();

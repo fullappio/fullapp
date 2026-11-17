@@ -133,7 +133,7 @@ class _CardCloneListWidgetState extends State<CardCloneListWidget> {
                                           Text((widget.name ?? ''),
                                             style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 15.0, fontWeight: FontWeight.w600),
                                           ),
-                                          Text((widget.createdAt ?? DateTime.now()),
+                                          Text(((widget.createdAt ?? DateTime.now())).toString(),
                                             style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 13.0),
                                           ),
                                         ],

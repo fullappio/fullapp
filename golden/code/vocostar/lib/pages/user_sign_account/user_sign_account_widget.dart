@@ -46,6 +46,7 @@ import '/pages/onboard03/onboard03_widget.dart';
 import '/pages/user_upload/user_upload_widget.dart';
 import '/pages/onboard04/onboard04_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -173,7 +174,7 @@ class _UserSignAccountWidgetState extends State<UserSignAccountWidget> {
                             onPressed: () async {
                             },
                             text: 'Continue with Google',
-                            icon: Icon(Icons.google, size: 24.0),
+                            icon: Icon(FontAwesomeIcons.google.data, size: 24.0),
                             options: FFButtonOptions(
                               iconPadding: EdgeInsets.all(0.0),
                               width: double.infinity,
