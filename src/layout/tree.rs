@@ -447,6 +447,22 @@ impl BoxTree {
         }
         o
     }
+    /// The box's rectangle in the root's coordinates as `WidgetTester.getRect` measures it: its top-left and
+    /// bottom-right corners mapped through the offsets and the transforms (`Paint::Transform`) of its ancestors
+    /// (`localToGlobal`), then `Rect.fromPoints` (not the bounding box: a rotated box spans its two corners).
+    pub fn global_rect(&self, id: BoxId) -> super::geom::Rect {
+        let size = self.nodes[id.index()].size;
+        let (p, q) = match self.transform_to_root(id) {
+            None => {
+                let o = self.global_offset(id);
+                (o, Offset::new(o.x + size.w, o.y + size.h))
+            }
+            Some(m) => (apply(m, Offset::ZERO), apply(m, Offset::new(size.w, size.h))),
+        };
+        let (l, r) = (p.x.min(q.x), p.x.max(q.x));
+        let (t, b) = (p.y.min(q.y), p.y.max(q.y));
+        super::geom::Rect::from_origin_size(Offset::new(l, t), Size::new(r - l, b - t))
+    }
     pub fn children(&self, id: BoxId) -> &[BoxId] {
         &self.nodes[id.index()].children
     }

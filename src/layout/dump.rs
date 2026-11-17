@@ -28,26 +28,11 @@ pub fn rows(cx: &BuildCx, offset: (f64, f64)) -> Vec<Row> {
     let mut out = Vec::new();
     for n in &cx.nodes {
         for (role, b) in [("outer", n.outer), ("own", n.own)] {
-            let r = get_rect(cx, b);
+            let r = cx.tree.global_rect(b);
             out.push(Row { id: n.id, kind: n.kind.label(), role, rect: [offset.0 + r.x, offset.1 + r.y, r.w, r.h] });
         }
     }
     out
-}
-
-/// `tester.getRect`: `Rect.fromPoints` of the box's top-left and bottom-right corners taken to the root
-/// (`localToGlobal`), so through the transforms above it (only two corners: a turned box's rectangle is not its
-/// bounding box).
-pub fn get_rect(cx: &BuildCx, b: super::tree::BoxId) -> super::geom::Rect {
-    let size = cx.tree.size(b);
-    match cx.tree.transform_to_root(b) {
-        None => super::geom::Rect::from_origin_size(cx.tree.global_offset(b), size),
-        Some(m) => {
-            let a = super::tree::apply(m, super::geom::Offset::ZERO);
-            let c = super::tree::apply(m, super::geom::Offset::new(size.w, size.h));
-            super::geom::Rect::new(a.x.min(c.x), a.y.min(c.y), (c.x - a.x).abs(), (c.y - a.y).abs())
-        }
-    }
 }
 
 pub fn to_json(rows: &[Row]) -> String {

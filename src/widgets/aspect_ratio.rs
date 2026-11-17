@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The panel's presets (right/strips/aspectratio), "Custom" being none of them.
@@ -60,6 +60,23 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     Call::new("AspectRatio").inline(format!("aspectRatio: {:.3}", g.number(p, "aspect", p.aspect))).children(g.one_child_block(n, ind))
+}
+
+/// `child:` then the first child, or `const SizedBox()` without one (`Gen::child_of`): the child of the single-child
+/// wrappers (AspectRatio, Blur, Transform, MouseRegion, Tooltip, Draggable).
+pub(super) fn one_child(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    match n.children.first() {
+        Some(c) => cx.child(c),
+        None => crate::layout::compose::sized_box(&mut cx.tree, None, None, None),
+    }
+}
+
+/// `AspectRatio(aspectRatio: <3 decimals>, child: …)` (proxy_box.dart `RenderAspectRatio`).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let child = one_child(cx, n);
+    // Written with three decimals.
+    let ratio = (n.props.aspect as f64 * 1000.0).round() / 1000.0;
+    crate::layout::compose::aspect_ratio(&mut cx.tree, ratio, Some(child))
 }
 
 #[cfg(test)]

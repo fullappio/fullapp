@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 2] = [
@@ -56,6 +56,22 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let c = if body.is_empty() { c.arg("onAcceptWithDetails", "(details) {}") }
         else { c.arg_callback("onAcceptWithDetails", "(details) async {".into(), body.lines().map(String::from).collect()) };
     c.children(builder)
+}
+
+/// `DragTarget(builder: … => child)`: the child, or `Container(height, decoration: BoxDecoration(border:
+/// Border.all(color), borderRadius))` without one, in a proxy (`MetaData`).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::tree::{Border, Decoration};
+    let p = &n.props;
+    let child = match n.children.first() {
+        Some(c) => cx.child(c),
+        None => {
+            let decoration = Decoration { border: Some(Border::all(1.0, cx.color(&p.border_color))), border_radius: Some([p.radius as f64; 4]), ..Decoration::default() };
+            compose::container(&mut cx.tree, compose::ContainerSpec { height: Some(p.height as f64), decoration: Some(decoration), ..Default::default() })
+        }
+    };
+    compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(child), "DragTarget")
 }
 
 #[cfg(test)]

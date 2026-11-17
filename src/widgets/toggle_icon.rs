@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 7] = [
@@ -137,6 +137,35 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg_block(on_pressed)
         .arg("onIcon", icon_call(g, p).flat())
         .arg("offIcon", off_icon.flat())
+}
+
+/// The exported ToggleIcon is Material's `IconButton(icon: value ? onIcon : offIcon)`, which in Material 3 is a
+/// `ButtonStyleButton` (icon_button.dart `_IconButtonM3`, defaults `_IconButtonDefaultsM3`): `_InputPadding(48 × 48 on
+/// a phone)` › `ConstrainedBox(min 40 × 40)` › `Material(transparent, StadiumBorder)` › `InkWell` › `Padding(8)` ›
+/// `Align(center, widthFactor: 1, heightFactor: 1)` › the icon.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, MaterialSpec};
+    use crate::layout::geom::{Alignment, Edges, Size};
+    use crate::layout::tree::Paint;
+    let p = &n.props;
+    let f = &p.form;
+    let on = cx.rt.vals.get(&n.id).and_then(|r| r.on).unwrap_or(p.checked);
+    let (icon, color, size) = if on {
+        (p.icon.clone(), super::icon::icon_color(cx, &p.color), p.icon_size)
+    } else {
+        let off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&p.icon) } else { f.off_icon.clone() };
+        let color = if f.off_icon_color == crate::model::ColorRef::None { cx.theme_color("Secondary Text") } else { cx.color(&f.off_icon_color) };
+        (off, color, f.off_icon_size.unwrap_or(p.icon_size))
+    };
+    let icon = super::icon::icon_box(cx, &icon, size as f64, color);
+    let align = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), Some(1.0), Some(icon));
+    let padding = compose::padding(&mut cx.tree, Edges::all(8.0), Some(align));
+    let ink = compose::proxy(&mut cx.tree, Paint::None, Some(padding), "InkWell");
+    let material = compose::material(&mut cx.tree, MaterialSpec::default(), Some(ink));
+    let constrained = compose::constrained_box(&mut cx.tree, cx.platform.button_constraints(Size::new(40.0, 40.0)), Some(material));
+    let b = compose::input_padding(&mut cx.tree, cx.platform.tap_target(), Some(constrained));
+    cx.tree.node_mut(b).origin.flutter = "IconButton";
+    b
 }
 
 #[cfg(test)]

@@ -139,6 +139,10 @@ mod tests {
     }
 
     const LONG: &str = "The quick brown fox jumps over the lazy dog, then naps in the warm afternoon sun.";
+    /// The local pictures of the image cases (golden/canvas/images, relative to the crate: the canvas reads them from
+    /// there, the export copies them into the Flutter project's assets/images/).
+    const WIDE: &str = "golden/canvas/images/t6_wide.png";
+    const TALL: &str = "golden/canvas/images/t6_tall.png";
 
     /// The text-free cases of family 1 (conception § 3.11: Container, Row, Column, Flex, Stack, Wrap, Spacer,
     /// Divider, VerticalDivider): coloured boxes only, so their boxes isolate the layout from the text engine. They
@@ -382,7 +386,96 @@ mod tests {
     /// The cases of the later steps of the phase 5 (conception § 3.11), each set in a block of ids of its own (see
     /// [`project`]) so sets written side by side keep their node ids: step 4 (family 2), block 200.
     fn family2_cases() -> Vec<Case> {
-        vec![]
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [240.0, 160.0];
+        let b = |w, h, color| boxed(w, h, color);
+        let top = |children| column(MainAxis::Start, CrossAxis::Start, children);
+        let icon = |size: f32| Node::new(Kind::Icon).with(|p| p.icon_size = size);
+        let icon_button = |f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::IconButton).with(f);
+        let toggle = |f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::ToggleIcon).with(f);
+        let button = |f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::Button).with(f);
+        let card = |child: Node, f: &dyn Fn(&mut crate::model::Props)| with_child(Node::new(Kind::Card).with(f), child);
+        let span = |t: &str, style: &str, f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::RichTextSpan).with(|p| { p.text = t.into(); p.style = style.into(); f(p); });
+        let rich = |spans: Vec<Node>, f: &dyn Fn(&mut crate::model::Props)| layout(Kind::RichText, spans, f);
+        let badge = |child: Option<Node>, f: &dyn Fn(&mut crate::model::Props)| { let mut n = Node::new(Kind::Badge).with(f); n.children = child.into_iter().collect(); n };
+        let image = |path: &str, f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::Image).with(|p| { p.image_path = path.into(); f(p); });
+        let auto_size = |p: &mut crate::model::Props| { p.width_mode = SizeMode::Auto; p.height_mode = SizeMode::Auto; };
+        let wrapper = |kind: Kind, child: Option<Node>, f: &dyn Fn(&mut crate::model::Props)| { let mut n = Node::new(kind).with(f); n.children = child.into_iter().collect(); n };
+        vec![
+            // Icon: SizedBox(size) › Center › glyph.
+            c("icon", "sizes", s, top(vec![icon(24.0), icon(40.0).with(|p| p.padding = [8.0; 4]), icon(16.0)])),
+            c("icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![icon(16.0), icon(32.0), icon(48.0).with(|p| p.color = ColorRef::theme("Primary"))])),
+            c("icon", "centered", s, column(MainAxis::Center, CrossAxis::Center, vec![icon(36.0).with(|p| p.icon = "favorite".into())])),
+            // IconButton (FlutterFlowIconButton): Material › InkWell › SizedBox(buttonSize) › Center › Icon.
+            c("icon_button", "default", s, top(vec![icon_button(&|_| {})])),
+            c("icon_button", "large_border", s, top(vec![icon_button(&|p| { p.width = 64.0; p.icon_size = 32.0; p.radius = 32.0; p.border_color = ColorRef::theme("Primary Text"); p.border_width = 2.0; })])),
+            c("icon_button", "percent", s, top(vec![icon_button(&|p| { p.width = 25.0; p.spec.insert("width_unit".into(), "%".into()); })])),
+            c("icon_button", "row", s, row(MainAxis::SpaceEvenly, CrossAxis::Center, vec![icon_button(&|_| {}), icon_button(&|p| { p.width = 30.0; p.icon_size = 20.0; }), icon_button(&|p| p.width = 50.0)])),
+            // ToggleIcon (Material's IconButton, M3): InputPadding(48) › ConstrainedBox(min 40) › Padding(8) › Icon.
+            c("toggle_icon", "on", s, top(vec![toggle(&|p| p.checked = true)])),
+            c("toggle_icon", "off_small", s, top(vec![toggle(&|p| p.form.off_icon_size = Some(18.0))])),
+            c("toggle_icon", "large", s, top(vec![toggle(&|p| { p.checked = true; p.icon_size = 40.0; })])),
+            c("toggle_icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![toggle(&|_| {}), toggle(&|p| p.checked = true), b(40.0, 30.0, "Primary")])),
+            // Button (FFButtonWidget → ElevatedButton): SizedBox › InputPadding(48) › ConstrainedBox(min 64 × 40) ›
+            // Material › Padding › Align(1, 1) › label.
+            c("button", "default", s, top(vec![button(&|_| {})])),
+            c("button", "fixed", s, top(vec![button(&|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; p.height = 50.0; })])),
+            c("button", "short", s, top(vec![button(&|p| p.text = "OK".into())])),
+            c("button", "fill", s, top(vec![button(&|p| p.width_mode = SizeMode::Fill)])),
+            c("button", "icon", s, top(vec![button(&|p| { p.icon = "add".into(); p.icon_size = 18.0; })])),
+            c("button", "icon_trailing", s, top(vec![button(&|p| { p.icon = "arrow_forward".into(); p.icon_size = 20.0; p.button.icon_trailing = true; p.button.icon_padding = [4.0, 0.0, 0.0, 0.0]; })])),
+            c("button", "low", s, top(vec![button(&|p| p.height = 30.0)])),
+            c("button", "padding", s, top(vec![button(&|p| { p.padding = [24.0, 8.0, 24.0, 8.0]; p.spec.insert("outer_padding".into(), "8,12,8,4".into()); })])),
+            c("button", "elevation_border", s, column(MainAxis::Start, CrossAxis::Start, vec![button(&|p| { p.elevation = 3.0; p.border_width = 2.0; p.border_color = ColorRef::theme("Primary Text"); p.radius = 20.0; })]).with(|p| p.padding = [16.0; 4])),
+            c("button", "in_row", s, row(MainAxis::SpaceBetween, CrossAxis::Center, vec![button(&|p| p.text = "Cancel".into()), button(&|p| p.text = "Save".into())])),
+            c("button", "long_text", s, top(vec![button(&|p| { p.width_mode = SizeMode::Fixed; p.width = 140.0; p.text = "Continue with a longer label".into(); p.style = "Body Medium".into(); })])),
+            // Card: Padding(4) › Material › [Padding] › child.
+            c("card", "child", s, top(vec![card(b(120.0, 60.0, "Primary"), &|_| {})])),
+            c("card", "padding", s, top(vec![card(b(100.0, 50.0, "Secondary"), &|p| { p.padding = [12.0; 4]; p.radius = 16.0; p.elevation = 2.0; })])),
+            c("card", "stretch", s, column(MainAxis::Start, CrossAxis::Stretch, vec![card(b(60.0, 40.0, "Primary"), &|_| {}), card(b(60.0, 30.0, "Tertiary"), &|p| p.padding = [8.0, 4.0, 8.0, 4.0])])),
+            c("card", "in_row", s, row(MainAxis::Center, CrossAxis::Center, vec![card(b(50.0, 50.0, "Primary"), &|_| {}), card(b(70.0, 40.0, "Secondary"), &|p| p.elevation = 4.0)])),
+            // RichText: spans over the RichText's style, no Material 3 inheritance.
+            c("rich_text", "spans", s, top(vec![rich(vec![span("Hello ", "Body Medium", &|_| {}), span("World", "Body Medium", &|p| p.color = ColorRef::theme("Primary"))], &|_| {})])),
+            c("rich_text", "styled", s, top(vec![rich(vec![
+                span("Big ", "Title Large", &|p| p.bold = true),
+                span("small italic ", "Body Small", &|p| { p.italic = true; p.underline = true; }),
+                span("sized", "Body Medium", &|p| p.font_size = 20.0),
+            ], &|_| {})])),
+            c("rich_text", "wrap_center", s, column(MainAxis::Start, CrossAxis::Stretch, vec![rich(vec![span(LONG, "Body Medium", &|_| {}), span(" The end.", "Label Large", &|p| p.bold = true)], &|p| p.text_align = TextAlignment::Center)])),
+            c("rich_text", "max_lines_spacing", s, with_child(b(180.0, 140.0, "Secondary Background").with(|p| p.align = Align9::TOP_LEFT),
+                rich(vec![span(LONG, "Body Medium", &|_| {})], &|p| { p.max_lines = 2; p.button.letter_spacing = 1.0; p.button.line_height = 1.6; }))),
+            // Badge (badges 2.0.2): the badge alone, or a Stack with the badge positioned over the child.
+            c("badge", "alone", s, column(MainAxis::Start, CrossAxis::Start, vec![badge(None, &|_| {})]).with(|p| p.padding = [20.0; 4])),
+            c("badge", "on_icon", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(icon(32.0)), &|_| {})])),
+            c("badge", "top_start", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(b(60.0, 40.0, "Alternate")), &|p| { p.text = "12".into(); p.form.badge_start = true; p.form.badge_padding = [6.0, 4.0, 6.0, 4.0]; })])),
+            c("badge", "hidden", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(b(60.0, 40.0, "Alternate")), &|p| { p.form.show_badge = false; p.form.animate = false; })])),
+            // Image (Image.asset): RenderImage._sizeForConstraints with the picture's own size (120 × 80, 60 × 90).
+            c("image", "fixed", s, top(vec![image(WIDE, &|p| { p.width = 120.0; p.height = 80.0; })])),
+            c("image", "natural", s, top(vec![image(WIDE, &auto_size)])),
+            c("image", "width_only", s, top(vec![image(WIDE, &|p| { p.width = 100.0; p.height_mode = SizeMode::Auto; })])),
+            c("image", "fill_width", s, top(vec![image(WIDE, &|p| { p.width_mode = SizeMode::Fill; p.height_mode = SizeMode::Auto; })])),
+            c("image", "tall_in_row", s, row(MainAxis::Start, CrossAxis::Start, vec![image(TALL, &auto_size), image(TALL, &|p| { p.width_mode = SizeMode::Auto; p.height = 40.0; p.image_fit = crate::model::ImageFit::Contain; })])),
+            c("image", "too_big", s, with_child(b(80.0, 50.0, "Alternate").with(|p| p.align = Align9::CENTER), image(WIDE, &auto_size))),
+            c("image", "radius", s, top(vec![image(TALL, &|p| { p.width = 100.0; p.height = 100.0; p.radius = 16.0; })])),
+            // CircleImage: Container(d, d, circle) › Image(∞, ∞).
+            c("circle_image", "default", s, top(vec![Node::new(Kind::CircleImage).with(|p| { p.image_path = WIDE.into(); p.width = 80.0; })])),
+            c("circle_image", "percent", s, row(MainAxis::Center, CrossAxis::Center, vec![Node::new(Kind::CircleImage).with(|p| { p.image_path = TALL.into(); p.width = 30.0; p.spec.insert("width_unit".into(), "%".into()); })])),
+            // AspectRatio, Blur, Transform, Tooltip, MouseRegion, Draggable, DragTarget, Form: wrappers.
+            c("aspect_ratio", "in_column", s, top(vec![wrapper(Kind::AspectRatio, Some(fill("Primary")), &|p| p.aspect = 2.0)])),
+            c("aspect_ratio", "in_row", s, row(MainAxis::Start, CrossAxis::Start, vec![wrapper(Kind::AspectRatio, Some(fill("Secondary")), &|p| p.aspect = 0.75)])),
+            c("aspect_ratio", "sixteen_nine", s, column(MainAxis::Start, CrossAxis::Stretch, vec![wrapper(Kind::AspectRatio, Some(fill("Tertiary")), &|p| p.aspect = 16.0 / 9.0)])),
+            c("blur", "backdrop", s, top(vec![wrapper(Kind::Blur, Some(b(120.0, 80.0, "Primary")), &|p| p.form.backdrop = true)])),
+            c("blur", "filtered", s, top(vec![wrapper(Kind::Blur, Some(b(100.0, 60.0, "Secondary")), &|_| {})])),
+            c("blur", "off", s, top(vec![wrapper(Kind::Blur, Some(b(100.0, 60.0, "Tertiary")), &|p| p.form.apply_blur = false)])),
+            c("transform", "scale", s, column(MainAxis::Center, CrossAxis::Center, vec![wrapper(Kind::Transform, Some(b(60.0, 40.0, "Primary")), &|p| { p.spec.insert("type".into(), "Scale".into()); p.spec.insert("scale".into(), "1.5".into()); })])),
+            c("transform", "rotate", s, column(MainAxis::Center, CrossAxis::Center, vec![wrapper(Kind::Transform, Some(b(60.0, 40.0, "Secondary")), &|p| { p.spec.insert("type".into(), "Rotate".into()); p.spec.insert("rotate".into(), "30".into()); })])),
+            c("tooltip", "child", s, top(vec![wrapper(Kind::Tooltip, Some(b(80.0, 40.0, "Primary")), &|_| {})])),
+            c("mouse_region", "child", s, top(vec![wrapper(Kind::MouseRegion, Some(b(80.0, 40.0, "Secondary")), &|_| {})])),
+            c("draggable", "child", s, top(vec![wrapper(Kind::Draggable, Some(b(80.0, 40.0, "Tertiary")), &|_| {})])),
+            c("drag_target", "child", s, top(vec![wrapper(Kind::DragTarget, Some(b(80.0, 40.0, "Primary")), &|_| {})])),
+            c("drag_target", "empty", s, top(vec![wrapper(Kind::DragTarget, None, &|p| { p.height = 60.0; p.radius = 8.0; })])),
+            c("form", "column", s, top(vec![layout(Kind::Form, vec![b(60.0, 30.0, "Primary"), b(100.0, 30.0, "Secondary")], |p| p.spacing = 12.0)])),
+        ]
     }
 
     /// Step 5 (scrolling: scroll views, lists, grids, pages, carousels, tabs), block 300.
@@ -523,9 +616,19 @@ mod tests {
             write(&dir.join(&f.path), &f.text);
         }
         let mut pubspec = crate::codegen::pubspec(&project).text;
-        assert!(!pubspec.contains("dev_dependencies:") && !pubspec.contains("  assets:"), "{pubspec}");
+        assert!(!pubspec.contains("dev_dependencies:"), "{pubspec}");
         pubspec = pubspec.replace("\nflutter:\n", "\ndev_dependencies:\n  flutter_test:\n    sdk: flutter\n\nflutter:\n");
-        pubspec.push_str("  assets:\n    - test_fonts/\n");
+        // The project's pictures (assets/images/…, declared by the export) and the fonts folder.
+        let _ = std::fs::remove_dir_all(dir.join("assets"));
+        for (path, bytes) in crate::media::export_files(&project).expect("the cases' pictures") {
+            std::fs::create_dir_all(dir.join(&path).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(&path), bytes).unwrap();
+        }
+        if pubspec.contains("\n  assets:\n") {
+            pubspec = pubspec.replace("\n  assets:\n", "\n  assets:\n    - test_fonts/\n");
+        } else {
+            pubspec.push_str("  assets:\n    - test_fonts/\n");
+        }
         write(&dir.join("pubspec.yaml"), &pubspec);
         let mut imports = String::new();
         let mut list = String::new();
@@ -536,7 +639,8 @@ mod tests {
             imports.push_str(&format!("import '{}';\n", file.path.trim_start_matches("lib/")));
             let mut nodes = vec![];
             walk(&case.root, &mut nodes);
-            let nodes: Vec<String> = nodes.iter().map(|n| format!("{}: '{:?}'", n.id, n.kind)).collect();
+            // A RichText's spans are TextSpans of its paragraph, not widgets: no key, no box.
+            let nodes: Vec<String> = nodes.iter().filter(|n| n.kind != Kind::RichTextSpan).map(|n| format!("{}: '{:?}'", n.id, n.kind)).collect();
             list.push_str(&format!("  T6Case('{}', '{}', {:.1}, {:.1}, {}, {{{}}}, () => {class}()),\n",
                 case.widget, case.name, case.size[0], case.size[1], platform(&device(case.size)), nodes.join(", ")));
         }

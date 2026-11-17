@@ -2395,14 +2395,15 @@ mod exact_canvas {
         assert_eq!(rect(&preview, id).height(), 0.0);
     }
 
-    /// Widgets not migrated yet are measured and drawn by the old renderer, both ways: a Button in a Column, a
-    /// Column with a Text in a Card.
+    /// Widgets not migrated yet are measured and drawn by the old renderer, both ways: a TextField in a Column,
+    /// a Column with a Text in a StickyHeader.
     #[test]
     fn unmigrated_widgets_cross_the_bridge_both_ways() {
-        let button = Node::new(Kind::Button);
+        // A TextField and a StickyHeader are not migrated (the Button and the Card of this test were, at step 4).
+        let button = Node::new(Kind::TextField);
         let t = text("In a card");
         let inner = with_children(Kind::Column, vec![t]);
-        let mut card = Node::new(Kind::Card);
+        let mut card = Node::new(Kind::StickyHeader);
         let (bid, iid, tid) = (button.id, inner.id, t_id(&inner));
         card.children.push(inner);
         let cid = card.id;
@@ -2415,9 +2416,9 @@ mod exact_canvas {
         assert!(rect(&out, cid).top() >= rect(&out, bid).bottom() - 0.5);
         assert!(rect(&out, tid).top() >= rect(&out, cid).top());
         // The Text in the Card is laid out by SkParagraph (one line of Body Medium, 14 × 1.43) and drawn as a
-        // texture, not as an egui text shape; the Button's label is the old renderer's.
+        // texture, not as an egui text shape; the TextField's label is the old renderer's.
         assert!((15.0..25.0).contains(&rect(&out, tid).height()), "{:?}", rect(&out, tid));
-        assert!(texts.iter().any(|t| t == "Button"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "Label here..."), "{texts:?}");
     }
 
     fn t_id(column: &Node) -> u64 {

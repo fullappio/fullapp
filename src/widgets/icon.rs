@@ -15,7 +15,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// What an icon prop takes.
@@ -52,6 +52,31 @@ pub(super) fn icon_call(g: &Gen, p: &Props) -> Call {
 
 pub fn code(g: &Gen, n: &Node) -> Call {
     icon_call(g, &n.props)
+}
+
+/// `Icon(icon, size: size, color: color)` lowered (widgets/icon.dart `build`): `SizedBox(size, size)` › `Center` ›
+/// the glyph's `RichText` (a `size` square: the Material and Font Awesome glyphs are one em wide and the style is
+/// `height: 1.0`). Shared with IconButton, ToggleIcon and Button.
+pub(super) fn icon_box(cx: &mut crate::layout::BuildCx, icon: &str, size: f64, color: u32) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::LeafRule, Size};
+    let glyph = compose::leaf(&mut cx.tree, LeafRule::Fixed(Size::new(size, size)));
+    cx.tree.node_mut(glyph).origin.flutter = "RichText";
+    cx.special.insert(glyph, crate::layout::build::Special::Glyph { icon: icon.to_string(), size, color });
+    let center = compose::center(&mut cx.tree, Some(glyph));
+    let b = compose::sized_box(&mut cx.tree, Some(size), Some(size), Some(center));
+    cx.tree.node_mut(b).origin.flutter = "Icon";
+    b
+}
+
+/// The colour an `Icon(color: …)` gets: its own, else the theme's `IconTheme` (the primary text colour).
+pub(super) fn icon_color(cx: &crate::layout::BuildCx, c: &crate::model::ColorRef) -> u32 {
+    if *c == crate::model::ColorRef::None { cx.theme_color("Primary Text") } else { cx.color(c) }
+}
+
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let p = &n.props;
+    let color = icon_color(cx, &p.color);
+    icon_box(cx, &p.icon, p.icon_size as f64, color)
 }
 
 #[cfg(test)]

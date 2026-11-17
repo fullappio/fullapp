@@ -88,6 +88,15 @@ pub fn node(cx: &mut BuildCx, n: &Node, in_list: bool) -> Option<BoxId> {
     if !legacy {
         // ---- 7. padding (Container, Card and Button keep theirs; a Button's own outer padding).
         let p = &n.props;
+        // A Button's padding around it (spec "outer_padding"; its `padding` is FFButtonOptions' own): inside the
+        // other one, as `Gen::node_inner` writes them.
+        if let Some(outer) = p.spec.get("outer_padding").filter(|_| n.kind == Kind::Button) {
+            let v: Vec<f32> = outer.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            if v.len() == 4 {
+                top = compose::padding(&mut cx.tree, edges([v[0], v[1], v[2], v[3]]), Some(top));
+                mark(cx, top, n, super::tree::Role::Outer, "Padding");
+            }
+        }
         if p.padding != [0.0; 4] && !matches!(n.kind, Kind::Container | Kind::Card | Kind::Button) {
             top = compose::padding(&mut cx.tree, edges(p.padding), Some(top));
             mark(cx, top, n, super::tree::Role::Outer, "Padding");

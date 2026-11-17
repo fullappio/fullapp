@@ -18,7 +18,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// Mouse Cursor (label, SystemMouseCursors' name; Automatic is MouseCursor.defer).
@@ -51,6 +51,12 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         None => "MouseCursor.defer".to_string(),
     };
     Call::new("MouseRegion").inline(format!("cursor: {cursor}")).inline(format!("opaque: {}", g.spec_on(p, n.kind, "opaque"))).children(g.one_child_block(n, ind))
+}
+
+/// `MouseRegion(cursor, opaque, child)`: a proxy.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let child = super::aspect_ratio::one_child(cx, n);
+    crate::layout::compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(child), "MouseRegion")
 }
 
 #[cfg(test)]

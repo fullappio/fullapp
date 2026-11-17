@@ -27,7 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// Its bubble's rows (right/tooltip), drawn by right::spec_ui after the message and the trigger.
@@ -151,6 +151,14 @@ fn duration(g: &Gen, p: &crate::model::Props, k: Kind, key: &str, default: f32) 
         Some(v) => format!("Duration(milliseconds: ({v}).toInt())"),
         None => format!("const Duration(milliseconds: {})", ws::opt(p, k, key).unwrap_or(default) as i64),
     }
+}
+
+/// `AlignedTooltip(…, child)` (aligned_tooltip 0.0.1 `build`: `CompositedTransformTarget` › [`MouseRegion`] ›
+/// `GestureDetector` › child), in `FFTooltipOnFocus` with On Focus: proxies; the bubble is an overlay, not laid
+/// out at rest.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let child = super::aspect_ratio::one_child(cx, n);
+    crate::layout::compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(child), "AlignedTooltip")
 }
 
 #[cfg(test)]

@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// Type (label, the agent's name).
@@ -111,6 +111,13 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         }
     });
     Call::new(&format!("Draggable<{ty}>")).inline(format!("data: {data}")).children(parts)
+}
+
+/// `Draggable(data, feedback, [childWhenDragging], child)` at rest shows its child (the first one, or
+/// `const SizedBox()`): a proxy (`RenderMetaData` / `Listener`).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let child = super::aspect_ratio::one_child(cx, n);
+    crate::layout::compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(child), "Draggable")
 }
 
 #[cfg(test)]

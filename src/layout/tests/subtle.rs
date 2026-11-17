@@ -345,3 +345,42 @@ fn intrinsic_height_row_stretches_to_the_tallest_child() {
     assert_eq!(t.size(ih), Size::new(300.0, 80.0));
     assert_eq!(t.size(b), Size::new(10.0, 80.0));
 }
+
+// ---- Material buttons and transforms (step 4, family 2) ----
+
+/// `_RenderInputPadding` (button_style_button.dart:697): at least the tap target, the child centred; a tight
+/// parent wins (a 30-high SizedBox around a button).
+#[test]
+fn input_padding_grows_to_the_tap_target_unless_the_parent_is_tight() {
+    let mut t = BoxTree::new();
+    let button = square(&mut t, 64.0, 40.0);
+    let padded = compose::input_padding(&mut t, Size::new(48.0, 48.0), Some(button));
+    root_in(&mut t, padded, Constraints::loose(Size::new(300.0, 300.0)));
+    assert_eq!(t.size(padded), Size::new(64.0, 48.0));
+    assert_eq!(t.offset(button), Offset::new(0.0, 4.0));
+
+    let mut t = BoxTree::new();
+    let inner = compose::constrained_box(&mut t, Constraints { min_w: 64.0, max_w: f64::INFINITY, min_h: 40.0, max_h: f64::INFINITY }, None);
+    let padded = compose::input_padding(&mut t, Size::new(48.0, 48.0), Some(inner));
+    let sized = compose::sized_box(&mut t, None, Some(30.0), Some(padded));
+    root_in(&mut t, sized, Constraints::loose(Size::new(300.0, 300.0)));
+    assert_eq!(t.size(sized), Size::new(64.0, 30.0));
+    assert_eq!(t.size(inner), Size::new(64.0, 30.0));
+}
+
+/// `WidgetTester.getRect` of a child under `Transform.rotate`: its two corners mapped around the centre.
+#[test]
+fn a_rotated_child_spans_its_two_mapped_corners() {
+    use crate::layout::tree::Transform;
+    let mut t = BoxTree::new();
+    let child = square(&mut t, 60.0, 40.0);
+    let a = 30f64.to_radians();
+    let tr = Transform { matrix: [a.cos(), a.sin(), -a.sin(), a.cos(), 0.0, 0.0], origin: Offset::ZERO, alignment: Some(Alignment::CENTER) };
+    let rotated = compose::transform(&mut t, tr, Some(child));
+    let padded = compose::padding(&mut t, Edges::ltrb(0.0, 60.0, 0.0, 0.0), Some(rotated));
+    root_in(&mut t, padded, Constraints::loose(Size::new(300.0, 300.0)));
+    assert_eq!(t.global_rect(rotated).w, 60.0);
+    let r = t.global_rect(child);
+    let near = |a: f64, b: f64| (a - b).abs() < 0.01;
+    assert!(near(r.x, 14.02) && near(r.y, 47.68) && near(r.w, 31.96) && near(r.h, 64.64), "{r:?}");
+}

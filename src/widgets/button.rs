@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 const ICON_ALIGNMENTS: &[&str] = &["start", "end"];
@@ -376,6 +376,70 @@ fn text_style(g: &Gen, n: &Node) -> String {
         extra.push_str(&format!(", shadows: [{}]", shadows.join(", ")));
     }
     format!("{}.override(color: {}{extra})", style(&p.style), g.bound_color(p, "color", &p.color))
+}
+
+/// FFButtonWidget's `build` (codegen.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:
+/// options.height)` › `ElevatedButton` / `ElevatedButton.icon`, a `ButtonStyleButton` (button_style_button.dart:473-600)
+/// with the M3 defaults of `_ElevatedButtonDefaultsM3`: `_InputPadding(48 × 48 on a phone)` › `ConstrainedBox(min
+/// 64 × 40 + density)` › `Material(color, elevation, RoundedRectangleBorder(radius, side))` › `InkWell` ›
+/// `Padding(options.padding + density)` › `Align(center, widthFactor: 1, heightFactor: 1)` › the label (`Text` in the
+/// `labelLarge` of the button's `Material`), or with an icon `_ElevatedButtonWithIconChild`: `Row(mainAxisSize: min,
+/// spacing: 8, [Padding(iconPadding) › Icon, Flexible(label)])`, the icon after the label with Icon Alignment end.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, MaterialSpec};
+    use crate::layout::geom::{Alignment, Axis, Size};
+    use crate::layout::prim::{FlexSpec, MainAxisSize, ParagraphBox, TextOverflow, TextWidthBasis};
+    use crate::layout::text::ParagraphSpec;
+    use crate::layout::tree::{BorderSide, Paint};
+    use crate::model::TextOverflowMode;
+    let p = &n.props;
+    let b = &p.button;
+    // Button Disable Options › Preview in UI Builder: the disabled colours.
+    let disabled = b.disable_options && b.disable_preview;
+    let text = crate::render::resolve_text(cx.project, cx.rt, &p.text);
+    let mut span = crate::layout::style::span_in(cx, p, &p.style, text, crate::layout::style::LABEL_LARGE);
+    span.font_weight = weight(p.bold, b.font_weight).unwrap_or(if cx.project.theme.style(&p.style).bold { 600 } else { 400 });
+    span.gradient = None;
+    let text_color = if disabled && b.disabled_text_color != ColorRef::None { cx.color(&b.disabled_text_color) } else { cx.color(&p.color) };
+    span.color = Some(text_color);
+    let mut spec = ParagraphSpec::new(vec![span]);
+    spec.text_scale = cx.media.text_scale;
+    let overflow = match p.text_overflow {
+        None | Some(TextOverflowMode::Clip) => TextOverflow::Clip,
+        Some(TextOverflowMode::Ellipsis) => TextOverflow::Ellipsis,
+        Some(TextOverflowMode::Fade) => TextOverflow::Fade,
+        Some(TextOverflowMode::Visible) => TextOverflow::Visible,
+    };
+    let label = compose::paragraph(&mut cx.tree, ParagraphBox::new(cx.text, spec, true, overflow, TextWidthBasis::Parent));
+    cx.tree.node_mut(label).origin.flutter = "Text";
+    let child = if p.icon.is_empty() {
+        label
+    } else {
+        let icon_color = if b.icon_color == ColorRef::None { text_color } else { cx.color(&b.icon_color) };
+        let icon = super::icon::icon_box(cx, &p.icon, p.icon_size as f64, icon_color);
+        let icon = compose::padding(&mut cx.tree, crate::layout::wrap::edges(b.icon_padding), Some(icon));
+        let label = compose::flexible(&mut cx.tree, 1, label);
+        let children = if b.icon_trailing { [label, icon] } else { [icon, label] };
+        let spec = FlexSpec { direction: Axis::Horizontal, main_axis_size: MainAxisSize::Min, spacing: 8.0, ..FlexSpec::default() };
+        compose::flex(&mut cx.tree, spec, &children)
+    };
+    let align = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), Some(1.0), Some(child));
+    // `resolvedPadding.add(EdgeInsets.fromLTRB(dx, dy, dx, dy))`, dx never negative.
+    let d = cx.platform.density_adjustment();
+    let padding = crate::layout::wrap::edges(p.padding).add(crate::layout::geom::Edges::ltrb(d.x.max(0.0), d.y, d.x.max(0.0), d.y));
+    let padded = compose::padding(&mut cx.tree, padding, Some(align));
+    let ink = compose::proxy(&mut cx.tree, Paint::None, Some(padded), "InkWell");
+    let fill = if disabled && b.disabled_color != ColorRef::None { cx.color(&b.disabled_color) } else { cx.color(&p.fill) };
+    let side = (p.border_width > 0.0).then(|| BorderSide::solid(p.border_width as f64, cx.color(&p.border_color)));
+    let radius = Some(super::container::radii(p));
+    let material = compose::material(&mut cx.tree, MaterialSpec { color: fill, elevation: p.elevation as f64, radius, side, clip: false, ..MaterialSpec::default() }, Some(ink));
+    let constrained = compose::constrained_box(&mut cx.tree, cx.platform.button_constraints(Size::new(64.0, 40.0)), Some(material));
+    let button = compose::input_padding(&mut cx.tree, cx.platform.tap_target(), Some(constrained));
+    cx.tree.node_mut(button).origin.flutter = if p.icon.is_empty() { "ElevatedButton" } else { "ElevatedButton.icon" };
+    let width = cx.dimension(p, "width", p.width_mode, p.width);
+    let sized = compose::sized_box(&mut cx.tree, width, Some(p.height as f64), Some(button));
+    cx.tree.node_mut(sized).origin.flutter = "FFButtonWidget";
+    sized
 }
 
 #[cfg(test)]

@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 pub static SPAN: WidgetSpec = WidgetSpec {
@@ -434,6 +434,49 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.call(&region.statement("return "), at);
     });
     Call::new("Builder").function("builder: (context)", body)
+}
+
+/// `RichText(textScaler, text: TextSpan(children: spans, style: <the RichText's style>), textAlign, maxLines)`
+/// (`RenderParagraph`, soft wrap, clip). A `RichText` doesn't merge the `DefaultTextStyle`: no Material 3 height
+/// or letter spacing; each span's theme style sets its family, size, weight and colour, and inherits the
+/// RichText's letter spacing and line height when they are set (the engine's style stack). A span with a focus
+/// border is a `WidgetSpan` in the export; it is laid out as its text here (same text and style, without the
+/// indicator's padding). With app-wide text selection: `Builder` › `MouseRegion` (proxy).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::prim::{ParagraphBox, TextOverflow, TextWidthBasis};
+    use crate::layout::style::{span_in, NOTHING};
+    use crate::layout::text::{ParagraphSpec, TextAlign};
+    let p = &n.props;
+    let b = &p.button;
+    let parent_letter_spacing = (b.letter_spacing != 0.0).then_some(b.letter_spacing as f64);
+    let parent_height = (b.line_height > 0.0).then_some(b.line_height as f64);
+    let spans = n.children.iter().filter(|c| c.kind == Kind::RichTextSpan).map(|c| {
+        let c = cx.resolved(c);
+        let sp = &c.props;
+        let text = crate::render::resolve_text(cx.project, cx.rt, &sp.text);
+        let mut span = span_in(cx, sp, &sp.style, text, NOTHING);
+        // `fontWeight: FontWeight.w700` for a bold span, else its theme style's.
+        span.font_weight = if sp.bold { 700 } else if cx.project.theme.style(&sp.style).bold { 600 } else { 400 };
+        span.gradient = None;
+        span.letter_spacing = span.letter_spacing.or(parent_letter_spacing);
+        span.height = span.height.or(parent_height);
+        span
+    }).collect();
+    let mut spec = ParagraphSpec::new(spans);
+    spec.text_scale = cx.media.text_scale;
+    spec.align = match p.text_align {
+        TextAlignment::Start => TextAlign::Start,
+        TextAlignment::Center => TextAlign::Center,
+        TextAlignment::End => TextAlign::End,
+        TextAlignment::Justify => TextAlign::Justify,
+    };
+    spec.max_lines = (p.max_lines > 0).then_some(p.max_lines as u32);
+    let mut out = compose::paragraph(&mut cx.tree, ParagraphBox::new(cx.text, spec, true, TextOverflow::Clip, TextWidthBasis::Parent));
+    if app_text_selection(cx.project) {
+        out = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(out), "MouseRegion");
+    }
+    out
 }
 
 #[cfg(test)]
