@@ -137,27 +137,6 @@ pub fn dims(cx: &BuildCx, p: &Props) -> (Option<f64>, Option<f64>) {
     (cx.dimension(p, "width", p.width_mode, p.width), cx.dimension(p, "height", p.height_mode, p.height))
 }
 
-/// `RenderImage._sizeForConstraints` (rendering/image.dart): `tightFor(width, height).enforce(constraints)`, then
-/// the picture's size kept in proportion within it, or the smallest size before it has loaded.
-pub struct ImageBox {
-    pub w: Option<f64>,
-    pub h: Option<f64>,
-    pub natural: Option<Size>,
-}
-
-impl CustomBox for ImageBox {
-    fn name(&self) -> &'static str {
-        "RenderImage"
-    }
-    fn dry_layout(&self, c: Constraints) -> Size {
-        let c = Constraints::tight_for(self.w, self.h).enforce(c);
-        match self.natural {
-            Some(s) => c.constrain_size_and_attempt_to_preserve_aspect_ratio(s),
-            None => c.smallest(),
-        }
-    }
-}
-
 /// `ClipRRect › Image.network(url, width:, height:, fit:)` (a Media Display's picture, a Static Map): the picture's
 /// size comes from the media cache when a side is free.
 pub fn image(cx: &mut BuildCx, n: &Node, url: &str, w: Option<f64>, h: Option<f64>) -> BoxId {
@@ -169,41 +148,9 @@ pub fn image(cx: &mut BuildCx, n: &Node, url: &str, w: Option<f64>, h: Option<f6
             _ => None,
         }
     };
-    let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(ImageBox { w, h, natural })), None, "RenderImage");
+    let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(crate::widgets::image::ImageBox { width: w, height: h, natural })), None, "RenderImage");
     let b = content(cx, n, b);
     compose::proxy(&mut cx.tree, super::tree::Paint::None, Some(b), "ClipRRect")
-}
-
-/// `RenderAspectRatio._applyAspectRatio` (rendering/proxy_box.dart).
-pub fn aspect_ratio_size(c: Constraints, ratio: f64) -> Size {
-    if c.is_tight() {
-        return c.smallest();
-    }
-    let mut w = c.max_w;
-    let mut h;
-    if w.is_finite() {
-        h = w / ratio;
-    } else {
-        h = c.max_h;
-        w = h * ratio;
-    }
-    if w > c.max_w {
-        w = c.max_w;
-        h = w / ratio;
-    }
-    if h > c.max_h {
-        h = c.max_h;
-        w = h * ratio;
-    }
-    if w < c.min_w {
-        w = c.min_w;
-        h = w / ratio;
-    }
-    if h < c.min_h {
-        h = c.min_h;
-        w = h * ratio;
-    }
-    c.constrain(Size::new(w, h))
 }
 
 /// One axis of a [`RuleBox`].
@@ -400,18 +347,13 @@ mod tests {
         assert_eq!(rect(&rows, ids[1]), [0.0, 130.0, 240.0, 200.0]);
     }
 
-    /// Step 7's kinds all have their lowering (none goes through the old renderer's bridge any more).
+    /// Since step 7 every widget is built by the new engine (none goes through the old renderer's bridge), but the
+    /// three that only exist inside their parent, which builds them: a RichText's spans, a TabBar's tabs, a
+    /// SlidableListTile's actions (conception § 3.18).
     #[test]
-    fn step7_kinds_are_built_by_the_new_engine() {
-        use Kind::*;
-        for kind in [
-            Signature, ProgressBar, Timer, Markdown, HtmlView, Barcode, LottieAnimation, RiveAnimation, VideoPlayer, MediaDisplay, YoutubePlayer,
-            WebView, PdfViewer, GoogleMap, StaticMap, PlacePicker, LanguageSelector, Calendar, Chart, MuxBroadcast, AdBanner, ChatPage, GenUIChat,
-            ChatPreview, AudioPlayer, ShaderWrapper, ShaderFill, Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, FlippableCard,
-            StickyHeader, Expandable, SwipeableStack, PaginatedDataTable, DataTableHeader, DataTable, ComponentRef, ChildSlot, PlaceholderWidget,
-            CustomWidget,
-        ] {
-            assert!(crate::widgets::spec(kind).and_then(|s| s.build).is_some(), "{kind:?}");
-        }
+    fn every_widget_has_its_lowering() {
+        let mut unbuilt: Vec<String> = crate::widgets::ALL.iter().filter(|s| s.build.is_none()).map(|s| format!("{:?}", s.kind)).collect();
+        unbuilt.sort();
+        assert_eq!(unbuilt, ["RichTextSpan", "SlidableActionWidget", "Tab"]);
     }
 }

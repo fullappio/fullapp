@@ -91,7 +91,7 @@ fn apply_step(input: f64, step: Option<f64>) -> f64 {
 }
 
 /// `RenderAspectRatio._applyAspectRatio` (proxy_box.dart:505).
-fn apply_aspect_ratio(ratio: f64, c: Constraints) -> Size {
+pub(crate) fn apply_aspect_ratio(ratio: f64, c: Constraints) -> Size {
     if c.is_tight() {
         return c.smallest();
     }

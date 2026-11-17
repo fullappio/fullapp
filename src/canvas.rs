@@ -2419,35 +2419,30 @@ mod exact_canvas {
         assert_eq!(rect(&preview, id).height(), 0.0);
     }
 
-    /// Widgets not migrated yet are measured and drawn by the old renderer, both ways: a Timer in a Column,
-    /// a Column with a Text in a StickyHeader.
+    /// Every widget is built by the new engine since step 7; the old renderer still draws the reserved content of a
+    /// package's widget in the box the new engine gave it (here a PaginatedDataTable, 200 high), and the migrated
+    /// widgets it holds come back to the new engine (the Text of a header): the bridge, both ways. (Until step 7 this
+    /// test put a Timer and a StickyHeader, not migrated then, in a page.)
     #[test]
-    fn unmigrated_widgets_cross_the_bridge_both_ways() {
-        // A Timer and a StickyHeader are not migrated (the Button and the Card of this test were, at step 4, the
-        // TextField that replaced the Button at step 6).
-        let button = Node::new(Kind::Timer);
-        let t = text("In a card");
-        let inner = with_children(Kind::Column, vec![t]);
-        let mut card = Node::new(Kind::StickyHeader);
-        let (bid, iid, tid) = (button.id, inner.id, t_id(&inner));
-        card.children.push(inner);
-        let cid = card.id;
-        let project = page(vec![button, card]);
+    fn reserved_content_crosses_the_bridge_both_ways() {
+        let above = boxed(60.0, 30.0);
+        let mut table = Node::new(Kind::PaginatedDataTable);
+        table.props.data_table.table_height = Some(200.0);
+        let header = table.children.iter().find(|c| c.kind == Kind::DataTableHeader).expect("a header");
+        let label = header.children[0].id;
+        let (aid, tid) = (above.id, table.id);
+        let project = page(vec![above, table]);
         let (out, texts) = draw(&project, [300.0, 400.0], true, false);
-        for id in [bid, cid, iid, tid] {
-            let r = rect(&out, id);
-            assert!(r.width() > 0.0 && r.height() > 0.0, "{id}: {r:?}");
-        }
-        assert!(rect(&out, cid).top() >= rect(&out, bid).bottom() - 0.5);
-        assert!(rect(&out, tid).top() >= rect(&out, cid).top());
-        // The Text in the Card is laid out by SkParagraph (one line of Body Medium, 14 × 1.43) and drawn as a
-        // texture, not as an egui text shape; the Timer's text is the old renderer's.
-        assert!((15.0..25.0).contains(&rect(&out, tid).height()), "{:?}", rect(&out, tid));
-        assert!(texts.iter().any(|t| t == "01:00"), "{texts:?}");
-    }
-
-    fn t_id(column: &Node) -> u64 {
-        column.children[0].id
+        // The table's box is the new engine's: the room's width, its height, under the Container.
+        let r = rect(&out, tid);
+        assert_eq!((r.left(), r.top(), r.width(), r.height()), (0.0, 30.0, 300.0, 200.0), "{r:?}");
+        assert!(rect(&out, aid).bottom() <= r.top() + 0.5);
+        // The header's Text is inside it, in the cell the old renderer gives it (`bridge_draw`: tight to that cell,
+        // the old parent decided the size), laid out by SkParagraph and drawn as a texture, not as an egui text shape.
+        let l = rect(&out, label);
+        assert!(r.contains_rect(l) && l.top() > r.top(), "{l:?} in {r:?}");
+        assert!(!texts.iter().any(|t| t == "Edit Header 1"), "{texts:?}");
+        assert!(out.placed.iter().filter(|p| p.id == tid).count() == 1, "one Placed for the table");
     }
 
     /// An Expanded in a scrollable Column is an error in Flutter (unbounded height): the box is hatched and the

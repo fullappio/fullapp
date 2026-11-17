@@ -81,7 +81,7 @@ impl crate::layout::prim::CustomBox for YoutubeBox {
     }
     fn dry_layout(&self, c: crate::layout::Constraints) -> crate::layout::Size {
         let ratio = if c.max_w > c.max_h { self.screen } else { 16.0 / 9.0 };
-        crate::layout::reserved::aspect_ratio_size(c, ratio)
+        crate::layout::prim::basic::apply_aspect_ratio(ratio, c)
     }
 }
 
