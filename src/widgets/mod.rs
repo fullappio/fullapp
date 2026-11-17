@@ -4626,7 +4626,8 @@ mod tests {
     }
 
     /// The project of `specialised_g_widgets_export_as_before`: MuxBroadcasts, AdBanners, ChatPages, GenUIChats and
-    /// ChatPreviews in their main states (the online ones are stand-ins: FFEmbed), and a component holding one of each.
+    /// ChatPreviews in their main states (MuxBroadcast a stand-in, FFEmbed; the chats FFChat; the banners
+    /// FlutterFlowAdBanner), and a component holding one of each.
     fn specialised_g_project() -> Project {
         use crate::model::{ColorRef, Component, SizeMode, VarType, Variable};
         let mut p = Project::blank("SpecialisedG");
@@ -4634,7 +4635,7 @@ mod tests {
         p.app_state.push(Variable::new("name", VarType::String, "Ada"));
         p.app_state.push(Variable::new("count", VarType::Integer, "1"));
         p.app_state.push(Variable::new("tint", VarType::Color, "#FF5722"));
-        // AdMob and Mux set up in the settings (the export doesn't read them).
+        // AdMob and Mux set up in the settings (the export reads AdMob's: Show Test Ads, unset here, is on).
         for (key, value) in [("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-1~1"), ("admob.ios_app", "ca-app-pub-1~2"), ("mux.enabled", "true")] {
             p.settings.insert(key.into(), value.into());
         }
@@ -4652,7 +4653,7 @@ mod tests {
         mux.props.height_mode = SizeMode::Fill;
         kids.push(mux);
 
-        // AdBanner: new; another height (the stand-in stays 50); a width.
+        // AdBanner: new; another height and a width.
         kids.push(numbered(Kind::AdBanner, 9011));
         let mut ad = numbered(Kind::AdBanner, 9012);
         ad.props.height = 90.0;
@@ -4660,7 +4661,7 @@ mod tests {
         ad.props.width = 320.0;
         kids.push(ad);
 
-        // ChatPage: new; another hint and bubble colour (not exported) and height; the hint and colour from variables.
+        // ChatPage: new; another hint, bubble colour and height; the hint and colour from variables.
         kids.push(numbered(Kind::ChatPage, 9021));
         let mut chat = numbered(Kind::ChatPage, 9022);
         chat.props.hint = "Say hi".into();
@@ -4716,8 +4717,9 @@ mod tests {
     }
 
     /// MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews in their main states, the whole page file (and
-    /// again with two languages: the ChatPreview's texts translated), a component, flutter_flow_widgets.dart (FFEmbed)
-    /// and pubspec.yaml, as the generator wrote them before the five moved to the registry.
+    /// again with two languages: the ChatPreview's texts translated), a component, flutter_flow_widgets.dart (FFEmbed, FFChat,
+    /// FlutterFlowAdBanner) and pubspec.yaml (google_mobile_ads), as the generator wrote them since the chats and the
+    /// banner carry their settings (bugs of PLAN_MIGRATION.md, 17/11).
     #[test]
     fn specialised_g_widgets_export_as_before() {
         let mut p = specialised_g_project();

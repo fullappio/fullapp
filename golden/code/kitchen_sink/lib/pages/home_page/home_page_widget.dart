@@ -723,7 +723,7 @@ safeSetState(() { _ffValues['60'] = v; });
                 Expanded(flex: 1, child:
                   FFGoogleMap(lat: 13.106061, lng: -59.613158, zoom: 14.0, mapType: MapType.normal, style: null, width: double.infinity, height: 250.0, interactive: true, zooming: true, zoomButtons: true, gesturePreference: false, myLocation: false, compass: false, toolbar: false, traffic: false, markers: <LatLng>[], markerHue: BitmapDescriptor.hueViolet, centerOnMarkerTap: true),
                 ),
-                FFEmbed(kind: 'Ad banner', url: '', width: double.infinity, height: 50.0),
+                FlutterFlowAdBanner(width: double.infinity, height: 50.0, showsTestAd: true),
                 Lottie.network('https://lottie.host/2498d03a-d775-4d85-8b19-bba628542fe7/Tp1aSFKrW9.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
                 ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
                   child:
@@ -842,7 +842,7 @@ safeSetState(() { _ffValues['60'] = v; });
                   builder: (context, candidates, rejected) =>
                     Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: FlutterFlowTheme.of(context).primary), borderRadius: BorderRadius.circular(12.0))),
                 ),
-                FFEmbed(kind: 'AI chat', url: '', height: 420.0),
+                FFChat(ai: true, hintText: 'Ask me anything...', bubbleColor: FlutterFlowTheme.of(context).primary, height: 420.0),
                 TextFormField(
                   initialValue: (_ffValues['167'] ?? '').toString(),
                   focusNode: _ffFocus['167'],

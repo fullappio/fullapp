@@ -696,3 +696,316 @@ class _FFPdfViewerState extends State<FFPdfViewer> {
       );
 }
 "#;
+
+/// ChatPage and GenUI Chat (crate::widgets::chat), written when the project uses one. FlutterFlow's own chat runs on
+/// online services the export doesn't write (the group chat on the project's Firebase: FFChatManager, FFChatPage and
+/// the `chats` / `chat_messages` collections; GenUI Chat's agent on Firebase AI Logic). This is the chat's look as the
+/// canvas draws it: two sample bubbles, the user's in Bubble Color, and the message input with the Input hint. A
+/// message sent with the input joins the bubbles on this device only (nothing is sent anywhere).
+pub const CHAT_HELPER: &str = r#"
+/// A chat's look (ChatPage, GenUI Chat): sample bubbles and the message input. FlutterFlow's chat service isn't
+/// exported: a message sent here only joins the bubbles on this device.
+class FFChat extends StatefulWidget {
+  const FFChat({super.key, this.ai = false, required this.hintText, this.bubbleColor, this.height});
+  /// A GenUI Chat (its "✦ AI assistant" header), else a ChatPage.
+  final bool ai;
+  /// Input hint: the message input's hint.
+  final String hintText;
+  /// Bubble Color: the user's bubbles and the send button.
+  final Color? bubbleColor;
+  final double? height;
+
+  @override
+  State<FFChat> createState() => _FFChatState();
+}
+
+class _FFChatState extends State<FFChat> {
+  final controller = TextEditingController();
+  /// (sent by this user, text).
+  final List<(bool, String)> messages = [(false, 'Hi! How can I help?'), (true, 'Show me something nice.')];
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void send() {
+    final text = controller.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      messages.add((true, text));
+      controller.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final bubble = widget.bubbleColor ?? Colors.transparent;
+    return Container(
+      height: widget.height,
+      decoration: BoxDecoration(color: theme.primaryBackground, borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (widget.ai)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+            child: SizedBox(height: 16, child: Text('✦ AI assistant', style: TextStyle(color: theme.primary, fontSize: 14, fontWeight: FontWeight.bold))),
+          ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => ListView(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+              children: [
+                for (final (mine, text) in messages)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Align(
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62 + 24),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(color: mine ? bubble : theme.secondaryBackground, borderRadius: BorderRadius.circular(14)),
+                        child: Text(text, style: TextStyle(color: mine ? Colors.white : theme.primaryText, fontSize: 14)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          child: Container(
+            height: 44,
+            decoration: BoxDecoration(color: theme.secondaryBackground, borderRadius: BorderRadius.circular(22)),
+            child: Row(children: [
+              const SizedBox(width: 16),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  onSubmitted: (_) => send(),
+                  style: TextStyle(color: theme.primaryText, fontSize: 14),
+                  decoration: InputDecoration.collapsed(hintText: widget.hintText, hintStyle: TextStyle(color: theme.secondaryText, fontSize: 14)),
+                ),
+              ),
+              InkWell(
+                onTap: send,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: bubble, shape: BoxShape.circle),
+                  child: const Icon(Icons.send, color: Colors.white, size: 16),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+"#;
+
+/// A ChatPreview's time from a DateTime variable, as the original's FFChatPreview writes its last message's time
+/// (flutter_flow_chat_preview.dart `formattedDate`): within 30 minutes timeago's English ("a moment ago", "a minute
+/// ago", "5 minutes ago"), then the time of day today ("3:05 PM"), "Yesterday", else the month and day ("November
+/// 17"); "Unknown" without a time. Written when a ChatPreview's time is set from a DateTime variable.
+pub const CHAT_TIME_HELPER: &str = r#"
+/// A chat's last message time as FlutterFlow's chat preview shows it.
+String ffChatTime(DateTime? dateTime) {
+  if (dateTime == null) {
+    return 'Unknown';
+  }
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final yesterday = DateTime(now.year, now.month, now.day - 1);
+  final day = DateTime(dateTime.year, dateTime.month, dateTime.day);
+  if (dateTime.isAfter(now.subtract(const Duration(minutes: 30)))) {
+    // timeago.format (English messages; a time to come counts as now).
+    final seconds = now.difference(dateTime).inSeconds;
+    if (seconds < 45) return 'a moment ago';
+    if (seconds < 90) return 'a minute ago';
+    return '${(seconds / 60).round()} minutes ago';
+  }
+  if (today == day) {
+    return DateFormat.jm().format(dateTime);
+  }
+  if (yesterday == day) {
+    return 'Yesterday';
+  }
+  return DateFormat.MMMMd().format(dateTime);
+}
+"#;
+
+/// AdBanner (crate::widgets::embed): the original's FlutterFlowAdBanner (flutter_flow_ad_banner_template.dart) on
+/// google_mobile_ads, written when the project uses one, with the SDK's start-up (`ffAdMobInitialize`, called by
+/// main.dart: MobileAds.instance.initialize() and the original's adMobUpdateRequestConfiguration of admob_util).
+/// Differences, kept on purpose: the banner sits in a SizedBox of the widget's size (the original's loading box takes
+/// its parent's room), an infinite or unset side is the anchored adaptive banner's, a missing ad unit ID shows a
+/// message instead of failing on `!`, and nothing loads where AdMob doesn't run (web, desktop, `flutter test`): the
+/// box stays empty.
+pub const AD_BANNER_HELPER: &str = r#"
+/// Where AdMob runs: Android and iOS.
+bool get ffAdMobSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+/// Starts the Mobile Ads SDK with the project's AdMob settings (Child-directed setting, Users under the age of
+/// consent, Ad content filtering); nothing where AdMob doesn't run.
+void ffAdMobInitialize({bool childDirected = false, bool underAgeOfConsent = false, String? maxAdContentRating}) {
+  if (!ffAdMobSupported) return;
+  MobileAds.instance.updateRequestConfiguration(RequestConfiguration(
+    tagForChildDirectedTreatment: childDirected ? TagForChildDirectedTreatment.yes : null,
+    tagForUnderAgeOfConsent: underAgeOfConsent ? TagForUnderAgeOfConsent.yes : null,
+    maxAdContentRating: maxAdContentRating,
+  ));
+  MobileAds.instance.initialize();
+}
+
+/// AdBanner: an AdMob banner (Google's test banner while showsTestAd).
+class FlutterFlowAdBanner extends StatefulWidget {
+  const FlutterFlowAdBanner({
+    super.key,
+    this.width,
+    this.height,
+    required this.showsTestAd,
+    this.iOSAdUnitID,
+    this.androidAdUnitID,
+  });
+
+  final double? width;
+  final double? height;
+  final bool showsTestAd;
+  final String? iOSAdUnitID;
+  final String? androidAdUnitID;
+
+  @override
+  State<FlutterFlowAdBanner> createState() => _FlutterFlowAdBannerState();
+}
+
+class _FlutterFlowAdBannerState extends State<FlutterFlowAdBanner> {
+  static const AdRequest request = AdRequest();
+
+  BannerAd? _anchoredBanner;
+  AdWidget? adWidget;
+
+  /// This platform's ad unit: Google's test banner while showsTestAd, else the widget's (null while unset).
+  String? get adUnitId {
+    final isAndroid = Platform.isAndroid;
+    if (widget.showsTestAd) {
+      return isAndroid ? 'ca-app-pub-3940256099942544/6300978111' : 'ca-app-pub-3940256099942544/2934735716';
+    }
+    final id = isAndroid ? widget.androidAdUnitID : widget.iOSAdUnitID;
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (!ffAdMobSupported || adUnitId == null) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _createAnchoredBanner(context);
+    });
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    _anchoredBanner?.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ffAdMobSupported) {
+      return SizedBox(width: widget.width, height: widget.height);
+    }
+    var loadingText = 'Ad Loading... \n\n';
+    if (adUnitId == null) {
+      loadingText = 'Set the ${Platform.isAndroid ? 'Android' : 'iOS'} Ad Unit ID of this AdBanner, or turn on Show Test Ads in Settings > AdMob.';
+    } else if (widget.showsTestAd) {
+      loadingText +=
+          'If this takes a long time, you may have to check whether the ad is '
+          'being covered from a parent widget. For example, a larger width than '
+          'the device screen size or a large border radius encompassing the ad banner '
+          'may stop ads from loading.\n\n'
+          'If a full-width banner is desired for your app, leave the width and '
+          'height of the AdBanner widget empty. AdBanner will automatically '
+          'match the size of the banner to the device screen.';
+    }
+
+    return SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: _anchoredBanner != null && adWidget != null
+          ? Container(
+              alignment: Alignment.center,
+              width: _anchoredBanner!.size.width.toDouble(),
+              height: _anchoredBanner!.size.height.toDouble(),
+              child: adWidget,
+            )
+          : Container(
+              color: Colors.black,
+              alignment: Alignment.center,
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Text(
+                  loadingText,
+                  style: const TextStyle(
+                    fontSize: 10.0,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Future _createAnchoredBanner(BuildContext context) async {
+    // A side the widget doesn't fix (unset, or across the room: infinite) is the adaptive banner's.
+    final width = widget.width != null && widget.width!.isFinite ? widget.width : null;
+    final height = widget.height != null && widget.height!.isFinite ? widget.height : null;
+    final AdSize? size = width != null && height != null
+        ? AdSize(
+            height: height.toInt(),
+            width: width.toInt(),
+          )
+        : await AdSize.getAnchoredAdaptiveBannerAdSize(
+            Orientation.portrait,
+            (width ?? MediaQuery.sizeOf(context).width).truncate(),
+          );
+
+    if (size == null) {
+      debugPrint('Unable to get size of anchored banner.');
+      return;
+    }
+
+    final BannerAd banner = BannerAd(
+      size: size,
+      request: request,
+      adUnitId: adUnitId!,
+      listener: BannerAdListener(
+        onAdLoaded: (ad) {
+          debugPrint('$BannerAd loaded.');
+          if (mounted) {
+            setState(() => _anchoredBanner = ad as BannerAd);
+          }
+        },
+        onAdFailedToLoad: (ad, error) {
+          debugPrint('$BannerAd failedToLoad: $error');
+          ad.dispose();
+        },
+        onAdOpened: (Ad ad) => debugPrint('$BannerAd onAdOpened.'),
+        onAdClosed: (Ad ad) => debugPrint('$BannerAd onAdClosed.'),
+      ),
+    );
+    await banner.load();
+
+    adWidget = AdWidget(ad: banner);
+    if (mounted) {
+      setState(() {});
+    }
+    return;
+  }
+}
+"#;
