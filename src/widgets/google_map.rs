@@ -269,7 +269,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{prim::LeafRule, reserved};
     let (w, h) = reserved::dims(cx, &n.props);
-    reserved::sized(cx, n, w, h, LeafRule::Biggest)
+    reserved::painted_sized(cx, n, w, h, LeafRule::Biggest)
 }
 
 #[cfg(test)]

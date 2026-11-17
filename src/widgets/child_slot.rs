@@ -91,7 +91,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let filled = cx.components.last().and_then(|s| s.slots.iter().find(|(name, _)| *name == p.label)).and_then(|(_, slot)| slot.children.first().cloned());
     match filled {
         Some(content) => cx.child(&content),
-        None if cx.mode == crate::layout::Mode::Builder => reserved::leaf(cx, n, LeafRule::Fixed(Size::new(p.width as f64, p.height as f64))),
+        None if cx.mode == crate::layout::Mode::Builder => reserved::painted_leaf(cx, n, LeafRule::Fixed(Size::new(p.width as f64, p.height as f64))),
         None => compose::sized_box_shrink(&mut cx.tree, None),
     }
 }

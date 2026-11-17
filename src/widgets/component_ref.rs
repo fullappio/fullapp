@@ -236,7 +236,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let component = project.component(id).filter(|_| !cx.components.iter().any(|s| s.component == id));
     let Some(component) = component else {
         if cx.mode == crate::layout::Mode::Builder {
-            return reserved::leaf(cx, n, LeafRule::Fixed(Size::new(120.0, 40.0)));
+            return reserved::painted_leaf(cx, n, LeafRule::Fixed(Size::new(120.0, 40.0)));
         }
         return compose::sized_box_shrink(&mut cx.tree, None);
     };

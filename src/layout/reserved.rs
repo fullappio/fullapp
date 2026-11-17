@@ -1,8 +1,9 @@
-//! Step 7 of the phase 5 (conception § 3.5 last row, § 3.11): the widgets of packages and of the generated helpers
-//! (maps, media, web, PDF, charts, animations, calendar, chat, shaders, custom widgets…) get their **exact outer box**
-//! from the exported code — the `SizedBox`, `Container`, `AspectRatio` or the package's own default it writes — and
-//! their content is a reserved place: what the old renderer draws for them, in that box (`Special::Reserved`, drawn by
-//! `Renderer::draw_reserved`). The helpers here are what those widgets' `build` share.
+//! Step 7 of the phase 5 (conception § 3.5 last row, § 3.11, § 3.18): the widgets of packages and of the generated
+//! helpers (maps, media, web, PDF, charts, animations, calendar, chat, shaders, custom widgets…) get their exact outer
+//! box from the exported code — the `SizedBox`, `Container`, `AspectRatio` or the package's own default it writes —
+//! and their content is built by the new engine: the package's composition (boxes, paragraphs), what it paints
+//! (`layout::sketch`), or, for what only the running app has (a video, a web page, a map), the widget's own `paint`
+//! (`widgets::platform_paint`). The helpers here are what those widgets' `build` share.
 
 use super::build::{BuildCx, Special};
 use super::compose;
@@ -12,8 +13,8 @@ use super::tree::BoxId;
 use crate::model::{Kind, Node, Props};
 use std::rc::Rc;
 
-/// The node as the old renderer draws its content in a box the new engine placed: its padding, opacity and
-/// page-load animations are already the wrappers' (`layout::wrap`), so they are left out here.
+/// The node as its widget's `paint` reads it in the box the new engine placed: its padding, opacity and page-load
+/// animations are already the wrappers' (`layout::wrap`), so they are left out here.
 fn content_node(n: &Node) -> Node {
     let mut c = n.clone();
     c.props.padding = [0.0; 4];
@@ -23,9 +24,10 @@ fn content_node(n: &Node) -> Node {
     c
 }
 
-/// Marks `b` as the reserved place of `n`'s content (drawn by the old renderer in `b`'s rectangle).
-pub fn content(cx: &mut BuildCx, n: &Node, b: BoxId) -> BoxId {
-    cx.special.insert(b, Special::Reserved(Rc::new(content_node(n)), cx.depth));
+/// `b` painted by its widget's `paint` (`widgets::paint_part`, part `part`) with the node `build` received (conception
+/// § 3.18: what only the running app has, and the editor's placeholders).
+pub fn painted(cx: &mut BuildCx, n: &Node, b: BoxId, part: u8) -> BoxId {
+    cx.special.insert(b, Special::Paint(Rc::new(content_node(n)), part));
     let o = &mut cx.tree.node_mut(b).origin;
     if o.flutter.is_empty() || o.flutter == "RenderBox" {
         o.flutter = n.kind.label();
@@ -33,43 +35,16 @@ pub fn content(cx: &mut BuildCx, n: &Node, b: BoxId) -> BoxId {
     b
 }
 
-/// A reserved leaf with a layout rule of its own.
-pub fn leaf(cx: &mut BuildCx, n: &Node, rule: LeafRule) -> BoxId {
+/// A painted leaf with a layout rule of its own.
+pub fn painted_leaf(cx: &mut BuildCx, n: &Node, rule: LeafRule) -> BoxId {
     let b = compose::leaf(&mut cx.tree, rule);
-    content(cx, n, b)
+    painted(cx, n, b, 0)
 }
 
-/// `SizedBox(width:, height:)` around a reserved leaf: the helpers' `SizedBox(width: widget.width, height:
-/// widget.height, child: <package widget>)`, the package widget taking `inner` (a platform view or a `Center` takes
-/// the room it is given: `Biggest`).
-pub fn sized(cx: &mut BuildCx, n: &Node, w: Option<f64>, h: Option<f64>, inner: LeafRule) -> BoxId {
-    let l = leaf(cx, n, inner);
+/// `SizedBox(width:, height:)` around a painted leaf taking `inner`.
+pub fn painted_sized(cx: &mut BuildCx, n: &Node, w: Option<f64>, h: Option<f64>, inner: LeafRule) -> BoxId {
+    let l = painted_leaf(cx, n, inner);
     compose::sized_box(&mut cx.tree, w, h, Some(l))
-}
-
-/// A reserved leaf as big as the old renderer measures the widget (a package laying out text or data the canvas
-/// doesn't lay out itself: a DataTable, a custom widget…): its natural size, constrained.
-pub fn measured(cx: &mut BuildCx, n: &Node) -> BoxId {
-    let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(MeasuredBox { id: n.id, legacy: super::legacy::LegacyBox::new(&content_node(n)) })), None, "RenderBox");
-    content(cx, n, b)
-}
-
-/// The old renderer's measure of a node, without the new engine (its kind is migrated: `canvas::unrouted`).
-struct MeasuredBox {
-    id: u64,
-    legacy: super::legacy::LegacyBox,
-}
-
-impl CustomBox for MeasuredBox {
-    fn name(&self) -> &'static str {
-        "Reserved"
-    }
-    fn dry_layout(&self, c: Constraints) -> Size {
-        super::canvas::unrouted(self.id, || self.legacy.dry_layout(c))
-    }
-    fn intrinsic(&self, dim: Intrinsic, extent: f64) -> f64 {
-        super::canvas::unrouted(self.id, || self.legacy.intrinsic(dim, extent))
-    }
 }
 
 /// The single child of a wrapper (`Gen::child_of`: `[child][0]`), or `const SizedBox()` without one (no size of its
@@ -137,20 +112,22 @@ pub fn dims(cx: &BuildCx, p: &Props) -> (Option<f64>, Option<f64>) {
     (cx.dimension(p, "width", p.width_mode, p.width), cx.dimension(p, "height", p.height_mode, p.height))
 }
 
-/// `ClipRRect › Image.network(url, width:, height:, fit:)` (a Media Display's picture, a Static Map): the picture's
-/// size comes from the media cache when a side is free.
-pub fn image(cx: &mut BuildCx, n: &Node, url: &str, w: Option<f64>, h: Option<f64>) -> BoxId {
+/// `ClipRRect(borderRadius:) › Image.network(url, width:, height:, fit:)` (a Media Display's picture, a Static Map):
+/// the picture's size comes from the media cache when a side is free; the picture is the engine's `RenderImage`
+/// (`Special::Image`, the media cache's texture, clipped to the radius).
+pub fn image(cx: &mut BuildCx, url: &str, w: Option<f64>, h: Option<f64>, fit: crate::model::ImageFit, radius: f64) -> BoxId {
+    let source = cx.rt.resolve(url).trim().to_string();
     let natural = if w.is_some() && h.is_some() {
         None
     } else {
-        match crate::media::load(&cx.ctx, cx.rt.resolve(url).trim()) {
+        match crate::media::load(&cx.ctx, &source) {
             crate::media::ImageState::Ready(_, [iw, ih]) if iw > 0 && ih > 0 => Some(Size::new(iw as f64, ih as f64)),
             _ => None,
         }
     };
     let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(crate::widgets::image::ImageBox { width: w, height: h, natural })), None, "RenderImage");
-    let b = content(cx, n, b);
-    compose::proxy(&mut cx.tree, super::tree::Paint::None, Some(b), "ClipRRect")
+    cx.special.insert(b, Special::Image { source, fit, radius });
+    compose::proxy(&mut cx.tree, super::tree::Paint::Clip { radius: (radius > 0.0).then_some([radius; 4]), oval: false }, Some(b), "ClipRRect")
 }
 
 /// One axis of a [`RuleBox`].
@@ -181,7 +158,7 @@ fn axis(d: Dim, min: f64, max: f64) -> f64 {
 
 impl CustomBox for RuleBox {
     fn name(&self) -> &'static str {
-        "Reserved"
+        "RenderBox"
     }
     fn dry_layout(&self, c: Constraints) -> Size {
         Size::new(axis(self.w, c.min_w, c.max_w), axis(self.h, c.min_h, c.max_h))
@@ -193,12 +170,6 @@ impl CustomBox for RuleBox {
             _ => 0.0,
         }
     }
-}
-
-/// A reserved leaf following `w` and `h`.
-pub fn rule(cx: &mut BuildCx, n: &Node, w: Dim, h: Dim) -> BoxId {
-    let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(RuleBox { w, h })), None, "RenderBox");
-    content(cx, n, b)
 }
 
 /// The paragraph spec of a text in a theme style with a widget's text settings (`style::span`), as `Text(…)` lays
@@ -244,13 +215,6 @@ pub fn span_text(cx: &mut BuildCx, span: super::text::Span, align: super::text::
     let b = compose::paragraph(&mut cx.tree, paragraph);
     cx.tree.node_mut(b).origin.flutter = "Text";
     b
-}
-
-/// The height of a one-style text laid out at `width` (a text the canvas doesn't place itself but whose height
-/// sizes a package's box: a calendar's rows, a player's title).
-pub fn text_height(cx: &BuildCx, p: &Props, text: String, width: f64) -> f64 {
-    let spec = paragraph_spec(cx, p, text);
-    cx.text.shape(&spec).layout(width).height()
 }
 
 /// The props of a theme style alone (`FlutterFlowTheme.of(context).titleMedium`, no override).

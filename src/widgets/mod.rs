@@ -66,6 +66,7 @@ pub mod page_view;
 pub mod panel;
 pub mod pin_code;
 pub mod place_picker;
+pub mod platform_paint;
 pub mod placeholder_widget;
 pub mod progress_bar;
 pub mod radio_button;
@@ -180,6 +181,10 @@ pub fn paint_part(r: &mut crate::render::Renderer, n: &Node, part: u8, rect: egu
         Kind::DropDown => drop_down::paint(r, n, part, rect),
         Kind::PinCode => pin_code::paint(r, n, part, rect),
         Kind::Signature => signature::paint(r, n, part, rect),
+        Kind::CustomWidget | Kind::ComponentRef | Kind::ChildSlot | Kind::ConditionalBuilder | Kind::LottieAnimation | Kind::MediaDisplay
+        | Kind::ShaderFill | Kind::YoutubePlayer | Kind::VideoPlayer | Kind::WebView | Kind::PdfViewer | Kind::GoogleMap | Kind::StaticMap => {
+            platform_paint::paint(r, n, part, rect)
+        }
         _ => {}
     }
 }

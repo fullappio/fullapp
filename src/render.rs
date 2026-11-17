@@ -1052,16 +1052,6 @@ impl<'a> Renderer<'a> {
         Some(copies)
     }
 
-    /// The content of a box the new engine sized (crate::layout::reserved): drawn as before, in that box, without
-    /// the `Placed` the old drawing adds (the new engine gives the node's).
-    pub fn draw_reserved(&mut self, n: &Node, rect: Rect, depth: usize) {
-        let before = self.out.len();
-        crate::layout::canvas::unrouted(n.id, || self.draw(n, rect, depth));
-        let drawn = self.out.split_off(before);
-        // Its children drawn with it (a table's cells) keep theirs.
-        self.out.extend(drawn.into_iter().filter(|p| p.id != n.id));
-    }
-
     pub fn draw(&mut self, n: &Node, rect: Rect, depth: usize) {
         if crate::layout::canvas::routes(self, n) { return crate::layout::canvas::bridge_draw(self, n, rect, depth); }
         if n.props.spec.contains_key("generator") {

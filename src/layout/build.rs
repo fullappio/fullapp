@@ -79,9 +79,6 @@ pub enum Special {
     /// A part of a widget it draws itself (a Checkbox's box, a Switch, a star of a RatingBar…): `widgets::<w>::paint`
     /// with the box's rectangle (conception § 3.7). The `u8` says which part.
     Paint(Rc<Node>, u8),
-    /// The content of a widget whose box the new engine sizes and whose drawing stays the old renderer's (a package
-    /// widget: map, video, chart…, conception § 3.5 last row), with its depth in the widget tree (`layout::reserved`).
-    Reserved(Rc<Node>, usize),
     /// What a widget paints itself (a `CustomPainter`, a package's render object): its ops from the box's rectangle,
     /// at paint (`layout::sketch`).
     Sketch(super::sketch::SketchFn),

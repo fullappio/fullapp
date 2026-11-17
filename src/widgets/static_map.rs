@@ -144,13 +144,28 @@ fn rules(_: &crate::model::Project, n: &Node) -> Vec<(u8, String)> {
     vec![]
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `ClipRRect › Image.network(<Mapbox URL>,
-/// width:, height:)`, the size always written (the stored one when automatic); the map reserved.
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `ClipRRect(borderRadius:) ›
+/// Image.network(<Mapbox URL>, width:, height:, fit:)`, the size always written (the stored one when automatic): the
+/// very picture the app loads (the URL `code()` writes, a variable's value read in the runtime), clipped to the radius.
+/// Without a key the editor shows the original builder's message instead (`platform_paint`); the app, a picture that
+/// doesn't load.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::model::ImageFit as Fit;
     let p = &n.props;
     let (w, h) = crate::layout::reserved::dims(cx, p);
     let (w, h) = (w.unwrap_or(p.width as f64), h.unwrap_or(p.height as f64));
-    crate::layout::reserved::image(cx, n, "", Some(w), Some(h))
+    if cx.mode == crate::layout::Mode::Builder && crate::widget_specs::text(p, n.kind, "key").trim().is_empty() && !p.bindings.contains_key("key") {
+        return crate::layout::reserved::painted_sized(cx, n, Some(w), Some(h), crate::layout::prim::LeafRule::Biggest);
+    }
+    let call = code(&Gen::new(cx.project), n).flat();
+    let after = |marker: &str| call.split_once(marker).map(|(_, rest)| rest.to_string());
+    let url = after("Image.network('").or_else(|| after("imageUrl: '")).and_then(|rest| rest.split_once('\'').map(|(u, _)| u.to_string())).unwrap_or_default();
+    // A variable's `${…}`: its value in the runtime (`{{…}}`, as a text field reads it).
+    let url = url.replace("${", "{{").replace('}', "}}").replace("}}}}", "}}");
+    let radius = after("BorderRadius.circular(").and_then(|r| r.split_once(')').and_then(|(v, _)| v.trim().parse::<f64>().ok())).unwrap_or(0.0);
+    let fit_name = after("fit: BoxFit.").map(|f| f.chars().take_while(|c| c.is_alphanumeric()).collect::<String>()).unwrap_or_else(|| "cover".into());
+    let fit = [Fit::Cover, Fit::Contain, Fit::Fill, Fit::FitWidth, Fit::FitHeight, Fit::None, Fit::ScaleDown].into_iter().find(|f| f.dart() == fit_name).unwrap_or(Fit::Cover);
+    crate::layout::reserved::image(cx, &url, Some(w), Some(h), fit, radius)
 }
 
 #[cfg(test)]
