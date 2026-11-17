@@ -1,0 +1,638 @@
+# Phase 5 · Moteur de mise en page exact · conception · 17 novembre 2026
+
+Objet : porter le protocole de mise en page de Flutter (contraintes descendantes, tailles montantes, placement par le
+parent) dans le canevas Rust, branché sur le registre `src/widgets/`, pour que le canevas place les widgets intégrés
+exactement comme Flutter, à froid. Aucune ligne de l'application n'est changée par ce document.
+
+Références : Flutter **3.38.9** du SDK local (`/Users/appmonster/development/flutter`, framework `67323de285`,
+Dart 3.10.8). Chemins Flutter relatifs à `packages/flutter/lib/src/`. Lignes de FlowCraft relevées le 17/11 dans
+`app/src/` (d'autres agents modifient `render.rs` en ce moment : les numéros peuvent glisser de quelques lignes).
+
+## 0 · En bref
+
+- Aujourd'hui le canevas **mesure de bas en haut** avec une seule borne (`Renderer::size(n, max_w, max_h)`), puis
+  **corrige après coup** (étirement, Expanded, « fill ») sans refaire la mise en page de l'enfant, et ré-mesure à
+  chaque niveau pendant le dessin. Une vingtaine d'heuristiques imitent les captures du builder FlutterFlow.
+- Cible : un **arbre de boîtes primitives** (portage des `RenderObject` de Flutter : ConstrainedBox, Padding, Align,
+  Flex, Stack, Wrap, Paragraph…) construit à partir de chaque `Node` par une fonction `build` du registre, qui suit
+  la composition écrite par `code()` (le Dart exporté est la source de vérité). Une passe de mise en page, en pixels
+  logiques (dp), en `f64`, puis une **liste de dessin** en dp que le canevas egui met à l'échelle du zoom.
+- Le texte passe par une interface (`TextEngine`) : egui maintenant, SkParagraph ensuite si l'essai de l'autre agent
+  le justifie. La logique de `TextPainter` (largeur `parent`, alignement, ellipsis, maxLines) est portée une fois,
+  hors moteur.
+- Cohabitation : un widget sans `build` est une feuille « Legacy » mesurée et dessinée par l'ancien code ; un widget
+  migré dans un parent ancien est appelé par le nouveau moteur. Interrupteur `exact_canvas` jusqu'à la bascule.
+- Chaque étape est gardée par T6 en deux temps : **boîtes** (rectangles par widget, tolérance 0,5 dp) puis **pixels**.
+- Estimation : ≈ 12 semaines-personne, 8 à 10 semaines de calendrier avec agents en parallèle ; les familles 1, 2 et
+  le défilement (l'essentiel des pages) à 100 % T6-boîtes en ≈ 6 semaines. Risque n° 1 : les métriques du texte.
+
+---
+
+## 1 · Le canevas aujourd'hui
+
+### 1.1 Chaîne d'appel
+
+1. `canvas::editor` (canvas.rs:530) calcule l'appareil et l'échelle `s` (zoom), puis appelle
+   `screen::draw_screen` (screen.rs:234) avec `ScreenArgs { viewport: dsize, s, scroll: app.canvas_scroll, … }`.
+   Pour un composant : `Renderer::size(&root, dsize.x, f32::INFINITY)` (canvas.rs:549-552) donne la taille du cadre.
+2. `draw_screen` dessine le fond, la barre d'état, l'AppBar, la barre de navigation (un composant de barre est mesuré
+   par `r.size(&component.root, screen.width(), 240·s)`, screen.rs:394), puis le corps :
+   `r.size(a.root, body.width(), body.height())` et `r.draw(a.root, Rect(body.min − scroll, size))`
+   (screen.rs:440-452). `out.content_h = size.y` sert au défilement du cadre à la molette (canvas.rs:596-600).
+3. `Renderer` (render.rs:97) porte `s`, `viewport` (taille logique de l'appareil, pour les %), `preview`, le
+   `Runtime` (valeurs d'état, défilements), et remplit `out: Vec<Placed>` (id, kind, rect, depth, accepts,
+   in_component, scroll_extent : render.rs:85) que la sélection, le glisser-déposer, les poignées de
+   redimensionnement et le défilement utilisent.
+
+### 1.2 La mesure : `size` puis `content_size`
+
+`Renderer::size(n, max_w, max_h)` (render.rs:571-645) :
+- résout les nœuds générés (`builder_copies`, `expand_dynamic`), les liaisons, la visibilité ;
+- retire la marge « extérieure » (`outer_pad`, render.rs:519 ; liste `padding_outside`, render.rs:176) ;
+- largeur fixe `(p.width·s).min(max_w)` (render.rs:603), Fill = `max_w` si fini (render.rs:604), % de l'écran ;
+- hauteur : idem, plus `column_max` (render.rs:631) : une Column Auto non défilante prend toute la hauteur finie ;
+- `passes_room` (render.rs:637) : Row, Stack et Container « donnent leur place » en hauteur à leurs enfants ;
+- appelle `content_size(n, inner_w, inner_h)` (render.rs:647) — un `match` par `Kind`, complété par
+  `extra::content_size` (extra.rs:855) pour les familles 5 à 7 — puis borne le résultat à `max_w` / `max_h`
+  (render.rs:641-643) et rajoute la marge extérieure.
+
+`content_size` est un mélange de vraies mises en page (Column, Row, Stack, Wrap, Grid) et de tailles relevées sur
+des captures du builder FlutterFlow (TextField 300×50, ListTile 320×52/64, Checkbox 32/40, Switch 52×48,
+CountController 140×46, Chart 220 de haut, `wf = 300` quand la largeur est infinie, extra.rs:858…).
+
+Column / Row : `column_sizes` (render.rs:906) et `row_sizes` (render.rs:957) font deux passes (enfants sans flex,
+puis partage de la place libre entre Expanded / Flexible) ; `draw_column` (render.rs:1934) et `draw_row`
+(render.rs:2045) recalculent tout, placent avec `main_offsets` (render.rs:1921), gèrent le défilement (offset tiré
+du `Runtime`, clip, `scroll_extent`) et la bande de débordement (`overflow_band`, port de
+`DebugOverflowIndicatorMixin`).
+
+### 1.3 Le dessin
+
+`Renderer::draw` (render.rs:1020) → `draw_inner` (render.rs:1088) : pousse le `Placed`, dessine la décoration
+commune (Container / Card : ombre egui, fond, dégradé, bordure, render.rs:1112-1130), puis un `match` par `Kind`
+qui, pour les conteneurs, **re-mesure** chaque enfant (`self.size(c, …)`, render.rs:1549, 1596…) et le dessine dans
+le rectangle obtenu. Le texte est un `Galley` egui mis en page à la taille `police × s` (render.rs:1134-1155).
+
+### 1.4 Écarts avec Flutter
+
+| # | Sujet | Canevas actuel | Flutter | Effet visible |
+|---|---|---|---|---|
+| 1 | Contraintes | Une borne max par axe (`size(n, max_w, max_h)`, render.rs:571) ; aucune borne min | `BoxConstraints` min/max sur les deux axes (rendering/box.dart) ; une contrainte serrée impose la taille | Les cas « serrés » sont rattrapés au cas par cas (lignes 3 à 5) |
+| 2 | Retouches après mesure | Étirement : `sz.x = w` (render.rs:927-929, 2055) ; Expanded : `sz.y = ch` (render.rs:942) ; `fill_child` (render.rs:1550-1553) | L'enfant est **mis en page** avec la contrainte serrée (flex.dart `_constraintsForFlexChild`, `_constraintsForNonFlexChild`) | Ce qui est dedans (texte centré, Column enfant, Align) est calculé pour une autre taille que celle dessinée |
+| 3 | Mesures répétées | `size` en mesure, à nouveau dans `draw_*`, `column_sizes` deux fois dans `draw_column` (render.rs:1938-1945) | Une mise en page par image, résultats gardés | Coût exponentiel en profondeur ; deux heuristiques qui divergent entre mesure et dessin |
+| 4 | Taille fixe | `min(max_w)` pour **tout** widget ayant `width_mode` (render.rs:603) | Seul le code qui écrit `width:` contraint (Container, Image, SizedBox de Button…) ; `ConstrainedBox.enforce` borne entre min **et** max du parent | Une largeur stockée mais non exportée (Column, Text…) est dessinée ; un parent serré ne gagne pas |
+| 5 | Fill | `max_w` si fini, sinon contenu (render.rs:604) | `double.infinity` → `tighten(width: ∞)` = `maxWidth` ; si non borné : taille infinie, erreur | Fill dans un Row ou une liste horizontale : silencieux ici, erreur dans l'app |
+| 6 | Column `mainAxisSize.max` | `column_max` seulement si Auto, borné, non défilant (render.rs:631) ; largeur = plus large enfant (render.rs:783) | `idealMainSize = maxMainSize` si borné ; taille finale `constraints.constrain(…)` : la **min** du parent compte en largeur aussi (flex.dart `_computeSizes`) | Column dans un parent serré en largeur : pleine largeur dans Flutter, étroite ici |
+| 7 | Place transmise | `passes_room` pour Row / Stack / Container (render.rs:637) | Tout parent transmet ses contraintes ; c'est l'enfant qui décide | Heuristique qui rate les autres parents (Card, Padding, AspectRatio…) |
+| 8 | Container avec enfant | Taille de l'enfant + padding (render.rs:766-772) | Le Container exporté écrit **toujours** `alignment:` quand il a un enfant (widgets/container.rs:450) → `Align` sans facteurs → **prend toute la place bornée** (shifted_box.dart `RenderPositionedBox.performLayout`) | Un Container sans largeur dans une Column s'étend sur toute la largeur dans l'app, pas ici |
+| 9 | Container vide | `Vec2::ZERO` (render.rs:770) | `LimitedBox(0,0, ConstrainedBox(expand))` : 0 si non borné, **toute la place** si borné (widgets/container.dart `build`) | Container vide dans un Stack dimensionné ou un Expanded : rempli dans l'app |
+| 10 | Bordure du Container | Dessinée « à l'intérieur », l'enfant ne bouge pas (render.rs:1127) | `decoration.padding` = largeur de la bordure, ajoutée au padding (`_paddingIncludingDecoration`) | Enfant décalé de la largeur de bordure dans l'app |
+| 11 | `constraints:` du Container | Ignoré (minWidth… jamais lus par render.rs) | `ConstrainedBox` extérieur (container.dart), `tighten` avec width/height | Min/Max Width/Height du panneau sans effet sur le canevas |
+| 12 | Enfants d'un Row | Chacun reçoit la place **restante** (`avail = w − used − gaps`, render.rs:975) | Enfant sans flex : `BoxConstraints(maxHeight: …)`, **largeur non bornée** (flex.dart:881) | Un long Text dans un Row se replie ici, déborde (bande jaune et noire) dans l'app |
+| 13 | Espacement | `spacing` ajouté entre enfants, `main_offsets` sur n enfants (render.rs:1921, 2073) | Le code écrit `].divide(SizedBox(height: s))` (widgets/flex.rs:304, `ListDivideExt.divide`, codegen.rs:1983) : les SizedBox sont **des enfants** ; `.addToStart/End` aussi | spaceBetween / Around / Evenly répartissent la place sur 2n−1 (+2) enfants dans l'app, sur n ici |
+| 14 | Flex non borné | Les flex sont ignorés si la hauteur est infinie (render.rs:921) | Erreur « RenderFlex children have non-zero flex but incoming height constraints are unbounded » (flex.dart `_debugCheckConstraints`) sauf `min` + Flexible | L'app casse, le canevas ne dit rien |
+| 15 | Align (`align_self`) | Positionne l'enfant dans la place de son parent, cas spéciaux pour Expanded (render.rs:1970, 1977, 2066) ; la taille mesurée reste celle de l'enfant | `Align` prend toute la place bornée (shrinkWrap seulement si non borné ou facteur) | Column contenant un enfant aligné : pleine largeur dans l'app, étroite ici |
+| 16 | Stack | Taille = plus grand enfant (render.rs:791-797) | Idem pour des contraintes `loosen()`, mais un enfant Align / Container avec enfant / Container vide remplit → la Stack prend toute la place ; sans contrainte bornée : erreur (stack.dart `_computeSize`) | Stack avec un enfant aligné : pleine taille dans l'app |
+| 17 | Padding extérieur | Liste `padding_outside` (render.rs:176) ; les autres (Stack, Row, Column, Text…) ont leur padding **dans** leur taille fixe | `Gen::node_inner` met `Padding(…)` **autour** de tout sauf Container, Card, Button (codegen.rs:594) | Stack de 200 de large avec 16 de marge : 232 dans l'app, 200 ici (Stack exporte `Container(width:)`, widgets/stack.rs:53) |
+| 18 | Wrap | Même espacement sur les deux axes, ni `runSpacing`, ni alignements, ni direction (render.rs:807-810, `flow_size` render.rs:2186) | `RenderWrap._computeRuns` / `_positionChildren` (wrap.dart:734, 790), tolérance `precisionErrorTolerance` ; largeur = `constraints.constrain(…)` | Lignes et positions différentes dès que Run Spacing ou un alignement est réglé |
+| 19 | Texte | Largeur = ligne la plus longue ; tolérance +1,5 px pour ne pas replier (render.rs:662, 1141) | `TextWidthBasis.parent` : largeur = `clamp(maxIntrinsicWidth, min, max)` → un texte replié prend **toute** la largeur max (painting/text_painter.dart `_contentWidthFor`) ; `textAlign` décale dans cette largeur | Alignement center/end d'un texte sur plusieurs lignes ; largeur d'un parent qui épouse le texte |
+| 20 | Zoom dans la mesure | Toutes les longueurs multipliées par `s` pendant la mesure (render.rs:603, 670…) ; texte mis en page à `taille × s` | Mise en page en pixels logiques, le zoom est une transformation | Les retours à la ligne peuvent changer avec le zoom |
+| 21 | AspectRatio | `wf / aspect`, `wf = 300` si non borné (extra.rs:858, 892) | `_applyAspectRatio` (proxy_box.dart) : serré → `smallest` ; sinon largeur max, puis bornes max/min dans l'ordre | AspectRatio dans un parent borné en hauteur |
+| 22 | Card | Marge 4 en dur (render.rs:760, 1100) ; vide = 100×100 (builder) | Marge M3 `EdgeInsets.all(4)` (material/card.dart:257) ; vide = `Material` sans enfant = `smallest` | Juste pour la marge ; le 100×100 est une aide du builder (§ 3.8) |
+| 23 | Button | Texte + icône + padding (render.rs:664) | `FFButtonWidget` → `SizedBox(width?, height)` → `ElevatedButton` : `minimumSize` 64×40 (M3), `_InputPadding` 48×48 sur mobile, `Align(widthFactor: 1, heightFactor: 1)` (material/button_style_button.dart:473-600) | Bouton court plus étroit ici ; bouton plus bas que 48 entouré d'une zone tactile dans l'app |
+| 24 | Widgets « à taille relevée » | Constantes des captures (render.rs:720-760, extra.rs:858-955) | Chaque widget a sa composition (InputDecorator, `_RenderListTile`, Checkbox 18 + padding…) | Tailles justes dans le cas capturé, fausses ailleurs |
+| 25 | Défilement | `bounded` heuristique dans `draw_column` (render.rs:1938) ; défilement du cadre entier (`canvas_scroll`) | `SingleChildScrollView` : enfant à hauteur non bornée (widgets/single_child_scroll_view.dart `_getInnerConstraints`) ; ListView `shrinkWrap: true` (widgets/list_view.rs:520) : `RenderShrinkWrappingViewport` = `constrainHeight(contenu)` (rendering/viewport.dart:1937) | Proche, mais Expanded dans un défilant et ListView sans hauteur ne se comportent pas pareil |
+| 26 | Divider dans un Row | Largeur = place restante (render.rs:700) | `SizedBox(height: 16, child: Center(Container(height: t)))` : largeur 0 si non bornée | Divider invisible dans un Row de l'app |
+| 27 | Image | Taille naturelle, ratio maison (render.rs:677-697) | `RenderImage._sizeForConstraints` (rendering/image.dart) : `tightFor(width, height).enforce(c)`, puis `constrainSizeAndAttemptToPreserveAspectRatio` ; 0×0 avant chargement sans width/height | Images sans taille : écart avec l'app et selon le chargement |
+
+Ces écarts ne sont pas des erreurs de soin : le canevas a été calé sur des captures. Le builder FlutterFlow est
+lui-même une app Flutter (web) ; ses captures sont donc des mises en page Flutter, et un moteur exact les retrouve
+toutes, sauf les **aides du builder** (indices des widgets vides, copies d'une liste générée, Badge 70×26), qui
+restent des substitutions de l'éditeur (§ 3.8).
+
+---
+
+## 2 · Les règles de Flutter à porter
+
+### 2.1 `BoxConstraints` (rendering/box.dart)
+
+- Quatre bornes `minWidth ≤ maxWidth`, `minHeight ≤ maxHeight`, max pouvant valoir ∞ ; serré = min == max.
+- Constructeurs : `tight(size)`, `loose(size)` (min 0), `tightFor(width?, height?)` (∞ pour les axes absents),
+  `tightForFinite`, `expand(width?, height?)`.
+- Opérations : `deflate(edges)` (retire le padding, min ≥ 0), `loosen()` (min à 0), `enforce(outer)` (chaque borne
+  **clampée** dans `[outer.min, outer.max]` : box.dart:222), `tighten(width?, height?)` (clamp dans les bornes),
+  `flipped`, `widthConstraints()` / `heightConstraints()`, `constrain(size)` / `constrainWidth` / `constrainHeight`,
+  `constrainDimensions`, `constrainSizeAndAttemptToPreserveAspectRatio` (images), `biggest`, `smallest`.
+- Protocole : `parent.performLayout` appelle `child.layout(c)` ; l'enfant fixe `size` (qui satisfait `c`) ; le parent
+  écrit `parentData.offset`. Variantes « sèches » : `computeDryLayout` (même calcul, sans effet), intrinsèques
+  `computeMin/MaxIntrinsicWidth/Height(extent)`, ligne de base `computeDistanceToActualBaseline` /
+  `computeDryBaseline`. `ChildLayoutHelper.layoutChild` / `dryLayoutChild` permettent d'écrire un seul algorithme pour
+  les deux (Flex, Stack, Wrap le font) : on fera de même.
+
+### 2.2 `RenderFlex` (rendering/flex.dart) — Row, Column, Flex
+
+`_computeSizes` (flex.dart:1106) puis `performLayout` (flex.dart:1241) :
+1. `maxMainSize` = max de l'axe principal ; `canFlex = maxMainSize.isFinite`.
+2. Contrainte des enfants sans flex (`_constraintsForNonFlexChild`, flex.dart:881) : axe croisé `maxCross` du parent
+   (serré à `maxCross` si `stretch`), **axe principal non borné**, min 0.
+3. Première passe : enfants sans flex (ou tous si `!canFlex`) mis en page ; `accumulatedSize` = somme sur l'axe
+   principal (en partant de `spacing × (n−1)`), max sur l'axe croisé ; total des flex.
+4. `spacePerFlex = max(0, maxMainSize − accumulé) / totalFlex` (un seul calcul, pas de « reste au dernier »).
+   Deuxième passe : enfant flex → `_constraintsForFlexChild` (flex.dart:901) : max = `spacePerFlex × flex`, min =
+   max si `FlexFit.tight` (Expanded) sinon 0 (Flexible) ; axe croisé comme 2.
+5. `idealMainSize` = `maxMainSize` si `mainAxisSize.max` et borné, sinon l'accumulé ; taille =
+   `constraints.constrain(ideal, maxCrossDesEnfants)` (`_AxisSize.applyConstraints`) : les min du parent gagnent sur
+   les deux axes.
+6. `mainAxisFreeSpace = taille − accumulé` ; `_overflow = max(0, −free)` (bande de débordement + clip en peinture).
+7. Placement : `MainAxisAlignment._distributeSpace(free, n, flipped, spacing)` (flex.dart:228) — start, end, center,
+   spaceBetween (n<2 → start), spaceAround (n=0 → start), spaceEvenly ; axe croisé
+   `_getChildCrossAxisOffset` (flex.dart:351) : start 0, center free/2, end free, stretch 0.
+8. Cas subtils : flex avec axe principal non borné → erreur si `mainAxisSize.max` **ou** `FlexFit.tight` (sinon
+   Flexible est traité comme un enfant ordinaire) ; `stretch` avec axe croisé non borné → `tightFor(∞)` → erreur ;
+   `verticalDirection` / `textDirection` inversent l'ordre (non utilisés par l'export, LTR et `down`) ;
+   `CrossAxisAlignment.baseline` (ascent + descent ajoutés à l'axe croisé) : l'export ne le propose pas, à garder
+   pour plus tard. **Spacer** = `Expanded(flex, child: SizedBox.shrink())` (widgets/spacer.dart).
+   L'espacement de FlowCraft n'est pas `Flex.spacing` mais des SizedBox insérés (`divide`, `addToStart`,
+   `addToEnd`) : l'abaissement doit créer ces enfants.
+
+### 2.3 `RenderStack` (rendering/stack.dart)
+
+- `_computeSize` (stack.dart:623) : sans enfant → `biggest` si fini, sinon `smallest`. Enfants non positionnés mis en
+  page avec `loosen()` (StackFit.loose, celui de l'export), `expand` → `tight(biggest)`, `passthrough` → tel quel.
+  Taille = max(min du parent, enfants) ; s'il n'y a que des enfants positionnés : `biggest` (doit être fini).
+- `performLayout` (stack.dart:676) : non positionné → `alignment.alongOffset(size − child.size)` ; positionné →
+  `layoutPositionedChild` (stack.dart:540, `positionedChildConstraints`). L'export n'écrit `Positioned` que dans des
+  aides internes (poignée de liste réordonnable, carrousel) : à porter, mais pas prioritaire.
+- Débordement → clip `hardEdge` (paint seulement).
+
+### 2.4 Boîtes simples (rendering/shifted_box.dart, proxy_box.dart)
+
+- **RenderPadding** (shifted_box.dart:235) : enfant avec `deflate(padding)`, offset (gauche, haut), taille =
+  `constrain(padding + enfant)` ; sans enfant : `constrain(padding)`.
+- **RenderPositionedBox** = Align / Center (shifted_box.dart:459) : `shrinkWrapWidth = widthFactor != null ||
+  maxWidth == ∞` ; enfant avec `loosen()` ; taille = `constrain(shrinkWrap ? enfant × (facteur ?? 1) : ∞)` ;
+  sans enfant : 0 ou ∞ contraint. Center = Align(center).
+- **RenderConstrainedBox** (proxy_box.dart:211) : enfant avec `additional.enforce(c)` ; sans enfant :
+  `additional.enforce(c).constrain(Size.zero)`. SizedBox = `tightFor(width, height)`, `SizedBox.shrink` = 0×0,
+  `SizedBox.expand` = ∞×∞.
+- **RenderLimitedBox** (proxy_box.dart:341) : remplace un max **non borné** par sa limite, sinon transparent.
+- **RenderAspectRatio** (proxy_box.dart:447, `_applyAspectRatio`) : serré → `smallest` ; largeur = maxWidth si finie
+  sinon hauteur × ratio ; puis max largeur, max hauteur, min largeur, min hauteur, dans cet ordre ; les deux axes non
+  bornés → erreur.
+- **RenderIntrinsicWidth / Height** (proxy_box.dart:621, 780) : resserre l'axe à l'intrinsèque max de l'enfant
+  (`stepWidth` absent) ; c'est ce qu'écrivent `intrinsicWidth` (Column) et `intrinsicHeight` (Row)
+  (widgets/flex.rs:323-326). Ils exigent les intrinsèques de tous les descendants.
+- **Proxys sans effet de mise en page** : Opacity, AnimatedOpacity, Transform (la taille reste celle de l'enfant, la
+  transformation est en peinture), ClipRect/RRect/Path, DecoratedBox, ColoredBox, PhysicalModel/Shape (Material),
+  BackdropFilter (Blur), ShaderMask, MouseRegion, Semantics, KeyedSubtree, Focus, InkWell, GestureDetector,
+  IgnorePointer… : enfant avec les mêmes contraintes, taille de l'enfant, `smallest` sans enfant. **BoxShadow et
+  l'élévation n'influent jamais sur la taille.**
+- **Visibility(visible: false)** → `SizedBox.shrink` (sans `maintainSize`).
+
+### 2.5 Container (widgets/container.dart)
+
+Constructeur : si `width` ou `height` → `constraints = constraints?.tighten(width, height) ?? tightFor(width, height)`.
+`build` (de l'intérieur vers l'extérieur) :
+1. pas d'enfant et contraintes non serrées → `LimitedBox(0, 0, ConstrainedBox(expand))` ; sinon si `alignment` →
+   `Align(alignment, child)` ;
+2. `Padding(padding + decoration.padding)` — `BoxDecoration.padding` = `border.dimensions` (largeur des côtés,
+   `strokeAlign` inside) ; une bordure de 2 décale l'enfant de 2 ;
+3. `ColoredBox(color)` ; `ClipPath` si `clipBehavior` ; `DecoratedBox(decoration)` ; `DecoratedBox(foreground)` ;
+4. `ConstrainedBox(constraints)` ; `Padding(margin)` ; `Transform`.
+AnimatedContainer : même composition à l'état final (le canevas montre l'état de repos).
+
+### 2.6 RenderWrap (rendering/wrap.dart)
+
+Enfants avec `BoxConstraints(maxWidth: c.maxWidth)` (axe horizontal) ; une nouvelle ligne quand
+`run + enfant + spacing − limite > precisionErrorTolerance` (`_RunMetrics.tryAddingNewChild`, wrap.dart:178) ;
+taille = `constrain(somme des lignes + runSpacing·(lignes−1))` ; placement : `runAlignment._distributeSpace` sur la
+place libre croisée, `alignment` dans chaque ligne, `crossAxisAlignment` dans la hauteur de ligne ; sans enfant :
+`smallest`.
+
+### 2.7 Défilement
+
+- **SingleChildScrollView** (widgets/single_child_scroll_view.dart:455, 497) : enfant avec `widthConstraints()`
+  (vertical) → hauteur non bornée ; taille = `constrain(enfant)` ; offset borné à `[0, max(0, enfant − taille)]`.
+- **ListView** exporté en `shrinkWrap: true` (widgets/list_view.rs:520) : `RenderShrinkWrappingViewport.performLayout`
+  (rendering/viewport.dart:1937) : axe croisé = `maxWidth` (doit être borné), axe principal =
+  `constrainHeight(étendue des slivers)`. Les éléments d'une `SliverList` reçoivent une contrainte **serrée sur l'axe
+  croisé**, non bornée sur l'axe principal (`SliverConstraints.asBoxConstraints`) ; `SliverPadding` pour `padding`.
+  Sans `shrinkWrap` : `RenderViewport` = `biggest` (axe principal borné obligatoire).
+- **Padding implicite** : `BoxScrollView` sans `padding` applique `MediaQuery.padding` de son axe (puis le retire
+  pour les enfants). Dans une page avec SafeArea, il vaut 0 ; sans SafeArea (`body: Container(child:`,
+  codegen.rs:1423), un ListView en haut de page reçoit l'encoche en padding.
+- **GridView** (`SliverGridDelegateWithFixedCrossAxisCount`) : largeur de case = (largeur − spacing·(n−1)) / n,
+  hauteur = largeur / `childAspectRatio`, enfants **serrés** dans la case.
+- **PageView** / **TabBarView** : `RenderViewport` + `SliverFillViewport` : chaque page serrée à la taille du viewport.
+
+### 2.8 Texte (rendering/paragraph.dart, painting/text_painter.dart)
+
+- `RenderParagraph.performLayout` (paragraph.dart:905) : `_textPainter.layout(minWidth: c.minWidth, maxWidth:
+  softWrap || ellipsis ? c.maxWidth : ∞)` ; taille = `constrain(textSize)` ; débordement → clip (clip, ellipsis) ou
+  dégradé (fade).
+- `TextPainter.layout` (text_painter.dart:1221) : `ui.Paragraph.layout(width)` ; si la largeur est infinie et
+  l'alignement n'est pas « start », nouvelle mise en page à `maxIntrinsicLineExtent` ; largeur de contenu
+  `_contentWidthFor` (text_painter.dart:414) : `parent` (défaut) = `clamp(maxIntrinsicLineExtent, min, max)`,
+  `longestLine` = `clamp(longestLine, min, max)` ; l'offset de chaque ligne vient de `textAlign` dans cette largeur.
+- Hauteur de ligne : métriques de la police (ascent + descent), ou `height × fontSize` réparti selon
+  `TextHeightBehavior` ; `textScaler` (MediaQuery) multiplie la taille ; `maxLines` + `ellipsis` ; intrinsèques
+  min (mot le plus long) et max (une seule ligne) ; lignes de base alphabétique / idéographique.
+- AutoSizeText (paquet auto_size_text) : recherche de la plus grande taille qui tient, à porter comme une boucle sur
+  le moteur de texte. GradientText : un ShaderMask sur un Text (taille du Text).
+
+### 2.9 Material et aides de l'export
+
+- **Scaffold** (material/scaffold.dart:1027-1112) : le corps reçoit `BoxConstraints(maxWidth: W, maxHeight:
+  H_corps)` — **min 0 sur les deux axes** (`_BodyBoxConstraints`), sous l'AppBar, au-dessus de la barre du bas.
+  Puis `SafeArea` (padding = `MediaQuery.padding`) ou `Container(child:)` (codegen.rs:1419-1424).
+- **Card** (material/card.dart:233, 257) : `Padding(margin = 4 en M3)` → `Material` (forme, élévation, clip) →
+  `Semantics` → enfant ; l'export met le padding de la Card **dans** la Card (`Gen::padded_child_block`).
+- **FFButtonWidget** (codegen.rs:2465-2495) : `SizedBox(width: options.width, height: options.height)` →
+  `ElevatedButton` / `.icon` ; `ButtonStyleButton.build` (button_style_button.dart:473-600) : contraintes
+  `visualDensity.effectiveConstraints(min 64×40 M3, max ∞)`, `ConstrainedBox` → `Material` → `InkWell` →
+  `Padding(padding + densité)` → `Align(center, widthFactor 1, heightFactor 1)` → libellé (Row de l'icône, écart 8,
+  texte) ; puis `_InputPadding(48×48)` si `materialTapTargetSize.padded`.
+- **FlutterFlowIconButton** (codegen.rs:2520-2546) : `Material(forme, clip)` → `InkWell` →
+  `SizedBox(buttonSize, buttonSize)` → `Center(icon)`.
+- **Icon** (widgets/icon.dart) : `SizedBox(size, size, Center(RichText(glyphe)))` — boîte serrée à la taille.
+- **Divider** : `SizedBox(height: height ?? 16, Center(Container(height: thickness, margin: indent/endIndent)))` ;
+  VerticalDivider en miroir (`width ?? 16`).
+- **ListTile** (material/list_tile.dart, `_RenderListTile.performLayout`) : hauteurs 56/72/88 (dense 48/64/76) +
+  densité, `contentPadding` (M3 : début 16, fin 24), `minLeadingWidth` (M3 24), écart 16, `minVerticalPadding` (M3 8), valeurs de `_LisTileDefaultsM3` (list_tile.dart:1755),
+  alignement du titre. À porter tel quel (c'est un rendu sur mesure à plusieurs enfants).
+- **Plateforme** : `ThemeData()` par défaut (codegen.rs:1798) = Material 3 ; `visualDensity` et
+  `materialTapTargetSize` dépendent de la plateforme cible : standard / padded sur Android et iOS, compact /
+  shrinkWrap sur ordinateur. `flutter test` (T6) se fait sur Android par défaut. Le canevas d'un téléphone doit donc
+  émuler la plateforme mobile, pas celle de l'éditeur (macOS).
+- **Aides de l'export** : FFFocusIndicator (src/flutter_flow_focusable_action_detector.dart) n'a qu'une
+  `foregroundDecoration` : aucun effet de taille. Les autres aides (`FlutterFlowDropDown`, puces, compteur, carte
+  bancaire…) sont écrites par `codegen.rs` : leur composition est lisible et se porte comme celle d'un widget du
+  framework.
+
+### 2.10 Erreurs de contraintes
+
+Flutter lève une erreur en debug (et dessine n'importe quoi en release) pour : flex dans un axe non borné (2.2),
+`stretch` non borné, Stack sans enfant non positionné non bornée, AspectRatio non borné sur les deux axes, Viewport
+(ListView sans shrinkWrap, PageView) non borné sur son axe, champ de texte (InputDecorator) de largeur non bornée,
+taille infinie (Fill dans un axe non borné). Le moteur doit **reconnaître** ces cas (message de Flutter), choisir
+une taille de repli déterministe et les signaler (§ 3.8).
+
+---
+
+## 3 · Conception
+
+### 3.1 Principes
+
+1. **Abaisser puis mettre en page.** Chaque `Node` devient un petit arbre de boîtes primitives, comme Flutter
+   transforme un widget en `RenderObject`s. La mise en page ne connaît que ≈ 25 primitives, chacune portée une fois
+   depuis Flutter et testée avec les tests de Flutter ; les 91 widgets ne sont que des **compositions**.
+2. **La composition suit le Dart exporté.** La fonction `build` d'un widget se lit à côté de son `code()` et produit
+   les mêmes appels dans le même ordre (`Container` → ConstrainedBox › DecoratedBox › Padding › Align, etc.). Un test
+   de structure vérifie la correspondance (§ 3.10). On n'interprète pas l'arbre `dart::Call` : ses enfants sont du
+   texte (`Child::Lines`) et ses arguments des expressions Dart (`FlutterFlowTheme.of(context)…`).
+3. **Une passe, en dp, en `f64`.** Pas de `s` dans la mise en page ; le zoom n'existe qu'au dessin. `f64` comme
+   Flutter (`double`), pour retrouver ses arrondis et ses tolérances (`precisionErrorTolerance`).
+4. **Le dessin lit le résultat, ne mesure jamais.** La mise en page produit des rectangles et une liste de dessin ;
+   les `Placed` (sélection, dépôt, poignées, défilement) en sont tirés.
+
+### 3.2 Modules
+
+```
+src/layout/
+  mod.rs          entrée : layout_page / layout_component / layout_node ; BuildCx ; Mode (Exact | Builder)
+  geom.rs         Size, Offset, Rect, Edges, Alignment (résolue en LTR), Constraints (§ 2.1), Axis
+  tree.rs         BoxTree (arène), BoxId, RBox { prim, children, parent_data, origin, paint, size, offset }
+  prim/
+    mod.rs        layout(tree, id, c, dry) ; intrinsics (mémo) ; baseline
+    basic.rs      ConstrainedBox, LimitedBox, Padding, Align, AspectRatio, Intrinsic{Width,Height}, Proxy, Offstage
+    flex.rs       port de RenderFlex (§ 2.2)
+    stack.rs      port de RenderStack (§ 2.3)
+    wrap.rs       port de RenderWrap (§ 2.6)
+    scroll.rs     SingleChildViewport, ShrinkWrapList, FillViewport (PageView), Grid (§ 2.7)
+    paragraph.rs  RenderParagraph + TextPainter (§ 2.8), sur l'interface de texte
+    image.rs      RenderImage._sizeForConstraints + BoxFit
+    material.rs   ListTile, InputPadding, InputDecorator (forms), Material/InkWell (proxys)
+    legacy.rs     pont vers l'ancien Renderer (§ 3.9)
+  text/
+    mod.rs        trait TextEngine / ShapedText / TextLines, ParagraphSpec (§ 3.6)
+    egui.rs       implémentation egui (maintenant)
+    skia.rs       implémentation SkParagraph (plus tard, derrière une feature)
+  wrap.rs         les enveloppes communes de Gen::node_inner (§ 3.5), dans le même ordre
+  editor.rs       substitutions de l'éditeur (indices, copies, Badge…), erreurs de contraintes
+  paint.rs        DisplayList (ops en dp) ; backend egui (échelle, origine, clips, opacité) ; Placed
+  dump.rs         export des rectangles pour T6 (JSON)
+src/widgets/<w>.rs   pub fn build(b: &mut BuildCx, n: &Node) -> BoxId   (à côté de code())
+                     pub fn paint(...)                                  (dessins propres : Switch, Slider…)
+```
+
+`WidgetSpec` gagne un champ `pub build: Option<layout::BuildFn>` (`None` tant que le widget n'est pas migré ; les 91
+statics reçoivent `build: None` d'un coup, puis chaque migration le remplit). Cela complète l'interface prévue en
+phase 3 (`layout()` / `paint()`) : `build` remplace `layout()` (la mise en page elle-même est générique).
+
+### 3.3 Types (esquisse)
+
+```rust
+// geom.rs
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Constraints { pub min_w: f64, pub max_w: f64, pub min_h: f64, pub max_h: f64 }
+impl Constraints {
+    pub fn tight(s: Size) -> Self;  pub fn loose(s: Size) -> Self;
+    pub fn tight_for(w: Option<f64>, h: Option<f64>) -> Self;  pub fn expand() -> Self;
+    pub fn deflate(self, e: Edges) -> Self;  pub fn loosen(self) -> Self;
+    pub fn enforce(self, outer: Constraints) -> Self;            // box.dart:222
+    pub fn tighten(self, w: Option<f64>, h: Option<f64>) -> Self;
+    pub fn constrain(self, s: Size) -> Size;  pub fn biggest(self) -> Size;  pub fn smallest(self) -> Size;
+    pub fn flipped(self) -> Self;  pub fn width_constraints(self) -> Self;  pub fn is_tight(self) -> bool;
+}
+
+// tree.rs
+pub struct RBox {
+    pub prim: Prim,
+    pub children: Vec<BoxId>,
+    pub parent_data: ParentData,      // Flex { flex: u32, fit: Tight | Loose } (Expanded / Flexible), Stack positioned…
+    pub origin: Origin,               // { node: Option<u64>, role: Role (Outer | Own | Wrapper), flutter: &'static str }
+    pub paint: Paint,                 // None | Decoration | Paragraph | Glyph | Image | Custom(fn) | Hint…
+    pub size: Size, pub offset: Offset,   // résultats
+    pub overflow: Option<Overflow>,       // Flex, Stack, Paragraph : pour la bande et les clips
+}
+pub enum Prim {
+    ConstrainedBox(Constraints), LimitedBox(f64, f64), Padding(Edges),
+    Align { alignment: Alignment, width_factor: Option<f64>, height_factor: Option<f64> },
+    Flex(FlexSpec), Stack { alignment: Alignment, fit: StackFit }, Wrap(WrapSpec),
+    AspectRatio(f64), IntrinsicWidth, IntrinsicHeight, Proxy, Offstage,
+    Paragraph(ParagraphId), Image(ImageSpec), Leaf(LeafRule),
+    ScrollView { axis: Axis, offset: f64 }, ShrinkWrapList(ListSpec), FillViewport { axis: Axis, page: usize }, Grid(GridSpec),
+    ListTile(ListTileSpec), InputPadding(Size), InputDecorator(DecoratorSpec),
+    Legacy(LegacyRef),
+}
+
+// prim/mod.rs : un seul algorithme pour la mise en page réelle et sèche, comme ChildLayoutHelper
+pub fn layout(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size;
+pub fn intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) -> f64;   // mémoïsé par (id, dim, extent)
+pub fn baseline(t: &mut BoxTree, id: BoxId, c: Constraints) -> Option<f64>;
+
+// mod.rs
+pub type BuildFn = fn(&mut BuildCx, &Node) -> BoxId;
+pub struct BuildCx<'a> {
+    pub project: &'a Project, pub rt: &'a Runtime,        // valeurs d'état et de défilement (comme aujourd'hui)
+    pub media: Media,                                     // taille de l'appareil (les %), padding, textScaler
+    pub platform: Platform,                               // densité, cible tactile (téléphone : mobile)
+    pub mode: Mode,                                       // Exact (T6, aperçu) ou Builder (éditeur)
+    pub text: &'a dyn TextEngine,
+    pub tree: BoxTree, pub errors: Vec<LayoutError>,
+}
+```
+
+### 3.4 Primitives et leur source Flutter
+
+| Primitive | Source Flutter | Remarques |
+|---|---|---|
+| ConstrainedBox / SizedBox | proxy_box.dart `RenderConstrainedBox` | `enforce` |
+| LimitedBox | proxy_box.dart `RenderLimitedBox` | Container vide |
+| Padding | shifted_box.dart `RenderPadding` | |
+| Align / Center | shifted_box.dart `RenderPositionedBox` | facteurs nuls = s'étend si borné |
+| Flex | flex.dart `RenderFlex._computeSizes`, `performLayout` | + intrinsèques (`_getIntrinsicSize`) |
+| Stack | stack.dart `RenderStack._computeSize`, `performLayout` | positionné : `layoutPositionedChild` |
+| Wrap | wrap.dart `RenderWrap._computeRuns`, `_positionChildren` | |
+| AspectRatio | proxy_box.dart `_applyAspectRatio` | |
+| IntrinsicWidth / Height | proxy_box.dart `RenderIntrinsicWidth/Height` | exige les intrinsèques |
+| Proxy | proxy_box.dart (Opacity, Transform, Clip*, DecoratedBox, PhysicalShape, BackdropFilter…) | taille de l'enfant ; effet en peinture |
+| Offstage / Visibility | proxy_box.dart `RenderOffstage`, widgets/visibility.dart | |
+| Paragraph | paragraph.dart + text_painter.dart | sur `TextEngine` |
+| Image | image.dart `RenderImage._sizeForConstraints` | taille naturelle tirée du cache média |
+| ScrollView | widgets/single_child_scroll_view.dart `_RenderSingleChildViewport` | offset tiré du Runtime |
+| ShrinkWrapList | viewport.dart `RenderShrinkWrappingViewport` + sliver_list.dart | éléments serrés sur l'axe croisé ; padding ; séparateurs |
+| FillViewport | viewport.dart `RenderViewport` + sliver_fill.dart | PageView, TabBarView, Carousel |
+| Grid | sliver_grid.dart `SliverGridDelegateWithFixedCrossAxisCount` | |
+| ListTile | material/list_tile.dart `_RenderListTile` | |
+| InputPadding | material/button_style_button.dart `_RenderInputPadding` | 48×48 sur mobile |
+| InputDecorator | material/input_decorator.dart `_RenderDecoration` | TextField, DropDown ; le plus gros portage |
+| Leaf | — | taille fixe / `smallest` / `biggest` : CircularProgressIndicator (36), Switch, Radio, Checkbox… |
+| Legacy | — | pont vers l'ancien moteur (§ 3.9) |
+
+### 3.5 Abaissement
+
+**Enveloppes communes** (`layout/wrap.rs`, miroir de `Gen::node_inner`, codegen.rs:480-623, même ordre de
+l'extérieur vers l'intérieur) :
+1. requête backend, `FFAnimatedWidget`, opacité (`Opacity`), `KeyedSubtree`, `Semantics` → **Proxy** (peinture
+   seulement ; l'animation au repos est sans effet, en aperçu elle transforme la peinture) ;
+2. visibilité : en `Exact`, cachée → `SizedBox.shrink` ; en `Builder`, montrée grisée comme aujourd'hui ;
+3. `Expanded` / `Flexible(flex)` → **données de parent** du nœud suivant (pas de boîte) ;
+4. taille liée à une variable (sauf `own_bound_size`) → `SizedBox(width?, height?)` ;
+5. `ExcludeFocus`, `FocusTraversal*`, `InkWell` / `FFFocusIndicator` → Proxy ;
+6. `align_self` → `Align(alignment)` ;
+7. padding (sauf Container, Card, Button) → `Padding` ; padding extérieur du Button → `Padding` ;
+8. Enforce Width and Height d'un CustomWidget → `SizedBox` ;
+9. le widget : `spec.build`, ou `Legacy`.
+
+Le `Placed` d'un nœud prend la boîte **juste sous l'Align** (le Padding et le widget), ce qui garde la sémantique
+actuelle des rectangles de sélection (marge extérieure comprise, sans la place gagnée par l'Align).
+
+**Correspondance par widget** (la colonne « composition » se lit dans `code()` ; la liste complète se remplit widget
+par widget pendant la migration) :
+
+| Widget | `code()` | Composition abaissée |
+|---|---|---|
+| Container | widgets/container.rs:437 | [SafeArea → Padding(insets)] › ConstrainedBox(tighten(width,height) de `constraints`) › DecoratedBox(+ombre, image) › [ClipPath] › Padding(padding + bordure) › Align(alignment) › enfant ; sans enfant : LimitedBox(0,0) › ConstrainedBox(expand) |
+| Row / Column / Flex | widgets/flex.rs:280-340 | [ScrollView] › [IntrinsicHeight/Width] › Flex(mainAxisSize, alignements) avec enfants = [SizedBox début] + enfants intercalés de `SizedBox(spacing)` + [SizedBox fin] |
+| Stack | widgets/stack.rs:48 | [ConstrainedBox(tightFor width/height) pour le `Container(width, height)`] › Stack(alignment, loose) |
+| Wrap | widgets/wrap.rs:80 | Wrap(spacing, runSpacing, direction, alignements) |
+| Spacer | widgets/spacer.rs:43 | ParentData Expanded(flex) › SizedBox.shrink |
+| Divider / VerticalDivider | widgets/divider.rs:103 | [SizedBox(width: lineWidth)] › SizedBox(height ?? 16) › Center › ConstrainedBox(height: thickness) + marges indent |
+| Text | widgets/text.rs:273 | [SelectionArea → Proxy] › [AnimatedDefaultTextStyle → Proxy] › Paragraph (Text / AutoSizeText / GradientText) |
+| RichText | widgets/rich_text.rs:408 | Paragraph à plusieurs spans (+ WidgetSpan en espaces réservés) |
+| Icon | widgets/icon.rs:52 | SizedBox(size, size) › Center › Glyph |
+| IconButton | widgets/icon_button.rs:111 + codegen.rs:2520 | Material(Proxy, forme) › InkWell › SizedBox(buttonSize) › Center › Icon |
+| ToggleIcon | widgets/toggle_icon.rs:111 | composition de son IconButton Flutter (à lire dans le code exporté) |
+| Button | widgets/button.rs:295 + codegen.rs:2465 | SizedBox(width?, height) › InputPadding(48) › ConstrainedBox(min 64×40 + densité) › Material › Padding(padding) › Align(1,1) › Row(icône, 8, Paragraph) |
+| Card | widgets/card.rs:43 | Padding(4) › Material(Proxy : forme, élévation, clip) › [Padding(padding)] › enfant |
+| Image / CircleImage | widgets/image.rs:387 | [ClipRRect] › Image(width?, height?, fit, alignment) |
+| AspectRatio | widgets/aspect_ratio.rs:59 | AspectRatio(ratio) › enfant |
+| Blur, Transform, MouseRegion, Draggable, DragTarget, Form, Tooltip | leurs `code()` | Proxy (+ Clip pour Blur) |
+| ListView | widgets/list_view.rs:480-520 | ShrinkWrapList(axe, padding, séparateurs) ; réordonnable : + poignées (Stack + Positioned.fill) |
+| GridView | widgets/grid_view.rs:160 | Grid(count, spacing, ratio) dans une ShrinkWrapList |
+| PageView / Carousel / TabBar | leurs `code()` | FillViewport ; TabBar : Column(barre, Expanded(TabBarView)) |
+| ListTile, CheckboxListTile, SwitchListTile | widgets/list_tile.rs:297 | Material › ListTile(leading, title, subtitle, trailing) |
+| Checkbox / Switch / Radio | leurs `code()` | Leaf aux tailles M3 (Checkbox 18 + padding `kMinInteractiveDimension`…), dessin propre |
+| TextField / DropDown | leurs `code()` + aides | InputDecorator(+ Paragraph) ; famille 3 en dernier |
+| Paquets tiers (cartes, vidéo, web, PDF, graphiques, Lottie, Rive, calendrier…) | leurs `code()` | boîte extérieure exacte (SizedBox / AspectRatio / contraintes du paquet), contenu = emplacement réservé dessiné |
+
+### 3.6 Texte : une interface remplaçable
+
+La règle de Flutter (TextPainter) vit dans `prim/paragraph.rs`, indépendante du moteur ; le moteur ne fait que ce
+que fait `ui.Paragraph` :
+
+```rust
+pub struct ParagraphSpec {            // ui.ParagraphStyle + spans (TextStyle) + espaces réservés (WidgetSpan)
+    pub spans: Vec<Span>,             // texte, famille + secours, taille, graisse, italique, letter/wordSpacing,
+                                      // height, décorations, couleur ou dégradé, ombres
+    pub align: TextAlign, pub max_lines: Option<u32>, pub ellipsis: Option<String>,
+    pub text_scale: f64, pub strut: Option<Strut>, pub height_behavior: TextHeightBehavior,
+    pub placeholders: Vec<Placeholder>,
+}
+pub trait TextEngine {
+    fn shape(&self, spec: &ParagraphSpec) -> Arc<dyn ShapedText>;     // mis en cache par empreinte de spec
+}
+pub trait ShapedText {
+    fn layout(&self, width: f64) -> Arc<dyn TextLines>;              // ui.Paragraph.layout(width), cache par largeur
+    fn min_intrinsic_width(&self) -> f64;  fn max_intrinsic_width(&self) -> f64;
+}
+pub trait TextLines {
+    fn height(&self) -> f64;  fn longest_line(&self) -> f64;  fn max_intrinsic_line_extent(&self) -> f64;
+    fn alphabetic_baseline(&self) -> f64;  fn ideographic_baseline(&self) -> f64;
+    fn did_exceed_max_lines(&self) -> bool;  fn lines(&self) -> &[LineMetrics];
+    fn placeholder_boxes(&self) -> &[Rect];
+    fn paint(&self, out: &mut DisplayList, origin: Offset);         // glyphes en dp ; le backend met à l'échelle
+}
+```
+
+- **egui maintenant** (`text/egui.rs`) : `LayoutJob` à la taille logique (pas `× s`), une section par span ; au
+  dessin, la mise en page est rejouée à `taille × s` avec les **mêmes coupures de ligne** (retours forcés) pour que le
+  zoom ne change jamais les lignes. Limites connues : pas de mise en forme HarfBuzz (crénage, ligatures), hauteur de
+  ligne d'egui différente des métriques ascent/descent de SkParagraph : à mesurer en T6 sur des textes seuls.
+- **SkParagraph plus tard** (`text/skia.rs`, `skia-safe`, feature `skparagraph`) : implémentation directe des mêmes
+  traits ; la décision appartient à l'essai de l'autre agent. Les deux ont besoin des **mêmes fichiers de police**
+  que l'export (thème, Google Fonts téléchargées, `MaterialIcons-Regular.otf` du SDK pour les icônes).
+- Le style du thème (`FlutterFlowTheme.of(context).bodyMedium.override(…)`) est résolu en `Span` dans `build`, avec
+  `theme.rs` ; `text_scale` vient des réglages du canevas (`MediaQuery.textScaler`).
+
+### 3.7 Dessin
+
+- `paint.rs` parcourt l'arbre mis en page et produit une **liste de dessin** en dp :
+  `RRect`, `Border` (côtés, style), `Shadow` (BoxShadow : flou, décalage, étalement — sans effet de taille),
+  `Gradient`, `Text(lines, origine)`, `Glyph`, `Image(src, rect, fit, alignment, rayon)`, `Clip(push/pop)`,
+  `Opacity(push/pop)`, `Transform(push/pop)`, `Custom(node, rect, fn)`, `OverflowBand`, `Hint`.
+- Backend egui : `origine écran + s × p`, clips et opacité du `Painter` (comme aujourd'hui). La liste de dessin rend
+  aussi possible un backend Skia vers une texture (choix « egui ou Skia » du plan, à mesurer plus tard) et des tests
+  sans fenêtre (comme `render_check.rs`).
+- Les dessins propres (Switch, Checkbox, Slider, ProgressBar, RatingBar, PinCode…) sont **déplacés** de
+  `render.rs` / `extra.rs` vers `widgets/<w>.rs::paint`, inchangés, mais reçoivent leur rectangle du moteur.
+- `Placed` : un par nœud (boîte définie en § 3.5), `scroll_extent` tiré des boîtes ScrollView / ShrinkWrapList ;
+  `in_component`, `depth`, `accepts` comme aujourd'hui. La bande de débordement est déclenchée par
+  `RBox.overflow` (Flex), non plus par une comparaison refaite au dessin.
+
+### 3.8 Le canevas de l'éditeur
+
+- **Contraintes de départ** : page = celles du Scaffold, `BoxConstraints(0..W, 0..H_corps)` où W × H_corps sort de
+  `screen.rs` (sous l'AppBar, au-dessus de la barre de navigation) ; puis la SafeArea de la page (padding =
+  `screen::safe_insets` de l'appareil) ou le `Container` sans SafeArea. Composant édité seul : `(0..W, 0..∞)` comme
+  aujourd'hui (canvas.rs:551) ; barre de navigation en composant : `(0..W, 0..240)` à vérifier contre le code exporté.
+- **MediaQuery** : `size` = taille logique de l'appareil (les « % » de `Gen::dimension`), `padding` = encoches (retiré
+  sous une SafeArea), `textScaler` = échelle du canevas. **Plateforme** : un téléphone émule Android/iOS (densité
+  standard, cible tactile 48) ; à confirmer contre les goldens T6 (Android par défaut).
+- **Défilement** : chaque ScrollView / liste garde son offset dans le `Runtime` (comme `scroll_fraction` / `scroll`
+  aujourd'hui) ; la molette va à la vue défilante sous le pointeur (le `Placed` avec `scroll_extent > 0` le plus
+  profond). Un corps de page est borné par l'écran : `canvas_scroll` ne sert plus qu'au cadre d'un composant plus haut
+  que la fenêtre. Ce qui ne tient pas dans un parent non défilant déborde (bande jaune et noire), comme dans l'app.
+- **Substitutions du builder** (`Mode::Builder` seulement, `layout/editor.rs`) : un widget vide reçoit une feuille
+  `Hint` de la taille de `hint_size` (render.rs:2086) ; Card / Wrap vides 100×100 ; Badge 70×26 ; copies d'une liste
+  générée (`builder_copies`) ; branche affichée d'un ConditionalBuilder. Elles ne changent que des widgets vides ou
+  générés ; `Mode::Exact` (aperçu, T6) les ignore toutes.
+- **Erreurs de contraintes** (§ 2.10) : `LayoutError { node, message de Flutter }`, taille de repli = `smallest` de la
+  contrainte sur l'axe infini ; boîte hachurée rouge dans l'éditeur ; message ajouté à `diagnostics.rs` comme
+  avertissement (« Column: Expanded child in an unbounded height (inside a scrollable) »), ce qui est un gain net :
+  l'éditeur prévient avant l'export.
+- **Performance** : une passe par image ; mémo des intrinsèques par (boîte, dimension, étendue) ; texte en cache par
+  (empreinte, largeur) ; arbre reconstruit seulement quand le projet, le Runtime ou l'appareil change (empreinte), sinon
+  seul le dessin est rejoué.
+
+### 3.9 Cohabitation avec l'ancien moteur
+
+- **Nouveau → ancien** : un widget sans `build` devient `Prim::Legacy(node)` : mise en page =
+  `c.constrain(Renderer::size(node, c.max_w·s, c.max_h·s) / s)` (l'ancien ne connaît que les max), dessin =
+  `Renderer::draw(node, rect)`. Ses enfants restent dans l'ancien moteur.
+- **Ancien → nouveau** : dans `Renderer::size` / `draw`, un nœud dont le kind a un `build` et que l'interrupteur
+  autorise passe par `layout::layout_node(node, Constraints::loose(max_w/s, max_h/s))`. Les fixtures T6 testant un
+  widget dans des parents migrés, les deux sens n'ont pas besoin d'être exacts, seulement sans plantage.
+- **Interrupteur** `exact_canvas` (réglage du canevas, plus `FLOWCRAFT_EXACT_CANVAS=1` pour les tests), coupé par
+  défaut jusqu'à ce que les familles 1, 2 et le défilement soient à 100 % en T6-boîtes ; puis allumé par défaut,
+  l'ancien chemin restant le secours d'un widget non migré.
+
+### 3.10 Tests et portes
+
+- **Unitaires des primitives** : portage en Rust des cas de `packages/flutter/test/rendering/`
+  (`box_constraints_test`, `flex_test` (37 cas), `flex_overflow_test`, `stack_test`, `wrap_test`,
+  `aspect_ratio_test`, `limited_box_test`, `intrinsic_width_test`, `proxy_box_test`, `paragraph_intrinsics_test`) :
+  mêmes entrées, mêmes tailles et positions attendues. Rapide et sans Flutter.
+- **Structure** (« T6a ») : pour chaque widget des projets de test, la suite des noms Flutter des boîtes abaissées
+  (`origin.flutter`) est comparée à la suite des constructeurs lus dans son Dart exporté (`codegen::widget_code`),
+  après une liste d'équivalences (InkWell, Semantics… = Proxy). Détecte un `build` qui oublie une enveloppe du code.
+- **T6 (banc de l'autre agent)** : `layout/dump.rs` écrit pour une page ou une fixture `[{ id, kind, role, rect }]` en
+  dp (`--layout-dump <projet> <page> --device <nom>` en ligne de commande). Côté Flutter, les fixtures posent une
+  clé de test par widget (l'export l'écrit déjà : `KeyedSubtree(key: ValueKey(…))`, codegen.rs:512, au-dessus
+  d'Expanded) et `tester.getRect(find.byKey(…))` donne la boîte extérieure du nœud. Deux scores par widget :
+  **boîtes** (toutes à ±0,5 dp) puis **pixels** (le score d'image du banc). Les fixtures sans texte (SizedBox colorés)
+  isolent la mise en page ; celles avec texte isolent le moteur de texte.
+- **Portes existantes** : T1 (dont les tests de `canvas.rs` qui lisent des positions de texte : à réécrire là où le
+  canevas change exprès, avec la raison écrite), T4 et T5 non concernés (panneaux et export inchangés).
+
+### 3.11 Ordre de migration
+
+Chaque étape finit avec l'interrupteur coupé par défaut et l'application utilisable ; une famille n'est marquée
+faite que lorsque **ses fixtures T6 sont à 100 % en boîtes** et que le score pixels est relevé.
+
+0. **Prérequis** : banc T6 (autre agent) avec un premier passage sur le canevas actuel (chiffres de départ) et le
+   format de dump ci-dessus convenu.
+1. **Noyau** : `geom`, `tree`, toutes les primitives de mise en page sans texte ni défilement (Constrained, Limited,
+   Padding, Align, Flex, Stack, Wrap, AspectRatio, Intrinsic*, Proxy, Offstage) + intrinsèques ; tests portés de
+   Flutter. Rien de branché.
+2. **Texte** : interface, portage de TextPainter / RenderParagraph, implémentation egui à taille logique ; fixtures T6
+   de textes seuls (une ligne, repli, alignements, maxLines, ellipsis, échelle). Point de décision avec l'essai
+   SkParagraph (garder egui, ou basculer avant l'étape 3).
+3. **Enveloppes communes + famille 1 + Text** : `layout/wrap.rs`, Container, Row, Column, Flex, Stack, Wrap, Spacer,
+   Divider, VerticalDivider, Text ; liste de dessin, backend egui, `Placed`, contraintes de page (Scaffold, SafeArea,
+   MediaQuery), substitutions du builder, pont Legacy, interrupteur, erreurs de contraintes. Porte : T6-boîtes 100 %
+   sur les fixtures sans texte, puis avec texte à la tolérance du moteur choisi.
+4. **Famille 2** : Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button (densité, InputPadding), Card,
+   RichText ; AspectRatio, Blur, Transform, Tooltip (proxys).
+5. **Défilement** : SingleChildScrollView (Row / Column défilants), ListView (séparateurs, padding, horizontal,
+   réordonnable), GridView, StaggeredView, PageView, Carousel, TabBar ; offsets par vue et molette.
+6. **Formulaires et tuiles** : ListTile et ses variantes, Checkbox, Switch, Radio, Slider, RatingBar, CountController,
+   ChoiceChips, CheckboxGroup, puis InputDecorator (TextField, DropDown, PinCode, CreditCardForm).
+7. **Le reste** (familles 5 à 7) : boîtes extérieures exactes et emplacements réservés (cartes, médias, web, PDF,
+   graphiques, animations, calendrier, chat, shaders, composants, widgets personnalisés).
+8. **Bascule et nettoyage** : interrupteur allumé par défaut ; suppression de `Renderer::size`, `content_size`,
+   `column_sizes`, `row_sizes`, `draw_column`, `draw_row`, `flow_size` / `flow_rects`, `padding_outside`,
+   `extra::content_size` ; les dessins propres vivent dans `widgets/`.
+
+---
+
+## 4 · Estimation et risques
+
+### 4.1 Effort (une personne aidée d'agents)
+
+| Étape | Effort | Remarque |
+|---|---|---|
+| 1 Noyau + tests portés | 1,5 sem | algorithmes connus, tests de Flutter disponibles |
+| 2 Texte (interface, TextPainter, egui) | 1 sem | hors SkParagraph (autre agent) |
+| 3 Enveloppes, famille 1, Text, dessin, Placed, pont | 2 sem | l'étape qui fixe les interfaces |
+| 4 Famille 2 | 1,5 sem | Button (ButtonStyleButton) est le plus long |
+| 5 Défilement et listes | 1,5 sem | slivers simplifiés (shrinkWrap seulement) |
+| 6 Formulaires et tuiles | 2,5 sem | InputDecorator ≈ 1 sem à lui seul |
+| 7 Le reste | 1,5 sem | boîtes exactes, contenu réservé |
+| 8 Bascule et nettoyage | 0,5 sem | |
+| **Total** | **≈ 12 sem-personne** | 8 à 10 sem de calendrier (étapes 4 à 7 en parallèle par agents) ; plan initial 6 à 8 |
+
+Les étapes 1 à 5 (≈ 7,5 sem-personne, ≈ 6 sem de calendrier) couvrent l'essentiel des pages réelles.
+
+### 4.2 Risques
+
+| Risque | Parade |
+|---|---|
+| **Métriques du texte** (egui ≠ SkParagraph : mise en forme, hauteur de ligne, coupures) : un mot de plus sur une ligne décale toute la page | Fixtures T6 « texte seul » dès l'étape 2 ; scores boîtes séparés avec et sans texte ; interface prête pour SkParagraph ; mêmes fichiers de police que l'export |
+| Le canevas change d'aspect là où il imitait des captures (Container avec enfant pleine largeur, texte d'un Row qui déborde au lieu de se replier, Divider invisible dans un Row) | C'est le comportement de l'app : décision écrite à l'étape 3, liste des changements visibles, tests de `canvas.rs` mis à jour avec leur raison |
+| Valeurs par défaut Material selon la plateforme (densité, cible tactile 48, Material 3) | `Platform` dans `BuildCx` ; goldens T6 faits sur la même plateforme que celle émulée ; décision téléphone = Android ou selon l'appareil |
+| Erreurs de contraintes (flex non borné, ListView sans hauteur) : Flutter n'a pas de « bonne » taille | Repli déterministe + boîte hachurée + diagnostic ; jamais de panique |
+| Coexistence trop longue des deux moteurs, pont Legacy approximatif (il ne connaît pas les min) | Interrupteur coupé tant qu'une famille n'est pas à 100 % ; ordre des familles par usage ; suppression à l'étape 8 |
+| Intrinsèques coûteuses (IntrinsicHeight / Width imbriqués : quadratique) | Mémo par (boîte, dimension, étendue), comme `_LayoutCacheStorage` de Flutter |
+| Images : taille 0 avant chargement, différente après | Taille naturelle tirée du cache `media.rs` ; T6 sur des images locales |
+| Paquets tiers (fl_chart, table_calendar, pin_code_fields, google_maps…) jamais exacts à l'intérieur | Boîte extérieure exacte, contenu réservé clair (plan, phase 5) |
+| `build` qui diverge de `code()` au fil des corrections de l'export | Test de structure T6a sur tous les projets de test, à chaque `cargo test` |
+| Le zoom : rejouer la mise en page egui à `taille × s` avec les coupures imposées peut décaler des glyphes d'un pixel | Mesuré par le score pixels T6 à plusieurs zooms ; sinon dessin par mise à l'échelle d'une texture |
+
+### 4.3 Décisions à prendre avant l'étape 3
+
+1. « Exact » = l'app Flutter ; les aides du builder sont des substitutions de l'éditeur (proposé ici).
+2. Plateforme émulée pour un téléphone (Android pour tous, ou iOS pour les iPhone).
+3. Le moteur de texte de l'étape 3 (egui ou SkParagraph), selon les chiffres de l'étape 2 et de l'essai.
+4. `canvas_scroll` limité au cadre d'un composant (la page déborde au lieu de défiler, comme l'app).

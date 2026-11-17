@@ -1246,6 +1246,23 @@ de l'agent pour ces tuiles sont celles de la ListTile (`titleStyle` / `subtitleS
 
 ## Phase 5 · Canevas exact (en parallèle de la phase 4, ≈ 6 à 8 semaines)
 
+### Avancement (17/11/2026)
+
+- ☑ **Banc T6** (`golden/canvas/`, lancé par `golden/canvas/run.sh`) : 41 cas exportés avec le code généré de l'app,
+  références `flutter test` à 2×, polices Inter et Inter Tight de l'app (pas la police de test), comparés au canevas
+  dessiné sans fenêtre. Premier passage sur le canevas actuel : **97,4 % des pixels, 73,2 % du contenu, 78,5 % de la
+  mise en page**. Row et Stack sont déjà exacts, Container presque (98,5 % de mise en page) ; l'écart vient surtout du
+  texte (41,7 %) et de deux règles de mise en page (Expanded dans une Column, Align dans une Column de largeur auto).
+- ☑ **Essai du texte** (`docs/phase5/essai_texte.md`) : skia-safe (SkParagraph, le moteur de Flutter) donne des
+  mesures **identiques au bit près** sur 45 cas ; egui se trompe de retour à la ligne dans 7 cas. Coût : +14 Mo.
+- ☑ **Conception de la mise en page** (`docs/phase5/conception_mise_en_page.md`) : 27 écarts du canevas actuel avec
+  Flutter, localisés ; portage des règles de Flutter en ≈ 25 boîtes de base construites par le registre ; ordre de
+  migration en 8 étapes, chacune validée par T6 ; estimation 8 à 10 semaines avec des agents en parallèle.
+- Constats du banc à traiter : les styles de thème générés héritent de `bodyMedium` de Material 3 (`height: 1.43`,
+  `letterSpacing: 0.25`) que le canevas ignore ; Max Lines + Ellipsis et l'alignement du texte dans une Column étirée
+  ignorés ; forme cercle du Container ignorée ; possible bug du code généré : une graisse imposée sur un style du thème
+  reste Regular (famille `Inter_regular` à graisse unique), à vérifier sur appareil.
+
 But : le canevas dessine exactement comme Flutter, à froid, sans moteur Flutter.
 
 - ☐ **Banc T6** : un petit projet Flutter (`app/golden/canvas/`) qui produit avec `flutter test` l'image de
