@@ -257,7 +257,7 @@ mod tests {
             let mut project = Project::blank("Overview interaction fixture");
             let mut second = Page::new("SecondPage");
             second.on_load.push(Action::UpdateAppState {
-                variable: "visits".into(), op: StateOp::Increment, value: "1".into(),
+                variable: "visits".into(), op: StateOp::Increment, value: "1".into(), index: String::new(),
             });
             let second_id = second.id;
             project.pages.push(second);

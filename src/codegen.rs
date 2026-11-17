@@ -346,7 +346,17 @@ impl<'a> Gen<'a> {
                 Action::UpdateAppState { variable, .. } if variable.trim().is_empty() => {
                     self.line(ind, "// Update App State: no field selected");
                 }
-                Action::UpdateAppState { variable, op, value } => {
+                Action::UpdateAppState { variable, op, value, index } if op.is_list_op() => {
+                    let stmt = list_update_dart(self.project, variable, *op, value, index);
+                    if !stmt.starts_with("//") {
+                        self.uses_state = true;
+                    }
+                    self.line(ind, &stmt);
+                    if !stmt.starts_with("//") {
+                        self.line(ind, "safeSetState(() {});");
+                    }
+                }
+                Action::UpdateAppState { variable, op, value, .. } => {
                     self.uses_state = true;
                     let v = camel(variable);
                     let ty = self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.ty).unwrap_or(VarType::String);
@@ -357,6 +367,8 @@ impl<'a> Gen<'a> {
                         StateOp::Increment => format!("FFAppState().{v} = FFAppState().{v} + {lit};"),
                         StateOp::Decrement => format!("FFAppState().{v} = FFAppState().{v} - {lit};"),
                         StateOp::Clear => format!("FFAppState().{v} = {};", literal(ty, &self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.default.clone()).unwrap_or_default())),
+                        // The arm above.
+                        _ => unreachable!("list operations are written by list_update_dart"),
                     };
                     self.line(ind, &stmt);
                     self.line(ind, "safeSetState(() {});");
@@ -1171,6 +1183,41 @@ fn literal(ty: VarType, v: &str) -> String {
         VarType::VideoPath | VarType::AudioPath => format!("'{}'", esc(v)),
         VarType::TimestampRange | VarType::DocumentReference | VarType::Document | VarType::Json | VarType::GooglePlace
             | VarType::SqliteRow | VarType::UploadedFile | VarType::CustomEnum | VarType::BuiltInEnum => "null".into(),
+    }
+}
+
+/// An app state list operation (Update App State's Add to List, Remove from List, Remove from Index, Insert at
+/// Index, Update Item at Index, Clear List): the list copied, changed and assigned back, so that its setter saves a
+/// persisted variable. A value or index `{{name}}` is that variable (or action input), a function value its call; a
+/// variable that isn't a list (an error of the project) gets a comment.
+pub(crate) fn list_update_dart(project: &Project, variable: &str, op: StateOp, value: &str, index: &str) -> String {
+    let Some(var) = project.app_state.iter().find(|x| x.name == variable).filter(|x| x.is_list) else {
+        return format!("// Update App State: {} needs a list variable", op.label());
+    };
+    let target = format!("FFAppState().{}", camel(variable));
+    let reference = |s: &str| s.trim().strip_prefix("{{").and_then(|r| r.strip_suffix("}}")).is_some_and(|r| !r.contains("{{") && !r.starts_with("fn:"));
+    let item = if let Some(function) = crate::custom::decode(value) {
+        crate::custom::function_dart(&function, project)
+    } else if reference(value) {
+        crate::custom::value_dart(value.trim(), &Default::default(), project)
+    } else if matches!(var.ty, VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath) {
+        crate::custom::string_dart(value, project)
+    } else {
+        literal(var.ty, value)
+    };
+    let at = if reference(index) {
+        crate::custom::value_dart(index.trim(), &Default::default(), project)
+    } else {
+        index.trim().parse::<i64>().unwrap_or(0).to_string()
+    };
+    match op {
+        StateOp::AddToList => format!("{target} = {target}.toList()..add({item});"),
+        StateOp::RemoveFromList => format!("{target} = {target}.toList()..remove({item});"),
+        StateOp::RemoveAtIndex => format!("{target} = {target}.toList()..removeAt({at});"),
+        StateOp::InsertAtIndex => format!("{target} = {target}.toList()..insert({at}, {item});"),
+        StateOp::SetAtIndex => format!("{target} = {target}.toList()..[{at}] = {item};"),
+        StateOp::ClearList => format!("{target} = [];"),
+        _ => format!("// Update App State: {} isn't a list operation", op.label()),
     }
 }
 

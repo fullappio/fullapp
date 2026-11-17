@@ -1845,10 +1845,20 @@ pub enum StateOp {
     Increment,
     Decrement,
     Clear,
+    // The list operations of FlutterFlow's Update App State (its "Add to List", "Remove from List", "Remove from
+    // Index", "Insert at Index", "Update Item at Index"), and emptying the list. The ones at an index take
+    // `UpdateAppState.index`.
+    AddToList,
+    RemoveFromList,
+    RemoveAtIndex,
+    InsertAtIndex,
+    SetAtIndex,
+    ClearList,
 }
 
 impl StateOp {
-    pub const ALL: [StateOp; 5] = [StateOp::Set, StateOp::Toggle, StateOp::Increment, StateOp::Decrement, StateOp::Clear];
+    pub const ALL: [StateOp; 11] = [StateOp::Set, StateOp::Toggle, StateOp::Increment, StateOp::Decrement, StateOp::Clear,
+        StateOp::AddToList, StateOp::RemoveFromList, StateOp::RemoveAtIndex, StateOp::InsertAtIndex, StateOp::SetAtIndex, StateOp::ClearList];
     pub fn label(self) -> &'static str {
         match self {
             StateOp::Set => "Set Value",
@@ -1856,7 +1866,25 @@ impl StateOp {
             StateOp::Increment => "Increment Value",
             StateOp::Decrement => "Decrement Value",
             StateOp::Clear => "Reset Value",
+            StateOp::AddToList => "Add to List",
+            StateOp::RemoveFromList => "Remove from List",
+            StateOp::RemoveAtIndex => "Remove from Index",
+            StateOp::InsertAtIndex => "Insert at Index",
+            StateOp::SetAtIndex => "Update Item at Index",
+            StateOp::ClearList => "Clear List",
         }
+    }
+    /// An operation on a list variable.
+    pub fn is_list_op(self) -> bool {
+        matches!(self, StateOp::AddToList | StateOp::RemoveFromList | StateOp::RemoveAtIndex | StateOp::InsertAtIndex | StateOp::SetAtIndex | StateOp::ClearList)
+    }
+    /// It takes an index (`UpdateAppState.index`).
+    pub fn needs_index(self) -> bool {
+        matches!(self, StateOp::RemoveAtIndex | StateOp::InsertAtIndex | StateOp::SetAtIndex)
+    }
+    /// It takes a value.
+    pub fn needs_value(self) -> bool {
+        matches!(self, StateOp::Set | StateOp::Increment | StateOp::Decrement | StateOp::AddToList | StateOp::RemoveFromList | StateOp::InsertAtIndex | StateOp::SetAtIndex)
     }
 }
 
@@ -1865,7 +1893,15 @@ pub enum Action {
     NavigateTo { page: u64 },
     NavigateBack,
     ShowSnackBar { message: String, millis: u32 },
-    UpdateAppState { variable: String, op: StateOp, value: String },
+    UpdateAppState {
+        variable: String,
+        op: StateOp,
+        value: String,
+        /// The index the list operations at an index work on (a number, or `{{name}}`); empty for the others, and
+        /// then not saved (projects saved before list operations read and write the same).
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        index: String,
+    },
     LaunchUrl { url: String },
     Wait { millis: u32 },
     CopyToClipboard { text: String },
@@ -2047,7 +2083,7 @@ impl Action {
             Action::NavigateTo { page: 0 },
             Action::NavigateBack,
             Action::ShowSnackBar { message: "Saved!".into(), millis: 4000 },
-            Action::UpdateAppState { variable: String::new(), op: StateOp::Set, value: String::new() },
+            Action::UpdateAppState { variable: String::new(), op: StateOp::Set, value: String::new(), index: String::new() },
             Action::LaunchUrl { url: "https://example.com".into() },
             Action::Wait { millis: 1000 },
             Action::CopyToClipboard { text: String::new() },
@@ -3637,6 +3673,7 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                                             variable: "favoriteCount".into(),
                                             op: StateOp::Increment,
                                             value: "1".into(),
+                                            index: String::new(),
                                         }),
                                 ]),
                                 16.0,
@@ -3664,6 +3701,7 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                                     variable: "isBooked".into(),
                                     op: StateOp::Set,
                                     value: "true".into(),
+                                    index: String::new(),
                                 }),
                             ],
                         ),
@@ -3723,6 +3761,7 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                             variable: "doneCount".into(),
                             op: StateOp::Increment,
                             value: "1".into(),
+                            index: String::new(),
                         }),
                     ],
                 ),

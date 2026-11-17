@@ -159,7 +159,7 @@ pub(crate) fn opacity_fixture() -> crate::model::Project {
         p.opacity.animation.as_mut().unwrap().duration.variable = Some(Box::new(Binding::new(Source::AppState, "fadeDuration")));
     });
     sample.inspector.testing_key = "fade-target".into();
-    sample = sample.on_tap(Action::UpdateAppState { variable: "hits".into(), op: StateOp::Increment, value: "1".into() });
+    sample = sample.on_tap(Action::UpdateAppState { variable: "hits".into(), op: StateOp::Increment, value: "1".into(), index: String::new() });
     let static_sample = Node::new(Kind::Container).with(|p| {
         p.width_mode = SizeMode::Fixed; p.width = 160.0;
         p.height_mode = SizeMode::Fixed; p.height = 60.0;
@@ -168,8 +168,8 @@ pub(crate) fn opacity_fixture() -> crate::model::Project {
     });
     project.pages[0].app_bar = None;
     project.pages[0].root.children = vec![Node::new(Kind::Text).with(|p| p.text = "Opacity probe".into()), sample, static_sample,
-        Node::new(Kind::Button).with(|p| p.text = "Fade to zero".into()).on_tap(Action::UpdateAppState { variable: "alpha".into(), op: StateOp::Set, value: "0.0".into() }),
-        Node::new(Kind::Button).with(|p| p.text = "Restore opacity".into()).on_tap(Action::UpdateAppState { variable: "alpha".into(), op: StateOp::Set, value: "1.0".into() })];
+        Node::new(Kind::Button).with(|p| p.text = "Fade to zero".into()).on_tap(Action::UpdateAppState { variable: "alpha".into(), op: StateOp::Set, value: "0.0".into(), index: String::new() }),
+        Node::new(Kind::Button).with(|p| p.text = "Restore opacity".into()).on_tap(Action::UpdateAppState { variable: "alpha".into(), op: StateOp::Set, value: "1.0".into(), index: String::new() })];
     let mut page = Page::new("PageOpacity");
     page.opacity.value.variable = Some(Box::new(Binding::new(Source::AppState, "alpha")));
     page.opacity.set_animated(true);

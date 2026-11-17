@@ -737,7 +737,7 @@ impl Reader<'_> {
             let [one] = updates.as_slice() else { return None };
             let name = text_of(one, "fieldIdentifier.key").and_then(|k| self.state_keys.get(&k).cloned())?;
             let value = text_of(one, "setValue.inputValue.serializedValue")?;
-            return Some(Action::UpdateAppState { variable: name, op: StateOp::Set, value });
+            return Some(Action::UpdateAppState { variable: name, op: StateOp::Set, value, index: String::new() });
         }
         None
     }

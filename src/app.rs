@@ -659,7 +659,7 @@ impl FlowApp {
                                     },
                                     Action::Loop {
                                         condition: Condition { left: "favoriteCount".into(), op: CondOp::Less, right: "3".into(), ..Default::default() },
-                                        body: vec![Action::UpdateAppState { variable: "favoriteCount".into(), op: StateOp::Increment, value: "1".into() }],
+                                        body: vec![Action::UpdateAppState { variable: "favoriteCount".into(), op: StateOp::Increment, value: "1".into(), index: String::new() }],
                                     },
                                     Action::Parallel { branches: vec![vec![Action::Do(crate::actions::new_call(crate::actions::def("api_call").unwrap()))], vec![Action::Do(crate::actions::new_call(crate::actions::def("debug_log").unwrap()))]] },
                                 ];
@@ -1521,7 +1521,7 @@ impl FlowApp {
                     let msg = pv.rt.resolve(&message);
                     pv.snack = Some((msg, time + millis as f64 / 1000.0));
                 }
-                Action::UpdateAppState { variable, op, value } => {
+                Action::UpdateAppState { variable, op, value, index } => {
                     let ty = self.project.app_state.iter().find(|v| v.name == variable).map(|v| (v.ty, v.default.clone()));
                     if let Some((ty, default)) = ty {
                         let cur = pv.rt.app_state.get(&variable).cloned().unwrap_or_default();
@@ -1533,6 +1533,7 @@ impl FlowApp {
                             StateOp::Increment => fmt(num(&cur) + if value.is_empty() { 1.0 } else { num(&value) }),
                             StateOp::Decrement => fmt(num(&cur) - if value.is_empty() { 1.0 } else { num(&value) }),
                             StateOp::Clear => default,
+                            op => crate::actions::list_update(&cur, ty, op, &pv.rt.resolve(&value), &pv.rt.resolve(&index)),
                         };
                         pv.rt.app_state.insert(variable, new);
                     }

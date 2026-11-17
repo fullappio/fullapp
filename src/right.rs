@@ -2429,7 +2429,7 @@ fn action_editor(ui: &mut Ui, a: &mut Action, pages: &[(u64, String)], vars: &[(
             ui.add(egui::TextEdit::singleline(message).hint_text("Message"));
             ui.add(egui::DragValue::new(millis).range(500..=20000).suffix(" ms"));
         }
-        Action::UpdateAppState { variable, op, value } => {
+        Action::UpdateAppState { variable, op, value, index } => {
             egui::ComboBox::from_id_salt(("var", salt)).selected_text(if variable.is_empty() { "Choose a field…" } else { variable.as_str() }).show_ui(ui, |ui| {
                 for (v, _) in vars {
                     ui.selectable_value(variable, v.clone(), v);
@@ -2440,8 +2440,11 @@ fn action_editor(ui: &mut Ui, a: &mut Action, pages: &[(u64, String)], vars: &[(
                     ui.selectable_value(op, o, o.label());
                 }
             });
-            if matches!(op, StateOp::Set | StateOp::Increment | StateOp::Decrement) {
+            if op.needs_value() {
                 ui.add(egui::TextEdit::singleline(value).hint_text("Value"));
+            }
+            if op.needs_index() {
+                ui.add(egui::TextEdit::singleline(index).hint_text("Index"));
             }
         }
         Action::LaunchUrl { url } => {

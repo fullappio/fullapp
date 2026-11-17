@@ -49,6 +49,18 @@ const fn a(id: &'static str, label: &'static str, category: &'static str, glyph:
 }
 
 const OPS: &[&str] = &["Set Value", "Toggle Value", "Increment Value", "Decrement Value", "Reset Value"];
+/// Update App State's operations: those of page and component state, then the list ones (`StateOp::ALL`'s labels,
+/// test `app_state_operations_are_the_model_s`).
+const APP_OPS: &[&str] = &["Set Value", "Toggle Value", "Increment Value", "Decrement Value", "Reset Value",
+    "Add to List", "Remove from List", "Remove from Index", "Insert at Index", "Update Item at Index", "Clear List"];
+/// The Index row of Update App State, shown for the operations at an index only (not a catalogue param: a new action
+/// or an older one opened in the editor keeps the settings it had).
+const INDEX_PARAM: ParamDef = ParamDef { key: "index", label: "Index", kind: P::Text, default: "" };
+
+/// Whether an Update App State call's operation takes an index (its Index row is shown).
+fn wants_index(c: &ActionCall) -> bool {
+    c.kind == "update_app_state" && op_of(c.get("op")).needs_index()
+}
 /// FFCurve values; Unset (CURVE_UNDEFINED) is written as `ease`.
 const SCROLL_CURVES: &[&str] = &["Unset", "Ease In", "Ease Out", "Ease In Out", "Ease In Out Quint", "Linear", "Bounce Out", "Elastic Out"];
 
@@ -421,7 +433,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("walkthrough", "Walkthrough", "Widgets", "☞", &[p("action", "Action", P::Choice(&["Start", "Next", "Skip"]), "Start")], None),
     a("google_map", "Google Map", "Widgets", "🗺", &[p("widget", "Map", P::Widget(&[Kind::GoogleMap]), ""), p("latitude", "Latitude", P::Number, "48.8566"), p("longitude", "Longitude", P::Number, "2.3522"), p("zoom", "Zoom", P::Number, "12")], None),
     // State
-    a("update_app_state", "Update App State", "State Management", "⧉", &[p("variable", "Field", P::AppVar, ""), p("op", "Update type", P::Choice(OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
+    a("update_app_state", "Update App State", "State Management", "⧉", &[p("variable", "Field", P::AppVar, ""), p("op", "Update type", P::Choice(APP_OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
     a("update_page_state", "Update Page State", "State Management", "⧉", &[p("variable", "Field", P::PageVar, ""), p("op", "Update type", P::Choice(OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
     a("update_component_state", "Update Component State", "State Management", "⧉", &[p("variable", "Field", P::PageVar, ""), p("op", "Update type", P::Choice(OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
     a("rebuild", "Rebuild", "State Management", "⟳", &[p("scope", "Rebuild", P::Choice(&["Current Page", "All Pages", "Containing Component"]), "Current Page")], None),
@@ -523,7 +535,13 @@ pub fn to_call(a: &Action) -> Option<ActionCall> {
         Action::NavigateTo { page } => mk("navigate_to", &[("page", page.to_string())]),
         Action::NavigateBack => mk("navigate_back", &[]),
         Action::ShowSnackBar { message, millis } => mk("show_snack_bar", &[("message", message.clone()), ("duration", millis.to_string())]),
-        Action::UpdateAppState { variable, op, value } => mk("update_app_state", &[("variable", variable.clone()), ("op", op.label().to_string()), ("value", value.clone())]),
+        Action::UpdateAppState { variable, op, value, index } => {
+            let mut kv = vec![("variable", variable.clone()), ("op", op.label().to_string()), ("value", value.clone())];
+            if !index.is_empty() {
+                kv.push(("index", index.clone()));
+            }
+            mk("update_app_state", &kv)
+        }
         Action::LaunchUrl { url } => mk("launch_url", &[("url", url.clone())]),
         Action::Wait { millis } => mk("wait", &[("millis", millis.to_string())]),
         Action::CopyToClipboard { text } => mk("copy_to_clipboard", &[("text", text.clone())]),
@@ -544,7 +562,7 @@ pub fn to_legacy(c: &ActionCall) -> Option<Action> {
         "navigate_to" => Action::NavigateTo { page: c.get("page").parse().unwrap_or(0) },
         "navigate_back" => Action::NavigateBack,
         "show_snack_bar" => Action::ShowSnackBar { message: c.get("message").into(), millis: num("duration", 4000) },
-        "update_app_state" => Action::UpdateAppState { variable: c.get("variable").into(), op: op_of(c.get("op")), value: c.get("value").into() },
+        "update_app_state" => Action::UpdateAppState { variable: c.get("variable").into(), op: op_of(c.get("op")), value: c.get("value").into(), index: c.get("index").into() },
         "launch_url" => Action::LaunchUrl { url: c.get("url").into() },
         "wait" => Action::Wait { millis: num("millis", 1000) },
         "copy_to_clipboard" => Action::CopyToClipboard { text: c.get("text").into() },
@@ -700,6 +718,12 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
                 "update_app_state" if !project.app_state.iter().any(|x| x.name == c.get("variable")) => {
                     v.push(format!("Update App State uses an unknown variable \"{}\"", c.get("variable")))
                 }
+                "update_app_state" if op_of(c.get("op")).is_list_op() && !project.app_state.iter().any(|x| x.name == c.get("variable") && x.is_list) => {
+                    v.push(format!("Update App State: {} needs a list variable, and \"{}\" isn't one", op_of(c.get("op")).label(), c.get("variable")))
+                }
+                "update_app_state" if wants_index(c) && c.get("index").trim().is_empty() => {
+                    v.push(format!("Update App State: {} needs an index", op_of(c.get("op")).label()))
+                }
                 "update_page_state" if !project.pages.iter().any(|p| p.state.iter().any(|x| x.name == c.get("variable"))) => {
                     v.push(format!("{label} uses an unknown page state field \"{}\"", c.get("variable")))
                 }
@@ -739,8 +763,49 @@ fn set_state(map: &mut std::collections::HashMap<String, String>, vars: &[Variab
         StateOp::Increment => fmt(num(&cur) + if value.is_empty() { 1.0 } else { num(&resolved) }),
         StateOp::Decrement => fmt(num(&cur) - if value.is_empty() { 1.0 } else { num(&resolved) }),
         StateOp::Clear => var.default.clone(),
+        op => list_update(&cur, var.ty, op, &resolved, ""),
     };
     map.insert(name.to_string(), new);
+}
+
+/// A list variable's value in the preview (its JSON text) after a list operation; `value` and `index` resolved.
+pub fn list_update(cur: &str, ty: VarType, op: StateOp, value: &str, index: &str) -> String {
+    let mut list: Vec<serde_json::Value> = serde_json::from_str(cur).unwrap_or_default();
+    let item = match ty {
+        VarType::Integer | VarType::Double => value.trim().parse::<f64>().ok().and_then(|x| {
+            if ty == VarType::Integer { Some(serde_json::json!(x.round() as i64)) } else { serde_json::Number::from_f64(x).map(serde_json::Value::Number) }
+        }).unwrap_or(serde_json::Value::Null),
+        VarType::Boolean => serde_json::json!(value.trim() == "true"),
+        VarType::String | VarType::ImagePath | VarType::Enum => serde_json::json!(value),
+        _ => serde_json::from_str(value).unwrap_or_else(|_| serde_json::json!(value)),
+    };
+    let at = index.trim().parse::<usize>().ok();
+    match op {
+        StateOp::AddToList => list.push(item),
+        StateOp::RemoveFromList => {
+            if let Some(i) = list.iter().position(|x| *x == item) {
+                list.remove(i);
+            }
+        }
+        StateOp::RemoveAtIndex => {
+            if let Some(i) = at.filter(|i| *i < list.len()) {
+                list.remove(i);
+            }
+        }
+        StateOp::InsertAtIndex => {
+            if let Some(i) = at.filter(|i| *i <= list.len()) {
+                list.insert(i, item);
+            }
+        }
+        StateOp::SetAtIndex => {
+            if let Some(slot) = at.and_then(|i| list.get_mut(i)) {
+                *slot = item;
+            }
+        }
+        StateOp::ClearList => list.clear(),
+        _ => return cur.to_string(),
+    }
+    serde_json::Value::Array(list).to_string()
 }
 
 fn widgets_of(project: &Project, page: u64, kinds: &[Kind]) -> Vec<(u64, Kind)> {
@@ -1292,6 +1357,8 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
                 StateOp::Increment => format!("{var} = {var} + {};", lit(c.get("value"))),
                 StateOp::Decrement => format!("{var} = {var} - {};", lit(c.get("value"))),
                 StateOp::Clear => format!("{var} = {};",variable.map(|v|if v.is_list {crate::codegen::list_literal(v.ty,&v.default)} else {crate::codegen::state_literal(v.ty,&v.default)}).unwrap_or_else(||"null".into())),
+                // Not in the page and component state menus (OPS).
+                op => format!("// {label}: {} is an app state operation", op.label()),
             };
             vec![stmt, "safeSetState(() {});".into()]
         }
@@ -2457,7 +2524,7 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
                     outputs: vec![], sources: app.project.custom_code.clone(),
                 };
                 let mut call = c.clone();
-                for pd in d.params {
+                for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)) {
                     let mut v = call.params.get(pd.key).cloned().unwrap_or_else(|| pd.default.to_string());
                     let before = v.clone();
                     let _ = param_ui(ui, pd, &mut v, &info, (0, pd.key));
@@ -2779,8 +2846,17 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                                                         continue;
                                                     }
                                                 }
+                                                // Update App State: no Value for the list operations that take none.
+                                                if d.id == "update_app_state" && pd.key == "value" && op_of(c.get("op")).is_list_op() && !op_of(c.get("op")).needs_value() {
+                                                    continue;
+                                                }
                                                 let v = c.params.entry(pd.key.to_string()).or_insert_with(|| pd.default.to_string());
                                                 if let Some(idx) = param_ui(ui, pd, v, scoped.as_ref().unwrap_or(&info), (sel.idx, pd.key)) { open_source = Some(idx); }
+                                            }
+                                            // The operations at an index: their Index row, after the others.
+                                            if wants_index(c) {
+                                                let v = c.params.entry(INDEX_PARAM.key.to_string()).or_default();
+                                                if let Some(idx) = param_ui(ui, &INDEX_PARAM, v, scoped.as_ref().unwrap_or(&info), (sel.idx, INDEX_PARAM.key)) { open_source = Some(idx); }
                                             }
                                         }
                                         if c.kind == "action_block" {
@@ -3046,6 +3122,135 @@ pub fn _unused(_: Color32) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The project of the list operations' tests, also exported for T2 (`list_operations_t2_project`): app state lists
+    /// of strings (persisted) and integers, a page with one button per operation, each in the short form and as a
+    /// catalogue call, and a reorderable list whose On Reorder moves an item.
+    pub(crate) fn list_operations_project() -> Project {
+        let mut p = Project::blank("List ops");
+        let mut items = Variable::new("items", VarType::String, "[\"Milk\",\"Eggs\"]");
+        items.is_list = true;
+        items.persisted = true;
+        let mut ids = Variable::new("ids", VarType::Integer, "[1,2,3]");
+        ids.is_list = true;
+        p.app_state = vec![items, ids, Variable::new("newItem", VarType::String, "Bread"), Variable::new("position", VarType::Integer, "1")];
+        let ops = [
+            (StateOp::AddToList, "{{newItem}}", ""),
+            (StateOp::RemoveFromList, "Milk", ""),
+            (StateOp::RemoveAtIndex, "", "0"),
+            (StateOp::InsertAtIndex, "Jam {{newItem}}", "{{position}}"),
+            (StateOp::SetAtIndex, "Butter", "1"),
+            (StateOp::ClearList, "", ""),
+        ];
+        for (op, value, index) in ops {
+            let short = Action::UpdateAppState { variable: "items".into(), op, value: value.into(), index: index.into() };
+            let mut call = to_call(&short).unwrap();
+            call.params.insert("variable".into(), "ids".into());
+            if !value.is_empty() {
+                call.params.insert("value".into(), if op == StateOp::AddToList { "{{position}}" } else { "7" }.into());
+            }
+            let button = Node::new(Kind::Button).with(|b| b.text = op.label().into()).on_tap(short);
+            let mut other = Node::new(Kind::Button).with(|b| b.text = format!("{} (ids)", op.label()));
+            other.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(call)] });
+            p.pages[0].root.children.extend([button, other]);
+        }
+        let mut list = Node::new(Kind::ListView);
+        list.props.list_view.reorderable = true;
+        list.children.push(Node::new(Kind::Text));
+        list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(crate::bindings::Binding::new(crate::bindings::Source::AppState, "ids")), max_items: 0 });
+        list.flows.push(ActionFlow { trigger: Trigger::OnReorder, actions: vec![
+            Action::UpdateAppState { variable: "position".into(), op: StateOp::Set, value: "{{reorderableOldIndex}}".into(), index: String::new() },
+            Action::UpdateAppState { variable: "ids".into(), op: StateOp::RemoveAtIndex, value: String::new(), index: "{{reorderableOldIndex}}".into() },
+            Action::UpdateAppState { variable: "ids".into(), op: StateOp::InsertAtIndex, value: "{{position}}".into(), index: "{{reorderableNewIndex}}".into() },
+        ] });
+        list.props.height_mode = SizeMode::Fixed;
+        list.props.height = 300.0;
+        p.pages[0].root.children.push(list);
+        p
+    }
+
+    /// The operation menu of Update App State is the model's: the five it had, then the list ones.
+    #[test]
+    fn app_state_operations_are_the_model_s() {
+        assert_eq!(APP_OPS, StateOp::ALL.map(StateOp::label));
+        assert_eq!(OPS, &APP_OPS[..5]);
+        for op in StateOp::ALL {
+            assert_eq!(op_of(op.label()), op);
+        }
+    }
+
+    /// Each list operation exports as the list copied, changed and assigned back (in the short form and as a catalogue
+    /// call alike); the operations that were there read and write as before (no index saved).
+    #[test]
+    fn list_operations_export_and_save() {
+        let p = list_operations_project();
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        for line in [
+            "FFAppState().items = FFAppState().items.toList()..add(FFAppState().newItem);",
+            "FFAppState().items = FFAppState().items.toList()..remove('Milk');",
+            "FFAppState().items = FFAppState().items.toList()..removeAt(0);",
+            "FFAppState().items = FFAppState().items.toList()..insert(FFAppState().position, 'Jam ${FFAppState().newItem}');",
+            "FFAppState().items = FFAppState().items.toList()..[1] = 'Butter';",
+            "FFAppState().items = [];",
+            "FFAppState().ids = FFAppState().ids.toList()..add(FFAppState().position);",
+            "FFAppState().ids = FFAppState().ids.toList()..remove(7);",
+            "FFAppState().ids = FFAppState().ids.toList()..insert(FFAppState().position, 7);",
+            "FFAppState().ids = FFAppState().ids.toList()..[1] = 7;",
+            "FFAppState().ids = [];",
+            "FFAppState().ids = FFAppState().ids.toList()..removeAt(reorderableOldIndex);",
+            "FFAppState().ids = FFAppState().ids.toList()..insert(reorderableNewIndex, FFAppState().position);",
+        ] {
+            assert!(code.contains(line), "missing {line}\n{code}");
+        }
+        assert_eq!(code.matches("safeSetState(() {});").count() >= 15, true);
+        // No problem in the project made of them.
+        let issues: Vec<String> = p.pages[0].root.children.iter().flat_map(|n| &n.flows).flat_map(|f| &f.actions).flat_map(|a| problems(a, &p)).collect();
+        assert!(issues.is_empty(), "{issues:?}");
+        // Saved: the index only where there is one; an action saved before reads the same and is written the same.
+        let old = r#"{"UpdateAppState":{"variable":"count","op":"Increment","value":"1"}}"#;
+        let a: Action = serde_json::from_str(old).unwrap();
+        assert_eq!(serde_json::to_string(&a).unwrap(), old);
+        assert_eq!(to_call(&a).unwrap().params.len(), 3);
+        let at = Action::UpdateAppState { variable: "items".into(), op: StateOp::InsertAtIndex, value: "x".into(), index: "2".into() };
+        assert_eq!(serde_json::to_string(&at).unwrap(), r#"{"UpdateAppState":{"variable":"items","op":"InsertAtIndex","value":"x","index":"2"}}"#);
+        assert_eq!(to_legacy(&to_call(&at).unwrap()), Some(at));
+    }
+
+    /// The project's diagnostics: a list operation on a variable that isn't a list, an operation at an index without one.
+    #[test]
+    fn list_operations_say_what_they_miss() {
+        let p = list_operations_project();
+        let on = |variable: &str, op: StateOp, index: &str| problems(&Action::Do(to_call(&Action::UpdateAppState { variable: variable.into(), op, value: "x".into(), index: index.into() }).unwrap()), &p);
+        assert_eq!(on("newItem", StateOp::AddToList, ""), ["Update App State: Add to List needs a list variable, and \"newItem\" isn't one"]);
+        assert_eq!(on("items", StateOp::RemoveAtIndex, ""), ["Update App State: Remove from Index needs an index"]);
+        assert!(on("items", StateOp::RemoveAtIndex, "0").is_empty() && on("newItem", StateOp::Set, "").is_empty());
+        // Exported, the wrong variable is a comment rather than code that doesn't compile.
+        assert_eq!(crate::codegen::list_update_dart(&p, "newItem", StateOp::AddToList, "x", ""), "// Update App State: Add to List needs a list variable");
+    }
+
+    /// In the preview, each operation changes the list as the app will.
+    #[test]
+    fn list_operations_run_in_the_preview() {
+        let s = |cur: &str, op, value: &str, index: &str| list_update(cur, VarType::String, op, value, index);
+        assert_eq!(s(r#"["a"]"#, StateOp::AddToList, "b", ""), r#"["a","b"]"#);
+        assert_eq!(s(r#"["a","b","a"]"#, StateOp::RemoveFromList, "a", ""), r#"["b","a"]"#);
+        assert_eq!(s(r#"["a","b"]"#, StateOp::RemoveAtIndex, "", "0"), r#"["b"]"#);
+        assert_eq!(s(r#"["a","b"]"#, StateOp::InsertAtIndex, "c", "1"), r#"["a","c","b"]"#);
+        assert_eq!(s(r#"["a","b"]"#, StateOp::SetAtIndex, "c", "1"), r#"["a","c"]"#);
+        assert_eq!(s(r#"["a","b"]"#, StateOp::ClearList, "", ""), "[]");
+        // Out of range: nothing happens; numbers stay numbers.
+        assert_eq!(s(r#"["a"]"#, StateOp::RemoveAtIndex, "", "5"), r#"["a"]"#);
+        assert_eq!(list_update("[1,2]", VarType::Integer, StateOp::AddToList, "3", ""), "[1,2,3]");
+    }
+
+    /// T2 for the list operations: `FLOWCRAFT_T2_OUT=<file.json> cargo test list_operations_t2_project -- --ignored`
+    /// writes their project, to export and analyze with Flutter.
+    #[test]
+    #[ignore]
+    fn list_operations_t2_project() {
+        let out = std::env::var("FLOWCRAFT_T2_OUT").expect("FLOWCRAFT_T2_OUT=<file.json>");
+        std::fs::write(out, crate::model::project_to_json(&list_operations_project())).unwrap();
+    }
 
     #[test]
     fn added_actions_export_the_original_generator_shapes() {
