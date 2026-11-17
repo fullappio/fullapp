@@ -1567,7 +1567,11 @@ pub fn theme_file(project: &Project) -> CodeFile {
         }
         t.push_str("}\n\n");
     }
-    t.push_str("extension TextStyleHelper on TextStyle {\n  TextStyle override({Color? color, String? fontFamily, double? fontSize, FontWeight? fontWeight, FontStyle? fontStyle, TextDecoration? decoration, double? letterSpacing, double? lineHeight, List<Shadow>? shadows, bool useGoogleFonts = true}) =>\n      copyWith(color: color, fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);\n}\n");
+    // google_fonts names a font after its one weight and style (GoogleFonts.inter() is 'Inter_regular', only Inter
+    // Regular): a copyWith of another weight keeps that font and draws Regular. A new weight, style or Google family
+    // goes back through google_fonts, which loads the matching font (FlutterFlow passes `font: GoogleFonts.inter(…)`).
+    t.push_str("/// The Google Fonts families by the name google_fonts gives their fonts ('InterTight' for 'Inter Tight').\nfinal Map<String, String> _googleFontsFamilies = {for (final name in GoogleFonts.asMap().keys) name.replaceAll(' ', ''): name};\n\n");
+    t.push_str("extension TextStyleHelper on TextStyle {\n  TextStyle override({Color? color, String? fontFamily, double? fontSize, FontWeight? fontWeight, FontStyle? fontStyle, TextDecoration? decoration, double? letterSpacing, double? lineHeight, List<Shadow>? shadows, bool useGoogleFonts = true}) {\n    final style = copyWith(color: color, fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);\n    // A Google font holds one weight and style ('Inter_regular', 'InterTight_600'): another weight, style or family\n    // is loaded through google_fonts.\n    if (!useGoogleFonts || (fontFamily == null && fontWeight == null && fontStyle == null)) return style;\n    final current = this.fontFamily ?? '';\n    final variant = current.lastIndexOf('_');\n    final family = fontFamily ?? (variant > 0 ? _googleFontsFamilies[current.substring(0, variant)] : null);\n    return family != null && GoogleFonts.asMap().containsKey(family) ? GoogleFonts.getFont(family, textStyle: style) : style;\n  }\n}\n");
     CodeFile { path: "lib/flutter_flow/flutter_flow_theme.dart".into(), text: t }
 }
 
@@ -3347,6 +3351,26 @@ mod widget_dump {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// google_fonts names a font after its one weight and style (`GoogleFonts.inter()` is the family `Inter_regular`,
+    /// only Inter Regular): `bodyLarge.override(fontWeight: FontWeight.w700)` copied that family and the app drew Regular
+    /// (seen in a macOS build: w500, w600, w700 and the Bold switch all Regular, Title Large w700 and w300 SemiBold).
+    /// Another weight, style or Google family goes back through google_fonts, which loads the matching font
+    /// (FlutterFlow passes `font: GoogleFonts.inter(fontWeight: …)` for the same thing).
+    #[test]
+    fn a_theme_style_override_loads_the_font_of_its_weight() {
+        let theme = theme_file(&Project::blank("Weights")).text;
+        let at = theme.find("extension TextStyleHelper on TextStyle {").expect("no override extension");
+        let helper = &theme[at..];
+        assert!(helper.contains("final style = copyWith(color: color, fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);"), "{helper}");
+        // Only a new weight, style or family is looked up again (a colour alone keeps the style as it is).
+        assert!(helper.contains("if (!useGoogleFonts || (fontFamily == null && fontWeight == null && fontStyle == null)) return style;"), "{helper}");
+        // The family: the one asked for, or the theme style's own without google_fonts' variant ('InterTight_600' → 'Inter Tight').
+        assert!(theme.contains("final Map<String, String> _googleFontsFamilies = {for (final name in GoogleFonts.asMap().keys) name.replaceAll(' ', ''): name};"), "{theme}");
+        assert!(helper.contains("final current = this.fontFamily ?? '';\n    final variant = current.lastIndexOf('_');\n    final family = fontFamily ?? (variant > 0 ? _googleFontsFamilies[current.substring(0, variant)] : null);"), "{helper}");
+        assert!(helper.contains("return family != null && GoogleFonts.asMap().containsKey(family) ? GoogleFonts.getFont(family, textStyle: style) : style;"), "{helper}");
+        assert!(balanced(helper) && helper.matches('{').count() == helper.matches('}').count(), "{helper}");
+    }
 
     /// A callback's body, written on a generator of its own, gives its use of the app state (and its imports) to the
     /// generator of the page: a Switch's On Toggled On updating the app state.

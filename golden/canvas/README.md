@@ -145,12 +145,16 @@ Mesures en pixels physiques (×2) sauf mention, lignes d'encre relevées sur les
 4. **Texte : alignement dans une colonne étirée.** `text/align_center`, `text/align_end` : Flutter donne au texte la
    largeur de la colonne (`CrossAxisAlignment.stretch`) et centre / aligne à droite chaque ligne (lignes de 23–457,
    37–442, 100–379) ; le canevas laisse les lignes à gauche (0–473, 1–419, 1–189).
-5. **Texte : graisse par-dessus un style du thème (côté code généré, pas canevas).** Dans la référence, « SemiBold
-   600 », « Bold 700 » et le réglage Bold restent en Regular : `override(fontWeight: …)` du thème généré est un
-   `copyWith` qui garde la famille `Inter_regular`, où google_fonts n'a chargé qu'une graisse (style effectif :
-   `Inter_regular w=FontWeight.w700`). Le canevas les dessine en gras, comme l'utilisateur l'attend. À vérifier sur
-   un appareil ; si c'est confirmé, c'est un défaut du générateur (FlutterFlow passe par `GoogleFonts.getFont` avec la
-   graisse), à régler avec la porte T5, et la référence changera.
+5. **Texte : graisse par-dessus un style du thème (côté code généré, pas canevas) — corrigé.** Dans la première
+   référence, « SemiBold 600 », « Bold 700 » et le réglage Bold restaient en Regular : `override(fontWeight: …)` du
+   thème généré était un `copyWith` qui gardait la famille `Inter_regular`, où google_fonts n'a chargé qu'une graisse.
+   Confirmé dans une app macOS (`flutter build macos`, google_fonts en ligne) : seuls `Inter_regular` et
+   `InterTight_600` étaient téléchargés, w500 / w600 / w700 / Bold dessinés en Regular, Title Large w700 et w300 en
+   SemiBold. Le `override` généré repasse maintenant par `GoogleFonts.getFont` quand la graisse, le style ou la
+   famille change (FlutterFlow passe `font: GoogleFonts.inter(fontWeight: …)` pour la même chose). La référence
+   `text/weights` montre désormais SemiBold et Bold (Inter-SemiBold.ttf, Inter-Bold.ttf) ; son score passe de
+   91.2 / 7.8 / 24.4 à 90.6 / 6.6 / 25.0 (le canevas les dessinait déjà en gras ; l'écart restant est celui de
+   l'interligne, point 1).
 6. **Flex : Expanded dans une Column.** `column/expanded` (30 dp fixe, puis flex 1 et flex 2, hauteur 100 chacun) :
    Flutter partage les 130 dp libres 1 : 2 (bleu-vert de 30 à 73 dp, orange de 73 à 160) ; le canevas garde la hauteur
    propre du premier (30 → 130) et donne le reste au second (130 → 160). Dans une Row, le même cas est juste
