@@ -18,7 +18,6 @@ class SpecialCWidget extends StatefulWidget {
 }
 
 class _SpecialCWidgetState extends State<SpecialCWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

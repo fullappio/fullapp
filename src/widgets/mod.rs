@@ -548,6 +548,19 @@ pub fn schema(kind: Kind) -> Option<Value> {
 
 #[cfg(test)]
 mod tests {
+    /// A reference of golden/widgets: compared, or rewritten with UPDATE_WIDGET_GOLDEN=1 (only for a wanted change,
+    /// with its reason).
+    macro_rules! golden_eq {
+        ($got:expr, $file:literal) => {{
+            let got: &str = &$got;
+            if std::env::var_os("UPDATE_WIDGET_GOLDEN").is_some() {
+                std::fs::write(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/widgets").join($file), got).unwrap();
+            } else {
+                assert_eq!(got, include_str!(concat!("../../golden/widgets/", $file)), "\n{got}");
+            }
+        }};
+    }
+
     use super::*;
 
     /// A width or height bound to a variable is written once: by the widget itself when it writes its own size
@@ -1215,7 +1228,7 @@ mod tests {
             "import 'package:flutter/services.dart';",
             "import 'package:provider/provider.dart';",
         ]);
-        let expected_component = "import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/custom_code/widgets/index.dart' as custom_widgets;\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/gestures.dart';\nimport 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n\nclass RichCardWidget extends StatefulWidget {\n  const RichCardWidget({super.key});\n\n\n  @override\n  State<RichCardWidget> createState() => _RichCardWidgetState();\n}\n\nclass _RichCardWidgetState extends State<RichCardWidget> {\n  final Map<String, dynamic> _ffValues = {};\n  final Map<String, FocusNode> _ffFocus = {};\n  final Map<String, dynamic> _ffSignatures = {};\n  final Map<String, dynamic> _ffEventSubscriptions = {};\n  final Map<String, PageController> _ffPageControllers = {};\n  final Map<String, ScrollController> _ffScrollControllers = {};\n  void _ffVariableChanged() { if (mounted) setState(() {}); }\n  @override\n  void dispose() {\n    ffVariableServices.removeListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) { node.dispose(); }\n    for (final signature in _ffSignatures.values) { signature.dispose(); }\n    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }\n    for (final controller in _ffPageControllers.values) { controller.dispose(); }\n    for (final controller in _ffScrollControllers.values) { controller.dispose(); }\n    super.dispose();\n  }\n  @override\n  void initState() { super.initState(); ffVariableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }\n  @override\n  Widget build(BuildContext context) {\n    return\n    Column(\n      mainAxisSize: MainAxisSize.max,\n      mainAxisAlignment: MainAxisAlignment.start,\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: <Widget>[\n        RichText(\n          textScaler: MediaQuery.of(context).textScaler,\n          text: TextSpan(\n            children: [\n              TextSpan(\n                text: 'RichText allows for various styles and features to be customized within one set of text, such as ',\n                style: FlutterFlowTheme.of(context).bodyMedium,\n              ),\n            ],\n            style: FlutterFlowTheme.of(context).bodyMedium,\n          ),\n        ),\n      ],\n    );\n  }\n}\n";
+        let expected_component = "import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/custom_code/widgets/index.dart' as custom_widgets;\nimport '/actions/action_blocks.dart' as action_blocks;\nimport 'package:flutter/gestures.dart';\nimport 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n\nclass RichCardWidget extends StatefulWidget {\n  const RichCardWidget({super.key});\n\n\n  @override\n  State<RichCardWidget> createState() => _RichCardWidgetState();\n}\n\nclass _RichCardWidgetState extends State<RichCardWidget> {\n  final Map<String, FocusNode> _ffFocus = {};\n  final Map<String, dynamic> _ffSignatures = {};\n  final Map<String, dynamic> _ffEventSubscriptions = {};\n  final Map<String, PageController> _ffPageControllers = {};\n  final Map<String, ScrollController> _ffScrollControllers = {};\n  void _ffVariableChanged() { if (mounted) setState(() {}); }\n  @override\n  void dispose() {\n    ffVariableServices.removeListener(_ffVariableChanged);\n    for (final node in _ffFocus.values) { node.dispose(); }\n    for (final signature in _ffSignatures.values) { signature.dispose(); }\n    for (final subscription in _ffEventSubscriptions.values) { subscription.cancel(); }\n    for (final controller in _ffPageControllers.values) { controller.dispose(); }\n    for (final controller in _ffScrollControllers.values) { controller.dispose(); }\n    super.dispose();\n  }\n  @override\n  void initState() { super.initState(); ffVariableServices.addListener(_ffVariableChanged); for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); } }\n  @override\n  Widget build(BuildContext context) {\n    return\n    Column(\n      mainAxisSize: MainAxisSize.max,\n      mainAxisAlignment: MainAxisAlignment.start,\n      crossAxisAlignment: CrossAxisAlignment.start,\n      children: <Widget>[\n        RichText(\n          textScaler: MediaQuery.of(context).textScaler,\n          text: TextSpan(\n            children: [\n              TextSpan(\n                text: 'RichText allows for various styles and features to be customized within one set of text, such as ',\n                style: FlutterFlowTheme.of(context).bodyMedium,\n              ),\n            ],\n            style: FlutterFlowTheme.of(context).bodyMedium,\n          ),\n        ),\n      ],\n    );\n  }\n}\n";
         assert_eq!(component_code, expected_component, "\n{component_code}");
         let expected_selectable = "            Builder(builder: (context) {\n              final selectionRegistrar = SelectionContainer.maybeOf(context);\n              final richText = RichText(\n                textScaler: MediaQuery.of(context).textScaler,\n                selectionRegistrar: selectionRegistrar,\n                selectionColor: DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor,\n                text: TextSpan(\n                  children: [\n                    TextSpan(\n                      text: 'Hello ',\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                    ),\n                    TextSpan(\n                      text: 'bold',\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic, decoration: TextDecoration.underline),\n                    ),\n                    TextSpan(\n                      text: ' tap me',\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                      mouseCursor: SystemMouseCursors.click,\n                      recognizer: TapGestureRecognizer()..onTap = () async {\n                        ScaffoldMessenger.of(context).hideCurrentSnackBar();\n                        ScaffoldMessenger.of(context).showSnackBar(\n                          SnackBar(content: Text('Span'), duration: Duration(milliseconds: 4000)),\n                        );\n                        context.safePop();\n                      },\n                    ),\n                    TextSpan(\n                      text: FFAppState().name,\n                      style: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()),\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FFFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 2.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        child: Text('focused', style: FlutterFlowTheme.of(context).bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: 'still',\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                    ),\n                    WidgetSpan(\n                      alignment: PlaceholderAlignment.baseline,\n                      baseline: TextBaseline.alphabetic,\n                      child: FFFocusIndicator(\n                        onTap: () async {\n                          context.safePop();\n                        },\n                        border: FlutterFlowStyledBorder(side: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), style: FlutterFlowDashStyle.dashed, dashLength: 4.0),\n                        borderRadius: BorderRadius.circular(8.0),\n                        padding: EdgeInsets.all(2.0),\n                        child: Text('dashed', style: FlutterFlowTheme.of(context).bodyMedium,),\n                      ),\n                    ),\n                    TextSpan(\n                      text: (FFAppState().value).toString(),\n                      style: FlutterFlowTheme.of(context).bodyMedium,\n                    ),\n                  ],\n                  style: FlutterFlowTheme.of(context).titleLarge.override(color: Color(0xFFFF5722), fontSize: 20.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', letterSpacing: 0.5, lineHeight: 1.40),\n                ),\n                textAlign: TextAlign.center,\n                maxLines: (FFAppState().value).toInt(),\n              );\n              if (selectionRegistrar == null) {\n                return richText;\n              }\n              return MouseRegion(\n                cursor: DefaultSelectionStyle.of(context).mouseCursor ?? SystemMouseCursors.text,\n                child: richText,\n              );\n            }),";
         assert_eq!(selectable_got, expected_selectable, "\n{selectable_got}");
@@ -1949,17 +1962,9 @@ mod tests {
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        // UPDATE_WIDGET_GOLDEN=1 rewrites the three references (only for a wanted change, with its reason).
-        if std::env::var_os("UPDATE_WIDGET_GOLDEN").is_some() {
-            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/widgets");
-            for (name, text) in [("form_specialised.dart", &got), ("form_specialised_widgets.dart", &widgets), ("form_specialised_pubspec.yaml", &pubspec)] {
-                std::fs::write(dir.join(name), text).unwrap();
-            }
-            return;
-        }
-        assert_eq!(got, include_str!("../../golden/widgets/form_specialised.dart"), "\n{got}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/form_specialised_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/form_specialised_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "form_specialised.dart");
+        golden_eq!(widgets, "form_specialised_widgets.dart");
+        golden_eq!(pubspec, "form_specialised_pubspec.yaml");
     }
 
     /// ListTiles and SlidableListTiles in their main states, the whole page file, flutter_flow_widgets.dart and
@@ -2074,9 +2079,9 @@ mod tests {
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/list_tiles.dart"), "\n{got}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/list_tiles_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/list_tiles_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "list_tiles.dart");
+        golden_eq!(widgets, "list_tiles_widgets.dart");
+        golden_eq!(pubspec, "list_tiles_pubspec.yaml");
     }
 
     /// A ListView with two Text children, every id fixed (the export writes some).
@@ -2212,8 +2217,8 @@ mod tests {
             offset, list_value_text(9892, 9816, "_ScrollOffset_"), button(9893, "scroll_to", 9816), empty_image, list_value_text(9894, 9810, "_ScrollDirection_")];
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/list_views.dart"), "\n{got}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/list_views_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "list_views.dart");
+        golden_eq!(pubspec, "list_views_pubspec.yaml");
     }
 
     /// Every rule a ListView has, in `FlowApp::issues()` order, as they came before ListView moved to the registry:
@@ -2413,8 +2418,8 @@ mod tests {
             staggered, styled, end_only, staggered_generated, staggered_bound, no_column, staggered_additional];
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/grids.dart"), "\n{got}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/grids_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "grids.dart");
+        golden_eq!(pubspec, "grids_pubspec.yaml");
     }
 
     /// Every rule a GridView or a StaggeredView meets, in `FlowApp::issues()` order, as they came before they moved to
@@ -2616,9 +2621,9 @@ mod tests {
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         let component = crate::codegen::component_file(&p, &p.components[0]).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/data_tables.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/data_tables_component.dart"), "\n{component}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/data_tables_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "data_tables.dart");
+        golden_eq!(component, "data_tables_component.dart");
+        golden_eq!(pubspec, "data_tables_pubspec.yaml");
         let files = crate::codegen::all_files(&p);
         let support: Vec<_> = files.iter().filter(|f| f.path == "lib/flutter_flow/flutter_flow_data_table.dart").collect();
         assert_eq!(support.len(), 1);
@@ -2805,9 +2810,9 @@ mod tests {
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         let component = crate::codegen::component_file(&p, &p.components[0]).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/tab_bars.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/tab_bars_component.dart"), "\n{component}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/tab_bars_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "tab_bars.dart");
+        golden_eq!(component, "tab_bars_component.dart");
+        golden_eq!(pubspec, "tab_bars_pubspec.yaml");
         let files = crate::codegen::all_files(&p);
         let support: Vec<_> = files.iter().filter(|f| f.path == "lib/flutter_flow/flutter_flow_button_tabbar.dart").collect();
         assert_eq!(support.len(), 1);
@@ -3050,10 +3055,10 @@ mod tests {
         let component = crate::codegen::component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/navigation.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/navigation_component.dart"), "\n{component}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/navigation_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/navigation_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "navigation.dart");
+        golden_eq!(component, "navigation_component.dart");
+        golden_eq!(widgets, "navigation_widgets.dart");
+        golden_eq!(pubspec, "navigation_pubspec.yaml");
     }
 
     /// `FlowApp::issues()` for PageViews, Carousels, Expandables and StickyHeaders, as they came before the four moved
@@ -3323,10 +3328,10 @@ mod tests {
         let component = crate::codegen::component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/specialised_a.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/specialised_a_component.dart"), "\n{component}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_a_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_a_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "specialised_a.dart");
+        golden_eq!(component, "specialised_a_component.dart");
+        golden_eq!(widgets, "specialised_a_widgets.dart");
+        golden_eq!(pubspec, "specialised_a_pubspec.yaml");
     }
 
     /// `FlowApp::issues()` for ProgressBars, Timers, Tooltips, AspectRatios, Blurs and Transforms, as they came before
@@ -3555,10 +3560,10 @@ mod tests {
         let component = crate::codegen::component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/specialised_b.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/specialised_b_component.dart"), "\n{component}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_b_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_b_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "specialised_b.dart");
+        golden_eq!(component, "specialised_b_component.dart");
+        golden_eq!(widgets, "specialised_b_widgets.dart");
+        golden_eq!(pubspec, "specialised_b_pubspec.yaml");
     }
 
     /// `FlowApp::issues()` for Forms, ConditionalBuilders, MouseRegions, Draggables, DragTargets, SwipeableStacks and
@@ -3793,10 +3798,10 @@ mod tests {
         let component = crate::codegen::component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/specialised_c.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/specialised_c_component.dart"), "\n{component}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_c_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_c_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "specialised_c.dart");
+        golden_eq!(component, "specialised_c_component.dart");
+        golden_eq!(widgets, "specialised_c_widgets.dart");
+        golden_eq!(pubspec, "specialised_c_pubspec.yaml");
     }
 
     /// `FlowApp::issues()` for Markdowns, HtmlViews, Barcodes, LottieAnimations and RiveAnimations, as they came before
@@ -4073,10 +4078,10 @@ mod tests {
         let component = any_proxy_region(&crate::codegen::component_file(&p, &p.components[0]).text);
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/specialised_d.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/specialised_d_component.dart"), "\n{component}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_d_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_d_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "specialised_d.dart");
+        golden_eq!(component, "specialised_d_component.dart");
+        golden_eq!(widgets, "specialised_d_widgets.dart");
+        golden_eq!(pubspec, "specialised_d_pubspec.yaml");
     }
 
     /// `FlowApp::issues()` for VideoPlayers, AudioPlayers, YoutubePlayers, MediaDisplays, WebViews and PdfViewers, as
@@ -4375,11 +4380,11 @@ mod tests {
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
         let lat_lng = crate::codegen::all_files(&p).into_iter().find(|f| f.path == "lib/flutter_flow/lat_lng.dart").map(|f| f.text).unwrap_or_default();
-        assert_eq!(got, include_str!("../../golden/widgets/specialised_e.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/specialised_e_component.dart"), "\n{component}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_e_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_e_pubspec.yaml"), "\n{pubspec}");
-        assert_eq!(lat_lng, include_str!("../../golden/widgets/specialised_e_lat_lng.dart"), "\n{lat_lng}");
+        golden_eq!(got, "specialised_e.dart");
+        golden_eq!(component, "specialised_e_component.dart");
+        golden_eq!(widgets, "specialised_e_widgets.dart");
+        golden_eq!(pubspec, "specialised_e_pubspec.yaml");
+        golden_eq!(lat_lng, "specialised_e_lat_lng.dart");
     }
 
     /// `FlowApp::issues()` for GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars, as they came before
@@ -4591,10 +4596,10 @@ mod tests {
         let component = crate::codegen::component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/chart.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/chart_component.dart"), "\n{component}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/chart_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/chart_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "chart.dart");
+        golden_eq!(component, "chart_component.dart");
+        golden_eq!(widgets, "chart_widgets.dart");
+        golden_eq!(pubspec, "chart_pubspec.yaml");
     }
 
     /// `FlowApp::issues()` for Charts, as they came before Chart moved to the registry (it has no rule of its own): the
@@ -4733,13 +4738,13 @@ mod tests {
         let component = crate::codegen::component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/specialised_g.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/specialised_g_component.dart"), "\n{component}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/specialised_g_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/specialised_g_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "specialised_g.dart");
+        golden_eq!(component, "specialised_g_component.dart");
+        golden_eq!(widgets, "specialised_g_widgets.dart");
+        golden_eq!(pubspec, "specialised_g_pubspec.yaml");
         crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into()], vec!["fr".into()]]);
         let translated = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert_eq!(translated, include_str!("../../golden/widgets/specialised_g_translated.dart"), "\n{translated}");
+        golden_eq!(translated, "specialised_g_translated.dart");
     }
 
     /// `FlowApp::issues()` for MuxBroadcasts, AdBanners, ChatPages, GenUIChats and ChatPreviews, as they came before the
@@ -4995,10 +5000,10 @@ mod tests {
         let component = crate::codegen::component_file(&p, &p.components[0]).text;
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/shaders.dart"), "\n{got}");
-        assert_eq!(component, include_str!("../../golden/widgets/shaders_component.dart"), "\n{component}");
-        assert_eq!(widgets, include_str!("../../golden/widgets/shaders_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/shaders_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "shaders.dart");
+        golden_eq!(component, "shaders_component.dart");
+        golden_eq!(widgets, "shaders_widgets.dart");
+        golden_eq!(pubspec, "shaders_pubspec.yaml");
     }
 
     /// `FlowApp::issues()` for ShaderWrappers and ShaderFills, as they came before the two moved to the registry (neither
@@ -5243,12 +5248,12 @@ mod tests {
         let components: Vec<String> = p.components.iter().map(|c| crate::codegen::component_file(&p, c).text).collect();
         let widgets = crate::codegen::widgets_file(&p).text;
         let pubspec = crate::codegen::pubspec(&p).text;
-        assert_eq!(got, include_str!("../../golden/widgets/components.dart"), "\n{got}");
-        assert_eq!(components[0], include_str!("../../golden/widgets/components_product_card.dart"), "\n{}", components[0]);
-        assert_eq!(components[1], include_str!("../../golden/widgets/components_empty_badge.dart"), "\n{}", components[1]);
-        assert_eq!(components[2], include_str!("../../golden/widgets/components_shell.dart"), "\n{}", components[2]);
-        assert_eq!(widgets, include_str!("../../golden/widgets/components_widgets.dart"), "\n{widgets}");
-        assert_eq!(pubspec, include_str!("../../golden/widgets/components_pubspec.yaml"), "\n{pubspec}");
+        golden_eq!(got, "components.dart");
+        golden_eq!(components[0], "components_product_card.dart");
+        golden_eq!(components[1], "components_empty_badge.dart");
+        golden_eq!(components[2], "components_shell.dart");
+        golden_eq!(widgets, "components_widgets.dart");
+        golden_eq!(pubspec, "components_pubspec.yaml");
     }
 
     /// `FlowApp::issues()` for Custom Widgets, component instances, ChildSlots and PlaceholderWidgets, as they came before

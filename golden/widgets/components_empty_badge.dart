@@ -18,7 +18,6 @@ class EmptyBadgeWidget extends StatefulWidget {
 }
 
 class _EmptyBadgeWidgetState extends State<EmptyBadgeWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

@@ -1493,7 +1493,7 @@ fn add_all_actions(p: &mut Project) {
         ("revenuecat.enabled", "true"), ("revenuecat.apple", "appl_key"), ("revenuecat.google", "goog_key"),
         ("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-1~1"), ("admob.ios_app", "ca-app-pub-1~2"), ("admob.test_ads", "true"),
         ("gemini.enabled", "true"), ("gemini.api_key", "gemini-key"), ("gemini.web_key_restricted", "true"),
-        ("sqlite.enabled", "true"), ("sqlite.database", "golden/projects/online_actions.db"),
+        ("sqlite.enabled", "true"), ("sqlite.database", "golden/sqlite/online_actions.db"),
     ] {
         p.settings.insert(key.into(), value.into());
     }

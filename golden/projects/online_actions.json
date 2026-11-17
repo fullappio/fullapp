@@ -25606,7 +25606,7 @@
     "revenuecat.google": "goog_key",
     "routing.host": "onlineactions.app",
     "routing.scheme": "onlineactions",
-    "sqlite.database": "golden/projects/online_actions.db",
+    "sqlite.database": "golden/sqlite/online_actions.db",
     "sqlite.enabled": "true",
     "stripe.enabled": "true",
     "stripe.merchant": "Online Actions",
