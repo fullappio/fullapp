@@ -248,6 +248,18 @@ mod tests {
         assert_eq!((p.width, p.height), (80.0, 50.0));
     }
 
+    /// A Button's Bold (a theme widget style sets it) shows as Font Weight 600 while no weight is chosen.
+    #[test]
+    fn a_bold_button_shows_its_weight() {
+        let mut node = Node::new(Kind::Button);
+        node.props.bold = true;
+        let id = node.id;
+        assert!(fingerprint_selected(node, id, &[]).contains("\"600 - Semi Bold\""));
+        let node = Node::new(Kind::Button);
+        let id = node.id;
+        assert!(fingerprint_selected(node, id, &[]).contains("\"400 - Normal\""));
+    }
+
     /// Clicking in the registry's Text panel changes the Text: italic, centre alignment, Selectable.
     #[test]
     fn panel_edits_reach_the_text() {

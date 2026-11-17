@@ -9,7 +9,7 @@
 
 use super::container::BORDER_RADIUS;
 use super::panel::{Cell, Editor, PanelCtx, Row, Section};
-use super::text::{COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, THEME_STYLE, UNDERLINE};
+use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, THEME_STYLE, UNDERLINE};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::app::{MUTED, TEXT as TEXT_COLOR};
 use crate::codegen::{color, edge, style, Gen};
@@ -37,13 +37,14 @@ macro_rules! state_color {
     };
 }
 
-static PROPS: [PropSpec; 34] = [
+static PROPS: [PropSpec; 35] = [
     TEXT,
     PropSpec { help: "a theme text style (Title Small on a new button)", ..THEME_STYLE },
     // The text's colour (textStyle), stored in `color` as Text's; the button's own colour is fillColor.
     PropSpec { help: "the text's colour (textStyle); the button's colour is fillColor", ..COLOR },
     FONT_SIZE,
-    PropSpec { help: "100 to 900; 400 keeps the theme style's weight (a button doesn't take bold)", ..FONT_WEIGHT },
+    PropSpec { help: "100 to 900; 400 keeps the theme style's weight (or bold's)", ..FONT_WEIGHT },
+    PropSpec { help: "the same as fontWeight 600 while fontWeight keeps the theme style's (a theme widget style sets it)", ..BOLD },
     FONT_FAMILY,
     ITALIC,
     UNDERLINE,
@@ -192,17 +193,29 @@ fn font_family(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
 }
 
-/// The weight, the theme style's while unset (0); `bold` isn't read.
+/// The weight: 600 while Bold is on (a theme widget style sets it) and no weight is chosen (0 or 400), else the
+/// theme style's while unset (0), else the one chosen. Choosing a weight turns Bold off.
 fn font_weight(ui: &mut Ui, ctx: &mut PanelCtx) {
     let style_def = ctx.theme.styles.iter().find(|s| s.name == ctx.props.style);
     let theme_weight = if style_def.is_some_and(|s| s.bold) { 600 } else { 400 };
-    let b = &mut ctx.props.button;
-    let shown = if matches!(b.font_weight, 0) { theme_weight } else { b.font_weight };
-    let mut weight = shown;
+    let p = &mut *ctx.props;
+    let shown = match p.button.font_weight { 0 if !p.bold => theme_weight, w => weight(p.bold, w).unwrap_or(w) };
+    let mut chosen = shown;
     crate::right::dropdown(ui, &crate::right::font_weight_label(shown), |ui| {
-        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_value(&mut weight, w, crate::right::font_weight_label(w)).clicked() { ui.close(); } }
+        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_value(&mut chosen, w, crate::right::font_weight_label(w)).clicked() { ui.close(); } }
     });
-    if weight != shown { b.font_weight = weight; }
+    if chosen != shown {
+        p.button.font_weight = chosen;
+        p.bold = false;
+    }
+}
+
+/// The weight written: the one chosen (not 0 or 400, the theme style's), else 600 for Bold.
+fn weight(bold: bool, font_weight: u16) -> Option<u16> {
+    match font_weight {
+        0 | 400 => bold.then_some(600),
+        w => Some(w),
+    }
 }
 
 /// "Shadows" in bold, x / y / blur each, and "Add Shadow".
@@ -344,8 +357,8 @@ fn text_style(g: &Gen, n: &Node) -> String {
     let b = &p.button;
     let mut extra = String::new();
     if !b.font_family.is_empty() { extra.push_str(&format!(", fontFamily: '{}'", b.font_family.replace('\'', ""))); }
-    // 0 is the style's weight, as 400.
-    if b.font_weight != 400 && b.font_weight != 0 { extra.push_str(&format!(", fontWeight: FontWeight.w{}", b.font_weight)); }
+    // 0 is the style's weight, as 400; Bold is 600.
+    if let Some(w) = weight(p.bold, b.font_weight) { extra.push_str(&format!(", fontWeight: FontWeight.w{w}")); }
     if p.font_size > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!(", fontSize: {:.1}", g.number(p, "font_size", p.font_size))); }
     if p.italic { extra.push_str(", fontStyle: FontStyle.italic"); }
     match (p.underline, b.strikethrough) {
@@ -407,5 +420,20 @@ mod tests {
         assert_eq!(view["props"]["buttonPadding"], serde_json::json!([24.0, 8.0, 24.0, 8.0]));
         assert!(view["props"].get("padding").is_none(), "{view}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "iconAlignment": "left" }) }).is_err());
+    }
+
+    /// Bold (a theme widget style sets it) is the text's weight 600 while no weight is chosen; a chosen weight wins.
+    #[test]
+    fn bold_is_exported() {
+        let mut p = Project::blank("Button");
+        let mut bold = Node::new(Kind::Button);
+        bold.props.bold = true;
+        let mut light = Node::new(Kind::Button);
+        light.props.bold = true;
+        light.props.button.font_weight = 300;
+        p.pages[0].root.children.extend([bold, light]);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w600),"), "{code}");
+        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w300),"), "{code}");
     }
 }
