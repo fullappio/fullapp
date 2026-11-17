@@ -372,7 +372,7 @@ impl<'a> Gen<'a> {
                     self.uses_state.set(true);
                     let v = camel(variable);
                     let ty = self.project.app_state.iter().find(|x| &x.name == variable).map(|x| x.ty).unwrap_or(VarType::String);
-                    let lit = if let Some(binding) = crate::custom::decode(value) { crate::custom::function_dart(&binding, self.project) } else { literal(ty, value) };
+                    let lit = if let Some(binding) = crate::custom::decode(value) { crate::custom::function_dart(&binding, self.project) } else { state_value(self.project, ty, value) };
                     let stmt = match op {
                         StateOp::Set => format!("FFAppState().{v} = {lit};"),
                         StateOp::Toggle => format!("FFAppState().{v} = !FFAppState().{v};"),
@@ -1204,6 +1204,19 @@ fn literal(ty: VarType, v: &str) -> String {
         VarType::VideoPath | VarType::AudioPath => format!("'{}'", esc(v)),
         VarType::TimestampRange | VarType::DocumentReference | VarType::Document | VarType::Json | VarType::GooglePlace
             | VarType::SqliteRow | VarType::UploadedFile | VarType::CustomEnum | VarType::BuiltInEnum => "null".into(),
+    }
+}
+
+/// The value Update App State sets (Set, Increment, Decrement): a text with `{{name}}` in it interpolates the variable
+/// (a widget's value, an action input…), a number or boolean given as a whole `{{name}}` is that variable; else the
+/// literal of the variable's type.
+fn state_value(project: &Project, ty: VarType, value: &str) -> String {
+    let text = matches!(ty, VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath | VarType::Enum);
+    let reference = value.trim().strip_prefix("{{").and_then(|r| r.strip_suffix("}}")).is_some_and(|r| !r.contains("{{") && !r.starts_with("fn:"));
+    match (text, value.contains("{{")) {
+        (true, true) => crate::custom::string_dart(value, project),
+        (false, true) if reference && matches!(ty, VarType::Integer | VarType::Double | VarType::Boolean) => crate::custom::value_dart(value.trim(), &Default::default(), project),
+        _ => literal(ty, value),
     }
 }
 

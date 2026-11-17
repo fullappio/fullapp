@@ -17,29 +17,48 @@ use std::path::{Path, PathBuf};
 
 pub const SERVER: &str = "flutterflow_ai";
 
+/// The tools the JSON page editing of before the Dart files had (phase 6, PLAN_MIGRATION.md): kept, but said
+/// deprecated so that agents take the Dart tools. They stay because they are the original FlutterFlow MCP's project
+/// operations (add_page, insert_widget, replace_widget, delete_widget, move_widget: MECHANICS.md, flutterflow_ai), the
+/// builder's AI chat names its calls by them (`ai_builder::flutterflow_tool`), and agents or scripts written for them
+/// keep working; get_page and set_props are their reading and small-edit companions.
+pub const DEPRECATED: [&str; 7] = ["get_page", "add_page", "insert_widget", "replace_widget", "set_props", "delete_widget", "move_widget"];
+
 fn tools() -> Value {
     let page = json!({ "type": "string", "description": "Page or component name (or id)" });
+    let widget_key = json!({ "type": ["integer", "string"], "description": "Only this widget of the page or component, with its children: its id (or its name)" });
     let widget = json!({ "type": "object", "description": "A widget: {\"kind\": \"Column\", \"props\": {...}, \"children\": [...]}. kind is a builder widget name (Column, Row, Container, Card, Stack, ListView, Text, Image, Icon, Button, TextField, Checkbox, Switch, DropDown, Calendar, ListTile...). Props left out get their defaults; copy the props of an existing widget of the same kind (get_page)." });
+    let dart = json!({ "type": "string", "description": "The whole Dart text of the page or component (or of the widget, with widget)" });
+    let old = |instead: &str, what: &str| format!("Deprecated: {instead}. {what}");
     json!([
         { "name": "get_project", "description": "Summary of the builder project the person is working on: pages, components, app state, data types, theme colours, start page.", "inputSchema": { "type": "object", "properties": {} } },
-        { "name": "get_page_dart", "description": "One page or component as Dart, the file flowcraft/dsl/ has for it (see flowcraft/dsl/README.md): Page(id:, name:, route:, root: Column(...)) with every widget as Kind(id:, props under their Flutter names: fontSize, mainAxisAlignment..., children: [...]), each listing only what differs from a new widget. Edit it and send it back whole with apply_page_dart.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
-        { "name": "apply_page_dart", "description": "Replace a page or component by its Dart text (as get_page_dart gives it, edited), in one step. Keep the id of every widget you keep; a new widget has no id. A page that doesn't exist yet is added (page: its name). The same checks as --apply-dart: a mistake in the Dart (said with its line:column, widget and fix) or an error the change leaves in the project (said with its page and widget; the problems that were there before your turn don't count) refuses the whole text and changes nothing, with every problem said. Returns the warnings and the project's diagnostics.", "inputSchema": { "type": "object", "properties": { "page": page, "dart": { "type": "string", "description": "The whole Dart text of the page or component" } }, "required": ["page", "dart"] } },
-        { "name": "check_page_dart", "description": "Check a page's or component's Dart text exactly as apply_page_dart would, and write nothing: the same reading, the same checks of the project it would make, the same report. Use it to try a form you aren't sure of (an action, a binding…) instead of adding a test page to the person's project.", "inputSchema": { "type": "object", "properties": { "page": page, "dart": { "type": "string", "description": "The whole Dart text of the page or component" } }, "required": ["dart"] } },
-        { "name": "get_page", "description": "One page or component with its whole widget tree as JSON (ids, kinds, props). Each widget lists only what differs from a new widget of its kind; send it back the same way. get_page_dart gives the same page as Dart.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
-        { "name": "get_schema", "description": format!("The props a widget kind takes (name, type, default, choices, help), for the kinds described so far ({}). Use these names in get_page, insert_widget and set_props.", crate::widgets::described_kinds()), "inputSchema": { "type": "object", "properties": { "kind": { "type": "string" } }, "required": ["kind"] } },
-        { "name": "get_formats", "description": format!("How the parts of a page that aren't widget props are written in the Dart (and JSON): actions (flows, on_load) with every action and its fields, triggers, conditions; bindings of props to variables; generated (dynamic) children; a page's params and state; components' parameters and an instance's arguments; variables. Read it before writing any of them. topic: {}; without one, all of them (the same as flowcraft/dsl/FORMATS.md).", crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")), "inputSchema": { "type": "object", "properties": { "topic": { "type": "string", "enum": crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>() } } } },
+        { "name": "get_page_dart", "description": "One page or component as Dart, the file flowcraft/dsl/ has for it (see flowcraft/dsl/README.md): Page(id:, name:, route:, root: Column(...)) with every widget as Kind(id:, props under their Flutter names: fontSize, mainAxisAlignment..., children: [...]), each listing only what differs from a new widget. Edit it and send it back with apply_page_dart. On a big page, read only what you change: outline: true lists its widgets (kind, id, name, text) without their settings; widget: <id> gives that widget and its children as Dart, to send back with apply_page_dart(page, widget, dart).", "inputSchema": { "type": "object", "properties": { "page": page, "widget": widget_key, "outline": { "type": "boolean", "description": "Only the tree of the page's widgets: kind, id, name, text" } }, "required": ["page"] } },
+        { "name": "apply_page_dart", "description": "Replace a page or component by its Dart text (as get_page_dart gives it, edited), in one step; with widget, replace only that widget (and its children) by its Dart text (get_page_dart with widget, edited), the rest of the page unchanged. Keep the id of every widget you keep; a new widget has no id. A page that doesn't exist yet is added (page: its name). The same checks as --apply-dart: a mistake in the Dart (said with its line:column, widget and fix) or an error the change leaves in the project (said with its page and widget; the problems that were there before your turn don't count) refuses the whole text and changes nothing, with every problem said. Returns the warnings and the project's diagnostics.", "inputSchema": { "type": "object", "properties": { "page": page, "widget": widget_key, "dart": dart }, "required": ["page", "dart"] } },
+        { "name": "check_page_dart", "description": "Check a page's or component's Dart text (or one widget's, with widget) exactly as apply_page_dart would, and write nothing: the same reading, the same checks of the project it would make, the same report. Use it to try a form you aren't sure of (an action, a binding…) instead of adding a test page to the person's project.", "inputSchema": { "type": "object", "properties": { "page": page, "widget": widget_key, "dart": dart }, "required": ["dart"] } },
+        { "name": "get_schema", "description": format!("The props a widget kind takes (name, type, default, choices, help), for the kinds described so far ({}). Use these names in the Dart.", crate::widgets::described_kinds()), "inputSchema": { "type": "object", "properties": { "kind": { "type": "string" } }, "required": ["kind"] } },
+        { "name": "get_formats", "description": format!("How the parts of a page that aren't widget props are written in the Dart (and JSON): actions (flows, on_load) with every action and its fields, triggers, conditions, a widget's value read by an action; bindings of props to variables; generated (dynamic) children; animations; a page's params and state; components' parameters and an instance's arguments; variables. Read it before writing any of them. topic: {}; without one, all of them (the same as flowcraft/dsl/FORMATS.md).", crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")), "inputSchema": { "type": "object", "properties": { "topic": { "type": "string", "enum": crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>() } } } },
         { "name": "get_diagnostics", "description": "Check the project like the builder does: every error to fix with the page and widget it is on, warnings, and the problems that were there before your changes.", "inputSchema": { "type": "object", "properties": {} } },
         { "name": "get_widget_code", "description": "The Flutter code the builder generates for one widget (and its children).", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" } }, "required": ["page", "widget_id"] } },
-        { "name": "add_page", "description": "Add a page to the project, optionally with its widget tree.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "route": { "type": "string" }, "root": widget, "set_initial": { "type": "boolean", "description": "Make it the page the app opens on" } }, "required": ["name"] } },
-        { "name": "delete_page", "description": "Delete a page.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
-        { "name": "insert_widget", "description": "Insert a widget (with its children) into a page, under parent_id (default: the page's root) at index (default: last).", "inputSchema": { "type": "object", "properties": { "page": page, "parent_id": { "type": "integer" }, "index": { "type": "integer" }, "widget": widget }, "required": ["page", "widget"] } },
-        { "name": "replace_widget", "description": "Replace a widget (and its children) by a new one.", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" }, "widget": widget }, "required": ["page", "widget_id", "widget"] } },
-        { "name": "set_props", "description": "Change some props of one widget; the others stay. props is a part of the widget's props as get_page shows them, e.g. {\"font_size\": 28, \"bold\": true}. A prop that doesn't exist is refused with the nearest real name.", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" }, "props": { "type": "object" } }, "required": ["page", "widget_id", "props"] } },
-        { "name": "delete_widget", "description": "Delete a widget and its children.", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" } }, "required": ["page", "widget_id"] } },
-        { "name": "move_widget", "description": "Move a widget under another parent.", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" }, "parent_id": { "type": "integer" }, "index": { "type": "integer" } }, "required": ["page", "widget_id", "parent_id"] } },
-        { "name": "update_app_state", "description": "Add or change an app state variable.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "type": { "type": "string", "enum": ["String", "Integer", "Double", "Boolean", "Color", "DateTime", "ImagePath", "DataType", "Enum"] }, "is_list": { "type": "boolean" }, "default": { "type": "string" }, "persisted": { "type": "boolean" }, "data_type": { "type": "string" } }, "required": ["name", "type"] } },
-        { "name": "create_data_type", "description": "Add or replace a data type (a struct) with its fields.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "fields": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "type": { "type": "string" }, "is_list": { "type": "boolean" } }, "required": ["name", "type"] } } }, "required": ["name", "fields"] } }
+        { "name": "delete_page", "description": "Delete a page (deleting its Dart file doesn't).", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
+        { "name": "update_app_state", "description": "Add or change an app state variable (app state isn't in the Dart files).", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "type": { "type": "string", "enum": ["String", "Integer", "Double", "Boolean", "Color", "DateTime", "ImagePath", "DataType", "Enum"] }, "is_list": { "type": "boolean" }, "default": { "type": "string" }, "persisted": { "type": "boolean" }, "data_type": { "type": "string" } }, "required": ["name", "type"] } },
+        { "name": "create_data_type", "description": "Add or replace a data type (a struct) with its fields (data types aren't in the Dart files).", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "fields": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "type": { "type": "string" }, "is_list": { "type": "boolean" } }, "required": ["name", "type"] } } }, "required": ["name", "fields"] } },
+        { "name": "get_page", "description": old("get_page_dart (outline: true for the widget tree)", "One page or component with its whole widget tree as JSON (ids, kinds, props), each widget listing only what differs from a new widget of its kind."), "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
+        { "name": "add_page", "description": old("apply_page_dart with a new page's name", "Add a page to the project, optionally with its widget tree as JSON."), "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "route": { "type": "string" }, "root": widget, "set_initial": { "type": "boolean", "description": "Make it the page the app opens on" } }, "required": ["name"] } },
+        { "name": "insert_widget", "description": old("apply_page_dart with the parent widget", "Insert a widget as JSON (with its children) into a page, under parent_id (default: the page's root) at index (default: last)."), "inputSchema": { "type": "object", "properties": { "page": page, "parent_id": { "type": "integer" }, "index": { "type": "integer" }, "widget": widget }, "required": ["page", "widget"] } },
+        { "name": "replace_widget", "description": old("apply_page_dart with widget", "Replace a widget (and its children) by a new one written as JSON."), "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" }, "widget": widget }, "required": ["page", "widget_id", "widget"] } },
+        { "name": "set_props", "description": old("apply_page_dart with widget", "Change some props of one widget, the others kept: props as get_page shows them, e.g. {\"font_size\": 28}."), "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" }, "props": { "type": "object" } }, "required": ["page", "widget_id", "props"] } },
+        { "name": "delete_widget", "description": old("apply_page_dart without the widget", "Delete a widget and its children."), "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" } }, "required": ["page", "widget_id"] } },
+        { "name": "move_widget", "description": old("apply_page_dart with the widget moved", "Move a widget under another parent."), "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" }, "parent_id": { "type": "integer" }, "index": { "type": "integer" } }, "required": ["page", "widget_id", "parent_id"] } }
     ])
+}
+
+/// The `widget` argument of the Dart tools: an id, or a widget's name.
+fn widget_arg(a: &Value) -> Option<String> {
+    match a.get("widget")? {
+        Value::Number(n) => Some(n.to_string()),
+        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+        _ => None,
+    }
 }
 
 fn file(dir: &Path) -> PathBuf {
@@ -134,7 +153,16 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             };
             return Ok(format!("{o}\nFull tree:\n{tree}"));
         }
-        "get_page_dart" => return crate::dsl::workspace::text_of(&p, s(a, "page")).ok_or(format!("no page or component named {}", s(a, "page"))),
+        "get_page_dart" => {
+            let missing = || format!("no page or component named {}", s(a, "page"));
+            if a.get("outline").and_then(|o| o.as_bool()) == Some(true) {
+                return crate::dsl::workspace::outline_of(&p, s(a, "page")).ok_or_else(missing);
+            }
+            return match widget_arg(a) {
+                Some(w) => crate::dsl::workspace::widget_text_of(&p, s(a, "page"), &w),
+                None => crate::dsl::workspace::text_of(&p, s(a, "page")).ok_or_else(missing),
+            };
+        }
         // check_page_dart: everything apply_page_dart does (dsl::workspace::put), then nothing written.
         "apply_page_dart" | "check_page_dart" => {
             let check = name == "check_page_dart";
@@ -146,7 +174,7 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             // The same checks as --apply-dart (dsl::workspace::put): a problem in the Dart, or an error the change
             // adds to the project (known issues apart), refuses it and changes nothing.
             let folder = file(dir).parent().map(Path::to_path_buf).unwrap_or_default();
-            let put = crate::dsl::workspace::put(&folder, &[crate::dsl::workspace::Source { shown: String::new(), text: Ok(dart.to_string()), target }])?;
+            let put = crate::dsl::workspace::put(&folder, &[crate::dsl::workspace::Source { shown: String::new(), text: Ok(dart.to_string()), target, widget: widget_arg(a) }])?;
             let unchanged = if check { "Checked only, nothing was changed" } else { "Nothing was changed" };
             if !put.dart_errors.is_empty() {
                 let n = put.dart_errors.len();
@@ -331,7 +359,7 @@ mod tests {
         assert!(call(&dir, "get_formats", &json!({ "topic": "bogus" })).unwrap_err().contains("- bindings: "));
         let actions = call(&dir, "get_schema", &json!({ "kind": "actions" })).unwrap_err();
         assert!(actions.contains("get_formats(topic: \"actions\") describes it"), "{actions}");
-        assert!(tools().as_array().unwrap().iter().any(|t| t["name"] == "get_formats" && t["inputSchema"]["properties"]["topic"]["enum"].as_array().unwrap().len() == 6));
+        assert!(tools().as_array().unwrap().iter().any(|t| t["name"] == "get_formats" && t["inputSchema"]["properties"]["topic"]["enum"].as_array().unwrap().len() == crate::dsl::formats::TOPICS.len()));
         assert!(call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("OK:") || call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("ERROR:"));
         assert!(call(&dir, "delete_page", &json!({ "page": "Nope" })).is_err());
         // What the tools saved is a compact file that the builder loads back with every change.
@@ -459,6 +487,60 @@ mod tests {
         let out = call(&dir, "check_page_dart", &json!({ "page": "HomePage", "dart": home.replacen("root: Column(", "root: Column(children: [Text(text: 'New')], ", 1) })).unwrap();
         assert!(out.contains("this Dart would change the page HomePage"), "{out}");
         assert!(unchanged());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A part of a big page (T7 bench, second pass, 15): the outline, one widget as Dart, that widget sent back alone
+    /// (checked, then applied: only it changes, in one write); a widget's value read by an action; the old JSON tools
+    /// listed last, said deprecated.
+    #[test]
+    fn one_widget_of_a_page_goes_back_and_forth() {
+        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-widget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/medica.json").unwrap()).unwrap();
+        p.app_state.push(Variable::new("lastSearch", VarType::String, ""));
+        crate::ai_builder::write_project_file(&dir, &p).unwrap();
+        let before = load(&dir).unwrap();
+        let page = before.pages.iter().max_by_key(|pg| { let mut n = 0; pg.root.walk(&mut |_| n += 1); n }).unwrap();
+        let whole = call(&dir, "get_page_dart", &json!({ "page": page.name })).unwrap();
+        let outline = call(&dir, "get_page_dart", &json!({ "page": page.name, "outline": true })).unwrap();
+        assert!(outline.starts_with(&format!("Page {} (id {}): its widgets", page.name, page.id)) && outline.len() * 3 < whole.len(), "{outline}");
+        let target = page.root.children.iter().find(|c| !c.children.is_empty()).unwrap();
+        let part = call(&dir, "get_page_dart", &json!({ "page": page.name, "widget": target.id })).unwrap();
+        assert!(part.len() < whole.len() && part.contains(&format!("id: {},", target.id)), "{part}");
+        assert!(call(&dir, "get_page_dart", &json!({ "page": page.name, "widget": 999_999 })).unwrap_err().contains("get_page_dart with outline: true"));
+        // Unchanged, then edited: a search field whose text a button keeps in the app state.
+        let out = call(&dir, "apply_page_dart", &json!({ "page": page.name, "widget": target.id, "dart": part })).unwrap();
+        assert!(out.starts_with("Nothing to change"), "{out}");
+        let edited = part.replacen("children: [", "children: [\n    TextField(name: 'searchField'),\n    Button(text: 'Search', flows: [{'trigger': 'OnTap', 'actions': [{'UpdateAppState': {'variable': 'lastSearch', 'op': 'Set', 'value': '{{widget:searchField}}'}}]}]),", 1);
+        let saved = std::fs::read(file(&dir)).unwrap();
+        let out = call(&dir, "check_page_dart", &json!({ "page": page.name, "widget": target.id, "dart": edited })).unwrap();
+        assert!(out.contains(&format!("this Dart would change the page {}", page.name)), "{out}");
+        assert!(std::fs::read(file(&dir)).unwrap() == saved);
+        let out = call(&dir, "apply_page_dart", &json!({ "page": page.name, "widget": target.id, "dart": edited })).unwrap();
+        assert!(out.starts_with(&format!("Replaced page {} (id {})", page.name, page.id)), "{out}");
+        let after = load(&dir).unwrap();
+        let changed = after.pages.iter().find(|pg| pg.id == page.id).unwrap();
+        let new = changed.root.find(target.id).unwrap();
+        let field = new.children[0].id;
+        assert_eq!(new.children[0].name, "searchField");
+        let crate::model::Action::UpdateAppState { value, .. } = &new.children[1].flows[0].actions[0] else { panic!("{:?}", new.children[1].flows) };
+        assert_eq!(*value, format!("{{{{widget:{field}}}}}"));
+        // Only that widget changed.
+        let mut expected = before.clone();
+        *expected.pages.iter_mut().find(|pg| pg.id == page.id).unwrap().root.find_mut(target.id).unwrap() = new.clone();
+        assert!(after == expected, "more than the widget changed");
+        // The widget's Dart now gives the id; a mistake in it is said in its own lines.
+        let again = call(&dir, "get_page_dart", &json!({ "page": page.name, "widget": target.id })).unwrap();
+        assert!(again.contains(&format!("{{{{widget:{field}}}}}")), "{again}");
+        let e = call(&dir, "apply_page_dart", &json!({ "page": page.name, "widget": target.id, "dart": again.replacen("TextField(", "TextFeld(", 1) })).unwrap_err();
+        assert!(e.starts_with("Nothing was changed: 1 problem in the Dart:\n") && e.contains("unknown widget TextFeld; did you mean TextField?"), "{e}");
+        // The JSON tools are last and said deprecated; the Dart ones come first.
+        let list = tools();
+        let names: Vec<&str> = list.as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+        assert_eq!(&names[names.len() - DEPRECATED.len()..], DEPRECATED);
+        assert!(list.as_array().unwrap().iter().filter(|t| DEPRECATED.contains(&t["name"].as_str().unwrap())).all(|t| t["description"].as_str().unwrap().starts_with("Deprecated: ")));
+        assert_eq!(names[1], "get_page_dart");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -209,9 +209,21 @@ fn widget_args(w: &Value, project: &Project) -> (String, Vec<(String, Value)>, O
             w.as_object_mut().map(|o| o.remove("inspector"));
         }
     }
+    // The animations' options by trigger (inspector.animation_options), next to the animations.
+    let options = w.get_mut("inspector").and_then(|i| i.as_object_mut()).and_then(|i| i.remove("animation_options")).map(|o| short_options(&o));
+    if w.get("inspector").and_then(|i| i.as_object()).is_some_and(|i| i.is_empty()) {
+        w.as_object_mut().map(|o| o.remove("inspector"));
+    }
     for field in NODE_FIELDS.iter().skip(1) {
         if let Some(x) = w.get(*field) {
-            args.push((node_arg(k, field), x.clone()));
+            let mut x = x.clone();
+            if *field == "animations" { short_animations(&mut x); }
+            args.push((node_arg(k, field), x));
+        }
+        if *field == "animations" {
+            if let Some(o) = options.clone().filter(|o| o.as_object().is_some_and(|m| !m.is_empty())) {
+                args.push((OPTIONS_ARG.into(), o));
+            }
         }
     }
     let children = w.get("children").and_then(|c| c.as_array()).cloned();
@@ -339,7 +351,9 @@ pub fn page_from_dart(text: &str, project: &Project, current: Option<u64>) -> Re
     let call = parse_file(text, "Page")?;
     let mut r = Reader::new(project, current);
     let page = r.page(&call);
-    r.finish(page, true, |r, item| r.complete_page(item, &call))
+    let (mut page, mut warnings): (Page, Vec<String>) = r.finish(page, true, |r, item| r.complete_page(item, &call))?;
+    warnings.extend(link_widget_refs(&mut page.root, Some(&mut page.on_load), text)?);
+    Ok((page, warnings))
 }
 
 /// Read a component written in Dart (as `page_from_dart`, `current` being the component it replaces).
@@ -347,7 +361,88 @@ pub fn component_from_dart(text: &str, project: &Project, current: Option<u64>) 
     let call = parse_file(text, "Component")?;
     let mut r = Reader::new(project, current);
     let component = r.component(&call);
-    r.finish(component, false, |r, item| r.complete_component(item, &call))
+    let (mut component, mut warnings): (Component, Vec<String>) = r.finish(component, false, |r, item| r.complete_component(item, &call))?;
+    warnings.extend(link_widget_refs(&mut component.root, None, text)?);
+    Ok((component, warnings))
+}
+
+/// One widget of a page or component, with its children, as its file writes it (`get_page_dart(page, widget)`: a part
+/// of a big page, to read and send back without the rest). `owner`: `page "HomePage"`. A page's root is compared with
+/// a new page's root, as in the page's file.
+pub fn widget_to_dart(project: &Project, owner: &str, node: &Node, page_root: bool) -> String {
+    let v = match page_root {
+        true => crate::ai_builder::compact_page_root(node),
+        false => crate::ai_builder::compact_node(node),
+    };
+    format!("// FlowCraft {owner}, widget {:?} #{} and its children — edit it, then send it back for this widget.\n{}\n", node.kind, node.id, widget(&v, 0, 0, project))
+}
+
+/// Read one widget written in Dart (`widget_to_dart`, edited) in place of the widget `id` of `root` (the root of the
+/// page or component `owner`; `page`: a page's, whose own root is completed from a new page's root): the root it
+/// gives, and warnings. The ids of the rest of the project and of the rest of `root` are taken; generated children's
+/// items above the widget are known to it.
+pub fn widget_from_dart(text: &str, project: &Project, owner: u64, root: &Node, id: u64, page: bool) -> Result<(Node, Vec<String>), Vec<DslError>> {
+    let at = |message: String| vec![DslError::at(Pos { line: 1, column: 1 }, None, message)];
+    let Some(old) = root.find(id) else { return Err(at(format!("no widget #{id} there"))) };
+    let mut parser = Parser::new(text)?;
+    let call = match parser.file(&format!("{:?}", old.kind)) {
+        Ok(call) if parser.errors.is_empty() => call,
+        Ok(_) => return Err(sorted(parser.errors)),
+        Err(e) => {
+            let mut errors = parser.errors;
+            errors.push(e);
+            return Err(sorted(errors));
+        }
+    };
+    if matches!(call.name.as_str(), "Page" | "Component") {
+        return Err(vec![DslError::at(call.pos, None, format!("this is a whole {}: send it without a widget, or send only the widget #{id}", call.name.to_lowercase()))]);
+    }
+    let mut r = Reader::new(project, Some(owner));
+    // The rest of the page or component keeps its ids.
+    let mut kept = HashSet::new();
+    root.walk(&mut |n| { kept.insert(n.id); });
+    old.walk(&mut |n| { kept.remove(&n.id); });
+    r.elsewhere.extend(kept.iter().copied());
+    r.seen.extend(kept);
+    let read = r.widget(&call);
+    let Some(mut v) = read.filter(|_| r.errors.is_empty()) else { return Err(sorted(r.errors)) };
+    let mut seen = r.elsewhere.clone();
+    let fixed = match page && id == root.id {
+        true => crate::ai_builder::fix_page_root(&mut v, &mut seen),
+        false => crate::ai_builder::fix_node(&mut v, &mut seen),
+    };
+    fixed.map_err(at)?;
+    // The generated children's items above it (link_dynamic_items, as on the whole page).
+    let mut generating = vec![];
+    fn above(n: &Node, id: u64, path: &mut Vec<(String, u64)>) -> bool {
+        if n.id == id {
+            return true;
+        }
+        let pushed = n.inspector.dynamic.as_ref().filter(|d| !d.variable.is_empty()).map(|d| path.push((d.variable.clone(), n.id))).is_some();
+        if n.children.iter().any(|c| above(c, id, path)) {
+            return true;
+        }
+        if pushed { path.pop(); }
+        false
+    }
+    above(root, id, &mut generating);
+    link_dynamic_items(&mut v, &mut generating);
+    let mut unknown = vec![];
+    let node: Node = match serde_ignored::deserialize(v, |path| unknown.push(path.to_string())) {
+        Ok(_) if !unknown.is_empty() => return Err(unknown.iter().map(|p| DslError::at(call.pos, None, format!("\"{p}\" doesn't exist in the format"))).collect()),
+        Ok(node) => node,
+        Err(e) => return Err(at(e.to_string())),
+    };
+    let mut new_root = root.clone();
+    match new_root.id == id {
+        true => new_root = node,
+        false => {
+            if let Some(slot) = new_root.find_mut(id) { *slot = node; }
+        }
+    }
+    let mut warnings = r.warnings;
+    warnings.extend(link_widget_refs(&mut new_root, None, text)?);
+    Ok((new_root, warnings))
 }
 
 /// What a Dart file declares, before it is read: its constructor (`Page`, `Component`…) and the `id` and `name` it
@@ -784,6 +879,7 @@ impl<'a> Reader<'a> {
         let mut children: Option<Vec<Value>> = None;
         let mut given: Vec<&Arg> = vec![];
         let mut arguments: Option<&Arg> = None;
+        let mut options: Option<(&Arg, Value)> = None;
         let mut ok = true;
         for a in &call.args {
             if let Some(first) = given.iter().find(|b| b.name == a.name || (b.name == "child" && a.name == "children") || (b.name == "children" && a.name == "child")) {
@@ -849,9 +945,17 @@ impl<'a> Reader<'a> {
                             ok = false;
                         }
                     },
+                    Some(v) if name == OPTIONS_ARG => match long_options(&v) {
+                        Ok(list) => options = Some((a, list)),
+                        Err(e) => {
+                            self.error(a.value.pos, Some(&label), e);
+                            ok = false;
+                        }
+                    },
                     Some(mut v) => match node_field(kind, name) {
                         Some(field) => {
                             if field == "flows" { normalize_flows(&mut v); }
+                            if field == "animations" { long_animations(&mut v); }
                             own.insert(field.into(), v);
                         }
                         None => { props.insert(name.into(), v); }
@@ -860,6 +964,17 @@ impl<'a> Reader<'a> {
             }
         }
         let kind = kind?;
+        if let Some((a, list)) = options {
+            let inspector = own.entry("inspector").or_insert_with(|| json!({}));
+            match inspector.as_object_mut() {
+                Some(i) if i.contains_key("animation_options") => {
+                    self.error(a.pos, Some(&label), format!("the animations' options are given twice: here and in inspector's animation_options; keep {OPTIONS_ARG}"));
+                    ok = false;
+                }
+                Some(i) => { i.insert("animation_options".into(), list); }
+                None => ok = false,
+            }
+        }
         if let Some(a) = arguments {
             let component = props.get("component").and_then(|c| c.as_u64()).unwrap_or(0);
             match self.long_arguments(component, &a.value, &label) {
@@ -965,7 +1080,7 @@ impl<'a> Reader<'a> {
             }
             Err(whole) => {
                 let before = self.errors.len();
-                for a in call.args.iter().filter(|a| !["id", "children", "child"].contains(&a.name.as_str())) {
+                for a in call.args.iter().filter(|a| !["id", "children", "child", OPTIONS_ARG].contains(&a.name.as_str())) {
                     let Some(value) = self.json(&a.value, Some(label)) else { continue };
                     let mut single = json!({ "kind": call.name });
                     match node_field(Some(kind), &a.name) {
@@ -1106,6 +1221,232 @@ fn complete_variables(list: &mut Value) {
 
 /// A binding to generated children's item left without `page` gets the id of the nearest widget above generating
 /// children under that name (`task`, `taskIndex`, `task.title`); bindings that have one keep it.
+// ---------------------------------------------------------------- animations
+
+/// The argument holding a widget's animation options (`inspector.animation_options`, one per trigger), written by
+/// trigger: `animationOptions: {'OnPageLoad': {'looping': true}}`.
+const OPTIONS_ARG: &str = "animationOptions";
+
+/// The triggers of animations, in the order of `inspector.animation_options`.
+pub(crate) fn animation_triggers() -> Vec<String> {
+    formats::variant_names::<crate::model::AnimTrigger>()
+}
+
+/// A new effect of an animation's effect and trigger (`inspector::new_animation`): what the files leave out.
+fn animation_template(a: &Value) -> Option<Value> {
+    let effect = serde_json::from_value(a.get("effect")?.clone()).ok()?;
+    let trigger = serde_json::from_value(a.get("trigger")?.clone()).ok()?;
+    serde_json::to_value(crate::inspector::new_animation(effect, trigger)).ok()
+}
+
+/// An effect's value as the files write it, when it is a plain one: a number (a Double's text, when the number reads
+/// back as the same text) or the colour's text (`color`).
+fn short_effect_value(key: &str, input: &Value) -> Option<Value> {
+    if !input.get("variable").is_none_or(|v| v.is_null()) {
+        return None;
+    }
+    let text = input.get("value")?.as_str()?;
+    match (key, input.get("ty")?.as_str()?) {
+        ("color", "Color") => Some(Value::String(text.into())),
+        (k, "Double") if k != "color" => {
+            let n: serde_json::Number = serde_json::from_str(text).ok()?;
+            (n.to_string() == text).then_some(Value::Number(n))
+        }
+        _ => None,
+    }
+}
+
+/// A widget's animations as the files write them: each without what a new effect of its kind has, its plain values
+/// as numbers or colours (`long_animations` reads them back).
+fn short_animations(list: &mut Value) {
+    for a in list.as_array_mut().into_iter().flatten() {
+        let Some(template) = animation_template(a) else { continue };
+        let Some(o) = a.as_object_mut() else { continue };
+        for k in ["delay_ms", "duration_ms"] {
+            if o.get(k) == template.get(k) {
+                o.remove(k);
+            }
+        }
+        let mut empty = false;
+        if let Some(s) = o.get_mut("settings").and_then(|s| s.as_object_mut()) {
+            s.retain(|k, x| template["settings"].get(k) != Some(x));
+            for (k, x) in s.get_mut("values").and_then(|v| v.as_object_mut()).into_iter().flatten() {
+                if let Some(short) = short_effect_value(k, x) {
+                    *x = short;
+                }
+            }
+            empty = s.is_empty();
+        }
+        if empty {
+            o.remove("settings");
+        }
+    }
+}
+
+/// Animations as the files write them (`short_animations`) or as an agent does, completed: a field left out is a new
+/// effect's, an effect's value given as a number is a Double, as a string its colour (`color`) or its text. A whole
+/// form is left as it is.
+fn long_animations(list: &mut Value) {
+    for a in list.as_array_mut().into_iter().flatten() {
+        let Some(template) = animation_template(a) else { continue };
+        let Some(o) = a.as_object_mut() else { continue };
+        for k in ["delay_ms", "duration_ms"] {
+            if !o.contains_key(k) {
+                o.insert(k.into(), template[k].clone());
+            }
+        }
+        let Some(s) = o.entry("settings").or_insert_with(|| json!({})).as_object_mut() else { continue };
+        for (k, x) in template["settings"].as_object().into_iter().flatten() {
+            if !s.contains_key(k) {
+                s.insert(k.clone(), x.clone());
+            }
+        }
+        for (k, x) in s.get_mut("values").and_then(|v| v.as_object_mut()).into_iter().flatten() {
+            let ty = if k == "color" { "Color" } else { "Double" };
+            match x {
+                Value::Number(n) => *x = json!({ "ty": "Double", "value": n.to_string(), "variable": null }),
+                Value::String(text) => *x = json!({ "ty": ty, "value": text.clone(), "variable": null }),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// `inspector.animation_options` as the files write it: by trigger, each without what a new widget's has.
+fn short_options(list: &Value) -> Value {
+    let default = serde_json::to_value(crate::inspector::AnimationOptions::default()).expect("options are JSON");
+    let mut out = Map::new();
+    for (trigger, o) in animation_triggers().into_iter().zip(list.as_array().into_iter().flatten()) {
+        let Some(m) = o.as_object() else { continue };
+        let changed: Map<String, Value> = m.iter().filter(|(k, x)| default.get(k.as_str()) != Some(*x)).map(|(k, x)| (k.clone(), x.clone())).collect();
+        if !changed.is_empty() {
+            out.insert(trigger, Value::Object(changed));
+        }
+    }
+    Value::Object(out)
+}
+
+/// `animationOptions` read back as `inspector.animation_options`; or what is wrong with it.
+fn long_options(v: &Value) -> Result<Value, String> {
+    let default = serde_json::to_value(crate::inspector::AnimationOptions::default()).expect("options are JSON");
+    let fields: Vec<String> = default.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+    let triggers = animation_triggers();
+    let written = format!("it is written {OPTIONS_ARG}: {{'OnPageLoad': {{'looping': true}}}} (get_formats('animations'))");
+    let Some(map) = v.as_object() else { return Err(format!("{OPTIONS_ARG} is a map from a trigger to its options: {written}")) };
+    let mut out: Vec<Value> = triggers.iter().map(|_| default.clone()).collect();
+    for (trigger, options) in map {
+        let Some(i) = triggers.iter().position(|t| t == trigger) else {
+            let hint = crate::ai_builder::closest(trigger, &triggers).map(|t| format!("did you mean '{t}'? ")).unwrap_or_default();
+            return Err(format!("{OPTIONS_ARG}: '{trigger}' isn't a trigger of animations: {hint}they are {}", quoted(&triggers)));
+        };
+        let Some(options) = options.as_object() else { return Err(format!("{OPTIONS_ARG}['{trigger}'] is a map of options ({}): {written}", fields.join(", "))) };
+        for (k, x) in options {
+            if !fields.contains(k) {
+                let hint = crate::ai_builder::closest(k, &fields).map(|f| format!("did you mean '{f}'? ")).unwrap_or_default();
+                return Err(format!("{OPTIONS_ARG}['{trigger}']: '{k}' isn't an option: {hint}the options are {}", fields.join(", ")));
+            }
+            if !x.is_boolean() {
+                return Err(format!("{OPTIONS_ARG}['{trigger}']['{k}'] can't be {}: expected true or false", short(&inline(x))));
+            }
+            out[i][k.as_str()] = x.clone();
+        }
+    }
+    Ok(Value::Array(out))
+}
+
+fn quoted(names: &[String]) -> String {
+    names.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")
+}
+
+/// The widgets' values the actions of `root` (and a page's `on_load`) read, `{{widget:…}}` in a value and `widget:…` as
+/// a condition's left side: a widget named there (`{{widget:emailField}}`, the agent may not know a new widget's id)
+/// becomes its id. A name that isn't a widget of `root` with a value is an error, said where the text has it; an id
+/// that isn't one is a warning (it reads an empty value). Ok: the warnings.
+fn link_widget_refs(root: &mut Node, on_load: Option<&mut Vec<crate::model::Action>>, text: &str) -> Result<Vec<String>, Vec<DslError>> {
+    use crate::variable_sources::{value_type, WIDGET_REF};
+    let mut widgets: Vec<(u64, Kind, String)> = vec![];
+    root.walk(&mut |n| widgets.push((n.id, n.kind, n.name.clone())));
+    let valued: Vec<String> = widgets.iter().filter(|w| value_type(w.1).is_some()).map(|w| if w.2.is_empty() { format!("{:?} #{}", w.1, w.0) } else { format!("{} ({:?} #{})", w.2, w.1, w.0) }).collect();
+    let listed = || if valued.is_empty() { "none here has one".to_string() } else { format!("those with one here: {}", valued.join(", ")) };
+    let (mut errors, mut warnings) = (vec![], vec![]);
+    // Where `widget:<what>` first is in the text.
+    let place = |what: &str| -> Pos {
+        let needle = format!("{WIDGET_REF}{what}");
+        text.lines().enumerate().find_map(|(i, l)| l.find(&needle).map(|c| Pos { line: i + 1, column: l[..c].chars().count() + 1 })).unwrap_or(Pos { line: 1, column: 1 })
+    };
+    let mut resolve = |what: &str, owner: &str| -> Option<String> {
+        if let Ok(id) = what.parse::<u64>() {
+            match widgets.iter().find(|w| w.0 == id) {
+                None => warnings.push(format!("{}: {owner}: {WIDGET_REF}{id}: no widget #{id} on this page or component: it reads an empty value", place(what))),
+                Some(w) if value_type(w.1).is_none() => warnings.push(format!("{}: {owner}: {WIDGET_REF}{id}: a {:?} has no value to read ({})", place(what), w.1, listed())),
+                Some(_) => {}
+            }
+            return None;
+        }
+        match widgets.iter().find(|w| w.2 == what) {
+            Some(w) if value_type(w.1).is_some() => Some(w.0.to_string()),
+            Some(w) => {
+                errors.push(DslError::at(place(what), Some(owner), format!("{WIDGET_REF}{what}: a {:?} has no value to read ({})", w.1, listed())));
+                None
+            }
+            None => {
+                errors.push(DslError::at(place(what), Some(owner), format!("{WIDGET_REF}{what}: no widget named {what} on this page or component (name one with name: '{what}', or write its id; {})", listed())));
+                None
+            }
+        }
+    };
+    // Every string of the actions: `{{widget:x}}` inside, or a condition's `left: 'widget:x'`.
+    fn rewrite(v: &mut Value, key: &str, resolve: &mut dyn FnMut(&str) -> Option<String>) {
+        match v {
+            Value::String(s) => {
+                if key == "left" {
+                    if let Some(what) = crate::variable_sources::widget_ref(s) {
+                        if let Some(id) = resolve(what) { *s = format!("{}{id}", crate::variable_sources::WIDGET_REF); }
+                    }
+                }
+                let open = format!("{{{{{}", crate::variable_sources::WIDGET_REF);
+                let mut out = String::new();
+                let mut rest = s.as_str();
+                while let Some(i) = rest.find(&open) {
+                    let after = &rest[i + open.len()..];
+                    let Some(j) = after.find("}}") else { break };
+                    let what = after[..j].trim();
+                    out.push_str(&rest[..i + open.len()]);
+                    out.push_str(&resolve(what).unwrap_or_else(|| after[..j].to_string()));
+                    out.push_str("}}");
+                    rest = &after[j + 2..];
+                }
+                out.push_str(rest);
+                *s = out;
+            }
+            Value::Array(a) => a.iter_mut().for_each(|x| rewrite(x, key, resolve)),
+            Value::Object(o) => o.iter_mut().for_each(|(k, x)| rewrite(x, k, resolve)),
+            _ => {}
+        }
+    }
+    let mut fix = |actions: &mut Vec<crate::model::Action>, owner: &str| {
+        if !serde_json::to_string(actions).unwrap_or_default().contains(WIDGET_REF) {
+            return;
+        }
+        let Ok(mut v) = serde_json::to_value(&*actions) else { return };
+        rewrite(&mut v, "", &mut |what| resolve(what, owner));
+        if let Ok(back) = serde_json::from_value(v) { *actions = back; }
+    };
+    if let Some(list) = on_load {
+        fix(list, "Page");
+    }
+    root.walk_mut(&mut |n| {
+        let owner = format!("{:?} #{}", n.kind, n.id);
+        for flow in &mut n.flows {
+            fix(&mut flow.actions, &owner);
+        }
+    });
+    match errors.is_empty() {
+        true => Ok(warnings),
+        false => Err(sorted(errors)),
+    }
+}
+
 fn link_dynamic_items(node: &mut Value, generating: &mut Vec<(String, u64)>) {
     let own = node.pointer("/inspector/dynamic/variable").and_then(|v| v.as_str()).filter(|v| !v.is_empty()).map(str::to_string);
     let id = node.get("id").and_then(|i| i.as_u64()).unwrap_or(0);
@@ -1134,7 +1475,7 @@ fn link_dynamic_items(node: &mut Value, generating: &mut Vec<(String, u64)>) {
 /// The parts of the format a value may be: what an argument (flows, inspector, bindings, a page's on_load…) is
 /// checked as, part by part, to say where it goes wrong and how it is written (`Reader::explain`).
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Shape { Flows, Flow, Trigger, Actions, Action, ElseIfs, Branches, Condition, Bindings, Binding, Inputs, Input, Inspector, Dynamic, Variables, Variable }
+enum Shape { Flows, Flow, Trigger, Actions, Action, ElseIfs, Branches, Condition, Bindings, Binding, Inputs, Input, Inspector, Dynamic, Variables, Variable, Animations, Animation }
 
 /// Whether `v` reads as `T`: serde's message, or the first field that doesn't exist.
 fn reads<T: serde::de::DeserializeOwned>(v: &Value) -> Result<(), String> {
@@ -1168,6 +1509,8 @@ impl Shape {
             Shape::Dynamic => reads::<crate::inspector::DynamicChildren>(v),
             Shape::Variables => reads::<Vec<Variable>>(v),
             Shape::Variable => reads::<Variable>(v),
+            Shape::Animations => reads::<Vec<crate::model::Animation>>(v),
+            Shape::Animation => reads::<crate::model::Animation>(v),
         }
     }
 
@@ -1183,6 +1526,7 @@ impl Shape {
             Shape::Inspector => (String::new(), "dynamic"),
             Shape::Dynamic => (formats::dynamic_example(), "dynamic"),
             Shape::Variables | Shape::Variable => (formats::variable_example(), "variables"),
+            Shape::Animations | Shape::Animation => (formats::animation_example(), "animations"),
         }
     }
 }
@@ -1265,6 +1609,12 @@ fn completed(shape: Shape, v: &Value) -> Value {
         Shape::Variable => {
             let mut list = Value::Array(vec![v]);
             complete_variables(&mut list);
+            v = list[0].take();
+        }
+        Shape::Animations => long_animations(&mut v),
+        Shape::Animation => {
+            let mut list = Value::Array(vec![v]);
+            long_animations(&mut list);
             v = list[0].take();
         }
         _ => {}
@@ -1377,7 +1727,8 @@ fn parts<'e>(shape: Shape, e: &'e Expr, path: &str) -> Vec<(Shape, &'e Expr, Str
         Shape::Dynamic => fields(&[("value", Shape::Binding)]),
         Shape::Variables => items(Shape::Variable),
         Shape::Variable => fields(&[("action_args", Shape::Variables)]),
-        Shape::Trigger => vec![],
+        Shape::Animations => items(Shape::Animation),
+        Shape::Trigger | Shape::Animation => vec![],
     }
 }
 
@@ -1386,6 +1737,7 @@ fn arg_shape(kind: Kind, name: &str) -> Option<Shape> {
     match node_field(Some(kind), name) {
         Some("flows") => Some(Shape::Flows),
         Some("inspector") => Some(Shape::Inspector),
+        Some("animations") => Some(Shape::Animations),
         Some(_) => None,
         None if name == "bindings" => Some(Shape::Bindings),
         None => None,
@@ -1396,6 +1748,9 @@ fn arg_shape(kind: Kind, name: &str) -> Option<Shape> {
 fn read_widget(own: &Value) -> Result<Vec<String>, String> {
     let mut v = own.clone();
     v["children"] = json!([]);
+    if let Some(a) = v.get_mut("animations") {
+        long_animations(a);
+    }
     crate::ai_builder::fix_node(&mut v, &mut HashSet::new())?;
     let mut unknown = vec![];
     let _: Node = serde_ignored::deserialize(v, |p| unknown.push(p.to_string())).map_err(|e: serde_json::Error| e.to_string())?;

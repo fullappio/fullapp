@@ -407,6 +407,10 @@ pub fn value_dart(value: &str, p: &Parameter, project: &Project) -> String {
     }
     if let Some(key) = value.strip_prefix("{{").and_then(|v| v.strip_suffix("}}")) {
         let key = key.trim();
+        // A widget's value ({{widget:57}}).
+        if let Some(id) = crate::variable_sources::widget_ref(key) {
+            return crate::variable_sources::widget_value_dart(id, project);
+        }
         if let Some(name) = key.strip_prefix("env.") {
             if project.env_values.iter().any(|v|v.name==name && !v.private) {
                 return format!("FFDevEnvironmentValues().{}",crate::codegen::camel(name));

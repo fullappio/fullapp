@@ -91,15 +91,38 @@ pub fn extend_choices(project: &Project, root: Option<&Node>, out: &mut Vec<Choi
     }
 }
 
-fn widget_choices(n: &Node, out: &mut Vec<Choice>) {
+/// The type of a widget's own value (Set from Variable › Widget State), None for a widget without one.
+pub fn value_type(kind: Kind) -> Option<VarType> {
     use VarType::*;
-    let ty = match n.kind {
+    match kind {
         Kind::TextField | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips | Kind::PinCode => Some(String),
         Kind::Checkbox | Kind::Switch | Kind::CheckboxListTile | Kind::SwitchListTile | Kind::ToggleIcon => Some(Boolean),
         Kind::Slider | Kind::RatingBar | Kind::CountController => Some(Double),
         Kind::Calendar => Some(DateTime), _ => None,
-    };
-    if let Some(ty) = ty {
+    }
+}
+
+/// An action reading a widget's value (FlutterFlow's Widget State in an action's value): `{{widget:57}}` in a value,
+/// `widget:57` as a condition's left side, 57 being the widget's id (the agent's Dart may give its name instead: the
+/// reader writes the id).
+pub const WIDGET_REF: &str = "widget:";
+
+/// The widget an action's value names (`widget:57` → `57`), if it is one.
+pub fn widget_ref(key: &str) -> Option<&str> {
+    key.trim().strip_prefix(WIDGET_REF).map(str::trim)
+}
+
+/// The Dart of a widget's value read by an action: the page's or component's `_ffValues`, as a Widget State binding
+/// reads it, typed as the widget's value (a Slider's a double…), in parentheses (it goes in conditions and texts).
+pub fn widget_value_dart(id: &str, project: &Project) -> String {
+    let mut b = Binding::new(Source::WidgetState, id);
+    b.ty = Some(node(project, id.parse().unwrap_or(0)).map(|n| widget_type(n.kind)).unwrap_or(VarType::String));
+    format!("({})", dart(&b, project))
+}
+
+fn widget_choices(n: &Node, out: &mut Vec<Choice>) {
+    use VarType::*;
+    if let Some(ty) = value_type(n.kind) {
         let mut c = Choice::new(Source::WidgetState, n.display_name(), ty);
         c.binding.ty = Some(ty);
         c.is_list = n.kind == Kind::ChoiceChips;

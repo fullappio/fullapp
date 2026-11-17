@@ -77,6 +77,15 @@ golden/agent_bench/run.py --bin <scratch>/bin/flowcraft-studio --out <scratch>/b
 | 18 | ai_small | Crée une app de liste de courses : une page liste, une page d'ajout, l'état qui garde les articles. |
 | 19 | ai_small | Ajoute un mode sombre et un bouton pour basculer. |
 | 20 | ai_small | Corrige toutes les erreurs du projet. |
+| 21 | tiny | Ajoute un champ « Prénom » et un bouton « Saluer » qui affiche « Bonjour <prénom> ! » en bas de l'écran. |
+| 22 | tasks | Le bouton « Mark one done » enregistre le texte du champ de saisie dans une variable d'état `lastNote` (à créer), et ne fait rien si le champ est vide. |
+| 23 | travel_app | Fais apparaître la page d'accueil en fondu (800 ms) et ajoute en haut une icône qui tourne en boucle. |
+| 24 | medica | Sur la page des médecins, renomme le bouton « Consulter le profil » de la première carte en « Voir le profil ». |
 
-Les demandes 14, 15 et 17 portent sur les gros projets : elles mesurent ce qui se passe quand la page ne tient pas
-dans le contexte de l'agent (voir les tailles de `get_page` dans PLAN_MIGRATION.md, « Mesures de départ »).
+Les demandes 14, 15, 17 et 24 portent sur les gros projets : elles mesurent ce qui se passe quand la page ne tient
+pas dans le contexte de l'agent (voir les tailles de `get_page` dans PLAN_MIGRATION.md, « Mesures de départ »).
+
+Demandes 21 à 24 (ajoutées après le deuxième passage, pour les causes qu'il a laissées) : 21 et 22 lisent la valeur
+d'un widget dans une action (`{{widget:…}}`, dans un texte et dans une condition), 23 le format des animations et
+leur boucle (`animationOptions`), 24 la lecture et l'envoi d'une partie d'une grosse page (`get_page_dart` avec
+`outline` / `widget`, ou le fichier lu et modifié par morceaux) : à comparer aux tokens de 15.

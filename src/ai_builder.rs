@@ -1355,6 +1355,7 @@ pub fn write_agent_files_for(dir: &Path, project_name: &str, flutter: Option<(&P
     };
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "flowcraft-studio".into());
     let described = crate::widgets::described_kinds();
+    let deprecated = crate::mcp::DEPRECATED.join(", ");
     let agents = format!(
         "# {project_name}\n\nThis Flutter app is built in FlowCraft Studio, a visual builder like FlutterFlow. The person works on it in\n\
 the builder, so build what they ask *in the builder's project*:\n\n\
@@ -1372,15 +1373,17 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - With the `flutterflow_ai` MCP tools it is the same: get_page_dart gives a page or component as Dart,\n\
   apply_page_dart replaces it with your edited text in one step, after the same checks as --apply-dart (or refuses\n\
   it and changes nothing, saying every problem); check_page_dart checks a text the same way and writes nothing.\n\
+  On a big page, read and send only what you change: get_page_dart with outline: true lists the widgets and their\n\
+  ids, with widget: <id> it gives that widget and its children, and apply_page_dart with the same widget puts it back.\n\
 - **Test before you apply, never in the project**: to try a form you aren't sure of, check a scratch file\n\
   (`\"{exe}\" --check-dart scratch/try.dart` takes a file anywhere, checked against this project) or use\n\
   check_page_dart. Never add test or probe pages to the person's project.\n\
-- **Actions, bindings, generated children, page params/state, component parameters**: their formats, with every\n\
-  action and its fields, are in flowcraft/dsl/FORMATS.md (MCP: get_formats). Read it before writing them.\n\
+- **Actions, bindings, generated children, animations, page params/state, component parameters**: their formats,\n\
+  with every action and its fields, are in flowcraft/dsl/FORMATS.md (MCP: get_formats). Read it before writing\n\
+  them. An action reads a widget's value (a TextField's text, a Switch's state…) as `{{{{widget:<its id or name>}}}}`.\n\
 - App state, data types, the theme and the settings are not Dart: use the MCP tools (get_project, update_app_state,\n\
-  create_data_type) or edit `{PROJECT_FILE}` (see flowcraft/README.md). The JSON tools for pages (get_page,\n\
-  add_page, insert_widget, replace_widget, set_props, delete_widget, move_widget, delete_page) still work, as do\n\
-  get_diagnostics, get_widget_code and get_schema.\n\
+  create_data_type) or edit `{PROJECT_FILE}` (see flowcraft/README.md). The JSON tools for pages ({deprecated})\n\
+  are deprecated: use the Dart.\n\
 - Deleting a file doesn't delete its page: use delete_page. The files are written again from the builder before each\n\
   message: apply your edits before you finish.\n\
 - The person may keep editing while you work: their changes and yours are merged. If you both changed the same\n\
