@@ -1363,6 +1363,30 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
             vec![stmt, "safeSetState(() {});".into()]
         }
         "rebuild" => vec!["safeSetState(() {});".into()],
+        // Control Page View / Control Carousel: the widget's controller in the page state (PageController,
+        // CarouselSliderController) moves to the next or previous page, or to the page index (at least 0).
+        "page_view" | "carousel" => {
+            let target = c.get("widget");
+            let (kind, map) = if c.kind == "page_view" { (Kind::PageView, "_ffPageControllers") } else { (Kind::Carousel, "_ffCarouselControllers") };
+            if crate::app::find_node(project, target.parse().unwrap_or(0)).is_none_or(|n| n.kind != kind) {
+                return vec![format!("// {label}: no {} selected", if c.kind == "page_view" { "page view" } else { "carousel" })];
+            }
+            let controller = format!("{map}['{target}']");
+            let index = c.get("index").trim().parse::<f64>().unwrap_or(0.0).max(0.0) as i64;
+            vec![match c.get("action") {
+                "Previous" => format!("await {controller}?.previousPage(duration: Duration(milliseconds: 300), curve: Curves.ease);"),
+                "Jump To" => format!("await {controller}?.animateToPage({index}, duration: Duration(milliseconds: 500), curve: Curves.ease);"),
+                _ => format!("await {controller}?.nextPage(duration: Duration(milliseconds: 300), curve: Curves.ease);"),
+            }]
+        }
+        // Toggle Expandable: the Expandable's ExpandableController (widgets::expandable) opens or closes it.
+        "toggle_expandable" => {
+            let target = c.get("widget");
+            if crate::app::find_node(project, target.parse().unwrap_or(0)).is_none_or(|n| n.kind != Kind::Expandable) {
+                return vec![format!("// {label}: no expandable selected")];
+            }
+            vec![format!("{}?.toggle();", crate::widgets::expandable::controller(target))]
+        }
         // scrollToPercentageActionCode (0x1159d5c): animateTo on the target's controller.
         "scroll_to" => {
             let target = c.get("widget");

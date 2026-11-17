@@ -1720,6 +1720,8 @@ pub fn insert_additional(code: &str, kind: Kind, arguments: &str) -> String {
     let constructor = match kind {
         Kind::Image | Kind::CircleImage => "Image.", Kind::VerticalDivider => "VerticalDivider(",
         Kind::ListView => crate::widgets::list_view::constructor(code),
+        // An Expandable's code is a Container around its ExpandablePanel.
+        Kind::Expandable => "ExpandablePanel(",
         _ => kind.dart_name(),
     };
     // A Text's constructor is Text, AutoSizeText or GradientText, maybe inside a SelectionArea or an

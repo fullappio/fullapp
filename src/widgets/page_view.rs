@@ -13,14 +13,16 @@
 //! The "Active Page" selector (`active_page`, above Visibility) chooses the page the canvas shows; Carousel and
 //! SwipeableStack share it.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the panel's ⚙ (Initial Page Index, the indicator's colours, Dot
-//! Width / Height, Spacing, Expansion Factor, Border Radius) are shown and saved, never exported; generated children
-//! are ignored (the template page is written once); a width or height from a variable is also a SizedBox around it.
+//! The panel's ⚙ (Initial Page Index, the indicator's colours, Dot Width / Height, Spacing, Expansion Factor, Border
+//! Radius) are exported; generated children (Generate Dynamic Children) are one page a list item, the dots counting
+//! them.
+//!
+//! Kept as it was (PLAN_MIGRATION.md, bugs): a width or height from a variable is also a SizedBox around it.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::app::{MUTED, TEXT};
-use crate::codegen::{color, edge, Gen};
+use crate::codegen::{edge, Gen};
 use crate::dart::Call;
 use crate::model::{Align9, ColorRef, Kind, Node, Trigger, VarType};
 use crate::right::{align_grid, color_chip, dropdown, padding_editor_labeled, size_pair, sub_section, switch_line, value_box};
@@ -86,7 +88,7 @@ static PROPS: [PropSpec; 18] = [
     view_value!("keepAlive", "Keep Page State Alive", PropType::Bool, keep_alive, None, "each page keeps its state off-screen (KeepAliveWidgetWrapper)"),
     view_value!("updateOnSwipe", "Update Page on Swipe", PropType::Bool, update_on_swipe, None, "the page rebuilds when the page changes (onPageChanged: (_) => safeSetState(() {})); On Page Swipe actions do it anyway"),
     view_value!("margin", "Margin", PropType::Object, margin, None, "[start, top, end, bottom] around the pages (a Padding inside the Stack, the dots outside it); written when not all 0"),
-    view_value!("initialPage", "Initial Page Index", PropType::Integer, initial_index, Some("initial_page_index"), "the PageController's initialPage, at most the last page; its ⚙ (initial_page_index) isn't exported"),
+    view_value!("initialPage", "Initial Page Index", PropType::Integer, initial_index, Some("initial_page_index"), "the PageController's initialPage, at most the last page (its variable too)"),
     view_value!("showIndicator", "Show Indicator", PropType::Bool, show_indicator, None, "the SmoothPageIndicator dots over the pages"),
     PropSpec { name: "indicatorAlignment", label: "Indicator Alignment", ty: PropType::Choice(super::stack::ALIGNMENTS), optional: false,
         help: "where the dots sit (an AlignmentDirectional); {\"x\": …, \"y\": …} for another point", binding: None, fields: &["page_view.indicator_x", "page_view.indicator_y"],
@@ -113,13 +115,13 @@ static PROPS: [PropSpec; 18] = [
             Ok(())
         } },
     view_value!("indicatorPadding", "Padding", PropType::Object, indicator_padding, None, "[start, top, end, bottom] around the dots"),
-    view_color!("dotColor", "Inactive Color", inactive_color, Some("indicator_inactive"), "the other pages' dots; its ⚙ (indicator_inactive) isn't exported"),
-    view_color!("activeDotColor", "Active Color", active_color, Some("indicator_active"), "the current page's dot; its ⚙ (indicator_active) isn't exported"),
-    view_value!("dotWidth", "Dot Width", PropType::Number, dot_width, Some("dot_width"), "its ⚙ isn't exported"),
-    view_value!("dotHeight", "Dot Height", PropType::Number, dot_height, Some("dot_height"), "its ⚙ isn't exported"),
-    view_value!("dotSpacing", "Spacing", PropType::Number, spacing, Some("dot_spacing"), "the space between the dots (the effect's spacing); its ⚙ isn't exported"),
-    view_value!("expansionFactor", "Expansion Factor", PropType::Number, expansion_factor, Some("expansion_factor"), "above 1: ExpandingDotsEffect, the current dot that much wider; else SlideEffect; its ⚙ isn't exported"),
-    view_value!("dotRadius", "Border Radius", PropType::Number, radius, Some("dot_radius"), "the dots' corner radius (the effect's radius); its ⚙ isn't exported"),
+    view_color!("dotColor", "Inactive Color", inactive_color, Some("indicator_inactive"), "the other pages' dots"),
+    view_color!("activeDotColor", "Active Color", active_color, Some("indicator_active"), "the current page's dot"),
+    view_value!("dotWidth", "Dot Width", PropType::Number, dot_width, Some("dot_width"), ""),
+    view_value!("dotHeight", "Dot Height", PropType::Number, dot_height, Some("dot_height"), ""),
+    view_value!("dotSpacing", "Spacing", PropType::Number, spacing, Some("dot_spacing"), "the space between the dots (the effect's spacing)"),
+    view_value!("expansionFactor", "Expansion Factor", PropType::Number, expansion_factor, Some("expansion_factor"), "above 1: ExpandingDotsEffect, the current dot that much wider; else SlideEffect (from a variable: chosen when the app runs)"),
+    view_value!("dotRadius", "Border Radius", PropType::Number, radius, Some("dot_radius"), "the dots' corner radius (the effect's radius)"),
     PropSpec { name: "paintStyle", label: "Outline", ty: PropType::Choice(&["fill", "stroke"]), optional: false, help: "stroke: the dots drawn as outlines (the Outline switch)", binding: None,
         fields: &["page_view.outline"], get: |p| json!(if p.page_view.outline { "stroke" } else { "fill" }),
         set: |p, v| {
@@ -210,7 +212,15 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let v = &p.page_view;
     let count = n.children.len().max(1);
     let controller = format!("_ffPageControllers['{}']", n.id);
-    let initial = (v.initial_index as usize).min(count - 1);
+    // Pages generated from a list (Generate Dynamic Children): the list, whose length is the dots' count.
+    let generated = g.dynamic_items(n).map(|(list, _)| list);
+    // Initial Page Index or its variable, at most the last page (as many as the list has when generated).
+    let initial = match (crate::bindings::dart_value(g.project, p, "initial_page_index"), &generated) {
+        (Some(i), None) => format!("({i}).toInt().clamp(0, {})", count - 1),
+        (Some(i), Some(_)) => format!("({i}).toInt()"),
+        (None, None) => (v.initial_index as usize).min(count - 1).to_string(),
+        (None, Some(_)) => v.initial_index.to_string(),
+    };
     let axis = if v.vertical { "Axis.vertical" } else { "Axis.horizontal" };
     let margin = v.margin != [0.0; 4];
     // The PageView is a child of the Stack (ind + 3), inside the margin's Padding when there is one.
@@ -222,6 +232,12 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         view = view.inline(format!("onPageChanged: (value) async {{\n{body}}}"));
     }
     let pages = g.block(pv + 1, |g, at| {
+        // One page a list item, the first child its template.
+        if generated.is_some() {
+            g.line(at, "children:");
+            g.dynamic_list(n, at + 1, "", None);
+            return;
+        }
         g.line(at, "children: [");
         for page in &n.children {
             if v.keep_alive {
@@ -243,16 +259,20 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg_block(pages);
     let mut children = vec![if margin { Call::new("Padding").inline(format!("padding: {}", edge(&v.margin))).child_inline(view) } else { view }];
     if v.show_indicator {
-        let expanding = v.expansion_factor > 1.0;
-        let effect = Call::new(if expanding { "smooth_page_indicator.ExpandingDotsEffect" } else { "smooth_page_indicator.SlideEffect" })
-            .arg_if(expanding, "expansionFactor", || format!("{:.1}", v.expansion_factor))
-            .arg("spacing", format!("{:.1}", v.spacing))
-            .arg("radius", format!("{:.1}", v.radius))
-            .arg("dotWidth", format!("{:.1}", v.dot_width))
-            .arg("dotHeight", format!("{:.1}", v.dot_height))
-            .arg("dotColor", color(&v.inactive_color))
-            .arg("activeDotColor", color(&v.active_color))
+        // The dots' settings or their variables (the panel's ⚙).
+        let effect = |expanding: bool| Call::new(if expanding { "smooth_page_indicator.ExpandingDotsEffect" } else { "smooth_page_indicator.SlideEffect" })
+            .arg_if(expanding, "expansionFactor", || format!("{:.1}", g.number(p, "expansion_factor", v.expansion_factor)))
+            .arg("spacing", format!("{:.1}", g.number(p, "dot_spacing", v.spacing)))
+            .arg("radius", format!("{:.1}", g.number(p, "dot_radius", v.radius)))
+            .arg("dotWidth", format!("{:.1}", g.number(p, "dot_width", v.dot_width)))
+            .arg("dotHeight", format!("{:.1}", g.number(p, "dot_height", v.dot_height)))
+            .arg("dotColor", g.bound_color(p, "indicator_inactive", &v.inactive_color))
+            .arg("activeDotColor", g.bound_color(p, "indicator_active", &v.active_color))
             .arg("paintStyle", if v.outline { "PaintingStyle.stroke" } else { "PaintingStyle.fill" });
+        // ExpandingDotsEffect above an expansion factor of 1, else SlideEffect: a variable chooses when the app runs.
+        let bound_factor = crate::bindings::dart_value(g.project, p, "expansion_factor");
+        let effect_code = bound_factor.as_ref().map(|f| format!("({f}) > 1 ? {} : {}", effect(true).flat(), effect(false).flat()));
+        let effect = effect(v.expansion_factor > 1.0);
         let on_dot = vec![
             (Some(0), "onDotClicked: (i) async {".to_string()),
             (Some(1), format!("await {controller}!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);")),
@@ -261,10 +281,10 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         ];
         let dots = Call::new("smooth_page_indicator.SmoothPageIndicator")
             .arg("controller", format!("{controller} ??= PageController(initialPage: {initial})"))
-            .arg("count", n.children.len().to_string())
+            .arg("count", generated.as_ref().map(|list| format!("({list}).length")).unwrap_or_else(|| n.children.len().to_string()))
             .arg("axisDirection", axis)
-            .arg_block(on_dot)
-            .arg_call("effect", effect);
+            .arg_block(on_dot);
+        let dots = match effect_code { Some(code) => dots.arg("effect", code), None => dots.arg_call("effect", effect) };
         // `Align(…, child: Padding(…, child:`, the dots one level in, `)),`.
         let padded = Call::new("Padding").inline(format!("padding: {}", edge(&v.indicator_padding))).child_inline(dots);
         children.push(Call::new("Align").inline(format!("alignment: AlignmentDirectional({:.1}, {:.1})", v.indicator_x, v.indicator_y)).child_open(padded));
@@ -348,5 +368,77 @@ mod tests {
             let e = set(&mut p, id, json!({ prop: wrong })).unwrap_err();
             assert!(e.contains(message), "{e}");
         }
+    }
+
+    fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+        n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+    }
+
+    /// The panel's ⚙ are exported: Initial Page Index (at most the last page), the dots' colours, sizes, spacing,
+    /// radius and Expansion Factor (choosing the effect when the app runs).
+    #[test]
+    fn the_panel_variables_are_exported() {
+        let mut p = Project::blank("Pages");
+        for (name, ty, value) in [("count", crate::model::VarType::Integer, "1"), ("value", crate::model::VarType::Double, "4"), ("tint", crate::model::VarType::Color, "#FF5722")] {
+            p.app_state.push(crate::model::Variable::new(name, ty, value));
+        }
+        let mut view = Node::new(Kind::PageView);
+        for (key, name, ty) in [("initial_page_index", "count", "Integer"), ("indicator_inactive", "tint", "Color"), ("indicator_active", "tint", "Color"), ("dot_width", "value", "Double"),
+            ("dot_height", "count", "Integer"), ("dot_spacing", "value", "Double"), ("expansion_factor", "value", "Double"), ("dot_radius", "value", "Double")] {
+            bind(&mut view, key, name, ty);
+        }
+        let id = view.id;
+        p.pages[0].root.children.push(view);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let effect = "smooth_page_indicator.ExpandingDotsEffect(expansionFactor: (FFAppState().value).toDouble(), spacing: (FFAppState().value).toDouble(), radius: (FFAppState().value).toDouble(), dotWidth: (FFAppState().value).toDouble(), dotHeight: (FFAppState().count).toDouble(), dotColor: FFAppState().tint, activeDotColor: FFAppState().tint, paintStyle: PaintingStyle.fill)";
+        for line in [format!("controller: _ffPageControllers['{id}'] ??= PageController(initialPage: (FFAppState().count).toInt().clamp(0, 2)),"),
+            format!("effect: (FFAppState().value) > 1 ? {effect} : smooth_page_indicator.SlideEffect(")] {
+            assert!(code.contains(&line), "{line}\n{code}");
+        }
+    }
+
+    /// Control Page View and Control Carousel move the widget's controller: next, previous, to an index.
+    #[test]
+    fn control_page_view_and_carousel_move_their_controllers() {
+        let mut p = Project::blank("Pages");
+        let view = Node::new(Kind::PageView);
+        let carousel = Node::new(Kind::Carousel);
+        let (view_id, carousel_id) = (view.id, carousel.id);
+        let control = |kind: &str, widget: u64, action: &str| {
+            let mut call = crate::actions::new_call(crate::actions::def(kind).unwrap());
+            call.params.insert("widget".into(), widget.to_string());
+            call.params.insert("action".into(), action.into());
+            call.params.insert("index".into(), "2".into());
+            crate::model::Action::Do(call)
+        };
+        let mut button = Node::new(Kind::Button).on_tap(control("page_view", view_id, "Next"));
+        button.flows[0].actions.push(control("page_view", view_id, "Jump To"));
+        button.flows[0].actions.push(control("carousel", carousel_id, "Previous"));
+        p.pages[0].root.children = vec![view, carousel, button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        for line in [format!("await _ffPageControllers['{view_id}']?.nextPage(duration: Duration(milliseconds: 300), curve: Curves.ease);"),
+            format!("await _ffPageControllers['{view_id}']?.animateToPage(2, duration: Duration(milliseconds: 500), curve: Curves.ease);"),
+            format!("await _ffCarouselControllers['{carousel_id}']?.previousPage(duration: Duration(milliseconds: 300), curve: Curves.ease);")] {
+            assert!(code.contains(&line), "{line}\n{code}");
+        }
+        assert!(!code.contains("needs its online service"), "{code}");
+    }
+
+    /// Generated pages: one page a list item (the first child the template), the dots counting the items.
+    #[test]
+    fn generated_pages_are_one_a_list_item() {
+        let mut p = Project::blank("Pages");
+        let mut items = crate::model::Variable::new("items", crate::model::VarType::String, "[\"A\",\"B\"]");
+        items.is_list = true;
+        p.app_state.push(items);
+        let mut view = Node::new(Kind::PageView);
+        let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "items");
+        value.ty = Some(crate::model::VarType::String);
+        view.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+        let id = view.id;
+        p.pages[0].root.children.push(view);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("final items{id} = ")) && code.contains(&format!("return List<Widget>.generate(items{id}.length, (itemIndex) {{")), "{code}");
+        assert!(code.contains("count: (((FFAppState().items) as List? ?? const [])).length,"), "{code}");
     }
 }

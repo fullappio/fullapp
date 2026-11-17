@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 export 'dart:ui' show ImageFilter;
 export 'package:carousel_slider/carousel_slider.dart';
+export 'package:expandable/expandable.dart';
 export 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart' show HtmlWidget;
 export 'package:lottie/lottie.dart' show Lottie, FrameRate;
 export 'package:signature/signature.dart';

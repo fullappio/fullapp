@@ -1489,6 +1489,12 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     // Carousel controllers (CarouselCodeGen 0x422410) only where a carousel is.
     let mut has_carousel = false;
     root.walk(&mut |n| has_carousel |= n.kind == Kind::Carousel);
+    // ... and where a Control Carousel action reaches one (actions::dart_lines).
+    let mut calls = std::collections::HashSet::new();
+    root.walk(&mut |n| for f in &n.flows {
+        crate::actions::walk(&f.actions, &mut |a| if let crate::model::Action::Do(c) = a { calls.insert(c.kind.clone()); });
+    });
+    has_carousel |= calls.contains("carousel");
     let carousels = if has_carousel { "  final Map<String, dynamic> _ffCarouselControllers = {};\n" } else { "" };
     // Item scroll controllers and positions listeners (scrollableStateCode 0x496b58) only where
     // a list is moved by Scroll To Index.
@@ -1513,6 +1519,12 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
         ""
     };
     let tables = format!("{tables}{shader_flags}");
+    // The Expandables' controllers (ExpandableCodeGen: ExpandableNotifier's controller, which Toggle Expandable
+    // toggles), disposed with the page.
+    let mut has_expandable = calls.contains("toggle_expandable");
+    root.walk(&mut |n| has_expandable |= n.kind == Kind::Expandable);
+    let tables = if has_expandable { format!("{tables}  final Map<String, ExpandableController> _ffExpandableControllers = {{}};\n") } else { tables };
+    let table_dispose = if has_expandable { format!("{table_dispose}    for (final controller in _ffExpandableControllers.values) {{ controller.dispose(); }}\n") } else { table_dispose.to_string() };
     // On Scroll Direction Changed remembers each list's last direction (scrollLastDirectionFieldName 0x45d7a4).
     let directions = if crate::widgets::list_view::uses_scroll_direction_trigger(root) { "  final Map<String, ScrollDirection> _ffScrollLastDirections = {};\n" } else { "" };
     // internalGenerateStateInfo (0x49bad4): the values a page reads from its lists.

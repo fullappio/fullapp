@@ -8,9 +8,10 @@
 //! Page") holding the item (three photos on a new Carousel, extra::default_children; the last page can't be deleted,
 //! FlowApp). The "Active Page" selector above Visibility is PageView's (crate::widgets::page_view::active_page).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the panel's ⚙ (Wrap items in Center widget, Viewport fraction, Shrink
-//! factor, Enable auto play, Duration, Delay) are shown and saved, never exported; Replay has no row in the panel; a
-//! width or height from a variable is also a SizedBox around it.
+//! The panel's ⚙ (Wrap items in Center widget, Viewport fraction, Shrink factor, Enable auto play, Duration, Delay)
+//! are exported; Replay after last item is the last row of Auto Play Properties.
+//!
+//! Kept as it was (PLAN_MIGRATION.md, bugs): a width or height from a variable is also a SizedBox around it.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
@@ -54,15 +55,15 @@ static PROPS: [PropSpec; 11] = [
     carousel_value!("initialPage", "Initial index", PropType::Integer, initial_index, None, "the item shown first, at most the last page"),
     carousel_value!("enableInfiniteScroll", "Loop carousel contents", PropType::Bool, loop_items, None, "the items loop continuously"),
     carousel_not!("disableCenter", "Wrap items in Center widget", center_items, Some("center_items"),
-        "true: the items aren't wrapped in a Center (the panel's Wrap items in Center widget switch, inverted); the ⚙ (center_items) holds that switch's value and isn't exported"),
-    carousel_value!("viewportFraction", "Viewport fraction", PropType::Number, viewport_fraction, Some("viewport_fraction"), "the share of the viewport each item takes; its ⚙ isn't exported"),
-    carousel_value!("enlargeFactor", "Shrink factor", PropType::Number, shrink_factor, Some("shrink_factor"), "how much the items beside the centre one shrink; 0 turns enlargeCenterPage off; its ⚙ isn't exported"),
-    carousel_value!("autoPlay", "Enable auto play", PropType::Bool, auto_play, Some("auto_play"), "the items move on by themselves; its ⚙ isn't exported"),
+        "true: the items aren't wrapped in a Center (the panel's Wrap items in Center widget switch, inverted); the ⚙ (center_items) holds that switch's value"),
+    carousel_value!("viewportFraction", "Viewport fraction", PropType::Number, viewport_fraction, Some("viewport_fraction"), "the share of the viewport each item takes"),
+    carousel_value!("enlargeFactor", "Shrink factor", PropType::Number, shrink_factor, Some("shrink_factor"), "how much the items beside the centre one shrink; 0 turns enlargeCenterPage off"),
+    carousel_value!("autoPlay", "Enable auto play", PropType::Bool, auto_play, Some("auto_play"), "the items move on by themselves"),
     carousel_value!("autoPlayAnimationDuration", "Duration", PropType::Integer, auto_play_duration_ms, Some("auto_play_duration"),
-        "the move to the next item, in milliseconds (written while autoPlay); its ⚙ isn't exported"),
+        "the move to the next item, in milliseconds (written while autoPlay or its variable)"),
     carousel_value!("autoPlayDelay", "Delay", PropType::Integer, auto_play_delay_ms, Some("auto_play_delay"),
-        "the pause on an item, in milliseconds: autoPlayInterval is autoPlayAnimationDuration plus this (written while autoPlay); its ⚙ isn't exported"),
-    carousel_not!("pauseAutoPlayInFiniteScroll", "Replay", replay, None, "auto play stops at the end of a looping carousel (false: it replays); written while autoPlay; no row in the panel"),
+        "the pause on an item, in milliseconds: autoPlayInterval is autoPlayAnimationDuration plus this (written while autoPlay or its variable)"),
+    carousel_not!("pauseAutoPlayInFiniteScroll", "Replay after last item", replay, None, "auto play stops at the end of a looping carousel (false: it replays: the panel's Replay after last item); written while autoPlay or its variable"),
     super::page_view::ACTIVE_PAGE,
 ];
 
@@ -70,7 +71,8 @@ static PROPS: [PropSpec; 11] = [
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(properties))];
 
 /// The Width | Height pair, Axis, Initial index (half width), the two switches, Viewport fraction ⚙ | Shrink factor
-/// ⚙, then "Auto Play Properties" (its own fold) with Enable auto play ⚙ and Animation Settings: Duration ⚙ | Delay ⚙.
+/// ⚙, then "Auto Play Properties" (its own fold) with Enable auto play ⚙, Animation Settings: Duration ⚙ | Delay ⚙,
+/// and Replay after last item (FFCarouselClass.internalPropertyEditors 0xccb064).
 fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, choices) = (ctx.kind, ctx.id, ctx.choices);
     let bindings = &mut *ctx.bindings;
@@ -115,14 +117,15 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
                 if value_box(ui, ("car-delay", id), &mut v) { c.auto_play_delay_ms = v.max(0.0) as u32; }
             });
         });
+        ui.checkbox(&mut c.replay, RichText::new("Replay after last item").color(TEXT).size(12.5));
     }
 }
 
 /// `Container(width, height, child: CarouselSlider(items:` its children or the generated list, the controller
 /// (`_ffCarouselControllers`), `options: CarouselOptions(…)))` for a call written at `ind`: the initial page (at most
 /// the last), the viewport fraction and enlarge factor as stored (`{}`: `0.5`, `0`), disableCenter and enlargeCenterPage
-/// from the switches, the loop, the axis, autoPlay, and with it its settings on one line, the replay switch written
-/// negated (0x422c80: `^ 16` on the boolean).
+/// from the switches, the loop, the axis, autoPlay, and with it (or its variable) its settings on one line, the replay
+/// switch written negated (0x422c80: `^ 16` on the boolean). Each setting with a ⚙ may be its variable.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let c = &p.carousel;
@@ -132,18 +135,22 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.line(at, "items:");
         if !g.dynamic_list(n, at + 1, "", None) { g.list(&n.children, at + 1); }
     });
+    let bound = |key: &str| crate::bindings::dart_value(g.project, p, key);
+    let shrink = bound("shrink_factor");
+    let auto_play = bound("auto_play");
     let mut options = Call::new("CarouselOptions")
         .arg("initialPage", (c.initial_index as usize).min(count - 1).to_string())
-        .arg("viewportFraction", c.viewport_fraction.to_string())
-        .arg("disableCenter", (!c.center_items).to_string())
-        .arg("enlargeCenterPage", (c.shrink_factor != 0.0).to_string())
-        .arg("enlargeFactor", c.shrink_factor.to_string())
+        .arg("viewportFraction", g.number(p, "viewport_fraction", c.viewport_fraction).to_string())
+        .arg("disableCenter", bound("center_items").map(|v| format!("!({v})")).unwrap_or_else(|| (!c.center_items).to_string()))
+        .arg("enlargeCenterPage", shrink.as_ref().map(|v| format!("({v}) != 0")).unwrap_or_else(|| (c.shrink_factor != 0.0).to_string()))
+        .arg("enlargeFactor", g.number(p, "shrink_factor", c.shrink_factor).to_string())
         .arg("enableInfiniteScroll", c.loop_items.to_string())
         .arg("scrollDirection", if c.vertical { "Axis.vertical" } else { "Axis.horizontal" })
-        .arg("autoPlay", c.auto_play.to_string());
-    if c.auto_play {
-        options = options.arg_block(vec![(Some(0), format!("autoPlayAnimationDuration: Duration(milliseconds: {}), autoPlayInterval: Duration(milliseconds: ({} + {})), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: {},",
-            c.auto_play_duration_ms, c.auto_play_duration_ms, c.auto_play_delay_ms, !c.replay))]);
+        .arg("autoPlay", auto_play.clone().unwrap_or_else(|| c.auto_play.to_string()));
+    if c.auto_play || auto_play.is_some() {
+        let (duration, delay) = (g.integer(p, "auto_play_duration", c.auto_play_duration_ms), g.integer(p, "auto_play_delay", c.auto_play_delay_ms));
+        options = options.arg_block(vec![(Some(0), format!("autoPlayAnimationDuration: Duration(milliseconds: {duration}), autoPlayInterval: Duration(milliseconds: ({duration} + {delay})), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: {},",
+            !c.replay))]);
     }
     let slider = Call::new("CarouselSlider")
         .arg_block(items)
@@ -211,5 +218,48 @@ mod tests {
             let e = set(&mut p, id, json!({ prop: wrong })).unwrap_err();
             assert!(e.contains(message), "{e}");
         }
+    }
+
+    /// The panel's ⚙ are exported: Wrap items in Center widget, Viewport fraction, Shrink factor, Enable auto play
+    /// (its settings written with it), Duration and Delay.
+    #[test]
+    fn the_panel_variables_are_exported() {
+        let mut p = Project::blank("Carousel");
+        for (name, ty, value) in [("flag", crate::model::VarType::Boolean, "true"), ("value", crate::model::VarType::Double, "0.5"), ("count", crate::model::VarType::Integer, "500")] {
+            p.app_state.push(crate::model::Variable::new(name, ty, value));
+        }
+        let mut carousel = Node::new(Kind::Carousel);
+        for (key, name, ty) in [("center_items", "flag", "Boolean"), ("viewport_fraction", "value", "Double"), ("shrink_factor", "value", "Double"), ("auto_play", "flag", "Boolean"),
+            ("auto_play_duration", "count", "Integer"), ("auto_play_delay", "count", "Integer")] {
+            carousel.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        p.pages[0].root.children.push(carousel);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        for line in ["viewportFraction: (FFAppState().value).toDouble(),", "disableCenter: !(FFAppState().flag),", "enlargeCenterPage: (FFAppState().value) != 0,",
+            "enlargeFactor: (FFAppState().value).toDouble(),", "autoPlay: FFAppState().flag,",
+            "autoPlayAnimationDuration: Duration(milliseconds: (FFAppState().count).toInt()), autoPlayInterval: Duration(milliseconds: ((FFAppState().count).toInt() + (FFAppState().count).toInt())), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,"] {
+            assert!(code.contains(line), "{line}\n{code}");
+        }
+    }
+
+    /// Replay after last item has its row in Auto Play Properties: ticking it sets the replay.
+    #[test]
+    fn the_panel_shows_replay() {
+        use crate::app::{FlowApp, LeftTab, RightTab};
+        let size = [1500.0, 9000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        let carousel = Node::new(Kind::Carousel);
+        let id = carousel.id;
+        project.pages[0].root.children.push(carousel);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        assert!(!app.project.pages[0].root.find(id).unwrap().props.carousel.replay);
+        crate::audit::ui_test::click(&ctx, &mut app, size, "Replay after last item");
+        assert!(app.project.pages[0].root.find(id).unwrap().props.carousel.replay);
     }
 }

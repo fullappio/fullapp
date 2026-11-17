@@ -40,6 +40,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   final Map<String, dynamic> _ffCarouselControllers = {};
   final Map<String, FlutterFlowDataTableController<dynamic>> _ffDataTableControllers = {};
   final Map<String, bool> _ffShaderAnimRunning = {};
+  final Map<String, ExpandableController> _ffExpandableControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
@@ -50,6 +51,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
     for (final controller in _ffPageControllers.values) { controller.dispose(); }
     for (final controller in _ffScrollControllers.values) { controller.dispose(); }
     for (final controller in _ffDataTableControllers.values) { controller.dispose(); }
+    for (final controller in _ffExpandableControllers.values) { controller.dispose(); }
     super.dispose();
   }
   int pageCount = 0;
@@ -341,13 +343,28 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   ),
                 ),
                 Expanded(flex: 1, child:
-                  ExpansionTile(
-                    title: Text('Expandable header', style: FlutterFlowTheme.of(context).titleMedium),
-                    initiallyExpanded: false,
-                    showTrailingIcon: true,
-                    expandedAlignment: Alignment.center,
-                    children: <Widget>[
-                    ],
+                  Container(
+                    child: ExpandableNotifier(
+                      controller: _ffExpandableControllers['57'] ??= ExpandableController(initialExpanded: false),
+                      child: ExpandablePanel(
+                        header: Text('Expandable header', style: FlutterFlowTheme.of(context).titleMedium),
+                        collapsed: Container(),
+                        expanded: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                          ],
+                        ),
+                        theme: ExpandableThemeData(
+                          tapHeaderToExpand: true,
+                          tapBodyToExpand: false,
+                          tapBodyToCollapse: false,
+                          headerAlignment: ExpandablePanelHeaderAlignment.center,
+                          hasIcon: true,
+                          expandIcon: Icons.expand_more,
+                          collapseIcon: Icons.expand_less,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 Wrap(spacing: 8.0, runSpacing: 0.0, direction: Axis.horizontal, alignment: WrapAlignment.start, runAlignment: WrapAlignment.start, crossAxisAlignment: WrapCrossAlignment.start, verticalDirection: VerticalDirection.down, clipBehavior: Clip.none,
@@ -1040,13 +1057,13 @@ safeSetState(() { _ffValues['184'] = val; });
                     );
                     await showDialog(barrierDismissible: true, context: context, builder: (dialogContext) => Dialog(child: SheetBodyWidget()));
                     Navigator.pop(context);
-                    // Page View(action: Next, index: 0)  — needs its online service set up in the exported project
+                    // Page View: no page view selected
                     // Tab Bar(index: 0)  — needs its online service set up in the exported project
-                    // Carousel(action: Next, index: 0)  — needs its online service set up in the exported project
+                    // Carousel: no carousel selected
                     // Swipeable Stack(action: Swipe Left)  — needs its online service set up in the exported project
                     // Reset Swipeable Stack()  — needs its online service set up in the exported project
                     // Flippable Card()  — needs its online service set up in the exported project
-                    // Toggle Expandable()  — needs its online service set up in the exported project
+                    // Toggle Expandable: no expandable selected
                     // Timer(action: Start)  — needs its online service set up in the exported project
                     // Clear Text Fields()  — needs its online service set up in the exported project
                     // Set Form Field()  — needs its online service set up in the exported project

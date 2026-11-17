@@ -1,20 +1,19 @@
 //! Expandable in the widget registry (PLAN_MIGRATION.md, phase 4, family 5).
 //!
-//! An Expandable is exported as a Flutter ExpansionTile (right/expandable): its header's text as the title (in Title
-//! Medium), Initially Expanded, Has Icon (showTrailingIcon), the background and icon colours (collapsed or not), the
-//! header alignment as expandedAlignment, and its children as the body. Its header's text is `text` (an imported
-//! Expandable takes the text of its header; its expanded view, else its collapsed one, becomes its children:
-//! ff_import). The Toggle Expandable action stays in actions.rs. Its rows are spec rows (`ROWS`, drawn by
-//! right::spec_ui), Active View, Tap Header / Body and the icons read by the canvas.
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): Active View, Tap Header to Toggle, Tap Body to Expand / Collapse, the
-//! Collapsed / Expanded Icon, Icon Size and the fixed or % Width / Height are shown and saved, never exported (the
-//! ⚙ of Tap Body to Expand, the icons and Icon Size neither); Additional Flutter Properties are never written (they
-//! are looked for in an `Expandable(` the code doesn't have).
+//! An Expandable is exported as the original does (round19/code/Expandable.dart): a Container of its width, height
+//! and background holding the expandable package's ExpandableNotifier, its ExpandableController kept in the page
+//! state (`_ffExpandableControllers`, crate::variable_sources, Initially Expanded its initialExpanded), around an
+//! ExpandablePanel: its header's text as the header (in Title Medium), an empty collapsed view, its children as the
+//! expanded view (a Column), and ExpandableThemeData with Tap Header to Toggle, Tap Body to Expand / Collapse, the
+//! header alignment, Has Icon, the Collapsed / Expanded Icon, Icon Size and Icon Color, each maybe its variable. Its
+//! header's text is `text` (an imported Expandable takes the text of its header; its expanded view, else its collapsed
+//! one, becomes its children: ff_import). The Toggle Expandable action (actions.rs) toggles the controller. Its rows
+//! are spec rows (`ROWS`, drawn by right::spec_ui); Active View is the editor's only (the canvas shows that view).
+//! Additional Flutter Properties go into the ExpandablePanel.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::codegen::{style, Gen};
+use crate::codegen::{icon, style, Gen};
 use crate::dart::Call;
 use crate::model::{Kind, Node};
 use crate::right::spec_ui;
@@ -24,7 +23,7 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Expandable,
-    description: "A header that shows or hides its body when tapped, exported as Flutter's ExpansionTile: the header's text (title) and its children as the body (ExpansionTile's children). The Toggle Expandable action opens or closes it.",
+    description: "A header that shows or hides its body when tapped (the expandable package's ExpandablePanel, as the original): the header's text and its children as the expanded body. The Toggle Expandable action opens or closes it.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -54,28 +53,28 @@ const ALIGNS: &[(&str, &str)] = &[("Center", "center"), ("Start", "start"), ("En
 
 // `title` is ExpansionTile's: the header's text, kept in the stored `text`.
 static PROPS: [PropSpec; 13] = [
-    PropSpec { name: "title", label: "Header", ty: PropType::Text, optional: false, help: "the header's text (ExpansionTile's title: Text(…) in Title Medium)", binding: Some("text"),
+    PropSpec { name: "title", label: "Header", ty: PropType::Text, optional: false, help: "the header's text (ExpandablePanel's header: Text(…) in Title Medium)", binding: Some("text"),
         fields: &["text"], get: |p| json!(p.text), set: |p, v| { p.text = from("title", v)?; Ok(()) } },
     spec_prop!("activeView", "Active View", PropType::Choice(&["collapsed", "expanded"]), SpecValue::Choice(VIEWS), "view", None,
         "the view the editor's canvas shows; null: collapsed; not exported"),
     spec_prop!("initiallyExpanded", "Initially Expanded", PropType::Bool, SpecValue::Bool, "initial", Some("initial"),
-        "open when the page shows; null: false; a variable on \"initial\" is exported (the panel has no ⚙)"),
-    spec_prop!("tapHeaderToExpand", "Tap Header to Toggle", PropType::Bool, SpecValue::Bool, "tap_header", None, "null: true; not exported"),
-    spec_prop!("tapBodyToExpand", "Tap Body to Expand", PropType::Bool, SpecValue::Bool, "tap_expand", Some("tap_expand"), "null: false; not exported, nor its ⚙"),
-    spec_prop!("tapBodyToCollapse", "Tap Body to Collapse", PropType::Bool, SpecValue::Bool, "tap_collapse", None, "null: false; not exported"),
+        "open when the page shows (the controller's initialExpanded); null: false"),
+    spec_prop!("tapHeaderToExpand", "Tap Header to Toggle", PropType::Bool, SpecValue::Bool, "tap_header", None, "null: true"),
+    spec_prop!("tapBodyToExpand", "Tap Body to Expand", PropType::Bool, SpecValue::Bool, "tap_expand", Some("tap_expand"), "null: false"),
+    spec_prop!("tapBodyToCollapse", "Tap Body to Collapse", PropType::Bool, SpecValue::Bool, "tap_collapse", None, "null: false"),
     spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "background", Some("background"),
-        "the tile's background, open or closed (backgroundColor and collapsedBackgroundColor); null or \"\": none"),
+        "the background, open or closed (the Container's color); null or \"\": none"),
     spec_prop!("expandedAlignment", "Header Alignment", PropType::Choice(&["center", "start", "end"]), SpecValue::Choice(ALIGNS), "header_align", None,
-        "Alignment.center, centerLeft or centerRight; null: center"),
+        "the header beside its icon: ExpandablePanelHeaderAlignment.center, top or bottom; null: center"),
     spec_prop!("showTrailingIcon", "Has Icon", PropType::Bool, SpecValue::Bool, "has_icon", Some("has_icon"),
-        "the arrow at the end of the header; null: true; a variable on \"has_icon\" is exported (the panel has no ⚙)"),
+        "the arrow at the end of the header; null: true"),
     spec_prop!("expandIcon", "Collapsed Icon", PropType::Text, SpecValue::Text, "collapsed_icon", Some("collapsed_icon"),
-        "the icon while collapsed, a Material icon's name; null: expand_more; not exported, nor its ⚙"),
+        "the icon while collapsed, a Material icon's name; null: expand_more; a String variable on it keeps this icon"),
     spec_prop!("collapseIcon", "Expanded Icon", PropType::Text, SpecValue::Text, "expanded_icon", Some("expanded_icon"),
-        "the icon while expanded, a Material icon's name; null: expand_less; not exported, nor its ⚙"),
-    spec_prop!("iconSize", "Icon Size", PropType::Number, SpecValue::Number, "icon_size", Some("icon_size"), "null: unset; not exported, nor its ⚙"),
+        "the icon while expanded, a Material icon's name; null: expand_less; a String variable on it keeps this icon"),
+    spec_prop!("iconSize", "Icon Size", PropType::Number, SpecValue::Number, "icon_size", Some("icon_size"), "null: the package's"),
     spec_prop!("iconColor", "Icon Color", PropType::Color, SpecValue::Color, "icon_color", Some("icon_color"),
-        "the arrow's colour, open or closed (iconColor and collapsedIconColor); null or \"\": the theme's"),
+        "the arrow's colour, open or closed; null or \"\": the theme's"),
 ];
 
 /// The Expandable Properties section (right/strips/expandable): Header ⚙ (a one-line field), then the rows.
@@ -85,24 +84,51 @@ fn rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
 }
 
-/// `ExpansionTile(title, initiallyExpanded, showTrailingIcon, the colours, expandedAlignment, children)` for a call
-/// written at `ind`: the header's text (or its variable) in Title Medium, the switches (or their variables), the
-/// background and icon colours (or their variables) each written twice on one line while set.
+/// The page state's map of the Expandables' controllers (Toggle Expandable reaches one by the widget's id).
+pub fn controller(id: impl std::fmt::Display) -> String {
+    format!("_ffExpandableControllers['{id}']")
+}
+
+/// ExpandableCodeGen as round19/code/Expandable.dart shows it, for a call written at `ind`: `Container(width, height,
+/// color, child: ExpandableNotifier(controller, child: ExpandablePanel(header, collapsed, expanded, theme)))`. The
+/// controller starts expanded with Initially Expanded; the header is its text (or its variable) in Title Medium; the
+/// expanded view its children in a Column; the theme every setting of the panel, each maybe its variable (an icon from
+/// a String variable keeps the icon set).
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
+    use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let mut c = Call::new("ExpansionTile")
-        .arg("title", format!("Text({}, style: {})", g.bound_text(p, "text", &p.text), style("Title Medium")))
-        .arg("initiallyExpanded", g.spec_on(p, k, "initial"))
-        .arg("showTrailingIcon", g.spec_on(p, k, "has_icon"));
-    if let Some(color) = g.spec_color(p, k, "background") {
-        c = c.arg_block(vec![(Some(0), format!("backgroundColor: {color}, collapsedBackgroundColor: {color},"))]);
-    }
-    if let Some(color) = g.spec_color(p, k, "icon_color") {
-        c = c.arg_block(vec![(Some(0), format!("iconColor: {color}, collapsedIconColor: {color},"))]);
-    }
-    let alignment = match crate::widget_specs::text(p, k, "header_align").as_str() { "Start" => "centerLeft", "End" => "centerRight", _ => "center" };
-    c.arg("expandedAlignment", format!("Alignment.{alignment}")).children(g.children_block(n, ind, None))
+    let icon_of = |g: &Gen, key: &str| {
+        let name = ws::text(p, k, key);
+        let name = if name.is_empty() { if key == "collapsed_icon" { "expand_more".to_string() } else { "expand_less".to_string() } } else { name };
+        if p.bindings.contains_key(key) { g.bound_icon(p, key, &name) } else { icon(&name) }
+    };
+    let alignment = match ws::text(p, k, "header_align").as_str() { "Start" => "top", "End" => "bottom", _ => "center" };
+    let theme = Call::new("ExpandableThemeData")
+        .arg("tapHeaderToExpand", g.spec_on(p, k, "tap_header"))
+        .arg("tapBodyToExpand", g.spec_on(p, k, "tap_expand"))
+        .arg("tapBodyToCollapse", g.spec_on(p, k, "tap_collapse"))
+        .arg("headerAlignment", format!("ExpandablePanelHeaderAlignment.{alignment}"))
+        .arg("hasIcon", g.spec_on(p, k, "has_icon"))
+        .arg("expandIcon", icon_of(g, "collapsed_icon"))
+        .arg("collapseIcon", icon_of(g, "expanded_icon"))
+        .arg_if(ws::opt(p, k, "icon_size").is_some() || p.bindings.contains_key("icon_size"), "iconSize", || format!("{:.1}", g.number(p, "icon_size", ws::opt(p, k, "icon_size").unwrap_or(0.0))))
+        .arg_if(g.spec_color(p, k, "icon_color").is_some(), "iconColor", || g.spec_color(p, k, "icon_color").unwrap_or_default());
+    // The Container at `ind`, the notifier at + 1, the panel at + 2, the Column at + 3.
+    let expanded = Call::new("Column").arg("mainAxisSize", "MainAxisSize.min").children(g.children_block(n, ind + 3, None));
+    let panel = Call::new("ExpandablePanel")
+        .arg("header", format!("Text({}, style: {})", g.bound_text(p, "text", &p.text), style("Title Medium")))
+        .arg("collapsed", "Container()")
+        .arg_call("expanded", expanded)
+        .arg_call("theme", theme);
+    let notifier = Call::new("ExpandableNotifier")
+        .arg("controller", format!("{} ??= ExpandableController(initialExpanded: {})", controller(n.id), g.spec_on(p, k, "initial")))
+        .arg_call("child", panel);
+    let mut c = Call::new("Container");
+    if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { c = c.arg("width", w); }
+    if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { c = c.arg("height", h); }
+    if let Some(color) = g.spec_color(p, k, "background") { c = c.arg("color", color); }
+    c.arg_call("child", notifier)
 }
 
 #[cfg(test)]
@@ -123,17 +149,17 @@ mod tests {
             assert_eq!(props[name]["default"], Value::Null, "{name}");
         }
         assert_eq!((&props["initiallyExpanded"]["bindable"], &props["showTrailingIcon"]["bindable"]), (&json!("initial"), &json!("has_icon")));
-        assert!(schema["description"].as_str().unwrap().contains("ExpansionTile"));
+        assert!(schema["description"].as_str().unwrap().contains("ExpandablePanel"));
     }
 
     fn set(p: &mut Project, id: u64, props: Value) -> Result<(), String> {
         crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props }).map(|_| ())
     }
 
-    /// The agent's props reach the Expandable and its ExpansionTile; wrong values are refused.
+    /// The agent's props reach the Expandable and its ExpandablePanel (each setting written); wrong values are refused.
     #[test]
     fn set_props_takes_flutter_names() {
-        let mut p = Project::blank("Expandable");
+        let mut p = Project::blank("Header Demo");
         let mut expandable = Node::new(Kind::Expandable);
         expandable.children.push(Node::new(Kind::Text));
         let id = expandable.id;
@@ -144,11 +170,14 @@ mod tests {
         assert_eq!(n.props.text, "More");
         assert_eq!((n.props.spec["view"].as_str(), n.props.spec["header_align"].as_str(), n.props.spec["icon_color"].as_str()), ("Expanded", "Start", "#e53935ff"));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        for line in ["ExpansionTile(", "title: Text('More', style: FlutterFlowTheme.of(context).titleMedium),", "initiallyExpanded: true,", "showTrailingIcon: false,",
-            "backgroundColor: FlutterFlowTheme.of(context).primary, collapsedBackgroundColor: FlutterFlowTheme.of(context).primary,",
-            "iconColor: Color(0xFFE53935), collapsedIconColor: Color(0xFFE53935),", "expandedAlignment: Alignment.centerLeft,", "children: <Widget>[", "Text('Hello World',"] {
+        let controller = format!("controller: _ffExpandableControllers['{id}'] ??= ExpandableController(initialExpanded: true),");
+        for line in ["color: FlutterFlowTheme.of(context).primary,\n", "child: ExpandableNotifier(", &controller, "child: ExpandablePanel(",
+            "header: Text('More', style: FlutterFlowTheme.of(context).titleMedium),", "collapsed: Container(),", "expanded: Column(", "mainAxisSize: MainAxisSize.min,",
+            "children: <Widget>[", "Text('Hello World',", "theme: ExpandableThemeData(", "tapHeaderToExpand: false,", "tapBodyToExpand: true,", "tapBodyToCollapse: true,",
+            "headerAlignment: ExpandablePanelHeaderAlignment.top,", "hasIcon: false,", "expandIcon: Icons.add,", "collapseIcon: Icons.remove,", "iconSize: 20.0,", "iconColor: Color(0xFFE53935),"] {
             assert!(code.contains(line), "{line}\n{code}");
         }
+        assert!(code.contains("final Map<String, ExpandableController> _ffExpandableControllers = {};") && crate::codegen::pubspec(&p).text.contains("expandable: 5.0.1"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["title"], &view["props"]["expandedAlignment"], &view["props"]["iconColor"], &view["props"]["iconSize"]),
             (&json!("More"), &json!("start"), &json!("#E53935"), &json!(20)));
@@ -156,11 +185,39 @@ mod tests {
         // Null gives a row back its default.
         set(&mut p, id, json!({ "expandedAlignment": null, "backgroundColor": null })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("expandedAlignment: Alignment.center,") && !code.contains("collapsedBackgroundColor:"), "{code}");
+        assert!(code.contains("headerAlignment: ExpandablePanelHeaderAlignment.center,") && !code.contains("color: FlutterFlowTheme.of(context).primary,\n"), "{code}");
         for (prop, wrong, message) in [("expandedAlignment", json!("left"), "\"expandedAlignment\" is one of center, start, end"), ("activeView", json!("open"), "\"activeView\" is one of collapsed, expanded"),
             ("initiallyExpanded", json!(1), "\"initiallyExpanded\" can't be 1"), ("title", json!(3), "\"title\" can't be 3")] {
             let e = set(&mut p, id, json!({ prop: wrong })).unwrap_err();
             assert!(e.contains(message), "{e}");
+        }
+    }
+
+    /// The panel's ⚙ (Tap Body to Expand, Initially Expanded, Has Icon, the icons, Icon Size), a fixed width and the
+    /// Additional Flutter Properties are exported; Toggle Expandable toggles the Expandable's controller.
+    #[test]
+    fn variables_size_additional_properties_and_toggle_are_exported() {
+        use crate::model::{SizeMode, VarType, Variable};
+        let mut p = Project::blank("Expandable");
+        p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
+        p.app_state.push(Variable::new("value", VarType::Double, "18"));
+        let mut expandable = Node::new(Kind::Expandable);
+        for (key, name, ty) in [("tap_expand", "flag", "Boolean"), ("initial", "flag", "Boolean"), ("has_icon", "flag", "Boolean"), ("icon_size", "value", "Double"), ("collapsed_icon", "glyph", "Json")] {
+            expandable.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        expandable.props.width_mode = SizeMode::Fixed;
+        expandable.props.width = 240.0;
+        expandable.inspector.additional_properties = "controller: null,".into();
+        let id = expandable.id;
+        let mut call = crate::actions::new_call(crate::actions::def("toggle_expandable").unwrap());
+        call.params.insert("widget".into(), id.to_string());
+        let button = Node::new(Kind::Button).on_tap(crate::model::Action::Do(call));
+        p.pages[0].root.children = vec![expandable, button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        for line in ["width: 240.0,", "ExpandableController(initialExpanded: FFAppState().flag),", "tapBodyToExpand: FFAppState().flag,", "hasIcon: FFAppState().flag,",
+            "expandIcon: FFAppState().glyph,", "collapseIcon: Icons.expand_less,", "iconSize: (FFAppState().value).toDouble(),", "controller: null,",
+            &format!("_ffExpandableControllers['{id}']?.toggle();")] {
+            assert!(code.contains(line), "{line}\n{code}");
         }
     }
 }

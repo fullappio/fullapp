@@ -1997,6 +1997,8 @@ const PACKAGES: &[Pkg] = &[
     Pkg { name: "carousel_slider", version: "5.0.0", export: "export 'package:carousel_slider/carousel_slider.dart';", kinds: &[Kind::Carousel], actions: &[] },
     Pkg { name: "flutter_staggered_grid_view", version: "0.7.0", export: "export 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';", kinds: &[Kind::StaggeredView], actions: &[] },
     Pkg { name: "flip_card", version: "0.7.0", export: "export 'package:flip_card/flip_card.dart';", kinds: &[Kind::FlippableCard], actions: &[] },
+    // ExpandableCodeGen (round19/code/Expandable.dart): ExpandableNotifier, ExpandablePanel; the offline package cache's.
+    Pkg { name: "expandable", version: "5.0.1", export: "export 'package:expandable/expandable.dart';", kinds: &[Kind::Expandable], actions: &["toggle_expandable"] },
     Pkg { name: "sticky_headers", version: "0.3.0+2", export: "export 'package:sticky_headers/sticky_headers.dart';", kinds: &[Kind::StickyHeader], actions: &[] },
     Pkg { name: "flutter_markdown", version: "0.7.3+1", export: "export 'package:flutter_markdown/flutter_markdown.dart';", kinds: &[Kind::Markdown], actions: &[] },
     Pkg { name: "flutter_widget_from_html_core", version: "^0.16.0", export: "export 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart' show HtmlWidget;", kinds: &[Kind::HtmlView], actions: &[] },
