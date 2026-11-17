@@ -458,3 +458,22 @@ fn a_new_component_and_its_instance_are_put_in_together() {
     assert_eq!(page.root.children[0].props.component, badge.id);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A custom action's arguments are its `arg:<parameter>` params (T7 bench, second pass, 5: the agent wrote them in
+/// the catalogue's `arguments` text, which nothing reads; the export called the action with empty values, and no check
+/// said so). A value there, or an argument the custom code has no parameter for, is refused.
+#[test]
+fn custom_action_arguments_are_its_parameters() {
+    let mut p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tasks.json").unwrap()).unwrap();
+    let file = p.custom_code.iter_mut().find(|f| f.name == "customAction1").expect("tasks has customAction1");
+    file.parameters = vec![crate::custom::Parameter { name: "oldIndex".into(), ty: "Integer".into(), ..Default::default() }];
+    let page = |params: &str| {
+        let text = format!("Page(name: 'Try', root: Column(children: [Button(text: 'Go', flows: [{{'trigger': 'OnTap', 'actions': [{{'Do': {{'kind': 'custom_action', 'params': {{'name': 'customAction1', {params}}}}}}}]}}])]))");
+        page_from_dart(&text, &p, None).err().map(|e| errors_text(&e)).unwrap_or_default()
+    };
+    assert_eq!(page("'arguments': 'oldIndex: {{reorderableOldIndex}}'"), "1:103: Button (new): flows[0].actions[0]: Do: custom_action's arguments are params named after its parameters, one each: 'arg:oldIndex': '{{name}}' (its parameters: oldIndex); 'arguments' isn't read");
+    assert_eq!(page("'arg:oldIdx': '1'"), "1:103: Button (new): flows[0].actions[0]: Do: customAction1 has no parameter 'oldIdx': did you mean 'arg:oldIndex'? its parameters are oldIndex");
+    assert_eq!(page("'arg:oldIndex': '1', 'arguments': ''"), "");
+    // The formats say so.
+    assert!(formats::actions().contains("- custom_action (Custom Action): name: the custom code's name; arg:<parameter>: each parameter's value"));
+}

@@ -192,7 +192,10 @@ fn param_text(p: &crate::actions::ParamDef) -> String {
 
 fn catalogue_line(d: &ActionDef) -> String {
     let mut s = format!("- {} ({})", d.id, d.label);
-    if !d.params.is_empty() {
+    // Their arguments are params of their own, one per parameter of the custom code (`arguments` isn't read).
+    if matches!(d.id, "custom_action" | "custom_function") {
+        s.push_str(": name: the custom code's name; arg:<parameter>: each parameter's value, e.g. 'arg:oldIndex': '{{reorderableOldIndex}}'");
+    } else if !d.params.is_empty() {
         s.push_str(": ");
         s.push_str(&d.params.iter().map(param_text).collect::<Vec<_>>().join("; "));
     }

@@ -473,7 +473,7 @@ impl<'a> Reader<'a> {
     fn check_calls(&mut self, shape: Shape, e: &Expr, label: &str, path: &str) -> bool {
         let mut ok = true;
         if shape == Shape::Action {
-            if let Some(problem) = expr_json(e).as_ref().and_then(call_problem) {
+            if let Some(problem) = expr_json(e).as_ref().and_then(|v| call_problem(v, self.project)) {
                 self.error(e.pos, Some(label), format!("{path}: {problem}"));
                 ok = false;
             }
@@ -1270,11 +1270,29 @@ fn completed(shape: Shape, v: &Value) -> Value {
 /// What is wrong with a catalogue call that reads (`{'Do': …}`): an unknown kind, a param its kind doesn't have (it
 /// would be dropped without a word). Params kept by older projects (`position` of Scroll To) and those named after
 /// arguments (`arg:…`) are its own.
-fn call_problem(v: &Value) -> Option<String> {
+fn call_problem(v: &Value, project: &Project) -> Option<String> {
     let call = v.get("Do")?;
     let kind = call.get("kind")?.as_str()?;
     if crate::custom_classes::is_class_action(kind) {
         return None;
+    }
+    // A custom action's or function's arguments are its `arg:<parameter>` params; its catalogue param `arguments`
+    // isn't read by anything (always empty in saved projects): a value there would be dropped without a word.
+    if matches!(kind, "custom_action" | "custom_function") {
+        let params = call.get("params").and_then(|p| p.as_object());
+        let category = if kind == "custom_action" { "Actions" } else { "Functions" };
+        let file = params.and_then(|p| p.get("name")).and_then(|n| n.as_str()).and_then(|n| crate::custom::find(project, category, n));
+        let names: Vec<String> = file.map(|f| f.parameters.iter().map(|p| p.name.clone()).collect()).unwrap_or_default();
+        let example = names.first().map(|n| format!("'arg:{n}': '{{{{name}}}}'")).unwrap_or_else(|| "'arg:<parameter>': '…'".into());
+        if params.and_then(|p| p.get("arguments")).and_then(|a| a.as_str()).is_some_and(|a| !a.trim().is_empty()) {
+            return Some(format!("Do: {kind}'s arguments are params named after its parameters, one each: {example} (its parameters: {}); 'arguments' isn't read", if names.is_empty() { "none".into() } else { names.join(", ") }));
+        }
+        if let (Some(file), Some(params)) = (file, params) {
+            if let Some(wrong) = params.keys().filter_map(|k| k.strip_prefix("arg:")).find(|k| !names.iter().any(|n| n == k)) {
+                let hint = crate::ai_builder::closest(wrong, &names).map(|x| format!("did you mean 'arg:{x}'? ")).unwrap_or_default();
+                return Some(format!("Do: {} has no parameter '{wrong}': {hint}its parameters are {}", file.name, if names.is_empty() { "none".into() } else { names.join(", ") }));
+            }
+        }
     }
     let kinds: Vec<String> = crate::actions::CATALOG.iter().map(|d| d.id.to_string()).collect();
     let Some(d) = crate::actions::def(kind) else {
