@@ -362,8 +362,10 @@ fn picture(g: &Gen, p: &Props) -> Call {
     let mut c = if source.is_empty() { Call::new("Image.network").inline(format!("'https://picsum.photos/seed/{}/600'", p.image_seed)) }
         else if crate::media::is_remote(source) { Call::new("Image.network").inline(dart_str(source)) }
         else { Call::new("Image.asset").inline(format!("'{}'", esc(&crate::media::export_path(source)))) };
-    for (key, arg) in [("mem_w", "cacheWidth"), ("mem_h", "cacheHeight")] {
-        if let Some(v) = p.spec.get(key).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0.0) { c = c.inline(format!("{arg}: {}", v.round() as i64)); }
+    // Its ⚙ (mem_width / mem_height), else the value typed.
+    for (key, binding, arg) in [("mem_w", "mem_width", "cacheWidth"), ("mem_h", "mem_height", "cacheHeight")] {
+        if p.bindings.contains_key(binding) { c = c.inline(format!("{arg}: {}", g.integer(p, binding, 0))); }
+        else if let Some(v) = p.spec.get(key).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0.0) { c = c.inline(format!("{arg}: {}", v.round() as i64)); }
     }
     c
 }
@@ -519,5 +521,21 @@ mod tests {
         p.pages[0].root.children.push(circle);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Container(width: MediaQuery.sizeOf(context).width * 0.30, height: MediaQuery.sizeOf(context).width * 0.30, clipBehavior"), "{code}");
+    }
+
+    /// Mem Width and Mem Height from variables (their ⚙) are the picture's cacheWidth / cacheHeight, as whole numbers.
+    #[test]
+    fn bound_memory_sizes_are_exported() {
+        let mut p = Project::blank("Image");
+        p.app_state.push(crate::model::Variable::new("w", crate::model::VarType::Integer, "64"));
+        let mut image = Node::new(Kind::Image);
+        image.props.image_path = "https://example.com/a.png".into();
+        image.props.spec.insert("mem_h".into(), "32".into());
+        for key in ["mem_width", "mem_height"] {
+            image.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "w", "ty": "Integer" })).unwrap());
+        }
+        p.pages[0].root.children.push(image);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Image.network('https://example.com/a.png', cacheWidth: (FFAppState().w).toInt(), cacheHeight: (FFAppState().w).toInt(),"), "{code}");
     }
 }
