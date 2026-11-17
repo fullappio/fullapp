@@ -32,5 +32,9 @@ raw-window-handle = "0.6.2"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-graphics", "NSApplication", "NSAppearance", "NSImage", "NSColor", "NSColorSpace", "NSColorSampler", "NSSound", "NSScreen", "NSWindow", "NSView", "NSGraphics", "NSButton", "NSControl", "NSResponder", "NSPasteboard", "NSBitmapImageRep", "NSImageRep"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSGeometry", "NSUserDefaults", "NSBundle", "NSString", "NSArray", "NSDictionary", "NSData", "NSURL"] }
 
+# Linux (the build machine): winit needs a windowing backend, which the shared eframe line leaves out for macOS.
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.33", default-features = false, features = ["x11", "wayland"] }
+
 [profile.dev]
 opt-level = 1
