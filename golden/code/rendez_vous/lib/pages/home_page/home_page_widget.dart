@@ -606,7 +606,7 @@ safeSetState(() { _ffValues['331'] = v; });
                 horizontalDividerThickness: 1.0,
                 addVerticalDivider: false,
               ),
-              FFEmbed(kind: 'Chat', url: '', height: 420.0),
+              FFChat(hintText: 'Type message here', bubbleColor: FlutterFlowTheme.of(context).primary, height: 420.0),
               ListTile(leading: CircleAvatar(child: Text('S')), title: Text(FFLocalizations.of(context).getText('txt_9836be19fa8f043c', fallback: 'Sam', variables: {}), style: FlutterFlowTheme.of(context).titleMedium), subtitle: Text(FFLocalizations.of(context).getText('txt_c296940649d5a349', fallback: 'See you tomorrow!', variables: {})), trailing: const Text('12:30'), tileColor: FlutterFlowTheme.of(context).secondaryBackground),
               FFAudioPlayer(url: 'https://filesamples.com/samples/audio/mp3/sample3.mp3', isAsset: false, title: '', titleStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary), elevation: 0.0, durationTextStyle: FlutterFlowTheme.of(context).labelMedium, fillColor: FlutterFlowTheme.of(context).secondaryBackground, playbackButtonColor: FlutterFlowTheme.of(context).primary, activeTrackColor: FlutterFlowTheme.of(context).primary, inactiveTrackColor: FlutterFlowTheme.of(context).alternate),
               Text(pageField1,

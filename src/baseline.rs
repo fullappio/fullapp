@@ -31,7 +31,7 @@ fn median(runs: usize, mut f: impl FnMut()) -> Duration {
 /// What every frame of the editor does to notice a change (FlowApp::draw_ui and track_changes): clone the project,
 /// then compare it with the clone.
 #[test]
-#[ignore]
+#[ignore = "measurement for PLAN_MIGRATION.md, phase 0 (--release --nocapture)"]
 fn baseline_frame_tracking() {
     println!("| projet | copie + comparaison du projet, par image | erreurs de la barre d'état (×2 par image) |");
     println!("|---|---|---|");
@@ -43,7 +43,7 @@ fn baseline_frame_tracking() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "measurement for PLAN_MIGRATION.md, phase 0 (--release --nocapture)"]
 fn baseline() {
     let dir = std::env::temp_dir().join(format!("flowcraft-baseline-{}", std::process::id()));
     println!("| projet | pages | widgets | all_files (onglet Code, par image) | page_file la plus lente | project.json | get_page le plus gros |");

@@ -251,9 +251,11 @@ dynamicPressureSupported: true,
               onPressed: () async {
                 safeSetState(() { _ffSignatures['9611']?.clear(); });
                 final uploadedSignatureUrlImage = await _ffSignatures['9612']?.toPngBytes();
-                if (uploadedSignatureUrlImage == null) { showSnackbar(context, 'Signature is empty.'); return; }
-                // Uploading needs the online storage service; the PNG bytes are in uploadedSignatureUrlImage.
-                String? uploadedSignatureUrl;
+                if (uploadedSignatureUrlImage == null) { showUploadMessage(context, 'Signature is empty.'); return; }
+                showUploadMessage(context, 'Uploading signature...', showLoading: true);
+                final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);
+                ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                if (uploadedSignatureUrl != null) { showUploadMessage(context, 'Success!'); } else { showUploadMessage(context, 'Failed to upload signature.'); return; }
               },
               text: 'Button',
               options: FFButtonOptions(

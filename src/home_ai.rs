@@ -433,7 +433,9 @@ mod tests {
         app.ai.status.lock().unwrap()[0].path = Some(agent);
         app.ai.status.lock().unwrap()[0].signed_in = Some(true);
         start(&mut app, &ctx);
-        let deadline = Instant::now() + Duration::from_secs(3);
+        // Each wait ends as soon as its condition holds; 30 s, not 2 or 3, for a full test run on a loaded machine
+        // (the test failed now and then there).
+        let deadline = Instant::now() + Duration::from_secs(30);
         while app.project.pages != generated.pages && Instant::now() < deadline {
             ui_test::frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
             std::thread::sleep(Duration::from_millis(20));
@@ -443,7 +445,7 @@ mod tests {
             file.text.contains("Visible during generation") && std::fs::read_to_string(root.join("export").join(&file.path)).is_ok_and(|text| text.contains("Visible during generation"))
         });
         app.ai.stop();
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let deadline = Instant::now() + Duration::from_secs(30);
         while *app.ai.running.lock().unwrap() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(20)); }
         let stopped = !*app.ai.running.lock().unwrap();
         let instructions = std::fs::read_to_string(root.join("export/AGENTS.md")).unwrap();
@@ -453,10 +455,10 @@ mod tests {
             std::fs::remove_file(root.join("export/descendant.pid")).unwrap();
             app.ai.prompt = "Refine the current builder page".into();
             ai_builder::send(&mut app, &ctx);
-            let deadline = Instant::now() + Duration::from_secs(2);
+            let deadline = Instant::now() + Duration::from_secs(30);
             while !root.join("export/descendant.pid").exists() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(20)); }
             *app.ai.activity.lock().unwrap() = Some(Instant::now() - Duration::from_secs(181));
-            let deadline = Instant::now() + Duration::from_secs(2);
+            let deadline = Instant::now() + Duration::from_secs(30);
             while *app.ai.running.lock().unwrap() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(20)); }
             assert!(!*app.ai.running.lock().unwrap(), "A silent agent must time out");
             assert!(app.ai.chat.lock().unwrap().iter().any(|l| l.role == ai_builder::Role::Error && l.text.contains("timed out")));
@@ -466,7 +468,7 @@ mod tests {
         if let Ok(pid) = std::fs::read_to_string(root.join("export/descendant.pid")) {
             let _ = std::process::Command::new("/bin/kill").args(["-KILL", pid.trim()]).stderr(std::process::Stdio::null()).status();
         }
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let deadline = Instant::now() + Duration::from_secs(30);
         while *app.ai.running.lock().unwrap() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(20)); }
         std::fs::remove_dir_all(root).unwrap();
         assert!(live_import, "Generated widgets must appear in the builder while the agent is still running");

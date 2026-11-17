@@ -388,6 +388,8 @@ pub fn resolve_in(props: &Props, project: Option<&Project>, rt: &Runtime, viewpo
         match key.as_str() {
             "text" => resolved.text = value.into(), "label" => resolved.label = value.into(),
             "hint" => resolved.hint = value.into(), "image_path" => resolved.image_path = value.into(),
+            // A ChatPreview's Time (crate::widgets::chat::time).
+            "chat_time" => { resolved.spec.insert("time".into(), value); }
             "icon" => if !value.trim().is_empty() { resolved.icon = value.into() },
             "visible" | "checked" | "flex_horizontal" => if let Ok(value) = value.parse::<bool>() {
                 match key.as_str() { "visible" => resolved.visible = value, "checked" => resolved.checked = value, _ => resolved.flex_horizontal = value }

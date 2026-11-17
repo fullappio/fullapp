@@ -1649,12 +1649,25 @@ fn call_problem(v: &Value, project: &Project) -> Option<String> {
             }
         }
     }
+    // A cloud function's, edge function's, Postgres function's or API call's arguments are its `arg:<parameter>` params
+    // (crate::online_actions): one naming no parameter of what it calls would be dropped without a word.
+    if let Some(params) = call.get("params").and_then(|p| p.as_object()) {
+        let strings: std::collections::BTreeMap<String, String> = params.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
+        if let Some((name, list)) = crate::online_actions::arg_parameters(kind, &strings, project) {
+            let names: Vec<String> = list.iter().map(|p| p.name.clone()).collect();
+            if let Some(wrong) = params.keys().filter_map(|k| k.strip_prefix("arg:")).find(|k| !names.iter().any(|n| n == k)) {
+                let hint = crate::ai_builder::closest(wrong, &names).map(|x| format!("did you mean 'arg:{x}'? ")).unwrap_or_default();
+                return Some(format!("Do: {name} has no parameter '{wrong}': {hint}its parameters are {}", if names.is_empty() { "none".into() } else { names.join(", ") }));
+            }
+        }
+    }
     let kinds: Vec<String> = crate::actions::CATALOG.iter().map(|d| d.id.to_string()).collect();
     let Some(d) = crate::actions::def(kind) else {
         let hint = crate::ai_builder::closest(kind, &kinds).map(|x| format!("; did you mean '{x}'?")).unwrap_or_default();
         return Some(format!("Do: unknown action kind '{kind}'{hint} (every kind and its params: get_formats('actions'))"));
     };
-    let own = |k: &str| d.params.iter().any(|p| p.key == k) || k.starts_with("arg:") || matches!((kind, k), ("update_app_state", "index") | ("scroll_to", "position"));
+    let own = |k: &str| d.params.iter().any(|p| p.key == k) || k.starts_with("arg:") || matches!((kind, k), ("update_app_state", "index") | ("scroll_to", "position"))
+        || (kind == "api_call" && crate::online_actions::API_CALL_EXTRA.contains(&k));
     let names: Vec<String> = d.params.iter().map(|p| p.key.to_string()).collect();
     let wrong = call.get("params")?.as_object()?.keys().find(|k| !own(k))?;
     let hint = crate::ai_builder::closest(wrong, &names).map(|x| format!("did you mean '{x}'? ")).unwrap_or_default();

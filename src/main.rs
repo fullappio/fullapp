@@ -2,6 +2,7 @@
 //! Run with `--screenshot <file.png>` to draw about 120 frames, save the window and quit.
 
 mod status_rules;
+mod code_expr;
 mod light_editor;
 mod shader_canvas;
 mod audit;
@@ -11,6 +12,7 @@ mod variable_icons;
 mod integration_pages;
 mod provider_pages;
 mod actions;
+mod online_actions;
 mod ai_builder;
 mod ai_tool_groups;
 mod home_ai;
@@ -61,6 +63,7 @@ mod custom_editor;
 mod render_check;
 mod canvas_t6;
 mod yaml_edit;
+mod refactor;
 mod inspector_export;
 mod schema;
 mod screen;

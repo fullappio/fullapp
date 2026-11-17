@@ -74,6 +74,11 @@ pub fn draw_reserved(r: &mut Renderer, n: &Node, rect: Rect, depth: usize) {
             let g = painter.layout_job(job);
             painter.with_clip_rect(rect.intersect(painter.clip_rect())).galley(pos2(rect.center().x, rect.center().y - g.size().y / 2.0), g, Color32::WHITE);
         }
+        // A styled (dashed, dotted) line: StyledDivider's stroke along the edge of its reserved box (`widgets::divider::line_box`).
+        Kind::Divider | Kind::VerticalDivider => {
+            let stroke = Stroke::new(p.border_width.max(0.5) * s, r.color(&p.color));
+            crate::widgets::divider::paint_line(&painter, rect, n.kind == Kind::Divider, stroke, p, s);
+        }
         // A deleted component, or one inside itself (`widgets::component_ref::build` reserves it in the editor only).
         Kind::ComponentRef => {
             painter.rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.0, r.tc("Error")), StrokeKind::Inside);
@@ -1533,33 +1538,30 @@ fn draw(r: &mut Renderer, n: &Node, rect: Rect, inner: Rect, depth: usize) {
             painter.text(rect.center(), Align2::CENTER_CENTER, "AdMob Banner", FontId::proportional(14.0 * s), Color32::from_gray(0x14));
         }
         // ------------------------------------------------ chat
+        // FFChat (crate::widgets::chat, codegen_helpers::CHAT_HELPER), drawn as the export lays it out: a GenUI Chat's
+        // header, the bubbles in the list above the input (clipped there, as the ListView), the input with the Input
+        // hint and the send button in Bubble Color.
         Kind::ChatPage | Kind::GenUIChat => {
             painter.rect_filled(rect, rr(r, 12.0), r.tc("Primary Background"));
-            let mut y = rect.top() + 14.0 * s;
+            let mut list_top = rect.top();
             if n.kind == Kind::GenUIChat {
-                painter.text(pos2(rect.left() + 14.0 * s, y + 8.0 * s), Align2::LEFT_CENTER, "✦ AI assistant", FontId::new(14.0 * s, bold_family()), primary);
-                y += 30.0 * s;
+                painter.text(pos2(rect.left() + 14.0 * s, rect.top() + 22.0 * s), Align2::LEFT_CENTER, "✦ AI assistant", FontId::new(14.0 * s, bold_family()), primary);
+                list_top += 30.0 * s;
             }
+            let list = painter.with_clip_rect(Rect::from_min_max(pos2(rect.left(), list_top), pos2(rect.right(), rect.bottom() - 54.0 * s)).intersect(painter.clip_rect()));
+            let mut y = list_top + 14.0 * s;
             let mut msgs: Vec<(bool, String)> = vec![(false, "Hi! How can I help?".into()), (true, "Show me something nice.".into())];
             if !rt.text.is_empty() {
                 msgs.push((true, rt.text.clone()));
             }
             for (mine, m) in msgs {
-                let g = painter.layout(m, FontId::proportional(14.0 * s), if mine { Color32::WHITE } else { text_col }, rect.width() * 0.62);
+                let g = list.layout(m, FontId::proportional(14.0 * s), if mine { Color32::WHITE } else { text_col }, rect.width() * 0.62);
                 let bw = g.size().x + 24.0 * s;
                 let bx = if mine { rect.right() - 12.0 * s - bw } else { rect.left() + 12.0 * s };
                 let b = Rect::from_min_size(pos2(bx, y), vec2(bw, g.size().y + 16.0 * s));
-                painter.rect_filled(b, rr(r, 14.0), if mine { r.color(&p.fill) } else { card_bg });
-                painter.galley(b.min + vec2(12.0 * s, 8.0 * s), g, Color32::WHITE);
+                list.rect_filled(b, rr(r, 14.0), if mine { r.color(&p.fill) } else { card_bg });
+                list.galley(b.min + vec2(12.0 * s, 8.0 * s), g, Color32::WHITE);
                 y = b.bottom() + 10.0 * s;
-            }
-            if n.kind == Kind::GenUIChat {
-                let gen = Rect::from_min_size(pos2(rect.left() + 12.0 * s, y), vec2(rect.width() * 0.7, 90.0 * s));
-                if gen.bottom() < rect.bottom() - 60.0 * s {
-                    gradient_rrect(&painter, gen, 14.0 * s, r.tc("Primary"), r.tc("Secondary"));
-                    painter.text(gen.left_top() + vec2(14.0 * s, 18.0 * s), Align2::LEFT_CENTER, "Generated card", FontId::new(15.0 * s, bold_family()), Color32::WHITE);
-                    painter.text(gen.left_top() + vec2(14.0 * s, 42.0 * s), Align2::LEFT_CENTER, "UI built by the assistant", FontId::proportional(12.5 * s), Color32::WHITE);
-                }
             }
             let input = Rect::from_min_max(pos2(rect.left() + 10.0 * s, rect.bottom() - 54.0 * s), rect.max - vec2(10.0 * s, 10.0 * s));
             painter.rect_filled(input, rr(r, 22.0), card_bg);
@@ -1567,7 +1569,7 @@ fn draw(r: &mut Renderer, n: &Node, rect: Rect, inner: Rect, depth: usize) {
                 painter.text(input.left_center() + vec2(16.0 * s, 0.0), Align2::LEFT_CENTER, &p.hint, FontId::proportional(14.0 * s), sub);
             }
             painter.circle_filled(input.right_center() - vec2(22.0 * s, 0.0), 16.0 * s, r.color(&p.fill));
-            painter.text(input.right_center() - vec2(22.0 * s, 0.0), Align2::CENTER_CENTER, "➤", FontId::proportional(14.0 * s), Color32::WHITE);
+            painter.text(input.right_center() - vec2(22.0 * s, 0.0), Align2::CENTER_CENTER, icon_glyph("send"), crate::icon_picker::font("send", 16.0 * s), Color32::WHITE);
         }
         Kind::ChatPreview => {
             painter.rect_filled(rect, rr(r, 12.0), r.color(&p.fill));
@@ -1576,7 +1578,9 @@ fn draw(r: &mut Renderer, n: &Node, rect: Rect, inner: Rect, depth: usize) {
             painter.text(c, Align2::CENTER_CENTER, p.text.chars().next().map(|c| c.to_string()).unwrap_or_default(), FontId::new(18.0 * s, bold_family()), Color32::WHITE);
             painter.text(rect.left_top() + vec2(72.0 * s, 24.0 * s), Align2::LEFT_CENTER, &p.text, FontId::new(15.0 * s, bold_family()), text_col);
             painter.text(rect.left_top() + vec2(72.0 * s, 48.0 * s), Align2::LEFT_CENTER, &p.label, FontId::proportional(13.0 * s), sub);
-            painter.text(rect.right_top() + vec2(-16.0 * s, 24.0 * s), Align2::RIGHT_CENTER, "12:30", FontId::proportional(12.0 * s), sub);
+            // Its Time: a text, or a DateTime variable's value as ffChatTime writes it.
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+            painter.text(rect.right_top() + vec2(-16.0 * s, 24.0 * s), Align2::RIGHT_CENTER, crate::widgets::chat::time_label(crate::widgets::chat::time(p), now), FontId::proportional(12.0 * s), sub);
         }
         _ => {}
     }

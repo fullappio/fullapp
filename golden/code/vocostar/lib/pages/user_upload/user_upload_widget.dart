@@ -125,7 +125,7 @@ class _UserUploadWidgetState extends State<UserUploadWidget> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            HeaderWidget(clean: 'true', menuVIew: 'false'),
+            HeaderWidget(clean: true, menuVIew: false),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 50.0, 20.0, 0.0), child:
               Text('AI Processing',
                 textAlign: TextAlign.center,

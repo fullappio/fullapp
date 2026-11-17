@@ -15,17 +15,29 @@ class LatLng {
   String toString() => 'LatLng(lat: $latitude, lng: $longitude)';
 }
 
-/// A LatLng from a LatLng, "lat, lng" text or a map with lat / lng; null otherwise.
+/// A LatLng from a LatLng, "lat, lng" text, a map with lat / lng, or an object with latitude / longitude (a Firestore
+/// GeoPoint: a document's LatLng field); null otherwise.
 LatLng? ffLatLngOf(dynamic value) {
+  if (value == null) return null;
   if (value is LatLng) return value;
   if (value is String) {
     final parts = value.split(',').map((s) => double.tryParse(s.trim())).toList();
     if (parts.length == 2 && parts[0] != null && parts[1] != null) return LatLng(parts[0]!, parts[1]!);
+    return null;
   }
   if (value is Map) {
     final lat = value['lat'] ?? value['latitude'];
     final lng = value['lng'] ?? value['longitude'];
     if (lat is num && lng is num) return LatLng(lat.toDouble(), lng.toDouble());
+    return null;
+  }
+  if (value is num || value is bool || value is Iterable) return null;
+  try {
+    final lat = value.latitude;
+    final lng = value.longitude;
+    if (lat is num && lng is num) return LatLng(lat.toDouble(), lng.toDouble());
+  } on NoSuchMethodError {
+    // Not a point.
   }
   return null;
 }

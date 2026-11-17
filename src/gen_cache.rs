@@ -734,7 +734,7 @@ mod tests {
     /// Time of a full generation and of a cached one after an appearance change, on the biggest projects:
     /// `cargo test gen_cache_timing -- --ignored --nocapture`.
     #[test]
-    #[ignore]
+    #[ignore = "timing measurement (--nocapture)"]
     fn gen_cache_timing() {
         use std::time::Instant;
         println!("| projet | pages et composants, un par un (avant) | all_files sans cache (en parallèle) | après un changement d'apparence | sans changement | empreintes |");

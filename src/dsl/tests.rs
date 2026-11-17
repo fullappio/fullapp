@@ -283,7 +283,7 @@ fn tokens_are_counted_like_the_pattern() {
 /// `cargo test dart_view_sizes -- --ignored --nocapture`. Then the cost of the Dart workspace written at the start of
 /// each turn.
 #[test]
-#[ignore]
+#[ignore = "measurement for PLAN_MIGRATION.md (--nocapture)"]
 fn dart_view_sizes() {
     println!("| projet | page | widgets | get_page (JSON compact) | JSON indenté (project.json) | Dart | Dart sans indentation | Dart / get_page |");
     println!("|---|---|---|---|---|---|---|---|");

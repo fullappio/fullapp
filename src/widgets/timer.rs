@@ -201,7 +201,7 @@ mod tests {
     /// -- --ignored` writes a project with every export change (variables on the ⚙, the widget actions on their
     /// controllers, the helpers' new settings), to export and analyze with Flutter.
     #[test]
-    #[ignore]
+    #[ignore = "writes a project for flutter analyze (FLOWCRAFT_T2_OUT)"]
     fn specialised_fixes_t2_project() {
         use crate::model::{Action, ActionFlow, Component, SizeMode, Trigger, VarType, Variable};
         let out = std::env::var("FLOWCRAFT_T2_OUT").expect("FLOWCRAFT_T2_OUT=<file.json>");

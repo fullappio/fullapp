@@ -121,7 +121,7 @@ class _IndexWidgetState extends State<IndexWidget> {
             mainAxisAlignment: MainAxisAlignment.start,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              HeaderWidget(clean: 'true', menuVIew: 'false'),
+              HeaderWidget(clean: true, menuVIew: false),
               Expanded(flex: 1, child:
                 Stack(
                   alignment: AlignmentDirectional(-1.0, -1.0),

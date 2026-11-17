@@ -33,7 +33,7 @@ import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import 'package:assets_audio_player/assets_audio_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
-import 'package:flutter/foundation.dart' show Factory;
+import 'package:flutter/foundation.dart' show Factory, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:lottie/lottie.dart' show LottieComposition;
@@ -41,9 +41,15 @@ import 'package:aligned_tooltip/aligned_tooltip.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 export 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;
 import '/flutter_flow/lat_lng.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:pdfx/pdfx.dart';
 import 'package:internet_file/internet_file.dart';
+import 'flutter_flow_theme.dart';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 
 class FFApiResponse {
@@ -1267,8 +1273,8 @@ class _FFYoutubePlayerState extends State<FFYoutubePlayer> {
 class FFWebView extends StatefulWidget {
   const FFWebView({super.key, required this.url, this.html, this.width, this.height, this.verticalScroll = false, this.horizontalScroll = false, this.bypass = false});
   final String url;
-  /// Bypass Domain Restrictions: the page is loaded as it is (no third-party proxy). On the web, a site that refuses to
-  /// be embedded can't be shown without a proxy of your own: put its address in front of the URL below.
+  /// Bypass Domain Restrictions: on the web, the page comes through a CORS proxy (a page that refuses to be framed
+  /// shows all the same), as webviewx_plus's urlBypass.
   final bool bypass;
   final String? html;
   final double? width;
@@ -1290,7 +1296,7 @@ class _FFWebViewState extends State<FFWebView> {
     if (html != null && html.isNotEmpty) {
       controller.loadHtmlString(html);
     } else {
-      controller.loadRequest(Uri.parse(widget.url));
+      controller.loadRequest(Uri.parse(kIsWeb && widget.bypass ? 'https://api.codetabs.com/v1/proxy/?quest=${Uri.encodeComponent(widget.url)}' : widget.url));
     }
   }
 
@@ -1486,6 +1492,191 @@ const Map<String, String> kFFMapStyles = {
   'Aubergine': r'''[{"elementType":"geometry","stylers":[{"color":"#1d2c4d"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#8ec3b9"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#1a3646"}]},{"featureType":"administrative.country","elementType":"geometry.stroke","stylers":[{"color":"#4b6878"}]},{"featureType":"administrative.land_parcel","elementType":"labels.text.fill","stylers":[{"color":"#64779e"}]},{"featureType":"administrative.province","elementType":"geometry.stroke","stylers":[{"color":"#4b6878"}]},{"featureType":"landscape.man_made","elementType":"geometry.stroke","stylers":[{"color":"#334e87"}]},{"featureType":"landscape.natural","elementType":"geometry","stylers":[{"color":"#023e58"}]},{"featureType":"poi","elementType":"geometry","stylers":[{"color":"#283d6a"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#6f9ba5"}]},{"featureType":"poi","elementType":"labels.text.stroke","stylers":[{"color":"#1d2c4d"}]},{"featureType":"poi.park","elementType":"geometry.fill","stylers":[{"color":"#023e58"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#3C7680"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#304a7d"}]},{"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#98a5be"}]},{"featureType":"road","elementType":"labels.text.stroke","stylers":[{"color":"#1d2c4d"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#2c6675"}]},{"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#255763"}]},{"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#b0d5ce"}]},{"featureType":"road.highway","elementType":"labels.text.stroke","stylers":[{"color":"#023e58"}]},{"featureType":"transit","elementType":"labels.text.fill","stylers":[{"color":"#98a5be"}]},{"featureType":"transit","elementType":"labels.text.stroke","stylers":[{"color":"#1d2c4d"}]},{"featureType":"transit.line","elementType":"geometry.fill","stylers":[{"color":"#283d6a"}]},{"featureType":"transit.station","elementType":"geometry","stylers":[{"color":"#3a4762"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#0e1626"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#4e6d70"}]}]'''
 };
 
+/// A place chosen with a Place Picker: its point, name and address.
+class FFPlace {
+  const FFPlace({this.latLng = const LatLng(0.0, 0.0), this.name = '', this.address = '', this.city = '', this.state = '', this.country = '', this.zipCode = ''});
+  final LatLng latLng;
+  final String name;
+  final String address;
+  final String city;
+  final String state;
+  final String country;
+  final String zipCode;
+
+  @override
+  String toString() => name;
+}
+
+/// Place Picker (right/placepicker): its button searches Google's Places API (New) with the project's Google Maps
+/// API key of the platform; the place chosen is given to onSelect and its name becomes the button's text.
+class FFPlacePicker extends StatefulWidget {
+  const FFPlacePicker({super.key, required this.iOSGoogleMapsApiKey, required this.androidGoogleMapsApiKey, required this.webGoogleMapsApiKey, required this.onSelect, required this.defaultText, this.icon, required this.buttonOptions});
+  final String iOSGoogleMapsApiKey;
+  final String androidGoogleMapsApiKey;
+  final String webGoogleMapsApiKey;
+  final Future Function(FFPlace place) onSelect;
+  final String defaultText;
+  final Widget? icon;
+  final FFButtonOptions buttonOptions;
+
+  @override
+  State<FFPlacePicker> createState() => _FFPlacePickerState();
+}
+
+class _FFPlacePickerState extends State<FFPlacePicker> {
+  String? _selected;
+
+  String get _apiKey {
+    if (kIsWeb) return widget.webGoogleMapsApiKey;
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.iOS:
+        return widget.iOSGoogleMapsApiKey;
+      case TargetPlatform.android:
+        return widget.androidGoogleMapsApiKey;
+      default:
+        return widget.webGoogleMapsApiKey;
+    }
+  }
+
+  Future _pick() async {
+    final key = _apiKey.trim();
+    if (key.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Place Picker: this platform has no Google Maps API key (Settings › Google Maps).')));
+      return;
+    }
+    final place = await showModalBottomSheet<FFPlace>(context: context, isScrollControlled: true, builder: (context) => _FFPlaceSearch(apiKey: key));
+    if (place == null || !mounted) return;
+    setState(() => _selected = place.name);
+    await widget.onSelect(place);
+  }
+
+  @override
+  Widget build(BuildContext context) => FFButtonWidget(onPressed: _pick, text: _selected ?? widget.defaultText, icon: widget.icon, options: widget.buttonOptions);
+}
+
+class _FFPlaceSearch extends StatefulWidget {
+  const _FFPlaceSearch({required this.apiKey});
+  final String apiKey;
+
+  @override
+  State<_FFPlaceSearch> createState() => _FFPlaceSearchState();
+}
+
+class _FFPlaceSearchState extends State<_FFPlaceSearch> {
+  List<Map> _suggestions = const [];
+  String? _error;
+  Timer? _debounce;
+  int _request = 0;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _search(String input) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () => _autocomplete(input.trim()));
+  }
+
+  Future<void> _autocomplete(String input) async {
+    final request = ++_request;
+    if (input.isEmpty) {
+      setState(() => _suggestions = const []);
+      return;
+    }
+    try {
+      final response = await http.post(Uri.https('places.googleapis.com', '/v1/places:autocomplete'),
+          headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': widget.apiKey}, body: jsonEncode({'input': input}));
+      final body = jsonDecode(response.body);
+      if (!mounted || request != _request) return;
+      if (response.statusCode != 200) {
+        setState(() => _error = ffPlacesError(body, response.statusCode));
+        return;
+      }
+      final suggestions = (body is Map ? body['suggestions'] as List? ?? const [] : const []).map((s) => s is Map ? s['placePrediction'] : null).whereType<Map>().toList();
+      setState(() {
+        _suggestions = suggestions;
+        _error = null;
+      });
+    } catch (error) {
+      if (mounted && request == _request) setState(() => _error = 'Google Places search failed: $error');
+    }
+  }
+
+  Future<void> _choose(Map prediction) async {
+    try {
+      final response = await http.get(Uri.https('places.googleapis.com', '/v1/places/${prediction['placeId']}'),
+          headers: {'X-Goog-Api-Key': widget.apiKey, 'X-Goog-FieldMask': 'displayName,formattedAddress,location,addressComponents'});
+      final body = jsonDecode(response.body);
+      if (!mounted) return;
+      if (response.statusCode != 200 || body is! Map) {
+        setState(() => _error = ffPlacesError(body, response.statusCode));
+        return;
+      }
+      Navigator.of(context).pop(ffPlaceOf(body));
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Google Places details failed: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.6,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: TextField(autofocus: true, onChanged: _search, decoration: const InputDecoration(hintText: 'Search places', prefixIcon: Icon(Icons.search))),
+            ),
+            if (_error != null)
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+            Expanded(
+              child: ListView(children: [
+                for (final p in _suggestions)
+                  ListTile(
+                    leading: const Icon(Icons.place),
+                    title: Text('${(p['structuredFormat'] as Map?)?['mainText']?['text'] ?? (p['text'] as Map?)?['text'] ?? ''}'),
+                    subtitle: Text('${(p['structuredFormat'] as Map?)?['secondaryText']?['text'] ?? ''}'),
+                    onTap: () => _choose(p),
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// Google Places' error message, with its HTTP status.
+String ffPlacesError(dynamic body, int status) {
+  final error = body is Map ? body['error'] : null;
+  final message = error is Map ? error['message'] : null;
+  return 'Google Places returned HTTP $status${message == null ? '' : ': $message'}';
+}
+
+/// An FFPlace from a Place of Google's Places API (New).
+FFPlace ffPlaceOf(Map place) {
+  String part(String type) {
+    for (final c in place['addressComponents'] as List? ?? const []) {
+      if (c is Map && (c['types'] as List? ?? const []).contains(type)) return '${c['longText'] ?? ''}';
+    }
+    return '';
+  }
+  final location = place['location'] is Map ? place['location'] as Map : const {};
+  final lat = location['latitude'];
+  final lng = location['longitude'];
+  return FFPlace(
+    latLng: LatLng(lat is num ? lat.toDouble() : 0.0, lng is num ? lng.toDouble() : 0.0),
+    name: '${(place['displayName'] as Map?)?['text'] ?? ''}',
+    address: '${place['formattedAddress'] ?? ''}',
+    city: part('locality'),
+    state: part('administrative_area_level_1'),
+    country: part('country'),
+    zipCode: part('postal_code'),
+  );
+}
+
 /// PDF Viewer (right/pdfviewer): pdfx's PdfViewPinch on the network file (internet_file) or the
 /// asset; Horizontal Scroll turns the pages sideways. On the web, with Use Proxy, the file's URL
 /// goes after a proxy: the custom one, else FlutterFlow's proxy of the app user's region (from the
@@ -1532,4 +1723,270 @@ class _FFPdfViewerState extends State<FFPdfViewer> {
         height: widget.height,
         child: PdfViewPinch(controller: controller, scrollDirection: widget.horizontal ? Axis.horizontal : Axis.vertical),
       );
+}
+
+/// A chat's look (ChatPage, GenUI Chat): sample bubbles and the message input. FlutterFlow's chat service isn't
+/// exported: a message sent here only joins the bubbles on this device.
+class FFChat extends StatefulWidget {
+  const FFChat({super.key, this.ai = false, required this.hintText, this.bubbleColor, this.height});
+  /// A GenUI Chat (its "✦ AI assistant" header), else a ChatPage.
+  final bool ai;
+  /// Input hint: the message input's hint.
+  final String hintText;
+  /// Bubble Color: the user's bubbles and the send button.
+  final Color? bubbleColor;
+  final double? height;
+
+  @override
+  State<FFChat> createState() => _FFChatState();
+}
+
+class _FFChatState extends State<FFChat> {
+  final controller = TextEditingController();
+  /// (sent by this user, text).
+  final List<(bool, String)> messages = [(false, 'Hi! How can I help?'), (true, 'Show me something nice.')];
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void send() {
+    final text = controller.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      messages.add((true, text));
+      controller.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final bubble = widget.bubbleColor ?? Colors.transparent;
+    return Container(
+      height: widget.height,
+      decoration: BoxDecoration(color: theme.primaryBackground, borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (widget.ai)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+            child: SizedBox(height: 16, child: Text('✦ AI assistant', style: TextStyle(color: theme.primary, fontSize: 14, fontWeight: FontWeight.bold))),
+          ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => ListView(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+              children: [
+                for (final (mine, text) in messages)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Align(
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62 + 24),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(color: mine ? bubble : theme.secondaryBackground, borderRadius: BorderRadius.circular(14)),
+                        child: Text(text, style: TextStyle(color: mine ? Colors.white : theme.primaryText, fontSize: 14)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          child: Container(
+            height: 44,
+            decoration: BoxDecoration(color: theme.secondaryBackground, borderRadius: BorderRadius.circular(22)),
+            child: Row(children: [
+              const SizedBox(width: 16),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  onSubmitted: (_) => send(),
+                  style: TextStyle(color: theme.primaryText, fontSize: 14),
+                  decoration: InputDecoration.collapsed(hintText: widget.hintText, hintStyle: TextStyle(color: theme.secondaryText, fontSize: 14)),
+                ),
+              ),
+              InkWell(
+                onTap: send,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: bubble, shape: BoxShape.circle),
+                  child: const Icon(Icons.send, color: Colors.white, size: 16),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Where AdMob runs: Android and iOS.
+bool get ffAdMobSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+/// Starts the Mobile Ads SDK with the project's AdMob settings (Child-directed setting, Users under the age of
+/// consent, Ad content filtering); nothing where AdMob doesn't run.
+void ffAdMobInitialize({bool childDirected = false, bool underAgeOfConsent = false, String? maxAdContentRating}) {
+  if (!ffAdMobSupported) return;
+  MobileAds.instance.updateRequestConfiguration(RequestConfiguration(
+    tagForChildDirectedTreatment: childDirected ? TagForChildDirectedTreatment.yes : null,
+    tagForUnderAgeOfConsent: underAgeOfConsent ? TagForUnderAgeOfConsent.yes : null,
+    maxAdContentRating: maxAdContentRating,
+  ));
+  MobileAds.instance.initialize();
+}
+
+/// AdBanner: an AdMob banner (Google's test banner while showsTestAd).
+class FlutterFlowAdBanner extends StatefulWidget {
+  const FlutterFlowAdBanner({
+    super.key,
+    this.width,
+    this.height,
+    required this.showsTestAd,
+    this.iOSAdUnitID,
+    this.androidAdUnitID,
+  });
+
+  final double? width;
+  final double? height;
+  final bool showsTestAd;
+  final String? iOSAdUnitID;
+  final String? androidAdUnitID;
+
+  @override
+  State<FlutterFlowAdBanner> createState() => _FlutterFlowAdBannerState();
+}
+
+class _FlutterFlowAdBannerState extends State<FlutterFlowAdBanner> {
+  static const AdRequest request = AdRequest();
+
+  BannerAd? _anchoredBanner;
+  AdWidget? adWidget;
+
+  /// This platform's ad unit: Google's test banner while showsTestAd, else the widget's (null while unset).
+  String? get adUnitId {
+    final isAndroid = Platform.isAndroid;
+    if (widget.showsTestAd) {
+      return isAndroid ? 'ca-app-pub-3940256099942544/6300978111' : 'ca-app-pub-3940256099942544/2934735716';
+    }
+    final id = isAndroid ? widget.androidAdUnitID : widget.iOSAdUnitID;
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (!ffAdMobSupported || adUnitId == null) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _createAnchoredBanner(context);
+    });
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    _anchoredBanner?.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ffAdMobSupported) {
+      return SizedBox(width: widget.width, height: widget.height);
+    }
+    var loadingText = 'Ad Loading... \n\n';
+    if (adUnitId == null) {
+      loadingText = 'Set the ${Platform.isAndroid ? 'Android' : 'iOS'} Ad Unit ID of this AdBanner, or turn on Show Test Ads in Settings > AdMob.';
+    } else if (widget.showsTestAd) {
+      loadingText +=
+          'If this takes a long time, you may have to check whether the ad is '
+          'being covered from a parent widget. For example, a larger width than '
+          'the device screen size or a large border radius encompassing the ad banner '
+          'may stop ads from loading.\n\n'
+          'If a full-width banner is desired for your app, leave the width and '
+          'height of the AdBanner widget empty. AdBanner will automatically '
+          'match the size of the banner to the device screen.';
+    }
+
+    return SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: _anchoredBanner != null && adWidget != null
+          ? Container(
+              alignment: Alignment.center,
+              width: _anchoredBanner!.size.width.toDouble(),
+              height: _anchoredBanner!.size.height.toDouble(),
+              child: adWidget,
+            )
+          : Container(
+              color: Colors.black,
+              alignment: Alignment.center,
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Text(
+                  loadingText,
+                  style: const TextStyle(
+                    fontSize: 10.0,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Future _createAnchoredBanner(BuildContext context) async {
+    // A side the widget doesn't fix (unset, or across the room: infinite) is the adaptive banner's.
+    final width = widget.width != null && widget.width!.isFinite ? widget.width : null;
+    final height = widget.height != null && widget.height!.isFinite ? widget.height : null;
+    final AdSize? size = width != null && height != null
+        ? AdSize(
+            height: height.toInt(),
+            width: width.toInt(),
+          )
+        : await AdSize.getAnchoredAdaptiveBannerAdSize(
+            Orientation.portrait,
+            (width ?? MediaQuery.sizeOf(context).width).truncate(),
+          );
+
+    if (size == null) {
+      debugPrint('Unable to get size of anchored banner.');
+      return;
+    }
+
+    final BannerAd banner = BannerAd(
+      size: size,
+      request: request,
+      adUnitId: adUnitId!,
+      listener: BannerAdListener(
+        onAdLoaded: (ad) {
+          debugPrint('$BannerAd loaded.');
+          if (mounted) {
+            setState(() => _anchoredBanner = ad as BannerAd);
+          }
+        },
+        onAdFailedToLoad: (ad, error) {
+          debugPrint('$BannerAd failedToLoad: $error');
+          ad.dispose();
+        },
+        onAdOpened: (Ad ad) => debugPrint('$BannerAd onAdOpened.'),
+        onAdClosed: (Ad ad) => debugPrint('$BannerAd onAdClosed.'),
+      ),
+    );
+    await banner.load();
+
+    adWidget = AdWidget(ad: banner);
+    if (mounted) {
+      setState(() {});
+    }
+    return;
+  }
 }
