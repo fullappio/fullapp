@@ -177,7 +177,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                 ),
                 Spacer(flex: 1),
                 Divider(thickness: 2.0, color: FlutterFlowTheme.of(context).alternate),
-                SizedBox(height: 100.0, child: VerticalDivider( thickness: 2.0, color: FlutterFlowTheme.of(context).alternate)),
+                SizedBox(height: 100.0, child: VerticalDivider(thickness: 2.0, color: FlutterFlowTheme.of(context).alternate)),
                 Expanded(flex: 1, child:
                   DefaultTabController(
                     length: 3,

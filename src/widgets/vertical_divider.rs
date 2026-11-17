@@ -36,12 +36,11 @@ static PANEL: [Row; 4] = [
     INDENTS,
 ];
 
-/// `SizedBox(height: …, child: VerticalDivider( width: …, thickness: …, color: …))`, the space after the
-/// parenthesis included.
+/// `SizedBox(height: …, child: VerticalDivider(width: …, thickness: …, color: …))`.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = &p.form;
-    let mut divider = Call::new("VerticalDivider").pad();
+    let mut divider = Call::new("VerticalDivider");
     if let Some(w) = f.line_width { divider = divider.arg("width", format!("{w:.1}")); }
     if let Some(v) = f.indent { divider = divider.arg("indent", format!("{v:.1}")); }
     if let Some(v) = f.end_indent { divider = divider.arg("endIndent", format!("{v:.1}")); }
@@ -74,6 +73,6 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.form.line_width, n.props.form.indent, n.props.height, n.props.width), (Some(20.0), Some(4.0), 60.0, 2.0));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("SizedBox(height: 60.0, child: VerticalDivider( width: 20.0, indent: 4.0, thickness: 2.0, color: FlutterFlowTheme.of(context).primary)),"), "{code}");
+        assert!(code.contains("SizedBox(height: 60.0, child: VerticalDivider(width: 20.0, indent: 4.0, thickness: 2.0, color: FlutterFlowTheme.of(context).primary)),"), "{code}");
     }
 }

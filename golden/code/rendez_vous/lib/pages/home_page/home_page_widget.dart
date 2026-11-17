@@ -353,7 +353,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                                                                               Expanded(
                                                                                 child: TabBarView(
                                                                                   children: [
-                                                                                    SizedBox(height: 40.0, child: VerticalDivider( thickness: 1.0, color: FlutterFlowTheme.of(context).alternate)),
+                                                                                    SizedBox(height: 40.0, child: VerticalDivider(thickness: 1.0, color: FlutterFlowTheme.of(context).alternate)),
                                                                                     ExpansionTile(
                                                                                       title: Text(FFLocalizations.of(context).getText('txt_0bcf244d67e407c2', fallback: 'Expandable header', variables: {}), style: FlutterFlowTheme.of(context).titleMedium),
                                                                                       initiallyExpanded: false,

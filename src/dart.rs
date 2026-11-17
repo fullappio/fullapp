@@ -18,9 +18,6 @@ pub struct Call {
     pub imports: Vec<&'static str>,
     /// Written on one line: `Spacer(flex: 1),`, the child as its last argument (`child: Divider(…)`).
     pub one_line: bool,
-    /// On one line, a space after the parenthesis: `VerticalDivider( thickness: 2.0, …)`, as the export has always
-    /// written it.
-    pub pad: bool,
     /// Written as a statement of a function body: this before the call (`final richText = `, `return `), and `;`
     /// after it instead of `,` (not with `Child::Open`).
     pub statement: Option<&'static str>,
@@ -203,11 +200,6 @@ impl Call {
         self
     }
 
-    pub fn pad(mut self) -> Call {
-        self.pad = true;
-        self
-    }
-
     /// On one line, a comma after the last argument (`trailing_comma`).
     pub fn trailing_comma(mut self) -> Call {
         self.trailing_comma = true;
@@ -380,7 +372,7 @@ impl Call {
             // The last inline code runs on into the lines, without a comma.
             Some(Child::Continued(block, c)) => {
                 let lines: Vec<&str> = block.iter().map(|(_, l)| l.trim()).collect();
-                return format!("{}({}{} {} {})", self.name, if self.pad { " " } else { "" }, parts.join(", "), lines.join(" "), c.flat());
+                return format!("{}({} {} {})", self.name, parts.join(", "), lines.join(" "), c.flat());
             }
             Some(Child::Function(params, body)) => {
                 let lines: Vec<&str> = body.iter().map(|(_, l)| l.trim()).collect();
@@ -388,7 +380,7 @@ impl Call {
             }
             None => {}
         }
-        format!("{}({}{}{})", self.name, if self.pad { " " } else { "" }, parts.join(", "), if self.trailing_comma && !parts.is_empty() { "," } else { "" })
+        format!("{}({}{})", self.name, parts.join(", "), if self.trailing_comma && !parts.is_empty() { "," } else { "" })
     }
 
     fn arg_lines(&self, ind: usize, out: &mut Vec<(usize, String)>) {
@@ -464,10 +456,9 @@ mod tests {
         let divider = Call::new("Divider").one_line().arg("thickness", "2.0").arg("color", "c");
         let boxed = Call::new("SizedBox").one_line().arg("width", "8.0").child_inline(divider);
         assert_eq!(print(&boxed), "SizedBox(width: 8.0, child: Divider(thickness: 2.0, color: c)),\n");
-        // A child keeps the line even when it isn't one_line itself; `pad` puts a space after the parenthesis.
-        let padded = Call::new("SizedBox").one_line().inline("x").child_line(Call::new("VerticalDivider").pad().arg("thickness", "2.0"));
-        assert_eq!(print(&padded), "SizedBox(x, child: VerticalDivider( thickness: 2.0)),\n");
-        assert_eq!(Call::new("Row").pad().flat(), "Row( )");
+        // A child keeps the line even when it isn't one_line itself.
+        let divided = Call::new("SizedBox").one_line().inline("x").child_line(Call::new("VerticalDivider").arg("thickness", "2.0"));
+        assert_eq!(print(&divided), "SizedBox(x, child: VerticalDivider(thickness: 2.0)),\n");
     }
 
     #[test]
