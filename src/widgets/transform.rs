@@ -147,7 +147,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         (_, true) => "AnimatedRotation",
         _ => "Transform.rotate",
     };
-    let b = crate::layout::compose::transform(&mut cx.tree, Transform { matrix, origin: Offset::ZERO, alignment }, Some(child));
+    let b = crate::layout::compose::transform(&mut cx.tree, Transform { matrix, origin: Offset::ZERO, alignment, perspective: [0.0; 2] }, Some(child));
     cx.tree.node_mut(b).origin.flutter = name;
     b
 }

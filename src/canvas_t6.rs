@@ -804,6 +804,10 @@ mod tests {
     /// by the new engine. Same helpers as [`rest_cases`].
     fn reserved_cases() -> Vec<Case> {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let kids = |mut n: Node, children: Vec<Node>| {
+            n.children = children;
+            n
+        };
         let s = [240.0, 160.0];
         let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
         let w = |kind: Kind, f: &dyn Fn(&mut crate::model::Props)| {
@@ -827,6 +831,12 @@ mod tests {
             c("barcode", "data_matrix", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "Data Matrix"), ("w", "110"), ("h", "110")]))])),
             c("barcode", "pdf417", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "PDF417"), ("w", "230"), ("h", "100"), ("bg", "Secondary Background")]))])),
             c("barcode", "aztec", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "Aztec"), ("w", "130"), ("h", "150")]))])),
+            // The cards behind the top one, moved by backCardOffset × k and scaled by nextCardScale ^ k (at rest).
+            c("swipeable_stack", "three_cards", [240.0, 220.0], col(vec![kids(w(Kind::SwipeableStack, &|p| { p.flex = 0; p.height = 200.0; spec(p, &[("offset_y", "20")]); }),
+                vec![boxed(100.0, 60.0, "Primary"), boxed(100.0, 60.0, "Secondary"), boxed(100.0, 60.0, "Tertiary")])])),
+            // The back face at rest, edge-on (rotateY(pi / 2)): a box without width at the card's centre.
+            c("flippable_card", "both_faces", s, col(vec![kids(w(Kind::FlippableCard, &|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; p.height_mode = SizeMode::Fixed; p.height = 100.0; }),
+                vec![fill("Primary"), fill("Secondary")])])),
         ]
     }
 

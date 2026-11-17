@@ -115,4 +115,20 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("StickyHeader(overlapHeaders: FFAppState().flag,\n"), "{code}");
     }
+
+    /// Without a scroll view above it the app throws (`Scrollable.of()`); the canvas reports it as a constraint error
+    /// (hatched, in the project's diagnostics). Under a scrolling Column it lays out quietly.
+    #[test]
+    fn without_a_scroll_view_it_is_an_error() {
+        let mut p = Project::blank("Sticky");
+        let sticky = Node::new(Kind::StickyHeader);
+        let id = sticky.id;
+        p.pages[0].root.props.scroll.scrollable = false;
+        p.pages[0].root.children.push(sticky);
+        let errors = crate::layout::diagnose(&p);
+        assert!(errors.iter().any(|(_, n, m)| *n == id && m.starts_with("Scrollable.of() was called")), "{errors:?}");
+        p.pages[0].root.props.scroll.scrollable = true;
+        let errors = crate::layout::diagnose(&p);
+        assert!(!errors.iter().any(|(_, n, _)| *n == id), "{errors:?}");
+    }
 }
