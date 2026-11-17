@@ -979,8 +979,11 @@ impl Html<'_, '_> {
             Wrapper::ScrollH => compose::scroll_view(t, Axis::Horizontal, 0.0, Some(child)),
             // `StyleSizing._build`: a `CssBlock` already is one.
             Wrapper::CssBlock if t.node(child).origin.flutter == "CssBlock" => child,
+            // `_RenderCssSizing(preferredWidth: 100%)`: as wide as a bounded room, as its child in an unbounded one, as
+            // high as its child. Its child gets the room's width tight where this gets it loose: the same boxes
+            // outside, and the same drawing (start-aligned text, columns aligned at the start).
             Wrapper::CssBlock => {
-                let b = compose::sized_box(t, Some(f64::INFINITY), None, Some(child));
+                let b = compose::align_factors(t, Alignment::TOP_LEFT, None, Some(1.0), Some(child));
                 t.node_mut(b).origin.flutter = "CssBlock";
                 b
             }
@@ -1252,7 +1255,8 @@ mod tests {
         assert_rects(&of(&rows, "HtmlListItem"), &[[40.0, 401.496, 71.25, 20.0], [40.0, 421.496, 200.0, 40.0], [80.0, 441.496, 71.25, 20.0]]);
         assert_rects(&of(&rows, "HorizontalMargin"), &[[0.0, 475.496, 240.0, 20.0]]);
         assert_rects(&of(&rows, "DecoratedBox"), &[[0.0, 509.496, 240.0, 1.0]]);
-        assert_rects(&of(&rows, "SingleChildScrollView"), &[[0.0, 517.496, 240.0, 40.0]]);
+        let blocks = of(&rows, "CssBlock");
+        assert_rects(&blocks[blocks.len() - 1..], &[[0.0, 517.496, 240.0, 40.0]]);
         let texts = of(&rows, "RichText");
         assert_rects(&texts[texts.len() - 2..], &[[0.0, 517.496, 114.0, 40.0], [0.0, 557.496, 57.0, 20.0]]);
     }
