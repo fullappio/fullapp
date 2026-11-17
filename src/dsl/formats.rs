@@ -11,13 +11,15 @@
 use crate::actions::{ActionDef, P};
 use crate::bindings::{Binding, Input, Source};
 use crate::model::{Action, ActionCall, CondOp, Condition, StateOp, Trigger, VarType, Variable};
+use crate::variable_sources::WIDGET_REF;
 use serde_json::{json, Value};
 
 /// The topics of `get_formats`, each with what it covers.
-pub const TOPICS: [(&str, &str); 6] = [
-    ("actions", "a widget's actions (flows) and a page's on_load: triggers, every action with its fields, conditions, values"),
+pub const TOPICS: [(&str, &str); 7] = [
+    ("actions", "a widget's actions (flows) and a page's on_load: triggers, every action with its fields, conditions, values, a widget's value"),
     ("bindings", "a prop set from a variable (bindings): the sources, list operations, inputs"),
     ("dynamic", "generated children: a widget repeating its first child for each item of a list"),
+    ("animations", "a widget's animations: triggers, every effect with its values, duration, delay, curve, looping and the other options"),
     ("page", "a page's other fields: parameters, state, on_load, app bar, navigation item"),
     ("components", "a component's parameters and state, and the values an instance gives them"),
     ("variables", "a variable (page parameters and state, component parameters and state, app state) and its types"),
@@ -29,6 +31,7 @@ pub fn topic(name: &str) -> Option<String> {
         "actions" | "action" | "flows" | "on_load" | "conditions" | "triggers" => actions(),
         "bindings" | "binding" | "sources" => bindings(),
         "dynamic" | "generated" | "children" => dynamic(),
+        "animations" | "animation" | "effects" | "animationoptions" => animations(),
         "page" | "pages" => page(),
         "components" | "component" | "parameters" => components(),
         "variables" | "variable" | "types" => variables(),
@@ -230,8 +233,10 @@ pub fn actions() -> String {
         dart_of(&Action::UpdateAppState { variable: "items".into(), op: StateOp::AddToList, value: "{{newItem}}".into(), index: String::new() }),
         dart_of(&Action::UpdateAppState { variable: "items".into(), op: StateOp::SetAtIndex, value: "Milk".into(), index: "0".into() })));
     out.push_str("\nValues: a field holding a value is text: '42', 'true', 'Hello'. In text, {{name}} inserts a variable: an app state or page state variable, a constant, an earlier action's result, an action input of the trigger ('reorderableOldIndex' and 'reorderableNewIndex' on 'OnReorder'). The whole value '{{name}}' is that variable itself.\n\n");
+    out.push_str(&format!("**A widget's value** (what the person typed or chose: a TextField's text, a Switch's or Checkbox's state, a Slider's value, a DropDown's choice…) is `{{{{{WIDGET_REF}57}}}}`, 57 being the widget's id, or `{{{{{WIDGET_REF}emailField}}}}` with the widget's name (`name: 'emailField'` on it: a new widget has no id yet); a widget of the same page or component. For example `{}` and, in a condition, left `'{WIDGET_REF}emailField'`. The files write the id back.\n\n",
+        dart_of(&Action::UpdateAppState { variable: "userEmail".into(), op: StateOp::Set, value: format!("{{{{{WIDGET_REF}emailField}}}}"), index: String::new() })));
     out.push_str("### Conditions (Conditional, Loop)\n\n");
-    out.push_str(&format!("`{}`: left is a variable's name (app state, page state, a constant; `base.field` for a field), right the value compared, as text ('' when op needs none). op: {}. extra: more conditions, all of them true (or any of them, with 'any': true): `{}`.\n\n",
+    out.push_str(&format!("`{}`: left is a variable's name (app state, page state, a constant; `base.field` for a field; `{WIDGET_REF}57` for a widget's value), right the value compared, as text ('' when op needs none). op: {}. extra: more conditions, all of them true (or any of them, with 'any': true): `{}`.\n\n",
         dart_of(&cond("count", CondOp::Greater, "0")),
         CondOp::ALL.iter().map(|o| format!("'{o:?}'")).collect::<Vec<_>>().join(", "),
         dart_of(&Condition { extra: vec![cond("isAdmin", CondOp::IsTrue, "")], any: true, ..cond("isLoggedIn", CondOp::IsFalse, "") })));
@@ -313,6 +318,60 @@ pub fn dynamic() -> String {
     out.push_str(&format!("{} can repeat their first child for each item of a list:\n\n```dart\nListView(\n  inspector: {{'dynamic': {}}},\n  children: [\n    Text(bindings: {{'text': {}}}),\n  ],\n)\n```\n\n",
         kinds.join(", "), dynamic_example(), dart_of(&Binding::new(Source::DynamicItem, "task"))));
     out.push_str("- variable: the item's name in the child (a Dart name of 2 letters or more); its index is `<variable>Index`.\n- value: a binding to a list: an app state list, a page state list, a query's rows ('BackendQuery').\n- max_items: show at most this many (left out: all).\n- The first child is the template, repeated: bind its props to the item with source 'DynamicItem' (see bindings). A ListView with reorderable: true needs generated children; its 'OnReorder' actions read {{reorderableOldIndex}} and {{reorderableNewIndex}}.\n");
+    out
+}
+
+/// An animation as the files write it (`short_animations`).
+fn animation_dart(a: &crate::model::Animation) -> String {
+    let mut list = Value::Array(vec![serde_json::to_value(a).expect("an animation is JSON")]);
+    super::short_animations(&mut list);
+    super::inline(&list[0])
+}
+
+fn effect_with(effect: crate::model::Effect, trigger: crate::model::AnimTrigger, values: &[(&str, &str)], curve: Option<&str>) -> crate::model::Animation {
+    let mut a = crate::inspector::new_animation(effect, trigger);
+    for (k, v) in values {
+        let ty = if *k == "color" { VarType::Color } else { VarType::Double };
+        a.settings.values.insert(k.to_string(), Input::literal(ty, *v));
+    }
+    if let Some(c) = curve { a.settings.curve = c.into(); }
+    a
+}
+
+/// The example of an animation, written as the files write it.
+pub fn animation_example() -> String {
+    use crate::model::{AnimTrigger, Effect};
+    animation_dart(&effect_with(Effect::Fade, AnimTrigger::OnPageLoad, &[("begin", "0.2")], None))
+}
+
+pub fn animations() -> String {
+    use crate::model::{AnimTrigger, Effect};
+    let triggers = super::animation_triggers();
+    let mut out = String::from("## Animations\n\n");
+    out.push_str(&format!("A widget's `animations` are its effects, each played when the page opens ('{}') or when an action starts it ('{}'); `{}` sets how they play, by trigger. A spinning loader:\n\n```dart\nIcon(\n  icon: 'refresh',\n",
+        triggers[0], triggers[1], super::OPTIONS_ARG));
+    let mut spin = effect_with(Effect::Rotate, AnimTrigger::OnPageLoad, &[], Some("Linear"));
+    spin.duration_ms = 1200;
+    out.push_str(&format!("  animations: [{}],\n  {}: {{'OnPageLoad': {{'looping': true}}}},\n)\n```\n\n", animation_dart(&spin), super::OPTIONS_ARG));
+    out.push_str(&format!("An effect is `{}`: what is left out is a new effect's.\n", animation_example()));
+    out.push_str(&format!("- trigger: {}. An '{}' effect plays when the catalogue's widget_animation action starts it: `{}`.\n", quoted(&triggers), triggers[1],
+        dart_of(&Action::Do(call("widget_animation", &[("widget", "57"), ("action", "Start")])))));
+    out.push_str("- delay_ms, duration_ms: whole milliseconds (left out: 0 and 600; 1000 for Shake).\n");
+    out.push_str(&format!("- settings.curve: {} (left out: 'Ease In Out').\n", crate::inspector::ANIMATION_CURVES.iter().map(|c| format!("'{c}'")).collect::<Vec<_>>().join(", ")));
+    out.push_str("- settings.values: the effect's values by name, a number each (left out: its default); 'color' is a colour '#AARRGGBB'. A value may read a variable as a whole input: `{'ty': 'Double', 'value': '0', 'variable': {'source': 'PageState', 'name': 'angle'}}`.\n\n");
+    out.push_str("Effects and their values (= default):\n");
+    for effect in Effect::ALL {
+        let a = crate::inspector::new_animation(effect, AnimTrigger::OnPageLoad);
+        let mut values: Vec<String> = crate::inspector::animation_fields_for(&a).iter().map(|(k, label, d, min, max)| format!("{k} = {d} ({label}, {min} to {max})")).collect();
+        if matches!(effect, Effect::Tint | Effect::Shimmer) {
+            values.insert(0, format!("color = '{}'", crate::animations_ui::default_color(effect)));
+        }
+        out.push_str(&format!("- '{}': {}\n", serde_json::to_value(effect).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(), values.join("; ")));
+    }
+    let options = serde_json::to_value(crate::inspector::AnimationOptions::default()).expect("options are JSON");
+    out.push_str(&format!("\n`{}`: for each trigger, the options that differ from a new widget's ({}):\n", super::OPTIONS_ARG,
+        options.as_object().into_iter().flatten().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join(", ")));
+    out.push_str("- looping: play again from the start, endlessly ('OnPageLoad');\n- reverse: play backwards once done; with looping, back and forth ('OnPageLoad');\n- hide_before: hidden until its first effect starts (with a delay);\n- apply_same: every effect takes the first one's duration and delay;\n- apply_initial: ('OnActionTrigger') show the effects' first state until the action starts them.\n");
     out
 }
 
@@ -417,6 +476,12 @@ mod tests {
         let _: crate::inspector::DynamicChildren = read_value(&dynamic_example());
         let _: Variable = read_value(&variable_example());
         let _: crate::model::AppBar = read_value(&dart_of(&crate::model::AppBar::default()));
+        // The animations' examples, on a widget.
+        let text = format!("Page(name: 'Moving', root: Column(children: [Text(animations: [{}], {}: {{'OnPageLoad': {{'looping': true}}}})]))", animation_example(), super::super::OPTIONS_ARG);
+        let (moving, _) = crate::dsl::page_from_dart(&text, &p, None).unwrap_or_else(|e| panic!("{}", e.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")));
+        assert_eq!(moving.root.children[0].animations[0].settings.values["begin"].value, "0.2");
+        assert!(moving.root.children[0].inspector.animation_options[0].looping);
+        assert!(animations().contains(&animation_example()));
         // Every topic is there, and the index names them all.
         for (name, _) in TOPICS {
             assert!(topic(name).is_some_and(|t| t.starts_with("## ")), "{name}");

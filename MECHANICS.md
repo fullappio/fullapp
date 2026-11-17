@@ -9105,6 +9105,10 @@ dispatch through x26+0x1d0, with no agent logic.)
     after the original's project operations: add_page (0x4112b70), insert_widget (0x3de1480), replace_widget
     (0x423b8b0), delete_widget (0x40553d0), move_widget (0x3e9da20), delete_page (0x3ee6730), update_app_state
     (0x3c56b00), create_data_type (0x3ea0640), plus get_project and get_page for reading.
+  - Since pages are Dart (PLAN_MIGRATION.md phase 6), the page tools are get_page_dart (a page, its outline, or one
+    widget), apply_page_dart and check_page_dart (a page or one widget). The JSON page tools (get_page, add_page,
+    insert_widget, replace_widget, set_props, delete_widget, move_widget) stay, listed last and described as
+    deprecated (`mcp::DEPRECATED`): they are the original's operation names and older agents may call them.
   - The tools edit flowcraft/project.json. After the turn, FlowCraft loads it into the builder (one undo step brings
     the previous version back) and regenerates lib/.
 - **Registration per agent:**

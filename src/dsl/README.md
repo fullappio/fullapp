@@ -39,6 +39,9 @@ final homePage = Page(
   are in AGENTS.md), or the MCP tools get_page_dart / apply_page_dart. Both check the same way: nothing is applied
   while a problem remains, a mistake in a file or an error the change leaves in the project (those listed in
   known-issues.txt as already there don't count).
+- On a big page, the MCP tools read and send one part: get_page_dart with `outline: true` lists the widgets and
+  their ids, with `widget: <id>` it gives that widget and its children (the same Dart as in the file), and
+  apply_page_dart / check_page_dart with the same `widget` put it back, the rest of the page unchanged.
 - To try a form you aren't sure of, check it without touching the project: `--check-dart` takes a file anywhere (a
   scratch file is checked against this project), and the MCP tool check_page_dart checks a text as apply_page_dart
   would, writing nothing. Never add test pages to the project.
@@ -75,16 +78,20 @@ or `'#AARRGGBB'`, or `null` for none. In the other fields, the stored form: `{'T
 
 **Choices** are strings: `mainAxisAlignment: 'spaceBetween'`, not `MainAxisAlignment.spaceBetween`.
 
-## Actions, bindings, generated children, parameters
+## Actions, bindings, generated children, animations, parameters
 
 These are maps, as project.json keeps them. Their full formats, with every action and its fields, every source of a
-binding and every type: **FORMATS.md** next to this file, or the MCP tool get_formats (topics: actions, bindings,
-dynamic, page, components, variables). Read it before writing one; one example of each:
+binding, every effect and every type: **FORMATS.md** next to this file, or the MCP tool get_formats (topics: actions,
+bindings, dynamic, animations, page, components, variables). Read it before writing one; one example of each:
 
 - **Actions**: a widget's `flows: [{'trigger': 'OnTap', 'actions': [ … ]}]`, a page's `on_load: [ … ]`. An action is
   `{'NavigateTo': {'page': 12}}`, `{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}`,
   `{'UpdateAppState': {'variable': 'items', 'op': 'AddToList', 'value': '{{newItem}}'}}`, `'NavigateBack'`, or any
   action of the builder's catalogue: `{'Do': {'kind': 'navigate_to', 'params': {'page': '12', 'transition': 'Fade'}}}`.
+- **A widget's value in an action** (what was typed or chosen): `'{{widget:57}}'`, or `'{{widget:emailField}}'` with
+  the widget's `name:` (a new widget has no id yet; the file gets the id back); `'widget:57'` as a condition's left.
+- **Animations**: `animations: [{'trigger': 'OnPageLoad', 'effect': 'Fade', 'duration_ms': 800}]` (what is left out
+  is a new effect's), and how they play by trigger: `animationOptions: {'OnPageLoad': {'looping': true}}`.
 - **Bindings** (a prop set from a variable; the key is the prop's "bindable" in get_schema):
   `Text(text: 'Guest', bindings: {'text': {'source': 'AppState', 'name': 'userName'}})`.
 - **Generated children** (the first child repeated for each item of a list):

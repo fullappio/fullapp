@@ -175,6 +175,64 @@ pub fn text_of(p: &Project, key: &str) -> Option<String> {
     }
 }
 
+/// A widget of a page or component (`key`: its name or id) by id, or by its name: the owner (whether a page, its
+/// id) and the widget's id.
+pub fn find_widget(p: &Project, key: &str, widget: &str) -> Result<(bool, u64, u64), String> {
+    let (is_page, owner) = find(p, key).ok_or_else(|| format!("no page or component named {key}"))?;
+    let root = match is_page {
+        true => p.pages.iter().find(|x| x.id == owner).map(|x| &x.root),
+        false => p.components.iter().find(|x| x.id == owner).map(|x| &x.root),
+    }.ok_or_else(|| format!("no page or component named {key}"))?;
+    let widget = widget.trim();
+    let mut found = None;
+    root.walk(&mut |n| if found.is_none() && (widget.parse() == Ok(n.id) || (!n.name.is_empty() && n.name == widget)) { found = Some(n.id) });
+    found.map(|id| (is_page, owner, id)).ok_or_else(|| format!("no widget {widget} in {key} (its widgets and their ids: get_page_dart with outline: true)"))
+}
+
+/// One widget of a page or component as Dart (`get_page_dart(page, widget)`).
+pub fn widget_text_of(p: &Project, key: &str, widget: &str) -> Result<String, String> {
+    let (is_page, owner, id) = find_widget(p, key, widget)?;
+    let (what, root) = match is_page {
+        true => p.pages.iter().find(|x| x.id == owner).map(|x| (format!("page \"{}\"", x.name), &x.root)),
+        false => p.components.iter().find(|x| x.id == owner).map(|x| (format!("component \"{}\"", x.name), &x.root)),
+    }.ok_or("gone")?;
+    let node = root.find(id).ok_or("gone")?;
+    Ok(super::widget_to_dart(p, &what, node, is_page && id == root.id))
+}
+
+/// The widget tree of a page or component, one line per widget (kind, id, name, text): where to find the widget to
+/// read with `get_page_dart(page, widget)`.
+pub fn outline_of(p: &Project, key: &str) -> Option<String> {
+    let (is_page, owner) = find(p, key)?;
+    let (what, root) = match is_page {
+        true => p.pages.iter().find(|x| x.id == owner).map(|x| (format!("Page {} (id {})", x.name, x.id), &x.root))?,
+        false => p.components.iter().find(|x| x.id == owner).map(|x| (format!("Component {} (id {})", x.name, x.id), &x.root))?,
+    };
+    let mut out = format!("{what}: its widgets (kind #id (name) \"text\"); get_page_dart with widget: <id> gives one as Dart.\n");
+    crate::mcp::outline(root, 0, &mut out);
+    Some(out)
+}
+
+/// `read` for one widget's Dart (`widget_to_dart`, edited): the page or component `target` with that widget replaced.
+fn read_widget(p: &Project, text: &str, target: &str, widget: &str) -> Result<Read, Vec<DslError>> {
+    crate::model::bump_ids(p);
+    let at = |e: String| vec![DslError { line: 1, column: 1, widget: None, message: e }];
+    let (is_page, owner, id) = find_widget(p, target, widget).map_err(at)?;
+    if is_page {
+        let mut page = p.pages.iter().find(|x| x.id == owner).cloned().ok_or_else(|| at("gone".into()))?;
+        let (root, warnings) = super::widget_from_dart(text, p, owner, &page.root, id, true)?;
+        let changed = root != page.root;
+        page.root = root;
+        Ok(Read { what: format!("page {} (id {})", page.name, page.id), id: page.id, command: Command::PutPage { replaces: Some(owner), page }, warnings, changed })
+    } else {
+        let mut component = p.components.iter().find(|x| x.id == owner).cloned().ok_or_else(|| at("gone".into()))?;
+        let (root, warnings) = super::widget_from_dart(text, p, owner, &component.root, id, false)?;
+        let changed = root != component.root;
+        component.root = root;
+        Ok(Read { what: format!("component {} (id {})", component.name, component.id), id: component.id, command: Command::PutComponent { replaces: Some(owner), component }, warnings, changed })
+    }
+}
+
 /// Read a Dart text against `p`. What it replaces: `target` (a page or component by name or id, as the MCP tool is
 /// told) when given; else the page (or component, for `Component(…)`) with the id it declares, else the one with its
 /// name; else it is new. The page replaced keeps its id.
@@ -263,6 +321,8 @@ pub struct Source {
     pub text: Result<String, String>,
     /// What it replaces (`read`'s target); None: the page or component it declares.
     pub target: Option<String>,
+    /// The text is only this widget of `target` (its id or name), with its children (`read_widget`).
+    pub widget: Option<String>,
 }
 
 /// One text put in (`put`).
@@ -315,7 +375,12 @@ pub fn put(folder: &Path, sources: &[Source]) -> Result<Put, String> {
                 continue;
             }
         };
-        match read(&p, dart, src.target.as_deref()) {
+        let read = match (&src.widget, &src.target) {
+            (Some(w), Some(t)) => read_widget(&p, dart, t, w),
+            (Some(_), None) => Err(vec![DslError { line: 1, column: 1, widget: None, message: "a widget's Dart needs its page (page: its name or id)".into() }]),
+            (None, _) => read(&p, dart, src.target.as_deref()),
+        };
+        match read {
             Err(es) => dart_errors.extend(es.iter().map(|e| at(shown, &e.to_string()))),
             Ok(r) => {
                 if let Some(other) = items.iter().find(|it| it.id == r.id) {
@@ -362,7 +427,7 @@ pub fn check_in(target: &Path, apply: bool, cwd: &Path) -> (bool, String) {
     if files.is_empty() {
         return (false, format!("ERROR: no .dart file in {}", target.display()));
     }
-    let sources: Vec<Source> = files.iter().map(|f| Source { shown: f.display().to_string(), text: std::fs::read_to_string(f).map_err(|e| e.to_string()), target: None }).collect();
+    let sources: Vec<Source> = files.iter().map(|f| Source { shown: f.display().to_string(), text: std::fs::read_to_string(f).map_err(|e| e.to_string()), target: None, widget: None }).collect();
     let Put { start, project: p, dart_errors: errors, warnings, items, ok, report } = match put(&folder, &sources) {
         Ok(put) => put,
         Err(e) => return (false, format!("ERROR: {e}")),

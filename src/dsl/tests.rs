@@ -49,7 +49,7 @@ fn widget_arguments_never_collide() {
     let ident = |s: &str| s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') && s.chars().all(|c| c.is_alphanumeric() || c == '_');
     let mut wrong = vec![];
     for spec in crate::widgets::ALL {
-        let mut args: Vec<String> = ["id", "children", "child"].map(String::from).to_vec();
+        let mut args: Vec<String> = ["id", "children", "child", OPTIONS_ARG].map(String::from).to_vec();
         args.extend(NODE_FIELDS.iter().map(|f| node_arg(Some(spec.kind), f)));
         for name in crate::widgets::agent_names(spec.kind).iter().chain(&stored) {
             if args.contains(name) {
@@ -79,7 +79,7 @@ fn rive_animations_and_widget_animations_stay_apart() {
     text.animations.push(fade);
     p.pages[0].root.children = vec![rive, text];
     let dart = page_to_dart(&p, &p.pages[0]);
-    assert!(dart.contains("animations: ['Idle', 'Run']") && dart.contains("widgetAnimations: [") && dart.matches("animations: [\n").count() == 1, "{dart}");
+    assert!(dart.contains("animations: ['Idle', 'Run']") && dart.contains("widgetAnimations: [{'effect': 'Fade', 'trigger': 'OnPageLoad'}]") && dart.contains("Text(id: 71, animations: [{'effect': 'Fade', 'trigger': 'OnPageLoad'}])"), "{dart}");
     assert!(page_from_dart(&dart, &p, Some(12)).unwrap().0 == p.pages[0]);
 }
 
@@ -389,13 +389,15 @@ fn the_readme_format_examples_read() {
     let actions = ["{'NavigateTo': {'page': 12}}", "{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}", "{'UpdateAppState': {'variable': 'items', 'op': 'AddToList', 'value': '{{newItem}}'}}", "'NavigateBack'", "{'Do': {'kind': 'navigate_to', 'params': {'page': '12', 'transition': 'Fade'}}}"];
     let widgets = ["Text(text: 'Guest', bindings: {'text': {'source': 'AppState', 'name': 'userName'}})", "ListView(inspector: {'dynamic': {'variable': 'task', 'value': {'source': 'AppState', 'name': 'tasks'}}}, children:\n  [Text(bindings: {'text': {'source': 'DynamicItem', 'name': 'task'}})])"];
     let fields = ["params: [{'name': 'productId', 'ty': 'String'}]", "state: [{'name': 'count', 'ty': 'Integer', 'default': '0'}]"];
-    for x in actions.iter().chain(&widgets).chain(&fields) {
+    let animated = ["animations: [{'trigger': 'OnPageLoad', 'effect': 'Fade', 'duration_ms': 800}]", "animationOptions: {'OnPageLoad': {'looping': true}}"];
+    for x in actions.iter().chain(&widgets).chain(&fields).chain(&animated) {
         assert!(README.contains(x), "README.md doesn't have {x}");
     }
-    let text = format!("Page(name: 'Readme', {}, on_load: [{}], root: Column(children: [{}]))", fields.join(", "), actions.join(", "), widgets.join(", ").replace("children:\n  [", "children: ["));
+    let text = format!("Page(name: 'Readme', {}, on_load: [{}], root: Column(children: [{}, Text({})]))", fields.join(", "), actions.join(", "), widgets.join(", ").replace("children:\n  [", "children: ["), animated.join(", "));
     let (page, _) = page_from_dart(&text, &p, None).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
     assert_eq!(page.on_load.len(), actions.len());
-    assert_eq!((page.params.len(), page.state.len(), page.root.children.len()), (1, 1, 2));
+    assert_eq!((page.params.len(), page.state.len(), page.root.children.len()), (1, 1, 3));
+    assert!(page.root.children[2].animations[0].duration_ms == 800 && page.root.children[2].inspector.animation_options[0].looping);
 }
 
 /// A component's parameters are `params:` (as a page's), an instance's values `arguments:` (T7 bench, 10: the
@@ -448,7 +450,7 @@ fn a_new_component_and_its_instance_are_put_in_together() {
     let dir = std::env::temp_dir().join(format!("flowcraft-dsl-component-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     crate::ai_builder::write_project_file(&dir, &small_project()).unwrap();
-    let src = |text: &str| workspace::Source { shown: String::new(), text: Ok(text.to_string()), target: None };
+    let src = |text: &str| workspace::Source { shown: String::new(), text: Ok(text.to_string()), target: None, widget: None };
     let put = workspace::put(&dir.join("flowcraft"), &[
         src("Component(name: 'Badge', params: [{'name': 'label', 'ty': 'String'}], root: Text(bindings: {'text': {'source': 'ComponentParameter', 'name': 'label'}}))"),
         src("Page(name: 'Badges', root: Column(children: [ComponentRef(component: 'Badge', arguments: {'label': 'New'})]))"),
@@ -477,4 +479,187 @@ fn custom_action_arguments_are_its_parameters() {
     assert_eq!(page("'arg:oldIndex': '1', 'arguments': ''"), "");
     // The formats say so.
     assert!(formats::actions().contains("- custom_action (Custom Action): name: the custom code's name; arg:<parameter>: each parameter's value"));
+}
+
+/// A widget's value read by an action (T7 bench, second pass, 1 and 18: an action couldn't read what was typed in a
+/// TextField): `{{widget:<name>}}` names it (a new widget has no id yet), the reader writes its id, the files show the
+/// id and read back the same; the export reads the page's `_ffValues`, as a Widget State binding does; the preview too.
+#[test]
+fn actions_read_a_widgets_value() {
+    let mut p = small_project();
+    p.app_state.push(crate::model::Variable::new("userEmail", crate::model::VarType::String, ""));
+    p.app_state.push(crate::model::Variable::new("volume", crate::model::VarType::Double, "0"));
+    let text = "Page(id: 12, name: 'HomePage', root: Column(children: [
+  TextField(name: 'emailField'),
+  Slider(name: 'volumeSlider'),
+  Button(text: 'Save', flows: [{'trigger': 'OnTap', 'actions': [
+    {'UpdateAppState': {'variable': 'userEmail', 'op': 'Set', 'value': '{{widget:emailField}}'}},
+    {'UpdateAppState': {'variable': 'volume', 'op': 'Set', 'value': '{{widget:volumeSlider}}'}},
+    {'Conditional': {'condition': {'left': 'widget:emailField', 'op': 'IsEmpty', 'right': ''}, 'then': [{'ShowSnackBar': {'message': 'Type your e-mail', 'millis': 3000}}], 'otherwise': [{'ShowSnackBar': {'message': 'Saved {{widget:emailField}}', 'millis': 3000}}]}}
+  ]}]),
+]))";
+    let (page, warnings) = page_from_dart(text, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let (field, slider, button) = (page.root.children[0].id, page.root.children[1].id, page.root.children[2].id);
+    assert!(field != 0 && slider != 0);
+    let written = page_to_dart(&p, &page);
+    assert!(written.contains(&format!("'value': '{{{{widget:{field}}}}}'")) && written.contains(&format!("'left': 'widget:{field}'")) && written.contains(&format!("'Saved {{{{widget:{field}}}}}'")), "{written}");
+    let (back, warnings) = page_from_dart(&written, &p, Some(12)).unwrap();
+    assert!(back == page && warnings.is_empty());
+    assert_eq!(page_to_dart(&p, &back), written);
+    // The export: the value the TextField keeps in _ffValues, in a text, as a value and in a condition.
+    p.pages[0] = page.clone();
+    let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+    let value = format!("(((_ffValues['{field}'] ?? ''))?.toString() ?? '')");
+    assert!(code.contains(&format!("FFAppState().userEmail = '${{{value}}}';")), "{code}");
+    assert!(code.contains(&format!("FFAppState().volume = ((((_ffValues['{slider}'] ?? 0.0)) as num?)?.toDouble() ?? 0.0);")), "{code}");
+    assert!(code.contains(&format!("if (({value} == null || '${{{value}}}'.isEmpty)) {{")), "{code}");
+    assert!(code.contains(&format!("'Saved ${{{value}}}'")), "{code}");
+    // The preview reads what was typed.
+    let mut rt = crate::render::Runtime::default();
+    rt.vals.entry(field).or_default().text = "ada@example.com".into();
+    assert_eq!(rt.resolve(&format!("Saved {{{{widget:{field}}}}}")), "Saved ada@example.com");
+    // A name that isn't a widget of the page, or one without a value: said where it is.
+    let wrong = text.replace("'{{widget:emailField}}'}}", "'{{widget:emailFeld}}'}}");
+    let e = errors_text(&page_from_dart(&wrong, &p, Some(12)).unwrap_err());
+    // (Read again, the new widgets get other ids.)
+    let _ = (button, slider);
+    assert!(e.starts_with("5:75: Button #") && e.contains(": widget:emailFeld: no widget named emailFeld on this page or component (name one with name: 'emailFeld', or write its id; those with one here: emailField (TextField #") && e.contains("), volumeSlider (Slider #"), "{e}");
+    let label = text.replace("Slider(name: 'volumeSlider')", "Text(name: 'volumeSlider')");
+    assert!(errors_text(&page_from_dart(&label, &p, Some(12)).unwrap_err()).contains("widget:volumeSlider: a Text has no value to read"));
+    // An id that isn't there only warns: it reads an empty value.
+    let (_, warnings) = page_from_dart(&text.replace("{{widget:volumeSlider}}", "{{widget:999}}"), &p, Some(12)).unwrap();
+    assert!(warnings.len() == 1 && warnings[0].contains("widget:999: no widget #999 on this page or component"), "{warnings:?}");
+    // The formats say how.
+    assert!(formats::actions().contains("{{widget:emailField}}"));
+}
+
+/// Animations read and write in a short form (T7 bench, second pass, 17: their format wasn't described and a loop
+/// couldn't be found): only what differs from a new effect, values as numbers, the options by trigger; read back
+/// exactly, written again the same. An agent's short form reads; mistakes are said with the format.
+#[test]
+fn animations_go_back_and_forth_in_short() {
+    use crate::bindings::{Binding, Input, Source};
+    use crate::model::{AnimTrigger, Effect, VarType};
+    let mut p = small_project();
+    let text = &mut p.pages[0].root.children[0];
+    let mut rotate = crate::inspector::new_animation(Effect::Rotate, AnimTrigger::OnPageLoad);
+    rotate.duration_ms = 1500;
+    rotate.settings.curve = "Linear".into();
+    rotate.settings.values.insert("end".into(), Input::literal(VarType::Double, "2.0"));
+    rotate.settings.values.insert("begin".into(), Input::literal(VarType::Double, "0.10"));
+    let mut tint = crate::inspector::new_animation(Effect::Tint, AnimTrigger::OnActionTrigger);
+    tint.delay_ms = 200;
+    tint.settings.values.insert("color".into(), Input::literal(VarType::Color, "#FF2196F3"));
+    tint.settings.values.insert("end".into(), Input { ty: VarType::Double, value: String::new(), variable: Some(Box::new(Binding::new(Source::AppState, "strength"))) });
+    tint.settings.original_units = false;
+    text.animations = vec![crate::inspector::new_animation(Effect::Fade, AnimTrigger::OnPageLoad), rotate, tint];
+    text.inspector.animation_options[0].looping = true;
+    text.inspector.animation_options[1].apply_initial = false;
+    let written = page_to_dart(&p, &p.pages[0]);
+    assert!(written.contains("{'effect': 'Fade', 'trigger': 'OnPageLoad'}"), "{written}");
+    assert!(written.contains("'duration_ms': 1500,") && written.contains("'curve': 'Linear',") && !written.contains("'delay_ms': 0"), "{written}");
+    assert!(written.contains("'values': {'begin': {'ty': 'Double', 'value': '0.10', 'variable': null}, 'end': 2.0}"), "{written}");
+    assert!(written.contains("'color': '#FF2196F3'") && written.contains("'original_units': false"), "{written}");
+    assert!(written.contains("animationOptions: {\n") && written.contains("'OnActionTrigger': {'apply_initial': false},") && written.contains("'OnPageLoad': {'looping': true},"), "{written}");
+    assert!(!written.contains("animation_options"), "{written}");
+    let (back, warnings) = page_from_dart(&written, &p, Some(12)).unwrap_or_else(|e| panic!("{}\n{written}", errors_text(&e)));
+    assert!(back == p.pages[0] && warnings.is_empty());
+    assert_eq!(page_to_dart(&p, &back), written);
+    // As an agent writes it.
+    let agent = "Page(id: 12, name: 'HomePage', root: Column(children: [Icon(animations: [{'trigger': 'OnPageLoad', 'effect': 'Rotate', 'duration_ms': 1200, 'settings': {'curve': 'Linear', 'values': {'end': 1}}}], animationOptions: {'OnPageLoad': {'looping': true, 'reverse': true}})]))";
+    let (page, _) = page_from_dart(agent, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    let icon = &page.root.children[0];
+    assert_eq!((icon.animations[0].duration_ms, icon.animations[0].delay_ms, icon.animations[0].settings.curve.as_str()), (1200, 0, "Linear"));
+    assert_eq!(icon.animations[0].settings.values["end"], Input::literal(VarType::Double, "1"));
+    assert!(icon.inspector.animation_options[0].looping && icon.inspector.animation_options[0].reverse && icon.inspector.animation_options[1] == Default::default());
+    // Mistakes, with the format.
+    let err = |dart: &str| errors_text(&page_from_dart(&agent.replace("animationOptions: {'OnPageLoad': {'looping': true, 'reverse': true}}", dart), &p, Some(12)).unwrap_err());
+    let e = err("animationOptions: {'OnPageLoad': {'loop': true}}");
+    assert!(e.contains("Icon (new): animationOptions['OnPageLoad']: 'loop' isn't an option: ") && e.ends_with("the options are apply_initial, apply_same, hide_before, looping, reverse"), "{e}");
+    assert!(err("animationOptions: {'OnLoad': {'looping': true}}").contains("'OnLoad' isn't a trigger of animations: did you mean 'OnPageLoad'?"));
+    let wrong = agent.replace("'duration_ms': 1200", "'duration': 1200");
+    let e = errors_text(&page_from_dart(&wrong, &p, Some(12)).unwrap_err());
+    assert!(e.contains("animations[0]: ") && e.contains("'duration' isn't one of its fields") && e.contains("get_formats('animations')"), "{e}");
+    // The formats describe every effect and the options.
+    let topic = formats::animations();
+    for effect in Effect::ALL {
+        assert!(topic.contains(&format!("- '{}': ", serde_json::to_value(effect).unwrap().as_str().unwrap())), "{effect:?}");
+    }
+    assert!(topic.contains("animationOptions: {'OnPageLoad': {'looping': true}}") && topic.contains("- looping: "));
+}
+
+/// One widget of a big page, read and sent back alone (T7 bench, second pass, 15: reading 8 whole medica pages cost
+/// 5 $): the widget and its children as the page's file writes them; read back in place, the rest of the page as it
+/// is; the ids of the page and of the project kept; generated children's items above it known.
+#[test]
+fn one_widget_goes_back_and_forth_alone() {
+    let p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/medica.json").unwrap()).unwrap();
+    let mut done = 0;
+    for page in &p.pages {
+        let mut ids = vec![];
+        page.root.walk(&mut |n| ids.push(n.id));
+        for id in ids.into_iter().step_by(7) {
+            let text = workspace::widget_text_of(&p, &page.name, &id.to_string()).unwrap();
+            assert!(text.starts_with(&format!("// FlowCraft page \"{}\", widget ", page.name)), "{text}");
+            let (root, warnings) = widget_from_dart(&text, &p, page.id, &page.root, id, true).unwrap_or_else(|e| panic!("{} #{id}: {}\n{text}", page.name, errors_text(&e)));
+            assert!(root == page.root, "{} #{id} changed after Dart and back", page.name);
+            assert!(warnings.is_empty(), "{warnings:?}");
+            done += 1;
+        }
+    }
+    assert!(done > 100, "{done}");
+    // A change: the widget's own, a new child gets a fresh id, the rest is the same.
+    let page = &p.pages[0];
+    let target = page.root.children.iter().find(|c| !c.children.is_empty()).unwrap();
+    let text = workspace::widget_text_of(&p, &page.name, &target.id.to_string()).unwrap();
+    let edited = text.replacen("children: [", "children: [\n    Text(text: 'Added alone'),", 1);
+    let (root, _) = widget_from_dart(&edited, &p, page.id, &page.root, target.id, true).unwrap_or_else(|e| panic!("{}\n{edited}", errors_text(&e)));
+    let new = root.find(target.id).unwrap();
+    assert_eq!(new.children[0].props.text, "Added alone");
+    let mut all = HashSet::new();
+    p.pages.iter().map(|x| &x.root).chain(p.components.iter().map(|c| &c.root)).for_each(|r| r.walk(&mut |n| { all.insert(n.id); }));
+    assert!(!all.contains(&new.children[0].id));
+    let mut restored = root.clone();
+    restored.find_mut(target.id).unwrap().children.remove(0);
+    assert!(restored == page.root);
+    // Mistakes are said in the widget's text; a whole page there is refused.
+    let e = widget_from_dart(&text.replacen("(", "(fontsize: 3, ", 1), &p, page.id, &page.root, target.id, true).unwrap_err();
+    assert!(errors_text(&e).contains("unknown argument fontsize"), "{}", errors_text(&e));
+    let whole = page_to_dart(&p, page);
+    assert!(errors_text(&widget_from_dart(&whole, &p, page.id, &page.root, target.id, true).unwrap_err()).contains("this is a whole page: send it without a widget"));
+    // The outline lists the widgets to pick from.
+    let outline = workspace::outline_of(&p, &page.name).unwrap();
+    assert!(outline.contains(&format!("#{}", target.id)) && outline.len() < whole.len() / 3, "{} vs {}", outline.len(), whole.len());
+}
+
+/// The agent's commands with the new forms: `--check-dart` then `--apply-dart` of a new page whose button keeps what was
+/// typed and whose loader spins forever; the file applied is rewritten with the ids, and checks again unchanged.
+#[test]
+fn widget_values_and_animations_through_the_commands() {
+    let dir = std::env::temp_dir().join(format!("flowcraft-dsl-commands-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut p = small_project();
+    p.app_state.push(crate::model::Variable::new("userEmail", crate::model::VarType::String, ""));
+    crate::ai_builder::write_project_file(&dir, &p).unwrap();
+    let file = dir.join(workspace::DIR).join("pages/login.dart");
+    std::fs::write(&file, "final login = Page(name: 'Login', root: Column(children: [
+  TextField(name: 'emailField'),
+  Button(text: 'Go', flows: [{'trigger': 'OnTap', 'actions': [{'UpdateAppState': {'variable': 'userEmail', 'op': 'Set', 'value': '{{widget:emailField}}'}}]}]),
+  ProgressBar(animations: [{'trigger': 'OnPageLoad', 'effect': 'Rotate', 'duration_ms': 1500, 'settings': {'curve': 'Linear'}}], animationOptions: {'OnPageLoad': {'looping': true}}),
+]));
+").unwrap();
+    let (ok, report) = workspace::check_in(&file, false, &dir);
+    assert!(ok, "{report}");
+    let (ok, report) = workspace::check_in(&file, true, &dir);
+    assert!(ok && report.contains("Applied to "), "{report}");
+    let applied = crate::model::project_from_json(&std::fs::read_to_string(dir.join(crate::ai_builder::PROJECT_FILE)).unwrap()).unwrap();
+    let login = applied.pages.iter().find(|pg| pg.name == "Login").unwrap();
+    let (field, bar) = (&login.root.children[0], &login.root.children[2]);
+    assert!(bar.inspector.animation_options[0].looping && bar.animations[0].duration_ms == 1500);
+    let rewritten = std::fs::read_to_string(&file).unwrap();
+    assert!(rewritten.contains(&format!("'{{{{widget:{}}}}}'", field.id)) && rewritten.contains("animationOptions: {'OnPageLoad': {'looping': true}}"), "{rewritten}");
+    let (ok, report) = workspace::check_in(&file, true, &dir);
+    assert!(ok && report.contains("Nothing to apply"), "{report}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

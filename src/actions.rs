@@ -598,8 +598,11 @@ pub fn walk<'a>(list: &'a [Action], f: &mut dyn FnMut(&'a Action)) {
 
 // ---------------------------------------------------------------- conditions
 
-fn lookup<'a>(rt: &'a Runtime, name: &str) -> Option<&'a String> {
-    rt.app_state.get(name).or_else(|| rt.page_state.get(name)).or_else(|| rt.constants.get(name))
+fn lookup(rt: &Runtime, name: &str) -> Option<String> {
+    if let Some(id) = crate::variable_sources::widget_ref(name) {
+        return rt.widget_value(id.parse().unwrap_or(0));
+    }
+    rt.app_state.get(name).or_else(|| rt.page_state.get(name)).or_else(|| rt.constants.get(name)).cloned()
 }
 
 /// A condition with its combined checks: all must pass (AND) or any (OR).
@@ -615,7 +618,7 @@ pub fn eval(c: &Condition, rt: &Runtime) -> bool {
 }
 
 fn eval_one(c: &Condition, rt: &Runtime) -> bool {
-    let v = lookup(rt, &c.left).cloned().unwrap_or_else(|| c.left.clone());
+    let v = lookup(rt, &c.left).unwrap_or_else(|| c.left.clone());
     let truthy = |s: &str| !(s.is_empty() || s == "false" || s == "0" || s == "null" || s == "[]");
     let right = rt.resolve(&c.right);
     let nums = (v.trim().parse::<f64>(), right.trim().parse::<f64>());
@@ -1192,7 +1195,9 @@ pub fn cond_dart(c: &Condition, project: &Project) -> String {
 }
 
 fn cond_dart_one(c: &Condition, project: &Project) -> String {
-    let left = if let Some((base, field)) = c.left.split_once('.') {
+    let left = if let Some(id) = crate::variable_sources::widget_ref(&c.left) {
+        crate::variable_sources::widget_value_dart(id, project)
+    } else if let Some((base, field)) = c.left.split_once('.') {
         format!("{}.{}", ident(base), field)
     } else if project.app_state.iter().chain(project.constants.iter()).any(|v| v.name == c.left) {
         format!("FFAppState().{}", ident(&c.left))
@@ -1340,7 +1345,11 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
             // A variable it can't find is counted when incremented or decremented.
             let counted = matches!(op_of(c.get("op")), StateOp::Increment | StateOp::Decrement);
             let ty = variable.map(|v| v.ty).unwrap_or(if counted { VarType::Double } else { VarType::String });
+            // A number or a boolean given as a whole `{{name}}` is that variable (a widget's value, an action input…);
+            // a text interpolates it (q).
+            let reference = |s: &str| s.trim().strip_prefix("{{").and_then(|r| r.strip_suffix("}}")).is_some_and(|r| !r.contains("{{") && !r.starts_with("fn:"));
             let lit = |s: &str| match ty {
+                VarType::Integer | VarType::Double | VarType::Boolean if reference(s) => crate::custom::value_dart(s.trim(), &Default::default(), project),
                 VarType::Integer | VarType::Double => {
                     if s.trim().is_empty() {
                         "1".into()
@@ -2251,6 +2260,17 @@ fn param_ui(ui: &mut Ui, pd: &ParamDef, val: &mut String, info: &Info, salt: (us
                             ui.close();
                         }
                     }
+                    // Widget State: a widget's value on this page ({{widget:57}}).
+                    let valued: Vec<_> = info.widgets.iter().filter(|w| crate::variable_sources::value_type(w.1).is_some()).collect();
+                    if !valued.is_empty() {
+                        ui.label(RichText::new("Widget State").color(MUTED).size(11.0));
+                    }
+                    for (wid, kind, name) in valued {
+                        if ui.button(kind.icon().text(name, 13.0, TEXT)).clicked() {
+                            val.push_str(&format!("{{{{{}{wid}}}}}", crate::variable_sources::WIDGET_REF));
+                            ui.close();
+                        }
+                    }
                 })
                 .response
                 .on_hover_text("Insert an app state, page state or action output value");
@@ -2338,6 +2358,14 @@ fn check_ui(ui: &mut Ui, c: &mut Condition, info: &Info, salt: &str) {
                 group = g;
             }
             ui.selectable_value(&mut c.left, name.clone(), label);
+        }
+        // Widget State: a widget's value on this page (widget:57).
+        let valued: Vec<_> = info.widgets.iter().filter(|w| crate::variable_sources::value_type(w.1).is_some()).collect();
+        if !valued.is_empty() {
+            ui.label(RichText::new("Widget State").color(MUTED).size(11.0));
+        }
+        for (wid, _, name) in valued {
+            ui.selectable_value(&mut c.left, format!("{}{wid}", crate::variable_sources::WIDGET_REF), name);
         }
     });
     ui.label(RichText::new("Check").color(MUTED).size(12.5));

@@ -66,7 +66,25 @@ impl Runtime {
         let mut values = self.constants.clone();
         values.extend(self.page_state.clone());
         values.extend(self.app_state.clone());
+        // The widgets' values an action reads ({{widget:57}}).
+        if text.contains(crate::variable_sources::WIDGET_REF) {
+            for id in self.vals.keys() {
+                if let Some(v) = self.widget_value(*id) {
+                    values.insert(format!("{}{id}", crate::variable_sources::WIDGET_REF), v);
+                }
+            }
+        }
         crate::app::resolve_vars(text, &values)
+    }
+
+    /// A widget's value in the preview, as an action reads it (`{{widget:57}}`): its state, number or text.
+    pub fn widget_value(&self, id: u64) -> Option<String> {
+        let v = self.vals.get(&id)?;
+        Some(match (v.on, v.num) {
+            (Some(on), _) => on.to_string(),
+            (None, Some(num)) => num.to_string(),
+            _ => v.text.clone(),
+        })
     }
 
     pub fn from_project(p: &Project) -> Runtime {
