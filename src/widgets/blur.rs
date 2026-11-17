@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 6] = [
@@ -103,6 +103,26 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let filter = match &enabled { Some(e) => filter.arg("enabled", e.clone()), None => filter };
     let filter = filter.arg("filter", blur).arg_call("child", tint);
     Call::new("ClipRRect").inline(format!("borderRadius: BorderRadius.circular({:.1})", g.number(p, "radius", p.radius))).child_open(filter)
+}
+
+/// Blur as the export writes it: off, the child itself (no box of its own); without Backdrop,
+/// `ImageFiltered(child)`; with it, `ClipRRect(radius)` › `BackdropFilter` › `Container(color: tint, child)`. The
+/// blur itself is a paint effect the canvas doesn't play (layout: proxies).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::tree::Paint;
+    let p = &n.props;
+    let child = super::aspect_ratio::one_child(cx, n);
+    if !p.form.apply_blur && !p.bindings.contains_key("apply_blur") {
+        return child;
+    }
+    if !p.form.backdrop {
+        return compose::proxy(&mut cx.tree, Paint::None, Some(child), "ImageFiltered");
+    }
+    let fill = cx.color(&p.fill);
+    let tint = compose::container(&mut cx.tree, compose::ContainerSpec { color: Some(fill), child: Some(child), ..Default::default() });
+    let filter = compose::proxy(&mut cx.tree, Paint::None, Some(tint), "BackdropFilter");
+    compose::proxy(&mut cx.tree, Paint::Clip { radius: Some([p.radius as f64; 4]), oval: false }, Some(filter), "ClipRRect")
 }
 
 #[cfg(test)]

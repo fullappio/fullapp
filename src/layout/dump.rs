@@ -28,9 +28,8 @@ pub fn rows(cx: &BuildCx, offset: (f64, f64)) -> Vec<Row> {
     let mut out = Vec::new();
     for n in &cx.nodes {
         for (role, b) in [("outer", n.outer), ("own", n.own)] {
-            let at = cx.tree.global_offset(b);
-            let size = cx.tree.size(b);
-            out.push(Row { id: n.id, kind: n.kind.label(), role, rect: [offset.0 + at.x, offset.1 + at.y, size.w, size.h] });
+            let r = cx.tree.global_rect(b);
+            out.push(Row { id: n.id, kind: n.kind.label(), role, rect: [offset.0 + r.x, offset.1 + r.y, r.w, r.h] });
         }
     }
     out

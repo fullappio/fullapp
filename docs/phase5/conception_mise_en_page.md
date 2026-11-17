@@ -719,6 +719,67 @@ le pont ancien → nouveau), `paint.rs`, `dump.rs`, `style.rs` (nouveau : le sty
   pont dans les deux sens, erreur de contrainte, dump). Les tests existants de `canvas.rs` ne changent pas :
   l'interrupteur est coupé par défaut.
 
+### 3.14 Étape 4 réalisée (famille 2) : ce qui diffère de cette conception
+
+Migrés (`WidgetSpec.build`, à côté de `code()`) : Icon, IconButton, ToggleIcon, Badge, Image, CircleImage, Button,
+Card, RichText, AspectRatio, Blur, Transform, Tooltip, et quatre enveloppes simples de la même ligne du § 3.5 :
+MouseRegion, Draggable, DragTarget, Form. T6 (57 cas `family2_cases`, bloc 200, interrupteur allumé) : **boîtes
+100 % (149/149)**, pixels 99,4, contenu 92,2, mise en page 91,4 (interrupteur coupé : 65,1 % des boîtes, pixels
+95,8, contenu 70,5, mise en page 71,9). Les 95 cas des étapes précédentes restent à 100 %.
+
+Compositions (lues dans le Dart exporté, codegen.rs pour les aides FlutterFlow, le SDK 3.38.9 et les paquets) :
+
+- **Button** : `SizedBox(width?, height)` › `_InputPadding(48 × 48)` › `ConstrainedBox(min 64 × 40 + densité)` ›
+  `Material` › `InkWell` › `Padding(padding + densité)` › `Align(center, 1, 1)` › `Text`, ou avec icône
+  `Row(min, spacing: 8, [Padding(iconPadding) › Icon, Flexible(Text)])` (`_ElevatedButtonWithIconChild`, l'ordre
+  inverse avec Icon Alignment end). Le texte du bouton hérite de `labelLarge` (`letterSpacing 0.1, height 1.43`) que
+  `ButtonStyleButton` donne à son `Material`, pas de `bodyMedium` : `style::span_in(…, Inherited)` généralise
+  l'héritage de l'étape 3 (`BODY_MEDIUM`, `LABEL_LARGE`, `NOTHING`). Le padding extérieur du Button
+  (`outer_padding`) est maintenant une enveloppe de `layout/wrap.rs`, comme dans `Gen::node_inner`.
+- **ToggleIcon** = l'`IconButton` de Material 3 (`_IconButtonM3`) : `_InputPadding(48)` › `ConstrainedBox(min 40 ×
+  40)` › `Material` › `Padding(8)` › `Align(1, 1)` › Icon. **IconButton** = FlutterFlowIconButton : `Material(forme,
+  bord « borderWidth ?? 1 »)` › `InkWell` › `SizedBox(buttonSize)` › `Center` › Icon. **Icon** : `SizedBox(size)` ›
+  `Center` › glyphe (feuille carrée de la taille, `height: 1.0`).
+- **Plateforme** : `Platform::density_adjustment` (standard, 0 sur Android et iOS), `tap_target` (48 + densité),
+  `button_constraints` ; le canevas n'émule jamais un ordinateur, d'où l'absence de `compact` / `shrinkWrap`.
+- **Badge** (badges 2.0.2, `BadgeState.build`) : seul, `[ScaleTransition] › AnimatedOpacity(showBadge) ›
+  Material(CircleBorder) › Padding › Text` ; avec enfant, `Stack(loose, center, clip none)` et le badge
+  `PositionedDirectional(top -8, end -10)` (topStart : `top -5, start -10`). Le 70 × 26 « Add Here » de l'ancien
+  canevas n'est pas repris : un Badge sans enfant est dessiné comme dans l'app, aussi dans l'éditeur.
+- **Card** : `Padding(4)` (marge M3) › `Material` › `[Padding]` › enfant ; vide : `smallest` dans l'app, le blanc
+  100 × 100 du builder en `Mode::Builder` seulement (une feuille fixe à la place de l'enfant).
+- **Image** : `RenderImage._sizeForConstraints` dans une `CustomBox` (`ImageBox`, pas de nouvelle primitive) :
+  `tightFor(width, height).enforce(c)` puis `constrainSizeAndAttemptToPreserveAspectRatio(taille naturelle)`, la
+  taille naturelle venant de `media::load` (pixels à l'échelle 1, comme `Image.asset` sans variantes). Avant le
+  chargement : `smallest` dans l'app (comme Flutter), 200 × 140 dans l'éditeur (le repère de l'ancien canevas) ;
+  une image d'une variable prend sa valeur « UI Builder » dans l'éditeur. CachedNetworkImage / OctoImage sont
+  traités comme une `RenderImage` (leur repère de chargement n'est pas reproduit). **CircleImage** :
+  `Container(d, d, cercle, clip)` › image `∞ × ∞`.
+- **RichText** : un `RichText` ne fusionne pas le `DefaultTextStyle` : ni hauteur ni espacement de Material 3 ;
+  chaque span a la famille, la taille, la graisse (gras = w700) et la couleur de son style, et hérite de
+  l'espacement et de l'interligne du RichText (pile de styles du moteur). Écart : un span à bordure de focus est un
+  `WidgetSpan(FFFocusIndicator(Text))` dans l'export ; il est mis en page comme son texte (le paragraphe ne sait pas
+  encore placer des enfants dans ses espaces réservés).
+- **Transform** : proxy de mise en page ; `tree::Transform` gagne `alignment` (le point d'origine dépend de la
+  taille de la boîte : `RenderTransform._effectiveTransform`) et `Transform::apply`. `BoxTree::global_rect` remplace
+  `global_offset` pour le dump et les `Placed` : les deux coins d'une boîte passent par les transformations de ses
+  ancêtres, puis `Rect.fromPoints`, exactement ce que mesure `tester.getRect` (un enfant tourné ne donne pas sa boîte
+  englobante). Le dessin de la transformation reste à faire (reste de l'étape 3).
+- **Blur** : éteint, l'enfant seul (le nœud n'a pas de boîte propre, ses boîtes sont celles de l'enfant) ;
+  `ImageFiltered` ; ou `ClipRRect` › `BackdropFilter` › `Container(color)`. Le flou n'est pas dessiné.
+- **Tooltip** (aligned_tooltip 0.0.1), MouseRegion, Draggable (son premier enfant au repos), DragTarget (l'enfant ou
+  le `Container(height, bord)` de repli) : proxys. **Form** : `Column(min, stretch)` avec `SizedBox(spacing)`.
+- **Primitives** : `Prim::InputPadding(Size)` (`_RenderInputPadding`, avec intrinsèques et lignes de base) ;
+  `compose::material` (forme, élévation, bord au premier plan, clip) et `compose::input_padding`. Dessin :
+  `Special::Glyph` / `Op::Glyph` (glyphe de l'icône, police de l'éditeur) et `Special::Image` / `Op::Image`
+  (`media::paint_on_canvas`, coins arrondis de son ClipRRect, cercle).
+- **Banc T6** : les images des cas sont dans `golden/canvas/images/` (120 × 80 et 60 × 90, chemins relatifs à la
+  caisse) ; l'export du banc copie `media::export_files` dans `golden/canvas/assets/` (ignoré) et garde l'`assets:`
+  du pubspec généré ; le test Flutter attend le décodage des images (`precacheImage` dans `runAsync`, seulement si
+  le cas en a) et charge `MaterialIcons-Regular.otf` (sinon flutter_test dessine des carrés). Les spans d'un
+  RichText n'ont pas de clé (ce ne sont pas des widgets) : ils sortent de la liste des nœuds du cas. Les 95
+  références existantes reviennent identiques.
+
 ---
 
 ## 4 · Estimation et risques

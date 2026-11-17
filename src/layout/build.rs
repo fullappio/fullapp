@@ -32,6 +32,22 @@ impl Platform {
     pub fn of_device(name: &str) -> Platform {
         if name.starts_with("iPhone") { Platform::Ios } else { Platform::Android }
     }
+    /// `VisualDensity.baseSizeAdjustment` of `ThemeData.visualDensity` (`defaultDensityForPlatform`): standard
+    /// (no adjustment) on Android and iOS, compact only on desktops, which the canvas never emulates.
+    pub fn density_adjustment(self) -> super::geom::Offset {
+        super::geom::Offset::ZERO
+    }
+    /// The `minSize` of a Material button's `_InputPadding`: `MaterialTapTargetSize.padded` on Android and iOS,
+    /// `kMinInteractiveDimension` (48) plus the density adjustment.
+    pub fn tap_target(self) -> Size {
+        let d = self.density_adjustment();
+        Size::new(48.0 + d.x, 48.0 + d.y)
+    }
+    /// `VisualDensity.effectiveConstraints` of a button's minimum size (unbounded maximum).
+    pub fn button_constraints(self, min: Size) -> super::geom::Constraints {
+        let d = self.density_adjustment();
+        super::geom::Constraints { min_w: (min.w + d.x).max(0.0), max_w: f64::INFINITY, min_h: (min.h + d.y).max(0.0), max_h: f64::INFINITY }
+    }
 }
 
 /// `MediaQuery` as the exported page reads it: the logical size of the device (the « % » sizes of
@@ -54,6 +70,12 @@ pub enum Special {
     EmptyRoot(Rc<Node>),
     /// A hidden widget the editor still shows: greyed over (Builder mode only).
     Dim,
+    /// An icon's glyph (`Icon`'s `RichText`), centred in the box: the icon's name as the icon picker writes it, its
+    /// size and colour (ARGB).
+    Glyph { icon: String, size: f64, color: u32 },
+    /// A picture (`RenderImage`): its source as `media::load` reads it, its fit, and the corner radius of the clip
+    /// around it (`f64::INFINITY` for a circle).
+    Image { source: String, fit: crate::model::ImageFit, radius: f64 },
 }
 
 /// The boxes of one project node (conception § 3.5).

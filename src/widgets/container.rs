@@ -81,6 +81,15 @@ fn names_from(name: &str, names: &[&str; 4], v: Value) -> Result<[bool; 4], Stri
 }
 
 /// Each corner (spec "radii"), when they are set one by one.
+/// `g.radius_code(p)` resolved: every corner, or each one (spec "radii", stored top-left, top-right, bottom-left,
+/// bottom-right), clockwise from the top left as a decoration takes them.
+pub(super) fn radii(p: &Props) -> [f64; 4] {
+    match corners(p) {
+        Some(v) => [v[0] as f64, v[1] as f64, v[3] as f64, v[2] as f64],
+        None => [p.radius as f64; 4],
+    }
+}
+
 fn corners(p: &Props) -> Option<Vec<f32>> {
     p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4)
 }

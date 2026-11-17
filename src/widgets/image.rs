@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: image_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 pub static CIRCLE: WidgetSpec = WidgetSpec {
@@ -34,7 +34,7 @@ pub static CIRCLE: WidgetSpec = WidgetSpec {
     rules: circle_rules,
     panel: &CIRCLE_PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_circle),
 };
 
 /// BoxFit's values, in the panel's order.
@@ -483,6 +483,107 @@ pub fn circle_code(g: &Gen, n: &Node) -> Call {
     let c = Call::new("Container").inline(format!("width: {d}")).inline(format!("height: {d}")).inline("clipBehavior: Clip.antiAlias").inline("decoration: BoxDecoration(shape: BoxShape.circle)")
         .arg("child", image.flat());
     expandable(g, p, c)
+}
+
+/// `RenderImage._sizeForConstraints` (rendering/image.dart): `tightFor(width, height).enforce(constraints)`, then
+/// the picture's own size (pixels at scale 1) kept in proportion within it; before the picture has loaded, the
+/// smallest size.
+struct ImageBox {
+    width: Option<f64>,
+    height: Option<f64>,
+    natural: Option<crate::layout::Size>,
+}
+
+impl ImageBox {
+    fn size_for(&self, c: crate::layout::Constraints) -> crate::layout::Size {
+        let c = crate::layout::Constraints::tight_for(self.width, self.height).enforce(c);
+        match self.natural {
+            Some(s) => c.constrain_size_and_attempt_to_preserve_aspect_ratio(s),
+            None => c.smallest(),
+        }
+    }
+}
+
+impl crate::layout::prim::CustomBox for ImageBox {
+    fn name(&self) -> &'static str {
+        "RenderImage"
+    }
+    fn dry_layout(&self, c: crate::layout::Constraints) -> crate::layout::Size {
+        self.size_for(c)
+    }
+    fn intrinsic(&self, dim: crate::layout::prim::Intrinsic, extent: f64) -> f64 {
+        use crate::layout::prim::Intrinsic;
+        // `computeMinIntrinsicWidth(height)` = `_sizeForConstraints(BoxConstraints.tightForFinite(height: height))`.
+        let c = |w: f64, h: f64| crate::layout::Constraints::tight_for_finite(w, h);
+        match dim {
+            Intrinsic::MinWidth | Intrinsic::MaxWidth => self.size_for(c(f64::INFINITY, extent)).w,
+            Intrinsic::MinHeight | Intrinsic::MaxHeight => self.size_for(c(extent, f64::INFINITY)).h,
+        }
+    }
+}
+
+/// The picture the canvas shows for an Image (its source as `media::load` reads it) and its own size once loaded:
+/// the path (from its variable, resolved), in the editor a variable's UI Builder image. A network picture not yet
+/// downloaded has no size (Flutter's 0 × 0 before it loads); in the editor it takes the old canvas's 200 × 140
+/// placeholder until then, so that it can be seen and picked.
+fn picture_source(cx: &crate::layout::BuildCx, p: &Props) -> (Option<String>, Option<crate::layout::Size>) {
+    let label = |v: &str| v.trim().starts_with('[') && v.trim().ends_with(']');
+    let builder = cx.mode == crate::layout::Mode::Builder;
+    let shown = if (p.image_path.trim().is_empty() || label(&p.image_path)) && builder { p.spec.get("builder_image").cloned().unwrap_or_default() } else { p.image_path.clone() };
+    let source = cx.rt.resolve(&shown).trim().to_string();
+    if source.is_empty() || label(&source) {
+        return (None, None);
+    }
+    let natural = match crate::media::load(&cx.ctx, &source) {
+        crate::media::ImageState::Ready(_, [w, h]) if w > 0 && h > 0 => Some(crate::layout::Size::new(w as f64, h as f64)),
+        _ if builder => Some(crate::layout::Size::new(200.0, 140.0)),
+        _ => None,
+    };
+    (Some(source), natural)
+}
+
+fn image_leaf(cx: &mut crate::layout::BuildCx, p: &Props, width: Option<f64>, height: Option<f64>, radius: f64) -> crate::layout::BoxId {
+    let (source, natural) = picture_source(cx, p);
+    let b = crate::layout::compose::single(&mut cx.tree, crate::layout::Prim::Custom(std::rc::Rc::new(ImageBox { width, height, natural })), None, "Image");
+    if let Some(source) = source {
+        cx.special.insert(b, crate::layout::build::Special::Image { source, fit: p.image_fit, radius });
+    }
+    b
+}
+
+/// Make Expandable's `InkWell` › [`Hero`] › `ClipRRect(radius)` › the picture (`Image` / `CachedNetworkImage` /
+/// `OctoImage`, all a `RenderImage` at rest) with its width, height, fit and alignment.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::tree::Paint;
+    let p = &n.props;
+    let (width, height) = (cx.dimension(p, "width", p.width_mode, p.width), cx.dimension(p, "height", p.height_mode, p.height));
+    let radius = super::container::radii(p);
+    let image = image_leaf(cx, p, width, height, radius[0]);
+    let mut b = compose::proxy(&mut cx.tree, Paint::Clip { radius: Some(radius), oval: false }, Some(image), "ClipRRect");
+    if p.form.hero {
+        b = compose::proxy(&mut cx.tree, Paint::None, Some(b), "Hero");
+    }
+    if p.form.expandable {
+        b = compose::proxy(&mut cx.tree, Paint::None, Some(b), "InkWell");
+    }
+    b
+}
+
+/// `Container(width: d, height: d, clipBehavior: antiAlias, decoration: BoxDecoration(shape: circle), child: <picture
+/// width: ∞, height: ∞>)` in Make Expandable's `InkWell`.
+pub fn build_circle(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::tree::{BoxShape, Decoration};
+    let p = &n.props;
+    let d = cx.dimension(p, "width", SizeMode::Fixed, p.width).unwrap_or(0.0);
+    let image = image_leaf(cx, p, Some(f64::INFINITY), Some(f64::INFINITY), f64::INFINITY);
+    let decoration = Decoration { shape: BoxShape::Circle, ..Decoration::default() };
+    let mut b = compose::container(&mut cx.tree, ContainerSpec { width: Some(d), height: Some(d), decoration: Some(decoration), clip: true, child: Some(image), ..ContainerSpec::default() });
+    if p.form.expandable {
+        b = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(b), "InkWell");
+    }
+    b
 }
 
 #[cfg(test)]

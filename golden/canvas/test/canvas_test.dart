@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +18,12 @@ void main() {
   // The theme's GoogleFonts.inter / interTight come from test_fonts/ (the files google_fonts would download),
   // never from the network and never as the test font.
   GoogleFonts.config.allowRuntimeFetching = false;
+  // Icons are drawn with the SDK's Material Icons font (bundled by `uses-material-design`), which flutter_test
+  // doesn't load by itself (it would draw each glyph as a box).
+  setUpAll(() async {
+    final loader = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await loader.load();
+  });
 
   for (final c in t6Cases) {
     testWidgets('${c.widget}/${c.name}', (tester) async {
@@ -77,6 +84,17 @@ Future<void> render(WidgetTester tester, T6Case c) async {
   ));
   await tester.runAsync(() => GoogleFonts.pendingFonts());
   await tester.pumpAndSettle();
+  // Pictures (Image.asset) decode outside the test's fake async zone: wait for them, so that each image has its
+  // own size as in the running app once loaded (a case without pictures is left as it is).
+  final images = find.byType(Image).evaluate().toList();
+  if (images.isNotEmpty) {
+    await tester.runAsync(() async {
+      for (final element in images) {
+        await precacheImage((element.widget as Image).image, element);
+      }
+    });
+    await tester.pumpAndSettle();
+  }
   // At the device pixel ratio (a Finder would be captured at 1.0, in logical pixels).
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
   final image = await tester.runAsync(() => boundary.toImage(pixelRatio: t6Dpr));

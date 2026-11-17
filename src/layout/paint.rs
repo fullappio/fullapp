@@ -37,6 +37,10 @@ pub enum Op {
     OverflowBand { rect: Rect, axis: Axis, amount: f64 },
     /// A constraint error of Flutter (conception § 3.8): hatched in red.
     ErrorHatch { rect: Rect },
+    /// An icon's glyph centred in `rect`.
+    Glyph { rect: Rect, icon: String, size: f64, color: u32 },
+    /// A picture fitted in `rect`, its corners rounded by `radius` (infinite: a circle).
+    Image { rect: Rect, source: String, fit: crate::model::ImageFit, radius: f64 },
 }
 
 #[derive(Default, Clone)]
@@ -132,6 +136,8 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>,
     match cx.special.get(&id) {
         Some(Special::Legacy(n)) => out.ops.push(Op::Legacy { node: n.clone(), rect, depth: depth.get(&id).copied().unwrap_or(0) }),
         Some(Special::Hint(n)) => out.ops.push(Op::Hint { node: n.clone(), rect }),
+        Some(Special::Glyph { icon, size, color }) => out.ops.push(Op::Glyph { rect, icon: icon.clone(), size: *size, color: *color }),
+        Some(Special::Image { source, fit, radius }) => out.ops.push(Op::Image { rect, source: source.clone(), fit: *fit, radius: *radius }),
         _ => {}
     }
     for c in &b.children {
@@ -253,6 +259,17 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
             }
             Op::OverflowBand { rect, axis, amount } => r.overflow_band(to_screen(*rect), *amount as f32 * s, *axis == Axis::Vertical),
             Op::ErrorHatch { rect } => hatch(&painter, to_screen(*rect).expand(0.5), s),
+            Op::Glyph { rect, icon, size, color } => {
+                let font = crate::icon_picker::font(icon, *size as f32 * s);
+                painter.text(to_screen(*rect).center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(icon), font, argb(*color));
+            }
+            Op::Image { rect, source, fit, radius } => {
+                let rc = to_screen(*rect);
+                let radius = if radius.is_finite() { *radius as f32 * s } else { rc.width().min(rc.height()) / 2.0 };
+                if rc.width() > 0.0 && rc.height() > 0.0 {
+                    crate::media::paint_on_canvas(&painter, source, rc, *fit, radius);
+                }
+            }
         }
     }
 }
@@ -279,8 +296,8 @@ pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Ve
         .iter()
         .filter(|n| !n.legacy)
         .map(|n| {
-            let at = cx.tree.global_offset(n.placed);
-            let size = cx.tree.size(n.placed);
+            let r = cx.tree.global_rect(n.placed);
+            let (at, size) = (super::geom::Offset::new(r.x, r.y), super::geom::Size::new(r.w, r.h));
             let extent = scroll_extent(cx, n.own);
             Placed {
                 id: n.id,

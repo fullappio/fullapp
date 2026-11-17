@@ -179,11 +179,27 @@ pub enum DecorationPosition {
     Foreground,
 }
 
-/// A 2D affine transform `[a, b, c, d, e, f]` (x' = a·x + c·y + e, y' = b·x + d·y + f), applied around `origin`.
+/// A 2D affine transform `[a, b, c, d, e, f]` (x' = a·x + c·y + e, y' = b·x + d·y + f), applied around `origin`
+/// plus, with `alignment` (`Transform(alignment:)`, `Transform.scale` / `.rotate` default to the centre), that
+/// alignment's point in the box (`RenderTransform._effectiveTransform`).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Transform {
     pub matrix: [f64; 6],
     pub origin: Offset,
+    pub alignment: Option<super::geom::Alignment>,
+}
+
+impl Transform {
+    /// The point `p` of the child's coordinates in the coordinates of the transform's box of size `size`.
+    pub fn apply(&self, p: Offset, size: Size) -> Offset {
+        let o = match self.alignment {
+            Some(a) => self.origin.plus(a.along_offset(Offset::new(size.w, size.h))),
+            None => self.origin,
+        };
+        let [a, b, c, d, e, f] = self.matrix;
+        let (x, y) = (p.x - o.x, p.y - o.y);
+        Offset::new(a * x + c * y + e + o.x, b * x + d * y + f + o.y)
+    }
 }
 
 /// The paint effect of a box (conception § 3.7); layout never reads it.
@@ -353,6 +369,28 @@ impl BoxTree {
             cur = n.parent;
         }
         o
+    }
+    /// The box's rectangle in the root's coordinates as `WidgetTester.getRect` measures it: its top-left and
+    /// bottom-right corners mapped through the offsets and the transforms (`Paint::Transform`) of its ancestors
+    /// (`localToGlobal`), then `Rect.fromPoints` (not the bounding box: a rotated box spans its two corners).
+    pub fn global_rect(&self, id: BoxId) -> super::geom::Rect {
+        let size = self.nodes[id.index()].size;
+        let mut points = [Offset::ZERO, Offset::new(size.w, size.h)];
+        let mut cur = id;
+        while let Some(parent) = self.nodes[cur.index()].parent {
+            let offset = self.nodes[cur.index()].offset;
+            let p = &self.nodes[parent.index()];
+            for q in &mut points {
+                *q = q.plus(offset);
+                if let Paint::Transform(t) = &p.paint {
+                    *q = t.apply(*q, p.size);
+                }
+            }
+            cur = parent;
+        }
+        let (l, r) = (points[0].x.min(points[1].x), points[0].x.max(points[1].x));
+        let (t, b) = (points[0].y.min(points[1].y), points[0].y.max(points[1].y));
+        super::geom::Rect::from_origin_size(Offset::new(l, t), Size::new(r - l, b - t))
     }
     pub fn children(&self, id: BoxId) -> &[BoxId] {
         &self.nodes[id.index()].children

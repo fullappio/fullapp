@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 const ALIGNMENTS: &[&str] = &["topStart", "topEnd"];
@@ -125,6 +125,64 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         Some(child) => badge.children(child),
         None => badge.one_line(),
     }
+}
+
+/// `badges.Badge(…)` of badges 2.0.2 (`BadgeState.build`): without a child, the badge alone; with one,
+/// `Stack(fit: loose, alignment: center, clipBehavior: none, [child, BadgePositioned(position) › badge])`, the badge
+/// `PositionedDirectional(top: -8, end: -10)` (topEnd) or `(top: -5, start: -10)` (topStart). The badge:
+/// [`ScaleTransition` with Animate (scale 1 at rest)] › `AnimatedOpacity(showBadge ? 1 : 0)` ›
+/// `Material(CircleBorder, elevation, color)` › `Padding(padding)` › the label (`Text` in the Material's
+/// `bodyMedium`).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, MaterialSpec};
+    use crate::layout::prim::{ParagraphBox, StackSpec, TextOverflow, TextWidthBasis};
+    use crate::layout::text::{ParagraphSpec, TextAlign};
+    use crate::layout::tree::{Paint, Positioned};
+    use crate::model::TextOverflowMode;
+    let p = &n.props;
+    let f = &p.form;
+    let child = n.children.first().map(|c| cx.child(c));
+    let text = crate::render::resolve_text(cx.project, cx.rt, &p.text);
+    let style = if p.style.is_empty() { "Title Small" } else { p.style.as_str() };
+    let mut span = crate::layout::style::span_in(cx, p, style, text, crate::layout::style::BODY_MEDIUM);
+    span.gradient = None;
+    let mut spec = ParagraphSpec::new(vec![span]);
+    spec.text_scale = cx.media.text_scale;
+    spec.align = match p.text_align {
+        TextAlignment::Start => TextAlign::Start,
+        TextAlignment::Center => TextAlign::Center,
+        TextAlignment::End => TextAlign::End,
+        TextAlignment::Justify => TextAlign::Justify,
+    };
+    let overflow = match p.text_overflow {
+        None | Some(TextOverflowMode::Clip) => TextOverflow::Clip,
+        Some(TextOverflowMode::Ellipsis) => TextOverflow::Ellipsis,
+        Some(TextOverflowMode::Fade) => TextOverflow::Fade,
+        Some(TextOverflowMode::Visible) => TextOverflow::Visible,
+    };
+    let label = compose::paragraph(&mut cx.tree, ParagraphBox::new(cx.text, spec, true, overflow, TextWidthBasis::Parent));
+    cx.tree.node_mut(label).origin.flutter = "Text";
+    let padded = compose::padding(&mut cx.tree, crate::layout::wrap::edges(f.badge_padding), Some(label));
+    let fill = cx.color(&p.fill);
+    let material = compose::material(&mut cx.tree, MaterialSpec { color: fill, elevation: p.elevation as f64, circle: true, ..MaterialSpec::default() }, Some(padded));
+    let mut badge = compose::opacity(&mut cx.tree, if f.show_badge { 1.0 } else { 0.0 }, Some(material));
+    cx.tree.node_mut(badge).origin.flutter = "AnimatedOpacity";
+    if f.animate {
+        badge = compose::proxy(&mut cx.tree, Paint::None, Some(badge), "ScaleTransition");
+    }
+    let Some(child) = child else {
+        cx.tree.node_mut(badge).origin.flutter = "Badge";
+        return badge;
+    };
+    let at = if f.badge_start {
+        Positioned { top: Some(-5.0), left: Some(-10.0), ..Positioned::default() }
+    } else {
+        Positioned { top: Some(-8.0), right: Some(-10.0), ..Positioned::default() }
+    };
+    let badge = compose::positioned(&mut cx.tree, at, badge);
+    let b = compose::stack(&mut cx.tree, StackSpec { alignment: crate::layout::Alignment::CENTER, clip: false, ..StackSpec::default() }, &[child, badge]);
+    cx.tree.node_mut(b).origin.flutter = "Badge";
+    b
 }
 
 #[cfg(test)]

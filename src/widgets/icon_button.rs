@@ -20,7 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 /// A colour prop of the button's own (`disabledColor`…): no ⚙.
@@ -137,6 +137,27 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.line(at, "},");
     });
     c.arg_block(on_pressed)
+}
+
+/// FlutterFlowIconButton's `build` (codegen.rs, `_FlutterFlowIconButtonState`): `Material(color: fill, shape:
+/// RoundedRectangleBorder(radius, side), clipBehavior: antiAlias)` › `InkWell` › `SizedBox(buttonSize, buttonSize)` ›
+/// `Center` › the icon.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, MaterialSpec};
+    use crate::layout::tree::{BorderSide, Paint};
+    let p = &n.props;
+    let size = cx.dimension(p, "width", crate::model::SizeMode::Fixed, p.width).unwrap_or(0.0);
+    let color = super::icon::icon_color(cx, &p.color);
+    let icon = super::icon::icon_box(cx, &p.icon, p.icon_size as f64, color);
+    let center = compose::center(&mut cx.tree, Some(icon));
+    let sized = compose::sized_box(&mut cx.tree, Some(size), Some(size), Some(center));
+    let ink = compose::proxy(&mut cx.tree, Paint::None, Some(sized), "InkWell");
+    // `borderWidth ?? 1` under a border colour.
+    let side = (p.border_color != ColorRef::None).then(|| BorderSide::solid(if p.border_width > 0.0 { p.border_width as f64 } else { 1.0 }, cx.color(&p.border_color)));
+    let fill = if p.fill == ColorRef::None { 0 } else { cx.color(&p.fill) };
+    let b = compose::material(&mut cx.tree, MaterialSpec { color: fill, radius: Some([p.radius as f64; 4]), side, clip: true, ..MaterialSpec::default() }, Some(ink));
+    cx.tree.node_mut(b).origin.flutter = "FlutterFlowIconButton";
+    b
 }
 
 #[cfg(test)]

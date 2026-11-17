@@ -250,3 +250,44 @@ pub fn container(t: &mut BoxTree, spec: ContainerSpec) -> BoxId {
     }
     current.expect("a Container always builds a box")
 }
+
+/// The arguments of `Material(…)` the export writes (FFButtonWidget's style, FlutterFlowIconButton, Card, a badge).
+#[derive(Clone, Copy, Default, Debug)]
+pub struct MaterialSpec {
+    /// ARGB (0: `Colors.transparent` / `MaterialType.transparency`).
+    pub color: u32,
+    pub elevation: f64,
+    /// Corner radii of a `RoundedRectangleBorder` (top-left, top-right, bottom-right, bottom-left).
+    pub radius: Option<[f64; 4]>,
+    /// `CircleBorder` / `StadiumBorder` of a square.
+    pub circle: bool,
+    /// The shape's `side`.
+    pub side: Option<super::tree::BorderSide>,
+    /// `clipBehavior != Clip.none`.
+    pub clip: bool,
+}
+
+/// `material/material.dart` `Material`: a physical shape (fill, elevation), its border painted over the child
+/// (`borderOnForeground`), the child clipped to the shape with a clip behavior. A layout proxy: the child's size,
+/// `smallest` without a child. Returns the outermost box.
+pub fn material(t: &mut BoxTree, spec: MaterialSpec, child: Option<BoxId>) -> BoxId {
+    let mut current = child;
+    if spec.clip {
+        current = Some(proxy(t, Paint::Clip { radius: spec.radius, oval: spec.circle }, current, "ClipPath"));
+    }
+    if let Some(side) = spec.side.filter(|s| s.width > 0.0) {
+        let d = Decoration {
+            border: Some(super::tree::Border { left: side, top: side, right: side, bottom: side }),
+            border_radius: spec.radius,
+            shape: if spec.circle { super::tree::BoxShape::Circle } else { super::tree::BoxShape::Rectangle },
+            ..Decoration::default()
+        };
+        current = Some(proxy(t, Paint::Decoration(d, DecorationPosition::Foreground), current, "ShapeBorderPaint"));
+    }
+    proxy(t, Paint::Material { color: spec.color, elevation: spec.elevation, radius: spec.radius, circle: spec.circle }, current, "Material")
+}
+
+/// `_InputPadding(minSize:)` of a Material button (button_style_button.dart:635).
+pub fn input_padding(t: &mut BoxTree, min: super::geom::Size, child: Option<BoxId>) -> BoxId {
+    single(t, Prim::InputPadding(min), child, "_InputPadding")
+}

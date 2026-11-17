@@ -75,6 +75,9 @@ pub enum Prim {
     Leaf(LeafRule),
     /// A box without children with its own layout (tests' render boxes, later the legacy bridge or ListTile).
     Custom(Rc<dyn CustomBox>),
+    /// `button_style_button.dart` `_RenderInputPadding`: at least `minSize` (the 48 × 48 tap target of a Material
+    /// button on a phone), the child centred.
+    InputPadding(Size),
 }
 
 impl Prim {
@@ -98,6 +101,7 @@ impl Prim {
             Prim::ScrollView { .. } => "_RenderSingleChildViewport",
             Prim::Leaf(_) => "RenderBox",
             Prim::Custom(c) => c.name(),
+            Prim::InputPadding(_) => "_RenderInputPadding",
         }
     }
 }
@@ -264,7 +268,7 @@ fn compute_actual_baseline(t: &mut BoxTree, id: BoxId, which: TextBaseline) -> O
         Prim::Custom(c) => c.baseline(t.nodes[id.index()].size, which),
         Prim::Offstage(true) => None,
         // RenderShiftedBox: the child's baseline plus its offset.
-        Prim::Padding(_) | Prim::Align { .. } | Prim::OverflowBox(_) => {
+        Prim::Padding(_) | Prim::Align { .. } | Prim::OverflowBox(_) | Prim::InputPadding(_) => {
             let child = first_child(t, id)?;
             actual_baseline(t, child, which).map(|b| b + t.nodes[child.index()].offset.y)
         }

@@ -294,3 +294,58 @@ Les cas de la famille 1 sous 100 % en boîtes, et pourquoi (Flutter → canevas,
 
 Avec texte : hauteurs de ligne et largeurs des paragraphes (héritage Material 3, voir plus haut), presque toutes les
 boîtes `Text` sont fausses, et avec elles les boîtes qui les entourent.
+
+## Étape 4 · famille 2 (`family2_cases`, bloc 200)
+
+57 cas, un dossier par widget : Icon, IconButton, ToggleIcon, Button, Card, RichText, Badge, Image, CircleImage,
+AspectRatio, Blur, Transform, Tooltip, MouseRegion, Draggable, DragTarget, Form (conception § 3.14).
+
+| Groupe | Cas |
+|---|---|
+| `icon` | sizes (24, 40 avec padding, 16), row, centered |
+| `icon_button` | default (40), large_border (64, bord 2, rayon 32), percent (25 % = 60), row |
+| `toggle_icon` | on, off_small (icône éteinte de 18 : min 40, cible 48), large (40 : 56), row |
+| `button` | default (largeur Auto), fixed (160 × 50), short (« OK » : min 64), fill, icon, icon_trailing (+ iconPadding), low (hauteur 30 < 48), padding (+ padding extérieur), elevation_border, in_row, long_text (deux lignes dans 140) |
+| `card` | child, padding (+ rayon, élévation), stretch (Column étirée), in_row |
+| `rich_text` | spans, styled (Title Large gras, italique souligné, taille 20), wrap_center, max_lines_spacing (Max Lines 2, espacement et interligne du RichText) |
+| `badge` | alone, on_icon, top_start (position topStart, padding), hidden (Show Badge éteint) |
+| `image` | fixed, natural (120 × 80), width_only, fill_width, tall_in_row (+ Contain de hauteur 40), too_big (dans 80 × 50), radius |
+| `circle_image` | default (80), percent (30 % = 72) |
+| `aspect_ratio` | in_column (2), in_row (0,75), sixteen_nine (16/9 écrit 1.778) |
+| `blur` | backdrop, filtered (ImageFiltered), off (l'enfant seul) |
+| `transform` | scale (1,5), rotate (30°) : la boîte de l'enfant est celle que mesure `getRect` après la transformation |
+| `tooltip`, `mouse_region`, `draggable`, `drag_target`, `form` | child (et `drag_target/empty` : le Container de repli) |
+
+Images : `golden/canvas/images/t6_wide.png` (120 × 80) et `t6_tall.png` (60 × 90), chemins relatifs à la caisse ;
+l'export du banc les copie dans `assets/images/` (ignoré) et le test Flutter attend leur décodage (`precacheImage`).
+Le test charge aussi `MaterialIcons-Regular.otf` du SDK (sans elle, flutter_test dessine un carré par glyphe ; aucune
+référence existante ne change). Les spans d'un RichText ne sont pas des widgets : pas de clé ni de boîte.
+
+Interrupteur coupé (canevas actuel, `Placed`) puis allumé (`FLOWCRAFT_EXACT_CANVAS=1`, dump du moteur exact) ; les
+colonnes d'image sont celles de l'interrupteur allumé :
+
+| Widget | Cas | Boîtes (coupé → allumé) | Pixels | Contenu | Mise en page |
+|---|---:|---:|---:|---:|---:|
+| icon | 3 | 100.0 (10/10) → **100.0 (10/10)** | 99.8 | 84.2 | 90.1 |
+| icon_button | 4 | 80.0 (8/10) → **100.0 (10/10)** | 99.7 | 96.9 | 98.5 |
+| toggle_icon | 4 | 20.0 (2/10) → **100.0 (10/10)** | 99.9 | 87.4 | 73.2 |
+| button | 11 | 39.1 (9/23) → **100.0 (23/23)** | 99.8 | 98.6 | 98.1 |
+| card | 4 | 87.5 (14/16) → **100.0 (16/16)** | 99.8 | 98.9 | 95.0 |
+| rich_text | 4 | 50.0 (4/8) → **100.0 (8/8)** | 100.0 | 100.0 | 98.3 |
+| badge | 4 | 0.0 (0/11) → **100.0 (11/11)** | 99.5 | 82.2 | 99.8 |
+| image | 7 | 93.3 (14/15) → **100.0 (15/15)** | 99.1 | 97.1 | 97.1 |
+| circle_image | 2 | 25.0 (1/4) → **100.0 (4/4)** | 99.3 | 94.2 | 96.8 |
+| aspect_ratio | 3 | 77.8 (7/9) → **100.0 (9/9)** | 100.0 | 100.0 | 100.0 |
+| blur | 3 | 100.0 (9/9) → **100.0 (9/9)** | 97.8 | 88.2 | 72.8 |
+| transform | 2 | 83.3 (5/6) → **100.0 (6/6)** | 96.1 | 61.4 | 55.3 |
+| tooltip | 1 | 100.0 (3/3) → **100.0 (3/3)** | 100.0 | 100.0 | 100.0 |
+| mouse_region | 1 | 100.0 (3/3) → **100.0 (3/3)** | 100.0 | 100.0 | 100.0 |
+| draggable | 1 | 100.0 (3/3) → **100.0 (3/3)** | 100.0 | 100.0 | 100.0 |
+| drag_target | 2 | 60.0 (3/5) → **100.0 (5/5)** | 98.0 | 50.5 | 50.0 |
+| form | 1 | 50.0 (2/4) → **100.0 (4/4)** | 100.0 | 100.0 | 100.0 |
+| **famille 2** | 57 | 65.1 (97/149) → **100.0 (149/149)** | 99.4 | 92.2 | 91.4 |
+
+Pixels restants : le flou (Blur) et la transformation (Transform) ne sont pas dessinés par le canevas exact ; le glyphe
+des icônes vient de la police de l'éditeur (décalé d'un pixel environ) ; l'ombre de l'élévation (Badge, Card) est
+celle d'egui ; `drag_target/empty` montre dans l'image du canevas l'indice du builder (le banc dessine en mode
+Builder, les boîtes viennent du mode Exact).

@@ -25,7 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 const ORIGINS: &[&str] = &["Center", "Top Left", "Top Center", "Top Right", "Center Left", "Center Right", "Bottom Left", "Bottom Center", "Bottom Right"];
@@ -108,6 +108,48 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let origin = ALIGNMENTS.iter().find(|(label, _)| *label == ws::text(p, k, "origin")).map_or("center", |(_, name)| *name);
     let c = if origin == "center" || kind == "Translate" { c } else { c.inline(format!("alignment: Alignment.{origin}")) };
     c.children(g.one_child_block(n, ind))
+}
+
+/// `Transform.scale` / `.rotate` / `.translate`, `AnimatedScale`, `AnimatedRotation` around the child: a transform
+/// never changes layout (proxy_box.dart `RenderTransform`, the child's size); the child's rectangle is mapped
+/// through it (`BoxTree::global_rect`, as `getRect` measures it). `AnimatedScale` / `AnimatedRotation` at rest have
+/// their target value. Drawing the transformed child is the paint step's (conception § 3.13: not played yet).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::geom::{Alignment, Offset};
+    use crate::layout::tree::Transform;
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let child = super::aspect_ratio::one_child(cx, n);
+    // As `code()` picks the kind and its values (the angle in radians written with five decimals).
+    let kind = if !p.spec.contains_key("type") && p.value != 1.0 && p.value != 0.0 { "Scale".to_string() } else { ws::text(p, k, "type") };
+    let alignment = || {
+        let name = ALIGNMENTS.iter().find(|(label, _)| *label == ws::text(p, k, "origin")).map_or("center", |(_, name)| *name);
+        let x = if name.ends_with("Left") { -1.0 } else if name.ends_with("Right") { 1.0 } else { 0.0 };
+        let y = if name.starts_with("top") { -1.0 } else if name.starts_with("bottom") { 1.0 } else { 0.0 };
+        Some(Alignment::new(x, y))
+    };
+    let (matrix, alignment) = match kind.as_str() {
+        "Scale" => {
+            let s = if p.spec.contains_key("scale") || p.value == 0.0 { ws::num(p, k, "scale") } else { p.value } as f64;
+            ([s, 0.0, 0.0, s, 0.0, 0.0], alignment())
+        }
+        "Translate" => ([1.0, 0.0, 0.0, 1.0, ws::num(p, k, "dx") as f64, ws::num(p, k, "dy") as f64], None),
+        _ => {
+            let a = ((ws::num(p, k, "rotate") as f64).to_radians() * 1e5).round() / 1e5;
+            ([a.cos(), a.sin(), -a.sin(), a.cos(), 0.0, 0.0], alignment())
+        }
+    };
+    let name = match (kind.as_str(), ws::on(p, k, "animate")) {
+        ("Scale", true) => "AnimatedScale",
+        ("Scale", false) => "Transform.scale",
+        ("Translate", _) => "Transform.translate",
+        (_, true) => "AnimatedRotation",
+        _ => "Transform.rotate",
+    };
+    let b = crate::layout::compose::transform(&mut cx.tree, Transform { matrix, origin: Offset::ZERO, alignment }, Some(child));
+    cx.tree.node_mut(b).origin.flutter = name;
+    b
 }
 
 #[cfg(test)]

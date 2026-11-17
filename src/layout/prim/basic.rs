@@ -312,6 +312,16 @@ pub(super) fn perform(
             LeafRule::Biggest => c.biggest(),
         },
         Prim::Custom(b) => b.dry_layout(c),
+        Prim::InputPadding(min) => match child {
+            // `_RenderInputPadding._computeSize` (button_style_button.dart:697) and `performLayout`.
+            Some(ch) => {
+                let cs = layout(t, ch, c, dry);
+                let size = c.constrain(Size::new(cs.w.max(min.w), cs.h.max(min.h)));
+                set_offset(t, ch, Alignment::CENTER.along_offset(size.minus(cs)), dry);
+                size
+            }
+            None => Size::ZERO,
+        },
         Prim::Flex(_) | Prim::Stack(_) | Prim::Wrap(_) | Prim::Paragraph(_) | Prim::ScrollView { .. } => {
             unreachable!("multi-child primitives have their own module")
         }
@@ -409,6 +419,10 @@ pub(super) fn intrinsic_size(t: &mut BoxTree, prim: &Prim, child: Option<BoxId>,
         }
         Prim::Leaf(_) => 0.0,
         Prim::Custom(b) => b.intrinsic(dim, extent),
+        Prim::InputPadding(min) => match child {
+            Some(ch) => intrinsic(t, ch, dim, extent).max(if dim.is_width() { min.w } else { min.h }),
+            None => 0.0,
+        },
         // Proxies, LimitedBox, OverflowBox: the child's.
         _ => child_or_zero(t, dim, extent),
     }
@@ -444,6 +458,12 @@ pub(super) fn baseline_dry(
                 Prim::IntrinsicHeight => {
                     let cc = intrinsic_height_constraints(t, ch, c);
                     dry_baseline(t, ch, cc, which)
+                }
+                Prim::InputPadding(min) => {
+                    let b = dry_baseline(t, ch, c, which)?;
+                    let cs = layout(t, ch, c, true);
+                    let size = c.constrain(Size::new(cs.w.max(min.w), cs.h.max(min.h)));
+                    Some(b + Alignment::CENTER.along_offset(size.minus(cs)).y)
                 }
                 Prim::OverflowBox(spec) => {
                     let inner = spec.inner(c);
