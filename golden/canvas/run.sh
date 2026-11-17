@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Porte T6 (PLAN_MIGRATION.md, phase 5) : les références Flutter, puis le canevas comparé à elles.
 #
-#   golden/canvas/run.sh            exporte les cas, refait les références (flutter test --update-goldens), compare
+#   golden/canvas/run.sh            exporte les cas, refait les références (flutter test --update-goldens : les images
+#                                   refs/<widget>/<cas>.png et les boîtes refs/<widget>/<cas>.boxes.json), compare
+#   golden/canvas/run.sh --check    exporte les cas et vérifie que Flutter redonne les mêmes références, puis compare
 #   golden/canvas/run.sh --compare  compare seulement (références déjà là)
 #
 # Variables : FLUTTER (défaut ~/development/flutter/bin/flutter), PUB_CACHE, T6_OUT (images du canevas, cartes des
-# différences et tableaux ; défaut target/t6).
+# différences, boîtes du canevas et tableaux ; défaut target/t6). FLOWCRAFT_EXACT_CANVAS=1 : les boîtes du canevas
+# viennent du dump du moteur exact ($T6_DUMP/<widget>/<cas>.json tant que layout/dump.rs n'est pas branché) au lieu
+# des Placed du canevas actuel.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -29,6 +33,8 @@ if [[ "${1:-}" != "--compare" ]]; then
   fetch InterTight-Regular.ttf d09b8f0d43ec915a1e498032fe7aaf881398894d747b4cefa2f4c0fea9daaf3d
   fetch InterTight-SemiBold.ttf 762c775d505b2500346fddfcfbe912b4579d39a2df74f04fd226312ec04ba200
   fetch InterTight-Bold.ttf a6d3bb37d0a595f5452ae34e774865633a53e265c0f6b40f64721624d3adebe3
-  (cd golden/canvas && "$FLUTTER" pub get > /dev/null && "$FLUTTER" test --update-goldens)
+  UPDATE=--update-goldens
+  [[ "${1:-}" == "--check" ]] && UPDATE=
+  (cd golden/canvas && "$FLUTTER" pub get > /dev/null && "$FLUTTER" test $UPDATE)
 fi
 cargo test canvas_t6::tests::canvas_t6 -- --ignored --exact --nocapture

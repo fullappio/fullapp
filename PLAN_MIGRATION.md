@@ -1266,7 +1266,14 @@ de l'agent pour ces tuiles sont celles de la ListTile (`titleStyle` / `subtitleS
 - Constats du banc à traiter : les styles de thème générés héritent de `bodyMedium` de Material 3 (`height: 1.43`,
   `letterSpacing: 0.25`) que le canevas ignore ; Max Lines + Ellipsis et l'alignement du texte dans une Column étirée
   ignorés ; forme cercle du Container ignorée ; possible bug du code généré : une graisse imposée sur un style du thème
-  reste Regular (famille `Inter_regular` à graisse unique), à vérifier sur appareil.
+  reste Regular (famille `Inter_regular` à graisse unique) — **confirmé sur une app macOS et corrigé** (3a8894e :
+  `override` repasse par `GoogleFonts.getFont`) ; la permission réseau macOS manquait aussi à l'export (7881f30).
+- ☑ **Étape 1, noyau** (`src/layout/`, 763391c) : contraintes, ≈ 20 boîtes de base, composition des widgets de Flutter,
+  123 tests dont ≈ 90 repris de Flutter. Non branché.
+- ☑ **Étape 2, texte** (`src/text_engine/`, 69614ad) : SkParagraph réglé comme Flutter derrière l'interface du noyau,
+  81/81 cas identiques au bit près à Flutter 3.38.9 ; polices de google_fonts 6.3.3 téléchargées et vérifiées par
+  SHA-256 (Inter embarquée) ; binaire release +16,5 Mo une fois branché (`docs/phase5/moteur_texte.md`).
+- ☐ Étape 3 (enveloppes, famille 1, Text, dessin, interrupteur) et score « boîtes » du banc T6 : en cours.
 
 But : le canevas dessine exactement comme Flutter, à froid, sans moteur Flutter.
 

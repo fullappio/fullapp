@@ -1,7 +1,9 @@
 # Porte T6 · Canevas de référence
 
 Pour chaque cas (un widget, un réglage), l'image que Flutter dessine (`flutter test`, golden) est comparée à l'image
-du canevas Rust, à la même taille logique et au même rapport de pixels. Phase 5 de PLAN_MIGRATION.md. Objectif : 100 %.
+du canevas Rust, à la même taille logique et au même rapport de pixels, et la boîte de chaque widget que Flutter met en
+page est comparée à celle du canevas (score **boîtes**, conception § 3.10). Phase 5 de PLAN_MIGRATION.md. Objectif :
+100 % ; une famille de widgets n'est faite que lorsque ses cas sont à 100 % en boîtes (conception § 3.11).
 
 ## Ce que contient ce dossier
 
@@ -9,6 +11,7 @@ du canevas Rust, à la même taille logique et au même rapport de pixels. Phase
 |---|---|---|
 | `test/canvas_test.dart` | dessine chaque cas avec Flutter et l'écrit dans `refs/` | oui |
 | `refs/<widget>/<cas>.png` | les références (480 × 320 px pour la plupart : 240 × 160 dp à ×2) | oui |
+| `refs/<widget>/<cas>.boxes.json` | la boîte de chaque nœud dans Flutter (format plus bas) | oui |
 | `pubspec.yaml` | celui du code généré, plus `flutter_test` et `test_fonts/` | oui (réécrit à l'export, identique) |
 | `run.sh` | toutes les étapes | oui |
 | `lib/` | le code généré par l'application pour le projet des cas (+ `lib/t6_cases.dart`, la liste) | non, réécrit |
@@ -19,15 +22,43 @@ d'app bar, pas de zone sûre), sa racine est le widget du cas. La référence es
 montre** : la page générée par le générateur de code (`codegen::all_files`), dans un `MaterialApp` au thème clair comme
 le `main.dart` généré, avec son `FFAppState`.
 
+Deux séries : la première (41 cas : container, common, row, column, stack, text), puis `layout_cases()`, 54 cas
+**sans texte** de la famille 1 (Container, Row, Column, Flex, Stack, Wrap, Spacer, Divider, VerticalDivider), faits
+de Containers colorés pour isoler la mise en page du moteur de texte :
+
+| Groupe | Cas |
+|---|---|
+| `flex_row` | main_end, main_space_around, cross_center, cross_stretch, min_size (Main Axis Size min, centrée), flexible, flex_mix (Expanded et Flexible mêlés), spacing_between, align_self, intrinsic_stretch (IntrinsicHeight + stretch), nested |
+| `flex_column` | main_end, main_space_between, main_space_evenly, cross_stretch, min_size, flexible, flex_mix, fill_width (largeur Fill), spacing_between, nested |
+| `flex` | horizontal, vertical (le widget Flex) |
+| `stack_align` | aligned_children (enfants placés par leur Align : l'export n'écrit pas de Positioned), sized (Stack de 200 × 120), fill_child |
+| `wrap` | start, center, end, space_between, space_evenly, cross_center, cross_end, vertical |
+| `box` | max_constraints, min_constraints, padding_align, border_padding (bordure + padding), fill_width, nested_padding, auto_in_row (Container sans taille dans une Row) |
+| `divider` | in_column, in_column_indent (hauteur, épaisseur, retraits), in_row, in_row_line_width, vertical_in_row, vertical_in_column |
+| `spacer` | in_row, row_flex, in_column, with_expanded |
+| `scroll` | column, row (défilantes), nested (Row défilante dans une Column défilante) |
+
+Les nœuds d'un cas sont numérotés de façon stable (le i-ième cas, compté de 0 : (i + 1) × 1000, puis + 1, + 2… parents
+d'abord) et chacun a son id pour Testing Key : l'export l'entoure de `KeyedSubtree(key: ValueKey('<id>'))`, sans effet
+sur l'image. Les nouveaux cas s'ajoutent à la fin pour garder les ids des autres.
+
+**Plateforme** (décision 2 de la phase 5) : un cas dessiné sur un iPhone est rendu par Flutter avec
+`TargetPlatform.iOS`, tous les autres avec Android (`debugDefaultTargetPlatformOverride`, écrit par cas dans
+`lib/t6_cases.dart`). Tous les cas sont aujourd'hui dessinés sur l'appareil « T6 » de type bureau (taille du cas, coins
+carrés, sans cadre) : tous sont Android, la plateforme par défaut de `flutter test`. Rendre la plateforme explicite n'a
+changé aucune référence (les 41 images, identiques octet pour octet).
+
 ## Lancer
 
 ```sh
 golden/canvas/run.sh              # export des cas, polices, flutter test --update-goldens, comparaison
+golden/canvas/run.sh --check      # pareil, mais flutter test sans --update-goldens : les références doivent revenir
 golden/canvas/run.sh --compare    # comparaison seulement (références déjà là)
 ```
 
 Variables : `FLUTTER` (défaut `~/development/flutter/bin/flutter`, testé avec 3.38.9), `PUB_CACHE`, `T6_OUT` (dossier
-de sortie, défaut `target/t6`). Les étapes, une par une :
+de sortie, défaut `target/t6`), `FLOWCRAFT_EXACT_CANVAS=1` et `T6_DUMP` (boîtes du moteur exact, voir « Boîtes »). Les
+étapes, une par une :
 
 1. `cargo test canvas_t6_export -- --ignored` : écrit `lib/` et `pubspec.yaml`.
 2. Polices dans `test_fonts/` (run.sh) : le code généré écrit `GoogleFonts.inter(…)` (styles Body / Label) et
@@ -37,8 +68,9 @@ de sortie, défaut `target/t6`). Les étapes, une par une :
    `InterTight-{Regular,SemiBold,Bold}.ttf` n'existent pas dans `assets/` : run.sh les télécharge à l'adresse de
    google_fonts 6.3.3 (`fonts.gstatic.com/s/a/<sha256>.ttf`) et vérifie l'empreinte. Aucun texte n'est dessiné avec la
    police de test (Ahem).
-3. `cd golden/canvas && flutter pub get && flutter test --update-goldens` : écrit `refs/`. Le rendu est
-   déterministe (un `flutter test` sans `--update-goldens` repasse au vert). Deux réglages du banc de test : l'image est
+3. `cd golden/canvas && flutter pub get && flutter test --update-goldens` : écrit `refs/`, les images et les
+   boîtes (`tester.getRect(find.byKey(ValueKey('<id>')))` pour chaque nœud). Le rendu est déterministe (un
+   `flutter test` sans `--update-goldens` repasse au vert : il compare les images et le texte des `.boxes.json`). Deux réglages du banc de test : l'image est
    prise au rapport de pixels de la vue (`RenderRepaintBoundary.toImage(pixelRatio: 2)`, un `Finder` donnerait du ×1)
    et `debugDisableShadows = false` (flutter_test dessine sinon les ombres pleines, sans flou).
 4. `T6_OUT=… cargo test canvas_t6::tests::canvas_t6 -- --ignored --exact --nocapture` : dessine chaque page avec le
@@ -51,10 +83,13 @@ coupés, sur un écran de la taille logique du cas (type bureau : coins carrés)
 d'audit). Ce rastériseur arrondit par troncature : le fond du canevas a des pixels à ±1, sans effet sous la tolérance.
 
 Sorties dans `$T6_OUT` : `canvas/<widget>/<cas>.png` (images du canevas), `diff/<widget>/<cas>.png` (carte des
-différences), `t6.md` (les deux tableaux ci-dessous).
+différences), `boxes/<widget>/<cas>.json` (les boîtes du canevas, au format du dump), `t6.md` (les tableaux : par
+famille, par widget, par cas, et les pires boîtes de chaque cas).
 
 ## Lire les scores
 
+- **Boîtes** : boîtes du canevas à ±0,5 dp de celles de Flutter (x, y, largeur et hauteur), sur le nombre de nœuds ;
+  « 92.9 (26/28) » = 26 nœuds sur 28. Voir « Boîtes » plus bas.
 - **Pixels** : % des pixels identiques à 16 près (sur 255, par canal), sur toute l'image.
 - **Contenu** : le même calcul, seulement sur les pixels qui ne sont pas le fond de la page (`Primary Background`)
   dans l'une ou l'autre image. Bien plus sévère : un texte décalé d'un pixel y tombe presque à 0.
@@ -170,3 +205,93 @@ Mesures en pixels physiques (×2) sauf mention, lignes d'encre relevées sur les
 
 Conteneurs, Row, Stack, Padding : exacts au pixel près (hors anticrénelage des coins). L'écart se concentre sur le
 texte (métriques et police), puis sur deux règles de mise en page (Expanded en colonne, Align qui s'étend).
+
+## Boîtes
+
+### Format
+
+Les références et les dumps du canevas ont le format de `layout/dump.rs` (conception § 3.10) : un tableau JSON, un
+objet par boîte, rectangle en dp depuis le coin haut gauche de la page.
+
+```json
+[
+  {"id": 85000, "kind": "Row", "rect": [0.0, 0.0, 240.0, 40.0]},
+  {"id": 85002, "kind": "Divider", "rect": [40.0, 12.0, 0.0, 16.0]}
+]
+```
+
+`id` = l'id du nœud (nombre, ou texte), `kind` = son `Kind` (`Container`, `Row`…), `rect` = `[x, y, largeur, hauteur]`
+(ou un objet `{x, y, w, h}` / `{left, top, width, height}`), `role` (dump du canevas seulement) = `outer` (une enveloppe
+de `Gen::node_inner` : Padding, Align…), `own` (la boîte du widget) ou `wrapper` (une boîte de sa composition). Côté
+Flutter, la boîte d'un nœud est la première boîte de rendu sous son `KeyedSubtree` : avec l'Align, le Padding et le
+SizedBox que l'export écrit autour du widget (Expanded n'est qu'une donnée du parent). Côté canevas, pour chaque id, la
+plus grande des boîtes `outer` / `own` (elle contient les autres). Le comparateur (`parse_boxes`, `compare_boxes` dans
+`src/canvas_t6.rs`) lit les deux.
+
+### Source des boîtes du canevas
+
+- Par défaut : les `Placed` du canevas actuel (un rectangle par nœud, à l'échelle 1). Un `Placed` est la boîte du nœud
+  avec son padding mais **sans ce que gagne un Align autour de lui** (conception § 3.5) : les nœuds à `align_self`
+  restent faux tant que le dump ne remplace pas les `Placed`.
+- `FLOWCRAFT_EXACT_CANVAS=1` : le dump du moteur exact, aujourd'hui lu dans `$T6_DUMP/<widget>/<cas>.json` (écrit par
+  `--layout-dump`) ; `exact_dump` dans `src/canvas_t6.rs` est l'endroit où brancher `layout::dump` à l'étape 3. Sans
+  dump, les `Placed` (ceux du nouveau moteur si l'interrupteur fait passer le canevas par lui). La première ligne de
+  `t6.md` dit la source (`placed` ou `dump`).
+
+```sh
+golden/canvas/run.sh --compare                                              # boîtes des Placed (chiffres de départ)
+FLOWCRAFT_EXACT_CANVAS=1 T6_DUMP=<dossier> golden/canvas/run.sh --compare   # boîtes du moteur exact
+```
+
+### Chiffres de départ (17/11/2026, canevas de `11fdf6d`, boîtes des `Placed`)
+
+| Famille | Cas | Boîtes | Pixels | Contenu | Mise en page |
+|---|---:|---:|---:|---:|---:|
+| 1 (sans texte) | 84 | **79.9** (278/348) | 95.3 | 84.2 | 85.1 |
+| avec texte | 11 | **17.4** (4/23) | 94.3 | 23.8 | 44.1 |
+
+| Widget | Cas | Boîtes | Pixels | Contenu | Mise en page |
+|---|---:|---:|---:|---:|---:|
+| container | 9 | 100.0 (12/12) | 99.3 | 97.4 | 98.5 |
+| common | 4 | 40.0 (4/10) | 93.4 | 27.1 | 41.9 |
+| row | 8 | 100.0 (32/32) | 100.0 | 100.0 | 100.0 |
+| column | 7 | 92.9 (26/28) | 98.3 | 94.7 | 92.7 |
+| stack | 3 | 100.0 (9/9) | 100.0 | 100.0 | 100.0 |
+| text | 10 | 19.0 (4/21) | 93.8 | 25.3 | 41.8 |
+| flex_row | 11 | 85.5 (47/55) | 94.5 | 84.4 | 84.4 |
+| flex_column | 10 | 94.0 (47/50) | 96.6 | 93.3 | 94.3 |
+| flex | 2 | 50.0 (4/8) | 95.8 | 71.4 | 66.7 |
+| stack_align | 3 | 60.0 (6/10) | 95.8 | 91.3 | 95.7 |
+| wrap | 8 | 41.1 (23/56) | 83.4 | 57.7 | 58.9 |
+| box | 7 | 52.9 (9/17) | 86.8 | 58.1 | 60.6 |
+| divider | 6 | 83.3 (20/24) | 98.3 | 81.7 | 87.7 |
+| spacer | 4 | 100.0 (18/18) | 100.0 | 99.9 | 99.9 |
+| scroll | 3 | 100.0 (21/21) | 100.0 | 100.0 | 100.0 |
+| **tous** | 95 | 76.0 (282/371) | 95.2 | 77.2 | 80.4 |
+
+Les cas de la famille 1 sous 100 % en boîtes, et pourquoi (Flutter → canevas, x,y l × h en dp) :
+
+1. **Align (`align_self`)** — `common/align_center`, `common/align_end`, `flex_row/align_self`,
+   `stack_align/aligned_children`, `stack_align/sized` : l'Align prend toute la place offerte (240 × 40 dans la
+   Column, 40 × 160 dans la Row, 240 × 160 dans la Stack, qui grandit avec lui) ; le canevas mesure l'Align à la
+   taille de l'enfant, et le `Placed` n'en garde pas le gain.
+2. **Stretch** — `flex_row/cross_stretch` : Flutter étire les enfants à 160 de haut, même ceux de hauteur fixe ; le
+   canevas les laisse à 45. `flex_column/cross_stretch` : les enfants de largeur fixe passent à 240 dans Flutter, pas
+   dans le canevas (40, 80).
+3. **Wrap** — interligne (`runSpacing`) pris égal à l'espacement (Wrap de 88 de haut au lieu de 80, deuxième ligne à
+   48 au lieu de 40) ; `alignment` (center, end, space_between, space_evenly), `crossAxisAlignment` et la direction
+   verticale ignorés (`wrap/vertical` : 110 × 136 en deux colonnes dans Flutter, 224 × 88 en lignes dans le canevas).
+4. **Container sans taille** — `box/max_constraints` : Flutter remplit ses contraintes (120 × 80), le canevas 0 × 0 ;
+   `box/min_constraints` : minimum ignoré (100 × 160 → 40 × 20) ; `box/auto_in_row` : avec un enfant, son Align prend
+   toute la hauteur de la Row (60 × 160, la Row 240 × 160), le canevas l'ajuste à l'enfant (60 × 60).
+5. **Bordure + padding** — `box/border_padding` : Flutter ajoute la bordure au padding (enfant à 16,16 128 × 68), le
+   canevas non (10,10 140 × 80).
+6. **Divider dans une Row** — `divider/in_row` : largeur 0 dans Flutter (largeur non bornée) ; le canevas lui donne le
+   reste de la Row (200) et pousse la boîte suivante au bord. Avec Line Width 60 (`in_row_line_width`), 60.
+7. **Flex dans une Column** — `column/expanded` (vu plus haut) ; `flex_column/flexible` : un Flexible de 300 de haut est
+   ramené à sa part (65) dans Flutter, pas dans le canevas.
+8. **Flex vertical** — `flex/vertical` : la Flex verticale de Flutter prend toute la hauteur (40 × 160) et centre ses
+   enfants (à partir de 20) ; le canevas lui donne la hauteur de son contenu (120) et les met en haut.
+
+Avec texte : hauteurs de ligne et largeurs des paragraphes (héritage Material 3, voir plus haut), presque toutes les
+boîtes `Text` sont fausses, et avec elles les boîtes qui les entourent.

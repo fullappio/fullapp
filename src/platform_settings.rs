@@ -73,6 +73,24 @@ fn assignment(source: &str, names: &[&str], value: &str) -> String {
     }).collect()
 }
 
+/// Set a Boolean entitlement to true in a property list: its value is replaced when the key is there, otherwise the
+/// key is added at the end of the top-level dictionary.
+fn entitlement_on(source: &str, key: &str) -> String {
+    let tag = format!("<key>{key}</key>");
+    if let Some(at) = source.find(&tag).map(|i| i + tag.len()) {
+        let rest = &source[at..];
+        let value = rest.len() - rest.trim_start().len();
+        if rest[value..].starts_with("<false/>") {
+            return format!("{}<true/>{}", &source[..at + value], &rest[value + "<false/>".len()..]);
+        }
+        return source.into();
+    }
+    match source.rfind("</dict>") {
+        Some(end) => format!("{}\t{tag}\n\t<true/>\n{}", &source[..end], &source[end..]),
+        None => source.into(),
+    }
+}
+
 pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
     let mut files = Vec::<(String, Vec<u8>)>::new();
     for relative in ["android/app/build.gradle", "android/app/build.gradle.kts"] {
@@ -139,6 +157,17 @@ pub fn patch(p: &Project, dir: &Path) -> std::io::Result<Vec<String>> {
         }
         files.push(("ios/Flutter/AppFrameworkInfo.plist".into(), updated.into_bytes()));
     }
+    // The original's project template (assets/codegen/project_template.zip, flutterflow_template/macos/Runner/)
+    // grants both DebugProfile and Release `network.client` and `network.server`: without `network.client` the
+    // sandboxed app can't reach Google Fonts, APIs, network images, Supabase or Firebase. `flutter create` writes
+    // neither key in Release and only `network.server` in DebugProfile.
+    for relative in ["macos/Runner/DebugProfile.entitlements", "macos/Runner/Release.entitlements"] {
+        if let Ok(source) = std::fs::read_to_string(dir.join(relative)) {
+            let updated = ["com.apple.security.network.client", "com.apple.security.network.server"].iter()
+                .fold(source, |text, key| entitlement_on(&text, key));
+            files.push((relative.into(), updated.into_bytes()));
+        }
+    }
     let refs = files.iter().map(|(path, bytes)| (path.as_str(), bytes.as_slice())).collect::<Vec<_>>();
     let (_, kept) = crate::codegen::write_generated_bytes(dir, &refs)?;
     Ok(kept)
@@ -193,5 +222,47 @@ mod tests {
         assert!(std::fs::read_to_string(dir.join("android/app/build.gradle.kts")).unwrap().ends_with("// User edit\n"));
         project.settings.insert("android.kotlin".into(), "2.3.0".into());
         assert_eq!(kotlin(&project), "2.3.0");
+    }
+
+    /// A macOS app runs in the App Sandbox: without `network.client`, google_fonts, http calls, network images,
+    /// Supabase and Firebase can't connect and the app falls back to the system font.
+    #[test]
+    fn macos_entitlements_allow_network_connections_like_the_original_template() {
+        let project = Project::blank("Mac");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/macos-entitlements");
+        let _ = std::fs::remove_dir_all(&dir);
+        let head = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n";
+        // what `flutter create` writes
+        let debug = format!("{head}\t<key>com.apple.security.app-sandbox</key>\n\t<true/>\n\t<key>com.apple.security.cs.allow-jit</key>\n\t<true/>\n\t<key>com.apple.security.network.server</key>\n\t<true/>\n</dict>\n</plist>\n");
+        let release = format!("{head}\t<key>com.apple.security.app-sandbox</key>\n\t<true/>\n</dict>\n</plist>\n");
+        std::fs::create_dir_all(dir.join("macos/Runner")).unwrap();
+        std::fs::write(dir.join("macos/Runner/DebugProfile.entitlements"), &debug).unwrap();
+        std::fs::write(dir.join("macos/Runner/Release.entitlements"), &release).unwrap();
+        assert!(patch(&project, &dir).unwrap().is_empty());
+        for name in ["DebugProfile", "Release"] {
+            let text = std::fs::read_to_string(dir.join(format!("macos/Runner/{name}.entitlements"))).unwrap();
+            for key in ["com.apple.security.network.client", "com.apple.security.network.server"] {
+                assert_eq!(text.matches(&format!("<key>{key}</key>\n\t<true/>")).count(), 1, "{name}: {key}\n{text}");
+            }
+            // the sandbox stays on, the rest of the file is kept
+            assert!(text.contains("<key>com.apple.security.app-sandbox</key>\n\t<true/>"), "{text}");
+            assert!(text.ends_with("</dict>\n</plist>\n"), "{text}");
+        }
+        assert!(std::fs::read_to_string(dir.join("macos/Runner/DebugProfile.entitlements")).unwrap().contains("<key>com.apple.security.cs.allow-jit</key>"));
+        // a second export changes nothing
+        let before = std::fs::read_to_string(dir.join("macos/Runner/Release.entitlements")).unwrap();
+        assert!(patch(&project, &dir).unwrap().is_empty());
+        assert_eq!(std::fs::read_to_string(dir.join("macos/Runner/Release.entitlements")).unwrap(), before);
+        // a key someone turned off is turned back on
+        std::fs::write(dir.join("macos/Runner/Release.entitlements"), format!("{head}\t<key>com.apple.security.network.client</key>\n\t<false/>\n</dict>\n</plist>\n")).unwrap();
+        let _ = std::fs::remove_file(dir.join(".flowcraft/generated.json"));
+        assert!(patch(&project, &dir).unwrap().is_empty());
+        let text = std::fs::read_to_string(dir.join("macos/Runner/Release.entitlements")).unwrap();
+        assert!(text.contains("<key>com.apple.security.network.client</key>\n\t<true/>") && !text.contains("<false/>"), "{text}");
+        // no macOS target: nothing is created
+        let none = dir.join("no-macos");
+        std::fs::create_dir_all(&none).unwrap();
+        assert!(patch(&project, &none).unwrap().is_empty());
+        assert!(!none.join("macos").exists());
     }
 }

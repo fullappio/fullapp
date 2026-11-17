@@ -1,0 +1,12 @@
+# Flutter reference of the text engine: `flutter test` (Flutter 3.38.9) writes ../flutter.json and
+# ../flutter_settings.json. Run from this folder: flutter test test/metrics_test.dart (docs/phase5/moteur_texte.md).
+name: text_ref
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
