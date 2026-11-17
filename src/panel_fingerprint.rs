@@ -4,6 +4,9 @@
 //!
 //!     cargo test panel_fingerprint                         compare
 //!     UPDATE_PANELS=1 cargo test panel_fingerprint         rewrite the reference (only for a wanted change)
+//!
+//! The references `<widget>/<case>.txt` are macOS's; on another OS a panel that draws differently there has its own,
+//! `<case>.<os>.txt` (see `compare_clicked`).
 
 #[cfg(test)]
 mod tests {
@@ -4019,6 +4022,29 @@ mod tests {
         for (name, node, id, clicks) in configurations {
             let now = fingerprint_selected(node, id, clicks);
             let path = dir.join(format!("{name}.txt"));
+            if cfg!(not(target_os = "macos")) {
+                // `<case>.txt` is macOS's panel (the reference platform). Elsewhere a panel can draw differently: no
+                // Pick button (the screen colour sampler is AppKit's), and the characters Inter lacks (✕…) from
+                // egui's fallback fonts instead of macOS's Arial Unicode. Such a panel has its own reference,
+                // `<case>.<os>.txt`, kept only where it differs from macOS's.
+                let os_path = dir.join(format!("{name}.{}.txt", std::env::consts::OS));
+                let mac = std::fs::read_to_string(&path).ok();
+                if update {
+                    std::fs::create_dir_all(&dir).unwrap();
+                    if mac.as_deref() == Some(now.as_str()) {
+                        let _ = std::fs::remove_file(&os_path);
+                    } else {
+                        std::fs::write(&os_path, &now).unwrap();
+                    }
+                    continue;
+                }
+                let reference = std::fs::read_to_string(&os_path).ok().or(mac).unwrap_or_else(|| panic!("no reference {}: run with UPDATE_PANELS=1", os_path.display()));
+                if now != reference {
+                    let first = now.lines().zip(reference.lines()).position(|(a, b)| a != b).unwrap_or(now.lines().count().min(reference.lines().count()));
+                    differ.push(format!("{name}: line {}\n  now:       {}\n  reference: {}", first + 1, now.lines().nth(first).unwrap_or("(end)"), reference.lines().nth(first).unwrap_or("(end)")));
+                }
+                continue;
+            }
             if update {
                 std::fs::create_dir_all(&dir).unwrap();
                 std::fs::write(&path, &now).unwrap();

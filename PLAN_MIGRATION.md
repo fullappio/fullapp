@@ -60,6 +60,15 @@ Craft Anything, T4 captures de l'éditeur), plus :
   filtre », « change la couleur du bouton »…) lancées avec un agent ; on mesure réussite, nombre d'essais ratés,
   temps et tokens.
 
+Les portes tournent aussi sous Linux (machine de compilation) ; macOS reste la plateforme de référence. Là où le
+résultat dépend du système, une référence propre au système, à côté de celle de macOS et seulement si elle en diffère :
+moteur de texte `golden/text/flutter.linux.json` et `flutter_settings.linux.json` (glyphes mis à l'échelle par
+FreeType au lieu de CoreText, ≈ 1e-4 px), panneaux `golden/panels/<widget>/<cas>.linux.txt` (pas de bouton Pick : la
+pipette d'écran est celle d'AppKit ; les caractères absents d'Inter, ✕…, pris dans les polices de secours d'egui faute
+d'Arial Unicode), T5 `golden/code/medica/EXPORT_RESULT.linux.txt` (medica nomme une image par un chemin de /Users/…
+qui n'existe que sur le Mac). T6 sous Linux : `--check` échoue sur les 11 cas avec texte (images et décimales des
+boîtes de Flutter), boîtes du canevas à 100 % ; règle à décider.
+
 ---
 
 ## Phase 0 · Préparation (faite le 16/11/2026, sauf le premier passage T7)

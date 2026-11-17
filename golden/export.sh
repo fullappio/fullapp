@@ -8,6 +8,11 @@
 #   - le code produit par le générateur (--generate : codegen::all_files, même si le projet a des erreurs) ;
 #   - EXPORT_RESULT.txt : ce que dit l'export complet (« ok » ou ses erreurs), pour suivre la validation.
 # Projets : golden/projects/*.json, plus les trois projets intégrés (sample, custom_sample, kitchen_sink).
+#
+# La référence est celle de macOS. Le résultat de l'export peut dépendre du disque (medica nomme une image par un
+# chemin absolu de /Users/… qui n'existe que sur le Mac) : sur un autre système, EXPORT_RESULT.<os>.txt (os = linux…),
+# gardé seulement s'il diffère de celui de macOS, remplace EXPORT_RESULT.txt dans la comparaison. --update sur un
+# autre système n'écrit que ces fichiers-là pour les résultats d'export.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -38,7 +43,26 @@ record sample
 record custom_sample --custom-sample
 record kitchen_sink --all
 
+OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+[[ "$OS" == darwin ]] && OS=
+
 if (( UPDATE )); then
+  # Les résultats d'export propres à un système sont gardés ; hors de macOS, celui de macOS aussi.
+  for d in golden/code/*/; do
+    name=$(basename "$d")
+    [[ -d "$OUT/$name" ]] || continue
+    for f in "$d"EXPORT_RESULT.*.txt; do
+      [[ -f "$f" ]] && cp "$f" "$OUT/$name/"
+    done
+    if [[ -n "$OS" && -f "${d}EXPORT_RESULT.txt" ]]; then
+      if cmp -s "$OUT/$name/EXPORT_RESULT.txt" "${d}EXPORT_RESULT.txt"; then
+        rm -f "$OUT/$name/EXPORT_RESULT.$OS.txt"
+      else
+        mv "$OUT/$name/EXPORT_RESULT.txt" "$OUT/$name/EXPORT_RESULT.$OS.txt"
+      fi
+      cp "${d}EXPORT_RESULT.txt" "$OUT/$name/"
+    fi
+  done
   rm -rf golden/code
   mkdir -p golden/code
   cp -R "$OUT"/. golden/code/
@@ -46,7 +70,17 @@ if (( UPDATE )); then
   exit 0
 fi
 
-if diff -r golden/code "$OUT" > "$OUT.diff"; then
+EXPECTED=golden/code
+if [[ -n "$OS" ]]; then
+  EXPECTED=$(mktemp -d)
+  trap 'rm -rf "$OUT" "$OUT.diff" "$EXPECTED"' EXIT
+  cp -R golden/code/. "$EXPECTED"/
+  for f in "$EXPECTED"/*/EXPORT_RESULT."$OS".txt; do
+    [[ -f "$f" ]] && mv "$f" "$(dirname "$f")/EXPORT_RESULT.txt"
+  done
+fi
+
+if diff -r -x 'EXPORT_RESULT.*.txt' "$EXPECTED" "$OUT" > "$OUT.diff"; then
   echo "T5 OK : le code généré et les résultats d'export sont identiques à la référence."
 else
   echo "T5 ÉCHEC : différences avec la référence :"
