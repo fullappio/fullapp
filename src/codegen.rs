@@ -722,7 +722,10 @@ impl<'a> Gen<'a> {
     pub(crate) fn spec_style(&self, p: &Props, kind: Kind, prefix: &str) -> String {
         use crate::widget_specs as ws;
         let mut extra = vec![];
-        if let Some(size) = ws::opt(p, kind, &format!("{prefix}.size")) { extra.push(format!("fontSize: {size:.1}")); }
+        // Font Size, or the variable set on it (its ⚙).
+        let size_key = format!("{prefix}.size");
+        if p.bindings.contains_key(&size_key) { extra.push(format!("fontSize: {}", self.number(p, &size_key, 0.0))); }
+        else if let Some(size) = ws::opt(p, kind, &size_key) { extra.push(format!("fontSize: {size:.1}")); }
         if let Some(c) = self.spec_color(p, kind, &format!("{prefix}.color")) { extra.push(format!("color: {c}")); }
         let base = style(&ws::text(p, kind, &format!("{prefix}.style")));
         if extra.is_empty() { base } else { format!("{base}.override({})", extra.join(", ")) }

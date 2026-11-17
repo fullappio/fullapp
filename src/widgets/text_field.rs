@@ -8,8 +8,8 @@
 //! `inspector.widget_fields`, not props: `ADVANCED` lists them, `inspector::apply_advanced` adds them to the code
 //! (`special_argument`, `insert_advanced`); Min / Max Lines are drawn in the untitled group before the panel (`LEAD`).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Initial Value (bound to "value") and of the custom styles'
-//! Font Size are shown and saved, never exported; a fixed width isn't exported (only a width from a variable is).
+//! Initial Value's ⚙ is bound to "value"; a fixed width (in pixels or %) is a SizedBox around the field, a width from
+//! a variable the one `Gen::node_inner` writes.
 
 use super::panel::{Cell, Editor, PanelCtx, Row, Section};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_FAMILY_ROW, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, OVERFLOW_ROW, SHADOWS, SIZE_COLOR_ROW,
@@ -18,7 +18,7 @@ use super::{choice_from, choice_value, color_from, color_value, from, spec_prop,
 use crate::app::MUTED;
 use crate::codegen::{dart_str, edge, focus_border_props, icon, style, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, Props, TextAlignment, Trigger, VarType};
+use crate::model::{ColorRef, Kind, Node, Props, SizeMode, TextAlignment, Trigger, VarType};
 use crate::right::{color_chip, dropdown, number_box, optional_box, padding_editor_labeled, size_mode, spec_ui, switch_line};
 use crate::widget_specs::{h, r, F, R};
 use egui::{RichText, Ui};
@@ -67,7 +67,7 @@ macro_rules! bool_prop {
 static PROPS: [PropSpec; 45] = [
     // Not `value`: the stored `value` is another field (a number), which its ⚙ is bound to.
     PropSpec { name: "initialValue", label: "Initial Value", ty: PropType::Text, optional: false,
-        help: "Flutter's initialValue: the text at the start, until the person types (the page keeps it); its ⚙ (\"value\") isn't exported",
+        help: "Flutter's initialValue: the text at the start, until the person types (the page keeps it); its ⚙ is binding \"value\"",
         binding: Some("value"), fields: &["text_field.initial_value"],
         get: |p| json!(p.text_field.initial_value), set: |p, v| { p.text_field.initial_value = from("initialValue", v)?; Ok(()) } },
     PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE },
@@ -90,18 +90,18 @@ static PROPS: [PropSpec; 45] = [
     bool_prop!("alignLabelWithHint", "Align Label With Hint", "", text_field.align_label_with_hint),
     spec_prop!("customLabelStyle", "Custom Label Style", PropType::Bool, SpecValue::Bool, "label.custom", None, "labelStyle from the three props below while on; null: off (Label Medium)"),
     spec_prop!("labelThemeStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "label.style", None, "with customLabelStyle: a theme text style; null: Label Medium"),
-    spec_prop!("labelFontSize", "Font Size", PropType::Number, SpecValue::Number, "label.size", Some("label.size"), "with customLabelStyle; null or \"\": the style's (its ⚙ isn't exported)"),
+    spec_prop!("labelFontSize", "Font Size", PropType::Number, SpecValue::Number, "label.size", Some("label.size"), "with customLabelStyle; null or \"\": the style's"),
     spec_prop!("labelColor", "Text Color", PropType::Color, SpecValue::Color, "label.color", Some("label.color"), "with customLabelStyle; null or \"\": the style's"),
     // Not `hint`: the stored `hint` is the field it is kept in.
     PropSpec { name: "hintText", label: "Hint Text", ty: PropType::Text, optional: false, help: "InputDecoration's hintText, shown while empty; \"\" for none", binding: Some("hint"),
         fields: &["hint"], get: |p| json!(p.hint), set: |p, v| { p.hint = from("hintText", v)?; Ok(()) } },
     spec_prop!("customHintStyle", "Custom Hint Style", PropType::Bool, SpecValue::Bool, "hint.custom", None, "hintStyle from the three props below while on; null: off"),
     spec_prop!("hintThemeStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "hint.style", None, "with customHintStyle: a theme text style; null: Label Medium"),
-    spec_prop!("hintFontSize", "Font Size", PropType::Number, SpecValue::Number, "hint.size", Some("hint.size"), "with customHintStyle; null or \"\": the style's (its ⚙ isn't exported)"),
+    spec_prop!("hintFontSize", "Font Size", PropType::Number, SpecValue::Number, "hint.size", Some("hint.size"), "with customHintStyle; null or \"\": the style's"),
     spec_prop!("hintColor", "Text Color", PropType::Color, SpecValue::Color, "hint.color", Some("hint.color"), "with customHintStyle; null or \"\": the style's"),
     spec_prop!("customErrorStyle", "Custom Error Style", PropType::Bool, SpecValue::Bool, "error.custom", None, "errorStyle from the three props below while on; null: off"),
     spec_prop!("errorThemeStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "error.style", None, "with customErrorStyle: a theme text style; null: Body Small"),
-    spec_prop!("errorFontSize", "Font Size", PropType::Number, SpecValue::Number, "error.size", Some("error.size"), "with customErrorStyle; null or \"\": the style's (its ⚙ isn't exported)"),
+    spec_prop!("errorFontSize", "Font Size", PropType::Number, SpecValue::Number, "error.size", Some("error.size"), "with customErrorStyle; null or \"\": the style's"),
     spec_prop!("errorColor", "Text Color", PropType::Color, SpecValue::Color, "error.color", Some("error.color"), "with customErrorStyle; null: Error; \"\": the style's"),
     PropSpec { name: "borderType", label: "Input Border Type", ty: PropType::Choice(&["outline", "underline", "none"]), optional: true,
         help: "the enabled, focused and error borders: OutlineInputBorder, UnderlineInputBorder or InputBorder.none; null: outline", binding: None, fields: &["text_field.border_type"],
@@ -268,13 +268,20 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         TextAlignment::Justify => Some("TextAlign.justify"),
         TextAlignment::Start => None,
     };
-    call.arg("initialValue", format!("(_ffValues['{}'] ?? {}).toString()", n.id, dart_str(&p.text_field.initial_value)))
+    // Initial Value, or its variable (⚙ "value").
+    let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(&p.text_field.initial_value));
+    let field = call.arg("initialValue", format!("(_ffValues['{}'] ?? {initial}).toString()", n.id))
         .arg("focusNode", format!("_ffFocus['{}']", n.id))
         .arg_callback("onChanged", "(v) async {".into(), changed.lines().map(String::from).collect())
         .arg("obscureText", if eye { format!("!{visible}") } else { p.obscure.to_string() })
         .arg_call("decoration", decoration(g, n, eye.then_some(visible.as_str())))
         .arg("style", g.text_style_code(p, &base))
-        .arg_if(align.is_some(), "textAlign", || align.unwrap_or_default().to_string())
+        .arg_if(align.is_some(), "textAlign", || align.unwrap_or_default().to_string());
+    // A fixed width (pixels or % of the screen); a width from a variable is Gen::node_inner's SizedBox.
+    match g.dimension(p, "width", p.width_mode, p.width) {
+        Some(w) if p.width_mode == SizeMode::Fixed && !p.bindings.contains_key("width") => Call::new("SizedBox").inline(format!("width: {w}")).child_inline(field),
+        _ => field,
+    }
 }
 
 /// InputDecoration: the eye icon (`visible`, its flag, with a password toggle), label, styles, hint, the borders,
@@ -308,7 +315,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
     };
     let focus = if tf.focus_border_color == ColorRef::None { "FlutterFlowTheme.of(context).primary".to_string() } else { g.bound_color(p, "focus_border_color", &tf.focus_border_color) };
     let error = (tf.error_border_color != ColorRef::None).then(|| border(g.bound_color(p, "error_border_color", &tf.error_border_color)));
-    call.arg("labelText", g.bound_text(p, "label", &p.label))
+    call.arg_if(!p.label.is_empty() || p.bindings.contains_key("label"), "labelText", || g.bound_text(p, "label", &p.label))
         .arg("labelStyle", label_style)
         .arg_if(ws::on(p, k, "hint.custom"), "hintStyle", || g.spec_style(p, k, "hint"))
         .arg_if(ws::on(p, k, "error.custom"), "errorStyle", || g.spec_style(p, k, "error"))
@@ -447,5 +454,99 @@ mod tests {
         assert!(view["props"].get("spec").is_none() && view["props"].get("text_field").is_none(), "{view}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "borderType": "dashed" }) }).is_err());
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "contentPadding": [1, 2] }) }).is_err());
+    }
+
+    /// The project of the bug tests: a Double, a String and a Color variable.
+    fn bug_project() -> Project {
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("name", crate::model::VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF5722"));
+        p
+    }
+
+    fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+        n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+    }
+
+    /// The ⚙ of Font Size in the short custom styles (a RadioButton's selected text, a CheckboxGroup's unchecked
+    /// label, a TextField's label / hint / error) is exported, as the static size is (bug: shown and saved, never
+    /// exported).
+    #[test]
+    fn custom_style_font_size_variables_are_exported() {
+        let mut p = bug_project();
+        let mut radio = Node::new(Kind::RadioButton);
+        bind(&mut radio, "selected.size", "value", "Double");
+        let mut group = Node::new(Kind::CheckboxGroup);
+        bind(&mut group, "unchecked.size", "value", "Double");
+        let mut field = Node::new(Kind::TextField);
+        for key in ["label", "hint", "error"] {
+            field.props.spec.insert(format!("{key}.custom"), "true".into());
+            bind(&mut field, &format!("{key}.size"), "value", "Double");
+        }
+        p.pages[0].root.children = vec![radio, group, field];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        for expected in ["selectedTextStyle: FlutterFlowTheme.of(context).bodyMedium.override(fontSize: (FFAppState().value).toDouble(), color: FlutterFlowTheme.of(context).primaryText)",
+            "uncheckedTextStyle: FlutterFlowTheme.of(context).bodyMedium.override(fontSize: (FFAppState().value).toDouble())",
+            "labelStyle: FlutterFlowTheme.of(context).labelMedium.override(fontSize: (FFAppState().value).toDouble())",
+            "hintStyle: FlutterFlowTheme.of(context).labelMedium.override(fontSize: (FFAppState().value).toDouble())",
+            "errorStyle: FlutterFlowTheme.of(context).bodySmall.override(fontSize: (FFAppState().value).toDouble(), color: FlutterFlowTheme.of(context).error)"] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
+    }
+
+    /// Initial Value's ⚙ (binding "value") is the field's text at the start, until the person types (bug: the
+    /// panel's text was written instead).
+    #[test]
+    fn the_initial_value_variable_is_exported() {
+        let mut p = bug_project();
+        let mut field = Node::new(Kind::TextField);
+        field.props.text_field.initial_value = "typed".into();
+        bind(&mut field, "value", "name", "String");
+        let id = field.id;
+        let mut number = Node::new(Kind::TextField);
+        bind(&mut number, "value", "value", "Double");
+        let number_id = number.id;
+        p.pages[0].root.children = vec![field, number];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("initialValue: (_ffValues['{id}'] ?? FFAppState().name).toString(),")), "{code}");
+        assert!(code.contains(&format!("initialValue: (_ffValues['{number_id}'] ?? FFAppState().value).toString(),")), "{code}");
+    }
+
+    /// A fixed width (in pixels or in % of the screen) sizes the field, as a width from a variable does, once (bug:
+    /// only a width from a variable was exported).
+    #[test]
+    fn a_fixed_width_is_exported() {
+        let mut p = bug_project();
+        let mut fixed = Node::new(Kind::TextField);
+        fixed.props.width_mode = crate::model::SizeMode::Fixed;
+        fixed.props.width = 240.0;
+        let mut percent = Node::new(Kind::TextField);
+        percent.props.width_mode = crate::model::SizeMode::Fixed;
+        percent.props.width = 50.0;
+        percent.props.spec.insert("width_unit".into(), "%".into());
+        p.pages[0].root.children = vec![fixed, percent];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("SizedBox(width: 240.0, child:\n") && code.contains("SizedBox(width: MediaQuery.sizeOf(context).width * 0.50, child:\n"), "{code}");
+        let mut bound = Node::new(Kind::TextField);
+        bound.props.width_mode = crate::model::SizeMode::Fixed;
+        bind(&mut bound, "width", "value", "Double");
+        p.pages[0].root.children = vec![bound, Node::new(Kind::TextField)];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert_eq!(code.matches("SizedBox(").count(), 1, "{code}");
+    }
+
+    /// An empty label writes no labelText (bug: `labelText: ''`).
+    #[test]
+    fn an_empty_label_writes_no_label_text() {
+        let mut p = bug_project();
+        let mut field = Node::new(Kind::TextField);
+        field.props.label.clear();
+        let mut bound = Node::new(Kind::TextField);
+        bound.props.label.clear();
+        bind(&mut bound, "label", "name", "String");
+        p.pages[0].root.children = vec![field, bound];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(!code.contains("labelText: '',") && code.matches("labelText: ").count() == 1 && code.contains("labelText: FFAppState().name,"), "{code}");
     }
 }
