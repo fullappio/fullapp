@@ -823,6 +823,63 @@ Compositions (lues dans le Dart exporté, codegen.rs pour les aides FlutterFlow,
   RichText n'ont pas de clé (ce ne sont pas des widgets) : ils sortent de la liste des nœuds du cas. Les 95
   références existantes reviennent identiques.
 
+### 3.16 Étape 5 réalisée (défilement) : ce qui diffère de cette conception
+
+Migrés (`WidgetSpec.build`) : ListView, GridView, StaggeredView, PageView, Carousel, TabBar et PlaceholderWidget (la
+case d'une page : son enfant tel quel, ou `Container()`) ; Row / Column défilantes lisent maintenant l'offset du
+Runtime. T6 : 28 cas dans `scroll_cases()` (bloc 300), voir golden/canvas/README.md « Étape 5 ».
+
+- **Une seule primitive au lieu de ShrinkWrapList / Grid / FillViewport** : `Prim::Viewport(ViewportSpec)`
+  (`prim/viewport.rs`) = un viewport (`RenderShrinkWrappingViewport` si `shrink_wrap`, sinon `RenderViewport`, qui
+  prend `biggest`) autour d'un seul sliver dans son `SliverPadding`, comme `BoxScrollView.buildSlivers` l'écrit ; le
+  sliver est `SliverLayout::List | Grid | Masonry | Fill`. Tous les enfants sont mis en page (Flutter ne met en page
+  que ceux du viewport et de sa marge de cache : ceux qu'il construit ont les mêmes boîtes ; l'étendue estimée d'une
+  longue liste non entièrement construite peut différer, sans effet sur les boîtes). Pas de `reverse` ni de
+  `cacheExtent`. Intrinsèques : 0 (Flutter les refuse en debug). Erreurs : « Vertical viewport was given unbounded
+  height. » (sans `shrinkWrap` dans un axe non borné, ex. StaggeredView dans une Column défilante) et « … unbounded
+  width. » (axe croisé), repli = la plus petite taille permise.
+- **Offset** : `ScrollOffset::Pixels | Fraction | Page`, résolu à la mise en page contre `maxScrollExtent` (une
+  fraction de Scroll To ne peut se calculer qu'après) ; `ScrollView` le prend aussi. `BuildCx::scroll_offset` lit le
+  Runtime : `scroll_fraction` d'abord, puis `scroll` (dp) ; sans valeur, l'offset de départ de l'app : 0, la fin pour
+  un ListView « Start at End » (l'export y saute après la première image), la page initiale d'un PageView, d'un
+  TabBarView ou d'un Carousel (l'Active Page / Active Tab de l'éditeur en mode Builder, la page courante `RtVal.sel`
+  dans l'aperçu). `BuildCx::scrollable(node, box)` enregistre la vue que la molette déplace.
+- **Molette et rectangles** : `Placed` gagne `scroll_horizontal` ; le `Placed` d'un nœud est coupé aux vues
+  défilantes qui l'entourent (`paint::scroll_clip`), comme ceux que l'ancien moteur pose pour un widget non migré
+  (coupés à l'agrafe du peintre). Dans l'aperçu, la molette va déjà au `Placed` défilant le plus profond sous le
+  pointeur ; elle prend maintenant le défilement latéral pour une vue horizontale. Dans l'éditeur, interrupteur
+  allumé, la molette déplace la vue défilante sous le pointeur (offsets gardés dans `FlowApp.canvas_view_scroll`, remis
+  dans le Runtime de l'éditeur à chaque image) et le cadre seulement hors d'elle. PageView, TabBarView et Carousel
+  ne prennent pas la molette (on change de page par geste ou action, comme avant).
+- **Copies du builder** : inchangées (`editor::generated`, mode Builder seulement) ; les listes générées en lisent
+  les copies, l'aperçu et T6 non.
+- **ListView** : les séparateurs sont des enfants du sliver (`.divide(SizedBox(…))`, le composant séparateur dans
+  son `SizedBox`), le padding celui de `padding_code`. Réordonnable (liste générée) : sur Android et iOS, les
+  poignées par défaut sont l'élément entier, rien n'est dessiné (l'ancien canevas dessinait l'icône de bureau) ;
+  poignée Custom = `Stack(item, Positioned.fill(Align(centerEnd, composant)))`. Les composants écrits sans nœud
+  (séparateur, poignée) passent par le pont, sans `Placed` du nouveau moteur. L'Empty List Widget n'est pas abaissé.
+- **PageView** : `Container(width, height)` › `Stack` › [`Padding(margin)`] › viewport `Fill`, puis l'indicateur
+  `Align` › `Padding` › un `SizedBox` de la taille que calcule smooth_page_indicator 1.1.0 (`SlideEffect` ou
+  `ExpandingDotsEffect`) dont les points sont des boîtes décorées d'une `Stack`.
+- **TabBar** : composé comme `_TabBarState.build` de Material 3 (onglet = `Center(heightFactor: 1)` ›
+  `Padding(labelPadding)` › `SizedBox(46 | 72)` › `Center(widthFactor: 1)` › texte, `Padding(bottom:
+  indicatorWeight)`, `Expanded` sauf défilante), le texte des onglets au style du TabBar sans l'héritage
+  `bodyMedium` (le `DefaultTextStyle` de `_TabStyle` remplace celui du Material), l'indicateur (épaisseur
+  max(poids, 3), largeur du libellé) et le séparateur de 1 dp (`outlineVariant` du thème clair exporté) comme boîtes
+  décorées. Les onglets n'ont pas de `KeyedSubtree` dans l'export : T6 ne les mesure pas, mais ils restent
+  sélectionnables (`NodeBoxes` posés par le TabBar). Les styles bouton (FlutterFlowButtonTabBar) sont mis en page
+  comme l'indicateur (à vérifier contre ce widget généré).
+- **Carousel** (carousel_slider 5) : `Container` › `AspectRatio(16 / 9)` › viewport `Fill(viewportFraction)`, chaque
+  élément dans `[Center]` › `Transform.scale` › `Container(height: hauteur × MediaQuery.width × 9 / 16)`, la page
+  10000 + initiale en défilement infini (les éléments d'avant la page montrée la précèdent). L'agrandissement du
+  centre (`enlargeCenterPage`) est une transformation : ni dessinée ni dans les boîtes (l'étape 3 restante) ; T6 ne
+  teste que des carrousels sans agrandissement.
+- **Banc T6** : `canvas_test.dart` cherche les clés aussi hors scène (`skipOffstage: false` : un élément sorti du
+  viewport mais construit dans la marge de cache, ex. « Start at End ») ; la liste des nœuds d'un cas (`t6_cases.dart`)
+  ne garde que ceux dont l'export écrit la clé (pas les onglets) et que Flutter construit (pas les pages non montrées
+  d'un PageView, d'un TabBar, ni les éléments d'un Carousel hors de la vue). Les 95 références existantes reviennent
+  à l'identique.
+
 ---
 
 ## 4 · Estimation et risques

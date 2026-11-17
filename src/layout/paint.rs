@@ -149,7 +149,7 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>,
         Prim::Stack(s) => s.clip && b.overflow == Some(Overflow::Visual),
         Prim::Wrap(w) => w.clip && b.overflow == Some(Overflow::Visual),
         Prim::Flex(f) => f.clip && matches!(b.overflow, Some(Overflow::Flex { .. })),
-        Prim::ScrollView { .. } => b.overflow == Some(Overflow::Visual),
+        Prim::ScrollView { .. } | Prim::Viewport(_) => b.overflow == Some(Overflow::Visual),
         Prim::Paragraph(_) => matches!(b.overflow, Some(Overflow::Text { .. })),
         _ => false,
     };
@@ -353,7 +353,15 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 }
                 Some(Frame::None) | None => {}
             },
-            Op::Legacy { node, rect, depth } => r.draw(node, to_screen(*rect), *depth),
+            Op::Legacy { node, rect, depth } => {
+                // Its `Placed` are cut to the clips around it (a widget scrolled out of its list's view).
+                let before = r.out.len();
+                r.draw(node, to_screen(*rect), *depth);
+                let clip = r.painter.clip_rect();
+                for p in &mut r.out[before..] {
+                    p.rect = p.rect.intersect(clip);
+                }
+            }
             Op::Hint { node, rect } => {
                 r.draw_hint(node, to_screen(*rect));
             }
@@ -534,8 +542,10 @@ fn hatch(painter: &egui::Painter, rc: egui::Rect, s: f32) {
 }
 
 /// The `Placed` of the nodes the new engine built (the old renderer adds those it draws itself), `origin` being the
-/// root's top left on the screen. Each takes its box under the `Align` (§ 3.5) and its scroll view's extent.
+/// root's top left on the screen. Each takes its box under the `Align` (§ 3.5), cut to the scroll views around it
+/// (what is scrolled out of view can't be hovered or picked), and its own scroll view's extent and axis.
 pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Vec<Placed> {
+    let to_screen = |r: Rect| egui::Rect::from_min_size(origin + vec2(r.x as f32 * s, r.y as f32 * s), vec2(r.w as f32 * s, r.h as f32 * s));
     cx.nodes
         .iter()
         .filter(|n| !n.legacy)
@@ -551,32 +561,60 @@ pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Ve
                     (Offset::new(x0, y0), super::geom::Size::new(x1 - x0, y1 - y0))
                 }
             };
-            let extent = scroll_extent(cx, n.own);
+            let mut rect = to_screen(Rect::from_origin_size(at, size));
+            if let Some(clip) = scroll_clip(cx, n.placed) {
+                rect = rect.intersect(to_screen(clip));
+            }
+            let (extent, horizontal) = scroll_of(cx, n.id, n.own);
             Placed {
                 id: n.id,
                 kind: n.kind,
-                rect: egui::Rect::from_min_size(origin + vec2(at.x as f32 * s, at.y as f32 * s), vec2(size.w as f32 * s, size.h as f32 * s)),
+                rect,
                 depth: base_depth + n.depth,
                 accepts: n.accepts,
                 in_component: n.in_component,
                 scroll_extent: extent as f32,
+                scroll_horizontal: horizontal,
             }
         })
         .collect()
 }
 
-/// A scroll view at the top of a widget's own composition (a scrollable Row or Column).
-fn scroll_extent(cx: &BuildCx, own: BoxId) -> f64 {
-    let mut id = own;
+/// The visible part of the scroll views around a box (dp from the root), if any.
+pub fn scroll_clip(cx: &BuildCx, id: BoxId) -> Option<Rect> {
+    let mut clip: Option<Rect> = None;
+    let mut cur = cx.tree.node(id).parent;
+    while let Some(a) = cur {
+        let b = cx.tree.node(a);
+        if matches!(b.prim, Prim::ScrollView { .. } | Prim::Viewport(_)) {
+            let r = Rect::from_origin_size(cx.tree.global_offset(a), b.size);
+            clip = Some(match clip {
+                None => r,
+                Some(c) => {
+                    let (x0, y0) = (c.x.max(r.x), c.y.max(r.y));
+                    Rect::new(x0, y0, (c.right().min(r.right()) - x0).max(0.0), (c.bottom().min(r.bottom()) - y0).max(0.0))
+                }
+            });
+        }
+        cur = b.parent;
+    }
+    clip
+}
+
+/// How far a node's scroll view scrolls and along which axis (horizontal = true): the one its `build` recorded,
+/// else one at the top of its own composition.
+fn scroll_of(cx: &BuildCx, node: u64, own: BoxId) -> (f64, bool) {
+    let mut id = cx.scrolls.get(&node).copied().unwrap_or(own);
     loop {
         let b = cx.tree.node(id);
-        match b.prim {
-            Prim::ScrollView { .. } => return b.scroll_extent,
+        match &b.prim {
+            Prim::ScrollView { axis, .. } => return (b.scroll_extent, *axis == Axis::Horizontal),
+            Prim::Viewport(v) => return (b.scroll_extent, v.axis == Axis::Horizontal),
             Prim::IntrinsicHeight | Prim::IntrinsicWidth { .. } | Prim::Proxy => match b.children.first() {
                 Some(c) => id = *c,
-                None => return 0.0,
+                None => return (0.0, false),
             },
-            _ => return 0.0,
+            _ => return (0.0, false),
         }
     }
 }

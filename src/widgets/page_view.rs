@@ -36,7 +36,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The import of the dots, prefixed as PageViewCodeGen writes them.
@@ -294,6 +294,92 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { c = c.arg("width", w); }
     if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { c = c.arg("height", h); }
     c.arg_call("child", Call::new("Stack").arg_list("children", children))
+}
+
+/// The page a PageView or a Carousel shows: the running page (the runtime's selection) in the preview, else the
+/// editor's Active Page, else the Initial Page; at most the last.
+pub fn shown_page(cx: &crate::layout::BuildCx, n: &Node, initial: usize, count: usize) -> usize {
+    let active = if cx.preview() { None } else { n.props.spec.get("active_page").and_then(|v| v.parse::<usize>().ok()) };
+    let running = if cx.preview() { cx.rt.vals.get(&n.id).and_then(|v| v.sel) } else { None };
+    running.or(active).unwrap_or(initial).min(count.saturating_sub(1))
+}
+
+/// smooth_page_indicator 1.1.0: `calculateSize` of the dots (`SlideEffect`, or `ExpandingDotsEffect` above an
+/// expansion factor of 1) in a `RotatedBox` when vertical, each dot a decorated box of a `Stack` (paint only).
+fn indicator(cx: &mut crate::layout::BuildCx, n: &Node, count: usize, page: usize) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::tree::{Border, BorderSide, Decoration, Paint, Positioned};
+    let v = &n.props.page_view;
+    let (w, h, gap) = (v.dot_width as f64, v.dot_height as f64, v.spacing as f64);
+    let expanding = v.expansion_factor > 1.0;
+    let factor = v.expansion_factor as f64;
+    let along = if expanding { (w + gap) * (count as f64 - 1.0) + factor * w } else { w * count as f64 + gap * (count as f64 - 1.0) };
+    // (start, length) of each dot along the indicator, the active one last (drawn over the others).
+    let mut dots: Vec<(f64, f64, bool)> = Vec::new();
+    if expanding {
+        let mut at = 0.0;
+        for i in 0..count {
+            let len = if i == page { factor * w } else { w };
+            dots.push((at, len, i == page));
+            at += len + gap;
+        }
+    } else {
+        dots.extend((0..count).map(|i| (i as f64 * (w + gap), w, false)));
+        dots.push((page as f64 * (w + gap), w, true));
+    }
+    let (active, idle) = (cx.color(&v.active_color), cx.color(&v.inactive_color));
+    let radius = v.radius as f64;
+    let mut kids = Vec::new();
+    for (start, len, on) in dots {
+        let color = if on { active } else { idle };
+        let d = Decoration {
+            color: (!v.outline).then_some(color),
+            border: v.outline.then(|| Border::all(1.0, color)).map(|mut b| { for s in [&mut b.left, &mut b.top, &mut b.right, &mut b.bottom] { *s = BorderSide { stroke_align: 0.0, ..*s }; } b }),
+            border_radius: Some([radius.min(len / 2.0).min(h / 2.0); 4]),
+            ..Default::default()
+        };
+        let dot = compose::proxy(&mut cx.tree, Paint::Decoration(d, Default::default()), None, "Dot");
+        let pos = if v.vertical {
+            Positioned { left: Some(0.0), top: Some(start), width: Some(h), height: Some(len), ..Default::default() }
+        } else {
+            Positioned { left: Some(start), top: Some(0.0), width: Some(len), height: Some(h), ..Default::default() }
+        };
+        kids.push(compose::positioned(&mut cx.tree, pos, dot));
+    }
+    let stack = compose::stack(&mut cx.tree, Default::default(), &kids);
+    let (bw, bh) = if v.vertical { (h, along) } else { (along, h) };
+    compose::sized_box(&mut cx.tree, Some(bw.max(0.0)), Some(bh.max(0.0)), Some(stack))
+}
+
+/// `code()` lowered (conception § 3.5, step 5): `Container(width:, height:)` › `Stack` › [`Padding(margin)`] ›
+/// `PageView(scrollDirection:, children:)` (a `RenderViewport` around `SliverFillViewport`: each page tight to the
+/// viewport, the shown page in view), then `Align(indicator alignment)` › `Padding(indicator padding)` › the dots.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::{Alignment, Axis, Edges};
+    use crate::layout::prim::{ScrollOffset, SliverLayout, StackSpec, ViewportSpec};
+    let p = &n.props;
+    let v = &p.page_view;
+    let edges = |e: [f32; 4]| Edges::ltrb(e[0] as f64, e[1] as f64, e[2] as f64, e[3] as f64);
+    let pages: Vec<_> = if n.inspector.dynamic.is_some() { cx.children(n) } else { n.children.iter().map(|c| cx.child(c)).collect() };
+    let count = pages.len();
+    let page = shown_page(cx, n, v.initial_index as usize, count);
+    let axis = if v.vertical { Axis::Vertical } else { Axis::Horizontal };
+    let spec = ViewportSpec { axis, shrink_wrap: false, padding: Edges::ZERO, sliver: SliverLayout::Fill { fraction: 1.0, pad_ends: true }, offset: ScrollOffset::Page(page as f64) };
+    let mut view = compose::viewport(&mut cx.tree, spec, &pages, "PageView");
+    if v.margin != [0.0; 4] {
+        view = compose::padding(&mut cx.tree, edges(v.margin), Some(view));
+    }
+    let mut children = vec![view];
+    if v.show_indicator {
+        let dots = indicator(cx, n, n.children.len().max(count), page);
+        let padded = compose::padding(&mut cx.tree, edges(v.indicator_padding), Some(dots));
+        children.push(compose::align(&mut cx.tree, Alignment::new(v.indicator_x as f64, v.indicator_y as f64), Some(padded)));
+    }
+    let stack = compose::stack(&mut cx.tree, StackSpec::default(), &children);
+    let width = cx.dimension(p, "width", p.width_mode, p.width);
+    let height = cx.dimension(p, "height", p.height_mode, p.height);
+    compose::container(&mut cx.tree, ContainerSpec { width, height, child: Some(stack), ..Default::default() })
 }
 
 #[cfg(test)]

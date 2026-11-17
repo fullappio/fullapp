@@ -279,6 +279,8 @@ pub struct FlowApp {
     pub collapsed: HashSet<u64>,
     pub selected_type: usize,
     pub canvas_scroll: f32,
+    /// The editor's offset of each scroll view of the exact canvas (dp), what the wheel moved (conception § 3.8).
+    pub canvas_view_scroll: std::collections::HashMap<u64, f32>,
     pub screenshot: Option<(PathBuf, u32)>,
     pub no_save: bool,
     pub palette_list: bool,
@@ -464,6 +466,7 @@ impl FlowApp {
             collapsed: HashSet::new(),
             selected_type: 0,
             canvas_scroll: 0.0,
+            canvas_view_scroll: Default::default(),
             screenshot: screenshot.map(|p| (p, 0)),
             no_save: false,
             palette_list: false,

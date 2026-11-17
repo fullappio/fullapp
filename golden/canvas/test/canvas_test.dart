@@ -52,7 +52,8 @@ void main() {
 Future<void> boxes(WidgetTester tester, T6Case c) async {
   final lines = <String>[];
   for (final MapEntry(key: id, value: kind) in c.nodes.entries) {
-    final finder = find.byKey(ValueKey('$id'));
+    // Offstage too: a list's item scrolled out of view but still built (in the cache extent) has its box.
+    final finder = find.byKey(ValueKey('$id'), skipOffstage: false);
     expect(finder, findsOneWidget, reason: 'node $id ($kind)');
     final r = tester.getRect(finder);
     lines.add('  {"id": $id, "kind": "$kind", "rect": [${r.left}, ${r.top}, ${r.width}, ${r.height}]}');

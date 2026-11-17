@@ -131,7 +131,17 @@ pub fn wrap(t: &mut BoxTree, spec: WrapSpec, children: &[BoxId]) -> BoxId {
 
 /// `SingleChildScrollView(scrollDirection: axis)` at a scroll offset.
 pub fn scroll_view(t: &mut BoxTree, axis: super::geom::Axis, offset: f64, child: Option<BoxId>) -> BoxId {
+    scroll_view_at(t, axis, super::prim::ScrollOffset::Pixels(offset), child)
+}
+
+/// `SingleChildScrollView(scrollDirection: axis)` where the runtime has it.
+pub fn scroll_view_at(t: &mut BoxTree, axis: super::geom::Axis, offset: super::prim::ScrollOffset, child: Option<BoxId>) -> BoxId {
     single(t, Prim::ScrollView { axis, offset }, child, "SingleChildScrollView")
+}
+
+/// A scroll view on slivers (`ListView`, `GridView`, `PageView`…) with its children.
+pub fn viewport(t: &mut BoxTree, spec: super::prim::ViewportSpec, children: &[BoxId], flutter: &'static str) -> BoxId {
+    multi(t, Prim::Viewport(spec), children, flutter)
 }
 
 /// `Text` (`RichText` → `RenderParagraph`) with the defaults of `Text`.

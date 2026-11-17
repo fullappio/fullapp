@@ -31,7 +31,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &[],
     sections: &SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 pub static TAB: WidgetSpec = WidgetSpec {
@@ -708,6 +708,163 @@ fn tab_code(g: &Gen, tab: &Node) -> Call {
             c
         }
     }
+}
+
+/// Material 3's `_TabsPrimaryDefaultsM3.indicatorWeight` for a label-sized indicator (the effective thickness is the
+/// larger of it and the TabBar's `indicatorWeight`).
+const M3_INDICATOR_THICKNESS: f64 = 3.0;
+/// `ColorScheme.fromSeed(Color(0xff6750a4)).outlineVariant` (the exported light theme's divider under the tabs).
+const M3_OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;
+
+/// One tab of the bar (tabs.dart `Tab.build` inside `_TabBarState.build`): `Center(heightFactor: 1)` ›
+/// `Padding(labelPadding)` › `SizedBox(height: 46 | 72)` › `Center(widthFactor: 1)` › the label (a `Column` of
+/// the icon and the text with both), in a `Stack` with the label-sized indicator when selected, under
+/// `Padding(bottom: indicatorWeight)`.
+fn tab_box(cx: &mut crate::layout::BuildCx, bar: &Node, tab: &Node, selected: bool, weight: f64, text_and_icon: bool) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::geom::{Alignment, Axis, Edges, Size};
+    use crate::layout::prim::{FlexSpec, LeafRule, MainAxisAlignment, MainAxisSize, ParagraphBox, StackSpec, TextOverflow, TextWidthBasis};
+    use crate::layout::text::ParagraphSpec;
+    use crate::layout::tree::{Decoration, Paint, Positioned};
+    let p = &bar.props;
+    let t = &p.tab_bar;
+    // `_TabStyle`: the label style replaces the DefaultTextStyle (no Material bodyMedium below it).
+    let mut style = p.clone();
+    if !selected && t.custom_unselected_style {
+        style.style = t.unselected_style.clone();
+    }
+    style.color = if selected {
+        if p.color == ColorRef::None { ColorRef::theme("Primary") } else { p.color.clone() }
+    } else {
+        t.unselected_label_color.clone()
+    };
+    let text = crate::render::resolve_text(cx.project, cx.rt, &tab.props.text);
+    let mut span = crate::layout::style::span(cx, &style, text);
+    span.letter_spacing = None;
+    span.height = None;
+    span.leading_distribution = None;
+    let mut spec = ParagraphSpec::new(vec![span]);
+    spec.text_scale = cx.media.text_scale;
+    let label_width = cx.text.shape(&spec).max_intrinsic_width();
+    let paragraph = ParagraphBox::new(cx.text, spec, false, TextOverflow::Fade, TextWidthBasis::Parent);
+    let text_box = compose::paragraph(&mut cx.tree, paragraph);
+    cx.tree.node_mut(text_box).origin.flutter = "Text";
+    let tp = &tab.props;
+    let icon = (!tp.icon.is_empty()).then(|| compose::leaf(&mut cx.tree, LeafRule::Fixed(Size::square(tp.icon_size as f64))));
+    let margin = Edges::ltrb(tp.padding[0] as f64, tp.padding[1] as f64, tp.padding[2] as f64, tp.padding[3] as f64);
+    let (own, own_height) = match icon {
+        // `Row(mainAxisAlignment: center, children: [Padding(iconMargin, Icon), Tab(text)])`.
+        Some(icon) if tp.icon_inline => {
+            let icon = compose::padding(&mut cx.tree, margin, Some(icon));
+            let centered = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), None, Some(text_box));
+            let tab = compose::sized_box(&mut cx.tree, None, Some(46.0), Some(centered));
+            let spec = FlexSpec { direction: Axis::Horizontal, main_axis_size: MainAxisSize::Max, main_axis_alignment: MainAxisAlignment::Center, ..FlexSpec::default() };
+            (compose::flex(&mut cx.tree, spec, &[icon, tab]), 46.0)
+        }
+        Some(icon) => {
+            // `iconMargin`, or Material 3's `EdgeInsets.only(bottom: 2)`.
+            let m = if tp.padding == [0.0; 4] { Edges::ltrb(0.0, 0.0, 0.0, 2.0) } else { margin };
+            let icon = compose::padding(&mut cx.tree, m, Some(icon));
+            let spec = FlexSpec { direction: Axis::Vertical, main_axis_alignment: MainAxisAlignment::Center, ..FlexSpec::default() };
+            let column = compose::flex(&mut cx.tree, spec, &[icon, text_box]);
+            let centered = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), None, Some(column));
+            (compose::sized_box(&mut cx.tree, None, Some(72.0), Some(centered)), 72.0)
+        }
+        None => {
+            let centered = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), None, Some(text_box));
+            (compose::sized_box(&mut cx.tree, None, Some(46.0), Some(centered)), 46.0)
+        }
+    };
+    cx.tree.node_mut(own).origin.flutter = "Tab";
+    let mut padding = match &t.label_padding {
+        Some(e) => Edges::ltrb(e[0] as f64, e[1] as f64, e[2] as f64, e[3] as f64),
+        None => Edges::symmetric(16.0, 0.0),
+    };
+    if text_and_icon && own_height == 46.0 {
+        padding = padding.add(Edges::symmetric(0.0, 13.0));
+    }
+    let padded = compose::padding(&mut cx.tree, padding, Some(own));
+    let center = compose::align_factors(&mut cx.tree, Alignment::CENTER, None, Some(1.0), Some(padded));
+    let semantics = compose::leaf(&mut cx.tree, LeafRule::Smallest);
+    let mut stack_children = vec![center, semantics];
+    if selected && t.style == TabBarStyle::Indicator {
+        // `UnderlineTabIndicator` of the label's width at the bottom of the bar, its top corners rounded by 3.
+        let thickness = weight.max(M3_INDICATOR_THICKNESS);
+        let d = Decoration { color: Some(cx.color(&t.indicator_color)), border_radius: Some([3.0, 3.0, 0.0, 0.0]), ..Default::default() };
+        let line = compose::proxy(&mut cx.tree, Paint::Decoration(d, Default::default()), None, "UnderlineTabIndicator");
+        let line = compose::sized_box(&mut cx.tree, Some(label_width), None, Some(line));
+        let line = compose::align(&mut cx.tree, Alignment::CENTER, Some(line));
+        let pos = Positioned { left: Some(padding.left), right: Some(padding.right), bottom: Some(weight - thickness), height: Some(thickness), ..Default::default() };
+        stack_children.push(compose::positioned(&mut cx.tree, pos, line));
+    }
+    let stack = compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &stack_children);
+    let b = compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 0.0, weight), Some(stack));
+    let b = compose::proxy(&mut cx.tree, Paint::None, Some(b), "InkWell");
+    // The tab is a node of the project: selectable on the canvas, though the export gives it no key.
+    cx.nodes.push(crate::layout::build::NodeBoxes {
+        id: tab.id, kind: tab.kind, outer: center, placed: center, own, depth: cx.depth, accepts: false, in_component: cx.in_component, legacy: false,
+    });
+    b
+}
+
+/// `code()` lowered (conception § 3.5, step 5): `DefaultTabController` › `Column(children: [Align(Alignment(x, 0),
+/// TabBar(…)), Expanded(TabBarView(children: pages))])` (the bar last when at the bottom). The bar is Material 3's
+/// TabBar (tabs.dart `_TabBarState.build`): its tabs in a `Flex` (each `Expanded`, or in a horizontal
+/// `SingleChildScrollView` when scrollable), the 1 dp divider and the indicator painted; the TabBarView a
+/// `PageView` (each page tight to it, the shown tab's in view). The button styles (FlutterFlowButtonTabBar) are laid
+/// out the same way.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::geom::{Alignment, Axis, Edges};
+    use crate::layout::prim::{FlexSpec, MainAxisSize, ScrollOffset, SliverLayout, StackSpec, ViewportSpec};
+    use crate::layout::tree::{Decoration, Paint, Positioned};
+    let p = &n.props;
+    let t = &p.tab_bar;
+    let (tabs, pages) = crate::model::tab_bar_parts(n);
+    let count = tabs.len().max(1);
+    // The running tab in the preview, the editor's Active Tab otherwise (`Renderer::tab_index`).
+    let shown = if cx.preview() { cx.rt.vals.get(&n.id).and_then(|v| v.sel).unwrap_or(t.initial_index as usize) } else { t.active }.min(count - 1);
+    let weight = if t.indicator_weight > 0.0 { t.indicator_weight as f64 } else { 2.0 };
+    let text_and_icon = tabs.iter().any(|tab| !tab.props.icon.is_empty() && !tab.props.icon_inline);
+    cx.depth += 1;
+    let mut tab_boxes = Vec::with_capacity(tabs.len());
+    for (i, tab) in tabs.iter().enumerate() {
+        let b = tab_box(cx, n, tab, i == shown, weight, text_and_icon);
+        tab_boxes.push(if t.scrollable { b } else { compose::expanded(&mut cx.tree, 1, b) });
+    }
+    cx.depth -= 1;
+    let label_bar = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Horizontal, main_axis_size: if t.scrollable { MainAxisSize::Min } else { MainAxisSize::Max }, ..FlexSpec::default() }, &tab_boxes);
+    // The divider the indicator painter (or `_DividerPainter`) draws along the bottom.
+    let divider = compose::proxy(&mut cx.tree, Paint::Decoration(Decoration { color: Some(M3_OUTLINE_VARIANT), ..Default::default() }, Default::default()), None, "Divider");
+    let divider = compose::positioned(&mut cx.tree, Positioned { left: Some(0.0), right: Some(0.0), bottom: Some(0.0), height: Some(1.0), ..Default::default() }, divider);
+    let edges = |e: [f32; 4]| Edges::ltrb(e[0] as f64, e[1] as f64, e[2] as f64, e[3] as f64);
+    let free = StackSpec { clip: false, ..StackSpec::default() };
+    let mut bar = if t.scrollable {
+        let inner = if t.padding != [0.0; 4] { compose::padding(&mut cx.tree, edges(t.padding), Some(label_bar)) } else { label_bar };
+        let scroll = compose::scroll_view(&mut cx.tree, Axis::Horizontal, 0.0, Some(inner));
+        // Material 3: `Align(heightFactor: 1, alignment: start | center)` over the divider.
+        let alignment = if t.style != TabBarStyle::Indicator || t.alignment <= -1.0 { Alignment::CENTER_LEFT } else { Alignment::CENTER };
+        let align = compose::align_factors(&mut cx.tree, alignment, None, Some(1.0), Some(scroll));
+        compose::stack(&mut cx.tree, free, &[divider, align])
+    } else {
+        let b = compose::stack(&mut cx.tree, free, &[divider, label_bar]);
+        if t.padding != [0.0; 4] { compose::padding(&mut cx.tree, edges(t.padding), Some(b)) } else { b }
+    };
+    cx.tree.node_mut(bar).origin.flutter = "TabBar";
+    bar = compose::align(&mut cx.tree, Alignment::new(t.alignment as f64, 0.0), Some(bar));
+    // `TabBarView` › `PageView`: each page tight to the view.
+    let mut page_boxes = Vec::with_capacity(tabs.len());
+    for i in 0..tabs.len() {
+        page_boxes.push(match pages.get(i) {
+            Some(page) => cx.child(page),
+            None => compose::container(&mut cx.tree, Default::default()),
+        });
+    }
+    let spec = ViewportSpec { axis: Axis::Horizontal, shrink_wrap: false, padding: Edges::ZERO, sliver: SliverLayout::Fill { fraction: 1.0, pad_ends: true }, offset: ScrollOffset::Page(shown as f64) };
+    let view = compose::viewport(&mut cx.tree, spec, &page_boxes, "TabBarView");
+    let view = compose::expanded(&mut cx.tree, 1, view);
+    let children = if t.at_bottom { [view, bar] } else { [bar, view] };
+    compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, ..FlexSpec::default() }, &children)
 }
 
 #[cfg(test)]

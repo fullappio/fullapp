@@ -30,7 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// A switch or a number of the Carousel's settings (`carousel.<field>`).
@@ -161,6 +161,72 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { container = container.arg("width", w); }
     if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { container = container.arg("height", h); }
     container.arg_call("child", slider)
+}
+
+/// `Curves.easeOut` (`Cubic(0.0, 0.0, 0.58, 1.0).transform`, curves.dart): the carousel's enlargement curve.
+fn ease_out(t: f64) -> f64 {
+    let cubic = |a: f64, b: f64, m: f64| 3.0 * a * (1.0 - m) * (1.0 - m) * m + 3.0 * b * (1.0 - m) * m * m + m * m * m;
+    if t <= 0.0 || t >= 1.0 {
+        return t.clamp(0.0, 1.0);
+    }
+    let (mut start, mut end) = (0.0f64, 1.0f64);
+    loop {
+        let mid = (start + end) / 2.0;
+        let estimate = cubic(0.0, 0.58, mid);
+        if (t - estimate).abs() < 0.001 {
+            return cubic(0.0, 1.0, mid);
+        }
+        if estimate < t { start = mid } else { end = mid }
+    }
+}
+
+/// `code()` lowered (conception § 3.5, step 5): `Container(width:, height:)` › `CarouselSlider` (carousel_slider
+/// 5): `AspectRatio(16 / 9)` › `PageView(viewportFraction:, padEnds: true)` (each page tight to its share of the
+/// view, the shown one centred), each item in `[Center]` › `Transform.scale(distortion)` › `Container(height:
+/// distortion × MediaQuery width × 9 / 16)` (`width:` when vertical). With Enable Infinite Scroll the pages before
+/// the shown one hold the last items (the carousel starts at page 10000 + Initial Page). The enlargement's scale is
+/// paint only: the boxes of the items next to the shown one are not scaled yet (step 3's transforms).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::{Axis, Edges};
+    use crate::layout::prim::{ScrollOffset, SliverLayout, ViewportSpec};
+    use crate::layout::tree::Paint;
+    let p = &n.props;
+    let c = &p.carousel;
+    let items: Vec<&Node> = n.children.iter().collect();
+    let count = items.len();
+    let shown = super::page_view::shown_page(cx, n, c.initial_index as usize, count.max(1));
+    // The pages in order and the page shown: around the shown item when infinite.
+    let (order, page): (Vec<usize>, usize) = if c.loop_items && count > 0 {
+        let before = (count - 1) / 2;
+        ((0..count).map(|k| (shown + count + k - before) % count).collect(), before)
+    } else {
+        ((0..count).collect(), shown)
+    };
+    let fraction = c.viewport_fraction as f64;
+    let enlarge = c.shrink_factor != 0.0;
+    let factor = (c.shrink_factor as f64).clamp(0.0, 1.0);
+    let extent = cx.media.size.w * 9.0 / 16.0;
+    let mut pages = Vec::with_capacity(count);
+    for (k, &i) in order.iter().enumerate() {
+        let item = cx.child(items[i]);
+        let distortion = if enlarge { ease_out((1.0 - (k as f64 - page as f64).abs() * factor).clamp(0.0, 1.0)) } else { 1.0 };
+        let sized = if c.vertical {
+            compose::container(&mut cx.tree, ContainerSpec { width: Some(distortion * cx.media.size.w), child: Some(item), ..Default::default() })
+        } else {
+            compose::container(&mut cx.tree, ContainerSpec { height: Some(distortion * extent), child: Some(item), ..Default::default() })
+        };
+        // `Transform.scale(scale: distortion)` about the centre: paint only, not drawn yet.
+        let scaled = compose::proxy(&mut cx.tree, Paint::None, Some(sized), "Transform");
+        pages.push(if c.center_items { compose::center(&mut cx.tree, Some(scaled)) } else { scaled });
+    }
+    let axis = if c.vertical { Axis::Vertical } else { Axis::Horizontal };
+    let spec = ViewportSpec { axis, shrink_wrap: false, padding: Edges::ZERO, sliver: SliverLayout::Fill { fraction, pad_ends: true }, offset: ScrollOffset::Page(page as f64) };
+    let view = compose::viewport(&mut cx.tree, spec, &pages, "PageView");
+    let ratio = compose::aspect_ratio(&mut cx.tree, 16.0 / 9.0, Some(view));
+    let width = cx.dimension(p, "width", p.width_mode, p.width);
+    let height = cx.dimension(p, "height", p.height_mode, p.height);
+    compose::container(&mut cx.tree, ContainerSpec { width, height, child: Some(ratio), ..Default::default() })
 }
 
 #[cfg(test)]
