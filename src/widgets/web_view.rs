@@ -4,9 +4,12 @@
 //! Width and Height are the widget's own stored `width` / `height` (the size pair, without ∞), common stored fields.
 //!
 //! Kept as it was (PLAN_MIGRATION.md, bugs): the stored `label` of a new WebView has no row and is never exported.
-//! Bypass Domain Restrictions (and its ⚙) is FFWebView's bypass (it was shown and saved only). Decided 17/11: no public
-//! third-party CORS proxy; the page loads as it is (on the web, a site that refuses to be embedded needs the person's own
-//! proxy).
+//! Bypass Domain Restrictions (and its ⚙) is FFWebView's bypass, as the original's FlutterFlowWebView
+//! (`initialSourceType: bypass ? SourceType.urlBypass : SourceType.url`, webviewx_plus): on the web the page comes
+//! through the public CORS proxy webviewx_plus uses (api.codetabs.com), so a site that refuses to be framed shows all the
+//! same; on mobile a web view isn't bound by framing rules and loads the address itself. (Decided 17/11 to load the page
+//! as it is; taken back the same day: the setting was then shown and saved but did nothing, which the original doesn't
+//! do.)
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -41,7 +44,7 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("url", "Webview URL", PropType::Text, SpecValue::Text, "url", Some("url"), "the page's address; null: https://flutter.dev"),
     spec_prop!("loadFromHtml", "Load content from HTML", PropType::Bool, SpecValue::Bool, "html_on", None, "shows the html instead of the page; null: off"),
     spec_prop!("html", "HTML", PropType::Text, SpecValue::Text, "html", Some("html"), "the HTML shown while loadFromHtml is on (FFWebView's html); null: none"),
-    spec_prop!("bypassDomainRestrictions", "Bypass Domain Restrictions", PropType::Bool, SpecValue::Bool, "bypass", Some("bypass"), "FFWebView's bypass: the page loads as it is (no third-party proxy); on the web, a site that refuses to be embedded can't be bypassed without the person's own proxy; null: off"),
+    spec_prop!("bypassDomainRestrictions", "Bypass Domain Restrictions", PropType::Bool, SpecValue::Bool, "bypass", Some("bypass"), "as the original (webviewx_plus urlBypass): on the web, the page comes through a public CORS proxy (api.codetabs.com), so a site that refuses to be framed shows; on mobile, no effect needed; null: off"),
     spec_prop!("verticalScroll", "Force Allow Vertical Scrolling", PropType::Bool, SpecValue::Bool, "vertical", Some("vertical"), "null: off"),
     spec_prop!("horizontalScroll", "Force Allow Horizontal Scrolling", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "null: off"),
 ];
@@ -125,23 +128,21 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("horizontalScroll: false, bypass: true),") && code.contains("horizontalScroll: false, bypass: FFAppState().flag),"), "{code}");
         assert!(code.contains("horizontalScroll: false),"), "{code}");
-        assert!(crate::codegen::widgets_file(&p).text.contains("final bool bypass;"));
+        assert!(crate::codegen::widgets_file(&p).text.contains("kIsWeb && widget.bypass"));
     }
 
-    /// Decided 17/11: no public third-party CORS proxy in the export; the web loads the address as it is (mobile
-    /// unchanged), and the agent's help says a site that refuses to be embedded needs the person's own proxy.
+    /// Bypass Domain Restrictions does something, as in the original (webviewx_plus's urlBypass): on the web the page
+    /// comes through its CORS proxy; off, or on mobile, the address itself. (It was exported but did nothing.)
     #[test]
-    fn bypass_goes_through_no_third_party_proxy() {
+    fn bypass_comes_through_the_original_s_proxy_on_the_web() {
         let mut p = Project::blank("Web");
         let mut on = Node::new(Kind::WebView);
         on.props.spec.insert("bypass".into(), "true".into());
         p.pages[0].root.children = vec![on];
         let widgets = crate::codegen::widgets_file(&p).text;
-        assert!(!widgets.contains("codetabs") && !widgets.contains("proxy/?quest="), "{widgets}");
-        assert!(widgets.contains("controller.loadRequest(Uri.parse(widget.url));"), "{widgets}");
-        assert!(widgets.contains("import 'package:flutter/foundation.dart' show Factory;\n"), "{widgets}");
+        assert!(widgets.contains("controller.loadRequest(Uri.parse(kIsWeb && widget.bypass ? 'https://api.codetabs.com/v1/proxy/?quest=${Uri.encodeComponent(widget.url)}' : widget.url));"), "{widgets}");
+        assert!(widgets.contains("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\n"), "{widgets}");
         let schema = crate::widgets::schema(Kind::WebView).unwrap();
-        let help = schema["props"]["bypassDomainRestrictions"]["help"].as_str().unwrap_or_default().to_string();
-        assert!(help.contains("own proxy") && !help.contains("comes through a CORS proxy"), "{help}");
+        assert!(schema["props"]["bypassDomainRestrictions"]["help"].as_str().unwrap_or_default().contains("CORS proxy"));
     }
 }
