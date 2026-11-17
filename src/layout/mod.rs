@@ -22,6 +22,7 @@ pub mod paint;
 pub mod paint_skia;
 pub mod prim;
 pub mod scrolling;
+pub mod reserved;
 pub mod style;
 pub mod text;
 pub mod tree;

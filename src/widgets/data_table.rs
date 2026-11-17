@@ -35,7 +35,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &[],
     sections: &SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 pub static HEADER: WidgetSpec = WidgetSpec {
@@ -45,7 +45,7 @@ pub static HEADER: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &[],
     sections: &HEADER_SECTIONS,
-    build: None,
+    build: Some(build_header),
 };
 
 pub static DATA_TABLE: WidgetSpec = WidgetSpec {
@@ -55,7 +55,7 @@ pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &DATA_TABLE_PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_table),
 };
 
 /// A size of the table (`data_table.<key>` with its unit in spec "<key>_unit") as the agent reads it: null while
@@ -534,6 +534,52 @@ pub fn data_table_code(g: &Gen, n: &Node) -> Call {
     Call::new("DataTable")
         .arg("columns", format!("[{}]", cols.join(", ")))
         .arg("rows", format!("List.generate({}, (i) => DataRow(cells: List.generate({}, (j) => DataCell(Text(j == 0 ? 'Row ${{i + 1}}' : 'Value $j')))))", g.integer(p, "columns", p.columns.max(1)), p.options.len()))
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FlutterFlowDataTable`
+/// (flutter_flow_data_table.dart:166-232) is `ClipRRect › SizedBox(width:, height:) › PaginatedDataTable2`, which
+/// fills its room (data_table_2 2.5.10, paginated_data_table_2.dart:935-981: a `Column(stretch, max)` with a tight
+/// `Flexible`; an unbounded height is a constraint error, as in the app). The table is reserved (its headers and
+/// cells drawn by the old renderer inside it).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::LeafRule, reserved, tree::Paint};
+    let p = &n.props;
+    let t = &p.data_table;
+    // A number, ∞, or `MediaQuery.sizeOf(context).width * {v / 100:.4}`.
+    let size = |key: &str, v: Option<f32>, screen: f64| {
+        v.map(|v| {
+            let v = v as f64;
+            if v.is_infinite() {
+                f64::INFINITY
+            } else if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {
+                screen * ((v / 100.0) * 10000.0).round() / 10000.0
+            } else {
+                v
+            }
+        })
+    };
+    let (w, h) = (size("table_width", t.table_width, cx.media.size.w), size("table_height", t.table_height, cx.media.size.h));
+    let table = reserved::sized(cx, n, w, h, LeafRule::Biggest);
+    compose::proxy(&mut cx.tree, Paint::Clip { radius: None, oval: false }, Some(table), "ClipRRect")
+}
+
+/// A DataTableHeader: the widget it holds (its column's label), or nothing (`const SizedBox()`).
+pub fn build_header(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    crate::layout::reserved::one_child(cx, n)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `const SizedBox` without columns; else
+/// Material's `DataTable`: a heading row of 56 and a row of 48 per data row (`dataRowMinHeight`, Material 3), as wide
+/// as its columns' texts (the old renderer's measure) within the constraints. Reserved.
+pub fn build_table(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, reserved};
+    let p = &n.props;
+    if p.options.is_empty() {
+        return compose::sized_box(&mut cx.tree, None, None, None);
+    }
+    let height = 56.0 + 48.0 * p.columns.max(1) as f64;
+    let table = reserved::measured(cx, n);
+    compose::sized_box(&mut cx.tree, None, Some(height), Some(table))
 }
 
 #[cfg(test)]

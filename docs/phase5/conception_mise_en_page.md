@@ -922,6 +922,47 @@ dans le registre (Expandable est de l'étape 5 / 7).
   la page et `pin_code_fields` disposent tous deux `_ffFocus[id]`), bogue de l'export signalé, non corrigé ici (l'export
   ne change pas pour le canevas).
 
+### 3.18 Étape 7 réalisée (le reste des widgets) : ce qui diffère de cette conception
+
+Migrés (`WidgetSpec.build`, 43 kinds) : Signature, ProgressBar, Timer, Markdown, HtmlView, Barcode, LottieAnimation,
+RiveAnimation, VideoPlayer, MediaDisplay, YoutubePlayer, WebView, PdfViewer, GoogleMap, StaticMap, PlacePicker,
+LanguageSelector, Calendar, Chart, MuxBroadcast, AdBanner, ChatPage, GenUIChat, ChatPreview, AudioPlayer,
+ShaderWrapper, ShaderFill, Form, ConditionalBuilder, MouseRegion, Draggable, DragTarget, FlippableCard, StickyHeader,
+Expandable, SwipeableStack, PaginatedDataTable, DataTableHeader, DataTable, ComponentRef, ChildSlot,
+PlaceholderWidget, CustomWidget. Les 38 autres sont ceux des étapes 4 à 6 (RichTextSpan avec RichText, Tab avec
+TabBar, SlidableActionWidget avec les tuiles).
+
+- **Emplacement réservé** (`layout/reserved.rs`) : pas de primitive `Custom(node, rect, fn)` dans la liste de dessin
+  mais `Special::Reserved(node, profondeur)` sur la boîte qui porte le contenu, dessinée par
+  `Renderer::draw_reserved` : l'ancien dessin du widget, dans le rectangle donné par le nouveau moteur (padding,
+  opacité et animations retirés du nœud : ce sont les enveloppes). Le pont ne doit pas renvoyer ce nœud au nouveau
+  moteur : `canvas::unrouted(id, …)` (pile `thread_local`) rend `routes` faux pour lui seul ; ses `Placed` sont
+  retirés (le nouveau moteur donne le sien), ceux des enfants qu'il dessine (cellules d'une table) restent.
+- **Règles de taille des paquets**, lues dans les sources du cache pub (version de `codegen::PACKAGES`) :
+  plate-formes (WebView, GoogleMap), PdfViewPinch chargé, chewie, fl_chart, Rive → la place donnée (`Biggest`, une
+  erreur de contrainte si elle n'est pas bornée, comme l'app) ; RenderBarcode (biggest, 2:1 sans borne) ; Lottie
+  (`tightFor(w, h).enforce`, la composition 200 × 200 du canevas) ; Image (`RenderImage`, taille du cache média quand
+  un côté est libre) ; YoutubePlayer (`AspectRatio` 16/9 en portrait, celui de l'écran en paysage) ; signature
+  (`Center › LimitedBox › ConstrainedBox`) ; percent_indicator (carré 2r dans une Column(min), ligne en `Expanded`) ;
+  material_palette (`CustomPaint(size)`, sinon la place du `LayoutBuilder`, 200 sans borne). « Exact » = l'app une fois
+  chargée (vidéo, shader, Lottie), pas l'état d'erreur de `flutter test`.
+- **Compositions natives** (enfants placés par le nouveau moteur) : Form, ConditionalBuilder, MouseRegion, Draggable,
+  DragTarget (repli `Container(height, bordure)` dessiné par le moteur), FlippableCard (`Stack(passthrough)`, la face
+  tournée non peinte), Expandable (Column(stretch, max) d'une ligne d'en-tête et du `Stack` d'`AnimatedCrossFade` :
+  l'enfant caché reste dans l'arbre, positionné et invisible), SwipeableStack (seules les cartes montrées ; le
+  décalage et l'échelle des cartes de derrière sont des `Transform` de peinture, non joués : leurs boîtes T6
+  diffèrent de `getRect`), StickyHeader (`Column(min, start)` : la largeur est celle de l'en-tête s'il est plus large
+  que le contenu, Flutter prend celle du contenu ; sans `Scrollable` au-dessus, l'app lève une erreur que le canevas
+  ne montre pas), Timer (un `Paragraph`).
+- **Texte non analysé** (Markdown, HtmlView, DataTable, CustomWidget) : `reserved::measured`, la mesure de l'ancien
+  moteur dans les contraintes. Calendar, AudioPlayer : hauteur calculée (lignes de texte par le moteur de texte,
+  `IconButton` de 48 / 56), largeur = la place. Le texte d'un `FFEmbed` en place non bornée n'est pas mesuré (0).
+- **Composants** : `ComponentRef` construit l'arbre du composant dans le même `BoxTree` avec un `BuildCx` prêté le
+  runtime de l'instance (les paramètres comme `Renderer::with_component`) ; `BuildCx.components` (pile de
+  `ComponentScope`) donne aux `ChildSlot` les emplacements remplis de l'instance. Composant supprimé ou récursif :
+  `SizedBox.shrink` (dans l'éditeur, l'ancienne boîte « Missing component »). Un widget non migré dans un composant
+  est encore dessiné sans les paramètres (le pont n'a pas le runtime de l'instance).
+
 ---
 
 ## 4 · Estimation et risques

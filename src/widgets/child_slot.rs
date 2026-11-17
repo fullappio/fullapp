@@ -23,7 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &[],
     sections: &SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 1] = [
@@ -80,6 +80,20 @@ pub fn orphaned(component: &Component) -> Vec<(u8, String)> {
         }
     });
     v
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `widget.<slot> ?? const
+/// SizedBox.shrink()`: inside an instance (`ComponentScope`), the widget its slot is filled with; else nothing. The
+/// editor shows an unfilled slot at its Preview Dimensions (the old drawing, reserved).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::LeafRule, reserved, Size};
+    let p = &n.props;
+    let filled = cx.components.last().and_then(|s| s.slots.iter().find(|(name, _)| *name == p.label)).and_then(|(_, slot)| slot.children.first().cloned());
+    match filled {
+        Some(content) => cx.child(&content),
+        None if cx.mode == crate::layout::Mode::Builder => reserved::leaf(cx, n, LeafRule::Fixed(Size::new(p.width as f64, p.height as f64))),
+        None => compose::sized_box_shrink(&mut cx.tree, None),
+    }
 }
 
 #[cfg(test)]

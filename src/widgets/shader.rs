@@ -33,7 +33,7 @@ pub static WRAPPER: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 pub static FILL: WidgetSpec = WidgetSpec {
@@ -46,7 +46,7 @@ pub static FILL: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &FILL_PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The import of both (ShaderWrapperCodeGen.requiredImportsInternal 0x40a0dc).
@@ -595,6 +595,42 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     body.extend(lines.into_iter().map(|(level, line)| (Some(level + 1), line)));
     body.push((Some(0), "},".into()));
     Call::new("LayoutBuilder").children(body)
+}
+
+/// material_palette's fill (`ShaderFill` › `CustomPaint(size: Size(width, height))`, shader_fill.dart:203-238): its
+/// width and height, each the `LayoutBuilder`'s room when the panel's is unset or ∞ (200 when that is unbounded),
+/// constrained.
+struct ShaderFillBox {
+    w: Option<f64>,
+    h: Option<f64>,
+}
+
+impl crate::layout::prim::CustomBox for ShaderFillBox {
+    fn name(&self) -> &'static str {
+        "RenderCustomPaint"
+    }
+    fn dry_layout(&self, c: crate::layout::Constraints) -> crate::layout::Size {
+        let w = self.w.unwrap_or(if c.max_w.is_finite() { c.max_w } else { 200.0 });
+        let h = self.h.unwrap_or(if c.max_h.is_finite() { c.max_h } else { 200.0 });
+        c.constrain(crate::layout::Size::new(w, h))
+    }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a ShaderWrapper is its child's size
+/// (`ShaderWrap` is a proxy, animated_sampler_repaint.dart:77; `Container(child)` without a preset; `Container()` without
+/// a child); a ShaderFill is `LayoutBuilder › <preset>(width:, height:)` ([`ShaderFillBox`]), the shader reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::Prim, reserved, tree::Paint};
+    let p = &n.props;
+    if n.kind == Kind::ShaderWrapper {
+        let child = reserved::one_or(cx, n.children.first(), |cx| compose::container(&mut cx.tree, Default::default()));
+        return compose::proxy(&mut cx.tree, Paint::None, Some(child), "ShaderWrap");
+    }
+    let dim = |key: &str, mode, value| cx.dimension(p, key, mode, value).filter(|d| d.is_finite());
+    let (w, h) = (dim("width", p.width_mode, p.width), dim("height", p.height_mode, p.height));
+    let fill = compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(ShaderFillBox { w, h })), None, "RenderCustomPaint");
+    let fill = reserved::content(cx, n, fill);
+    compose::proxy(&mut cx.tree, Paint::None, Some(fill), "LayoutBuilder")
 }
 
 #[cfg(test)]

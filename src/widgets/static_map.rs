@@ -23,7 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The Static Map rows (right/strips/staticmap), drawn by right::spec_ui.
@@ -142,6 +142,15 @@ fn rules(_: &crate::model::Project, n: &Node) -> Vec<(u8, String)> {
         return vec![(1, "Static Map has no Mapbox API Key: please enter a valid API Key.".into())];
     }
     vec![]
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `ClipRRect › Image.network(<Mapbox URL>,
+/// width:, height:)`, the size always written (the stored one when automatic); the map reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let p = &n.props;
+    let (w, h) = crate::layout::reserved::dims(cx, p);
+    let (w, h) = (w.unwrap_or(p.width as f64), h.unwrap_or(p.height as f64));
+    crate::layout::reserved::image(cx, n, "", Some(w), Some(h))
 }
 
 #[cfg(test)]

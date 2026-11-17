@@ -23,7 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The WebView rows (right/strips/webview), drawn by right::spec_ui.
@@ -66,6 +66,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("verticalScroll", g.spec_on(p, k, "vertical"))
         .arg("horizontalScroll", g.spec_on(p, k, "horizontal"))
         .arg_if(g.spec_on(p, k, "bypass") != "false", "bypass", || g.spec_on(p, k, "bypass"))
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFWebView` = `SizedBox(width:, height:
+/// ?? 500)` around webview_flutter's platform view, which takes the room it is given (rendering/platform_view.dart:
+/// 144-155). The page is reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{prim::LeafRule, reserved};
+    let (w, h) = reserved::dims(cx, &n.props);
+    reserved::sized(cx, n, w, Some(h.unwrap_or(500.0)), LeafRule::Biggest)
 }
 
 #[cfg(test)]

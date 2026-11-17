@@ -720,9 +720,103 @@ mod tests {
         ]
     }
 
-    /// Step 7 (the rest: packages, media, maps, charts, animations, components, custom widgets), block 500.
+    /// Step 7 (the rest: packages, media, maps, charts, animations, components, custom widgets), block 500. The
+    /// package widgets are tested for their outer box: alone where the package renders under `flutter test`, else in
+    /// a sized parent (golden/canvas/README.md « Étape 7 »).
     fn rest_cases() -> Vec<Case> {
-        vec![]
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [240.0, 160.0];
+        let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
+        let stretch = |kids: Vec<Node>| column(MainAxis::Start, CrossAxis::Stretch, kids);
+        let w = |kind: Kind, f: &dyn Fn(&mut crate::model::Props)| {
+            let mut n = Node::new(kind);
+            f(&mut n.props);
+            n.children.clear();
+            n
+        };
+        let spec = |p: &mut crate::model::Props, pairs: &[(&str, &str)]| {
+            for (k, v) in pairs {
+                p.spec.insert((*k).into(), (*v).into());
+            }
+        };
+        let kids = |mut n: Node, children: Vec<Node>| {
+            n.children = children;
+            n
+        };
+        let b = |w, h, color| boxed(w, h, color);
+        vec![
+            // percent_indicator: the ring's square in a Column(min), the line across the room.
+            c("progress_bar", "circular", s, col(vec![w(Kind::ProgressBar, &|p| { p.circular = true; p.form.diameter = 120.0; })])),
+            c("progress_bar", "circular_small", s, col(vec![w(Kind::ProgressBar, &|p| { p.circular = true; p.form.diameter = 60.0; p.text.clear(); })])),
+            c("progress_bar", "linear", s, col(vec![w(Kind::ProgressBar, &|p| { p.circular = false; p.height = 12.0; p.text.clear(); })])),
+            // FlutterFlowTimer: its text.
+            c("timer", "default", s, col(vec![w(Kind::Timer, &|_| {})])),
+            // signature: the room's width, its height.
+            c("signature", "sized", s, col(vec![w(Kind::Signature, &|p| { p.height = 80.0; p.width_mode = SizeMode::Fixed; p.width = 160.0; })])),
+            // barcode_widget: SizedBox(width, height).
+            c("barcode", "qr", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("w", "120"), ("h", "120")]))])),
+            // fl_chart in its Container.
+            c("chart", "line", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "200"), ("h", "120")]))])),
+            // FFCalendar: a fixed month (no today mark), six weeks.
+            c("calendar", "fixed_weeks", [300.0, 340.0], col(vec![w(Kind::Calendar, &|p| spec(p, &[("initial", "2020-02-01"), ("fixed", "true"), ("row_h", "30")]))])),
+            // FFButtonWidget of the Place Picker.
+            c("place_picker", "default", s, col(vec![w(Kind::PlacePicker, &|_| {})])),
+            // FFEmbed stand-ins.
+            c("embed", "ad_banner", s, col(vec![w(Kind::AdBanner, &|_| {})])),
+            c("embed", "chat_page", s, col(vec![w(Kind::ChatPage, &|p| p.height = 100.0)])),
+            c("embed", "mux_aspect", s, stretch(vec![w(Kind::MuxBroadcast, &|p| p.height_mode = SizeMode::Auto)])),
+            // Short texts: one line each (the subtitle is in Roboto, the test font under `flutter test`).
+            c("chat", "preview", s, col(vec![w(Kind::ChatPreview, &|p| { p.text = "Ann".into(); p.label = "Hi".into(); })])),
+            // Wrappers and builders.
+            c("form", "spacing", s, kids(w(Kind::Form, &|p| p.spacing = 10.0), vec![b(60.0, 30.0, "Primary"), b(100.0, 30.0, "Secondary"), b(80.0, 30.0, "Tertiary")])),
+            c("conditional_builder", "if", s, col(vec![kids(w(Kind::ConditionalBuilder, &|_| {}), vec![b(80.0, 40.0, "Primary")])])),
+            // The back face at rest is turned edge-on by its perspective `Transform` (`getRect` 0 wide), which the canvas
+            // doesn't apply to boxes: the front alone.
+            c("flippable_card", "front", s, col(vec![kids(w(Kind::FlippableCard, &|_| {}), vec![fill("Primary")])])),
+            c("sticky_header", "in_scroll", s, scrolling(col(vec![kids(w(Kind::StickyHeader, &|_| {}), vec![
+                b(0.0, 30.0, "Alternate").with(|p| p.width_mode = SizeMode::Fill), b(120.0, 40.0, "Primary"), b(80.0, 40.0, "Secondary"),
+            ])]))),
+            c("expandable", "collapsed", s, stretch(vec![kids(w(Kind::Expandable, &|p| { p.flex = 0; p.text = "Header".into(); }), vec![b(80.0, 30.0, "Primary")])])),
+            c("expandable", "expanded", s, stretch(vec![kids(w(Kind::Expandable, &|p| { p.flex = 0; p.text = "Header".into(); spec(p, &[("initial", "true")]); }),
+                vec![b(80.0, 30.0, "Primary"), b(120.0, 30.0, "Secondary")])])),
+            c("swipeable_stack", "one_card", s, col(vec![kids(w(Kind::SwipeableStack, &|p| { p.flex = 0; p.height = 150.0; }), vec![b(100.0, 60.0, "Primary")])])),
+            // Text the canvas doesn't parse, in a box forced by its parent.
+            c("markdown", "expanded", [240.0, 320.0], stretch(vec![w(Kind::Markdown, &|p| p.flex = 1)])),
+            c("html", "expanded", [240.0, 320.0], stretch(vec![w(Kind::HtmlView, &|p| p.flex = 1)])),
+            // Components, slots, custom widgets.
+            c("component", "instance", s, col(vec![w(Kind::ComponentRef, &|p| p.component = REST_COMPONENT)])),
+            c("component", "slot", s, col(vec![kids(w(Kind::ComponentRef, &|p| p.component = REST_SLOT_COMPONENT), vec![
+                { let mut slot = kids(Node::new(Kind::PlaceholderWidget), vec![b(60.0, 20.0, "Tertiary")]); slot.name = "content".into(); slot },
+            ])])),
+            c("custom_widget", "missing", s, col(vec![w(Kind::CustomWidget, &|p| p.custom_name = "NotInTheProject".into())])),
+            c("placeholder", "child", s, col(vec![kids(w(Kind::PlaceholderWidget, &|_| {}), vec![b(80.0, 40.0, "Primary")])])),
+            // An animation, the language selector, a PDF (its error state under `flutter test` fills the box). Video,
+            // YouTube, web views, Google maps, network pictures, Rive and the shaders don't render under `flutter test`
+            // (platform views, FFI, network, shader assets): their boxes are unit tests of layout::reserved.
+            c("lottie", "sized", s, col(vec![w(Kind::LottieAnimation, &|p| spec(p, &[("w", "100"), ("h", "100")]))])),
+            c("language_selector", "default", s, col(vec![w(Kind::LanguageSelector, &|_| {})])),
+            c("data_table", "rows", [240.0, 260.0], stretch(vec![w(Kind::DataTable, &|_| {})])),
+            c("pdf_viewer", "sized", s, col(vec![w(Kind::PdfViewer, &|p| { p.width_mode = SizeMode::Fixed; p.width = 200.0; p.height_mode = SizeMode::Fixed; p.height = 120.0; })])),
+        ]
+    }
+
+    /// The components the step-7 cases place (ids out of every case's block).
+    const REST_COMPONENT: u64 = 599_000;
+    const REST_SLOT_COMPONENT: u64 = 599_100;
+
+    fn rest_components() -> Vec<crate::model::Component> {
+        let mut plain = layout(Kind::Column, vec![boxed(100.0, 40.0, "Primary"), boxed(60.0, 30.0, "Secondary")], |_| {});
+        let mut next = REST_COMPONENT + 1;
+        renumber(&mut plain, &mut next);
+        let slot = Node::new(Kind::ChildSlot).with(|p| p.label = "content".into());
+        let mut slotted = layout(Kind::Column, vec![boxed(100.0, 40.0, "Primary"), slot], |_| {});
+        slotted.inspector.component_parameters.push(crate::model::Variable::new("content", crate::model::VarType::ChildWidget, ""));
+        let mut next = REST_SLOT_COMPONENT + 1;
+        renumber(&mut slotted, &mut next);
+        vec![
+            crate::model::Component { id: REST_COMPONENT, name: "T6 Plain".into(), root: plain },
+            crate::model::Component { id: REST_SLOT_COMPONENT, name: "T6 Slotted".into(), root: slotted },
+        ]
     }
 
     /// A page-load animation of one effect, with its fields (the panel's values).
@@ -819,6 +913,7 @@ mod tests {
             page
         }).collect();
         project.initial_page = project.pages[0].id;
+        project.components.extend(rest_components());
         (project, cases)
     }
 
@@ -875,8 +970,11 @@ mod tests {
             // wrappers) nor the content of a page that isn't shown; a RichText's spans are TextSpans of its
             // paragraph, not widgets: no key, no box.
             let unbuilt = unbuilt(&case.root);
+            // A component instance's slots aren't widgets of their own (component_ref::code writes what fills them).
+            let slots: Vec<u64> = nodes.iter().filter(|n| n.kind == Kind::ComponentRef)
+                .flat_map(|n| n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget).map(|c| c.id)).collect();
             let nodes: Vec<String> = nodes.iter()
-                .filter(|n| n.kind != Kind::RichTextSpan && file.text.contains(&format!("ValueKey('{}')", n.id)) && !unbuilt.contains(&n.id))
+                .filter(|n| n.kind != Kind::RichTextSpan && file.text.contains(&format!("ValueKey('{}')", n.id)) && !unbuilt.contains(&n.id) && !slots.contains(&n.id))
                 .map(|n| format!("{}: '{:?}'", n.id, n.kind)).collect();
             list.push_str(&format!("  T6Case('{}', '{}', {:.1}, {:.1}, {}, {{{}}}, () => {class}()),\n",
                 case.widget, case.name, case.size[0], case.size[1], platform(&device(case.size)), nodes.join(", ")));

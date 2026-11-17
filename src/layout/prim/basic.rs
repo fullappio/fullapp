@@ -330,7 +330,8 @@ pub(super) fn perform(
         | Prim::Viewport(_)
         | Prim::ListTile(_)
         | Prim::InputDecorator(_)
-        | Prim::Chip(_) => {
+        | Prim::Chip(_)
+        | Prim::StickyHeader { .. } => {
             unreachable!("multi-child primitives have their own module")
         }
     }

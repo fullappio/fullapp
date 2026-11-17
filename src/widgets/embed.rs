@@ -23,7 +23,7 @@ pub static MUX: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &MUX_PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_mux),
 };
 
 pub static AD_BANNER: WidgetSpec = WidgetSpec {
@@ -33,7 +33,7 @@ pub static AD_BANNER: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &AD_PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_ad),
 };
 
 /// The MuxBroadcast Properties section: a note.
@@ -75,6 +75,37 @@ pub fn ad_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let size = |key: &str, mode, value| g.dimension(p, key, mode, value).unwrap_or_else(|| "null".into());
     stand_in_box(g, "Ad banner").arg("width", size("width", p.width_mode, p.width)).arg("height", size("height", p.height_mode, p.height))
+}
+
+/// `FFEmbed(width:, height:)` (codegen.rs): `Container(width, height, decoration) › Center › Column(min, [Text])` —
+/// as big as the room on a side it doesn't set (the `Center`), reserved (the old drawing of the stand-in). The text's
+/// own width, met only in unbounded room, is not measured.
+pub fn stand_in_layout(cx: &mut crate::layout::BuildCx, n: &Node, width: Option<f64>, height: Option<f64>) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::LeafRule, reserved};
+    let label = compose::leaf(&mut cx.tree, LeafRule::Smallest);
+    let center = compose::center(&mut cx.tree, Some(label));
+    let b = compose::container(&mut cx.tree, compose::ContainerSpec { width, height, child: Some(center), ..Default::default() });
+    reserved::content(cx, n, b)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a MuxBroadcast's stand-in of its height,
+/// or `AspectRatio(16 / 9)` around it without one.
+pub fn build_mux(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let p = &n.props;
+    match cx.dimension(p, "height", p.height_mode, p.height) {
+        Some(h) => stand_in_layout(cx, n, None, Some(h)),
+        None => {
+            let b = stand_in_layout(cx, n, None, None);
+            crate::layout::compose::aspect_ratio(&mut cx.tree, 16.0 / 9.0, Some(b))
+        }
+    }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): an AdBanner's stand-in of its width and
+/// height.
+pub fn build_ad(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    let (w, h) = crate::layout::reserved::dims(cx, &n.props);
+    stand_in_layout(cx, n, w, h)
 }
 
 #[cfg(test)]

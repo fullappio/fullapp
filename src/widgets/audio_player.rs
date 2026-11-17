@@ -30,7 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The Audio Player rows (right/strips/audioplayer), drawn by right::spec_ui.
@@ -124,6 +124,26 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         c = c.arg("playInBackground", crate::codegen::dart_str(background));
     }
     c
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFAudioPlayer (codegen_helpers.rs) is
+/// `Material › Padding(12) › Column(min, start)` of its title (when set) and a `Row` (as wide as the room) of an
+/// `IconButton(iconSize: 40)` (56 square) and the slider: the room's width, 12 + title + 56 + 12 high. Reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::reserved::{self, Dim};
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let title = ws::text(p, n.kind, "title");
+    let title_h = if title.is_empty() {
+        0.0
+    } else {
+        let mut style = p.clone();
+        if style.style.is_empty() {
+            style.style = "Title Large".into();
+        }
+        reserved::text_height(cx, &style, title, f64::INFINITY)
+    };
+    reserved::rule(cx, n, Dim::Max, Dim::Fixed(24.0 + title_h + 56.0))
 }
 
 #[cfg(test)]

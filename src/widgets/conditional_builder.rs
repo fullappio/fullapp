@@ -27,7 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 3] = [
@@ -169,6 +169,34 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         pick = format!("{test} ? {i} : {pick}");
     }
     Call::picked(branches, pick)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `[branches][pick]` is the branch picked,
+/// with its wrappers, or `const SizedBox()` for a missing one. The app picks the first condition that holds (the
+/// app state's flag, as the canvas reads it), else ELSE (the last child); the editor shows the branch marked « Show in
+/// UI Builder », an empty one as its name in a 40 high row (the old canvas' drawing, reserved).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::reserved::{self, Dim};
+    let p = &n.props;
+    let builder = cx.mode == crate::layout::Mode::Builder;
+    let index = if builder {
+        p.spec.get("cb_show").and_then(|v| v.parse().ok()).unwrap_or(0)
+    } else {
+        let conditions = conditions(p);
+        let holds = |name: &str| {
+            let v = cx.rt.app_state.get(name).map(|s| s.as_str()).unwrap_or("false");
+            !(v == "false" || v == "0" || v.is_empty())
+        };
+        conditions.iter().position(|c| c.is_empty() || holds(c)).unwrap_or_else(|| else_branch(conditions.len(), n.children.len()))
+    };
+    match n.children.get(index) {
+        Some(c) if builder && c.kind == Kind::PlaceholderWidget && c.children.is_empty() => reserved::rule(cx, n, Dim::Max, Dim::Fixed(40.0)),
+        Some(c) => {
+            let c = c.clone();
+            cx.child(&c)
+        }
+        None => crate::layout::compose::sized_box(&mut cx.tree, None, None, None),
+    }
 }
 
 #[cfg(test)]

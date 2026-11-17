@@ -29,7 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The Google Map rows (right/strips/googlemap), drawn by right::spec_ui.
@@ -261,6 +261,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("centerOnMarkerTap", g.spec_on(p, k, "center_tap"));
     // Update Page On Map Move: the page is rebuilt each time the camera stops (onCameraIdle).
     if ws::on(p, k, "update_move") { c.arg("onCameraIdle", "() => safeSetState(() {})") } else { c }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFGoogleMap` = `SizedBox(width:,
+/// height:)` around google_maps_flutter's platform view, which takes the room it is given (rendering/platform_view.
+/// dart:144-155). The map is reserved.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{prim::LeafRule, reserved};
+    let (w, h) = reserved::dims(cx, &n.props);
+    reserved::sized(cx, n, w, h, LeafRule::Biggest)
 }
 
 #[cfg(test)]

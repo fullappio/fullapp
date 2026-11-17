@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// Flip Direction (label, FlipDirection's name in lower case).
@@ -72,6 +72,33 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let (w, h) = (g.dimension(p, "width", p.width_mode, p.width), g.dimension(p, "height", p.height_mode, p.height));
     if w.is_none() && h.is_none() { return card; }
     Call::new("SizedBox").arg("width", w.unwrap_or_else(|| "null".into())).arg("height", h.unwrap_or_else(|| "null".into())).arg_call("child", card)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `[SizedBox(width:, height:)] › FlipCard`,
+/// flip_card 0.7.0's `Stack(fit: passthrough, alignment: center)` of both faces (flip_card.dart:205-242), each
+/// `const SizedBox()` when missing. The face turned away (the back at rest, the front once flipped in the preview)
+/// is turned by its `Transform`: not painted here.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::geom::Alignment;
+    use crate::layout::prim::{StackFit, StackSpec};
+    use crate::layout::{compose, reserved, tree::Paint};
+    let p = &n.props;
+    let flipped = cx.preview() && cx.rt.vals.get(&n.id).and_then(|v| v.on).unwrap_or(false);
+    let mut faces = Vec::with_capacity(2);
+    for i in 0..2 {
+        let face = reserved::one_or(cx, n.children.get(i), |cx| compose::sized_box(&mut cx.tree, None, None, None));
+        let away = (i == 1) != flipped;
+        let paint = if away { Paint::Opacity(0.0) } else { Paint::None };
+        faces.push(compose::proxy(&mut cx.tree, paint, Some(face), "Transform"));
+    }
+    let spec = StackSpec { alignment: Alignment::CENTER, fit: StackFit::Passthrough, clip: false };
+    let card = compose::stack(&mut cx.tree, spec, &faces);
+    let card = compose::proxy(&mut cx.tree, Paint::None, Some(card), "GestureDetector");
+    let (w, h) = reserved::dims(cx, p);
+    if w.is_none() && h.is_none() {
+        return card;
+    }
+    compose::sized_box(&mut cx.tree, w, h, Some(card))
 }
 
 #[cfg(test)]

@@ -27,7 +27,7 @@ pub static LOTTIE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_lottie),
 };
 
 pub static RIVE: WidgetSpec = WidgetSpec {
@@ -37,7 +37,7 @@ pub static RIVE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build_rive),
 };
 
 /// Animation Source (label, the agent's name: Lottie.network / Lottie.asset).
@@ -233,6 +233,45 @@ pub fn rive_code(g: &Gen, n: &Node) -> Call {
         if let Some(v) = ws::bound_dim(g.project, p, k, key) { c = c.arg(name, v); }
     }
     c.arg_call("child", rive)
+}
+
+/// lottie 3.1.2's `RenderLottie` (render_lottie.dart:192-206): `tightFor(width, height).enforce(constraints)`, then
+/// the composition's size kept in proportion within it (the old canvas' 200 × 200 stands for the composition, which
+/// the canvas doesn't read).
+struct LottieBox {
+    w: Option<f64>,
+    h: Option<f64>,
+}
+
+impl crate::layout::prim::CustomBox for LottieBox {
+    fn name(&self) -> &'static str {
+        "RenderLottie"
+    }
+    fn dry_layout(&self, c: crate::layout::Constraints) -> crate::layout::Size {
+        let c = crate::layout::Constraints::tight_for(self.w, self.h).enforce(c);
+        c.constrain_size_and_attempt_to_preserve_aspect_ratio(crate::layout::Size::new(200.0, 200.0))
+    }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Lottie.network(…, width:, height:)`
+/// (or in `FFLottieAnimation`'s builder, the same box), the animation reserved.
+pub fn build_lottie(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::Prim, reserved};
+    let p = &n.props;
+    let (w, h) = (reserved::sheet_dim(cx, p, n.kind, "w"), reserved::sheet_dim(cx, p, n.kind, "h"));
+    let b = compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(LottieBox { w, h })), None, "RenderLottie");
+    reserved::content(cx, n, b)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Container(width:, height:) ›
+/// RiveAnimation` — rive 0.13.20's render box takes the room it is given (`sizedByParent`, rive_render_box.dart:177),
+/// so the Container's size; the animation reserved.
+pub fn build_rive(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::{compose, prim::LeafRule, reserved};
+    let p = &n.props;
+    let (width, height) = (reserved::sheet_dim(cx, p, n.kind, "w"), reserved::sheet_dim(cx, p, n.kind, "h"));
+    let rive = reserved::leaf(cx, n, LeafRule::Biggest);
+    compose::container(&mut cx.tree, compose::ContainerSpec { width, height, child: Some(rive), ..Default::default() })
 }
 
 #[cfg(test)]
