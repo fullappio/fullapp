@@ -2406,6 +2406,8 @@ pub fn apply_pending(app: &mut FlowApp) -> bool {
                 changed = true;
                 let what = project_diff(&app.project, &p);
                 app.ai.agent_base = Some(incoming);
+                // Ids the agent's run gave new widgets are taken: the builder's next ones go above them.
+                crate::model::bump_ids(&p);
                 app.project = p;
                 app.fix_editing();
                 let _ = crate::codegen::export_report(&app.project, &dir);

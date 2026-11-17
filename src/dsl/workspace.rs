@@ -177,6 +177,8 @@ pub fn text_of(p: &Project, key: &str) -> Option<String> {
 /// told) when given; else the page (or component, for `Component(…)`) with the id it declares, else the one with its
 /// name; else it is new. The page replaced keeps its id.
 pub fn read(p: &Project, text: &str, target: Option<&str>) -> Result<Read, Vec<DslError>> {
+    // New widgets get ids above every id of the project (a command-line run or the MCP server starts counting at 1).
+    crate::model::bump_ids(p);
     let (constructor, id, name) = super::peek(text).unwrap_or_default();
     let (is_page, current) = match target.and_then(|t| find(p, t)) {
         Some((is_page, id)) => (is_page, Some(id)),
@@ -266,6 +268,7 @@ pub fn check(target: &Path, apply: bool) -> (bool, String) {
         Ok(p) => p,
         Err(e) => return (false, format!("ERROR: {} can't be read: {e}", project_file.display())),
     };
+    crate::model::bump_ids(&base);
     let (start, unknown) = match crate::ai_builder::load_agent_project_checked(&text, &base) {
         Ok(loaded) => loaded,
         Err(e) => return (false, format!("ERROR: {e}")),
@@ -530,5 +533,23 @@ mod tests {
         let (ok, report) = check(&dsl, false);
         assert!(!ok && report.contains("login_page.dart: page LoginPage (id ") && report.ends_with("copy.dart: keep one file for it"), "{report}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A command-line run (or the MCP server) counts ids from 1: a new widget still gets an id no widget of the
+    /// project has.
+    #[test]
+    fn new_widgets_never_take_an_id_of_the_project() {
+        let mut p = Project::blank("Ids");
+        p.pages[0].root.children = (0..5000).map(|_| Node::new(Kind::Text)).collect();
+        // The ids the counter gives next.
+        let first = crate::model::new_id() + 1;
+        let mut ids = std::collections::HashSet::new();
+        for (i, n) in p.pages[0].root.children.iter_mut().enumerate() {
+            n.id = first + i as u64;
+            ids.insert(n.id);
+        }
+        let r = read(&p, "Page(name: 'Other', root: Column(children: [Text(text: 'New')]))", None).unwrap();
+        let Command::PutPage { page, .. } = r.command else { panic!("a page") };
+        assert!(!ids.contains(&page.root.id) && !ids.contains(&page.root.children[0].id) && !ids.contains(&page.id));
     }
 }

@@ -47,6 +47,8 @@ fn file(dir: &Path) -> PathBuf {
 fn load(dir: &Path) -> Result<Project, String> {
     let text = std::fs::read_to_string(file(dir)).map_err(|e| format!("can't read the project: {e}"))?;
     let base: Project = crate::model::project_from_json(&text).map_err(|e| format!("the project file is damaged: {e}"))?;
+    // This process counts ids from 1: what the tools add gets ids above the project's.
+    crate::model::bump_ids(&base);
     Ok(base)
 }
 
