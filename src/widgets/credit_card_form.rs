@@ -4,7 +4,7 @@
 //! right::text_block, without Styling) and the Input Decoration Properties.
 //!
 //! Text Align is each field's textAlign. Kept as they were: Text Overflow Replacement is shown and saved, never
-//! exported (a text field has no overflow; PLAN_MIGRATION.md, to decide); the stored `fill` and `gradient_to` (Card
+//! exported (a text field has no overflow; kept inert, decided 17/11, its help says so); the stored `fill` and `gradient_to` (Card
 //! color, Gradient To of a new form) have no row and are never exported.
 
 use super::panel::{Editor, PanelCtx, Row};
@@ -60,7 +60,7 @@ static PROPS: [PropSpec; 25] = [
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..UNDERLINE },
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..LINE_THROUGH },
     PropSpec { help: "each field's text alignment (textAlign)", ..TEXT_ALIGN },
-    PropSpec { help: "shown in the panel; not exported (a text field has no overflow)", ..OVERFLOW },
+    PropSpec { help: "shown in the panel and saved, but no effect on a CreditCardForm: its text fields have no such argument (not exported)", ..OVERFLOW },
     SHADOWS,
     spec_prop!("borderType", "Input Border Type", PropType::Choice(&["outline", "underline", "none"]), SpecValue::Choice(BORDER_TYPES), "border_type", None,
         "FFCreditCardForm's borderType ('Outline', 'Underline' or 'None'); null: outline"),
@@ -121,6 +121,15 @@ mod tests {
         assert_eq!(props["obscureNumber"]["default"], json!(null));
         assert_eq!(props["themeStyle"]["default"], json!("Body Medium"));
         assert_eq!(props["contentPadding"]["type"], json!("object"));
+    }
+
+    /// Decided 17/11: Text Overflow Replacement stays (shown, saved, inert); its help tells the agent it has no effect
+    /// on a CreditCardForm.
+    #[test]
+    fn text_overflow_says_it_has_no_effect() {
+        let schema = crate::widgets::schema(Kind::CreditCardForm).unwrap();
+        let help = schema["props"]["overflow"]["help"].as_str().unwrap();
+        assert!(help.contains("no effect on a CreditCardForm") && help.contains("no such argument"), "{help}");
     }
 
     #[test]
