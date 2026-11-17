@@ -90,7 +90,7 @@ pub(super) const CONTROL_AFFINITY: PropSpec = PropSpec { name: "controlAffinity"
 const CORNERS: [&str; 4] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
 
 /// The corners as the agent reads them: null, one number when they are all the same, else each one.
-fn corners_value(r: &Option<[f32; 4]>) -> Value {
+pub(super) fn corners_value(r: &Option<[f32; 4]>) -> Value {
     match *r {
         None => Value::Null,
         Some(r) if r.iter().all(|v| *v == r[0]) => json!(r[0]),
@@ -99,7 +99,7 @@ fn corners_value(r: &Option<[f32; 4]>) -> Value {
 }
 
 /// The corners from the agent's null, number or object of corners (`name` is the prop's, for errors).
-fn set_corners(name: &str, v: Value) -> Result<Option<[f32; 4]>, String> {
+pub(super) fn set_corners(name: &str, v: Value) -> Result<Option<[f32; 4]>, String> {
     Ok(match v {
         Value::Null => None,
         Value::Object(o) => {
@@ -294,7 +294,11 @@ pub(super) fn code(g: &Gen, n: &Node, name: &str, control: impl FnOnce(Call) -> 
         .arg("dense", lt.dense.to_string())
         .arg("controlAffinity", format!("ListTileControlAffinity.{}", if lt.leading { "leading" } else { "trailing" }))
         .arg_if(lt.content_padding.is_some(), "contentPadding", || edge(&lt.content_padding.unwrap_or_default()))
-        .arg_if(lt.radius.is_some() || corner_bound, "shape", || {
+        .arg_if(lt.radius.is_some() || corner_bound || p.bindings.contains_key("radius"), "shape", || {
+            // "All corners" with its ⚙ ("radius") and no corner of its own from a variable.
+            if p.bindings.contains_key("radius") && !corner_bound {
+                return format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", g.number(p, "radius", lt.radius.map(|r| r[0]).unwrap_or(p.radius)));
+            }
             let r = lt.radius.unwrap_or([0.0; 4]);
             format!("RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1})))",
                 g.number(p, k[0], r[0]), g.number(p, k[1], r[1]), g.number(p, k[2], r[2]), g.number(p, k[3], r[3]))
