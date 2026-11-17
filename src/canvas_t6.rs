@@ -800,6 +800,24 @@ mod tests {
         ]
     }
 
+    /// The rest of step 7, block 700 (conception § 3.18, contenu réservé): the content of the package widgets drawn
+    /// by the new engine. Same helpers as [`rest_cases`].
+    fn reserved_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [240.0, 160.0];
+        let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
+        let w = |kind: Kind, f: &dyn Fn(&mut crate::model::Props)| {
+            let mut n = Node::new(kind);
+            f(&mut n.props);
+            n.children.clear();
+            n
+        };
+        vec![
+            // The new widget's texts: the subtitle wraps beside the trailing time, the tile grows past 72.
+            c("chat", "preview_wraps", s, col(vec![w(Kind::ChatPreview, &|_| {})])),
+        ]
+    }
+
     /// The components the step-7 cases place (ids out of every case's block).
     const REST_COMPONENT: u64 = 599_000;
     const REST_SLOT_COMPONENT: u64 = 599_100;
@@ -882,7 +900,7 @@ mod tests {
 
     /// The sets of cases with the block of ids each starts at.
     fn case_sets() -> Vec<(u64, Vec<Case>)> {
-        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases())]
+        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases())]
     }
 
     /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from
@@ -1425,6 +1443,7 @@ mod tests {
     #[test]
     #[ignore]
     fn canvas_t6() {
+        crate::layout::text::app::set_test_fonts(true);
         let (project, cases) = project();
         let refs = golden_dir().join("refs");
         let out = out_dir();
@@ -1433,7 +1452,12 @@ mod tests {
         let mut rows: Vec<Row> = vec![];
         let mut missing = vec![];
         let mut sources = std::collections::BTreeSet::new();
+        // `T6_ONLY=markdown,html`: those widgets' cases only (while working on them).
+        let only: Option<Vec<String>> = std::env::var("T6_ONLY").ok().filter(|v| !v.is_empty()).map(|v| v.split(',').map(|w| w.trim().to_string()).collect());
         for (case, page) in cases.iter().zip(&project.pages) {
+            if only.as_ref().is_some_and(|o| !o.iter().any(|w| w == case.widget)) {
+                continue;
+            }
             let (canvas, placed) = render(&project, page, case.size);
             let file = format!("{}/{}.png", case.widget, case.name);
             std::fs::create_dir_all(out.join("canvas").join(case.widget)).unwrap();

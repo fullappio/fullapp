@@ -232,6 +232,20 @@ pub fn text(cx: &mut BuildCx, p: &Props, text: String) -> BoxId {
     b
 }
 
+/// A paragraph of one span, `Text(…)` as a package or a helper writes it (`textAlign`, `maxLines`, overflow clip).
+pub fn span_text(cx: &mut BuildCx, span: super::text::Span, align: super::text::TextAlign, max_lines: Option<u32>) -> BoxId {
+    use super::prim::{ParagraphBox, TextOverflow, TextWidthBasis};
+    use super::text::ParagraphSpec;
+    let mut spec = ParagraphSpec::new(vec![span]);
+    spec.align = align;
+    spec.max_lines = max_lines;
+    spec.text_scale = cx.media.text_scale;
+    let paragraph = ParagraphBox::new(cx.text, spec, true, TextOverflow::Clip, TextWidthBasis::Parent);
+    let b = compose::paragraph(&mut cx.tree, paragraph);
+    cx.tree.node_mut(b).origin.flutter = "Text";
+    b
+}
+
 /// The height of a one-style text laid out at `width` (a text the canvas doesn't place itself but whose height
 /// sizes a package's box: a calendar's rows, a player's title).
 pub fn text_height(cx: &BuildCx, p: &Props, text: String, width: f64) -> f64 {
@@ -309,12 +323,15 @@ mod tests {
         assert_eq!(rect(&rows, id), [0.0, 0.0, 160.0, 90.0]);
     }
 
-    /// FFAudioPlayer without a title: 12 + 56 + 12 high, the room's width; a ChatPreview's two-line ListTile: 72.
+    /// FFAudioPlayer without a title: 12 + 56 + 12 high, the room's width; a ChatPreview's two-line ListTile with
+    /// short texts: 72 (longer ones wrap and make it taller, T6 `chat/preview_wraps`).
     #[test]
     fn audio_player_and_chat_preview_heights() {
         let mut audio = sized(Kind::AudioPlayer, None, None);
         audio.props.spec.insert("title".into(), String::new());
-        let preview = sized(Kind::ChatPreview, None, None);
+        let mut preview = sized(Kind::ChatPreview, None, None);
+        preview.props.text = "Ann".into();
+        preview.props.label = "Hi".into();
         let ids = [audio.id, preview.id];
         let rows = boxes(vec![audio, preview], [240.0, 400.0]);
         assert_eq!(rect(&rows, ids[0]), [0.0, 0.0, 240.0, 80.0]);

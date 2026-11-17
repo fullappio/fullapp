@@ -61,6 +61,8 @@ pub enum Op {
     Glyph { rect: Rect, icon: String, size: f64, color: u32 },
     /// A picture fitted in `rect`, its corners rounded by `radius` (infinite: a circle).
     Image { rect: Rect, source: String, fit: crate::model::ImageFit, radius: f64 },
+    /// `Canvas.drawPath` (`layout::sketch`), always drawn by Skia.
+    Path { path: Rc<super::sketch::Path>, paint: super::sketch::SketchPaint },
 }
 
 #[derive(Default, Clone)]
@@ -172,6 +174,7 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>,
         Some(Special::Image { source, fit, radius }) => out.ops.push(Op::Image { rect, source: source.clone(), fit: *fit, radius: *radius }),
         Some(Special::Paint(n, part)) => out.ops.push(Op::Widget { node: n.clone(), part: *part, rect }),
         Some(Special::Reserved(n, d)) => out.ops.push(Op::Reserved { node: n.clone(), rect, depth: *d }),
+        Some(Special::Sketch(f)) => out.ops.extend(f(rect)),
         _ => {}
     }
     for c in &b.children {
@@ -269,6 +272,13 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 i = end + 1;
                 continue;
             }
+        }
+        if let Op::Path { .. } = op {
+            // Paths are Skia's: a run of them is one texture.
+            let end = i + ops[i..].iter().take_while(|o| matches!(o, Op::Path { .. })).count();
+            super::paint_skia::layer(&ops[i..end], &r.painter, origin, s);
+            i = end;
+            continue;
         }
         i += 1;
         let painter = r.painter.clone();
@@ -391,6 +401,7 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 let font = crate::icon_picker::font(icon, *size as f32 * s);
                 painter.text(to_screen(*rect).center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(icon), font, argb(*color));
             }
+            Op::Path { .. } => {}
             Op::Image { rect, source, fit, radius } => {
                 let rc = to_screen(*rect);
                 let radius = if radius.is_finite() { *radius as f32 * s } else { rc.width().min(rc.height()) / 2.0 };

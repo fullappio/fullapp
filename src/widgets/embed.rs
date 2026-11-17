@@ -77,19 +77,30 @@ pub fn ad_code(g: &Gen, n: &Node) -> Call {
     stand_in_box(g, "Ad banner").arg("width", size("width", p.width_mode, p.width)).arg("height", size("height", p.height_mode, p.height))
 }
 
-/// `FFEmbed(width:, height:)` (codegen.rs): `Container(width, height, decoration) › Center › Column(min, [Text])` —
-/// as big as the room on a side it doesn't set (the `Center`), reserved (the old drawing of the stand-in). The text's
-/// own width, met only in unbounded room, is not measured.
+/// `FFEmbed(kind:, url: '', width:, height:)` (codegen.rs `FFEmbed`): `Container(width:, height:, decoration:
+/// BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)), child: Center(child: Column(mainAxisSize:
+/// min, children: [Text(kind, style: TextStyle(color: Colors.white, fontSize: 16))])))`, the text in the Material's
+/// `bodyMedium`; the url is always empty (no « Open » button).
 pub fn stand_in_layout(cx: &mut crate::layout::BuildCx, n: &Node, width: Option<f64>, height: Option<f64>) -> crate::layout::BoxId {
-    use crate::layout::{compose, prim::LeafRule, reserved};
-    let label = compose::leaf(&mut cx.tree, LeafRule::Smallest);
-    let center = compose::center(&mut cx.tree, Some(label));
-    let b = compose::container(&mut cx.tree, compose::ContainerSpec { width, height, child: Some(center), ..Default::default() });
-    reserved::content(cx, n, b)
+    use crate::layout::geom::Axis;
+    use crate::layout::prim::{FlexSpec, MainAxisSize};
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::Decoration;
+    use crate::layout::{compose, reserved, style};
+    let kind = match n.kind {
+        Kind::MuxBroadcast => "Live broadcast",
+        Kind::AdBanner => "Ad banner",
+        Kind::ChatPage => "Chat",
+        _ => "AI chat",
+    };
+    let span = style::material_span(kind.into(), style::BODY_MEDIUM, Some(16.0), 400, Some(0xFFFF_FFFF));
+    let label = reserved::span_text(cx, span, TextAlign::Start, None);
+    let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() }, &[label]);
+    let center = compose::center(&mut cx.tree, Some(column));
+    let decoration = Decoration { color: Some(0xDD00_0000), border_radius: Some([8.0; 4]), ..Decoration::default() };
+    compose::container(&mut cx.tree, compose::ContainerSpec { width, height, decoration: Some(decoration), child: Some(center), ..Default::default() })
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a MuxBroadcast's stand-in of its height,
-/// or `AspectRatio(16 / 9)` around it without one.
 pub fn build_mux(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     let p = &n.props;
     match cx.dimension(p, "height", p.height_mode, p.height) {

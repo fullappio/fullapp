@@ -82,6 +82,9 @@ pub enum Special {
     /// The content of a widget whose box the new engine sizes and whose drawing stays the old renderer's (a package
     /// widget: map, video, chart…, conception § 3.5 last row), with its depth in the widget tree (`layout::reserved`).
     Reserved(Rc<Node>, usize),
+    /// What a widget paints itself (a `CustomPainter`, a package's render object): its ops from the box's rectangle,
+    /// at paint (`layout::sketch`).
+    Sketch(super::sketch::SketchFn),
 }
 
 /// A component instance being lowered (`ComponentRef`): its component and the instance's filled slots

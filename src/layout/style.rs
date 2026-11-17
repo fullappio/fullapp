@@ -35,7 +35,29 @@ pub const BODY_LARGE: Inherited = m3(16.0, 0.5, 1.5);
 pub const BODY_MEDIUM: Inherited = m3(14.0, M3_BODY_MEDIUM_LETTER_SPACING, M3_BODY_MEDIUM_HEIGHT);
 pub const LABEL_LARGE: Inherited = m3(14.0, 0.1, 1.43);
 pub const TITLE_MEDIUM: Inherited = m3(16.0, 0.15, 1.5);
+pub const LABEL_SMALL: Inherited = m3(11.0, 0.5, 1.45);
 pub const NOTHING: Inherited = Inherited { size: 14.0, letter_spacing: None, height: None, leading_distribution: None };
+
+/// `colorScheme.onSurface` of `ThemeData()` (Material 3, seed 0xFF6750A4): the colour of its text theme
+/// (`Typography.material2021(colorScheme:)`).
+pub const M3_ON_SURFACE: u32 = 0xFF1D_1B20;
+
+/// A plain `TextStyle(color:, fontSize:, fontWeight:)` of a package or a helper (no theme style), merged into the
+/// `DefaultTextStyle` above it (`inherit`, Material 3's `bodyMedium` under a `Material`): `ThemeData()`'s family,
+/// Roboto, and the inherited colour `colorScheme.onSurface` unless set.
+pub fn material_span(text: String, inherit: Inherited, size: Option<f64>, weight: u16, color: Option<u32>) -> Span {
+    Span {
+        text,
+        font_family: "Roboto".into(),
+        font_size: size.unwrap_or(inherit.size),
+        font_weight: weight,
+        letter_spacing: inherit.letter_spacing,
+        height: inherit.height,
+        leading_distribution: inherit.leading_distribution,
+        color: Some(color.unwrap_or(M3_ON_SURFACE)),
+        ..Span::default()
+    }
+}
 
 /// The resolved style of a Text's props, with its text.
 pub fn span(cx: &BuildCx, p: &Props, text: String) -> Span {

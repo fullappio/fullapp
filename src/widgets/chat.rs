@@ -127,12 +127,50 @@ pub fn build_chat(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::B
     super::embed::stand_in_layout(cx, n, None, Some(n.props.height as f64))
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `ListTile(leading:, title:, subtitle:,
-/// trailing:)`, a two-line tile: as wide as the room, 72 high (material/list_tile.dart `_defaultTileHeight`, Material
-/// 3, standard density); reserved.
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `ListTile(leading: CircleAvatar(child:
+/// Text(initial)), title: Text(name, style: titleMedium), subtitle: Text(message), trailing: const Text('12:30'),
+/// tileColor:)`, a two-line tile of Material 3 (`layout::forms::list_tile`, 72 high): the title in `bodyLarge` under
+/// its theme style, the subtitle in `bodyMedium` and the trailing text in `labelSmall`, both `onSurfaceVariant`
+/// (`_LisTileDefaultsM3`); the avatar a 40 circle of `primaryContainer`, its letter in `primaryTextTheme.titleMedium`
+/// of `onPrimaryContainer` (`CircleAvatar.build`).
 pub fn build_preview(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::reserved::{self, Dim};
-    reserved::rule(cx, n, Dim::Max, Dim::Fixed(72.0))
+    use crate::layout::forms::{self, ON_SURFACE_VARIANT};
+    use crate::layout::geom::Constraints;
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::{BoxShape, Decoration, DecorationPosition, Paint};
+    use crate::layout::{compose, reserved, style};
+    let p = &n.props;
+    let name = crate::render::resolve_text(cx.project, cx.rt, &p.text);
+    let message = crate::render::resolve_text(cx.project, cx.rt, &p.label);
+    let initial: String = name.chars().next().map(|c| c.to_string()).unwrap_or_default();
+    // CircleAvatar: `AnimatedContainer(constraints: 40 × 40, decoration: circle) › Center › DefaultTextStyle › child`.
+    let letter = style::material_span(initial, style::TITLE_MEDIUM, None, 500, Some(0xFF4F_378B));
+    let letter = reserved::span_text(cx, letter, TextAlign::Start, None);
+    let letter = compose::center(&mut cx.tree, Some(letter));
+    let avatar = compose::constrained_box(&mut cx.tree, Constraints::tight(crate::layout::Size::new(40.0, 40.0)), Some(letter));
+    let disc = Decoration { color: Some(0xFFEA_DDFF), shape: BoxShape::Circle, ..Decoration::default() };
+    let avatar = compose::proxy(&mut cx.tree, Paint::Decoration(disc, DecorationPosition::Background), Some(avatar), "CircleAvatar");
+    let title = style::dart_span(cx, &style("Title Medium"), name, style::BODY_LARGE);
+    let title = reserved::span_text(cx, title, TextAlign::Start, None);
+    let subtitle = style::material_span(message, style::BODY_MEDIUM, None, 400, Some(ON_SURFACE_VARIANT));
+    let subtitle = reserved::span_text(cx, subtitle, TextAlign::Start, None);
+    let trailing = style::material_span("12:30".into(), style::LABEL_SMALL, None, 500, Some(ON_SURFACE_VARIANT));
+    let trailing = reserved::span_text(cx, trailing, TextAlign::Start, None);
+    let color = match p.fill {
+        crate::model::ColorRef::None => None,
+        ref c => Some(cx.color(c)),
+    };
+    forms::list_tile(cx, forms::Tile {
+        leading: Some(avatar),
+        title,
+        subtitle: Some(subtitle),
+        trailing: Some(trailing),
+        dense: false,
+        density: (0.0, 0.0),
+        padding: None,
+        color,
+        radius: None,
+    })
 }
 
 #[cfg(test)]
