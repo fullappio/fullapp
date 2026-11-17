@@ -1488,6 +1488,46 @@ pub fn send_generation(app: &mut FlowApp, ctx: &egui::Context) {
     send_turn(app, ctx, &[], true);
 }
 
+/// The code exported for a turn (`prepare_turn`).
+pub struct TurnExport {
+    pub files: usize,
+    /// Files someone changed, kept as they are.
+    pub kept: Vec<String>,
+    /// Files under lib/ and pubspec.yaml that changed.
+    pub changed: usize,
+    /// The first export into this folder.
+    pub first: bool,
+}
+
+/// What `prepare_turn` did.
+pub struct Prepared {
+    /// The code exported, or why the project can't be exported.
+    pub export: Result<TurnExport, String>,
+    /// The hash of flowcraft/project.json as written (the watcher compares the agent's file with it).
+    pub project_hash: String,
+    /// The instruction and settings files written (AGENTS.md…).
+    pub written: Vec<String>,
+}
+
+/// The agent's folder `dir` for one turn on `project`, as every turn prepares it: the code brought up to date with
+/// the builder (files someone changed are kept), flowcraft/project.json with known-issues.txt and the Dart files of
+/// flowcraft/dsl/, then AGENTS.md / CLAUDE.md / GEMINI.md and the agents' settings (`flutter`: the SDK named in
+/// them). A project that can't be exported (errors that block the export) still gets its turn: the agent works on
+/// the builder's project, not on the code, and may be asked to fix exactly those errors. Err: project.json can't
+/// be written.
+pub fn prepare_turn(dir: &Path, project: &crate::model::Project, flutter: Option<(&Path, &str)>) -> Result<Prepared, String> {
+    let first = !dir.join("pubspec.yaml").exists();
+    let before = snapshot(dir);
+    let export = crate::codegen::export_report(project, dir).map_err(|e| e.to_string()).map(|(files, kept)| {
+        let after = snapshot(dir);
+        let changed = after.iter().filter(|(k, v)| before.get(*k) != Some(*v)).count();
+        TurnExport { files, kept, changed, first }
+    });
+    let project_hash = write_project_file(dir, project).ok_or(format!("Couldn't write {PROJECT_FILE} for the agent"))?;
+    let written = write_agent_files_for(dir, &project.name, flutter);
+    Ok(Prepared { export, project_hash, written })
+}
+
 fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_changes: bool) {
     let prompt = app.ai.prompt.trim().to_string();
     if prompt.is_empty() || *app.ai.running.lock().unwrap() {
@@ -1499,49 +1539,41 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
         return;
     };
     let dir = project_dir(app);
+    let flutter = agent_flutter(app);
     let mut chat = app.ai.chat.lock().unwrap();
     chat.push(line(Role::User, prompt.clone()));
-    // the code the agent works on: brought up to date with the builder before every message (files someone changed
-    // are kept), so the agent never works on an old export
-    let first = !dir.join("pubspec.yaml").exists();
-    let before_sync = snapshot(&dir);
-    match crate::codegen::export_report(&app.project, &dir) {
-        Ok((n, kept)) => {
-            let after = snapshot(&dir);
-            let changed = after.iter().filter(|(k, v)| before_sync.get(*k) != Some(*v)).count();
-            if first {
-                chat.push(line(Role::Info, format!("Exported the project ({n} files) to {}", dir.display())));
-            } else if changed > 0 {
-                chat.push(line(Role::Info, format!("Updated {changed} file{} from the builder", if changed == 1 { "" } else { "s" })));
-            }
-            app.ai.kept = kept.clone();
-            if !kept.is_empty() && app.ai.turns == 0 {
-                chat.push(line(Role::Info, format!("Kept your changes in {} (they no longer follow the builder)", kept.join(", "))));
-            }
-        }
+    let prepared = match prepare_turn(&dir, &app.project, flutter.as_ref().map(|(r, v)| (r.as_path(), v.as_str()))) {
+        Ok(prepared) => prepared,
         Err(e) => {
-            chat.push(line(Role::Error, format!("Couldn't export the project to {}: {e}", dir.display())));
+            chat.push(line(Role::Error, e));
             return;
         }
+    };
+    match &prepared.export {
+        Ok(export) => {
+            if export.first {
+                chat.push(line(Role::Info, format!("Exported the project ({} files) to {}", export.files, dir.display())));
+            } else if export.changed > 0 {
+                chat.push(line(Role::Info, format!("Updated {} file{} from the builder", export.changed, if export.changed == 1 { "" } else { "s" })));
+            }
+            app.ai.kept = export.kept.clone();
+            if !export.kept.is_empty() && app.ai.turns == 0 {
+                chat.push(line(Role::Info, format!("Kept your changes in {} (they no longer follow the builder)", export.kept.join(", "))));
+            }
+        }
+        // The agent still works on the builder's project (flowcraft/): it may well be asked to fix these errors.
+        Err(e) => chat.push(line(Role::Info, format!("The code in {} wasn't updated, the project can't be exported yet: {e}\nThe agent works on the builder's project.", dir.display()))),
     }
     if app.ai.turns == 0 {
         // "Registering the MCP server" (0x3d560c0)
         chat.push(line(Role::Info, format!("Registering the MCP server ({})", crate::mcp::SERVER)));
     }
-    match write_project_file(&dir, &app.project) {
-        Some(h) => *app.ai.project_hash.lock().unwrap() = h,
-        None => {
-            chat.push(line(Role::Error, format!("Couldn't write {PROJECT_FILE} for the agent")));
-            return;
-        }
-    }
-    let flutter = agent_flutter(app);
+    *app.ai.project_hash.lock().unwrap() = prepared.project_hash;
     if flutter.is_none() && app.ai.turns == 0 {
         chat.push(line(Role::Info, "No Flutter SDK found: set one up in Local Run so the agent can check and build the app."));
     }
-    let written = write_agent_files_for(&dir, &app.project.name, flutter.as_ref().map(|(r, v)| (r.as_path(), v.as_str())));
-    if !written.is_empty() {
-        chat.push(line(Role::Info, format!("Wrote {} for the agent", written.join(", "))));
+    if !prepared.written.is_empty() {
+        chat.push(line(Role::Info, format!("Wrote {} for the agent", prepared.written.join(", "))));
     }
     drop(chat);
     let model = setting(&app.project, &format!("ai.{}.model", a.key()), "");
@@ -2865,6 +2897,37 @@ mod check_tests {
             let (ok, report) = check_report(&dir.join(PROJECT_FILE));
             assert!(ok && report.starts_with("OK:"), "{report}");
         }
+    }
+
+    /// A turn on a project that can't be exported (here: a data source that no longer exists, as in 5 of the 7
+    /// test projects) still prepares the agent's folder: before, the turn stopped at "Couldn't export", so the agent
+    /// could never be asked to fix those errors.
+    #[test]
+    fn a_project_that_cannot_be_exported_still_gets_its_turn() {
+        let dir = agent_dir("no-export");
+        let p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/ai_small.json").unwrap()).unwrap();
+        let prepared = prepare_turn(&dir, &p, None).unwrap();
+        let e = prepared.export.err().expect("ai_small doesn't export");
+        assert!(e.contains("Select an existing data source"), "{e}");
+        let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
+        assert!(load_agent_project(&text, &p).unwrap() == p);
+        let known = std::fs::read_to_string(dir.join(PROJECT_FILE).with_file_name(KNOWN_ISSUES_FILE)).unwrap();
+        assert!(known.contains("Select an existing data source"), "{known}");
+        assert!(dir.join(crate::dsl::workspace::DIR).join("pages").read_dir().unwrap().count() == p.pages.len());
+        for f in ["AGENTS.md", "CLAUDE.md", ".claude/settings.json"] {
+            assert!(prepared.written.iter().any(|w| w == f) && dir.join(f).exists(), "{f}");
+        }
+        // The errors are the person's: the check passes, listing them apart.
+        let (ok, report) = check_report(&dir.join(PROJECT_FILE));
+        assert!(ok && report.contains("Already there before this change"), "{report}");
+        // A project that exports gets its code too.
+        let dir = agent_dir("export");
+        let tasks = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tasks.json").unwrap()).unwrap();
+        let export = prepare_turn(&dir, &tasks, None).unwrap().export.unwrap();
+        assert!(export.first && export.files > 0 && dir.join("pubspec.yaml").exists() && dir.join("lib/main.dart").exists());
+        assert!(!prepare_turn(&dir, &tasks, None).unwrap().export.unwrap().first);
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(agent_dir("no-export"));
     }
 
     #[test]
