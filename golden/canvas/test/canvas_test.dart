@@ -1,5 +1,9 @@
 // Gate T6 (PLAN_MIGRATION.md, phase 5): each case's page as Flutter draws it, the reference for the canvas.
-// `flutter test --update-goldens` writes refs/<widget>/<case>.png; see README.md (run.sh does every step).
+// `flutter test --update-goldens` writes refs/<widget>/<case>.png and refs/<widget>/<case>.boxes.json (each node's
+// box); see README.md (run.sh does every step).
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,15 +23,41 @@ void main() {
       tester.view.physicalSize = Size(c.width * t6Dpr, c.height * t6Dpr);
       tester.view.devicePixelRatio = t6Dpr;
       addTearDown(tester.view.reset);
-      // flutter_test draws shadows solid, without their blur, unless told otherwise (and checks it's set back
-      // before the tear-downs run).
+      // flutter_test draws shadows solid, without their blur, unless told otherwise; the platform is the one the
+      // case's device emulates (iOS on an iPhone, Android otherwise). Both are checked to be set back before the
+      // tear-downs run.
       debugDisableShadows = false;
+      debugDefaultTargetPlatformOverride = c.platform;
       try {
         await render(tester, c);
+        await boxes(tester, c);
       } finally {
         debugDisableShadows = true;
+        debugDefaultTargetPlatformOverride = null;
       }
     });
+  }
+}
+
+/// Each node's outer box: the first render box under its `KeyedSubtree(key: ValueKey('<id>'))`, so with the Align,
+/// Padding and SizedBox the export writes around the widget (Expanded is only parent data), in dp from the page's
+/// top-left corner. Written to refs/<widget>/<case>.boxes.json with --update-goldens, else compared to it.
+Future<void> boxes(WidgetTester tester, T6Case c) async {
+  final lines = <String>[];
+  for (final MapEntry(key: id, value: kind) in c.nodes.entries) {
+    final finder = find.byKey(ValueKey('$id'));
+    expect(finder, findsOneWidget, reason: 'node $id ($kind)');
+    final r = tester.getRect(finder);
+    lines.add('  {"id": $id, "kind": "$kind", "rect": [${r.left}, ${r.top}, ${r.width}, ${r.height}]}');
+  }
+  final json = '[\n${lines.join(',\n')}\n]\n';
+  final file = File('refs/${c.widget}/${c.name}.boxes.json');
+  if (autoUpdateGoldenFiles) {
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(json);
+  } else {
+    expect(file.existsSync(), isTrue, reason: '${file.path}: run flutter test --update-goldens');
+    expect(json, file.readAsStringSync(), reason: file.path);
   }
 }
 
