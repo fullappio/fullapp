@@ -97,6 +97,7 @@ mod panel_fingerprint;
 mod baseline;
 mod theme;
 mod theme_presets;
+mod text_engine;
 mod theme_widgets;
 mod test_pilot;
 mod versions;
