@@ -1393,6 +1393,25 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
   `golden/agent_bench/run.py`. Pas de passage plus ancien pour comparer (phases 0 et 1 jamais lancées).
 - ☑ `apply_page_dart` aussi strict que `--apply-dart` (une seule fonction, `dsl::workspace::put`) ; un projet qui ne
   s'exporte pas a quand même son tour d'AI Builder (`ai_builder::prepare_turn`).
+- ☑ **Causes du premier passage T7 corrigées** (17/11) :
+  - formats décrits à partir du code (`dsl::formats` : actions et déclencheurs, chaque variante d'`Action` et les
+    118 actions du catalogue avec leurs paramètres, conditions, liaisons, enfants générés, champs de page,
+    composants, variables ; un test par variante), servis par l'outil MCP `get_formats(topic)`, écrits dans
+    `flowcraft/dsl/FORMATS.md`, résumés dans `dsl/README.md`, signalés dans AGENTS.md ; erreurs du lecteur dites au
+    plus profond (`flows[0].actions[0]: ShowSnackBar: millis is missing (its fields: …); it is written …`), types et
+    paramètres inconnus d'un appel du catalogue refusés ;
+  - essai à blanc : `check_page_dart` (MCP) et `--check-dart` sur un fichier brouillon n'importe où ;
+  - opérations de liste d'`UpdateAppState` (Add to List, Remove from List, Remove from Index, Insert at Index,
+    Update Item at Index, Clear List ; champ `index` non écrit quand il est vide ; T2 : 0 erreur) ;
+  - composants : `Component(params:, state:)`, `ComponentRef(component: 'Nom', arguments: {…})` ;
+  - `project_diff` nomme les réglages du projet ; le tour dit à l'agent quand lib/ n'a pas pu être exporté.
+- ☑ **Banc T7, deuxième passage** (17/11, même agent et modèle, binaire de `b50ddae`, détail :
+  `golden/agent_bench/results/2026-11-17-phase6b.md`) : **38 / 40 (95 %)**, plus d'échec ni de dépassement (5 et 18
+  faits en 4 min, 10 juste), **12 refus de FlowCraft** (93 avant), 29 min (46 avant), 18,2 M tokens en entrée (21,7 M),
+  coût égal (34,7 $ : plus d'écritures dans le cache, FORMATS.md lu dans 13 passages). Deux bugs trouvés et corrigés :
+  arguments d'une action personnalisée perdus sans un mot (`b9f5b0b`), message conseillant une liaison en texte JSON
+  (`7d51367`). Restent : lire la valeur d'un widget dans une action, le format des animations, réordonner une liste
+  sans action personnalisée.
 - Portes : T1 à T5, T7 (objectif : moins d'essais ratés et moins de tokens qu'en phase 1).
 
 ## Phase 7 · Nettoyage et vitesse (≈ 1 à 2 semaines)

@@ -1,0 +1,3754 @@
+{
+  "action_blocks": [
+    {
+      "actions": [],
+      "id": 121,
+      "name": "gggg"
+    }
+  ],
+  "ai_agents": [],
+  "api_calls": [],
+  "api_groups": [],
+  "app_events": [
+    {
+      "data_type": "",
+      "description": "",
+      "handler": "",
+      "name": "New app event 1",
+      "nullable": true,
+      "scope": "LOCAL",
+      "wait": false
+    },
+    {
+      "data_type": "",
+      "description": "",
+      "handler": "",
+      "name": "New app event 2",
+      "nullable": true,
+      "scope": "LOCAL",
+      "wait": false
+    }
+  ],
+  "app_state": [
+    {
+      "data_type": "",
+      "default": "0",
+      "is_list": false,
+      "name": "favoriteCount",
+      "persisted": false,
+      "required": true,
+      "ty": "Integer"
+    },
+    {
+      "data_type": "",
+      "default": "Traveler",
+      "is_list": false,
+      "name": "userName",
+      "persisted": true,
+      "required": true,
+      "ty": "String"
+    },
+    {
+      "data_type": "",
+      "default": "false",
+      "is_list": false,
+      "name": "isBooked",
+      "persisted": false,
+      "required": true,
+      "ty": "Boolean"
+    }
+  ],
+  "assets": [],
+  "collections": [],
+  "components": [
+    {
+      "id": 99,
+      "name": "PriceTag",
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 101,
+            "kind": "Text",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "color": {
+                "Theme": "Secondary Text"
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "style": "Label Large",
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "text": "$99"
+            }
+          }
+        ],
+        "id": 100,
+        "kind": "Container",
+        "props": {
+          "chips": {
+            "row_spacing": null
+          },
+          "height_mode": "Auto",
+          "padding": [
+            10.0,
+            6.0,
+            10.0,
+            6.0
+          ],
+          "page_view": {
+            "dot_width": 16.0,
+            "expansion_factor": 3.0,
+            "indicator_padding": [
+              16.0,
+              0.0,
+              0.0,
+              16.0
+            ],
+            "indicator_x": -1.0,
+            "radius": 16.0,
+            "update_on_swipe": true
+          },
+          "radius": 8.0,
+          "tab_bar": {
+            "custom_unselected_style": false,
+            "padding": [
+              4.0,
+              4.0,
+              4.0,
+              4.0
+            ]
+          },
+          "width_mode": "Auto"
+        }
+      }
+    },
+    {
+      "id": 232,
+      "name": "DestinationCard",
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 236,
+                "kind": "Image",
+                "props": {
+                  "bindings": {
+                    "image_path": {
+                      "name": "image",
+                      "page": null,
+                      "source": "ComponentParameter"
+                    }
+                  },
+                  "height": 72.0,
+                  "image_path": "",
+                  "radius": 12.0,
+                  "width": 72.0
+                }
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "id": 238,
+                    "kind": "Text",
+                    "props": {
+                      "bindings": {
+                        "text": {
+                          "name": "title",
+                          "page": null,
+                          "source": "ComponentParameter"
+                        }
+                      },
+                      "style": "Title Medium",
+                      "text": "Harbor town"
+                    }
+                  },
+                  {
+                    "children": [],
+                    "id": 239,
+                    "kind": "Text",
+                    "props": {
+                      "bindings": {
+                        "text": {
+                          "name": "nights",
+                          "page": null,
+                          "source": "ComponentParameter"
+                        }
+                      },
+                      "color": {
+                        "Theme": "Secondary Text"
+                      },
+                      "style": "Label Medium",
+                      "text": "3 nights"
+                    }
+                  }
+                ],
+                "id": 237,
+                "kind": "Column",
+                "props": {
+                  "flex": 1,
+                  "padding": [
+                    12.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "spacing": 4.0
+                }
+              },
+              {
+                "children": [],
+                "id": 240,
+                "kind": "Icon",
+                "props": {
+                  "color": {
+                    "Theme": "Secondary Text"
+                  },
+                  "icon": "chevron_right"
+                }
+              }
+            ],
+            "id": 234,
+            "kind": "Row",
+            "props": {
+              "width_mode": "Fill"
+            }
+          }
+        ],
+        "flows": [
+          {
+            "actions": [
+              {
+                "NavigateTo": {
+                  "page": 5
+                }
+              }
+            ],
+            "trigger": "OnTap"
+          }
+        ],
+        "id": 233,
+        "inspector": {
+          "component_parameters": [
+            {
+              "data_type": "",
+              "default": "Destination",
+              "is_list": false,
+              "name": "title",
+              "persisted": false,
+              "required": true,
+              "ty": "String"
+            },
+            {
+              "data_type": "",
+              "default": "3 nights",
+              "is_list": false,
+              "name": "nights",
+              "persisted": false,
+              "required": true,
+              "ty": "String"
+            },
+            {
+              "data_type": "",
+              "default": "",
+              "is_list": false,
+              "name": "image",
+              "persisted": false,
+              "required": true,
+              "ty": "ImagePath"
+            }
+          ]
+        },
+        "kind": "Card",
+        "props": {
+          "elevation": 2.0,
+          "padding": [
+            10.0,
+            10.0,
+            10.0,
+            10.0
+          ],
+          "radius": 16.0,
+          "width_mode": "Fill"
+        }
+      }
+    }
+  ],
+  "constants": [],
+  "current_env": "",
+  "custom_code": [
+    {
+      "category": "Functions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "customFunction1",
+      "parameters": [],
+      "return_list": false,
+      "return_nullable": false,
+      "return_type": "String",
+      "source": "import 'package:flutter/material.dart';\n\nString customFunction1() {\n  // BEGIN CUSTOM CODE\n  return '';\n  // END CUSTOM CODE\n}\n"
+    },
+    {
+      "category": "Widgets",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": false,
+      "name": "CustomWidget1",
+      "parameters": [],
+      "return_list": false,
+      "return_nullable": false,
+      "return_type": "dynamic",
+      "source": "import 'package:flutter/material.dart';\n\nclass CustomWidget1 extends StatelessWidget {\n  const CustomWidget1({super.key, this.width, this.height});\n  final double? width;\n  final double? height;\n\n  @override\n  Widget build(BuildContext context) {\n  // BEGIN CUSTOM CODE\n  return const SizedBox.shrink();\n  // END CUSTOM CODE\n  }\n}\n"
+    },
+    {
+      "category": "Actions",
+      "cloud": {
+        "memory": "",
+        "region": "",
+        "require_authentication": false,
+        "timeout_seconds": 0
+      },
+      "description": "",
+      "exclude": false,
+      "include_context": true,
+      "name": "customAction1",
+      "parameters": [],
+      "return_list": false,
+      "return_nullable": false,
+      "return_type": "dynamic",
+      "source": "import 'package:flutter/material.dart';\n\nFuture<dynamic> customAction1(BuildContext context) async {\n  // BEGIN CUSTOM CODE\n  return null;\n  // END CUSTOM CODE\n}\n"
+    }
+  ],
+  "data_types": [
+    {
+      "fields": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "title",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        },
+        {
+          "data_type": "",
+          "default": "1",
+          "is_list": false,
+          "name": "nights",
+          "persisted": false,
+          "required": true,
+          "ty": "Integer"
+        },
+        {
+          "data_type": "",
+          "default": "0",
+          "is_list": false,
+          "name": "price",
+          "persisted": false,
+          "required": true,
+          "ty": "Double"
+        },
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "photo",
+          "persisted": false,
+          "required": true,
+          "ty": "ImagePath"
+        }
+      ],
+      "folder": "",
+      "name": "Destination"
+    }
+  ],
+  "design_tokens": [],
+  "enums": [],
+  "env_values": [],
+  "format_version": 2,
+  "initial_page": 7,
+  "name": "My App",
+  "package_name": "my_app",
+  "pages": [
+    {
+      "app_bar": {
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "Explore",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 7,
+      "name": "HomePage",
+      "nav_item": {
+        "icon": "home",
+        "label": "Home"
+      },
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 9,
+            "kind": "Text",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "style": "Title Large",
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "text": "Hi {{userName}}, where to next?"
+            }
+          },
+          {
+            "children": [],
+            "id": 10,
+            "kind": "TextField",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "icon": "search",
+              "label": "Search destinations",
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              }
+            }
+          },
+          {
+            "children": [],
+            "id": 11,
+            "kind": "ChoiceChips",
+            "props": {
+              "chips": {
+                "initial_option": "",
+                "row_spacing": null
+              },
+              "options": [
+                "Beaches",
+                "Cities",
+                "Mountains"
+              ],
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              }
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 382,
+                "inspector": {
+                  "component_arguments": {
+                    "image": {
+                      "ty": "ImagePath",
+                      "value": "https://picsum.photos/seed/2/600",
+                      "variable": null
+                    },
+                    "nights": {
+                      "ty": "String",
+                      "value": "3 nights",
+                      "variable": null
+                    },
+                    "title": {
+                      "ty": "String",
+                      "value": "Harbor town",
+                      "variable": null
+                    }
+                  }
+                },
+                "kind": "ComponentRef",
+                "props": {
+                  "component": 232,
+                  "width_mode": "Fill"
+                }
+              },
+              {
+                "children": [],
+                "id": 383,
+                "inspector": {
+                  "component_arguments": {
+                    "image": {
+                      "ty": "ImagePath",
+                      "value": "https://picsum.photos/seed/4/600",
+                      "variable": null
+                    },
+                    "nights": {
+                      "ty": "String",
+                      "value": "5 nights",
+                      "variable": null
+                    },
+                    "title": {
+                      "ty": "String",
+                      "value": "Alpine lodge",
+                      "variable": null
+                    }
+                  }
+                },
+                "kind": "ComponentRef",
+                "props": {
+                  "component": 232,
+                  "width_mode": "Fill"
+                }
+              }
+            ],
+            "id": 12,
+            "kind": "ListView",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "spacing": 12.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width_mode": "Fill"
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 109,
+                "kind": "Column",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  }
+                }
+              }
+            ],
+            "id": 108,
+            "kind": "ListView",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              }
+            }
+          },
+          {
+            "children": [],
+            "id": 117,
+            "kind": "Column",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              }
+            }
+          },
+          {
+            "children": [],
+            "id": 118,
+            "kind": "Text",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              }
+            }
+          },
+          {
+            "children": [],
+            "id": 120,
+            "kind": "Column",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              }
+            }
+          }
+        ],
+        "id": 34,
+        "kind": "Column",
+        "props": {
+          "chips": {
+            "row_spacing": null
+          },
+          "cross_axis": "Stretch",
+          "height_mode": "Fill",
+          "padding": [
+            16.0,
+            16.0,
+            16.0,
+            16.0
+          ],
+          "page_view": {
+            "dot_width": 16.0,
+            "expansion_factor": 3.0,
+            "indicator_padding": [
+              16.0,
+              0.0,
+              0.0,
+              16.0
+            ],
+            "indicator_x": -1.0,
+            "radius": 16.0,
+            "update_on_swipe": true
+          },
+          "spacing": 14.0,
+          "tab_bar": {
+            "custom_unselected_style": false,
+            "padding": [
+              4.0,
+              4.0,
+              4.0,
+              4.0
+            ]
+          },
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/homePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": {
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "SavedPage",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 61,
+      "name": "SavedPage",
+      "nav_item": {
+        "icon": "favorite",
+        "label": "Saved"
+      },
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "id": 67,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Title Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "Item 1"
+                        }
+                      },
+                      {
+                        "children": [],
+                        "id": 68,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "color": {
+                            "Theme": "Secondary Text"
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Label Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "A short description"
+                        }
+                      }
+                    ],
+                    "id": 66,
+                    "kind": "Column",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "flex": 1,
+                      "padding": [
+                        12.0,
+                        0.0,
+                        0.0,
+                        0.0
+                      ],
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "spacing": 4.0,
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "children": [],
+                    "id": 69,
+                    "kind": "Icon",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "color": {
+                        "Theme": "Secondary Text"
+                      },
+                      "icon": "chevron_right",
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "id": 70,
+                "kind": "Row",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "width_mode": "Fill"
+                }
+              }
+            ],
+            "id": 64,
+            "kind": "Card",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "elevation": 2.0,
+              "padding": [
+                12.0,
+                12.0,
+                12.0,
+                12.0
+              ],
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "radius": 12.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width_mode": "Fill"
+            }
+          },
+          {
+            "children": [],
+            "id": 65,
+            "kind": "Image",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "height": 64.0,
+              "image_path": "",
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width": 64.0
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "id": 72,
+                    "kind": "Image",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "height": 64.0,
+                      "image_path": "",
+                      "image_seed": 2,
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      },
+                      "width": 64.0
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "id": 74,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Title Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "Item 2"
+                        }
+                      },
+                      {
+                        "children": [],
+                        "id": 75,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "color": {
+                            "Theme": "Secondary Text"
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Label Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "A short description"
+                        }
+                      }
+                    ],
+                    "id": 73,
+                    "kind": "Column",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "flex": 1,
+                      "padding": [
+                        12.0,
+                        0.0,
+                        0.0,
+                        0.0
+                      ],
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "spacing": 4.0,
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "children": [],
+                    "id": 76,
+                    "kind": "Icon",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "color": {
+                        "Theme": "Secondary Text"
+                      },
+                      "icon": "chevron_right",
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "id": 77,
+                "kind": "Row",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "width_mode": "Fill"
+                }
+              }
+            ],
+            "id": 71,
+            "kind": "Card",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "elevation": 2.0,
+              "padding": [
+                12.0,
+                12.0,
+                12.0,
+                12.0
+              ],
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "radius": 12.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width_mode": "Fill"
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "id": 79,
+                    "kind": "Image",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "height": 64.0,
+                      "image_path": "",
+                      "image_seed": 3,
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      },
+                      "width": 64.0
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "id": 81,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Title Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "Item 3"
+                        }
+                      },
+                      {
+                        "children": [],
+                        "id": 82,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "color": {
+                            "Theme": "Secondary Text"
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Label Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "A short description"
+                        }
+                      }
+                    ],
+                    "id": 80,
+                    "kind": "Column",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "flex": 1,
+                      "padding": [
+                        12.0,
+                        0.0,
+                        0.0,
+                        0.0
+                      ],
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "spacing": 4.0,
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "children": [],
+                    "id": 83,
+                    "kind": "Icon",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "color": {
+                        "Theme": "Secondary Text"
+                      },
+                      "icon": "chevron_right",
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "id": 84,
+                "kind": "Row",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "width_mode": "Fill"
+                }
+              }
+            ],
+            "id": 78,
+            "kind": "Card",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "elevation": 2.0,
+              "padding": [
+                12.0,
+                12.0,
+                12.0,
+                12.0
+              ],
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "radius": 12.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width_mode": "Fill"
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "id": 86,
+                    "kind": "Image",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "height": 64.0,
+                      "image_path": "",
+                      "image_seed": 4,
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      },
+                      "width": 64.0
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "id": 88,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Title Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "Item 4"
+                        }
+                      },
+                      {
+                        "children": [],
+                        "id": 89,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "color": {
+                            "Theme": "Secondary Text"
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Label Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "A short description"
+                        }
+                      }
+                    ],
+                    "id": 87,
+                    "kind": "Column",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "flex": 1,
+                      "padding": [
+                        12.0,
+                        0.0,
+                        0.0,
+                        0.0
+                      ],
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "spacing": 4.0,
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "children": [],
+                    "id": 90,
+                    "kind": "Icon",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "color": {
+                        "Theme": "Secondary Text"
+                      },
+                      "icon": "chevron_right",
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "id": 91,
+                "kind": "Row",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "width_mode": "Fill"
+                }
+              }
+            ],
+            "id": 85,
+            "kind": "Card",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "elevation": 2.0,
+              "padding": [
+                12.0,
+                12.0,
+                12.0,
+                12.0
+              ],
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "radius": 12.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width_mode": "Fill"
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "id": 93,
+                    "kind": "Image",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "height": 64.0,
+                      "image_path": "",
+                      "image_seed": 5,
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      },
+                      "width": 64.0
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "id": 95,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Title Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "Item 5"
+                        }
+                      },
+                      {
+                        "children": [],
+                        "id": 96,
+                        "kind": "Text",
+                        "props": {
+                          "chips": {
+                            "row_spacing": null
+                          },
+                          "color": {
+                            "Theme": "Secondary Text"
+                          },
+                          "page_view": {
+                            "dot_width": 16.0,
+                            "expansion_factor": 3.0,
+                            "indicator_padding": [
+                              16.0,
+                              0.0,
+                              0.0,
+                              16.0
+                            ],
+                            "indicator_x": -1.0,
+                            "radius": 16.0,
+                            "update_on_swipe": true
+                          },
+                          "style": "Label Medium",
+                          "tab_bar": {
+                            "custom_unselected_style": false,
+                            "padding": [
+                              4.0,
+                              4.0,
+                              4.0,
+                              4.0
+                            ]
+                          },
+                          "text": "A short description"
+                        }
+                      }
+                    ],
+                    "id": 94,
+                    "kind": "Column",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "flex": 1,
+                      "padding": [
+                        12.0,
+                        0.0,
+                        0.0,
+                        0.0
+                      ],
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "spacing": 4.0,
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "children": [],
+                    "id": 97,
+                    "kind": "Icon",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "color": {
+                        "Theme": "Secondary Text"
+                      },
+                      "icon": "chevron_right",
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "id": 98,
+                "kind": "Row",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "width_mode": "Fill"
+                }
+              }
+            ],
+            "id": 92,
+            "kind": "Card",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "elevation": 2.0,
+              "padding": [
+                12.0,
+                12.0,
+                12.0,
+                12.0
+              ],
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "radius": 12.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width_mode": "Fill"
+            }
+          }
+        ],
+        "id": 63,
+        "kind": "ListView",
+        "props": {
+          "chips": {
+            "row_spacing": null
+          },
+          "height_mode": "Fill",
+          "padding": [
+            16.0,
+            16.0,
+            16.0,
+            16.0
+          ],
+          "page_view": {
+            "dot_width": 16.0,
+            "expansion_factor": 3.0,
+            "indicator_padding": [
+              16.0,
+              0.0,
+              0.0,
+              16.0
+            ],
+            "indicator_x": -1.0,
+            "radius": 16.0,
+            "update_on_swipe": true
+          },
+          "spacing": 12.0,
+          "tab_bar": {
+            "custom_unselected_style": false,
+            "padding": [
+              4.0,
+              4.0,
+              4.0,
+              4.0
+            ]
+          },
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/savedPage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": {
+        "appbar_height": null,
+        "back_button": false,
+        "button_color": "None",
+        "center_title": false,
+        "elevation": 2.0,
+        "fill": {
+          "Theme": "Primary"
+        },
+        "text_color": {
+          "Custom": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "title": "ProfilePage",
+        "title_style": "",
+        "toolbar_height": null
+      },
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 51,
+      "name": "ProfilePage",
+      "nav_item": {
+        "icon": "person",
+        "label": "Profile"
+      },
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [],
+            "id": 53,
+            "kind": "CircleImage",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "height": 96.0,
+              "image_path": "",
+              "image_seed": 5,
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width": 96.0
+            }
+          },
+          {
+            "children": [],
+            "id": 54,
+            "kind": "Text",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "style": "Headline Small",
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "text": "Alex Doe"
+            }
+          },
+          {
+            "children": [],
+            "id": 55,
+            "kind": "Text",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "color": {
+                "Theme": "Secondary Text"
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "style": "Label Medium",
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "text": "alex@example.com"
+            }
+          },
+          {
+            "children": [],
+            "id": 56,
+            "kind": "Divider",
+            "props": {
+              "border_width": 1.0,
+              "chips": {
+                "row_spacing": null
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              }
+            }
+          },
+          {
+            "children": [],
+            "id": 57,
+            "kind": "ListTile",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "color": {
+                "Theme": "Primary Text"
+              },
+              "icon": "person",
+              "label": "Name, photo and bio",
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "radius": 12.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "text": "Edit profile"
+            }
+          },
+          {
+            "children": [],
+            "id": 58,
+            "kind": "ListTile",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "color": {
+                "Theme": "Primary Text"
+              },
+              "icon": "notifications",
+              "label": "Choose what you hear about",
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "radius": 12.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "text": "Notifications"
+            }
+          },
+          {
+            "children": [],
+            "id": 59,
+            "kind": "ListTile",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "color": {
+                "Theme": "Primary Text"
+              },
+              "icon": "logout",
+              "label": "",
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "radius": 12.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "text": "Log out"
+            }
+          }
+        ],
+        "id": 60,
+        "kind": "Column",
+        "props": {
+          "chips": {
+            "row_spacing": null
+          },
+          "cross_axis": "Center",
+          "height_mode": "Fill",
+          "padding": [
+            16.0,
+            24.0,
+            16.0,
+            16.0
+          ],
+          "page_view": {
+            "dot_width": 16.0,
+            "expansion_factor": 3.0,
+            "indicator_padding": [
+              16.0,
+              0.0,
+              0.0,
+              16.0
+            ],
+            "indicator_x": -1.0,
+            "radius": 16.0,
+            "update_on_swipe": true
+          },
+          "spacing": 12.0,
+          "tab_bar": {
+            "custom_unselected_style": false,
+            "padding": [
+              4.0,
+              4.0,
+              4.0,
+              4.0
+            ]
+          },
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/profilePage",
+      "safe_area": true,
+      "safe_area_edges": null,
+      "state": []
+    },
+    {
+      "app_bar": null,
+      "background": {
+        "Theme": "Primary Background"
+      },
+      "description": "",
+      "disable_android_back_button": false,
+      "disable_resize_to_avoid_bottom_inset": false,
+      "drawer": false,
+      "end_drawer": false,
+      "exclude_background_dismiss_from_accessibility": false,
+      "fab": null,
+      "hide_keyboard_on_tap": true,
+      "id": 5,
+      "name": "DestinationDetails",
+      "nav_item": null,
+      "on_load": [],
+      "opacity": {
+        "animation": null,
+        "value": {
+          "ty": "Double",
+          "value": "1.0",
+          "variable": null
+        }
+      },
+      "params": [],
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "id": 37,
+                "kind": "Image",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "height": 340.0,
+                  "image_path": "",
+                  "image_seed": 4,
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "radius": 0.0,
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "width": 300.0,
+                  "width_mode": "Fill"
+                }
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "flows": [
+                      {
+                        "actions": [
+                          "NavigateBack"
+                        ],
+                        "trigger": "OnTap"
+                      }
+                    ],
+                    "id": 38,
+                    "kind": "IconButton",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "color": {
+                        "Custom": [
+                          255,
+                          255,
+                          255,
+                          255
+                        ]
+                      },
+                      "fill": {
+                        "Custom": [
+                          0,
+                          0,
+                          0,
+                          80
+                        ]
+                      },
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "radius": 20.0,
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "children": [],
+                    "id": 39,
+                    "kind": "Spacer",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "children": [],
+                    "flows": [
+                      {
+                        "actions": [
+                          {
+                            "UpdateAppState": {
+                              "op": "Increment",
+                              "value": "1",
+                              "variable": "favoriteCount"
+                            }
+                          }
+                        ],
+                        "trigger": "OnTap"
+                      }
+                    ],
+                    "id": 40,
+                    "kind": "IconButton",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "color": {
+                        "Custom": [
+                          255,
+                          255,
+                          255,
+                          255
+                        ]
+                      },
+                      "fill": {
+                        "Custom": [
+                          0,
+                          0,
+                          0,
+                          80
+                        ]
+                      },
+                      "icon": "favorite_border",
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "radius": 20.0,
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "id": 41,
+                "kind": "Row",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "padding": [
+                    16.0,
+                    48.0,
+                    16.0,
+                    0.0
+                  ],
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "width_mode": "Fill"
+                }
+              }
+            ],
+            "id": 36,
+            "kind": "Stack",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width_mode": "Fill"
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "id": 42,
+                    "kind": "Text",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "flex": 1,
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "style": "Headline Medium",
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      },
+                      "text": "Alpine lodge"
+                    }
+                  },
+                  {
+                    "children": [],
+                    "id": 43,
+                    "kind": "Badge",
+                    "props": {
+                      "chips": {
+                        "row_spacing": null
+                      },
+                      "elevation": 0.0,
+                      "page_view": {
+                        "dot_width": 16.0,
+                        "expansion_factor": 3.0,
+                        "indicator_padding": [
+                          16.0,
+                          0.0,
+                          0.0,
+                          16.0
+                        ],
+                        "indicator_x": -1.0,
+                        "radius": 16.0,
+                        "update_on_swipe": true
+                      },
+                      "style": "Body Medium",
+                      "tab_bar": {
+                        "custom_unselected_style": false,
+                        "padding": [
+                          4.0,
+                          4.0,
+                          4.0,
+                          4.0
+                        ]
+                      },
+                      "text": "$220"
+                    }
+                  }
+                ],
+                "id": 44,
+                "kind": "Row",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "width_mode": "Fill"
+                }
+              },
+              {
+                "children": [],
+                "id": 45,
+                "kind": "Text",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "style": "Title Medium",
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "text": "5 night stay"
+                }
+              },
+              {
+                "children": [],
+                "id": 46,
+                "kind": "RatingBar",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "color": {
+                    "Theme": "Warning"
+                  },
+                  "icon": "star",
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "value": 4.0
+                }
+              },
+              {
+                "children": [],
+                "id": 47,
+                "kind": "Text",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "color": {
+                    "Theme": "Secondary Text"
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "style": "Label Medium",
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "text": "Description"
+                }
+              },
+              {
+                "children": [],
+                "id": 48,
+                "kind": "Text",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "text": "Wake up to quiet hills, walk the trails and come back to a warm fire. Saved {{favoriteCount}} times."
+                }
+              },
+              {
+                "children": [],
+                "flows": [
+                  {
+                    "actions": [
+                      {
+                        "UpdateAppState": {
+                          "op": "Set",
+                          "value": "true",
+                          "variable": "isBooked"
+                        }
+                      },
+                      {
+                        "ShowSnackBar": {
+                          "message": "Booked!",
+                          "millis": 3000
+                        }
+                      }
+                    ],
+                    "trigger": "OnTap"
+                  }
+                ],
+                "id": 49,
+                "kind": "Button",
+                "props": {
+                  "chips": {
+                    "row_spacing": null
+                  },
+                  "height": 48.0,
+                  "page_view": {
+                    "dot_width": 16.0,
+                    "expansion_factor": 3.0,
+                    "indicator_padding": [
+                      16.0,
+                      0.0,
+                      0.0,
+                      16.0
+                    ],
+                    "indicator_x": -1.0,
+                    "radius": 16.0,
+                    "update_on_swipe": true
+                  },
+                  "radius": 12.0,
+                  "tab_bar": {
+                    "custom_unselected_style": false,
+                    "padding": [
+                      4.0,
+                      4.0,
+                      4.0,
+                      4.0
+                    ]
+                  },
+                  "text": "Reserve",
+                  "width_mode": "Fill"
+                }
+              }
+            ],
+            "id": 50,
+            "kind": "Column",
+            "props": {
+              "chips": {
+                "row_spacing": null
+              },
+              "cross_axis": "Stretch",
+              "padding": [
+                20.0,
+                20.0,
+                20.0,
+                20.0
+              ],
+              "page_view": {
+                "dot_width": 16.0,
+                "expansion_factor": 3.0,
+                "indicator_padding": [
+                  16.0,
+                  0.0,
+                  0.0,
+                  16.0
+                ],
+                "indicator_x": -1.0,
+                "radius": 16.0,
+                "update_on_swipe": true
+              },
+              "spacing": 10.0,
+              "tab_bar": {
+                "custom_unselected_style": false,
+                "padding": [
+                  4.0,
+                  4.0,
+                  4.0,
+                  4.0
+                ]
+              },
+              "width_mode": "Fill"
+            }
+          }
+        ],
+        "id": 35,
+        "inspector": {
+          "backend": {
+            "arguments": {},
+            "cache": {
+              "enabled": false,
+              "name": "",
+              "override_cache": {
+                "ty": "Boolean",
+                "value": "false",
+                "variable": null
+              },
+              "scope": "Page Level",
+              "unique_key": {
+                "ty": "String",
+                "value": "",
+                "variable": null
+              }
+            },
+            "empty": {
+              "center": true,
+              "component": 0,
+              "image": "",
+              "image_type": "Network",
+              "kind": "Default",
+              "padding": 0.0,
+              "view_in_builder": false,
+              "width": 100.0
+            },
+            "filter_any": false,
+            "filter_null": false,
+            "filters": [],
+            "hide_if_empty": false,
+            "ignore_empty": false,
+            "infinite_scroll": false,
+            "kind": "Collection",
+            "limit": 0,
+            "listen_for_changes": false,
+            "loading": {
+              "center": true,
+              "component": 0,
+              "image": "",
+              "image_type": "Network",
+              "kind": "Default",
+              "padding": 0.0,
+              "view_in_builder": false,
+              "width": 100.0
+            },
+            "orders": [],
+            "page_size": 25,
+            "reference": {
+              "ty": "String",
+              "value": "",
+              "variable": null
+            },
+            "search": {
+              "ty": "String",
+              "value": "",
+              "variable": null
+            },
+            "show_empty": false,
+            "single": false,
+            "single_time": false,
+            "source": ""
+          }
+        },
+        "kind": "Column",
+        "props": {
+          "chips": {
+            "row_spacing": null
+          },
+          "cross_axis": "Stretch",
+          "height_mode": "Fill",
+          "page_view": {
+            "dot_width": 16.0,
+            "expansion_factor": 3.0,
+            "indicator_padding": [
+              16.0,
+              0.0,
+              0.0,
+              16.0
+            ],
+            "indicator_x": -1.0,
+            "radius": 16.0,
+            "update_on_swipe": true
+          },
+          "tab_bar": {
+            "custom_unselected_style": false,
+            "padding": [
+              4.0,
+              4.0,
+              4.0,
+              4.0
+            ]
+          },
+          "width_mode": "Fill"
+        }
+      },
+      "route": "/destinationDetails",
+      "safe_area": true,
+      "safe_area_edges": {
+        "bottom": true,
+        "left": true,
+        "right": true,
+        "top": true
+      },
+      "state": [
+        {
+          "data_type": "",
+          "default": "",
+          "is_list": false,
+          "name": "field1",
+          "persisted": false,
+          "required": true,
+          "ty": "String"
+        }
+      ]
+    }
+  ],
+  "remote_config": [],
+  "schema_folders": [],
+  "settings": {
+    "appbar.center_title": "true",
+    "appbar.type": "Back Button → Center Title",
+    "firebase.storage": "false",
+    "perm.custom": "[[\"Custom\",\"\",\"\",\"\",\"\"]]",
+    "sqlite.queries_migrated": "true"
+  },
+  "show_nav_bar": false,
+  "storyboard": {
+    "5": [
+      363.6853332519531,
+      -0.662818431854248
+    ],
+    "51": [
+      380.4892883300781,
+      630.8394775390625
+    ],
+    "61": [
+      20.559307098388672,
+      624.098876953125
+    ],
+    "7": [
+      27.856311798095703,
+      -12.380583763122559
+    ]
+  },
+  "storyboard_components": [],
+  "test_groups": [
+    {
+      "description": "",
+      "name": "Test Group 1",
+      "tests": []
+    }
+  ],
+  "test_parameters": [],
+  "theme": {
+    "body_font": "Inter",
+    "breakpoints": {
+      "large": 1200.0,
+      "medium": 900.0,
+      "small": 600.0
+    },
+    "colors": [
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          255
+        ],
+        "name": "Primary"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          255
+        ],
+        "name": "Secondary"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          255
+        ],
+        "name": "Tertiary"
+      },
+      {
+        "dark": [
+          38,
+          45,
+          52,
+          255
+        ],
+        "light": [
+          224,
+          227,
+          231,
+          255
+        ],
+        "name": "Alternate"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "name": "Primary Text"
+      },
+      {
+        "dark": [
+          149,
+          161,
+          172,
+          255
+        ],
+        "light": [
+          87,
+          99,
+          108,
+          255
+        ],
+        "name": "Secondary Text"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          241,
+          244,
+          248,
+          255
+        ],
+        "name": "Primary Background"
+      },
+      {
+        "dark": [
+          20,
+          24,
+          27,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Secondary Background"
+      },
+      {
+        "dark": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "light": [
+          75,
+          57,
+          239,
+          76
+        ],
+        "name": "Accent 1"
+      },
+      {
+        "dark": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "light": [
+          57,
+          210,
+          192,
+          77
+        ],
+        "name": "Accent 2"
+      },
+      {
+        "dark": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "light": [
+          238,
+          139,
+          96,
+          77
+        ],
+        "name": "Accent 3"
+      },
+      {
+        "dark": [
+          29,
+          36,
+          40,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          204
+        ],
+        "name": "Accent 4"
+      },
+      {
+        "dark": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "light": [
+          36,
+          150,
+          137,
+          255
+        ],
+        "name": "Success"
+      },
+      {
+        "dark": [
+          244,
+          198,
+          73,
+          255
+        ],
+        "light": [
+          244,
+          198,
+          73,
+          255
+        ],
+        "name": "Warning"
+      },
+      {
+        "dark": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "light": [
+          255,
+          89,
+          99,
+          255
+        ],
+        "name": "Error"
+      },
+      {
+        "dark": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "light": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "name": "Info"
+      }
+    ],
+    "dark_mode_supported": true,
+    "heading_font": "Inter Tight",
+    "styles": [
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Large",
+        "size": 64.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Medium",
+        "size": 44.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Display Small",
+        "size": 36.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Large",
+        "size": 32.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Medium",
+        "size": 28.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Headline Small",
+        "size": 24.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Large",
+        "size": 20.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Medium",
+        "size": 18.0
+      },
+      {
+        "bold": true,
+        "heading_font": true,
+        "name": "Title Small",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Label Small",
+        "size": 12.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Large",
+        "size": 16.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Medium",
+        "size": 14.0
+      },
+      {
+        "bold": false,
+        "heading_font": false,
+        "name": "Body Small",
+        "size": 12.0
+      }
+    ],
+    "widgets": []
+  },
+  "updated": 1794749189
+}

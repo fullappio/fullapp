@@ -51,6 +51,7 @@ golden/agent_bench/run.py --bin <scratch>/bin/flowcraft-studio --out <scratch>/b
 | date | phase | réussite | refus FlowCraft / demande | temps | tokens entrée / sortie | coût |
 |---|---|---|---|---|---|---|
 | 17/11/2026 | 6 (Dart + MCP) · [détail](results/2026-11-17-phase6.md) | 34 / 40 (85 %) | 4,65 (médiane 0) | 46 min 27 s | 21,7 M / 161 k | ≈ 34,6 $ |
+| 17/11/2026 | 6, causes du premier passage corrigées · [détail](results/2026-11-17-phase6b.md) | 38 / 40 (95 %) | 0,6 (médiane 0) | 28 min 56 s | 18,2 M / 134 k | 34,7 $ |
 
 ## Demandes
 
