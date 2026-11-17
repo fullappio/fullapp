@@ -312,7 +312,14 @@ pub(super) fn perform(
             LeafRule::Biggest => c.biggest(),
         },
         Prim::Custom(b) => b.dry_layout(c),
-        Prim::Flex(_) | Prim::Stack(_) | Prim::Wrap(_) | Prim::Paragraph(_) | Prim::ScrollView { .. } => {
+        Prim::Flex(_)
+        | Prim::Stack(_)
+        | Prim::Wrap(_)
+        | Prim::Paragraph(_)
+        | Prim::ScrollView { .. }
+        | Prim::ListTile(_)
+        | Prim::InputDecorator(_)
+        | Prim::Chip(_) => {
             unreachable!("multi-child primitives have their own module")
         }
     }

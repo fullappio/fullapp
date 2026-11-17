@@ -392,7 +392,56 @@ mod tests {
 
     /// Step 6 (forms and tiles: list tiles, checkboxes, switches, sliders, chips, text fields, dropdowns…), block 400.
     fn forms_cases() -> Vec<Case> {
-        vec![]
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [320.0, 200.0];
+        let n = Node::new;
+        // A form widget alone at the top of a Column (start, start), as it is dropped on a page.
+        let top = |w: Node| column(MainAxis::Start, CrossAxis::Start, vec![w]);
+        let tile = |kind: Kind, f: fn(&mut crate::model::Props)| top(n(kind).with(f));
+        vec![
+            // ListTile (Material › ListTile): two lines, one line, dense, a leading icon, Content Padding, stacked.
+            c("list_tile", "default", s, tile(Kind::ListTile, |_| {})),
+            c("list_tile", "title_only", s, tile(Kind::ListTile, |p| p.label.clear())),
+            c("list_tile", "dense", s, tile(Kind::ListTile, |p| p.list_tile.dense = true)),
+            c("list_tile", "leading_icon", s, tile(Kind::ListTile, |p| { p.spec.insert("leading_icon".into(), "home".into()); })),
+            c("list_tile", "padding", s, tile(Kind::ListTile, |p| p.list_tile.content_padding = Some([24.0, 8.0, 24.0, 8.0]))),
+            c("list_tile", "no_trailing", s, tile(Kind::ListTile, |p| { p.icon.clear(); p.label.clear(); })),
+            c("list_tile", "stacked", s, column(MainAxis::Start, CrossAxis::Stretch, vec![
+                n(Kind::ListTile), n(Kind::ListTile).with(|p| { p.label.clear(); p.fill = ColorRef::theme("Alternate"); })])),
+            // CheckboxListTile, SwitchListTile
+            c("checkbox_list_tile", "default", s, tile(Kind::CheckboxListTile, |_| {})),
+            c("checkbox_list_tile", "leading", s, tile(Kind::CheckboxListTile, |p| p.list_tile.leading = true)),
+            c("checkbox_list_tile", "dense_title_only", s, tile(Kind::CheckboxListTile, |p| { p.list_tile.dense = true; p.label.clear(); p.checked = false; })),
+            c("switch_list_tile", "default", s, tile(Kind::SwitchListTile, |_| {})),
+            c("switch_list_tile", "leading_off", s, tile(Kind::SwitchListTile, |p| { p.list_tile.leading = true; p.checked = false; })),
+            c("switch_list_tile", "title_only", s, tile(Kind::SwitchListTile, |p| p.label.clear())),
+            // Its actions aren't laid out while the pane is closed (no box to read): the tile alone.
+            c("slidable_list_tile", "default", s, top(n(Kind::SlidableListTile).kids(vec![]))),
+            // Checkbox, Switch, RadioButton
+            c("checkbox", "default", s, top(n(Kind::Checkbox))),
+            c("checkbox", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![
+                n(Kind::Checkbox), n(Kind::Checkbox).with(|p| p.checked = false), n(Kind::Checkbox).with(|p| p.form.density = "Standard".into())])),
+            c("switch", "default", s, top(n(Kind::Switch))),
+            c("switch", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![n(Kind::Switch), n(Kind::Switch).with(|p| p.checked = false)])),
+            c("radio_button", "default", s, top(n(Kind::RadioButton))),
+            c("radio_button", "horizontal", s, top(n(Kind::RadioButton).with(|p| { p.spec.insert("axis".into(), "Horizontal".into()); }))),
+            // Slider, RatingBar, CountController
+            c("slider", "default", s, top(n(Kind::Slider))),
+            c("slider", "stretched", s, column(MainAxis::Start, CrossAxis::Stretch, vec![n(Kind::Slider), n(Kind::Slider).with(|p| p.value = 2.0)])),
+            c("rating_bar", "default", s, top(n(Kind::RatingBar))),
+            // The default 120 dp overflows in the app (12 + 48 + count + 48 + 12): wide enough here.
+            c("count_controller", "default", s, top(n(Kind::CountController).with(|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; }))),
+            // ChoiceChips, CheckboxGroup
+            c("choice_chips", "default", s, top(n(Kind::ChoiceChips))),
+            c("checkbox_group", "default", s, top(n(Kind::CheckboxGroup))),
+            // The InputDecorator's widgets: TextField, DropDown, PinCode, CreditCardForm; and Signature.
+            c("text_field", "default", s, top(n(Kind::TextField))),
+            c("text_field", "fixed_width", s, top(n(Kind::TextField).with(|p| { p.width_mode = SizeMode::Fixed; p.width = 200.0; }))),
+            c("text_field", "hint", s, top(n(Kind::TextField).with(|p| { p.label.clear(); p.hint = "Type here".into(); }))),
+            c("drop_down", "default", s, top(n(Kind::DropDown))),
+            c("credit_card_form", "default", [320.0, 360.0], top(n(Kind::CreditCardForm))),
+            c("signature", "default", s, top(n(Kind::Signature))),
+        ]
     }
 
     /// Step 7 (the rest: packages, media, maps, charts, animations, components, custom widgets), block 500.
@@ -835,8 +884,12 @@ mod tests {
     /// Row, Column, Flex, Stack, Wrap, Spacer, Divider and the scrolling Row / Column; "text" for the cases with a Text
     /// (their boxes also measure the text engine).
     fn family(c: &Case) -> &'static str {
-        if has_text(c) { "text" } else { "1" }
+        if FORMS.contains(&c.widget) { "forms" } else if has_text(c) { "text" } else { "1" }
     }
+
+    /// The widgets of step 6 (forms and tiles), gated together whatever their text.
+    const FORMS: [&str; 16] = ["list_tile", "checkbox_list_tile", "switch_list_tile", "slidable_list_tile", "checkbox", "switch", "radio_button",
+        "slider", "rating_bar", "count_controller", "choice_chips", "checkbox_group", "text_field", "drop_down", "credit_card_form", "signature"];
 
     #[test]
     fn boxes_parse_both_rect_forms_and_compare_outer_boxes() {
@@ -953,7 +1006,7 @@ mod tests {
         }
         summary.push_str(&line("**all**", &all));
         let mut families = String::from("| Family | Cases | Boxes | Pixels | Content | Layout |\n|---|---:|---:|---:|---:|---:|\n");
-        for (family, label) in [("1", "1 (text-free)"), ("text", "with text")] {
+        for (family, label) in [("1", "1 (text-free)"), ("text", "with text"), ("forms", "6 (forms and tiles)")] {
             families.push_str(&line(label, &rows.iter().filter(|r| r.family == family).collect::<Vec<_>>()));
         }
         let mut offenders = String::from("| Widget | Case | Worst boxes (id kind: Flutter → canvas, x,y w×h in dp) |\n|---|---|---|\n");

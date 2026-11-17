@@ -54,6 +54,9 @@ pub enum Special {
     EmptyRoot(Rc<Node>),
     /// A hidden widget the editor still shows: greyed over (Builder mode only).
     Dim,
+    /// A part of a widget it draws itself (a Checkbox's box, a Switch, a star of a RatingBar…): `widgets::<w>::paint`
+    /// with the box's rectangle (conception § 3.7). The `u8` says which part.
+    Paint(Rc<Node>, u8),
 }
 
 /// The boxes of one project node (conception § 3.5).

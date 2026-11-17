@@ -1,0 +1,563 @@
+//! The compositions the form widgets share (phase 5, step 6; conception § 3.5, § 3.14): Material's ListTile, the
+//! InputDecorator of a TextField / DropdownButtonFormField, the fixed-size controls (Checkbox, Radio, Switch, the
+//! IconButton of a counter…), and a reader of the Dart a widget's `code()` writes, so that each `build` takes its
+//! values (text styles, paddings, borders) from the very call the export writes.
+
+use super::build::{BuildCx, Platform, Special};
+use super::compose;
+use super::geom::{Edges, Size};
+use super::prim::forms::{DecoratorSpec, ListTileSpec};
+use super::prim::{LeafRule, ParagraphBox, Prim, TextOverflow, TextWidthBasis};
+use super::style::{dart_span, M3Style};
+use super::text::{ParagraphSpec, Span, TextAlign};
+use super::tree::{Border, BorderSide, BoxId, Decoration, DecorationPosition, Paint};
+use crate::model::Node;
+use std::rc::Rc;
+
+// ---------------------------------------------------------------------------------------------------------------
+// The exported Dart, read back.
+
+/// A call of the exported Dart on one line (`dart::Call::flat`): its name, positional and named arguments.
+#[derive(Clone, Debug, Default)]
+pub struct Dart {
+    pub name: String,
+    pub positional: Vec<String>,
+    pub args: Vec<(String, String)>,
+}
+
+/// Splits at the top-level commas (outside brackets and quotes).
+fn split_top(s: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let (mut depth, mut quote, mut start) = (0i32, None::<char>, 0usize);
+    let mut escaped = false;
+    for (i, ch) in s.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match (quote, ch) {
+            (Some(_), '\\') => escaped = true,
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '\'' | '"') => quote = Some(ch),
+            (None, '(' | '[' | '{') => depth += 1,
+            (None, ')' | ']' | '}') => depth -= 1,
+            (None, ',') if depth == 0 => {
+                out.push(&s[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&s[start..]);
+    out.into_iter().map(str::trim).filter(|p| !p.is_empty()).collect()
+}
+
+/// `name:` at the start of an argument (an identifier then a colon).
+fn named(part: &str) -> Option<(&str, &str)> {
+    let i = part.find(':')?;
+    let key = part[..i].trim();
+    (!key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && !key.starts_with(|c: char| c.is_ascii_digit()))
+        .then(|| (key, part[i + 1..].trim()))
+}
+
+impl Dart {
+    /// `Name(…)` or `Name<T>(…)`, or `Name.ctor(…)`; `None` for anything else.
+    pub fn parse(s: &str) -> Option<Dart> {
+        let s = s.trim().trim_start_matches("const ");
+        let open = s.find('(')?;
+        if !s.ends_with(')') {
+            return None;
+        }
+        let name = s[..open].trim();
+        let name = name.split('<').next().unwrap_or(name).to_string();
+        let inner = &s[open + 1..s.len() - 1];
+        let mut d = Dart { name, ..Dart::default() };
+        for part in split_top(inner) {
+            match named(part) {
+                Some((k, v)) => d.args.push((k.to_string(), v.to_string())),
+                None => d.positional.push(part.to_string()),
+            }
+        }
+        Some(d)
+    }
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.args.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+    }
+    pub fn num(&self, name: &str) -> Option<f64> {
+        self.get(name).and_then(|v| v.trim_end_matches(".toDouble()").trim().parse().ok())
+    }
+    pub fn flag(&self, name: &str) -> Option<bool> {
+        self.get(name).and_then(|v| v.parse().ok())
+    }
+    pub fn call(&self, name: &str) -> Option<Dart> {
+        self.get(name).and_then(Dart::parse)
+    }
+    pub fn child(&self) -> Option<Dart> {
+        self.call("child")
+    }
+    /// The first call named `name` among this one and its `child:` chain.
+    pub fn find(&self, name: &str) -> Option<Dart> {
+        let mut c = Some(self.clone());
+        while let Some(d) = c {
+            if d.name == name {
+                return Some(d);
+            }
+            c = d.child();
+        }
+        None
+    }
+}
+
+/// `EdgeInsetsDirectional.fromSTEB(s, t, e, b)`, `EdgeInsets.all(v)`, `EdgeInsets.symmetric(…)`,
+/// `EdgeInsets.zero`, `EdgeInsets.only(…)` (LTR).
+pub fn dart_edges(v: &str) -> Option<Edges> {
+    let v = v.trim().trim_start_matches("const ");
+    if v.ends_with(".zero") {
+        return Some(Edges::ZERO);
+    }
+    let d = Dart::parse(v)?;
+    let n = |s: &String| s.trim().parse::<f64>().ok();
+    match d.name.as_str() {
+        "EdgeInsetsDirectional.fromSTEB" | "EdgeInsets.fromLTRB" => {
+            let p: Vec<f64> = d.positional.iter().filter_map(n).collect();
+            (p.len() == 4).then(|| Edges::ltrb(p[0], p[1], p[2], p[3]))
+        }
+        "EdgeInsets.all" | "EdgeInsetsDirectional.all" => d.positional.first().and_then(n).map(Edges::all),
+        "EdgeInsets.symmetric" | "EdgeInsetsDirectional.symmetric" => {
+            let h = d.num("horizontal").unwrap_or(0.0);
+            let v = d.num("vertical").unwrap_or(0.0);
+            Some(Edges::ltrb(h, v, h, v))
+        }
+        "EdgeInsets.only" | "EdgeInsetsDirectional.only" => Some(Edges::ltrb(
+            d.num("left").or(d.num("start")).unwrap_or(0.0),
+            d.num("top").unwrap_or(0.0),
+            d.num("right").or(d.num("end")).unwrap_or(0.0),
+            d.num("bottom").unwrap_or(0.0),
+        )),
+        _ => None,
+    }
+}
+
+/// `BorderRadius.circular(r)` → every corner.
+pub fn dart_radius(v: &str) -> Option<[f64; 4]> {
+    let d = Dart::parse(v)?;
+    match d.name.as_str() {
+        "BorderRadius.circular" => d.positional.first()?.trim().parse().ok().map(|r| [r; 4]),
+        "BorderRadius.only" => {
+            let corner = |k: &str| d.get(k).and_then(|c| Dart::parse(c)?.positional.first()?.trim().parse().ok()).unwrap_or(0.0);
+            Some([corner("topLeft"), corner("topRight"), corner("bottomRight"), corner("bottomLeft")])
+        }
+        _ => None,
+    }
+}
+
+/// The text of a Dart string literal (`'Option 1'`), unescaped; `None` for an expression.
+pub fn dart_string(v: &str) -> Option<String> {
+    let v = v.trim();
+    let inner = v.strip_prefix('\'').and_then(|s| s.strip_suffix('\''))?;
+    Some(inner.replace("\\'", "'").replace("\\$", "$").replace("\\\\", "\\"))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Boxes.
+
+/// A fixed-size box the widget draws itself (`widgets::<w>::paint`, part `part`).
+pub fn painted_leaf(cx: &mut BuildCx, n: &Node, size: Size, part: u8, flutter: &'static str) -> BoxId {
+    let b = compose::leaf(&mut cx.tree, LeafRule::Fixed(size));
+    cx.tree.node_mut(b).origin.flutter = flutter;
+    cx.special.insert(b, Special::Paint(Rc::new(n.clone()), part));
+    b
+}
+
+/// A box as big as its constraints allow, drawn by the widget (a slider's track, a signature pad…).
+pub fn painted_fill(cx: &mut BuildCx, n: &Node, rule: LeafRule, part: u8, flutter: &'static str) -> BoxId {
+    let b = compose::leaf(&mut cx.tree, rule);
+    cx.tree.node_mut(b).origin.flutter = flutter;
+    cx.special.insert(b, Special::Paint(Rc::new(n.clone()), part));
+    b
+}
+
+/// `Text(text, style:, maxLines:, overflow:, softWrap:)`.
+pub fn text(cx: &mut BuildCx, span: Span, align: TextAlign, max_lines: Option<u32>, soft_wrap: bool, overflow: TextOverflow) -> BoxId {
+    let mut spec = ParagraphSpec::new(vec![span]);
+    spec.align = align;
+    spec.max_lines = max_lines;
+    spec.text_scale = cx.media.text_scale;
+    let p = ParagraphBox::new(cx.text, spec, soft_wrap, overflow, TextWidthBasis::Parent);
+    let b = compose::paragraph(&mut cx.tree, p);
+    cx.tree.node_mut(b).origin.flutter = "Text";
+    b
+}
+
+/// `Text(text, style: <dart style>)` with the defaults of `Text`.
+pub fn dart_text(cx: &mut BuildCx, style: &str, s: &str, inherit: M3Style) -> BoxId {
+    let span = dart_span(cx, style, s.to_string(), inherit);
+    text(cx, span, TextAlign::Start, None, true, TextOverflow::Clip)
+}
+
+/// `ThemeData.materialTapTargetSize` of the emulated platform: `padded` on a phone, Android and iOS alike.
+pub fn tap_target_padded(cx: &BuildCx) -> bool {
+    matches!(cx.platform, Platform::Android | Platform::Ios)
+}
+
+/// `VisualDensity.baseSizeAdjustment` of a density (`standard` 0, `compact` −2 → −8 dp).
+pub fn density_adjustment(compact: bool) -> f64 {
+    if compact { -8.0 } else { 0.0 }
+}
+
+/// Checkbox / Radio (`checkbox.dart:515`, `radio.dart:732`): `kMinInteractiveDimension` padded, minus 8 shrink-
+/// wrapped, plus the density's adjustment, square.
+pub fn toggle_size(padded: bool, compact: bool) -> Size {
+    let s = if padded { 48.0 } else { 40.0 } + density_adjustment(compact);
+    Size::new(s, s)
+}
+
+/// Switch (`switch.dart:587`, `_SwitchConfigM3`): 52 wide plus the theme's horizontal padding of 4 on each side,
+/// 48 high padded (`switchMinSize.height + 8`), 40 shrink-wrapped. The adaptive Switch of an iPhone is 60 × 48 as
+/// well (`_SwitchConfigCupertino`, without padding).
+pub fn switch_size(padded: bool) -> Size {
+    Size::new(60.0, if padded { 48.0 } else { 40.0 })
+}
+
+/// `IconButton` (Material 3, `_IconButtonM3`): 40 × 40 at least plus the density, inside `_InputPadding(48)` when
+/// padded. The icon (24) and its padding (8) fit in it.
+pub fn icon_button_size(cx: &BuildCx, icon: f64) -> Size {
+    let inner = (icon + 16.0).max(40.0);
+    let s = if tap_target_padded(cx) { inner.max(48.0) } else { inner };
+    Size::new(s, s)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// ListTile
+
+pub struct Tile {
+    pub leading: Option<BoxId>,
+    pub title: BoxId,
+    pub subtitle: Option<BoxId>,
+    pub trailing: Option<BoxId>,
+    pub dense: bool,
+    /// `visualDensity` (horizontal, vertical): the theme's (standard) unless the tile sets one.
+    pub density: (f64, f64),
+    /// `contentPadding` (LTR), `None` for Material 3's start 16, end 24.
+    pub padding: Option<Edges>,
+    pub color: Option<u32>,
+    pub radius: Option<[f64; 4]>,
+}
+
+/// `Material(color: transparent)` › `ListTile.build`: InkWell › Ink(ShapeDecoration(tileColor, shape)) ›
+/// SafeArea(minimum: contentPadding, top: false, bottom: false) › `_ListTile`.
+pub fn list_tile(cx: &mut BuildCx, t: Tile) -> BoxId {
+    let spec = ListTileSpec::m3(t.leading.is_some(), t.subtitle.is_some(), t.trailing.is_some(), t.dense, t.density);
+    let kids: Vec<BoxId> = [t.leading, Some(t.title), t.subtitle, t.trailing].into_iter().flatten().collect();
+    let tile = compose::multi(&mut cx.tree, Prim::ListTile(spec), &kids, "ListTile");
+    let p = t.padding.unwrap_or(Edges::ltrb(16.0, 0.0, 24.0, 0.0));
+    // SafeArea: the device's side insets (MediaQuery.padding) when larger than the minimum.
+    let m = cx.media.padding;
+    let safe = Edges::ltrb(p.left.max(m.left), p.top, p.right.max(m.right), p.bottom);
+    let padded = compose::padding(&mut cx.tree, safe, Some(tile));
+    cx.tree.node_mut(padded).origin.flutter = "SafeArea";
+    let ink = Decoration { color: t.color, border_radius: t.radius, ..Decoration::default() };
+    let ink = compose::proxy(&mut cx.tree, Paint::Decoration(ink, DecorationPosition::Background), Some(padded), "Ink");
+    let well = compose::proxy(&mut cx.tree, Paint::None, Some(ink), "InkWell");
+    compose::proxy(&mut cx.tree, Paint::None, Some(well), "Material")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// InputDecorator
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum FieldBorder {
+    None,
+    Underline(BorderSide),
+    /// Side, corner radius, `gapPadding` (4).
+    Outline(BorderSide, f64, f64),
+}
+
+impl FieldBorder {
+    /// `OutlineInputBorder(borderSide: BorderSide(color:, width:), borderRadius: BorderRadius.circular(r))`,
+    /// `UnderlineInputBorder(…)`, `InputBorder.none`.
+    pub fn from_dart(cx: &BuildCx, v: &str) -> FieldBorder {
+        if v.trim() == "InputBorder.none" {
+            return FieldBorder::None;
+        }
+        let Some(d) = Dart::parse(v) else { return FieldBorder::None };
+        let side = d.call("borderSide").map_or(BorderSide::solid(1.0, 0xFF00_0000), |s| {
+            BorderSide::solid(s.num("width").unwrap_or(1.0), s.get("color").and_then(|c| super::style::dart_color(cx, c)).unwrap_or(0xFF00_0000))
+        });
+        match d.name.as_str() {
+            "OutlineInputBorder" => FieldBorder::Outline(side, d.get("borderRadius").and_then(dart_radius).map_or(4.0, |r| r[0]), d.num("gapPadding").unwrap_or(4.0)),
+            _ => FieldBorder::Underline(side),
+        }
+    }
+    fn is_outline(&self) -> bool {
+        matches!(self, FieldBorder::Outline(..))
+    }
+}
+
+pub struct Field {
+    pub input: Option<BoxId>,
+    /// The inline label (`labelText`) and its style.
+    pub label: Option<Span>,
+    pub hint: Option<Span>,
+    pub suffix_icon: Option<BoxId>,
+    pub content_padding: Option<Edges>,
+    pub dense: bool,
+    pub filled: bool,
+    pub fill: Option<u32>,
+    pub border: FieldBorder,
+    pub is_empty: bool,
+}
+
+/// `InputDecorator.build` (Material 3): the content padding, floating label height and input gap of its border,
+/// then `_Decorator` (`_RenderDecoration`) over the `_BorderContainer` (fill and border).
+pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
+    let outline = f.border.is_outline();
+    let label_size = f.label.as_ref().map_or(16.0, |l| l.font_size);
+    let (padding, floating) = if outline {
+        (if f.dense { Edges::ltrb(12.0, 16.0, 12.0, 8.0) } else { Edges::ltrb(12.0, 20.0, 12.0, 12.0) }, 0.0)
+    } else {
+        let v = if f.dense { 4.0 } else { 8.0 };
+        let h = if f.filled { 12.0 } else { 0.0 };
+        (Edges::ltrb(h, v, h, v), (4.0 + 0.75 * label_size) * cx.media.text_scale)
+    };
+    let content_padding = f.content_padding.unwrap_or(padding);
+    let input_gap = match f.border {
+        FieldBorder::Outline(_, _, gap) => gap,
+        _ if f.filled => 4.0,
+        _ => 0.0,
+    };
+    // The container: the fill and the border, as big as the decorator makes it.
+    let (border, radius) = match f.border {
+        FieldBorder::None => (None, None),
+        FieldBorder::Underline(s) => (Some(Border { bottom: s, ..Border::default() }), None),
+        FieldBorder::Outline(s, r, _) => (Some(Border::all(s.width, s.color)), Some([r; 4])),
+    };
+    let decoration = Decoration { color: if f.filled { f.fill } else { None }, border, border_radius: radius, ..Decoration::default() };
+    let container = compose::leaf(&mut cx.tree, LeafRule::Smallest);
+    {
+        let b = cx.tree.node_mut(container);
+        b.paint = Paint::Decoration(decoration, DecorationPosition::Background);
+        b.origin.flutter = "_BorderContainer";
+    }
+    // The label, inline (not floating: the field is empty and not focused in the canvas); the hint while empty.
+    // A floating label (the field has text) keeps its layout but isn't drawn yet (it would be scaled to 0.75 over
+    // the border).
+    let label = f.label.map(|mut s| {
+        if !f.is_empty {
+            s.color = Some(0);
+        }
+        text(cx, s, TextAlign::Start, Some(1), true, TextOverflow::Ellipsis)
+    });
+    let hint = f.hint.filter(|_| f.is_empty).map(|s| text(cx, s, TextAlign::Start, None, true, TextOverflow::Clip));
+    let spec = DecoratorSpec {
+        content_padding,
+        input_gap,
+        floating_label_height: floating,
+        outline,
+        is_dense: f.dense,
+        is_collapsed: false,
+        is_empty: f.is_empty,
+        maintain_hint_size: true,
+        density_dy: 0.0,
+        floating_label_progress: if f.is_empty { 0.0 } else { 1.0 },
+        align_label_with_hint: false,
+        expands: false,
+        input: f.input.is_some(),
+        label: label.is_some(),
+        hint: hint.is_some(),
+        prefix_icon: false,
+        suffix_icon: f.suffix_icon.is_some(),
+    };
+    let kids: Vec<BoxId> = [Some(container), f.input, label, hint, f.suffix_icon].into_iter().flatten().collect();
+    compose::multi(&mut cx.tree, Prim::InputDecorator(spec), &kids, "InputDecorator")
+}
+
+/// A list of string literals (`['a', 'b'].toList()`, `[ChipData('a'), …]`): each literal, or `None` when one is an
+/// expression (a variable).
+pub fn dart_strings(v: &str) -> Option<Vec<String>> {
+    let v = v.trim().trim_end_matches(".toList()");
+    let inner = v.strip_prefix('[')?.strip_suffix(']')?;
+    split_top(inner)
+        .into_iter()
+        .map(|item| match Dart::parse(item) {
+            Some(d) => d.positional.first().and_then(|s| dart_string(s)),
+            None => dart_string(item),
+        })
+        .collect()
+}
+
+/// `Row(mainAxisSize: MainAxisSize.min, children:)` (cross axis centred).
+pub fn row_min(cx: &mut BuildCx, kids: &[BoxId]) -> BoxId {
+    use super::prim::{FlexSpec, MainAxisSize};
+    compose::flex(&mut cx.tree, FlexSpec { main_axis_size: MainAxisSize::Min, ..FlexSpec::default() }, kids)
+}
+
+/// `Column(mainAxisSize: MainAxisSize.min, children:)` (cross axis centred).
+pub fn column_min(cx: &mut BuildCx, kids: &[BoxId]) -> BoxId {
+    use super::prim::{FlexSpec, MainAxisSize};
+    let spec = FlexSpec { direction: super::geom::Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() };
+    compose::flex(&mut cx.tree, spec, kids)
+}
+
+/// `Wrap(direction:, alignment:, spacing:, runSpacing:)`.
+pub fn wrap(cx: &mut BuildCx, vertical: bool, alignment: &str, spacing: f64, run_spacing: f64, kids: &[BoxId]) -> BoxId {
+    use super::prim::{WrapAlignment, WrapSpec};
+    let alignment = match alignment {
+        "WrapAlignment.center" => WrapAlignment::Center,
+        "WrapAlignment.end" => WrapAlignment::End,
+        "WrapAlignment.spaceBetween" => WrapAlignment::SpaceBetween,
+        "WrapAlignment.spaceAround" => WrapAlignment::SpaceAround,
+        "WrapAlignment.spaceEvenly" => WrapAlignment::SpaceEvenly,
+        _ => WrapAlignment::Start,
+    };
+    let spec = WrapSpec {
+        direction: if vertical { super::geom::Axis::Vertical } else { super::geom::Axis::Horizontal },
+        alignment,
+        spacing,
+        run_spacing,
+        ..WrapSpec::default()
+    };
+    compose::wrap(&mut cx.tree, spec, kids)
+}
+
+/// A box as wide and high as its bounded constraints, else `w` × `h` (`_RenderSlider.computeDryLayout`).
+pub struct MaxOr {
+    pub w: f64,
+    pub h: f64,
+}
+
+impl super::prim::CustomBox for MaxOr {
+    fn name(&self) -> &'static str {
+        "MaxOr"
+    }
+    fn dry_layout(&self, c: super::geom::Constraints) -> Size {
+        c.constrain(Size::new(if c.max_w.is_finite() { c.max_w } else { self.w }, if c.max_h.is_finite() { c.max_h } else { self.h }))
+    }
+    fn intrinsic(&self, dim: super::prim::Intrinsic, _extent: f64) -> f64 {
+        if dim.is_width() { self.w } else { self.h }
+    }
+}
+
+/// A length of the exported Dart: a number, `double.infinity`, `MediaQuery.sizeOf(context).width * f`.
+pub fn dart_len(cx: &BuildCx, v: &str) -> Option<f64> {
+    let v = v.trim();
+    if v == "double.infinity" {
+        return Some(f64::INFINITY);
+    }
+    if let Some(rest) = v.strip_prefix("MediaQuery.sizeOf(context).") {
+        let (axis, f) = rest.split_once('*')?;
+        let f: f64 = f.trim().parse().ok()?;
+        return Some(if axis.trim() == "width" { cx.media.size.w } else { cx.media.size.h } * f);
+    }
+    v.parse().ok()
+}
+
+/// `BoxDecoration(color:, borderRadius:, border: Border.all(color:, width:), boxShadow: [BoxShadow(…)])`.
+pub fn dart_box_decoration(cx: &BuildCx, v: &str) -> Decoration {
+    use super::style::dart_color;
+    use super::tree::BoxShadow;
+    let Some(d) = Dart::parse(v) else { return Decoration::default() };
+    let border = d.call("border").map(|b| Border::all(b.num("width").unwrap_or(1.0), b.get("color").and_then(|c| dart_color(cx, c)).unwrap_or(0xFF00_0000)));
+    let shadows = d
+        .get("boxShadow")
+        .and_then(|l| l.trim().strip_prefix('[')?.strip_suffix(']').map(str::to_string))
+        .map(|l| {
+            split_top(&l)
+                .into_iter()
+                .filter_map(Dart::parse)
+                .map(|s| {
+                    let dy = s.call("offset").and_then(|o| o.positional.get(1)?.trim().parse().ok()).unwrap_or(0.0);
+                    let dx = s.call("offset").and_then(|o| o.positional.first()?.trim().parse().ok()).unwrap_or(0.0);
+                    BoxShadow {
+                        color: s.get("color").and_then(|c| dart_color(cx, c)).unwrap_or(0x3300_0000),
+                        dx,
+                        dy,
+                        blur_radius: s.num("blurRadius").unwrap_or(0.0),
+                        spread_radius: s.num("spreadRadius").unwrap_or(0.0),
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Decoration {
+        color: d.get("color").and_then(|c| dart_color(cx, c)),
+        border,
+        border_radius: d.get("borderRadius").and_then(dart_radius),
+        shadows,
+        ..Decoration::default()
+    }
+}
+
+/// The value of a widget in the canvas's runtime (preview interactions), if any.
+pub fn rt_val<'a>(cx: &'a BuildCx, n: &Node) -> Option<&'a crate::render::RtVal> {
+    cx.rt.vals.get(&n.id)
+}
+
+/// A `TextFormField(style:, obscureText:, decoration: InputDecoration(…))` of the exported Dart showing `value`:
+/// TextField's style is `bodyLarge` merged with `style` (text_field.dart), the InputDecorator's base style; the
+/// input is its EditableText, one line as high as a line of that style (`preferredLineHeight`, a space when empty).
+/// The inline label is `titleMedium` ⊕ base ⊕ Material 3's `bodyLarge` ⊕ `labelStyle`, height 1
+/// (`_getInlineLabelStyle`); the hint `bodyLarge` ⊕ base in `onSurfaceVariant` ⊕ `hintStyle`.
+pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str) -> BoxId {
+    use super::style::{dart_color, BODY_LARGE};
+    let style = field.get("style").unwrap_or("FlutterFlowTheme.of(context).bodyLarge").to_string();
+    let base = dart_span(cx, &style, String::new(), BODY_LARGE);
+    let inherit = M3Style { size: base.font_size, letter_spacing: base.letter_spacing.unwrap_or(0.5), height: base.height.unwrap_or(1.5) };
+    let obscure = field.flag("obscureText").unwrap_or(false);
+    let shown = if obscure { "•".repeat(value.chars().count()) } else { value.to_string() };
+    let align = match field.get("textAlign") {
+        Some("TextAlign.center") => TextAlign::Center,
+        Some("TextAlign.end") => TextAlign::End,
+        _ => TextAlign::Start,
+    };
+    let mut input_span = base.clone();
+    input_span.text = if shown.is_empty() { " ".into() } else { shown };
+    let input = text(cx, input_span, align, Some(1), false, TextOverflow::Clip);
+    let deco = field.call("decoration").unwrap_or_default();
+    let label = deco.get("labelText").and_then(dart_string).map(|t| {
+        let mut s = match deco.get("labelStyle") {
+            // `bodyLarge` (16) comes after the base style: a label style without a size keeps 16.
+            Some(ls) => dart_span(cx, ls, t, M3Style { size: 16.0, ..inherit }),
+            None => {
+                // The theme's `bodyLarge` (Roboto, 16) over the base style.
+                let mut s = base.clone();
+                s.text = t;
+                s.font_family = "Roboto".into();
+                s.font_size = 16.0;
+                s.font_weight = 400;
+                s.color = Some(ON_SURFACE_VARIANT);
+                s
+            }
+        };
+        s.height = Some(1.0);
+        s
+    });
+    let hint = deco.get("hintText").and_then(dart_string).map(|t| match deco.get("hintStyle") {
+        Some(hs) => dart_span(cx, hs, t, inherit),
+        None => {
+            let mut s = base.clone();
+            s.text = t;
+            s.color = Some(ON_SURFACE_VARIANT);
+            s
+        }
+    });
+    let border = deco.get("enabledBorder").or(deco.get("border")).map_or(FieldBorder::Underline(BorderSide::solid(1.0, ON_SURFACE_VARIANT)), |b| FieldBorder::from_dart(cx, b));
+    let suffix_icon = deco.get("suffixIcon").map(|_| compose::leaf(&mut cx.tree, LeafRule::Fixed(Size::new(48.0, 48.0))));
+    input_decorator(cx, Field {
+        input: Some(input),
+        label,
+        hint,
+        suffix_icon,
+        content_padding: deco.get("contentPadding").and_then(dart_edges),
+        dense: deco.flag("isDense").unwrap_or(false),
+        filled: deco.flag("filled").unwrap_or(false),
+        fill: deco.get("fillColor").and_then(|c| dart_color(cx, c)),
+        border,
+        is_empty: value.is_empty(),
+    })
+}
+
+/// The color scheme's `onSurfaceVariant` of `ThemeData()` (Material 3's seed colour 0xFF6750A4): hints and inline
+/// labels the style doesn't colour.
+pub const ON_SURFACE_VARIANT: u32 = 0xFF49_454F;

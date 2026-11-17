@@ -30,7 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &list_tile::PANEL,
     sections: &list_tile::LIST_TILE_SECTIONS,
-    build: None,
+    build: Some(build),
 };
 
 pub static ACTION: WidgetSpec = WidgetSpec {
@@ -145,6 +145,16 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     Call::new("Slidable")
         .arg_call("endActionPane", pane)
         .arg_call("child", Call::new("Material").arg("color", "Colors.transparent").arg_call("child", tile))
+}
+
+/// `code()` lowered (conception § 3.5, step 6): the `Slidable` (closed: its child, the actions are not laid out)
+/// around the ListTile in its transparent Material (`list_tile::tile_build`).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::forms::Dart;
+    let mut g = Gen::new(cx.project);
+    let d = Dart::parse(&code(&mut g, n, 0).flat()).unwrap_or_default();
+    let tile = list_tile::tile_build(cx, n, &d.child().unwrap_or_default(), "ListTile", None);
+    crate::layout::compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(tile), "Slidable")
 }
 
 /// The bindings a SlidableListTile of format 1 or 2 kept without showing or exporting them, which the ListTile's

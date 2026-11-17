@@ -487,11 +487,11 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn galley(&self, text: &str, font: FontId, color: Color32, wrap: f32) -> Arc<egui::Galley> {
+    pub(crate) fn galley(&self, text: &str, font: FontId, color: Color32, wrap: f32) -> Arc<egui::Galley> {
         self.painter.layout(crate::localization::preview_text(self.project,text), font, color, wrap.max(1.0))
     }
 
-    fn rt(&self, id: u64) -> Option<&RtVal> {
+    pub(crate) fn rt(&self, id: u64) -> Option<&RtVal> {
         self.rt.vals.get(&id)
     }
 
@@ -1326,16 +1326,9 @@ impl<'a> Renderer<'a> {
                 let isz = ws::num(p, k, "icon_size").max(8.0) * s;
                 painter.text(pos2(rect.right() - 8.0 * s - isz / 2.0, rect.center().y), Align2::CENTER_CENTER, icon_glyph(&icon), crate::icon_picker::font(&icon, isz), self.sc(p, k, "icon_color"));
             }
-            Kind::Checkbox => {
-                let on = self.rt(n.id).and_then(|r| r.on).unwrap_or(p.checked);
-                self.draw_check_with(rect.center(), on, self.preview_disabled(p, 0).unwrap_or_else(|| self.color(&p.color)), Some(&p.form));
-            }
-            Kind::Switch => {
-                let on = self.rt(n.id).and_then(|r| r.on).unwrap_or(p.checked);
-                // The 52x32 track centred in its 48 dp box (calendar-0.png).
-                let track = Rect::from_center_size(rect.center(), vec2(52.0 * s, 32.0 * s).min(rect.size()));
-                self.draw_switch_with(track, on, self.preview_disabled(p, 1).unwrap_or_else(|| self.color(&p.color)), Some(&p.form));
-            }
+            Kind::Checkbox => crate::widgets::checkbox::paint(self, n, 0, rect),
+            // The 52x32 track centred in its 48 dp box (calendar-0.png).
+            Kind::Switch => crate::widgets::switch::paint(self, n, 0, rect),
             Kind::CheckboxListTile | Kind::SwitchListTile => {
                 // round13/swlt, right/checkboxlisttile: tile colour and corners, the control at
                 // the end (or the start with Leading), title and subtitle in their own colours.
@@ -1395,23 +1388,8 @@ impl<'a> Renderer<'a> {
                     }
                 }
             }
-            Kind::Slider => {
-                let v = self.rt(n.id).and_then(|r| r.num).unwrap_or(p.value);
-                let t = ((v - p.min) / (p.max - p.min).max(0.0001)).clamp(0.0, 1.0);
-                // Measured in the original's builder (calendar-0.png): the track starts 24 dp in
-                // from each side, 4 dp tall after the thumb and 6 dp before it, thumb 20 dp across.
-                let y = rect.center().y;
-                let inset = (24.0 * s).min(rect.width() / 2.0);
-                let l = rect.left() + inset;
-                let r = rect.right() - inset;
-                let col = self.color(&p.color);
-                let inactive = if p.form.inactive_color == ColorRef::None { col.gamma_multiply(0.3) } else { self.color(&p.form.inactive_color) };
-                let x = l + (r - l) * t;
-                let round = |h: f32| CornerRadius::same((h / 2.0) as u8);
-                painter.rect_filled(Rect::from_min_max(pos2(x, y - 2.0 * s), pos2(r, y + 2.0 * s)), round(4.0 * s), inactive);
-                painter.rect_filled(Rect::from_min_max(pos2(l, y - 3.0 * s), pos2(x, y + 3.0 * s)), round(6.0 * s), col);
-                painter.circle_filled(pos2(x, y), 10.0 * s, col);
-            }
+            // Its drawing lives with the widget (phase 5, conception § 3.7), the exact canvas gives it its box.
+            Kind::Slider => crate::widgets::slider::paint(self, n, 0, rect),
             Kind::RadioButton => {
                 use crate::widget_specs as ws;
                 let k = Kind::RadioButton;
@@ -1471,17 +1449,7 @@ impl<'a> Renderer<'a> {
                     painter.text(r.center(), Align2::CENTER_CENTER, o, FontId::proportional(13.0 * s), tc);
                 }
             }
-            Kind::RatingBar => {
-                let v = self.rt(n.id).and_then(|r| r.num).unwrap_or(p.value);
-                // Its icon, rated in its colour, the rest in Accent 1 (the capture's light primary).
-                let step = p.icon_size * s;
-                let icon = if p.icon.is_empty() { "star_rounded" } else { p.icon.as_str() };
-                for i in 0..(p.max.max(1.0) as usize) {
-                    let c = pos2(rect.left() + step * (i as f32 + 0.5), rect.center().y);
-                    let on = (i as f32) < v;
-                    painter.text(c, Align2::CENTER_CENTER, icon_glyph(icon), crate::icon_picker::font(icon, p.icon_size * s), if on { self.color(&p.color) } else { self.tc("Accent 1") });
-                }
-            }
+            Kind::RatingBar => crate::widgets::rating_bar::paint(self, n, 0, rect),
             Kind::CountController => {
                 let v = self.rt(n.id).and_then(|r| r.num).unwrap_or(p.value);
                 painter.rect_filled(rect, radius, self.color(&p.fill));
@@ -1491,75 +1459,7 @@ impl<'a> Renderer<'a> {
                 painter.text(pos2(rect.right() - 25.0 * s, rect.center().y), Align2::CENTER_CENTER, "+", FontId::proportional(20.0 * s), self.color(&p.color));
                 painter.text(rect.center(), Align2::CENTER_CENTER, format!("{}", v as i64), FontId::new(16.0 * s, bold_family()), self.tc("Primary Text"));
             }
-            Kind::PinCode => {
-                // Shape, field size, radius, border width, active / inactive / selected colours,
-                // background, hint and obscuring characters (right/strips/pincode).
-                use crate::widget_specs as ws;
-                let k = Kind::PinCode;
-                let typed = self.rt(n.id).map(|r| r.text.clone()).unwrap_or_default();
-                let count = p.columns.max(1) as usize;
-                let (fw, fh) = (ws::num(p, k, "field_w").max(8.0) * s, ws::num(p, k, "field_h").max(8.0) * s);
-                let bw = ws::num(p, k, "border_w").max(0.0) * s;
-                let radius = CornerRadius::same((ws::num(p, k, "radius") * s).clamp(0.0, 255.0) as u8);
-                let shape = ws::text(p, k, "shape");
-                let align = ws::text(p, k, "align");
-                let total = count as f32 * fw;
-                let free = (rect.width() - total).max(0.0);
-                let (start, gap) = match align.as_str() {
-                    "Start" => (0.0, 10.0 * s),
-                    "End" => (free - 10.0 * s * (count as f32 - 1.0), 10.0 * s),
-                    "Center" => ((free - 10.0 * s * (count as f32 - 1.0)) / 2.0, 10.0 * s),
-                    "Space Between" => (0.0, if count > 1 { free / (count as f32 - 1.0) } else { 0.0 }),
-                    "Space Around" => (free / count as f32 / 2.0, free / count as f32),
-                    _ => (free / (count as f32 + 1.0), free / (count as f32 + 1.0)),
-                };
-                let background = ws::color(p, k, "background");
-                let font_px = if p.font_size > 0.0 { p.font_size } else { 20.0 } * s;
-                let text_col = if p.color == ColorRef::None { self.tc("Primary Text") } else { self.color(&p.color) };
-                for i in 0..count {
-                    let r = Rect::from_min_size(pos2(rect.left() + start.max(0.0) + i as f32 * (fw + gap), rect.top()), vec2(fw, fh));
-                    let ch = typed.chars().nth(i);
-                    // In the editor no field is focused (WidgetsTest capture: six plain boxes).
-                    let focused = i == typed.chars().count() && self.preview;
-                    let col = if focused { self.sc(p, k, "selected") } else if ch.is_some() { self.sc(p, k, "active") } else { self.sc(p, k, "inactive") };
-                    let fill = if background != ColorRef::None { Some(self.color(&background)) }
-                        else if ws::on(p, k, "active_fill") && ch.is_some() { Some(col.gamma_multiply(0.15)) } else { None };
-                    match shape.as_str() {
-                        "Circle" => {
-                            let rr = fw.min(fh) / 2.0;
-                            if let Some(f) = fill { painter.circle_filled(r.center(), rr, f); }
-                            painter.circle_stroke(r.center(), rr - bw / 2.0, Stroke::new(bw, col));
-                        }
-                        "Underline" => {
-                            if let Some(f) = fill { painter.rect_filled(r, CornerRadius::ZERO, f); }
-                            painter.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(bw.max(1.0), col));
-                        }
-                        _ => {
-                            if let Some(f) = fill { painter.rect_filled(r, radius, f); }
-                            painter.rect_stroke(r, radius, Stroke::new(bw, col), StrokeKind::Inside);
-                        }
-                    }
-                    let shown = match ch {
-                        Some(_) if ws::on(p, k, "obscure") => Some(ws::text(p, k, "obscuring")),
-                        Some(c) => Some(c.to_string()),
-                        None if ws::on(p, k, "hint") => Some(ws::text(p, k, "hint_char")),
-                        None => None,
-                    };
-                    if let Some(t) = shown {
-                        let c = if ch.is_some() { text_col } else { self.tc("Secondary Text") };
-                        painter.text(r.center(), Align2::CENTER_CENTER, t, FontId::new(font_px, bold_family()), c);
-                    }
-                    // Show Cursor: the field being typed in blinks a caret (Cursor Color, else the
-                    // Selected Color), unless the code is Read Only.
-                    if self.preview && focused && ch.is_none() && ws::on(p, k, "cursor") && !ws::on(p, k, "read_only") {
-                        painter.ctx().request_repaint_after(std::time::Duration::from_millis(250));
-                        if (self.time * 2.0) as i64 % 2 == 0 {
-                            let caret = match ws::color(p, k, "cursor_color") { ColorRef::None => self.sc(p, k, "selected"), c => self.color(&c) };
-                            painter.line_segment([r.center() - vec2(0.0, font_px * 0.6), r.center() + vec2(0.0, font_px * 0.6)], Stroke::new(2.0 * s, caret));
-                        }
-                    }
-                }
-            }
+            Kind::PinCode => crate::widgets::pin_code::paint(self, n, 0, rect),
             Kind::Container | Kind::Card | Kind::Tooltip => {
                 if let Some(c) = n.children.first() {
                     let mut sz = self.size(c, inner.width(), inner.height());
@@ -1841,7 +1741,7 @@ impl<'a> Renderer<'a> {
         self.rt.constants.get(&format!("error.{id}")).cloned()
     }
 
-    fn draw_input_box(&self, n: &Node, rect: Rect, text: &str, is_hint: bool) {
+    pub(crate) fn draw_input_box(&self, n: &Node, rect: Rect, text: &str, is_hint: bool) {
         let s = self.s;
         let p = &n.props;
         let r = CornerRadius::same((p.radius * s) as u8);
@@ -1892,7 +1792,7 @@ impl<'a> Renderer<'a> {
     }
 
     /// "Preview in UI Builder" of … Disable Options: the disabled colour in `slot` when it is set.
-    fn preview_disabled(&self, p: &Props, slot: usize) -> Option<Color32> {
+    pub(crate) fn preview_disabled(&self, p: &Props, slot: usize) -> Option<Color32> {
         let f = &p.form;
         (f.disable_options && f.disable_preview && f.disabled_colors[slot] != ColorRef::None).then(|| self.color(&f.disabled_colors[slot]))
     }
@@ -1900,7 +1800,7 @@ impl<'a> Renderer<'a> {
     fn draw_check(&self, c: Pos2, on: bool, col: Color32) { self.draw_check_with(c, on, col, None); }
 
     /// A check box in the panel's look: Check Border Color, Check Color, Circular Check (right/strips/checkbox).
-    fn draw_check_with(&self, c: Pos2, on: bool, col: Color32, form: Option<&crate::model::FormExtras>) {
+    pub(crate) fn draw_check_with(&self, c: Pos2, on: bool, col: Color32, form: Option<&crate::model::FormExtras>) {
         let s = self.s;
         // 18 dp square, as in the original's builder (calendar-0.png).
         let r = Rect::from_center_size(c, Vec2::splat(18.0 * s));
@@ -1923,7 +1823,7 @@ impl<'a> Renderer<'a> {
 
     /// A switch in the panel's look: Active Color for the thumb when on, Active / Inactive Track
     /// Color, Inactive Thumb Color (right/strips/switch).
-    fn draw_switch_with(&self, rect: Rect, on: bool, col: Color32, form: Option<&crate::model::FormExtras>) {
+    pub(crate) fn draw_switch_with(&self, rect: Rect, on: bool, col: Color32, form: Option<&crate::model::FormExtras>) {
         let s = self.s;
         let cr = CornerRadius::same((rect.height() / 2.0) as u8);
         let pick = |c: Option<&ColorRef>| c.filter(|c| **c != ColorRef::None).map(|c| self.color(c));

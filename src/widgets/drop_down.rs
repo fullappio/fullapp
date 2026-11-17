@@ -22,7 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The menu's rows (right/strips/dropdown), drawn by right::spec_ui in ranges: 0..5 after Disable Dropdown, then
@@ -499,4 +499,77 @@ mod tests {
         let code = bug_project(vec![drop]);
         assert!(code.contains("shadows: [Shadow(") && code.contains("textOverflow: TextOverflow.ellipsis,"), "{code}");
     }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): FlutterFlowDropDown as flutter_flow_widgets.dart builds it,
+/// `SizedBox(width)` › DropdownButtonFormField › its InputDecorator (`_decoration`: filled, `contentPadding: margin`,
+/// the outline border) with the button's suffix icon (`Padding(end: 12)` › the icon, at least 24 + 12 wide and 24
+/// high, drawn by `paint`) and, as its input, the dense button (dropdown.dart: `SizedBox(height: max(font size ×
+/// height, icon size, 24))` › `Row(min)` › the picked option or the hint, `DefaultTextStyle` of the text style, the
+/// hint in `hintColor`). A hint makes the field non-empty (`isEmpty` false): no decoration hint.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::forms::{self as f, Dart, Field, FieldBorder};
+    use crate::layout::geom::{Alignment, Constraints, Edges, Size};
+    use crate::layout::prim::{StackFit, StackSpec};
+    use crate::layout::tree::BorderSide;
+    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options.clone());
+    let picked = f::rt_val(cx, n).and_then(|v| v.sel).or_else(|| {
+        let initial = d.get("initialOption").and_then(f::dart_string)?;
+        options.iter().position(|o| *o == initial)
+    });
+    let hint = d.get("hintText").and_then(f::dart_string);
+    let style = d.get("textStyle").unwrap_or("").to_string();
+    // DefaultTextStyle(style: textStyle): the theme style alone, without Material's height and spacing.
+    let plain = crate::layout::style::M3Style { size: 14.0, letter_spacing: 0.0, height: 0.0 };
+    let mut span = crate::layout::style::dart_span(cx, &style, String::new(), plain);
+    span.letter_spacing = None;
+    span.height = None;
+    let line = span.font_size * cx.media.text_scale;
+    let icon = d.call("icon");
+    let icon_size = icon.as_ref().and_then(|i| i.num("size")).unwrap_or(24.0);
+    let button_h = line.max(icon_size).max(24.0);
+    let shown = match (picked, &hint) {
+        (Some(i), _) => options.get(i).cloned(),
+        (None, Some(h)) => {
+            span.color = Some(0x9900_0000);
+            Some(h.clone())
+        }
+        (None, None) => None,
+    };
+    let kids: Vec<_> = shown.map(|t| {
+        span.text = t;
+        f::text(cx, span.clone(), crate::layout::text::TextAlign::Start, None, true, crate::layout::prim::TextOverflow::Clip)
+    }).into_iter().collect();
+    let indexed = compose::stack(&mut cx.tree, StackSpec { alignment: Alignment::new(-1.0, 0.0), fit: StackFit::Loose, clip: false }, &kids);
+    let row = f::row_min(cx, &[indexed]);
+    let input = compose::sized_box(&mut cx.tree, None, Some(button_h), Some(row));
+    // The suffix icon in its constraints (min 24 + 12 wide, 24 high).
+    let glyph = f::painted_leaf(cx, n, Size::new(icon_size, icon_size), 0, "Icon");
+    let padded = compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 12.0, 0.0), Some(glyph));
+    let suffix = compose::constrained_box(&mut cx.tree, Constraints::new(icon_size + 12.0, f64::INFINITY, icon_size, f64::INFINITY), Some(padded));
+    let border_color = d.get("borderColor").and_then(|c| crate::layout::style::dart_color(cx, c)).unwrap_or(0xFF9E_9E9E);
+    let decorator = f::input_decorator(cx, Field {
+        input: Some(input),
+        label: None,
+        hint: None,
+        suffix_icon: Some(suffix),
+        content_padding: d.get("margin").and_then(f::dart_edges),
+        dense: false,
+        filled: true,
+        fill: d.get("fillColor").and_then(|c| crate::layout::style::dart_color(cx, c)),
+        border: FieldBorder::Outline(BorderSide::solid(d.num("borderWidth").unwrap_or(2.0), border_color), d.num("borderRadius").unwrap_or(8.0), 4.0),
+        is_empty: false,
+    });
+    let w = d.get("width").and_then(|v| f::dart_len(cx, v));
+    compose::sized_box(&mut cx.tree, w, None, Some(decorator))
+}
+
+/// The DropDown's icon in its box (its name, colour and size from the property sheet, right/strips/dropdown).
+pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect) {
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let icon = ws::text(p, Kind::DropDown, "icon");
+    super::list_tile::paint_icon(r, &icon, rect, r.sc(p, Kind::DropDown, "icon_color"));
 }

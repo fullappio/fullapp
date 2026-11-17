@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// The Pin Code Properties rows after Pin Length (right/strips/pincode), the Pin Code Text Style last.
@@ -301,4 +301,94 @@ mod tests {
             assert!(code.contains(expected), "{expected}\n{code}");
         }
     }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): pin_code_fields' PinCodeTextField, a package widget: its outer box,
+/// `Container(height: fieldHeight)` (no validator) as wide as its constraints (the hidden TextFormField of its
+/// Stack), drawn by `paint`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::forms::{self as f, Dart};
+    use crate::layout::prim::Prim;
+    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let h = d.call("pinTheme").and_then(|t| t.num("fieldHeight")).unwrap_or(50.0);
+    let leaf = crate::layout::compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(f::MaxOr { w: 0.0, h })), None, "PinCodeTextField");
+    cx.special.insert(leaf, crate::layout::build::Special::Paint(std::rc::Rc::new(n.clone()), 0));
+    crate::layout::compose::sized_box(&mut cx.tree, None, Some(h), Some(leaf))
+}
+
+/// The fields of a PinCode in its rectangle (moved from render.rs).
+pub fn paint(this: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect) {
+    use crate::model::ColorRef;
+    use crate::render::bold_family;
+    use egui::{pos2, vec2, Align2, CornerRadius, FontId, Rect, Stroke, StrokeKind};
+    let p = &n.props;
+    let s = this.s;
+    let painter = &this.painter;
+        // Shape, field size, radius, border width, active / inactive / selected colours,
+        // background, hint and obscuring characters (right/strips/pincode).
+        use crate::widget_specs as ws;
+        let k = Kind::PinCode;
+        let typed = this.rt(n.id).map(|r| r.text.clone()).unwrap_or_default();
+        let count = p.columns.max(1) as usize;
+        let (fw, fh) = (ws::num(p, k, "field_w").max(8.0) * s, ws::num(p, k, "field_h").max(8.0) * s);
+        let bw = ws::num(p, k, "border_w").max(0.0) * s;
+        let radius = CornerRadius::same((ws::num(p, k, "radius") * s).clamp(0.0, 255.0) as u8);
+        let shape = ws::text(p, k, "shape");
+        let align = ws::text(p, k, "align");
+        let total = count as f32 * fw;
+        let free = (rect.width() - total).max(0.0);
+        let (start, gap) = match align.as_str() {
+            "Start" => (0.0, 10.0 * s),
+            "End" => (free - 10.0 * s * (count as f32 - 1.0), 10.0 * s),
+            "Center" => ((free - 10.0 * s * (count as f32 - 1.0)) / 2.0, 10.0 * s),
+            "Space Between" => (0.0, if count > 1 { free / (count as f32 - 1.0) } else { 0.0 }),
+            "Space Around" => (free / count as f32 / 2.0, free / count as f32),
+            _ => (free / (count as f32 + 1.0), free / (count as f32 + 1.0)),
+        };
+        let background = ws::color(p, k, "background");
+        let font_px = if p.font_size > 0.0 { p.font_size } else { 20.0 } * s;
+        let text_col = if p.color == ColorRef::None { this.tc("Primary Text") } else { this.color(&p.color) };
+        for i in 0..count {
+            let r = Rect::from_min_size(pos2(rect.left() + start.max(0.0) + i as f32 * (fw + gap), rect.top()), vec2(fw, fh));
+            let ch = typed.chars().nth(i);
+            // In the editor no field is focused (WidgetsTest capture: six plain boxes).
+            let focused = i == typed.chars().count() && this.preview;
+            let col = if focused { this.sc(p, k, "selected") } else if ch.is_some() { this.sc(p, k, "active") } else { this.sc(p, k, "inactive") };
+            let fill = if background != ColorRef::None { Some(this.color(&background)) }
+                else if ws::on(p, k, "active_fill") && ch.is_some() { Some(col.gamma_multiply(0.15)) } else { None };
+            match shape.as_str() {
+                "Circle" => {
+                    let rr = fw.min(fh) / 2.0;
+                    if let Some(f) = fill { painter.circle_filled(r.center(), rr, f); }
+                    painter.circle_stroke(r.center(), rr - bw / 2.0, Stroke::new(bw, col));
+                }
+                "Underline" => {
+                    if let Some(f) = fill { painter.rect_filled(r, CornerRadius::ZERO, f); }
+                    painter.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(bw.max(1.0), col));
+                }
+                _ => {
+                    if let Some(f) = fill { painter.rect_filled(r, radius, f); }
+                    painter.rect_stroke(r, radius, Stroke::new(bw, col), StrokeKind::Inside);
+                }
+            }
+            let shown = match ch {
+                Some(_) if ws::on(p, k, "obscure") => Some(ws::text(p, k, "obscuring")),
+                Some(c) => Some(c.to_string()),
+                None if ws::on(p, k, "hint") => Some(ws::text(p, k, "hint_char")),
+                None => None,
+            };
+            if let Some(t) = shown {
+                let c = if ch.is_some() { text_col } else { this.tc("Secondary Text") };
+                painter.text(r.center(), Align2::CENTER_CENTER, t, FontId::new(font_px, bold_family()), c);
+            }
+            // Show Cursor: the field being typed in blinks a caret (Cursor Color, else the
+            // Selected Color), unless the code is Read Only.
+            if this.preview && focused && ch.is_none() && ws::on(p, k, "cursor") && !ws::on(p, k, "read_only") {
+                painter.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+                if (this.time * 2.0) as i64 % 2 == 0 {
+                    let caret = match ws::color(p, k, "cursor_color") { ColorRef::None => this.sc(p, k, "selected"), c => this.color(&c) };
+                    painter.line_segment([r.center() - vec2(0.0, font_px * 0.6), r.center() + vec2(0.0, font_px * 0.6)], Stroke::new(2.0 * s, caret));
+                }
+            }
+        }
 }

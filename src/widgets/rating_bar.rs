@@ -19,7 +19,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 const DIRECTIONS: &[&str] = &["horizontal", "vertical"];
@@ -151,5 +151,34 @@ mod tests {
         let expected = format!("RatingBar.builder(onRatingUpdate: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}, itemBuilder: (context, index) => Icon(Icons.favorite, color: Color(0xFFFF5722)), direction: Axis.vertical, initialRating: ((_ffValues['{id}'] as num?)?.toDouble() ?? 2.5), unratedColor: FlutterFlowTheme.of(context).alternate, itemCount: 7, itemSize: 32.0, glowColor: Color(0xFFFF5722), ignoreGestures: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0),),");
         assert!(code.contains(&expected), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "direction": "diagonal" }) }).is_err());
+    }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): flutter_rating_bar's RatingBar (a package widget: its outer box,
+/// `itemCount` items of `itemSize` plus `itemPadding` along its direction), drawn by `paint`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::forms::{self as f, Dart};
+    use crate::layout::geom::{Edges, Size};
+    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let count = d.num("itemCount").unwrap_or(5.0).max(0.0);
+    let size = d.num("itemSize").unwrap_or(40.0);
+    let pad = d.get("itemPadding").and_then(f::dart_edges).unwrap_or(Edges::ZERO);
+    let (w, h) = (size + pad.horizontal(), size + pad.vertical());
+    let total = if d.get("direction") == Some("Axis.vertical") { Size::new(w, h * count) } else { Size::new(w * count, h) };
+    f::painted_leaf(cx, n, total, 0, "RatingBar")
+}
+
+/// The RatingBar in its rectangle (moved from render.rs): its icon, rated in its colour, the rest in Accent 1.
+pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect) {
+    use egui::{pos2, Align2};
+    let p = &n.props;
+    let s = r.s;
+    let v = r.rt(n.id).and_then(|v| v.num).unwrap_or(p.value);
+    let step = p.icon_size * s;
+    let name = if p.icon.is_empty() { "star_rounded" } else { p.icon.as_str() };
+    for i in 0..(p.max.max(1.0) as usize) {
+        let c = pos2(rect.left() + step * (i as f32 + 0.5), rect.center().y);
+        let on = (i as f32) < v;
+        r.painter.text(c, Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::icon_picker::font(name, p.icon_size * s), if on { r.color(&p.color) } else { r.tc("Accent 1") });
     }
 }

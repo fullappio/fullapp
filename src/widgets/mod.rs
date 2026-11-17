@@ -164,6 +164,25 @@ pub static ALL: [&WidgetSpec; 91] = [
     &shader::WRAPPER, &shader::FILL, &component_ref::SPEC, &custom_widget::SPEC, &child_slot::SPEC, &placeholder_widget::SPEC,
 ];
 
+/// A part a widget draws itself in the exact canvas (`layout::build::Special::Paint`, conception § 3.7): its
+/// `paint` with the rectangle the layout gave the part's box.
+pub fn paint_part(r: &mut crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
+    match n.kind {
+        Kind::ListTile | Kind::SlidableListTile => list_tile::paint(r, n, part, rect),
+        Kind::Checkbox | Kind::CheckboxListTile => checkbox::paint(r, n, part, rect),
+        Kind::Switch | Kind::SwitchListTile => switch::paint(r, n, part, rect),
+        Kind::RadioButton => radio_button::paint(r, n, part, rect),
+        Kind::Slider => slider::paint(r, n, part, rect),
+        Kind::RatingBar => rating_bar::paint(r, n, part, rect),
+        Kind::CountController => count_controller::paint(r, n, part, rect),
+        Kind::CheckboxGroup => checkbox_group::paint(r, n, part, rect),
+        Kind::DropDown => drop_down::paint(r, n, part, rect),
+        Kind::PinCode => pin_code::paint(r, n, part, rect),
+        Kind::Signature => signature::paint(r, n, part, rect),
+        _ => {}
+    }
+}
+
 pub fn spec(kind: Kind) -> Option<&'static WidgetSpec> {
     ALL.iter().copied().find(|s| s.kind == kind)
 }

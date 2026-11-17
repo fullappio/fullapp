@@ -24,7 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
-    build: None,
+    build: Some(build),
 };
 
 /// A limit (Minimum, Maximum): unset or a whole number.
@@ -310,4 +310,40 @@ mod tests {
         assert!(code.contains("textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,"), "{code}");
         assert!(widgets.contains("Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow)"), "{widgets}");
     }
+}
+
+/// `code()` lowered (conception § 3.5, step 6): `Container(width, height, decoration)` › FlutterFlowCountController
+/// as flutter_flow_widgets.dart builds it: `Padding(contentPadding)` › `Row(min, [IconButton, Text(count),
+/// IconButton])`. An IconButton is 48 × 48 on a phone (Material 3, `_InputPadding`), its icon drawn by `paint`.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::forms::{self as f, Dart};
+    let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+    let counter = d.child().unwrap_or_default();
+    let count = f::rt_val(cx, n).and_then(|v| v.num).unwrap_or(n.props.value) as i64;
+    let icon = counter.num("iconSize").unwrap_or(24.0);
+    let size = f::icon_button_size(cx, icon);
+    let minus = f::painted_leaf(cx, n, size, 0, "IconButton");
+    let label = f::dart_text(cx, counter.get("textStyle").unwrap_or(""), &count.to_string(), crate::layout::style::BODY_MEDIUM);
+    let plus = f::painted_leaf(cx, n, size, 1, "IconButton");
+    let row = f::row_min(cx, &[minus, label, plus]);
+    let padding = counter.get("contentPadding").and_then(f::dart_edges).unwrap_or(crate::layout::geom::Edges::ltrb(12.0, 0.0, 12.0, 0.0));
+    let inner = compose::padding(&mut cx.tree, padding, Some(row));
+    let spec = ContainerSpec {
+        width: d.get("width").and_then(|v| f::dart_len(cx, v)),
+        height: d.get("height").and_then(|v| f::dart_len(cx, v)),
+        decoration: d.get("decoration").map(|v| f::dart_box_decoration(cx, v)),
+        child: Some(inner),
+        ..ContainerSpec::default()
+    };
+    compose::container(&mut cx.tree, spec)
+}
+
+/// The decrement (part 0) or increment (part 1) icon of a CountController, centred in its IconButton.
+pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
+    let f = &n.props.form;
+    let (name, color) = if part == 0 { (&f.decrement_icon, &f.decrement_color) } else { (&f.increment_icon, &f.increment_color) };
+    let size = f.control_icon_size.max(1.0) * r.s;
+    let at = egui::Rect::from_center_size(rect.center(), egui::vec2(size, size));
+    super::list_tile::paint_icon(r, name, at, r.color(color));
 }
