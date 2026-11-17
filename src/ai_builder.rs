@@ -1354,6 +1354,8 @@ the builder, so build what they ask *in the builder's project*:\n\n\
 - With the `flutterflow_ai` MCP tools it is the same: get_page_dart gives a page or component as Dart,\n\
   apply_page_dart replaces it with your edited text in one step, after the same checks as --apply-dart (or refuses\n\
   it and changes nothing, saying every problem).\n\
+- **Actions, bindings, generated children, page params/state, component parameters**: their formats, with every\n\
+  action and its fields, are in flowcraft/dsl/FORMATS.md (MCP: get_formats). Read it before writing them.\n\
 - App state, data types, the theme and the settings are not Dart: use the MCP tools (get_project, update_app_state,\n\
   create_data_type) or edit `{PROJECT_FILE}` (see flowcraft/README.md). The JSON tools for pages (get_page,\n\
   add_page, insert_widget, replace_widget, set_props, delete_widget, move_widget, delete_page) still work, as do\n\

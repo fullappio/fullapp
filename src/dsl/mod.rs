@@ -24,6 +24,7 @@
 //! Only pages and components are written in Dart; app state, data types, theme and settings stay JSON (MCP) for now.
 //! The agent's files, `--check-dart` / `--apply-dart` and the MCP tools: `workspace`.
 
+pub mod formats;
 mod parse;
 pub mod workspace;
 
@@ -367,6 +368,7 @@ impl<'a> Reader<'a> {
             if let Err(e) = fixed {
                 return Err(vec![DslError::at(Pos { line: 1, column: 1 }, None, e)]);
             }
+            link_dynamic_items(root, &mut vec![]);
         }
         let mut unknown = vec![];
         match serde_ignored::deserialize::<_, _, T>(item, |path| unknown.push(path.to_string())) {
@@ -375,6 +377,66 @@ impl<'a> Reader<'a> {
             Ok(x) => Ok((x, self.warnings)),
             Err(e) => Err(vec![DslError::at(Pos { line: 1, column: 1 }, None, e.to_string())]),
         }
+    }
+
+    /// Where a value of the format's own (flows, inspector, bindings, a page's on_load…) goes wrong: its innermost part
+    /// that doesn't read, said at its place with its path and how it is written. Whether something was said.
+    fn explain(&mut self, shape: Shape, e: &Expr, label: &str, path: &str) -> bool {
+        let Some(v) = expr_json(e) else { return false };
+        let Err(error) = shape.reads(&completed(shape, &v)) else { return false };
+        let mut said = false;
+        for (s, x, p) in parts(shape, e, path) {
+            said |= self.explain(s, x, label, &p);
+        }
+        if said {
+            return true;
+        }
+        let message = match shape {
+            Shape::Action => action_problem(&v, &error),
+            Shape::Trigger => {
+                let triggers = formats::variant_names::<crate::model::Trigger>();
+                let hint = v.as_str().and_then(|t| crate::ai_builder::closest(t, &triggers)).map(|t| format!("did you mean '{t}'? ")).unwrap_or_default();
+                format!("{} isn't a trigger: {hint}the triggers are {}", short(&inline(&v)), triggers.join(", "))
+            }
+            Shape::Inspector => {
+                let known: Vec<String> = serde_json::to_value(crate::inspector::Inspector::default()).ok().and_then(|x| x.as_object().map(|o| o.keys().cloned().collect())).unwrap_or_default();
+                format!("{} (inspector's fields: {}; generated children: get_formats('dynamic'))", plain_error(&error), known.join(", "))
+            }
+            _ => {
+                let (example, topic) = shape.written();
+                let written = if example.is_empty() { String::new() } else { format!("; it is written {example}") };
+                format!("{}{written} (get_formats('{topic}'))", plain_error(&error))
+            }
+        };
+        self.error(e.pos, Some(label), format!("{path}: {message}"));
+        true
+    }
+
+    /// The catalogue calls of actions that read (`call_problem`), each said at its place. Whether all are fine.
+    fn check_calls(&mut self, shape: Shape, e: &Expr, label: &str, path: &str) -> bool {
+        let mut ok = true;
+        if shape == Shape::Action {
+            if let Some(problem) = expr_json(e).as_ref().and_then(call_problem) {
+                self.error(e.pos, Some(label), format!("{path}: {problem}"));
+                ok = false;
+            }
+        }
+        for (s, x, p) in parts(shape, e, path) {
+            if matches!(s, Shape::Flow | Shape::Actions | Shape::Action | Shape::Branches | Shape::ElseIfs) {
+                ok &= self.check_calls(s, x, label, &p);
+            }
+        }
+        ok
+    }
+
+    /// `explain` for an argument whose value the reader completed (`v`: actions without fields made plain, variables
+    /// completed): it is checked as read, and said at the text's places.
+    fn explain_value(&mut self, shape: Shape, e: &Expr, v: &Value, label: &str, path: &str) -> bool {
+        // What the reader completes isn't the agent's mistake.
+        if shape.reads(&completed(shape, v)).is_ok() {
+            return false;
+        }
+        self.explain(shape, e, label, path)
     }
 
     fn error(&mut self, pos: Pos, widget: Option<&str>, message: impl Into<String>) {
@@ -422,6 +484,12 @@ impl<'a> Reader<'a> {
                         self.error(a.value.pos, Some("Page"), format!("name can't be {}: expected the page's name ('HomePage')", inline(&v)));
                         continue;
                     }
+                    let mut v = v;
+                    match a.name.as_str() {
+                        "on_load" => normalize_actions(&mut v),
+                        "params" | "state" => complete_variables(&mut v),
+                        _ => {}
+                    }
                     if !matches!(a.name.as_str(), "id" | "name") {
                         self.check_page_field(a, &v);
                     }
@@ -447,6 +515,18 @@ impl<'a> Reader<'a> {
         crate::ai_builder::complete_page(&mut item, "Check", &mut HashSet::new());
         let mut unknown = vec![];
         let result: Result<Page, _> = serde_ignored::deserialize(item, |p| unknown.push(p.to_string()));
+        let shape = match a.name.as_str() {
+            "on_load" => Some(Shape::Actions),
+            "params" | "state" => Some(Shape::Variables),
+            "bindings" => Some(Shape::Bindings),
+            _ => None,
+        };
+        if (result.is_err() || !unknown.is_empty()) && shape.is_some_and(|s| self.explain_value(s, &a.value, v, "Page", &a.name)) {
+            return;
+        }
+        if result.is_ok() && a.name == "on_load" && !self.check_calls(Shape::Actions, &a.value, "Page", &a.name) {
+            return;
+        }
         if let Err(e) = result {
             self.error(a.value.pos, Some("Page"), format!("{} can't be {}: {e}", a.name, short(&inline(v))));
         }
@@ -670,8 +750,11 @@ impl<'a> Reader<'a> {
                             ok = false;
                         }
                     },
-                    Some(v) => match node_field(kind, name) {
-                        Some(field) => { own.insert(field.into(), v); }
+                    Some(mut v) => match node_field(kind, name) {
+                        Some(field) => {
+                            if field == "flows" { normalize_flows(&mut v); }
+                            own.insert(field.into(), v);
+                        }
                         None => { props.insert(name.into(), v); }
                     },
                 },
@@ -704,7 +787,10 @@ impl<'a> Reader<'a> {
     /// problem is said at the argument it comes from. Whether it is fine.
     fn check(&mut self, kind: Kind, own: &Value, call: &Call, label: &str) -> bool {
         match read_widget(own) {
-            Ok(unknown) if unknown.is_empty() => true,
+            Ok(unknown) if unknown.is_empty() => match call.args.iter().find(|a| node_field(Some(kind), &a.name) == Some("flows")) {
+                Some(a) => self.check_calls(Shape::Flows, &a.value, label, &a.name),
+                None => true,
+            },
             Ok(unknown) => {
                 for path in unknown {
                     self.unknown_field(kind, &path, call, label);
@@ -721,6 +807,9 @@ impl<'a> Reader<'a> {
                         None => single["props"] = json!({ a.name.clone(): value.clone() }),
                     }
                     if let Err(e) = read_widget(&single) {
+                        if arg_shape(kind, &a.name).is_some_and(|s| self.explain_value(s, &a.value, &value, label, &a.name)) {
+                            continue;
+                        }
                         self.error(a.value.pos, Some(label), wrong_value(kind, &a.name, &value, &e));
                     }
                 }
@@ -742,6 +831,15 @@ impl<'a> Reader<'a> {
             [] => return,
         };
         let arg = arg.as_str();
+        if let Some(a) = call.args.iter().find(|a| a.name == arg) {
+            if let Some(shape) = arg_shape(kind, arg) {
+                if let Some(v) = expr_json(&a.value) {
+                    if self.explain_value(shape, &a.value, &v, label, arg) {
+                        return;
+                    }
+                }
+            }
+        }
         let pos = call.args.iter().find(|a| a.name == arg).map_or(call.pos, |a| a.pos);
         let template = crate::storage::template_value(kind);
         if rest.is_empty() {
@@ -761,6 +859,346 @@ impl<'a> Reader<'a> {
             let hint = crate::ai_builder::closest(field, &known).map(|k| format!("; did you mean '{k}'?")).unwrap_or_default();
             self.error(pos, Some(label), format!("{arg}: the field '{}' doesn't exist{hint}", rest.join(".")));
         }
+    }
+}
+
+/// A value of the text as JSON, without saying anything (the reader has said what is wrong already); None when it
+/// holds something that isn't a value.
+pub(crate) fn expr_json(e: &Expr) -> Option<Value> {
+    Some(match &e.kind {
+        ExprKind::Str(s) => Value::String(s.clone()),
+        ExprKind::Num(n) => Value::Number(serde_json::from_str::<serde_json::Number>(n).ok()?),
+        ExprKind::Bool(b) => Value::Bool(*b),
+        ExprKind::Null => Value::Null,
+        ExprKind::List(items) => Value::Array(items.iter().map(expr_json).collect::<Option<Vec<_>>>()?),
+        ExprKind::Map(entries) => {
+            let mut v = Value::Object(entries.iter().map(|(k, _, x)| Some((k.clone(), expr_json(x)?))).collect::<Option<Map<_, _>>>()?);
+            if v.as_object().is_some_and(|o| o.len() == 1 && o.contains_key("Hex")) {
+                crate::widgets::normalize_hex_colors(&mut v);
+            }
+            v
+        }
+        ExprKind::Call(_) | ExprKind::Invalid => return None,
+    })
+}
+
+// ---------------------------------------------------------------- what an agent writes that reads the same
+
+/// The actions without fields (`'NavigateBack'`), which an agent may write as a map: `{'NavigateBack': {}}`.
+fn plain_actions() -> Vec<String> {
+    formats::action_examples().iter().filter(|(a, _)| matches!(serde_json::to_value(a), Ok(Value::String(_)))).map(|(a, _)| formats::action_variant(a)).collect()
+}
+
+/// A list of actions as the agent may write it, in the files' form: `{'ToggleDarkMode': {}}` (or `: null`) is
+/// `'ToggleDarkMode'`, in nested lists too (Conditional, Loop, Parallel, TryCatch).
+fn normalize_actions(list: &mut Value) {
+    let plain = plain_actions();
+    fn walk(list: &mut Value, plain: &[String]) {
+        for a in list.as_array_mut().into_iter().flatten() {
+            let Some(o) = a.as_object_mut() else { continue };
+            if o.len() == 1 {
+                let (k, x) = o.iter().next().map(|(k, x)| (k.clone(), x.clone())).expect("one entry");
+                if plain.contains(&k) && (x.is_null() || x.as_object().is_some_and(|m| m.is_empty())) {
+                    *a = Value::String(k);
+                    continue;
+                }
+            }
+            for inner in o.values_mut().filter_map(|x| x.as_object_mut()) {
+                for key in ["then", "otherwise", "body", "catch"] {
+                    if let Some(l) = inner.get_mut(key) { walk(l, plain); }
+                }
+                for e in inner.get_mut("else_ifs").and_then(|x| x.as_array_mut()).into_iter().flatten() {
+                    if let Some(l) = e.get_mut("actions") { walk(l, plain); }
+                }
+                for b in inner.get_mut("branches").and_then(|x| x.as_array_mut()).into_iter().flatten() {
+                    walk(b, plain);
+                }
+            }
+        }
+    }
+    walk(list, &plain);
+}
+
+/// A widget's flows as the agent may write them (`normalize_actions` in each).
+fn normalize_flows(flows: &mut Value) {
+    for f in flows.as_array_mut().into_iter().flatten() {
+        if let Some(l) = f.get_mut("actions") { normalize_actions(l); }
+    }
+}
+
+/// Variables as the agent may write them: what a new variable has (`is_list` false, `default` '', `persisted`
+/// false…) when left out.
+fn complete_variables(list: &mut Value) {
+    let template = serde_json::to_value(crate::model::Variable::new("", crate::model::VarType::String, "")).expect("a variable is JSON");
+    for v in list.as_array_mut().into_iter().flatten().filter(|v| v.is_object()) {
+        for (k, x) in template.as_object().into_iter().flatten().filter(|(k, _)| !["name", "ty"].contains(&k.as_str())) {
+            if v.get(k).is_none() { v[k] = x.clone(); }
+        }
+    }
+}
+
+/// A binding to generated children's item left without `page` gets the id of the nearest widget above generating
+/// children under that name (`task`, `taskIndex`, `task.title`); bindings that have one keep it.
+fn link_dynamic_items(node: &mut Value, generating: &mut Vec<(String, u64)>) {
+    let own = node.pointer("/inspector/dynamic/variable").and_then(|v| v.as_str()).filter(|v| !v.is_empty()).map(str::to_string);
+    let id = node.get("id").and_then(|i| i.as_u64()).unwrap_or(0);
+    let pushed = own.map(|v| generating.push((v, id))).is_some();
+    let owner = |name: &str, generating: &[(String, u64)]| {
+        let base = name.split('.').next().unwrap_or(name);
+        generating.iter().rev().find(|(v, _)| base == v || base == format!("{v}Index")).map(|(_, id)| *id)
+    };
+    if let Some(bindings) = node.pointer_mut("/props/bindings").and_then(|b| b.as_object_mut()) {
+        for b in bindings.values_mut() {
+            if b.get("source").and_then(|s| s.as_str()) == Some("DynamicItem") && b.get("page").is_none_or(|p| p.is_null()) {
+                if let Some(id) = b.get("name").and_then(|n| n.as_str()).and_then(|n| owner(n, generating)) {
+                    b["page"] = json!(id);
+                }
+            }
+        }
+    }
+    for c in node.get_mut("children").and_then(|c| c.as_array_mut()).into_iter().flatten() {
+        link_dynamic_items(c, generating);
+    }
+    if pushed { generating.pop(); }
+}
+
+// ---------------------------------------------------------------- saying where a field of the format goes wrong
+
+/// The parts of the format a value may be: what an argument (flows, inspector, bindings, a page's on_load…) is
+/// checked as, part by part, to say where it goes wrong and how it is written (`Reader::explain`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Shape { Flows, Flow, Trigger, Actions, Action, ElseIfs, Branches, Condition, Bindings, Binding, Inputs, Input, Inspector, Dynamic, Variables, Variable }
+
+/// Whether `v` reads as `T`: serde's message, or the first field that doesn't exist.
+fn reads<T: serde::de::DeserializeOwned>(v: &Value) -> Result<(), String> {
+    let mut unknown = vec![];
+    serde_ignored::deserialize::<_, _, T>(v.clone(), |p| unknown.push(p.to_string())).map_err(|e: serde_json::Error| e.to_string())?;
+    match unknown.first() {
+        Some(u) => Err(format!("unknown field `{}`", u.rsplit('.').next().unwrap_or(u))),
+        None => Ok(()),
+    }
+}
+
+impl Shape {
+    fn reads(self, v: &Value) -> Result<(), String> {
+        use crate::bindings::{Binding, Input};
+        use crate::model::{Action, ActionFlow, Condition, ElseIf, Trigger, Variable};
+        use std::collections::BTreeMap;
+        match self {
+            Shape::Flows => reads::<Vec<ActionFlow>>(v),
+            Shape::Flow => reads::<ActionFlow>(v),
+            Shape::Trigger => reads::<Trigger>(v),
+            Shape::Actions => reads::<Vec<Action>>(v),
+            Shape::Action => reads::<Action>(v),
+            Shape::ElseIfs => reads::<Vec<ElseIf>>(v),
+            Shape::Branches => reads::<Vec<Vec<Action>>>(v),
+            Shape::Condition => reads::<Condition>(v),
+            Shape::Bindings => reads::<BTreeMap<String, Binding>>(v),
+            Shape::Binding => reads::<Binding>(v),
+            Shape::Inputs => reads::<BTreeMap<String, Input>>(v),
+            Shape::Input => reads::<Input>(v),
+            Shape::Inspector => reads::<crate::inspector::Inspector>(v),
+            Shape::Dynamic => reads::<crate::inspector::DynamicChildren>(v),
+            Shape::Variables => reads::<Vec<Variable>>(v),
+            Shape::Variable => reads::<Variable>(v),
+        }
+    }
+
+    /// How a value of the shape is written, and the get_formats topic saying more.
+    fn written(self) -> (String, &'static str) {
+        match self {
+            Shape::Flows | Shape::Flow => ("{'trigger': 'OnTap', 'actions': [ … ]}".into(), "actions"),
+            Shape::Trigger | Shape::Actions | Shape::Action | Shape::Branches => (String::new(), "actions"),
+            Shape::ElseIfs => ("{'condition': …, 'actions': [ … ]}".into(), "actions"),
+            Shape::Condition => (formats::dart_of(&crate::model::Condition { left: "count".into(), op: crate::model::CondOp::Greater, right: "0".into(), ..Default::default() }), "actions"),
+            Shape::Bindings | Shape::Binding => (formats::binding_example(), "bindings"),
+            Shape::Inputs | Shape::Input => (formats::input_example(), "bindings"),
+            Shape::Inspector => (String::new(), "dynamic"),
+            Shape::Dynamic => (formats::dynamic_example(), "dynamic"),
+            Shape::Variables | Shape::Variable => (formats::variable_example(), "variables"),
+        }
+    }
+}
+
+/// A serde message in the files' words: `missing field `millis`` → `millis is missing`, backquotes as quotes.
+fn plain_error(e: &str) -> String {
+    let e = e.split(" at line ").next().unwrap_or(e);
+    if let Some(field) = e.strip_prefix("missing field `").and_then(|f| f.strip_suffix('`')) {
+        return format!("{field} is missing");
+    }
+    if let Some(field) = e.strip_prefix("unknown field `").and_then(|f| f.split('`').next()) {
+        return format!("'{field}' isn't one of its fields");
+    }
+    e.replace("invalid type: map, expected unit", "takes no fields").replace('`', "'")
+}
+
+/// The JSON key of an action written `{'Kind': …}` or `'Kind'`.
+fn action_key(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) => Some(s.clone()),
+        Value::Object(o) if o.len() == 1 => o.keys().next().cloned(),
+        _ => None,
+    }
+}
+
+/// Why an action doesn't read, with how it is written.
+fn action_problem(v: &Value, error: &str) -> String {
+    let variants = formats::variant_names::<crate::model::Action>();
+    let Some(key) = action_key(v) else {
+        return format!("an action is a map with one key, its kind ({}), or the name of one without fields ('NavigateBack'); see get_formats('actions')", formats::action_example("NavigateTo").unwrap_or_default());
+    };
+    if !variants.contains(&key) {
+        let hint = crate::ai_builder::closest(&key, &variants).map(|k| format!("did you mean {k}? ")).unwrap_or_default();
+        let kinds: Vec<String> = crate::actions::CATALOG.iter().map(|d| d.id.to_string()).collect();
+        let catalogue = crate::ai_builder::closest(&key, &kinds).map(|k| format!(" (the catalogue's {k} is {{'Do': {{'kind': '{k}', 'params': {{…}}}}}})")).unwrap_or_default();
+        return format!("unknown action '{key}': {hint}the actions are {}, or any action of the catalogue as {{'Do': {{'kind': …, 'params': {{…}}}}}}{catalogue}; see get_formats('actions')", variants.join(", "));
+    }
+    let example = formats::action_example(&key).unwrap_or_default();
+    if key == "Do" {
+        let kind = v.pointer("/Do/kind").and_then(|k| k.as_str());
+        match kind {
+            Some(k) if crate::actions::def(k).is_none() && !crate::custom_classes::is_class_action(k) => {
+                let kinds: Vec<String> = crate::actions::CATALOG.iter().map(|d| d.id.to_string()).collect();
+                let hint = crate::ai_builder::closest(k, &kinds).map(|x| format!("; did you mean '{x}'?")).unwrap_or_default();
+                return format!("Do: unknown action kind '{k}'{hint} (every kind and its params: get_formats('actions'))");
+            }
+            _ => {}
+        }
+        if let Some((name, x)) = v.pointer("/Do/params").and_then(|p| p.as_object()).and_then(|p| p.iter().find(|(_, x)| !x.is_string())) {
+            return format!("Do: params are all text: write '{name}': '{}', not {}", x.as_str().map(str::to_string).unwrap_or_else(|| x.to_string()), short(&inline(x)));
+        }
+    }
+    let fields = formats::action_fields(&key);
+    let fields = if fields.is_empty() { String::new() } else { format!(" (its fields: {})", fields.join(", ")) };
+    let text = if error.contains("expected a string") { " (a value is text: '42', 'Hello', or '{{name}}' for a variable)" } else { "" };
+    format!("{key}: {}{text}{fields}; it is written {example}", plain_error(error))
+}
+
+/// A value of a shape as the reader completes it before reading it (`normalize_actions`, `complete_variables`).
+fn completed(shape: Shape, v: &Value) -> Value {
+    let mut v = v.clone();
+    match shape {
+        Shape::Flows => normalize_flows(&mut v),
+        Shape::Flow => {
+            if let Some(l) = v.get_mut("actions") { normalize_actions(l); }
+        }
+        Shape::Actions => normalize_actions(&mut v),
+        Shape::Branches => v.as_array_mut().into_iter().flatten().for_each(normalize_actions),
+        Shape::Action => {
+            let mut list = Value::Array(vec![v]);
+            normalize_actions(&mut list);
+            v = list[0].take();
+        }
+        Shape::Variables => complete_variables(&mut v),
+        Shape::Variable => {
+            let mut list = Value::Array(vec![v]);
+            complete_variables(&mut list);
+            v = list[0].take();
+        }
+        _ => {}
+    }
+    v
+}
+
+/// What is wrong with a catalogue call that reads (`{'Do': …}`): an unknown kind, a param its kind doesn't have (it
+/// would be dropped without a word). Params kept by older projects (`position` of Scroll To) and those named after
+/// arguments (`arg:…`) are its own.
+fn call_problem(v: &Value) -> Option<String> {
+    let call = v.get("Do")?;
+    let kind = call.get("kind")?.as_str()?;
+    if crate::custom_classes::is_class_action(kind) {
+        return None;
+    }
+    let kinds: Vec<String> = crate::actions::CATALOG.iter().map(|d| d.id.to_string()).collect();
+    let Some(d) = crate::actions::def(kind) else {
+        let hint = crate::ai_builder::closest(kind, &kinds).map(|x| format!("; did you mean '{x}'?")).unwrap_or_default();
+        return Some(format!("Do: unknown action kind '{kind}'{hint} (every kind and its params: get_formats('actions'))"));
+    };
+    let own = |k: &str| d.params.iter().any(|p| p.key == k) || k.starts_with("arg:") || matches!((kind, k), ("update_app_state", "index") | ("scroll_to", "position"));
+    let names: Vec<String> = d.params.iter().map(|p| p.key.to_string()).collect();
+    let wrong = call.get("params")?.as_object()?.keys().find(|k| !own(k))?;
+    let hint = crate::ai_builder::closest(wrong, &names).map(|x| format!("did you mean '{x}'? ")).unwrap_or_default();
+    Some(format!("Do: {kind} has no param '{wrong}': {hint}its params are {}", if names.is_empty() { "none".to_string() } else { names.join(", ") }))
+}
+
+/// A list's or a map's parts with the shape each is checked as, and the path said for it.
+fn parts<'e>(shape: Shape, e: &'e Expr, path: &str) -> Vec<(Shape, &'e Expr, String)> {
+    let entry = |key: &str| match &e.kind {
+        ExprKind::Map(entries) => entries.iter().find(|(k, _, _)| k == key).map(|(_, _, x)| x),
+        _ => None,
+    };
+    let items = |s: Shape| match &e.kind {
+        ExprKind::List(items) => items.iter().enumerate().map(|(i, x)| (s, x, format!("{path}[{i}]"))).collect(),
+        _ => vec![],
+    };
+    let values = |s: Shape| match &e.kind {
+        ExprKind::Map(entries) => entries.iter().map(|(k, _, x)| (s, x, format!("{path}['{k}']"))).collect(),
+        _ => vec![],
+    };
+    let fields = |list: &[(&str, Shape)]| list.iter().filter_map(|(k, s)| entry(k).map(|x| (*s, x, format!("{path}.{k}")))).collect::<Vec<_>>();
+    match shape {
+        Shape::Flows => items(Shape::Flow),
+        Shape::Flow => fields(&[("trigger", Shape::Trigger), ("actions", Shape::Actions)]),
+        Shape::Actions => items(Shape::Action),
+        Shape::Branches => items(Shape::Actions),
+        Shape::Action => match &e.kind {
+            // An action is {'Kind': {…}}: its nested lists, by the kind's fields.
+            ExprKind::Map(entries) if entries.len() == 1 => {
+                let (key, _, inner) = &entries[0];
+                let nested = [("condition", Shape::Condition), ("then", Shape::Actions), ("otherwise", Shape::Actions), ("body", Shape::Actions),
+                    ("catch", Shape::Actions), ("else_ifs", Shape::ElseIfs), ("branches", Shape::Branches)];
+                match &inner.kind {
+                    ExprKind::Map(m) => nested.into_iter().filter_map(|(k, s)| m.iter().find(|(x, _, _)| x == k).map(|(_, _, x)| (s, x, format!("{path}.{key}.{k}")))).collect(),
+                    _ => vec![],
+                }
+            }
+            _ => vec![],
+        },
+        Shape::ElseIfs => match &e.kind {
+            ExprKind::List(items) => items.iter().enumerate().flat_map(|(i, x)| {
+                let p = format!("{path}[{i}]");
+                match &x.kind {
+                    ExprKind::Map(m) => m.iter().filter_map(|(k, _, v)| match k.as_str() {
+                        "condition" => Some((Shape::Condition, v, format!("{p}.condition"))),
+                        "actions" => Some((Shape::Actions, v, format!("{p}.actions"))),
+                        _ => None,
+                    }).collect::<Vec<_>>(),
+                    _ => vec![],
+                }
+            }).collect(),
+            _ => vec![],
+        },
+        Shape::Condition => match entry("extra") {
+            Some(x) => match &x.kind {
+                ExprKind::List(items) => items.iter().enumerate().map(|(i, c)| (Shape::Condition, c, format!("{path}.extra[{i}]"))).collect(),
+                _ => vec![],
+            },
+            None => vec![],
+        },
+        Shape::Bindings => values(Shape::Binding),
+        Shape::Binding => fields(&[("args", Shape::Inputs)]),
+        Shape::Inputs => values(Shape::Input),
+        Shape::Input => match entry("variable") {
+            Some(x) if !matches!(x.kind, ExprKind::Null) => vec![(Shape::Binding, x, format!("{path}.variable"))],
+            _ => vec![],
+        },
+        Shape::Inspector => fields(&[("dynamic", Shape::Dynamic), ("widget_fields", Shape::Inputs), ("component_arguments", Shape::Inputs),
+            ("component_parameters", Shape::Variables), ("component_state", Shape::Variables)]),
+        Shape::Dynamic => fields(&[("value", Shape::Binding)]),
+        Shape::Variables => items(Shape::Variable),
+        Shape::Variable => fields(&[("action_args", Shape::Variables)]),
+        Shape::Trigger => vec![],
+    }
+}
+
+/// The shape a widget's argument is checked as, when it is one of the format's own.
+fn arg_shape(kind: Kind, name: &str) -> Option<Shape> {
+    match node_field(Some(kind), name) {
+        Some("flows") => Some(Shape::Flows),
+        Some("inspector") => Some(Shape::Inspector),
+        Some(_) => None,
+        None if name == "bindings" => Some(Shape::Bindings),
+        None => None,
     }
 }
 

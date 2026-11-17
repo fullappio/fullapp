@@ -26,6 +26,7 @@ fn tools() -> Value {
         { "name": "apply_page_dart", "description": "Replace a page or component by its Dart text (as get_page_dart gives it, edited), in one step. Keep the id of every widget you keep; a new widget has no id. A page that doesn't exist yet is added (page: its name). The same checks as --apply-dart: a mistake in the Dart (said with its line:column, widget and fix) or an error the change leaves in the project (said with its page and widget; the problems that were there before your turn don't count) refuses the whole text and changes nothing, with every problem said. Returns the warnings and the project's diagnostics.", "inputSchema": { "type": "object", "properties": { "page": page, "dart": { "type": "string", "description": "The whole Dart text of the page or component" } }, "required": ["page", "dart"] } },
         { "name": "get_page", "description": "One page or component with its whole widget tree as JSON (ids, kinds, props). Each widget lists only what differs from a new widget of its kind; send it back the same way. get_page_dart gives the same page as Dart.", "inputSchema": { "type": "object", "properties": { "page": page }, "required": ["page"] } },
         { "name": "get_schema", "description": format!("The props a widget kind takes (name, type, default, choices, help), for the kinds described so far ({}). Use these names in get_page, insert_widget and set_props.", crate::widgets::described_kinds()), "inputSchema": { "type": "object", "properties": { "kind": { "type": "string" } }, "required": ["kind"] } },
+        { "name": "get_formats", "description": format!("How the parts of a page that aren't widget props are written in the Dart (and JSON): actions (flows, on_load) with every action and its fields, triggers, conditions; bindings of props to variables; generated (dynamic) children; a page's params and state; components' parameters and an instance's arguments; variables. Read it before writing any of them. topic: {}; without one, all of them (the same as flowcraft/dsl/FORMATS.md).", crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")), "inputSchema": { "type": "object", "properties": { "topic": { "type": "string", "enum": crate::dsl::formats::TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>() } } } },
         { "name": "get_diagnostics", "description": "Check the project like the builder does: every error to fix with the page and widget it is on, warnings, and the problems that were there before your changes.", "inputSchema": { "type": "object", "properties": {} } },
         { "name": "get_widget_code", "description": "The Flutter code the builder generates for one widget (and its children).", "inputSchema": { "type": "object", "properties": { "page": page, "widget_id": { "type": "integer" } }, "required": ["page", "widget_id"] } },
         { "name": "add_page", "description": "Add a page to the project, optionally with its widget tree.", "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "route": { "type": "string" }, "root": widget, "set_initial": { "type": "boolean", "description": "Make it the page the app opens on" } }, "required": ["name"] } },
@@ -163,8 +164,19 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             message
         }
         "get_diagnostics" => return Ok(crate::ai_builder::check_report(&file(dir)).1),
+        // A separate tool rather than get_schema(kind: "actions"): get_schema describes a widget kind's props, its
+        // `kind` is a widget kind; these formats aren't any widget's (an unknown kind there points here).
+        "get_formats" => {
+            return match s(a, "topic").trim() {
+                "" => Ok(crate::dsl::formats::all()),
+                t => crate::dsl::formats::topic(t).ok_or_else(|| format!("unknown topic {t}\n{}", crate::dsl::formats::index())),
+            };
+        }
         "get_schema" => {
-            let kind: crate::model::Kind = serde_json::from_value(json!(s(a, "kind"))).map_err(|_| format!("unknown widget kind {}", s(a, "kind")))?;
+            let kind: crate::model::Kind = serde_json::from_value(json!(s(a, "kind"))).map_err(|_| {
+                let topic = crate::dsl::formats::topic(s(a, "kind")).map(|_| format!(": get_formats(topic: \"{}\") describes it", s(a, "kind").trim().to_lowercase())).unwrap_or_default();
+                format!("unknown widget kind {}{topic}. Actions, bindings, generated children, page and component fields aren't widgets: see get_formats.", s(a, "kind"))
+            })?;
             return crate::widgets::schema(kind)
                 .map(|schema| serde_json::to_string_pretty(&schema).unwrap_or_default())
                 .ok_or(format!("{kind:?} isn't described in the registry yet: its props are the stored fields get_page shows"));
@@ -305,6 +317,13 @@ mod tests {
         let schema = call(&dir, "get_schema", &json!({ "kind": "Text" })).unwrap();
         assert!(schema.contains("\"fontSize\"") && schema.contains("\"textAlign\""), "{schema}");
         assert!(call(&dir, "get_schema", &json!({ "kind": "Spaceship" })).is_err());
+        // The formats that aren't a widget's: get_formats, by topic or all; get_schema points there.
+        assert_eq!(call(&dir, "get_formats", &json!({})).unwrap(), crate::dsl::formats::all());
+        assert!(call(&dir, "get_formats", &json!({ "topic": "actions" })).unwrap().contains("{'NavigateTo': {'page': 12}}"));
+        assert!(call(&dir, "get_formats", &json!({ "topic": "bogus" })).unwrap_err().contains("- bindings: "));
+        let actions = call(&dir, "get_schema", &json!({ "kind": "actions" })).unwrap_err();
+        assert!(actions.contains("get_formats(topic: \"actions\") describes it"), "{actions}");
+        assert!(tools().as_array().unwrap().iter().any(|t| t["name"] == "get_formats" && t["inputSchema"]["properties"]["topic"]["enum"].as_array().unwrap().len() == 6));
         assert!(call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("OK:") || call(&dir, "get_diagnostics", &json!({})).unwrap().starts_with("ERROR:"));
         assert!(call(&dir, "delete_page", &json!({ "page": "Nope" })).is_err());
         // What the tools saved is a format-2 file that the builder loads back with every change.

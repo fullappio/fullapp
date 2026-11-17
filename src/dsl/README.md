@@ -72,8 +72,23 @@ or `'#AARRGGBB'`, or `null` for none. In the other fields, the stored form: `{'T
 
 **Choices** are strings: `mainAxisAlignment: 'spaceBetween'`, not `MainAxisAlignment.spaceBetween`.
 
-**Actions** (`flows`, a page's `on_load`) are maps for now, shaped as in project.json: copy an existing one and
-change it.
+## Actions, bindings, generated children, parameters
+
+These are maps, as project.json keeps them. Their full formats, with every action and its fields, every source of a
+binding and every type: **FORMATS.md** next to this file, or the MCP tool get_formats (topics: actions, bindings,
+dynamic, page, components, variables). Read it before writing one; one example of each:
+
+- **Actions**: a widget's `flows: [{'trigger': 'OnTap', 'actions': [ … ]}]`, a page's `on_load: [ … ]`. An action is
+  `{'NavigateTo': {'page': 12}}`, `{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}`,
+  `{'UpdateAppState': {'variable': 'items', 'op': 'AddToList', 'value': '{{newItem}}'}}`, `'NavigateBack'`, or any
+  action of the builder's catalogue: `{'Do': {'kind': 'navigate_to', 'params': {'page': '12', 'transition': 'Fade'}}}`.
+- **Bindings** (a prop set from a variable; the key is the prop's "bindable" in get_schema):
+  `Text(text: 'Guest', bindings: {'text': {'source': 'AppState', 'name': 'userName'}})`.
+- **Generated children** (the first child repeated for each item of a list):
+  `ListView(inspector: {'dynamic': {'variable': 'task', 'value': {'source': 'AppState', 'name': 'tasks'}}}, children:
+  [Text(bindings: {'text': {'source': 'DynamicItem', 'name': 'task'}})])`.
+- **A page's parameters and state**: `params: [{'name': 'productId', 'ty': 'String'}]`,
+  `state: [{'name': 'count', 'ty': 'Integer', 'default': '0'}]`.
 
 ## Accepted, as Flutter code often has it
 

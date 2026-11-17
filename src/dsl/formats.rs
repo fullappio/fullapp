@@ -1,0 +1,424 @@
+//! The formats of what isn't a widget prop, described for the agent from the code itself (T7 bench, phase 6: the
+//! agent learnt them from serde's errors, one round trip per field): actions and their triggers (`flows`, a page's
+//! `on_load`), conditions, bindings to variables, generated (dynamic) children, a page's other fields, variables,
+//! components' parameters and an instance's arguments.
+//!
+//! Every list here comes from the model (the enums' variants, the action catalogue, a new page's fields), and each
+//! example is a value of the model written as the Dart reader reads it: tests check that every variant has its entry
+//! and that every example reads back. Served by the MCP tool `get_formats`, written to `flowcraft/dsl/FORMATS.md`, and
+//! summed up in `dsl/README.md`.
+
+use crate::actions::{ActionDef, P};
+use crate::bindings::{Binding, Input, Source};
+use crate::model::{Action, ActionCall, CondOp, Condition, StateOp, Trigger, VarType, Variable};
+use serde_json::{json, Value};
+
+/// The topics of `get_formats`, each with what it covers.
+pub const TOPICS: [(&str, &str); 6] = [
+    ("actions", "a widget's actions (flows) and a page's on_load: triggers, every action with its fields, conditions, values"),
+    ("bindings", "a prop set from a variable (bindings): the sources, list operations, inputs"),
+    ("dynamic", "generated children: a widget repeating its first child for each item of a list"),
+    ("page", "a page's other fields: parameters, state, on_load, app bar, navigation item"),
+    ("components", "a component's parameters and state, and the values an instance gives them"),
+    ("variables", "a variable (page parameters and state, component parameters and state, app state) and its types"),
+];
+
+/// One topic's text, or None for an unknown topic.
+pub fn topic(name: &str) -> Option<String> {
+    Some(match name.trim().to_ascii_lowercase().as_str() {
+        "actions" | "action" | "flows" | "on_load" | "conditions" | "triggers" => actions(),
+        "bindings" | "binding" | "sources" => bindings(),
+        "dynamic" | "generated" | "children" => dynamic(),
+        "page" | "pages" => page(),
+        "components" | "component" | "parameters" => components(),
+        "variables" | "variable" | "types" => variables(),
+        _ => return None,
+    })
+}
+
+/// The topics, one line each (what get_formats says without one, or for an unknown one).
+pub fn index() -> String {
+    let mut out = String::from("Formats of what isn't a widget prop (widget props: get_schema). Topics:\n");
+    for (name, what) in TOPICS {
+        out.push_str(&format!("- {name}: {what}\n"));
+    }
+    out
+}
+
+/// Every topic, as `flowcraft/dsl/FORMATS.md` holds them.
+pub fn all() -> String {
+    let mut out = String::from("# Formats\n\nWhat isn't a widget prop, as the Dart files write it (widget props: get_schema; the files: README.md).\nThe MCP tool get_formats gives each part (topics: ");
+    out.push_str(&TOPICS.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", "));
+    out.push_str(").\n");
+    for (name, _) in TOPICS {
+        out.push('\n');
+        out.push_str(&topic(name).expect("every topic has its text"));
+    }
+    out
+}
+
+// ---------------------------------------------------------------- the model's lists
+
+/// The variants serde knows for `T` (from its error on an unknown one), in declaration order.
+pub fn variant_names<T: serde::de::DeserializeOwned>() -> Vec<String> {
+    let Err(e) = serde_json::from_value::<T>(json!("\u{1}not a variant")) else { return vec![] };
+    let text = e.to_string();
+    let Some(rest) = text.split("expected").nth(1) else { return vec![] };
+    rest.split('`').skip(1).step_by(2).map(str::to_string).collect()
+}
+
+fn quoted(names: &[String]) -> String {
+    names.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")
+}
+
+/// A value of the model as the Dart files write it, without the fields left at their defaults (`extra: []`,
+/// `any: false`, `disabled: false`, `output: ''`, `else_ifs: []`, an empty `index`).
+pub fn dart_of<T: serde::Serialize>(value: &T) -> String {
+    let mut v = serde_json::to_value(value).expect("the model is JSON");
+    trim(&mut v);
+    super::inline(&v)
+}
+
+fn trim(v: &mut Value) {
+    match v {
+        Value::Object(o) => {
+            o.retain(|k, x| {
+                let empty_list = x.as_array().is_some_and(|a| a.is_empty()) && matches!(k.as_str(), "extra" | "else_ifs");
+                let off = *x == Value::Bool(false) && matches!(k.as_str(), "any" | "disabled");
+                let blank = x.as_str() == Some("") && matches!(k.as_str(), "output" | "index" | "operation" | "data_type");
+                let usual = *x == Value::Bool(true) && k == "required";
+                !(empty_list || off || blank || usual)
+            });
+            o.values_mut().for_each(trim);
+        }
+        Value::Array(a) => a.iter_mut().for_each(trim),
+        _ => {}
+    }
+}
+
+fn cond(left: &str, op: CondOp, right: &str) -> Condition {
+    Condition { left: left.into(), op, right: right.into(), ..Default::default() }
+}
+
+fn call(kind: &str, params: &[(&str, &str)]) -> ActionCall {
+    ActionCall { kind: kind.into(), params: params.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() }
+}
+
+/// One example of each action variant, with what it does. `covers` makes a new variant a compile error until it has
+/// its entry here (and `every_action_variant_is_described` checks the list against serde's).
+pub fn action_examples() -> Vec<(Action, &'static str)> {
+    let snack = || Action::ShowSnackBar { message: "Saved!".into(), millis: 4000 };
+    vec![
+        (Action::NavigateTo { page: 12 }, "open the page with this id (get_project lists the pages and their ids)"),
+        (Action::NavigateBack, "back to the previous page"),
+        (snack(), "a message at the bottom of the screen for millis ms (both fields are needed)"),
+        (Action::UpdateAppState { variable: "count".into(), op: StateOp::Increment, value: "1".into(), index: String::new() },
+            "change an app state variable (op below; value is the value as text, or {{name}} for another variable; index for the ops at an index)"),
+        (Action::LaunchUrl { url: "https://example.com".into() }, "open a link (tel:…, mailto:… too)"),
+        (Action::Wait { millis: 800 }, "wait millis ms"),
+        (Action::CopyToClipboard { text: "Hello".into() }, "copy a text"),
+        (Action::ShowAlertDialog { title: "Heads up".into(), message: "Something happened.".into() }, "a dialog with an Ok button"),
+        (Action::ToggleDarkMode, "switch between light and dark mode (written as a plain string, no map)"),
+        (Action::Do(call("navigate_to", &[("page", "12"), ("transition", "Fade")])),
+            "any action of the catalogue below by its kind, its settings in params, every value written as text ('300', 'true')"),
+        (Action::Conditional { condition: cond("isLoggedIn", CondOp::IsTrue, ""), then: vec![Action::NavigateTo { page: 12 }], else_ifs: vec![], otherwise: vec![snack()] },
+            "if / else if / else: then and otherwise are action lists (both needed, [] for none); else_ifs: [{'condition': …, 'actions': […]}]"),
+        (Action::Loop { condition: cond("count", CondOp::Less, "10"), body: vec![] }, "repeat body while the condition holds"),
+        (Action::Parallel { branches: vec![vec![], vec![]] }, "run several action lists at once"),
+        (Action::TryCatch { body: vec![], catch: vec![snack()] }, "run body; if an action fails, run catch"),
+        (Action::Terminate, "stop the actions here"),
+        (Action::LoopBreak, "leave the Loop it is in"),
+    ]
+}
+
+/// Every variant of `Action` has its example in `action_examples` (a new one doesn't compile until it has).
+#[allow(dead_code)]
+fn covers(a: &Action) {
+    match a {
+        Action::NavigateTo { .. } | Action::NavigateBack | Action::ShowSnackBar { .. } | Action::UpdateAppState { .. }
+        | Action::LaunchUrl { .. } | Action::Wait { .. } | Action::CopyToClipboard { .. } | Action::ShowAlertDialog { .. }
+        | Action::ToggleDarkMode | Action::Do(_) | Action::Conditional { .. } | Action::Loop { .. } | Action::Parallel { .. }
+        | Action::TryCatch { .. } | Action::Terminate | Action::LoopBreak => {}
+    }
+}
+
+/// The name of an action's variant (`'UpdateAppState'`), as its key in the files.
+pub fn action_variant(a: &Action) -> String {
+    match serde_json::to_value(a) {
+        Ok(Value::String(s)) => s,
+        Ok(Value::Object(o)) => o.keys().next().cloned().unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+/// The example of a variant by its name, written as the files write it.
+pub fn action_example(variant: &str) -> Option<String> {
+    action_examples().into_iter().find(|(a, _)| action_variant(a) == variant).map(|(a, _)| dart_of(&a))
+}
+
+/// The fields of a variant's map (`variable, op, value, index`), from its example; empty for a plain string one.
+pub fn action_fields(variant: &str) -> Vec<String> {
+    let Some((a, _)) = action_examples().into_iter().find(|(a, _)| action_variant(a) == variant) else { return vec![] };
+    // Untrimmed: the fields a value of the variant has, those left at their default too.
+    match serde_json::to_value(&a) {
+        Ok(Value::Object(o)) => {
+            let mut fields: Vec<String> = o.values().next().and_then(|x| x.as_object()).map(|m| m.keys().cloned().collect()).unwrap_or_default();
+            // Not written while empty.
+            if variant == "UpdateAppState" { fields.push("index".into()); }
+            fields
+        }
+        _ => vec![],
+    }
+}
+
+fn param_text(p: &crate::actions::ParamDef) -> String {
+    let what = match p.kind {
+        P::Text | P::Multiline => "text".to_string(),
+        P::Number => "number".to_string(),
+        P::Bool => "bool".to_string(),
+        P::Page => "page id".to_string(),
+        P::Component => "component id".to_string(),
+        P::AppVar => "app state name".to_string(),
+        P::PageVar => "page state name".to_string(),
+        P::Choice(c) => c.iter().map(|x| format!("'{x}'")).collect::<Vec<_>>().join("|"),
+        P::Widget(kinds) if kinds.is_empty() || kinds.len() > 2 => "widget id".to_string(),
+        P::Widget(kinds) => format!("{} id", kinds.iter().map(|k| format!("{k:?}")).collect::<Vec<_>>().join("/")),
+    };
+    match p.default {
+        "" => format!("{}: {what}", p.key),
+        d => format!("{}: {what} = '{d}'", p.key),
+    }
+}
+
+fn catalogue_line(d: &ActionDef) -> String {
+    let mut s = format!("- {} ({})", d.id, d.label);
+    if !d.params.is_empty() {
+        s.push_str(": ");
+        s.push_str(&d.params.iter().map(param_text).collect::<Vec<_>>().join("; "));
+    }
+    if d.id == "update_app_state" {
+        s.push_str(&format!("; index: number or {{{{name}}}}, for {}", StateOp::ALL.iter().filter(|o| o.needs_index()).map(|o| format!("'{}'", o.label())).collect::<Vec<_>>().join(", ")));
+    }
+    if let Some(out) = d.output.filter(|o| !o.is_empty()) {
+        s.push_str(&format!(" → {{{{{out}}}}}"));
+    }
+    s
+}
+
+// ---------------------------------------------------------------- topics
+
+pub fn actions() -> String {
+    let mut out = String::from("## Actions\n\n");
+    out.push_str("A widget's actions are its `flows`, a list of {'trigger': …, 'actions': [ … ]}; a page's `on_load` is a list of actions run when it opens.\n\n```dart\nButton(\n  text: 'Save',\n  flows: [{'trigger': 'OnTap', 'actions': [");
+    out.push_str(&dart_of(&Action::ShowSnackBar { message: "Saved!".into(), millis: 4000 }));
+    out.push_str(", ");
+    out.push_str(&dart_of(&Action::NavigateBack));
+    out.push_str("]}],\n)\n```\n\n");
+    out.push_str(&format!("Triggers: {}.\n", Trigger::ALL.iter().map(|t| format!("'{t:?}'")).collect::<Vec<_>>().join(", ")));
+    out.push_str("A trigger exists only where the widget has it (a TextField's 'OnChanged' and 'OnSubmit', a Switch's 'OnToggledOn' / 'OnToggledOff', a reorderable ListView's 'OnReorder'…).\n\n");
+    out.push_str("### Each action\n\nAn action is a map with one key, its kind, holding its fields; one without fields is just its name as a string:\n\n");
+    for (a, what) in action_examples() {
+        out.push_str(&format!("- `{}`: {what}\n", dart_of(&a)));
+    }
+    out.push_str(&format!("\nUpdateAppState's op: {} (variable lists: {}).\n",
+        StateOp::ALL.iter().filter(|o| !o.is_list_op()).map(|o| format!("'{o:?}'")).collect::<Vec<_>>().join(", "),
+        StateOp::ALL.iter().filter(|o| o.is_list_op()).map(|o| format!("'{o:?}'{}", if o.needs_index() { " (with index)" } else { "" })).collect::<Vec<_>>().join(", ")));
+    out.push_str(&format!("- `{}` adds an item to an app state list; `{}` replaces the item at index 0.\n",
+        dart_of(&Action::UpdateAppState { variable: "items".into(), op: StateOp::AddToList, value: "{{newItem}}".into(), index: String::new() }),
+        dart_of(&Action::UpdateAppState { variable: "items".into(), op: StateOp::SetAtIndex, value: "Milk".into(), index: "0".into() })));
+    out.push_str("\nValues: a field holding a value is text: '42', 'true', 'Hello'. In text, {{name}} inserts a variable: an app state or page state variable, a constant, an earlier action's result, an action input of the trigger ('reorderableOldIndex' and 'reorderableNewIndex' on 'OnReorder'). The whole value '{{name}}' is that variable itself.\n\n");
+    out.push_str("### Conditions (Conditional, Loop)\n\n");
+    out.push_str(&format!("`{}`: left is a variable's name (app state, page state, a constant; `base.field` for a field), right the value compared, as text ('' when op needs none). op: {}. extra: more conditions, all of them true (or any of them, with 'any': true): `{}`.\n\n",
+        dart_of(&cond("count", CondOp::Greater, "0")),
+        CondOp::ALL.iter().map(|o| format!("'{o:?}'")).collect::<Vec<_>>().join(", "),
+        dart_of(&Condition { extra: vec![cond("isAdmin", CondOp::IsTrue, "")], any: true, ..cond("isLoggedIn", CondOp::IsFalse, "") })));
+    out.push_str("### The catalogue (`{'Do': {'kind': …, 'params': {…}}}`)\n\nEvery action of the builder: `kind (label): param: what = 'default'`. Every param is text ('300', 'true', '12' for an id; {{name}} inserts a variable); one left out takes its default. `→ {{x}}`: its result, which the actions after it read as {{x}} ('output' renames it). 'disabled': true turns an action off.\n");
+    let mut category = "";
+    for d in crate::actions::CATALOG {
+        if d.category != category {
+            category = d.category;
+            out.push_str(&format!("\n{category}:\n"));
+        }
+        out.push_str(&catalogue_line(d));
+        out.push('\n');
+    }
+    out
+}
+
+fn binding(source: Source, name: &str, page: Option<u64>) -> Binding {
+    Binding { page, ..Binding::new(source, name) }
+}
+
+/// The example of a binding, written as the files write it.
+pub fn binding_example() -> String {
+    dart_of(&binding(Source::PageState, "showDetails", Some(12)))
+}
+
+/// The example of an input (the value of a binding's args, a component instance's argument…).
+pub fn input_example() -> String {
+    dart_of(&Input::literal(VarType::Integer, "3"))
+}
+
+/// The example of generated children's settings (`inspector: {'dynamic': …}`).
+pub fn dynamic_example() -> String {
+    dart_of(&crate::inspector::DynamicChildren { variable: "task".into(), value: Some(Binding::new(Source::AppState, "tasks")), max_items: 0 })
+}
+
+/// The example of a variable.
+pub fn variable_example() -> String {
+    dart_of(&Variable::new("count", VarType::Integer, "0"))
+}
+
+fn source_name(s: Source) -> String {
+    format!("{s:?}")
+}
+
+pub fn bindings() -> String {
+    let mut out = String::from("## Bindings: a prop set from a variable\n\n");
+    out.push_str("A widget's `bindings` sets props from variables: a map from the prop's binding key to where its value comes from. get_schema gives each prop's key as \"bindable\" (text, color, visible…); the prop's own value stays as the fallback.\n\n```dart\n");
+    out.push_str(&format!("Text(text: 'Guest', bindings: {{'text': {}}})\n", dart_of(&Binding::new(Source::AppState, "userName"))));
+    out.push_str(&format!("Container(bindings: {{'visible': {}}})\n```\n\n", binding_example()));
+    out.push_str("A binding: source and name, then as needed:\n- page: PageState / PageParameter: the page's id; ComponentState / ComponentParameter: the component's id; DynamicItem: the id of the widget generating the children (left out, FlowCraft sets it to the nearest one with that variable).\n- ty: the value's type when it isn't text, e.g. 'Integer' for a DynamicItem or WidgetState number.\n- operation: on a list or JSON value: 'Number of Items', 'Is Set and Not Empty', 'First Item', 'Last Item', 'Item at Index' (args: {'index': input}), 'Get JSON Field' (args: {'path': input}), 'To String'.\n");
+    out.push_str(&format!("- args: inputs by name. An input is `{}`: ty, the value as text, and variable (null, or a binding instead of the value).\n\n", input_example()));
+    out.push_str("Sources (name is):\n");
+    let named: [(Source, &str); 12] = [
+        (Source::AppState, "an app state variable"),
+        (Source::PageState, "a page state variable (page: the page's id)"),
+        (Source::PageParameter, "a page parameter (page: the page's id)"),
+        (Source::ComponentParameter, "a parameter of the component the widget is in (page: the component's id)"),
+        (Source::ComponentState, "a component state variable (page: the component's id)"),
+        (Source::DynamicItem, "the item of generated children: the dynamic variable ('task'), its index ('taskIndex'), a field of a query's row ('task.title') — see dynamic"),
+        (Source::Constant, "a constant of the project"),
+        (Source::Environment, "an environment value"),
+        (Source::WidgetState, "a widget's value: the widget's id ('57'), e.g. a TextField's text or a Switch's state (ty: its type)"),
+        (Source::Global, "'Screen Width', 'Screen Height', 'Is Dark Mode', 'Current Time', 'Is User Logged In'…"),
+        (Source::Conditional, "if / then / else: args 'if0', 'then0' (more pairs: 'if1', 'then1'…), 'else'"),
+        (Source::CombineText, "texts joined: args 'text0', 'text1'…"),
+    ];
+    for (s, what) in named {
+        out.push_str(&format!("- '{}': {what}\n", source_name(s)));
+    }
+    let rest: Vec<String> = variant_names::<Source>().into_iter().filter(|n| !named.iter().any(|(s, _)| source_name(*s) == *n)).collect();
+    out.push_str(&format!("Also: {} (as the builder's Set from Variable menu has them).\n", quoted(&rest)));
+    out
+}
+
+pub fn dynamic() -> String {
+    let kinds: Vec<String> = variant_names::<crate::model::Kind>().into_iter()
+        .filter(|k| serde_json::from_value::<crate::model::Kind>(json!(k)).is_ok_and(crate::inspector::dynamic_supported)).collect();
+    let mut out = String::from("## Generated (dynamic) children\n\n");
+    out.push_str(&format!("{} can repeat their first child for each item of a list:\n\n```dart\nListView(\n  inspector: {{'dynamic': {}}},\n  children: [\n    Text(bindings: {{'text': {}}}),\n  ],\n)\n```\n\n",
+        kinds.join(", "), dynamic_example(), dart_of(&Binding::new(Source::DynamicItem, "task"))));
+    out.push_str("- variable: the item's name in the child (a Dart name of 2 letters or more); its index is `<variable>Index`.\n- value: a binding to a list: an app state list, a page state list, a query's rows ('BackendQuery').\n- max_items: show at most this many (left out: all).\n- The first child is the template, repeated: bind its props to the item with source 'DynamicItem' (see bindings). A ListView with reorderable: true needs generated children; its 'OnReorder' actions read {{reorderableOldIndex}} and {{reorderableNewIndex}}.\n");
+    out
+}
+
+pub fn page() -> String {
+    let mut template = serde_json::to_value(crate::model::Page::new("MyPage")).expect("a page is JSON");
+    let o = template.as_object_mut().expect("a page is a map");
+    o.remove("root");
+    let fields: Vec<String> = o.keys().filter(|k| !["id", "name", "route"].contains(&k.as_str())).cloned().collect();
+    let mut out = String::from("## A page's other fields\n\n");
+    out.push_str("`Page(id:, name:, route:, root:)` plus, when they differ from a new page, its fields under these names: ");
+    out.push_str(&fields.join(", "));
+    out.push_str(".\n\n");
+    out.push_str(&format!("- params: the page's parameters, a list of variables (see variables): `params: [{}]`. Read them with a binding {{'source': 'PageParameter', 'name': …, 'page': <page id>}}.\n", dart_of(&Variable::new("productId", VarType::String, ""))));
+    out.push_str(&format!("- state: the page's state variables, same form; change one with `{}`.\n", dart_of(&Action::Do(call("update_page_state", &[("variable", "selected"), ("op", "Set Value"), ("value", "2")])))));
+    out.push_str(&format!("- on_load: actions run when the page opens (see actions): `on_load: [{}]`.\n", dart_of(&Action::UpdateAppState { variable: "visits".into(), op: StateOp::Increment, value: "1".into(), index: String::new() })));
+    out.push_str(&format!("- app_bar: null for none, else `{}`.\n", dart_of(&crate::model::AppBar::default())));
+    out.push_str("- nav_item: the page's item in the bottom navigation bar (null: not in it); the bar itself is the project's show_nav_bar setting (project.json).\n");
+    out.push_str("- bindings: the page's own settings set from variables (background…), as a widget's (see bindings).\n");
+    out
+}
+
+pub fn components() -> String {
+    let mut out = String::from("## Components\n\n");
+    out.push_str("A component file is `Component(id:, name:, params: [ … ], state: [ … ], root: …)`. params are its parameters and state its state variables, lists of variables (see variables); a parameter of type 'ChildWidget' is a slot for a widget, 'Action' a callback.\n\n```dart\nfinal destinationCard = Component(\n  name: 'DestinationCard',\n");
+    out.push_str(&format!("  params: [{}, {}],\n", dart_of(&Variable::new("title", VarType::String, "")), dart_of(&Variable::new("nights", VarType::Integer, "1"))));
+    out.push_str(&format!("  root: Column(children: [Text(bindings: {{'text': {}}})]),\n);\n```\n\n", dart_of(&Binding::new(Source::ComponentParameter, "title"))));
+    out.push_str("Inside the component, read a parameter with source 'ComponentParameter' (page: the component's id, or left out) and change its state with the catalogue's update_component_state.\n\n");
+    out.push_str("An instance is a ComponentRef: `component:` is the component's id (or its name, for one just made), `arguments:` the values it gives the parameters, by name:\n\n```dart\n");
+    out.push_str(&format!("ComponentRef(component: 'DestinationCard', arguments: {{'title': 'Alpine lodge', 'nights': '5', 'image': {}}})\n```\n\n", dart_of(&Binding::new(Source::AppState, "coverImage"))));
+    out.push_str(&format!("An argument is the value as text (or a number, true, a list), a binding (the value of a variable), or a whole input (`{}`). A parameter given no argument takes its default. (`parameters:` holds the values an import left, as text; arguments win over them.) A ChildWidget parameter is filled by the instance's PlaceholderWidget child named after it.\n", input_example()));
+    out
+}
+
+pub fn variables() -> String {
+    let mut out = String::from("## Variables\n\n");
+    out.push_str(&format!("A variable (page params and state, component params and state, data type fields; app state too, with the MCP tool update_app_state) is `{}`.\n", variable_example()));
+    out.push_str("- ty: its type; is_list: a list of them; default: its first value as text ('0', 'true', 'Hello'; a list's as JSON text '[\"a\",\"b\"]'); persisted: kept between launches (app state only).\n- data_type: for 'DataType', the data type's name; for 'Enum', the enum's name.\n- Left out in the Dart files: is_list false, default '', persisted false.\n");
+    out.push_str(&format!("Types: {}.\n", quoted(&variant_names::<VarType>())));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Page, Project};
+
+    /// A value written in Dart, read as the files are.
+    fn read_value<T: serde::de::DeserializeOwned>(text: &str) -> T {
+        let call = super::super::parse::Parser::new(&format!("X(v: {text})")).unwrap().file("X").unwrap();
+        let v = super::super::expr_json(&call.args[0].value).unwrap_or_else(|| panic!("{text}"));
+        serde_json::from_value(v).unwrap_or_else(|e| panic!("{text}: {e}"))
+    }
+
+    /// Each variant serde knows has its example (`covers` makes a new one a compile error; this checks the names).
+    #[test]
+    fn every_action_variant_is_described() {
+        let described: Vec<String> = action_examples().iter().map(|(a, _)| action_variant(a)).collect();
+        let all = variant_names::<Action>();
+        assert!(all.len() >= 16, "{all:?}");
+        assert_eq!(described, all);
+        // The enums listed come from the model: all their variants, in the files' spelling.
+        assert_eq!(Trigger::ALL.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(), variant_names::<Trigger>());
+        assert_eq!(CondOp::ALL.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(), variant_names::<CondOp>());
+        assert_eq!(StateOp::ALL.iter().map(|t| format!("{t:?}")).collect::<Vec<_>>(), variant_names::<StateOp>());
+        let mut sources: Vec<String> = Source::ALL.iter().map(|s| format!("{s:?}")).collect();
+        sources.sort();
+        let mut serde_sources = variant_names::<Source>();
+        serde_sources.sort();
+        assert_eq!(sources, serde_sources);
+        // Every catalogue action is in the actions topic, and every action variant's example.
+        let text = actions();
+        for d in crate::actions::CATALOG {
+            assert!(text.contains(&format!("- {} ({})", d.id, d.label)), "{}", d.id);
+        }
+        for (a, _) in action_examples() {
+            assert!(text.contains(&dart_of(&a)), "{a:?}");
+        }
+    }
+
+    /// Every example of every topic is a Dart value the reader takes: each page of examples reads back.
+    #[test]
+    fn every_example_reads_back() {
+        let mut p = Project::blank("Formats");
+        p.app_state.push(Variable::new("count", VarType::Integer, "0"));
+        let mut page = Page::new("Target");
+        page.id = 12;
+        p.pages.push(page);
+        let mut actions = vec![];
+        for (a, _) in action_examples() {
+            let back: Action = read_value(&dart_of(&a));
+            assert_eq!(back, a);
+            actions.push(dart_of(&a));
+        }
+        // All of them in one flow of a widget, and as a page's on_load.
+        let text = format!("Page(name: 'Examples', on_load: [{}], root: Column(children: [Button(text: 'Go', flows: [{{'trigger': 'OnTap', 'actions': [{}]}}])]))", actions.join(", "), actions.join(", "));
+        let (read, _) = crate::dsl::page_from_dart(&text, &p, None).unwrap_or_else(|e| panic!("{}", e.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")));
+        assert_eq!(read.on_load.len(), action_examples().len());
+        assert_eq!(read.root.children[0].flows[0].actions, read.on_load);
+        let b: Binding = read_value(&binding_example());
+        assert_eq!(b.page, Some(12));
+        let _: Input = read_value(&input_example());
+        let _: crate::inspector::DynamicChildren = read_value(&dynamic_example());
+        let _: Variable = read_value(&variable_example());
+        let _: crate::model::AppBar = read_value(&dart_of(&crate::model::AppBar::default()));
+        // Every topic is there, and the index names them all.
+        for (name, _) in TOPICS {
+            assert!(topic(name).is_some_and(|t| t.starts_with("## ")), "{name}");
+            assert!(index().contains(&format!("- {name}: ")));
+        }
+        assert!(all().contains("## Generated (dynamic) children") && topic("bogus").is_none());
+    }
+}

@@ -50,11 +50,13 @@ fn stems(items: &[(u64, &str)], what: &str) -> Vec<String> {
     }).collect()
 }
 
-/// Every file of the Dart workspace for a project, by path from the agent's folder: the README, then each page's and
-/// each component's file.
+/// Every file of the Dart workspace for a project, by path from the agent's folder: the README and FORMATS.md, then
+/// each page's and each component's file.
 pub fn files(p: &Project) -> BTreeMap<PathBuf, String> {
     let mut out = BTreeMap::new();
     out.insert(Path::new(DIR).join("README.md"), super::README.to_string());
+    // The formats of actions, bindings, generated children… (the MCP tool get_formats gives the same).
+    out.insert(Path::new(DIR).join("FORMATS.md"), super::formats::all());
     let pages: Vec<(u64, &str)> = p.pages.iter().map(|pg| (pg.id, pg.name.as_str())).collect();
     for (pg, stem) in p.pages.iter().zip(stems(&pages, "page")) {
         out.insert(Path::new(DIR).join("pages").join(format!("{stem}.dart")), page_to_dart(p, pg));
@@ -455,8 +457,9 @@ mod tests {
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
         let first = tree(&dir);
         let names: Vec<String> = first.keys().map(|k| k.display().to_string()).collect();
-        assert_eq!(names, ["flowcraft/dsl/README.md", "flowcraft/dsl/components/component1.dart", "flowcraft/dsl/pages/page2.dart", "flowcraft/dsl/pages/tasks_page.dart"]);
+        assert_eq!(names, ["flowcraft/dsl/FORMATS.md", "flowcraft/dsl/README.md", "flowcraft/dsl/components/component1.dart", "flowcraft/dsl/pages/page2.dart", "flowcraft/dsl/pages/tasks_page.dart"]);
         assert_eq!(first[Path::new("flowcraft/dsl/README.md")], crate::dsl::README.as_bytes());
+        assert_eq!(first[Path::new("flowcraft/dsl/FORMATS.md")], crate::dsl::formats::all().as_bytes());
         assert!(String::from_utf8_lossy(&first[Path::new("flowcraft/dsl/pages/tasks_page.dart")]).starts_with("// FlowCraft page \"TasksPage\""));
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
         assert!(tree(&dir) == first, "written twice, other bytes");

@@ -319,3 +319,80 @@ fn dart_view_sizes() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+
+/// The format's own values (actions, inspector, bindings, a page's fields) are checked part by part: each mistake is
+/// said at the innermost place it is, with its path, the fields it takes and how it is written (T7 bench: the agent
+/// learnt these formats from serde's errors, one round trip per field).
+#[test]
+fn format_mistakes_are_said_where_they_are() {
+    let flow = |actions: &str| read_errors(&format!("      Button(id: 57, flows: [{{'trigger': 'OnTap', 'actions': [{actions}]}}]),"));
+    assert_eq!(flow("{'ShowSnackBar': {'message': 'Hi'}}"), ["8:63: Button #57: flows[0].actions[0]: ShowSnackBar: millis is missing (its fields: message, millis); it is written {'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}"]);
+    assert_eq!(flow("{'UpdateAppState': {'variable': 'x', 'op': 'Reorder', 'value': ''}}"), ["8:63: Button #57: flows[0].actions[0]: UpdateAppState: unknown variant 'Reorder', expected one of 'Set', 'Toggle', 'Increment', 'Decrement', 'Clear', 'AddToList', 'RemoveFromList', 'RemoveAtIndex', 'InsertAtIndex', 'SetAtIndex', 'ClearList' (its fields: op, value, variable, index); it is written {'UpdateAppState': {'op': 'Increment', 'value': '1', 'variable': 'count'}}"]);
+    assert_eq!(flow("{'UpdateAppState': {'variable': 'x', 'op': 'Set', 'value': '1', 'foo': 1}}"), ["8:63: Button #57: flows[0].actions[0]: UpdateAppState: 'foo' isn't one of its fields (its fields: op, value, variable, index); it is written {'UpdateAppState': {'op': 'Increment', 'value': '1', 'variable': 'count'}}"]);
+    assert!(flow("{'UpdateAppState': {'variable': 'x', 'op': 'Set', 'value': {'source': 'AppState'}}}")[0].contains("invalid type: map, expected a string (a value is text: '42', 'Hello', or '{{name}}' for a variable)"));
+    assert!(flow("{'Foo': {}}")[0].starts_with("8:63: Button #57: flows[0].actions[0]: unknown action 'Foo': did you mean Do? the actions are NavigateTo, NavigateBack, ShowSnackBar,"));
+    assert_eq!(flow("{'Do': {'kind': 'wait', 'params': {'millis': 300}}}"), ["8:63: Button #57: flows[0].actions[0]: Do: params are all text: write 'millis': '300', not 300"]);
+    assert_eq!(flow("{'Do': {'kind': 'waitt', 'params': {}}}"), ["8:63: Button #57: flows[0].actions[0]: Do: unknown action kind 'waitt'; did you mean 'wait'? (every kind and its params: get_formats('actions'))"]);
+    assert_eq!(flow("{'Do': {'kind': 'wait', 'params': {'milis': '300'}}}"), ["8:63: Button #57: flows[0].actions[0]: Do: wait has no param 'milis': did you mean 'millis'? its params are millis"]);
+    // Inside a Conditional: the nested action, where it is.
+    assert_eq!(flow("{'Conditional': {'condition': {'left': 'x', 'op': 'IsTrue', 'right': ''}, 'then': [{'NavigateTo': {}}], 'otherwise': []}}"), ["8:146: Button #57: flows[0].actions[0].Conditional.then[0]: NavigateTo: page is missing (its fields: page); it is written {'NavigateTo': {'page': 12}}"]);
+    assert_eq!(read_errors("      Button(id: 57, flows: [{'trigger': 'OnChange', 'actions': []}]),")[0].split(" the triggers are").next().unwrap(), "8:42: Button #57: flows[0].trigger: 'OnChange' isn't a trigger: did you mean 'OnChanged'?");
+    assert_eq!(read_errors("      Button(id: 57, flows: [{'actions': []}]),"), ["8:30: Button #57: flows[0]: trigger is missing; it is written {'trigger': 'OnTap', 'actions': [ … ]} (get_formats('actions'))"]);
+    assert!(read_errors("      ListView(id: 58, inspector: {'generate': true}),")[0].starts_with("8:35: ListView #58: inspector: 'generate' isn't one of its fields (inspector's fields: additional_properties,"));
+    assert_eq!(read_errors("      ListView(id: 58, inspector: {'dynamic': {'variable': 'task', 'value': 'tasks'}}),"), ["8:77: ListView #58: inspector.dynamic.value: invalid type: string \"tasks\", expected struct Binding; it is written {'name': 'showDetails', 'page': 12, 'source': 'PageState'} (get_formats('bindings'))"]);
+    assert_eq!(read_errors("      Text(id: 56, bindings: {'text': {'name': 'x'}}),"), ["8:39: Text #56: bindings['text']: source is missing; it is written {'name': 'showDetails', 'page': 12, 'source': 'PageState'} (get_formats('bindings'))"]);
+    // A page's fields.
+    let page = |text: &str| page_from_dart(text, &small_project(), Some(12)).err().map(|e| errors_text(&e)).unwrap_or_default();
+    assert_eq!(page("Page(id: 12, name: 'HomePage', on_load: [{'Wait': {}}], root: Column(id: 34))"), "1:42: Page: on_load[0]: Wait: millis is missing (its fields: millis); it is written {'Wait': {'millis': 800}}");
+    assert_eq!(page("Page(id: 12, name: 'HomePage', state: [{'name': 'x', 'type': 'Boolean'}], root: Column(id: 34))"), "1:40: Page: state[0]: ty is missing; it is written {'default': '0', 'is_list': false, 'name': 'count', 'persisted': false, 'ty': 'Integer'} (get_formats('variables'))");
+}
+
+/// What an agent naturally writes for the format's own values reads as the files write it: an action without fields
+/// as a map, a variable with only its name and type, an item's binding without the generating widget's id.
+#[test]
+fn natural_format_values_read_the_same() {
+    use crate::model::{Action, VarType};
+    let text = "Page(id: 12, name: 'HomePage', state: [{'name': 'done', 'ty': 'Boolean'}], on_load: [{'NavigateBack': null}], root: Column(id: 34, children: [
+      Button(id: 57, flows: [{'trigger': 'OnTap', 'actions': [{'ToggleDarkMode': {}}, {'Conditional': {'condition': {'left': 'done', 'op': 'IsTrue', 'right': ''}, 'then': [{'Terminate': {}}], 'otherwise': []}}]}]),
+      ListView(id: 58, inspector: {'dynamic': {'variable': 'task', 'value': {'source': 'AppState', 'name': 'tasks'}}}, children: [
+        Text(id: 59, bindings: {'text': {'source': 'DynamicItem', 'name': 'task'}}),
+        Text(id: 60, bindings: {'text': {'source': 'DynamicItem', 'name': 'taskIndex', 'page': 7}}),
+      ]),
+      ListView(inspector: {'dynamic': {'variable': 'row', 'value': {'source': 'AppState', 'name': 'rows'}}}, children: [Text(bindings: {'text': {'source': 'DynamicItem', 'name': 'row.title'}})]),
+    ]))";
+    let (page, warnings) = page_from_dart(text, &small_project(), Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(page.state[0], crate::model::Variable::new("done", VarType::Boolean, ""));
+    assert_eq!(page.on_load, [Action::NavigateBack]);
+    let flows = &page.root.children[0].flows[0].actions;
+    assert_eq!(flows[0], Action::ToggleDarkMode);
+    assert!(matches!(&flows[1], Action::Conditional { then, .. } if then == &[Action::Terminate]));
+    let list = &page.root.children[1];
+    assert_eq!(list.children[0].props.bindings["text"].page, Some(58));
+    assert_eq!(list.children[1].props.bindings["text"].page, Some(7), "a given page is kept");
+    let new = &page.root.children[2];
+    assert!(new.id != 0 && new.children[0].props.bindings["text"].page == Some(new.id));
+}
+
+/// The examples of README.md's formats section read, in a page of a project that has what they name.
+#[test]
+fn the_readme_format_examples_read() {
+    let mut p = small_project();
+    let mut items = crate::model::Variable::new("items", crate::model::VarType::String, "");
+    items.is_list = true;
+    p.app_state = vec![items, crate::model::Variable::new("newItem", crate::model::VarType::String, ""), crate::model::Variable::new("userName", crate::model::VarType::String, "")];
+    let mut target = Page::new("Target");
+    target.id = 77;
+    p.pages.push(target);
+    let actions = ["{'NavigateTo': {'page': 12}}", "{'ShowSnackBar': {'message': 'Saved!', 'millis': 4000}}", "{'UpdateAppState': {'variable': 'items', 'op': 'AddToList', 'value': '{{newItem}}'}}", "'NavigateBack'", "{'Do': {'kind': 'navigate_to', 'params': {'page': '12', 'transition': 'Fade'}}}"];
+    let widgets = ["Text(text: 'Guest', bindings: {'text': {'source': 'AppState', 'name': 'userName'}})", "ListView(inspector: {'dynamic': {'variable': 'task', 'value': {'source': 'AppState', 'name': 'tasks'}}}, children:\n  [Text(bindings: {'text': {'source': 'DynamicItem', 'name': 'task'}})])"];
+    let fields = ["params: [{'name': 'productId', 'ty': 'String'}]", "state: [{'name': 'count', 'ty': 'Integer', 'default': '0'}]"];
+    for x in actions.iter().chain(&widgets).chain(&fields) {
+        assert!(README.contains(x), "README.md doesn't have {x}");
+    }
+    let text = format!("Page(name: 'Readme', {}, on_load: [{}], root: Column(children: [{}]))", fields.join(", "), actions.join(", "), widgets.join(", ").replace("children:\n  [", "children: ["));
+    let (page, _) = page_from_dart(&text, &p, None).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
+    assert_eq!(page.on_load.len(), actions.len());
+    assert_eq!((page.params.len(), page.state.len(), page.root.children.len()), (1, 1, 2));
+}
