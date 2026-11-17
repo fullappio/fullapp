@@ -5,7 +5,6 @@
 use super::build::{BuildCx, Media, Mode, Platform};
 use super::geom::{Constraints, Edges, Size};
 use super::legacy::Measurer;
-use super::text::egui::EguiTextEngine;
 use super::LayoutError;
 use crate::model::Node;
 use crate::render::{Placed, Renderer, Runtime};
@@ -79,8 +78,8 @@ pub struct RootArgs {
 pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
     let project = r.project;
     let rt = r.rt;
-    let engine = EguiTextEngine { ctx: r.painter.ctx().clone() };
-    let mut cx = BuildCx::new(project, rt, a.media, a.platform, a.mode, r.dark, &engine, r.painter.ctx().clone());
+    let engine = super::text::app::engine();
+    let mut cx = BuildCx::new(project, rt, a.media, a.platform, a.mode, r.dark, &*engine, r.painter.ctx().clone());
     cx.time = r.time;
     cx.in_component = r.in_component();
     let top = super::wrap::node(&mut cx, root, false).expect("a root is always lowered");

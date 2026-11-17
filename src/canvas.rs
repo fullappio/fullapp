@@ -2414,7 +2414,10 @@ mod exact_canvas {
         }
         assert!(rect(&out, cid).top() >= rect(&out, bid).bottom() - 0.5);
         assert!(rect(&out, tid).top() >= rect(&out, cid).top());
-        assert!(texts.iter().any(|t| t == "In a card"), "{texts:?}");
+        // The Text in the Card is laid out by SkParagraph (one line of Body Medium, 14 × 1.43) and drawn as a
+        // texture, not as an egui text shape; the Button's label is the old renderer's.
+        assert!((15.0..25.0).contains(&rect(&out, tid).height()), "{:?}", rect(&out, tid));
+        assert!(texts.iter().any(|t| t == "Button"), "{texts:?}");
     }
 
     fn t_id(column: &Node) -> u64 {
@@ -2453,6 +2456,6 @@ mod exact_canvas {
         assert_eq!(row("outer"), [0.0, 0.0, 240.0, 40.0]);
         assert_eq!(row("own"), [180.0, 0.0, 60.0, 40.0]);
         let json = crate::layout::dump::to_json(&rows);
-        assert!(json.contains("\"role\": \"outer\"") && json.contains("\"rect\": {"), "{json}");
+        assert!(json.contains("\"role\": \"outer\"") && json.contains("\"rect\": ["), "{json}");
     }
 }

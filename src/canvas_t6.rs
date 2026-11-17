@@ -719,12 +719,16 @@ mod tests {
         }).collect()
     }
 
-    /// The exact engine's dump of a case's page (JSON), when FLOWCRAFT_EXACT_CANVAS=1. Until `layout/dump.rs` is
-    /// wired here (step 3: call it on `page` at `case.size` and return its JSON), a dump written beforehand by the
-    /// command line (`--layout-dump`) at `$T6_DUMP/<widget>/<case>.json`.
-    fn exact_dump(_project: &Project, _page: &crate::model::Page, case: &Case) -> Option<String> {
-        let dir = std::env::var_os("T6_DUMP")?;
-        std::fs::read_to_string(Path::new(&dir).join(case.widget).join(format!("{}.json", case.name))).ok()
+    /// The exact engine's dump of a case's page (JSON), when FLOWCRAFT_EXACT_CANVAS=1: a dump written beforehand by
+    /// the command line (`--layout-dump`) at `$T6_DUMP/<widget>/<case>.json` when there is one, else `layout::dump`
+    /// on the page at the case's size.
+    fn exact_dump(project: &Project, page: &crate::model::Page, case: &Case) -> Option<String> {
+        if let Some(dir) = std::env::var_os("T6_DUMP") {
+            if let Ok(json) = std::fs::read_to_string(Path::new(&dir).join(case.widget).join(format!("{}.json", case.name))) {
+                return Some(json);
+            }
+        }
+        crate::layout::dump::page_on(project, page, &device(case.size)).ok().map(|rows| crate::layout::dump::to_json(&rows))
     }
 
     /// The canvas's boxes for a case and where they come from: with FLOWCRAFT_EXACT_CANVAS=1 the exact engine's dump

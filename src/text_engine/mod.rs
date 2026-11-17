@@ -9,7 +9,7 @@
 //! [`skia::SkiaLines::raster`] draws the paragraph into an RGBA image for an egui texture (wired in step 3).
 //!
 //! Fonts are the exported app's: see [`fonts`].
-// Not wired into the canvas yet (phase 5, step 3).
+// Wired into the canvas through crate::layout::text::app (phase 5, step 3); some of it serves only the tests.
 #![allow(dead_code)]
 
 pub mod fonts;

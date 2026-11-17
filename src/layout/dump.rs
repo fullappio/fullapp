@@ -1,7 +1,8 @@
 //! The boxes of a page for T6 (conception § 3.10): `[{ id, kind, role, rect }]` in dp from the screen's top left,
 //! one row per node and role — `outer`, the outermost box of its chain (what `tester.getRect(find.byKey(…))`
 //! gives on the exported `KeyedSubtree`), and `own`, the widget's own top box (inside its padding and `Align`);
-//! `rect` is `{ x, y, w, h }`. The command line writes it: `--layout-dump <project.json> <page> --device <name>
+//! `rect` is `[x, y, w, h]` (golden/canvas/README.md « Boîtes »: per id, the comparator takes the largest box whose
+//! role isn't `wrapper`, so the `outer` one). The command line writes it: `--layout-dump <project.json> <page> --device <name>
 //! [--out <file>]`, with the exact canvas on and the page as the running app shows it (Exact mode).
 
 use super::build::BuildCx;
@@ -18,7 +19,7 @@ pub struct Row {
 
 impl Row {
     pub fn json(&self) -> Value {
-        json!({ "id": self.id, "kind": self.kind, "role": self.role, "rect": { "x": self.rect[0], "y": self.rect[1], "w": self.rect[2], "h": self.rect[3] } })
+        json!({ "id": self.id, "kind": self.kind, "role": self.role, "rect": self.rect })
     }
 }
 
@@ -41,10 +42,15 @@ pub fn to_json(rows: &[Row]) -> String {
 
 /// `--layout-dump`: the page of the project drawn once off screen on the device, at zoom 1, in Exact mode.
 pub fn page(project: &crate::model::Project, page: &str, device: &str) -> Result<Vec<Row>, String> {
-    use crate::screen::{ScreenArgs, ScreenChrome};
     let page = project.pages.iter().find(|p| p.name == page || p.id.to_string() == page).ok_or_else(|| format!("no page « {page} »"))?;
     let device = *crate::screen::DEVICES.iter().find(|d| d.name == device).ok_or_else(|| format!("no device « {device} »"))?;
-    let size = crate::screen::device_size(&device, false);
+    page_on(project, page, &device)
+}
+
+/// The page's rows on a device (T6 gives its own, of the case's size).
+pub fn page_on(project: &crate::model::Project, page: &crate::model::Page, device: &crate::screen::Device) -> Result<Vec<Row>, String> {
+    use crate::screen::{ScreenArgs, ScreenChrome};
+    let size = crate::screen::device_size(device, false);
     let ctx = egui::Context::default();
     crate::setup_style(&ctx);
     let mut rt = crate::canvas::editor_runtime(project);
@@ -61,7 +67,7 @@ pub fn page(project: &crate::model::Project, page: &str, device: &str) -> Result
             let out = crate::screen::draw_screen(&painter, screen, &ScreenArgs {
                 chrome: Some(ScreenChrome { frame: false, status_bar: false, safe_area: true }),
                 project, root: &page.root, page: Some(page), rt: &rt, dark: false, preview: true, time: 0.0, anim_t0: 0.0,
-                s: 1.0, viewport: size, scroll: 0.0, can_go_back: false, device: &device,
+                s: 1.0, viewport: size, scroll: 0.0, can_go_back: false, device,
             });
             rows = out.exact_rows;
         });

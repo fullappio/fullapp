@@ -652,6 +652,73 @@ box « Flex and padding », paragraph_intrinsics) et 33 cas propres (règles de 
 - **ScrollView** : `_RenderSingleChildViewport` (axes vers le bas et la droite) ; l'offset est borné et devient le
   décalage de l'enfant.
 
+### 3.13 Étape 3 réalisée (canevas, famille 1, Text) : ce qui diffère de cette conception
+
+Branché derrière l'interrupteur, coupé par défaut : Canvas Settings › **Exact Layout (beta)** (`CanvasSettings.
+exact_layout` → `Runtime.exact_canvas`) ou `FLOWCRAFT_EXACT_CANVAS=1`. Migrés (`WidgetSpec.build`, à côté de
+`code()`) : Container, Row, Column, Flex, Stack, Wrap, Spacer, Divider, VerticalDivider, Text ; les 81 autres passent
+par le pont. T6 (95 cas, boîtes à ±0,5 dp) : **100 % (371/371)**, famille 1 sans texte 348/348, avec texte 23/23 ;
+interrupteur coupé 79,9 % et 17,4 %.
+
+Modules (les noms du § 3.2 sauf mention) : `build.rs` (BuildCx, Mode, Platform, Media, NodeBoxes), `wrap.rs`,
+`editor.rs`, `legacy.rs`, `canvas.rs` (nouveau : l'interrupteur, `draw_root` pour un corps de page ou un composant,
+le pont ancien → nouveau), `paint.rs`, `dump.rs`, `style.rs` (nouveau : le style de texte de l'app),
+`text/app.rs` (SkParagraph de `src/text_engine` avec les polices de google_fonts, et le dessin de ses lignes).
+
+Écarts, et pourquoi :
+
+- **Pas de `prim/legacy.rs` ni de `Prim::Legacy`** : le widget non migré est un `Prim::Custom(LegacyBox)` (le § 3.12 a
+  ajouté `Custom` pour cela). Il ne peut pas tenir le `Renderer` (durée de vie) : celui de l'image en cours lui est
+  prêté le temps d'une mise en page par une pile `thread_local` (`legacy::with_measurer`), imbricable (un widget migré
+  dans un ancien dans un migré). Sans mesureur (diagnostics) la feuille est vide. Les mesures sont gardées par
+  contraintes dans la boîte (l'ancien `size` est coûteux). Un widget non migré garde **toutes** ses enveloppes dans
+  l'ancien moteur (padding, opacité, visibilité, animation) : seuls `Expanded` / `Flexible` (données du parent) et
+  `align_self` (Align) sont posés par le nouveau. Ses `Placed` sont ceux de `Renderer::draw`.
+- **Pont ancien → nouveau** : `Renderer::size` / `draw` d'un kind migré, interrupteur allumé, passent par
+  `canvas::bridge_size` (contraintes `loose(max / s)`) et `bridge_draw` (contraintes **serrées** à la taille du
+  rectangle donné : l'ancien parent a décidé de la taille, un étirement compris).
+- **Enveloppes (§ 3.5)** : requête backend, FFAnimatedWidget, KeyedSubtree, Semantics, ExcludeFocus et
+  FocusTraversal n'ont pas de boîte (sans effet de mise en page) ; l'opacité est une boîte `Opacity` ; le tap
+  (`InkWell` / `FFFocusIndicator`) un proxy. Les données de flex vont sur la boîte la plus haute du nœud. Les
+  animations de chargement de page ne sont pas encore jouées dans l'aperçu exact (la boîte est à l'état de repos).
+- **Rôles des boîtes** : chaque boîte d'une composition sans nœud propre reçoit celui de son ancêtre (`fill_origins`,
+  rôle `Wrapper`), pour qu'une erreur de contrainte nomme son widget. Le dump n'écrit que `outer` (la boîte sous le
+  `KeyedSubtree` de l'export : la plus haute du nœud, Opacity comprise, même rectangle) et `own` ; `rect` est
+  `[x, y, w, h]` comme les références de `golden/canvas/`.
+- **Texte (§ 3.6)** : plus d'implémentation egui. Le style vient de `style.rs` : getter du thème +
+  `.override(…)` du Text, fondus dans le `bodyMedium` de Material 3 hérité (`letterSpacing 0.25`, `height 1.43`,
+  `leadingDistribution.even`, décision 5) ; couleur `primaryText` par défaut comme le thème exporté (le canevas
+  ancien prenait Secondary Text pour les Label). La famille est celle du thème (`Inter`) ; `text/app.rs` fait ce que
+  fait `GoogleFonts.inter(fontWeight:)` (variante la plus proche, `Inter_600` + secours `Inter`). Une famille hors
+  de la table de google_fonts garde son nom (police de la plateforme). AutoSizeText est mis en page comme Text (sans
+  recherche de taille) ; GradientText de sa première couleur. Le dessin : `SkiaLines::raster(s × pixels par point)`
+  en texture egui, en cache par (contexte, paragraphe, échelle), oubliée après 120 images sans usage. Une police
+  Google pas encore en cache est téléchargée (bloquant) à son premier usage.
+- **Dessin (§ 3.7)** : la liste de dessin n'a ni `Glyph` ni `Image` (famille 2) ; `Transform` n'est pas joué ; les
+  clips arrondis sont des clips rectangulaires (egui) ; l'ombre est l'ombre d'egui (flou en largeur, pas en sigma).
+  `Legacy`, `Hint`, `EmptyRoot` (« Drag Widgets Into Column » d'une racine vide), `Dim` (widget caché grisé dans
+  l'éditeur) et `ErrorHatch` sont des opérations de la liste, que le dessin egui confie au `Renderer`.
+- **Débordement** : la bande de `RBox.overflow` est **toujours** dessinée dans le canevas exact (décision 4), que
+  Show Overflows soit coché ou non ; une page n'a plus de défilement de cadre (`content_h` = hauteur du corps), un
+  composant seul si. Les défilements internes (Row / Column défilantes) prennent `RtVal.scroll` ; `scroll_fraction`
+  (Scroll To) n'est pas encore lu et la molette ne va pas encore à la vue défilante sous le pointeur.
+- **Contraintes de page (§ 3.8)** : le rectangle du corps que calcule `screen.rs` (sous la barre d'état et l'AppBar,
+  au-dessus de la barre de navigation, zone sûre déjà retirée) reçoit `loose` ; la SafeArea de page n'est donc pas une
+  boîte, `Media.padding` ne garde que le haut non consommé (page sans SafeArea ni AppBar). Composant seul :
+  `(0..W, 0..∞)`, sa taille aussi pour le cadre (`canvas::component_size`). Plateforme : `Platform::of_device`
+  (iPhone → iOS), lue par aucune règle de la famille 1.
+- **Mode** : Exact dans l'aperçu et le dump, Builder dans l'éditeur ; T6 dessine en Builder (`preview: false`), sans
+  effet sur ses cas (aucun widget vide ni généré).
+- **Erreurs de contraintes** : hachurées en rouge sur la boîte de sélection du nœud ; `diagnostics.rs` les ajoute en
+  avertissements « Layout: … » (première phrase du message de Flutter) quand l'interrupteur est allumé quelque part
+  (`canvas::enabled_anywhere`), via `layout::diagnose` : chaque page sur le premier téléphone du menu, en mode Exact,
+  avec le moteur de texte de test et les widgets non migrés vides (pas de fenêtre ni de police nécessaires).
+- **Tests** : `canvas.rs` › `exact_canvas`, un test par changement visible avec sa raison (texte d'une Row qui
+  déborde, Divider invisible dans une Row, Container avec enfant pleine largeur, Expanded partagés par flex, page qui
+  déborde au lieu de défiler, widget caché sans place dans l'app, indice des widgets vides dans l'éditeur seulement,
+  pont dans les deux sens, erreur de contrainte, dump). Les tests existants de `canvas.rs` ne changent pas :
+  l'interrupteur est coupé par défaut.
+
 ---
 
 ## 4 · Estimation et risques

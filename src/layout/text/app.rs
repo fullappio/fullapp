@@ -1,0 +1,115 @@
+//! The canvas's text engine: SkParagraph (`crate::text_engine::skia`, decision 3 of 17/11) with the app's fonts.
+//! A span names its family as the theme does (`Inter`); like `GoogleFonts.inter(fontWeight:)` in the app, the
+//! closest variant is loaded and the span becomes `Inter_600` with `Inter` as fallback. Painting rasterizes each
+//! laid-out paragraph at the screen's scale into an egui texture (`paint`).
+
+use super::{ParagraphSpec, ShapedText, TextEngine, TextLines};
+use crate::text_engine::fonts::FontStore;
+use crate::text_engine::skia::{EngineConfig, SkiaLines, SkiaTextEngine};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::Arc;
+
+pub struct AppTextEngine {
+    skia: SkiaTextEngine,
+    store: FontStore,
+    /// (family, weight, italic) → the family and fallback google_fonts registers, or none (outside its table).
+    families: RefCell<HashMap<(String, u16, bool), Option<(String, Vec<String>)>>>,
+}
+
+thread_local! {
+    static ENGINE: Rc<AppTextEngine> = Rc::new(AppTextEngine {
+        skia: SkiaTextEngine::new(EngineConfig::default()),
+        store: FontStore::default(),
+        families: RefCell::new(HashMap::new()),
+    });
+}
+
+/// The engine of this thread (it caches shaped paragraphs and fonts; SkParagraph objects stay on their thread).
+pub fn engine() -> Rc<AppTextEngine> {
+    ENGINE.with(|e| e.clone())
+}
+
+impl AppTextEngine {
+    fn family(&self, family: &str, weight: u16, italic: bool) -> Option<(String, Vec<String>)> {
+        let key = (family.to_string(), weight, italic);
+        if let Some(v) = self.families.borrow().get(&key) {
+            return v.clone();
+        }
+        let v = self.skia.load_google_font(&self.store, family, weight, italic).ok();
+        self.families.borrow_mut().insert(key, v.clone());
+        v
+    }
+}
+
+impl TextEngine for AppTextEngine {
+    fn shape(&self, spec: &ParagraphSpec) -> Arc<dyn ShapedText> {
+        let mut spec = spec.clone();
+        for span in &mut spec.spans {
+            let italic = span.font_style == super::FontStyle::Italic;
+            if let Some((family, fallback)) = self.family(&span.font_family, span.font_weight, italic) {
+                span.font_family = family;
+                span.font_family_fallback = fallback;
+            }
+        }
+        self.skia.shape(&spec)
+    }
+}
+
+struct Cached {
+    /// Keeps the paragraph (and so the key's address) alive while its texture is cached.
+    _lines: Arc<dyn TextLines>,
+    texture: egui::TextureHandle,
+    used: u64,
+}
+
+thread_local! {
+    /// Textures by (context, paragraph, scale).
+    static TEXTURES: RefCell<HashMap<(u64, usize, u64), Cached>> = RefCell::new(HashMap::new());
+    static NEXT_CONTEXT: std::cell::Cell<u64> = const { std::cell::Cell::new(1) };
+}
+
+/// A number for each egui context (textures belong to one).
+fn context_token(ctx: &egui::Context) -> u64 {
+    let id = egui::Id::new("layout-text-context-token");
+    if let Some(t) = ctx.data(|d| d.get_temp::<u64>(id)) {
+        return t;
+    }
+    let t = NEXT_CONTEXT.with(|n| {
+        let t = n.get();
+        n.set(t + 1);
+        t
+    });
+    ctx.data_mut(|d| d.insert_temp(id, t));
+    t
+}
+
+/// Draws a laid-out paragraph with its top left at `pos` (screen points) at the zoom `s`. False when the lines
+/// are not SkParagraph's.
+pub fn paint(lines: &Arc<dyn TextLines>, painter: &egui::Painter, pos: egui::Pos2, s: f32) -> bool {
+    let Some(l) = lines.as_any().downcast_ref::<SkiaLines>() else { return false };
+    let ctx = painter.ctx();
+    let scale = (s * ctx.pixels_per_point()) as f64;
+    let Some(raster) = l.raster(scale) else { return true };
+    let token = context_token(ctx);
+    let pass = ctx.cumulative_pass_nr();
+    let key = (token, Arc::as_ptr(lines) as *const () as usize, scale.to_bits());
+    let texture = TEXTURES.with(|t| {
+        let mut t = t.borrow_mut();
+        if let Some(c) = t.get_mut(&key) {
+            c.used = pass;
+            return c.texture.clone();
+        }
+        // Forget the textures of this context not drawn for a while.
+        t.retain(|k, c| k.0 != token || c.used + 120 >= pass);
+        let image = egui::ColorImage::from_rgba_premultiplied([raster.width, raster.height], &raster.rgba_premultiplied);
+        let texture = ctx.load_texture(format!("text-{}-{}", key.1, key.2), image, egui::TextureOptions::LINEAR);
+        t.insert(key, Cached { _lines: lines.clone(), texture: texture.clone(), used: pass });
+        texture
+    });
+    let min = pos + egui::vec2(raster.origin.0 as f32 * s, raster.origin.1 as f32 * s);
+    let size = egui::vec2(raster.width as f32, raster.height as f32) / scale as f32 * s;
+    painter.image(texture.id(), egui::Rect::from_min_size(min, size), egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+    true
+}

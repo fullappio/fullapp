@@ -222,9 +222,7 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
             }
             Op::Text { origin: o, lines } => {
                 let at = origin + vec2(o.x as f32 * s, o.y as f32 * s);
-                if let Some(l) = lines.as_any().downcast_ref::<super::text::egui::EguiLines>() {
-                    l.paint(&painter, at, s);
-                }
+                super::text::app::paint(lines, &painter, at, s);
             }
             Op::ClipPush(rect) => {
                 let saved = r.painter.clip_rect();
