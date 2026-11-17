@@ -1005,8 +1005,8 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
                 }
             }
         }
-        // The preview's lists don't scroll on their own: the page moves so the item's top sits
-        // at the start (or the middle) of the screen, where ScrollablePositionedList puts it.
+        // The list scrolls so that the item's leading edge sits at the start (or the middle) of its view, where
+        // ScrollablePositionedList puts it (canvas::preview, once the items are laid out).
         "scroll_to_index" => {
             if let Ok(list) = c.get("widget").parse::<u64>() {
                 let index = c.get("index").trim().parse::<f64>().unwrap_or(0.0).max(0.0) as usize;

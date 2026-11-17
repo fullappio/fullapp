@@ -173,27 +173,6 @@ pub fn c32(c: [u8; 4]) -> Color32 {
     Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3])
 }
 
-/// Where a TabBar draws its bar, each tab and the shown page. Flutter's TabBar is 46
-/// high (kTabHeight), 72 when a tab shows its icon above the label
-/// (kTextAndIconTabHeight); the "Tab Bar Margin" goes around it.
-pub fn tab_bar_geometry(n: &Node, rect: Rect, s: f32) -> (Rect, Vec<Rect>, Rect) {
-    let t = &n.props.tab_bar;
-    let (tabs, _) = tab_bar_parts(n);
-    let tall = tabs.iter().any(|tab| !tab.props.icon.is_empty() && !tab.props.icon_inline);
-    let pad = t.padding;
-    let bar_h = ((if tall { 72.0 } else { 46.0 }) + pad[1] + pad[3]) * s;
-    let bar = if t.at_bottom {
-        Rect::from_min_max(pos2(rect.left(), rect.bottom() - bar_h), rect.max)
-    } else {
-        Rect::from_min_size(rect.min, vec2(rect.width(), bar_h))
-    };
-    let body = if t.at_bottom { Rect::from_min_max(rect.min, pos2(rect.right(), bar.top())) } else { Rect::from_min_max(pos2(rect.left(), bar.bottom()), rect.max) };
-    let inner = Rect::from_min_max(bar.min + vec2(pad[0], pad[1]) * s, bar.max - vec2(pad[2], pad[3]) * s);
-    let w = inner.width() / tabs.len().max(1) as f32;
-    let tabs = (0..tabs.len()).map(|i| Rect::from_min_size(inner.min + vec2(w * i as f32, 0.0), vec2(w, inner.height()))).collect();
-    (bar, tabs, body)
-}
-
 /// Glyph used to draw a named icon (Material icon names, drawn with the fonts we ship).
 pub fn icon_glyph(name: &str) -> char {
     crate::icon_picker::glyph(name)

@@ -326,6 +326,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let minus = f::painted_leaf(cx, n, size, 0, "IconButton");
     let label = f::dart_text(cx, counter.get("textStyle").unwrap_or(""), &count.to_string(), crate::layout::style::BODY_MEDIUM);
     let plus = f::painted_leaf(cx, n, size, 1, "IconButton");
+    // The buttons a tap presses in the preview: decrement, increment.
+    cx.part(n.id, minus);
+    cx.part(n.id, plus);
     let row = f::row_min(cx, &[minus, label, plus]);
     let padding = counter.get("contentPadding").and_then(f::dart_edges).unwrap_or(crate::layout::geom::Edges::ltrb(12.0, 0.0, 12.0, 0.0));
     let inner = compose::padding(&mut cx.tree, padding, Some(row));

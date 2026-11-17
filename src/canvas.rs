@@ -211,6 +211,99 @@ mod editor_interaction_tests {
         assert_eq!((v.sel, v.num), (Some(10), Some(14.0)));
     }
 
+    /// The parts the last frame placed for node `id` (`Placed::parts`).
+    fn parts_of(ctx: &egui::Context, id: u64) -> Vec<Rect> {
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        placed.into_iter().find(|p| p.id == id).unwrap_or_else(|| panic!("no box for {id}")).parts
+    }
+
+    /// The preview's gestures land in the exact engine's boxes of each control (the canvas before step 8 guessed them:
+    /// 36 dp per option, thirds of a counter, a track 10 dp in…).
+    #[test]
+    fn preview_gestures_hit_the_exact_boxes() {
+        let size = [1600.0, 1000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Gestures");
+        let (slider, radio, group, rating, counter) = (Node::new(Kind::Slider), Node::new(Kind::RadioButton), Node::new(Kind::CheckboxGroup), Node::new(Kind::RatingBar), Node::new(Kind::CountController));
+        let (ids, start, step, max) = ([slider.id, radio.id, group.id, rating.id, counter.id], counter.props.value, if counter.props.step > 0.0 { counter.props.step } else { 1.0 }, slider.props.max);
+        let rating_node = rating.clone();
+        project.pages[0].root.children = vec![slider, radio, group, rating, counter];
+        app.open_project(project, None);
+        app.start_preview();
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let val = |app: &FlowApp, id: u64| app.preview.as_ref().unwrap().rt.vals.get(&id).cloned().unwrap_or_default();
+        // The slider's track ends 24 dp in: a tap past its end gives the maximum.
+        let track = parts_of(&ctx, ids[0])[0];
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(track.right() - 2.0, track.center().y));
+        assert_eq!(val(&app, ids[0]).num, Some(max));
+        // The second radio, the third box of the group.
+        let radios = parts_of(&ctx, ids[1]);
+        assert_eq!(radios.len(), 3);
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, radios[1].center());
+        assert_eq!(val(&app, ids[1]).sel, Some(1));
+        frame(&ctx, &mut app, size, vec![]);
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, parts_of(&ctx, ids[2])[2].center());
+        assert_eq!(val(&app, ids[2]).multi, vec![2]);
+        // The third star, in its cell.
+        frame(&ctx, &mut app, size, vec![]);
+        let stars = crate::widgets::rating_bar::cells(&rating_node, parts_of(&ctx, ids[3])[0]);
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, stars[2].center());
+        assert_eq!(val(&app, ids[3]).num, Some(3.0));
+        // The counter's increment button.
+        frame(&ctx, &mut app, size, vec![]);
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, parts_of(&ctx, ids[4])[1].center());
+        assert_eq!(val(&app, ids[4]).num, Some(start + step));
+    }
+
+    /// A tab is picked by its own box; Scroll To Index scrolls the list (not the page, which never scrolls) so that
+    /// the item starts its view.
+    #[test]
+    fn preview_tabs_and_scroll_to_index_follow_the_exact_layout() {
+        use crate::bindings::{Binding, Source};
+        let size = [1600.0, 1000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Tabs");
+        let mut items = Variable::new("items", VarType::String, &format!("[{}]", (0..30).map(|i| format!("\"Item {i}\"")).collect::<Vec<_>>().join(",")));
+        items.is_list = true;
+        project.app_state.push(items);
+        // A list sharing the page with the TabBar (both Expanded).
+        let mut list = Node::new(Kind::ListView);
+        list.props.flex = 1;
+        list.children = vec![Node::new(Kind::Text)];
+        let mut value = Binding::new(Source::AppState, "items");
+        value.ty = Some(VarType::String);
+        list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+        let mut item = Binding::new(Source::DynamicItem, "item");
+        item.page = Some(list.id);
+        item.ty = Some(VarType::String);
+        list.children[0].props.bindings.insert("text".into(), item);
+        let (list_id, item_id) = (list.id, list.children[0].id);
+        // The TabBar takes the rest of the page (its TabBarView needs a bounded height).
+        let mut tabs = Node::new(Kind::TabBar);
+        tabs.props.flex = 1;
+        let (tab_bar, second_tab) = (tabs.id, crate::model::tab_bar_parts(&tabs).0[1].id);
+        project.pages[0].root.children = vec![list, tabs];
+        app.open_project(project, None);
+        app.start_preview();
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        let tab = placed.iter().find(|p| p.id == second_tab).expect("the second tab's box").rect;
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, tab.center());
+        assert_eq!(app.preview.as_ref().unwrap().rt.vals.get(&tab_bar).and_then(|v| v.sel), Some(1));
+        app.preview.as_mut().unwrap().scroll_to_item = Some((list_id, 10, 0.0));
+        for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        let view = placed.iter().find(|p| p.id == list_id).unwrap().rect;
+        let visible: Vec<Rect> = placed.iter().filter(|p| p.id == item_id && p.rect.is_positive()).map(|p| p.rect).collect();
+        assert!(app.preview.as_ref().unwrap().rt.vals.get(&list_id).is_some_and(|v| v.scroll > 0.0));
+        assert!((visible[0].top() - view.top()).abs() < 1.0, "{visible:?} in {view:?}");
+        assert!(crate::layout::paint::painted_texts(&ctx).iter().any(|(t, r)| t == "Item 10" && (r.top() - view.top()).abs() < 20.0));
+    }
+
     #[test]
     fn project_ages_follow_format_relative_timestamp() {
         // formatRelativeTimestamp 0x28996d4.
@@ -1334,13 +1427,21 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(fraction) = pv.scroll_fraction.take() {
         pv.scroll = furthest * fraction;
     }
-    // Scroll To Index: the page moves so the generated item's top sits at the alignment.
+    // Scroll To Index: the list scrolls so that the generated item's leading edge sits at the alignment of its view
+    // (ScrollablePositionedList's `scrollTo(index:, alignment:)`), from the items' whole boxes (the dump's rows, not
+    // cut to the view) and the list's offset now; applied from the next frame.
     if let Some((list, index, alignment)) = pv.scroll_to_item.take() {
         let template = crate::app::find_node(&app.project, list).and_then(|n| n.children.first()).map(|t| t.id);
-        if let (Some(area), Some(template)) = (out.placed.iter().find(|p| p.id == list).map(|p| p.rect), template) {
-            let items: Vec<Rect> = out.placed.iter().filter(|p| p.id == template && area.contains(p.rect.center())).map(|p| p.rect).collect();
-            if let Some(item) = items.get(index) {
-                pv.scroll = (pv.scroll + item.top() - out.body.top() - alignment * out.body.height()).max(0.0);
+        let area = out.placed.iter().find(|p| p.id == list && p.scroll_extent > 0.0);
+        let row = |id: u64| out.rows.iter().filter(move |r| r.id == id && r.role == "outer");
+        if let (Some(area), Some(template), Some(view)) = (area, template, row(list).next()) {
+            if let Some(item) = row(template).nth(index) {
+                let horizontal = area.scroll_horizontal;
+                let (at, start, extent) = if horizontal { (item.rect[0], view.rect[0], view.rect[2]) } else { (item.rect[1], view.rect[1], view.rect[3]) };
+                let state = pv.rt.vals.entry(list).or_default();
+                let now = state.scroll_fraction.take().map(|f| f * area.scroll_extent).unwrap_or(state.scroll);
+                state.scroll = ((now as f64 + at - start - alignment as f64 * extent) as f32).clamp(0.0, area.scroll_extent);
+                ui.ctx().request_repaint();
             }
         }
     }
@@ -1381,7 +1482,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 .iter()
                 .map(|item| match lv.drag_handle {
                     DragHandle::EntireItem => *item,
-                    DragHandle::Default => Rect::from_min_max(pos2(p.rect.right() - 40.0 * s, item.top()), pos2(p.rect.right(), item.bottom())),
+                    // On Android and iOS the default handle is the whole item (ReorderableListView's
+                    // `ReorderableDelayedDragStartListener`), as the exact canvas draws it (no handle icon).
+                    DragHandle::Default => *item,
                     DragHandle::Custom => Rect::from_min_max(pos2(item.right() - crate::extra::CUSTOM_HANDLE_ZONE * s, item.top()), item.max),
                 })
                 .collect();
@@ -1483,7 +1586,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             continue;
         }
         if matches!(k, Kind::ChatPage | Kind::GenUIChat) {
-            let input = Rect::from_min_max(pos2(pl.rect.left() + 26.0 * s, pl.rect.bottom() - 54.0 * s), pl.rect.max - vec2(48.0 * s, 10.0 * s));
+            // The chat's input line, at the bottom of the box its drawing fills.
+            let content = pl.parts.first().copied().unwrap_or(pl.rect);
+            let input = Rect::from_min_max(pos2(content.left() + 26.0 * s, content.bottom() - 54.0 * s), content.max - vec2(48.0 * s, 10.0 * s));
             let v = pv.rt.vals.entry(pl.id).or_default();
             let te = egui::TextEdit::singleline(&mut v.draft)
                 .hint_text(RichText::new(&node.props.hint).color(Color32::TRANSPARENT))
@@ -1524,7 +1629,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::Slider => {
                 if resp.dragged() || resp.clicked() {
-                    let t = ((local.x - 10.0 * s) / (pl.rect.width() - 20.0 * s)).clamp(0.0, 1.0);
+                    // Along the track `slider::paint` draws in the slider's box.
+                    let (l, right) = crate::widgets::slider::track(pl.parts.first().copied().unwrap_or(pl.rect), s);
+                    let t = ((pointer.map_or(l, |q| q.x) - l) / (right - l).max(1.0)).clamp(0.0, 1.0);
                     v.num = Some(p.min + (p.max - p.min) * t);
                     changed = true;
                 }
@@ -1538,7 +1645,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::RadioButton => {
                 if resp.clicked() {
-                    let i = (local.y / (36.0 * s)) as usize;
+                    // The option's box (its radio and label) under the pointer.
+                    let i = pointer.and_then(|q| pl.parts.iter().position(|r| r.contains(q))).unwrap_or(usize::MAX);
                     if i < p.options.len() {
                         v.sel = Some(i);
                         changed = true;
@@ -1557,9 +1665,12 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::RatingBar => {
                 if resp.clicked() {
-                    let step = (p.icon_size + 4.0) * s;
-                    v.num = Some(((local.x / step).floor() + 1.0).clamp(0.0, p.max));
-                    changed = true;
+                    // The item under the pointer (its icon and padding), along the bar's direction.
+                    let cells = crate::widgets::rating_bar::cells(node, pl.parts.first().copied().unwrap_or(pl.rect));
+                    if let Some(i) = pointer.and_then(|q| cells.iter().position(|r| r.contains(q))) {
+                        v.num = Some(((i + 1) as f32).clamp(0.0, p.max));
+                        changed = true;
+                    }
                 }
             }
             Kind::CountController => {
@@ -1567,9 +1678,11 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                     // canDecrement / canIncrement: minimum == null || count -/+ step stays within it
                     let cur = v.num.unwrap_or(p.value);
                     let step = if p.step > 0.0 { p.step } else { 1.0 };
-                    let next = if local.x < pl.rect.width() / 3.0 {
+                    // Its IconButtons: decrement, increment.
+                    let on = |i: usize| pointer.is_some_and(|q| pl.parts.get(i).is_some_and(|r| r.contains(q)));
+                    let next = if on(0) {
                         Some(cur - step)
-                    } else if local.x > pl.rect.width() * 2.0 / 3.0 {
+                    } else if on(1) {
                         Some(cur + step)
                     } else {
                         None
@@ -1588,7 +1701,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 }
             }
             Kind::TabBar => {
-                let (_, tabs, _) = crate::render::tab_bar_geometry(node, pl.rect, s);
+                // The tab under the pointer: the boxes the TabBar gave its tabs.
+                let (tab_nodes, _) = crate::model::tab_bar_parts(node);
+                let tabs: Vec<Rect> = tab_nodes.iter().map(|tab| out.placed.iter().find(|q| q.id == tab.id).map_or(Rect::NOTHING, |q| q.rect)).collect();
                 if let Some(i) = resp.interact_pointer_pos().filter(|_| resp.clicked()).and_then(|at| tabs.iter().position(|r| r.contains(at))) {
                     v.sel = Some(i);
                 }
@@ -1604,7 +1719,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 if resp.clicked() {
                     use crate::widget_specs as ws;
                     let open = v.on.unwrap_or_else(|| ws::on(p, k, "initial"));
-                    let toggle = if local.y < 48.0 * s { ws::on(p, k, "tap_header") } else if open { ws::on(p, k, "tap_collapse") } else { ws::on(p, k, "tap_expand") };
+                    let header = pl.parts.first().copied().unwrap_or(Rect::from_min_size(pl.rect.min, vec2(pl.rect.width(), 48.0 * s)));
+                    let toggle = if pointer.is_some_and(|q| header.contains(q)) { ws::on(p, k, "tap_header") } else if open { ws::on(p, k, "tap_collapse") } else { ws::on(p, k, "tap_expand") };
                     if toggle {
                         v.on = Some(!open);
                         changed = true;
@@ -1695,7 +1811,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::CheckboxGroup => {
                 if resp.clicked() {
-                    let i = (local.y / (36.0 * s)) as usize;
+                    let i = pointer.and_then(|q| pl.parts.iter().position(|r| r.contains(q))).unwrap_or(usize::MAX);
                     if i < p.options.len() {
                         if let Some(pos) = v.multi.iter().position(|x| *x == i) {
                             v.multi.remove(pos);
@@ -1707,7 +1823,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 }
             }
             Kind::Signature => {
-                let norm = |q: egui::Pos2| (((q.x - pl.rect.left()) / pl.rect.width()).clamp(0.0, 1.0), ((q.y - pl.rect.top()) / pl.rect.height()).clamp(0.0, 1.0));
+                let pad = pl.parts.first().copied().unwrap_or(pl.rect);
+                let norm = |q: egui::Pos2| (((q.x - pad.left()) / pad.width()).clamp(0.0, 1.0), ((q.y - pad.top()) / pad.height()).clamp(0.0, 1.0));
                 if resp.double_clicked() {
                     v.points.clear();
                 } else if resp.drag_started() {
