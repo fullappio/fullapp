@@ -1258,6 +1258,11 @@ de l'agent pour ces tuiles sont celles de la ListTile (`titleStyle` / `subtitleS
 - ☑ **Conception de la mise en page** (`docs/phase5/conception_mise_en_page.md`) : 27 écarts du canevas actuel avec
   Flutter, localisés ; portage des règles de Flutter en ≈ 25 boîtes de base construites par le registre ; ordre de
   migration en 8 étapes, chacune validée par T6 ; estimation 8 à 10 semaines avec des agents en parallèle.
+- **Décisions de la personne (17/11)** : (1) « exact » = comme l'app Flutter en marche ; les aides de l'éditeur
+  (cadres des widgets vides, copies des éléments de liste) sont affichées à part et ignorées par T6 ; (2) le téléphone
+  imite iOS pour les modèles iPhone et Android pour les autres ; (3) moteur de texte : skia-safe (SkParagraph) ;
+  (4) une page qui déborde montre son débordement comme l'app (rayures de Flutter) ; (5) le canevas applique
+  l'héritage des styles de Material 3 que le code généré a (interligne 1,43, espacement 0,25…), l'export ne change pas.
 - Constats du banc à traiter : les styles de thème générés héritent de `bodyMedium` de Material 3 (`height: 1.43`,
   `letterSpacing: 0.25`) que le canevas ignore ; Max Lines + Ellipsis et l'alignement du texte dans une Column étirée
   ignorés ; forme cercle du Container ignorée ; possible bug du code généré : une graisse imposée sur un style du thème
