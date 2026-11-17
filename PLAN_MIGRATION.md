@@ -1273,7 +1273,16 @@ de l'agent pour ces tuiles sont celles de la ListTile (`titleStyle` / `subtitleS
 - ☑ **Étape 2, texte** (`src/text_engine/`, 69614ad) : SkParagraph réglé comme Flutter derrière l'interface du noyau,
   81/81 cas identiques au bit près à Flutter 3.38.9 ; polices de google_fonts 6.3.3 téléchargées et vérifiées par
   SHA-256 (Inter embarquée) ; binaire release +16,5 Mo une fois branché (`docs/phase5/moteur_texte.md`).
-- ☐ Étape 3 (enveloppes, famille 1, Text, dessin, interrupteur) et score « boîtes » du banc T6 : en cours.
+- ☑ **Score « boîtes » du banc T6** (e188bd8) : chaque widget comparé à sa boîte dans Flutter à ±0,5 dp ; 54 cas sans
+  texte pour la famille 1. Départ avec le canevas actuel : 79,9 % sans texte, 17,4 % avec texte.
+- ☑ **Étape 3, famille 1 + Text** (e5cfddb, 24782ab) : Container, Row, Column, Flex, Stack, Wrap, Spacer, Divider,
+  VerticalDivider, Text construits par le registre (`WidgetSpec.build`), enveloppes communes, dessin, contraintes de
+  page, aides de l'éditeur à part, pont avec l'ancien moteur, rayures de débordement, erreurs de contraintes en
+  diagnostics, `--layout-dump`. Interrupteur « Exact Layout (beta) » coupé par défaut. **T6 interrupteur allumé :
+  boîtes 100 % (371/371), pixels 100,0, contenu 99,9, mise en page 99,6** (vérifié à nouveau après fusion).
+  Reste : animations, Transform et coins arrondis des clips dans l'aperçu exact, Scroll To et molette, AutoSizeText,
+  dégradé du texte, téléchargement d'une police non en cache qui bloque une image.
+- ☐ Étapes 4 à 7 (familles 2 à 7, défilement, formulaires), puis étape 8 (interrupteur allumé, ancien moteur retiré).
 
 But : le canevas dessine exactement comme Flutter, à froid, sans moteur Flutter.
 
