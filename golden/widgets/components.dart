@@ -103,12 +103,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   SnackBar(content: Text('Tapped'), duration: Duration(milliseconds: 4000)),
                 );
               },
-              onLongPress: () async {
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Cleared'), duration: Duration(milliseconds: 4000)),
-                );
-              },
               child:
               Container(width: 220.0, height: 100.0, child:
                 custom_widgets.RatingCard(width: 220.0, height: 100.0, caption: FFAppState().name, stars: FFAppState().count, ratio: 0.0, enabled: false, note: null, labels: [],
@@ -128,7 +122,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             custom_widgets.Blank(width: 220.0, height: 100.0),
             SizedBox(width: null, height: (FFAppState().value).toDouble(), child:
               Padding(padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), child:
-                Container(width: 50.0, height: 100.0, child:
+                Container(width: MediaQuery.sizeOf(context).width * 0.50, height: (FFAppState().value).toDouble(), child:
                   custom_widgets.Blank(width: MediaQuery.sizeOf(context).width * 0.50, height: (FFAppState().value).toDouble()),
                 ),
               ),
@@ -146,8 +140,8 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             ProductCardWidget(title: 'Product', price: 9.5, count: 1, featured: false, tags: <String>['new'], tint: Color(0xFFFF5722), content: const SizedBox.shrink(), onBuy: null),
             Padding(padding: EdgeInsets.all(4.0), child:
               ProductCardWidget(title: 'Lamp', price: 24.9, count: FFAppState().count, featured: true, tags: <String>['sale', 'lamp'], tint: Color(0xFF123456), content: Text('Inside',
-  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-), onBuy: null),
+                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                ), onBuy: null),
             ),
             const SizedBox.shrink() /* Missing component 9999 */,
             EmptyBadgeWidget(),

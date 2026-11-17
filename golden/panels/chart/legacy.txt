@@ -141,13 +141,13 @@ text 1461.5 963.5 969aa1ff "\u{e06f}"
 line 1149 994 1477 994 1 2a2c31ff
 text 1149 1013.5 e6e7eaff "Chart Type"
 rect 1149 1039 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 1047 e6e7eaff "Line"
+text 1159 1047 e6e7eaff "Pie"
 text 1454 1048 969aa1ff "\u{e06d}"
 line 1149 1082 1477 1082 1 2a2c31ff
 text 1149 1099 e6e7eaff "Chart Data"
 text 1461.5 1099.5 969aa1ff "\u{e06d}"
 rect 1149 1125 328 519 fill 00000000 stroke 1 2a2c31ff
-text 1158 1138 b4b4b4ff "[Line] Chart Data 1"
+text 1158 1138 b4b4b4ff "[Pie] Chart Data 1"
 rect 1454 1134 14 24 fill 00000000 stroke 0 00000000
 text 1454 1139 b4b4b4ff "\u{e06d}"
 rect 1432 1134 14 24 fill 00000000 stroke 0 00000000

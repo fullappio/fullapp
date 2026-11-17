@@ -179,6 +179,10 @@ pub fn variable_switch(kind: Kind, label: &str) -> bool { VARIABLE_SWITCHES.iter
 
 pub fn raw(p: &Props, kind: Kind, key: &str) -> String {
     if let Some(v) = p.spec.get(key) { return v.clone(); }
+    // An old chart keeps its type in the stored hint (Bar, Pie; another one is a line) until Chart Type is chosen.
+    if kind == Kind::Chart && key == "type" && !p.hint.is_empty() {
+        return if matches!(p.hint.as_str(), "Bar" | "Pie") { p.hint.clone() } else { "Line".into() };
+    }
     // A chart's extra series ("values@1"...) default to the first series' rows.
     let key = key.split_once('@').map(|(base, _)| base).unwrap_or(key);
     match row(kind, key).map(|r| r.f) {

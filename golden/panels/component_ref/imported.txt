@@ -148,7 +148,7 @@ text 1157 1064 b4b4b4ff "ProductCard"
 text 1149 1090 e6e7eaff "ProductCard Parameters"
 text 1149 1112 e6e7eaff "title  [String]"
 rect 1149 1133 328 20 fill 16191dff stroke 1 333c43ff
-text 1153 1135 e6e7eaff "Product"
+text 1153 1135 e6e7eaff "Imported"
 rect 1149 1159 109.7 24 fill 1e2024ff stroke 1 333c43ff
 text 1157 1164 b4b4b4ff "Set from Variable"
 text 1149 1189 e6e7eaff "price  [Double]"
@@ -177,11 +177,10 @@ text 1153 1520 e6e7eaff "#FF5722"
 rect 1149 1544 109.7 24 fill 1e2024ff stroke 1 333c43ff
 text 1157 1549 b4b4b4ff "Set from Variable"
 text 1149 1574 e6e7eaff "onBuy  [Action]"
-rect 1149 1595 328 20 fill 16191dff stroke 1 333c43ff
-text 1153 1597 e6e7eaff ""
-rect 1149 1621 109.7 24 fill 1e2024ff stroke 1 333c43ff
-text 1157 1626 b4b4b4ff "Set from Variable"
-line 1149 1656 1477 1656 1 2a2c31ff
+rect 1149 1595 125.1 24 fill 1e2024ff stroke 1 333c43ff
+shape 1254.2 1603.9 9.8 6.3
+text 1157 1599 b4b4b4ff "Not connected"
+line 1149 1630 1477 1630 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

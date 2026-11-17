@@ -6,16 +6,16 @@
 //! right::text_block without Styling). No package or helper class. Its rows are spec rows (`ROWS`); Width and Height are
 //! the widget's own stored `width` / `height` (the size pair, ⚙ "width" / "height"), common stored fields.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Flag & Text Gap and Hide Flags aren't exported, nor Text Align
-//! and Text Overflow Replacement; the stored `options` (four language names), `radius`, `border_color` and `fill` of a
-//! new selector have no row and are never exported (the languages are the project's).
+//! The ⚙ of Flag Size, Flag & Text Gap and Hide Flags are exported (Hide Flags' tested at run time), Text Align and Text
+//! Overflow Replacement on each language's Text. The stored `options` (four language names), `radius`, `border_color`
+//! and `fill` of a new selector have no row and are never exported (the languages are the project's).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node};
+use crate::model::{Kind, Node, TextAlignment};
 use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -47,8 +47,8 @@ static PROPS: [PropSpec; 22] = [
     spec_prop!("dropdownColor", "Dropdown Items Color", PropType::Color, SpecValue::Color, "items", Some("items"), "the menu's background; null or \"\": Flutter's own"),
     spec_prop!("iconEnabledColor", "Dropdown Icon Color", PropType::Color, SpecValue::Color, "icon", Some("icon"), "the arrow's colour; null or \"\": Flutter's own"),
     spec_prop!("flagSize", "Flag Size", PropType::Number, SpecValue::Number, "flag", Some("flag"), "the flags' font size; null: 24"),
-    spec_prop!("flagTextGap", "Flag & Text Gap", PropType::Number, SpecValue::Number, "gap", Some("gap"), "between a flag and its language; null or \"\": 8; its ⚙ isn't exported"),
-    spec_prop!("hideFlags", "Hide Flags", PropType::Bool, SpecValue::Bool, "hide_flags", Some("hide_flags"), "the languages without their flags; null: on; its ⚙ isn't exported"),
+    spec_prop!("flagTextGap", "Flag & Text Gap", PropType::Number, SpecValue::Number, "gap", Some("gap"), "between a flag and its language; null or \"\": 8"),
+    spec_prop!("hideFlags", "Hide Flags", PropType::Bool, SpecValue::Bool, "hide_flags", Some("hide_flags"), "the languages without their flags; null: on"),
     PropSpec { label: "Text Style › Theme Text Style", help: "the languages' theme text style; empty for Body Medium", ..THEME_STYLE },
     FONT_FAMILY,
     FONT_WEIGHT,
@@ -60,9 +60,9 @@ static PROPS: [PropSpec; 22] = [
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..ITALIC },
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..UNDERLINE },
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..LINE_THROUGH },
-    PropSpec { help: "shown in the panel; not exported", ..TEXT_ALIGN },
+    PropSpec { help: "the languages' textAlign", ..TEXT_ALIGN },
     SHADOWS,
-    PropSpec { help: "shown in the panel; not exported", ..OVERFLOW },
+    PropSpec { help: "the languages' overflow", ..OVERFLOW },
 ];
 
 /// The Language Selector section: its rows.
@@ -79,12 +79,25 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let bg = g.spec_color(p, k, "background").unwrap_or_else(|| "null".into());
     let border = g.spec_color(p, k, "border").unwrap_or_else(|| "Colors.transparent".into());
     let text_style = g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style });
-    let item = if ws::on(p, k, "hide_flags") {
-        "(locale) => DropdownMenuItem(value: locale.toString(), child: Text(locale.toString()))".to_string()
+    // The language's Text with the text block's Text Align and Text Overflow Replacement.
+    let mut language = Call::new("Text").inline("locale.toString()");
+    if p.text_align != TextAlignment::Start {
+        language = language.arg("textAlign", format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
+    }
+    if let Some(mode) = p.text_overflow { language = language.arg("overflow", mode.dart()); }
+    let language = language.flat();
+    // Hide Flags, or its variable (⚙): the flags shown while it's false.
+    let hide = crate::bindings::dart_value(g.project, p, "hide_flags");
+    let item = if hide.is_none() && ws::on(p, k, "hide_flags") {
+        format!("(locale) => DropdownMenuItem(value: locale.toString(), child: {language})")
     } else {
-        // emoji_flag_converter's conversion: each letter of the country code to its regional indicator symbol.
-        format!("(locale) {{ final region = (locale.countryCode ?? '').toUpperCase(); final flag = region.length == 2 ? String.fromCharCodes(region.codeUnits.map((c) => c + 127397)) : ''; return DropdownMenuItem(value: locale.toString(), child: Row(mainAxisSize: MainAxisSize.min, children: [if (flag.isNotEmpty) ...[Text(flag, style: const TextStyle(fontSize: {:.1})), const SizedBox(width: {:.1})], Text(locale.toString())])); }}",
-            g.number(p, "flag", ws::num(p, k, "flag")), ws::opt(p, k, "gap").unwrap_or(8.0))
+        // emoji_flag_converter's conversion: each letter of the country code to its regional indicator symbol. The flag's
+        // size and the gap (or their variables: not const then).
+        let (size, gap) = (g.number(p, "flag", ws::num(p, k, "flag")), g.number(p, "gap", ws::opt(p, k, "gap").unwrap_or(8.0)));
+        let constant = |key: &str| if p.bindings.contains_key(key) { "" } else { "const " };
+        let shown = hide.map(|h| format!("!({h}) && ")).unwrap_or_default();
+        format!("(locale) {{ final region = (locale.countryCode ?? '').toUpperCase(); final flag = region.length == 2 ? String.fromCharCodes(region.codeUnits.map((c) => c + 127397)) : ''; return DropdownMenuItem(value: locale.toString(), child: Row(mainAxisSize: MainAxisSize.min, children: [if ({shown}flag.isNotEmpty) ...[Text(flag, style: {}TextStyle(fontSize: {size:.1})), {}SizedBox(width: {gap:.1})], {language}])); }}",
+            constant("flag"), constant("gap"))
     };
     let mut dropdown = Call::new("DropdownButton<String>").arg("isExpanded", "true");
     if let Some(c) = g.spec_color(p, k, "items") { dropdown = dropdown.arg("dropdownColor", c); }
@@ -143,5 +156,25 @@ mod tests {
         assert!(code.contains("child: Text(locale.toString()))).toList()))),"), "{code}");
         let e = set(&mut p, json!({ "hideFlags": "maybe" })).unwrap_err();
         assert!(e.contains("\"hideFlags\" can't be \"maybe\""), "{e}");
+    }
+
+    /// The ⚙ of Flag Size, Flag & Text Gap and Hide Flags reach the items (Hide Flags tested at run time, the sizes not
+    /// const); Text Align and Text Overflow Replacement reach each language's Text.
+    #[test]
+    fn variables_align_and_overflow_are_exported() {
+        use crate::model::{TextAlignment, TextOverflowMode, VarType, Variable};
+        let mut p = Project::blank("Languages");
+        p.app_state.push(Variable::new("value", VarType::Double, "4"));
+        p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
+        let mut selector = Node::new(Kind::LanguageSelector);
+        for (key, name) in [("flag", "value"), ("gap", "value"), ("hide_flags", "flag")] {
+            selector.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name })).unwrap());
+        }
+        selector.props.text_align = TextAlignment::End;
+        selector.props.text_overflow = Some(TextOverflowMode::Fade);
+        p.pages[0].root.children.push(selector);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("children: [if (!(FFAppState().flag) && flag.isNotEmpty) ...[Text(flag, style: TextStyle(fontSize: (FFAppState().value).toDouble())), \
+            SizedBox(width: (FFAppState().value).toDouble())], Text(locale.toString(), textAlign: TextAlign.end, overflow: TextOverflow.fade)]));"), "{code}");
     }
 }

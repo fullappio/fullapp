@@ -47,19 +47,19 @@ class _ShellWidgetState extends State<ShellWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         ProductCardWidget(title: 'Product', price: 9.5, count: 1, featured: false, tags: <String>['new'], tint: Color(0xFFFF5722), content: FFButtonWidget(
-  onPressed: () async {
-  },
-  text: 'Button',
-  options: FFButtonOptions(
-    iconPadding: EdgeInsets.all(0.0),
-    height: 40.0,
-    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-    color: FlutterFlowTheme.of(context).primary,
-    textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
-    elevation: 0.0,
-    borderRadius: BorderRadius.circular(8.0),
-  ),
-), onBuy: null),
+            onPressed: () async {
+            },
+            text: 'Button',
+            options: FFButtonOptions(
+              iconPadding: EdgeInsets.all(0.0),
+              height: 40.0,
+              padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+              color: FlutterFlowTheme.of(context).primary,
+              textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF)),
+              elevation: 0.0,
+              borderRadius: BorderRadius.circular(8.0),
+            ),
+          ), onBuy: null),
         Container(width: 220.0, height: 100.0, child:
           custom_widgets.RatingCard(width: 220.0, height: 100.0, caption: 'Shell', stars: 0, ratio: 0.0, enabled: false, note: null, labels: [],
             onRate: () async {

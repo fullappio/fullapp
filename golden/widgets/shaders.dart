@@ -107,10 +107,10 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             ClickableRippleShaderWrap(
               params: ShaderParams(values: {'amplitude': 0.07, 'frequency': 15.0, 'decay': 4.0, 'speed': 2.0, 'rippleDuration': 3.0}, colors: {'bgColor': Color(0xFF202329)}),
               animationMode: ShaderAnimationMode.explicit,
-              animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (1500.0).round()), curve: Curves.bounceOut, delay: Duration(milliseconds: (250.0).round()), loop: true, reverse: true, invert: true, rangeStart: 0.10, rangeEnd: 0.82),
+              animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (1500.0).round()), curve: Curves.bounceOut, delay: Duration(milliseconds: (250.0).round()), loop: true, reverse: true, invert: true, rangeStart: 0.1, rangeEnd: 0.825),
               interactive: false,
               persistTaps: true,
-              tapConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (800.0).round()), curve: Curves.easeInOut, delay: Duration(milliseconds: (120.5).round()), reverse: true, invert: false, rangeStart: 0.20000000298023224, rangeEnd: 0.8999999761581421),
+              tapConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (800.0).round()), curve: Curves.easeInOut, delay: Duration(milliseconds: (120.5).round()), reverse: true, invert: false, rangeStart: 0.2, rangeEnd: 0.9),
               child:
                 ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/104/600',
                   width: 200.0,
@@ -121,7 +121,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             TappableBurnShaderWrap(
               params: ShaderParams(values: {'frequency': 1.5, 'numWaves': 5.0, 'amplitude': 1.0, 'speed': 1.0, 'origin1X': 1.0, 'origin1Y': -1.0, 'origin2X': -1.0, 'origin2Y': 1.0, 'originScale': 1.5}, colors: {'bgColor': Color(0xFF202329)}),
               animationMode: ShaderAnimationMode.implicit,
-              time: 0.50,
+              time: 0.5,
               interactive: true,
               tapConfig: ShaderAnimationConfig(rangeEnd: 0.5),
               child: Container(),
@@ -132,13 +132,10 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               cache: true,
               child: Container(),
             ),
-            RippleShaderWrap(
-              animationMode: ShaderAnimationMode.continuous,
+            Container(
               child: Container(),
             ),
-            RippleShaderWrap(
-              params: ShaderParams(values: {'gradientAngle': 110.41, 'gradientScale': 0.6, 'gradientOffset': -0.24, 'noiseDensity': 160.7, 'noiseIntensity': 0.65, 'stippleStrength': 0.0, 'ditherStrength': 3.66, 'ditherScale': 0.4, 'animSpeed': 0.0, 'colorCount': 2.0, 'softness': 0.0, 'exposure': 1.0, 'contrast': 1.0}, colors: {'color0': Color(0xFFEBC8D8), 'color1': Color(0xFF738CBF), 'color2': Color(0x00808080), 'color3': Color(0x00808080), 'color4': Color(0x00808080), 'color5': Color(0x00808080), 'color6': Color(0x00808080), 'color7': Color(0x00808080), 'color8': Color(0x00808080), 'color9': Color(0x00808080)}),
-              animationMode: ShaderAnimationMode.continuous,
+            Container(
               child: Container(),
             ),
             KuwaharaShaderWrap(
@@ -158,7 +155,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   ..setFloat(2.0);
               },
               animationMode: (_ffShaderAnimRunning['9010'] ?? false) ? ShaderAnimationMode.explicit : ShaderAnimationMode.implicit,
-              animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (1500.0).round()), curve: Curves.bounceOut, delay: Duration(milliseconds: (250.0).round()), loop: true, reverse: true, invert: true, rangeStart: 0.10, rangeEnd: 0.82),
+              animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (1500.0).round()), curve: Curves.bounceOut, delay: Duration(milliseconds: (250.0).round()), loop: true, reverse: true, invert: true, rangeStart: 0.1, rangeEnd: 0.825),
               cache: true,
               child:
                 Text('Glowing',
@@ -175,9 +172,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               animationMode: ShaderAnimationMode.continuous,
               child: Container(),
             ),
-            SmokeShaderWrap(
-              params: ShaderParams(values: {'angle': 90.0, 'scale': 1.0, 'offset': 0.0, 'noiseScale': 6.0, 'edgeWidth': 0.25, 'glowIntensity': 2.5, 'speed': 0.2}, colors: {'smokeColor': Color(0xFFC8C8D2)}),
-              animationMode: ShaderAnimationMode.continuous,
+            Container(
               child: Container(),
             ),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), child:
@@ -216,11 +211,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   height: 200.0,
                   params: ShaderParams(values: {'planeOffset': 0.0, 'furThickness': 0.3, 'furNoiseStrength': 0.1, 'furNoiseScale': 50.0, 'furWaveAmplitude': 0.04, 'furWaveFreqX': 4.0, 'furWaveFreqY': 15.0, 'furAnimationSpeed': 3.0, 'keyLightDirX': 1.28, 'keyLightDirY': -0.17, 'keyLightDirZ': -1.16, 'keyLightIntensity': 0.37, 'fillLightDirX': -0.8, 'fillLightDirY': -0.2, 'fillLightDirZ': -70.0, 'fillLightIntensity': 0.21, 'rimLightDirX': -0.69, 'rimLightDirY': -3.38, 'rimLightDirZ': 3.26, 'rimLightIntensity': 0.46, 'gradientEps': 0.07, 'waveletSpeed': 1.43, 'waveletFreq': 6.98, 'waveletAmplitude': 0.1, 'waveletDecay': 1.76, 'waveletWidth': 0.59}, colors: {'bgColor': Color(0xFF202329), 'keyLightColor': Color(0xFFFFF2E6), 'fillLightColor': Color(0xFFE6F2FF), 'rimLightColor': Color(0xFFFFFFFF), 'furColor': Color(0xFFFFE6CC)}),
                   animationMode: ShaderAnimationMode.implicit,
-                  time: 7.12,
+                  time: 7.125,
                   cache: true,
                   interactive: false,
                   persistTaps: true,
-                  tapConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (800.0).round()), curve: Curves.easeInOut, delay: Duration(milliseconds: (120.5).round()), reverse: true, invert: false, rangeStart: 0.20000000298023224, rangeEnd: 0.8999999761581421),
+                  tapConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (800.0).round()), curve: Curves.easeInOut, delay: Duration(milliseconds: (120.5).round()), reverse: true, invert: false, rangeStart: 0.2, rangeEnd: 0.9),
                 );
               },
             ),
@@ -242,18 +237,15 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   height: 200.0,
                   params: ShaderParams(values: {'gradientAngle': 110.03, 'gradientScale': 0.85, 'gradientOffset': 0.01, 'noiseIntensity': 0.46, 'ditherStrength': 0.0, 'ditherScale': 1.0, 'animSpeed': 0.91, 'noiseScale': 15.28, 'noiseContrast': 3.0, 'colorCount': 2.0, 'softness': 0.74, 'exposure': 1.0, 'contrast': 1.0, 'bumpStrength': 0.0, 'lightDirX': 0.6, 'lightDirY': 0.4, 'lightDirZ': 1.0, 'lightIntensity': 1.1, 'ambient': 0.35, 'specular': 0.3, 'shininess': 24.0, 'metallic': 0.0, 'roughness': 0.5, 'edgeFade': 0.0, 'edgeFadeMode': 0.0}, colors: {'color0': Color(0xFF2592F4), 'color1': Color(0xFFF2FCFC), 'color2': Color(0xFF141885), 'color3': Color(0x00808080), 'color4': Color(0x00808080), 'color5': Color(0x00808080), 'color6': Color(0x00808080), 'color7': Color(0x00808080), 'color8': Color(0x00808080), 'color9': Color(0x00808080)}),
                   animationMode: ShaderAnimationMode.explicit,
-                  animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (1500.0).round()), curve: Curves.bounceOut, delay: Duration(milliseconds: (250.0).round()), loop: true, reverse: true, invert: true, rangeStart: 0.10, rangeEnd: 0.82),
+                  animationConfig: ShaderAnimationConfig(duration: Duration(milliseconds: (1500.0).round()), curve: Curves.bounceOut, delay: Duration(milliseconds: (250.0).round()), loop: true, reverse: true, invert: true, rangeStart: 0.1, rangeEnd: 0.825),
                 );
               },
             ),
             LayoutBuilder(
               builder: (context, constraints) {
-                return GrittyGradientShaderFill(
+                return Container(
                   width: 200.0,
                   height: 200.0,
-                  params: ShaderParams(values: {'frequency': 1.5, 'numWaves': 5.0, 'amplitude': 1.0, 'speed': 1.0, 'origin1X': 1.0, 'origin1Y': -1.0, 'origin2X': -1.0, 'origin2Y': 1.0, 'originScale': 1.5}, colors: {'bgColor': Color(0xFF202329)}),
-                  animationMode: ShaderAnimationMode.continuous,
-                  cache: true,
                 );
               },
             ),
@@ -288,7 +280,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                     shader.setFloat(idx++, time);
                   },
                   animationMode: ShaderAnimationMode.implicit,
-                  time: 3.00,
+                  time: 3.0,
                   cache: true,
                 );
               },
@@ -297,8 +289,8 @@ class _HomePageWidgetState extends State<HomePageWidget> {
               LayoutBuilder(
                 builder: (context, constraints) {
                   return LiquidPatinaShaderFill(
-                    width: 50.0,
-                    height: 200.0,
+                    width: MediaQuery.sizeOf(context).width * 0.50,
+                    height: (FFAppState().value).toDouble(),
                     params: ShaderParams(values: {'rotAngle': 0.78, 'patternScale': 1.2, 'timeScale': 0.05, 'warpFreqInner': 3.0, 'warpFreqMiddle': 2.0, 'warpFreqHigh': 1.3, 'seed': 19.37, 'sampleEps': 0.003, 'ambientGain': 0.1, 'rimGain': 0.0, 'edgeGain': 3.11, 'paletteStops': 4.0}, colors: {'edgeTint': Color(0xFFFFC099), 'color0': Color(0xFF00008A), 'color1': Color(0xFFA70000), 'color2': Color(0xFF000000), 'color3': Color(0xFFFCAA25), 'color4': Color(0xFFE66626), 'color5': Color(0xFFFFBF59), 'color6': Color(0xFFFFEB99), 'color7': Color(0xFFFFF7D9), 'color8': Color(0xFFB3CCFF), 'color9': Color(0xFF40598C)}),
                     animationMode: ShaderAnimationMode.continuous,
                     cache: true,

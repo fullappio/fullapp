@@ -5,8 +5,8 @@
 //! only. ChatPreview (a chat in a list of chats) is a ListTile: the initial of the name in a CircleAvatar, the name, the
 //! last message, the time 12:30.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the hint and bubble colour of ChatPage / GenUIChat aren't exported; a
-//! ChatPreview's initial is the stored name's even when the name comes from a variable, and its time is always 12:30.
+//! Kept (PLAN_MIGRATION.md, bugs): the hint and bubble colour of ChatPage / GenUIChat aren't exported (the chat is an
+//! online service); a ChatPreview's time is always 12:30 (its last message's, online). Its initial follows the name's variable.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
@@ -37,7 +37,7 @@ pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
 
 pub static PREVIEW: WidgetSpec = WidgetSpec {
     kind: Kind::ChatPreview,
-    description: "A chat in a list of chats (ChatPreview), exported as a ListTile: the title's initial in a CircleAvatar, the title (Title Medium), the subtitle (the last message), the time 12:30 and the tileColor.",
+    description: "A chat in a list of chats (ChatPreview), exported as a ListTile: the title's initial in a CircleAvatar, the title (Title Medium), the subtitle (the last message), the time 12:30 (the last message's time is the online chat's) and the tileColor.",
     props: &PREVIEW_PROPS,
     rules: super::no_rules,
     panel: &PREVIEW_PANEL,
@@ -58,7 +58,7 @@ static PREVIEW_PROPS: [PropSpec; 3] = [
         fields: &["text"], get: |p| json!(p.text), set: |p, v| { p.text = from("title", v)?; Ok(()) } },
     PropSpec { name: "subtitle", label: "Last message", ty: PropType::Text, optional: false, help: "the last message (ListTile's subtitle)", binding: Some("label"),
         fields: &["label"], get: |p| json!(p.label), set: |p, v| { p.label = from("subtitle", v)?; Ok(()) } },
-    PropSpec { name: "tileColor", label: "Tile Color", ty: PropType::Color, optional: true, help: "the ListTile's tileColor; no row in the panel; null: transparent", binding: Some("fill"),
+    PropSpec { name: "tileColor", label: "Tile Color", ty: PropType::Color, optional: true, help: "the ListTile's tileColor (Tile Color); null: transparent", binding: Some("fill"),
         fields: &["fill"], get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("tileColor", v)?; Ok(()) } },
 ];
 
@@ -77,15 +77,18 @@ fn chat_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     crate::bindings::row(ui, "Bubble Color", k, id, ctx.bindings, choices, |ui| color_field(ui, ("ch", id), &mut p.fill, theme, false));
 }
 
+/// Name, Last message and Tile Color, each with its ⚙ (the variables "text", "label" and "fill" the export reads).
 fn preview_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let (k, id, choices) = (ctx.kind, ctx.id, ctx.choices);
+    use crate::model::VarType;
+    let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let p = &mut *ctx.props;
-    crate::bindings::row(ui, "Name", k, id, ctx.bindings, choices, |ui| {
+    crate::bindings::row_keyed(ui, "Name", id, "text", VarType::String, ctx.bindings, choices, |ui| {
         ui.text_edit_singleline(&mut p.text);
     });
-    crate::bindings::row(ui, "Last message", k, id, ctx.bindings, choices, |ui| {
+    crate::bindings::row_keyed(ui, "Last message", id, "label", VarType::String, ctx.bindings, choices, |ui| {
         ui.text_edit_singleline(&mut p.label);
     });
+    crate::bindings::row_keyed(ui, "Tile Color", id, "fill", VarType::Color, ctx.bindings, choices, |ui| color_field(ui, ("cp", id), &mut p.fill, theme, false));
 }
 
 /// A ChatPage's stand-in: "Chat", its stored height.
@@ -102,7 +105,11 @@ pub fn gen_ui_chat_code(g: &Gen, n: &Node) -> Call {
 /// Text('12:30'), tileColor: …)` on one line.
 pub fn preview_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let initial = Call::new("Text").inline(g.text(&p.text.chars().next().map(|c| c.to_string()).unwrap_or_default()));
+    // The name's first letter, or the variable's (⚙) at run time.
+    let initial = match crate::bindings::dart_value(g.project, p, "text") {
+        Some(v) => Call::new("Text").inline(format!("({v}).toString().characters.take(1).toString()")),
+        None => Call::new("Text").inline(g.text(&p.text.chars().next().map(|c| c.to_string()).unwrap_or_default())),
+    };
     Call::new("ListTile").one_line()
         .arg_call("leading", Call::new("CircleAvatar").arg_call("child", initial))
         .arg_call("title", Call::new("Text").inline(g.bound_text(p, "text", &p.text)).arg("style", style("Title Medium")))
@@ -157,5 +164,17 @@ mod tests {
         assert_eq!((&view["props"]["hintText"], &view["props"]["bubbleColor"]), (&json!("Say hi"), &json!("#123456")));
         let e = set(&mut p, preview_id, json!({ "title": 3 })).unwrap_err();
         assert!(e.contains("\"title\" can't be"), "{e}");
+    }
+
+    /// A name from a variable gives the avatar the variable's first letter, not the stored name's.
+    #[test]
+    fn a_bound_name_gives_its_initial() {
+        let mut p = Project::blank("Chats");
+        p.app_state.push(crate::model::Variable::new("name", crate::model::VarType::String, "Ada"));
+        let mut preview = Node::new(Kind::ChatPreview);
+        preview.props.bindings.insert("text".into(), serde_json::from_value(json!({ "source": "AppState", "name": "name" })).unwrap());
+        p.pages[0].root.children.push(preview);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("ListTile(leading: CircleAvatar(child: Text((FFAppState().name).toString().characters.take(1).toString())), title: Text(FFAppState().name,"), "{code}");
     }
 }

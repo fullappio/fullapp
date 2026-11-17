@@ -74,7 +74,12 @@ pub fn uses_blur_hash(project: &Project) -> bool {
 
 /// Whether any image keeps network pictures in the cache (the export then depends on cached_network_image).
 pub fn uses_cached_images(project: &Project) -> bool {
-    fn walk(n: &Node) -> bool { (matches!(n.kind, Kind::Image | Kind::CircleImage) && n.props.form.cached && crate::media::is_remote(n.props.image_path.trim())) || n.children.iter().any(walk) }
+    fn walk(n: &Node) -> bool {
+        (matches!(n.kind, Kind::Image | Kind::CircleImage) && n.props.form.cached && crate::media::is_remote(n.props.image_path.trim()))
+            // A Static Map with Cached on (crate::widgets::static_map).
+            || (n.kind == Kind::StaticMap && crate::widget_specs::on(&n.props, n.kind, "cached"))
+            || n.children.iter().any(walk)
+    }
     project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(walk)
 }
 

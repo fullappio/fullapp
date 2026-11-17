@@ -63,7 +63,9 @@ pub fn pick_files() -> Option<Vec<PathBuf>> {
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
-    let metadata = std::fs::metadata(path).map_err(|e| format!("Image unavailable: {e}"))?;
+    // A custom shader's .frag file (Shader Asset) is a shader, not an image.
+    let what = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("frag")) { "Shader" } else { "Image" };
+    let metadata = std::fs::metadata(path).map_err(|e| format!("{what} unavailable: {e}"))?;
     if metadata.len() > MAX_BYTES {
         return Err("Image exceeds 40 MB".into());
     }

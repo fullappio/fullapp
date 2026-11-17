@@ -1,20 +1,21 @@
 //! PlacePicker in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): its button, FFButtonWidget with
-//! FFButtonOptions (size, colours, elevation, border, radius, the icon's padding, Max Lines), its text in the text block
-//! (props of crate::widgets::text, editor right::text_block without Styling, Max Lines beside Text Align) and its icon
-//! (the Material icon's name, "" for none, its size and colour). No package or helper class: the button doesn't pick a
-//! place yet (onPressed is empty). Its rows are spec rows (`ROWS`); Width and Height are the rows' own "w" / "h"
-//! (`spec_size_prop!`), not the stored `width` / `height` of a new picker (200 × 40, no row, never exported).
+//! FFButtonOptions (size or its ⚙, colours, elevation, border, radius, the icon's padding, Max Lines, Text Align, Text
+//! Overflow Replacement), its text in the text block (props of crate::widgets::text, editor right::text_block without
+//! Styling, Max Lines beside Text Align) and its icon (the Material icon's name, "" for none, its size and colour). No
+//! package or helper class: the button doesn't pick a place (onPressed is empty: picking needs Google's Places service,
+//! online). Its rows are spec rows (`ROWS`); Width and Height are the rows' own "w" / "h" (`spec_size_prop!`, an emptied
+//! one is the row's default), not the stored `width` / `height` of a new picker (200 × 40, no row, never exported).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Width and Height aren't exported; Text Align and Text Overflow
-//! Replacement aren't exported. An icon from a String variable keeps the icon set (it was written as it is,
-//! `Icon(FFAppState().name, …)`, which Dart refuses).
+//! Kept as they were (PLAN_MIGRATION.md, bugs): italic, underline and strikethrough (the agent's) are exported though the
+//! panel has no Styling row (as the original's). An icon from a String variable keeps the icon set (it was written as it
+//! is, `Icon(FFAppState().name, …)`, which Dart refuses).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{color, edge, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, VarType};
+use crate::model::{ColorRef, Kind, Node, Props, TextAlignment, VarType};
 use crate::widget_specs::{h, head, head_var, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -45,8 +46,8 @@ pub(crate) static ROWS: &[R] = &[
 ];
 
 static PROPS: [PropSpec; 27] = [
-    spec_size_prop!("buttonWidth", "Width", "w", "FFButtonOptions' width: a number, \"<n>%\" of the screen or \"inf\"; null: 200; \"\": 0; its ⚙ isn't exported"),
-    spec_size_prop!("buttonHeight", "Height", "h", "FFButtonOptions' height: a number, \"<n>%\" of the screen or \"inf\"; null: 40; \"\": 0; its ⚙ isn't exported"),
+    spec_size_prop!("buttonWidth", "Width", "w", "FFButtonOptions' width: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 200"),
+    spec_size_prop!("buttonHeight", "Height", "h", "FFButtonOptions' height: a number, \"<n>%\" of the screen or \"inf\"; null or \"\": 40"),
     // Not `color` (the stored one is the text's) nor `elevation`, `radius` (other stored fields).
     spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "the button's colour; null: Primary; \"\": transparent"),
     spec_prop!("buttonElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "FFButtonOptions' elevation; null: 0"),
@@ -65,9 +66,9 @@ static PROPS: [PropSpec; 27] = [
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..ITALIC },
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..UNDERLINE },
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..LINE_THROUGH },
-    PropSpec { help: "shown in the panel; not exported", ..TEXT_ALIGN },
+    PropSpec { help: "FFButtonOptions' textAlign", ..TEXT_ALIGN },
     SHADOWS,
-    PropSpec { help: "shown in the panel; not exported", ..OVERFLOW },
+    PropSpec { help: "FFButtonOptions' overflow", ..OVERFLOW },
     spec_prop!("maxLines", "Max Lines", PropType::Integer, SpecValue::Number, "max_lines", Some("max_lines"), "the text's lines at most; null, \"\" or below 1: no limit"),
     // Not `icon` nor `iconSize`'s stored field: the stored ones are a Button's.
     spec_prop!("buttonIcon", "Icon", PropType::Text, SpecValue::Text, "icon", Some("icon"), "a Material icon's name; \"\": no icon; null: place"),
@@ -78,6 +79,19 @@ static PROPS: [PropSpec; 27] = [
 
 /// The Button Default Style section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
+
+/// A size row of a widget's spec (Width "w", Height "h"…) as Dart: its variable (⚙) as a double, the row's default once
+/// emptied, else `widget_specs::dim` (a number, a share of the screen, double.infinity).
+pub(crate) fn spec_dim(g: &Gen, p: &Props, k: Kind, key: &str) -> String {
+    use crate::widget_specs as ws;
+    if let Some(v) = crate::bindings::dart_value(g.project, p, key) { return format!("({v}).toDouble()"); }
+    if ws::raw(p, k, key).trim().is_empty() {
+        let mut unset = p.clone();
+        unset.spec.remove(key);
+        return ws::dim(&unset, k, key);
+    }
+    ws::dim(p, k, key)
+}
 
 /// `FFButtonWidget(onPressed: () async {}, text: …, icon: …, options: FFButtonOptions(…))` on one line: Max Lines (or
 /// its variable) last in the options when set.
@@ -101,8 +115,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         None => "null".into(),
     };
     let mut options = Call::new("FFButtonOptions")
-        .arg("width", ws::dim(p, k, "w"))
-        .arg("height", ws::dim(p, k, "h"))
+        .arg("width", spec_dim(g, p, k, "w"))
+        .arg("height", spec_dim(g, p, k, "h"))
         .arg("color", fill)
         .arg("textStyle", text_style)
         .arg("elevation", format!("{:.1}", g.number(p, "elevation", ws::num(p, k, "elevation"))))
@@ -110,6 +124,11 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius"))))
         .arg("iconPadding", edge(&ws::pad(p, k, "btn_pad")));
     if let Some(v) = max_lines { options = options.arg("maxLines", v); }
+    // Text Align and Text Overflow Replacement of the text block (FFButtonOptions' textAlign, overflow).
+    if p.text_align != TextAlignment::Start {
+        options = options.arg("textAlign", format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
+    }
+    if let Some(mode) = p.text_overflow { options = options.arg("overflow", mode.dart()); }
     Call::new("FFButtonWidget")
         .one_line()
         .arg("onPressed", "() async {}")
@@ -160,5 +179,22 @@ mod tests {
             iconPadding: EdgeInsets.all(0.0))),"));
         let e = set(&mut p, json!({ "iconPadding": "wide" })).unwrap_err();
         assert!(e.contains("\"iconPadding\" can't be \"wide\""), "{e}");
+    }
+
+    /// The ⚙ of Width and Height reach FFButtonOptions as doubles; an emptied Width is the row's 200; Text Align and Text
+    /// Overflow Replacement are FFButtonOptions' textAlign and overflow.
+    #[test]
+    fn size_variables_align_and_overflow_are_exported() {
+        let mut p = Project::blank("Picker");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Integer, "4"));
+        let mut picker = Node::new(Kind::PlacePicker);
+        picker.props.bindings.insert("h".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value" })).unwrap());
+        picker.props.spec.insert("w".into(), String::new());
+        picker.props.text_align = crate::model::TextAlignment::Center;
+        picker.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        p.pages[0].root.children.push(picker);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("options: FFButtonOptions(width: 200.0, height: (FFAppState().value).toDouble(), color:"), "{code}");
+        assert!(code.contains("iconPadding: EdgeInsets.all(0.0), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis)),"), "{code}");
     }
 }

@@ -46,10 +46,10 @@ class _SpecialGWidgetState extends State<SpecialGWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         FFEmbed(kind: 'Live broadcast', url: '', height: 200.0),
-        FFEmbed(kind: 'Ad banner', url: '', height: 50.0),
+        FFEmbed(kind: 'Ad banner', url: '', width: double.infinity, height: 50.0),
         FFEmbed(kind: 'Chat', url: '', height: 420.0),
         FFEmbed(kind: 'AI chat', url: '', height: 420.0),
-        ListTile(leading: CircleAvatar(child: Text('S')), title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleMedium), subtitle: Text('See you tomorrow!'), trailing: const Text('12:30'), tileColor: FlutterFlowTheme.of(context).secondaryBackground),
+        ListTile(leading: CircleAvatar(child: Text((FFAppState().name).toString().characters.take(1).toString())), title: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleMedium), subtitle: Text('See you tomorrow!'), trailing: const Text('12:30'), tileColor: FlutterFlowTheme.of(context).secondaryBackground),
       ],
     );
   }

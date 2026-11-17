@@ -4299,7 +4299,7 @@ mod tests {
     }
 
     /// `FlowApp::issues()` for GoogleMaps, StaticMaps, PlacePickers, LanguageSelectors and Calendars, as they came before
-    /// the five moved to the registry (none of them has a rule of its own): the checks around them (an unknown
+    /// the five moved to the registry (a StaticMap without an API key has a warning of its own since): the checks around them (an unknown
     /// Visibility variable, an action without a page, the semantic label warning, a focus border without width or
     /// colour) on each kind, and the project above (its data types and marker sources).
     #[test]
@@ -4310,7 +4310,11 @@ mod tests {
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(full, None);
         let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
-        assert_eq!(got, ["2 Navigate To has no page selected Some(9307)"], "\n{got:#?}");
+        // A static map without a Mapbox API Key (nor its ⚙): a warning each (crate::widgets::static_map's rule).
+        let mut expected: Vec<String> = [9241, 9243, 9244, 9245, 9246, 9247, 9248, 9249, 9250, 9251, 9252, 9253, 9254].iter()
+            .map(|id| format!("1 Static Map has no Mapbox API Key: please enter a valid API Key. Some({id})")).collect();
+        expected.push("2 Navigate To has no page selected Some(9307)".into());
+        assert_eq!(got, expected, "\n{got:#?}");
         let mut p = specialised_e_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
         let mut kids = vec![];
@@ -4340,6 +4344,7 @@ mod tests {
         "2 Focus border width is not set Some(9902)",
         "2 Focus border color is not set Some(9902)",
         "1 StaticMapOne has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget. Some(9902)",
+        "1 Static Map has no Mapbox API Key: please enter a valid API Key. Some(9902)",
         "2 Navigate To has no page selected Some(9903)",
         "1 Visibility uses an unknown variable \"missing\" Some(9903)",
         "2 Focus border width is not set Some(9903)",
@@ -4493,8 +4498,8 @@ mod tests {
         p
     }
 
-    /// Charts in their main states, the whole page file, a component, flutter_flow_widgets.dart (FFChart, written
-    /// whatever the page) and pubspec.yaml (fl_chart), as the generator wrote them before Chart moved to the registry.
+    /// Charts in their main states, the whole page file, a component, flutter_flow_widgets.dart (no chart class:
+    /// the page draws fl_chart) and pubspec.yaml (fl_chart), as the generator wrote them before Chart moved to the registry.
     #[test]
     fn chart_widgets_export_as_before() {
         let p = chart_project();
@@ -4924,9 +4929,9 @@ mod tests {
         let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // The custom shaders' files are missing (a check of the project's media, not of the shaders).
         let expected = [
-        "2 Wave Lines.frag: Image unavailable (no file at /flowcraft-missing/Wave Lines.frag) None",
-        "2 glow.frag: Image unavailable (no file at /flowcraft-missing/glow.frag) None",
-        "2 noise.frag: Image unavailable (no file at /flowcraft-missing/noise.frag) None",
+        "2 Wave Lines.frag: Shader unavailable (no file at /flowcraft-missing/Wave Lines.frag) None",
+        "2 glow.frag: Shader unavailable (no file at /flowcraft-missing/glow.frag) None",
+        "2 noise.frag: Shader unavailable (no file at /flowcraft-missing/noise.frag) None",
         ];
         assert_eq!(got, expected, "\n{got:#?}");
         let mut p = shaders_project();
@@ -5181,6 +5186,7 @@ mod tests {
         "2 Custom widget 'Gone' has no definition None",
         "2 Unnamed: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",
         "2 Child Widget \"old footer\" references a parameter that no longer exists. Delete this node or re-add the parameter. None",
+        "1 Custom widget 'Hidden' is excluded from compilation: the export leaves an empty space. Some(9207)",
         "2 Component \"ProductCard\" on HomePage references child widget slot \"gone\" that no longer exists. Some(9313)",
         "2 A component instance points to a deleted component Some(9303)",
         ];

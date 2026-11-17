@@ -350,7 +350,7 @@ pub const GOOGLE_MAP_HELPER: &str = r##"
 /// Google Map (right/googlemap): google_maps_flutter with the panel's settings; the map styles
 /// are the original's (Silver, Retro, Dark, Night, Aubergine).
 class FFGoogleMap extends StatefulWidget {
-  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.centerOnMarkerTap = true});
+  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.centerOnMarkerTap = true, this.onCameraIdle});
   final double lat;
   final double lng;
   final double zoom;
@@ -369,6 +369,7 @@ class FFGoogleMap extends StatefulWidget {
   final List<LatLng> markers;
   final double markerHue;
   final bool centerOnMarkerTap;
+  final VoidCallback? onCameraIdle;
 
   @override
   State<FFGoogleMap> createState() => _FFGoogleMapState();
@@ -405,6 +406,7 @@ class _FFGoogleMapState extends State<FFGoogleMap> {
           compassEnabled: widget.compass,
           mapToolbarEnabled: widget.toolbar,
           trafficEnabled: widget.traffic,
+          onCameraIdle: widget.onCameraIdle,
           gestureRecognizers: widget.gesturePreference
               ? <Factory<OneSequenceGestureRecognizer>>{Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())}
               : const <Factory<OneSequenceGestureRecognizer>>{},

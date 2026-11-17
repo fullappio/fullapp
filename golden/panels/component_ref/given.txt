@@ -179,11 +179,10 @@ text 1153 1542 e6e7eaff "#123456"
 rect 1149 1566 109.7 24 fill 1e2024ff stroke 1 333c43ff
 text 1157 1571 b4b4b4ff "Set from Variable"
 text 1149 1596 e6e7eaff "onBuy  [Action]"
-rect 1149 1617 328 20 fill 16191dff stroke 1 333c43ff
-text 1153 1619 e6e7eaff ""
-rect 1149 1643 109.7 24 fill 1e2024ff stroke 1 333c43ff
-text 1157 1648 b4b4b4ff "Set from Variable"
-line 1149 1678 1477 1678 1 2a2c31ff
+rect 1149 1617 125.1 24 fill 1e2024ff stroke 1 333c43ff
+shape 1254.2 1625.9 9.8 6.3
+text 1157 1621 b4b4b4ff "Not connected"
+line 1149 1652 1477 1652 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"

@@ -34,13 +34,15 @@ enum PageTransitionType { fade, rightToLeft, leftToRight, topToBottom, bottomToT
 
 /// Stand-in for media and online widgets (video, maps, web views, chat): shows what it is and opens its link.
 class FFEmbed extends StatelessWidget {
-  const FFEmbed({super.key, required this.kind, this.url = '', this.height = 200});
+  const FFEmbed({super.key, required this.kind, this.url = '', this.width, this.height = 200});
   final String kind;
   final String url;
-  final double height;
+  final double? width;
+  final double? height;
 
   @override
   Widget build(BuildContext context) => Container(
+        width: width,
         height: height,
         decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
         child: Center(
@@ -110,31 +112,6 @@ class _FFSwipeableStackState extends State<FFSwipeableStack> {
           ]);
         }),
       ),
-    );
-  }
-}
-
-class FFChart extends StatelessWidget {
-  const FFChart({super.key, this.type = 'Bar', required this.values, this.color = Colors.indigo, this.height = 220});
-  final String type;
-  final List<double> values;
-  final Color color;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final max = values.fold<double>(1, (a, b) => a > b ? a : b);
-    return SizedBox(
-      height: height,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        for (final v in values)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: FractionallySizedBox(heightFactor: v / max, child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)))),
-            ),
-          ),
-      ]),
     );
   }
 }
@@ -240,7 +217,7 @@ class FFCreditCardForm extends StatelessWidget {
 }
 
 class FFButtonOptions {
-  const FFButtonOptions({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines});
+  const FFButtonOptions({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines, this.textAlign, this.overflow});
   final BorderSide? hoverBorderSide;
   final double? hoverElevation;
   final Color? iconColor;
@@ -259,6 +236,8 @@ class FFButtonOptions {
   final BorderSide? borderSide;
   final BorderRadius? borderRadius;
   final int? maxLines;
+  final TextAlign? textAlign;
+  final TextOverflow? overflow;
 }
 
 class FFButtonWidget extends StatefulWidget {
@@ -308,7 +287,7 @@ class _FFButtonWidgetState extends State<FFButtonWidget> {
     );
     final Widget label = loading
         ? SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2, color: options.textStyle?.color))
-        : Text(widget.text, style: options.textStyle, maxLines: options.maxLines);
+        : Text(widget.text, style: options.textStyle, maxLines: options.maxLines, textAlign: options.textAlign, overflow: options.overflow);
     Widget? icon = widget.icon;
     if (icon != null && options.iconColor != null) icon = IconTheme.merge(data: IconThemeData(color: options.iconColor), child: icon);
     if (icon != null && options.iconPadding != null) icon = Padding(padding: options.iconPadding!, child: icon);

@@ -141,7 +141,7 @@ text 1461.5 963.5 969aa1ff "\u{e06f}"
 line 1149 994 1477 994 1 2a2c31ff
 text 1149 1013 e6e7eaff "AdBanner Properties"
 text 1461.5 1013.5 969aa1ff "\u{e06d}"
-text 1149 1039 e6e7eaff "Ads need an ad account; the canvas shows a 320×50 stand-in."
+text 1149 1039 e6e7eaff "Ads need an ad account; the canvas and the export show a stand-in of the banner's size."
 line 1149 1080 1477 1080 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
