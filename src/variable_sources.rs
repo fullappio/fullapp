@@ -1518,7 +1518,8 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     } else {
         ""
     };
-    let tables = format!("{tables}{shader_flags}");
+    // The controllers the widget actions reach (actions::controller_fields).
+    let tables = format!("{tables}{shader_flags}{}", crate::actions::controller_fields(project, root));
     // The Expandables' controllers (ExpandableCodeGen: ExpandableNotifier's controller, which Toggle Expandable
     // toggles), disposed with the page.
     let mut has_expandable = calls.contains("toggle_expandable");

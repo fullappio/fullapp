@@ -801,14 +801,25 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
     // Font Size, Line Height and Letter Spacing carry ⚙ (right/strips/audioplayer, placepicker).
     // An unset size shows the theme style's (right/strips/audioplayer "20.0", placepicker "16.0").
     let style_size = theme.styles.iter().find(|s| s.name == p.style).map(|s| s.size).unwrap_or(14.0);
+    // A ProgressBar's `color` is its Progress Color: its text's colour is its own (spec "text_color", ⚙ "text_color").
+    let mut text_color = (k == Kind::ProgressBar).then(|| crate::widget_specs::decode_color(p.spec.get("text_color").map(String::as_str).unwrap_or("")));
     let (font_size, color) = (&mut p.font_size, &mut p.color);
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Font Size", id, "font_size", VarType::Double, bindings, choices, |ui| {
             let mut shown = if *font_size > 0.0 { *font_size } else { style_size };
             if number_box(ui, ("tb-size", id), &mut shown) && shown != style_size { *font_size = shown; }
         });
-        crate::bindings::row(&mut cols[1], "Text Color", k, id, bindings, choices, |ui| color_chip(ui, ("tb-color", id), color, theme, ColorRef::None));
+        match text_color.as_mut() {
+            Some(text_color) => crate::bindings::row_keyed(&mut cols[1], "Text Color", id, "text_color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("tb-color", id), text_color, theme, ColorRef::None)),
+            None => crate::bindings::row(&mut cols[1], "Text Color", k, id, bindings, choices, |ui| color_chip(ui, ("tb-color", id), color, theme, ColorRef::None)),
+        }
     });
+    if let Some(c) = text_color {
+        let stored = crate::widget_specs::encode_color(&c);
+        if p.spec.get("text_color").map(String::as_str).unwrap_or("") != stored {
+            if stored.is_empty() { p.spec.remove("text_color"); } else { p.spec.insert("text_color".into(), stored); }
+        }
+    }
     let b = &mut p.button;
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Line Height", id, "line_height", VarType::Double, bindings, choices, |ui| { number_box(ui, ("tb-line", id), &mut b.line_height); });

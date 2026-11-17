@@ -6,7 +6,7 @@
 //! An old project's Scale slider (the stored `value`, kept as a stored field) still counts: while Transform Type isn't
 //! set, a value other than 1 and 0 makes it a Scale of that value; while Scale isn't set, it is the scale.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Rotate and Scale are shown and saved, never exported. Translate
+//! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Rotate and Scale are exported (they were shown and saved only). Translate
 //! X / Y from variables are written in an `Offset(…)` without `const` (it was `const Offset(…)`, which isn't Dart).
 
 use super::panel::{Editor, PanelCtx, Row};
@@ -50,9 +50,9 @@ static PROPS: [PropSpec; 7] = [
     spec_prop!("transformType", "Transform Type", PropType::Choice(&["rotate", "scale", "translate"]), SpecValue::Choice(TYPES), "type", None,
         "Transform.rotate, Transform.scale or Transform.translate; null: rotate (or scale, for an old project whose stored `value` isn't 1 or 0)"),
     spec_prop!("angleDegrees", "Rotate (degree)", PropType::Number, SpecValue::Number, "rotate", Some("rotate"),
-        "with rotate: the angle in degrees (Transform.rotate's angle in radians, AnimatedRotation's turns); null: 0; its ⚙ isn't exported"),
+        "with rotate: the angle in degrees (Transform.rotate's angle in radians, AnimatedRotation's turns); null: 0"),
     spec_prop!("scale", "Scale", PropType::Number, SpecValue::Number, "scale", Some("scale"),
-        "with scale; null: 1 (or an old project's stored `value`); its ⚙ isn't exported"),
+        "with scale; null: 1 (or an old project's stored `value`)"),
     spec_prop!("dx", "Translate X", PropType::Number, SpecValue::Number, "dx", Some("dx"), "with translate: the horizontal offset; null: 0"),
     spec_prop!("dy", "Translate Y", PropType::Number, SpecValue::Number, "dy", Some("dy"), "with translate: the vertical offset; null: 0"),
     spec_prop!("alignment", "Transform Origin and Alignment", PropType::Choice(&["center", "topLeft", "topCenter", "topRight", "centerLeft", "centerRight", "bottomLeft", "bottomCenter", "bottomRight"]),
@@ -77,7 +77,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let animate = ws::on(p, k, "animate");
     let c = match kind.as_str() {
         "Scale" => {
-            let scale = if p.spec.contains_key("scale") || p.value == 0.0 { ws::num(p, k, "scale") } else { p.value };
+            let scale = g.number(p, "scale", if p.spec.contains_key("scale") || p.value == 0.0 { ws::num(p, k, "scale") } else { p.value });
             if animate {
                 Call::new("AnimatedScale").inline(format!("scale: {scale:.2}")).inline("duration: const Duration(milliseconds: 300)")
             } else {
@@ -92,10 +92,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         }
         _ => {
             let deg = ws::num(p, k, "rotate");
+            // Rotate (degree) from a variable (its ⚙): turned into turns / radians in Dart.
+            let bound = crate::bindings::dart_value(g.project, p, "rotate").map(|v| format!("({v}).toDouble()"));
             if animate {
-                Call::new("AnimatedRotation").inline(format!("turns: {:.4}", deg / 360.0)).inline("duration: const Duration(milliseconds: 300)")
+                let turns = bound.as_ref().map_or_else(|| format!("{:.4}", deg / 360.0), |v| format!("{v} / 360"));
+                Call::new("AnimatedRotation").inline(format!("turns: {turns}")).inline("duration: const Duration(milliseconds: 300)")
             } else {
-                Call::new("Transform.rotate").inline(format!("angle: {:.5}", deg.to_radians()))
+                let angle = bound.as_ref().map_or_else(|| format!("{:.5}", deg.to_radians()), |v| format!("{v} * 3.141592653589793 / 180"));
+                Call::new("Transform.rotate").inline(format!("angle: {angle}"))
             }
         }
     };
@@ -141,5 +145,25 @@ mod tests {
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("Transform.translate(offset: const Offset(12.0, -4.0),\n"));
         let e = set(&mut p, json!({ "transformType": "skew" })).unwrap_err();
         assert!(e.contains("\"transformType\" is one of rotate, scale, translate"), "{e}");
+    }
+
+    /// The ⚙ of Rotate (degree) and Scale are exported: the angle in radians / turns, the scale as a double.
+    #[test]
+    fn rotate_and_scale_from_variables_are_exported() {
+        let mut p = Project::blank("Transform");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "45"));
+        let transform = |ty: &str, key: &str, animate: bool| {
+            let mut n = Node::new(Kind::Transform);
+            n.props.spec.insert("type".into(), ty.into());
+            if animate { n.props.spec.insert("animate".into(), "true".into()); }
+            n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
+            n
+        };
+        p.pages[0].root.children = vec![transform("Rotate", "rotate", false), transform("Rotate", "rotate", true), transform("Scale", "scale", false), transform("Scale", "scale", true)];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Transform.rotate(angle: (FFAppState().value).toDouble() * 3.141592653589793 / 180,\n"), "{code}");
+        assert!(code.contains("AnimatedRotation(turns: (FFAppState().value).toDouble() / 360, duration: const Duration(milliseconds: 300),\n"), "{code}");
+        assert!(code.contains("Transform.scale(scale: (FFAppState().value).toDouble(),\n"), "{code}");
+        assert!(code.contains("AnimatedScale(scale: (FFAppState().value).toDouble(), duration: const Duration(milliseconds: 300),\n"), "{code}");
     }
 }

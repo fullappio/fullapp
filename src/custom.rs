@@ -549,7 +549,8 @@ pub fn arguments_ui(
                     })
                     .show_ui(ui, |ui| {
                         ui.selectable_value(value, String::new(), "Not connected");
-                        for trigger in Trigger::ALL {
+                        // On Accept is a DragTarget's own (a drop), not a custom widget's callback.
+                        for trigger in Trigger::ALL.into_iter().filter(|t| *t != Trigger::OnAccept) {
                             ui.selectable_value(value, trigger.label().into(), trigger.label());
                         }
                     });

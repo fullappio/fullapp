@@ -5,7 +5,7 @@
 pub const VIDEO_HELPER: &str = r#"
 /// Video Player (right/videoplayer): video_player with chewie's controls.
 class FFVideoPlayer extends StatefulWidget {
-  const FFVideoPlayer({super.key, required this.path, this.isAsset = false, this.width, this.height, this.aspectRatio, this.autoPlay = false, this.looping = true, this.showControls = true, this.allowFullScreen = true, this.allowPlaybackSpeedChanging = false});
+  const FFVideoPlayer({super.key, required this.path, this.isAsset = false, this.width, this.height, this.aspectRatio, this.autoPlay = false, this.looping = true, this.showControls = true, this.allowFullScreen = true, this.allowPlaybackSpeedChanging = false, this.pauseOnNavigate = true, this.lazyLoad = false});
   final String path;
   final bool isAsset;
   final double? width;
@@ -16,6 +16,10 @@ class FFVideoPlayer extends StatefulWidget {
   final bool showControls;
   final bool allowFullScreen;
   final bool allowPlaybackSpeedChanging;
+  /// Pause on Forward Navigation: pauses when a page opens over this one.
+  final bool pauseOnNavigate;
+  /// Load on Page Load off: the video loads (and plays) when its play button is pressed.
+  final bool lazyLoad;
 
   @override
   State<FFVideoPlayer> createState() => _FFVideoPlayerState();
@@ -24,15 +28,22 @@ class FFVideoPlayer extends StatefulWidget {
 class _FFVideoPlayerState extends State<FFVideoPlayer> {
   late final VideoPlayerController video = widget.isAsset ? VideoPlayerController.asset(widget.path) : VideoPlayerController.networkUrl(Uri.parse(widget.path));
   ChewieController? chewie;
+  bool loading = false;
+  Animation<double>? covered;
 
   @override
   void initState() {
     super.initState();
+    if (!widget.lazyLoad) load(widget.autoPlay);
+  }
+
+  void load(bool autoPlay) {
+    loading = true;
     video.initialize().then((_) {
       if (!mounted) return;
       setState(() => chewie = ChewieController(
             videoPlayerController: video,
-            autoPlay: widget.autoPlay,
+            autoPlay: autoPlay,
             looping: widget.looping,
             showControls: widget.showControls,
             allowFullScreen: widget.allowFullScreen,
@@ -42,8 +53,24 @@ class _FFVideoPlayerState extends State<FFVideoPlayer> {
     });
   }
 
+  // A page opening over this one runs the route's secondary animation forward.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context)?.secondaryAnimation;
+    if (route != covered) {
+      covered?.removeStatusListener(coveredChanged);
+      covered = route?..addStatusListener(coveredChanged);
+    }
+  }
+
+  void coveredChanged(AnimationStatus status) {
+    if (widget.pauseOnNavigate && status == AnimationStatus.forward && video.value.isInitialized) video.pause();
+  }
+
   @override
   void dispose() {
+    covered?.removeStatusListener(coveredChanged);
     chewie?.dispose();
     video.dispose();
     super.dispose();
@@ -53,7 +80,11 @@ class _FFVideoPlayerState extends State<FFVideoPlayer> {
   Widget build(BuildContext context) => SizedBox(
         width: widget.width,
         height: widget.height,
-        child: chewie == null ? const Center(child: CircularProgressIndicator()) : Chewie(controller: chewie!),
+        child: chewie != null
+            ? Chewie(controller: chewie!)
+            : loading
+                ? const Center(child: CircularProgressIndicator())
+                : Center(child: IconButton(iconSize: 56, icon: const Icon(Icons.play_circle_fill), onPressed: () => setState(() => load(true)))),
       );
 }
 "#;
@@ -61,8 +92,14 @@ class _FFVideoPlayerState extends State<FFVideoPlayer> {
 pub const AUDIO_HELPER: &str = r#"
 /// Audio Player (right/audioplayer): assets_audio_player with a play button and a seek bar.
 class FFAudioPlayer extends StatefulWidget {
-  const FFAudioPlayer({super.key, required this.url, this.isAsset = false, this.title = '', this.titleStyle, this.fillColor, this.playbackButtonColor, this.activeTrackColor, this.inactiveTrackColor, this.elevation = 0, this.durationTextStyle});
+  const FFAudioPlayer({super.key, required this.url, this.isAsset = false, this.title = '', this.titleStyle, this.fillColor, this.playbackButtonColor, this.activeTrackColor, this.inactiveTrackColor, this.elevation = 0, this.durationTextStyle, this.titleAlign, this.titleOverflow, this.pauseOnNavigate = true, this.playInBackground = 'disabledRestoreOnForeground'});
   final TextStyle? durationTextStyle;
+  final TextAlign? titleAlign;
+  final TextOverflow? titleOverflow;
+  /// Pause on Forward Navigation: pauses when a page opens over this one.
+  final bool pauseOnNavigate;
+  /// Play in Background: a PlayInBackground's name (enabled, disabled, disabledRestoreOnForeground).
+  final String playInBackground;
   final String url;
   final bool isAsset;
   final String title;
@@ -79,15 +116,33 @@ class FFAudioPlayer extends StatefulWidget {
 
 class _FFAudioPlayerState extends State<FFAudioPlayer> {
   final player = AssetsAudioPlayer.newPlayer();
+  Animation<double>? covered;
 
   @override
   void initState() {
     super.initState();
-    player.open(widget.isAsset ? Audio(widget.url) : Audio.network(widget.url), autoStart: false, showNotification: false).catchError((_) => null);
+    final background = PlayInBackground.values.firstWhere((v) => v.name == widget.playInBackground, orElse: () => PlayInBackground.disabledRestoreOnForeground);
+    player.open(widget.isAsset ? Audio(widget.url) : Audio.network(widget.url), autoStart: false, showNotification: false, playInBackground: background).catchError((_) => null);
+  }
+
+  // A page opening over this one runs the route's secondary animation forward.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context)?.secondaryAnimation;
+    if (route != covered) {
+      covered?.removeStatusListener(coveredChanged);
+      covered = route?..addStatusListener(coveredChanged);
+    }
+  }
+
+  void coveredChanged(AnimationStatus status) {
+    if (widget.pauseOnNavigate && status == AnimationStatus.forward) player.pause();
   }
 
   @override
   void dispose() {
+    covered?.removeStatusListener(coveredChanged);
     player.dispose();
     super.dispose();
   }
@@ -100,7 +155,7 @@ class _FFAudioPlayerState extends State<FFAudioPlayer> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (widget.title.isNotEmpty) Text(widget.title, style: widget.titleStyle),
+            if (widget.title.isNotEmpty) Text(widget.title, style: widget.titleStyle, textAlign: widget.titleAlign, overflow: widget.titleOverflow),
             Row(children: [
               StreamBuilder<bool>(
                 stream: player.isPlaying,
@@ -135,10 +190,69 @@ class _FFAudioPlayerState extends State<FFAudioPlayer> {
 }
 "#;
 
+/// The Lottie Animation actions (Play, Pause, Stop) on a Lottie: FFLottieAnimation gives the Lottie an
+/// AnimationController (its own ticker) that FFLottieController drives.
+pub const LOTTIE_HELPER: &str = r#"
+/// The Lottie Animation actions on a Lottie: Play (looping or once, as its Animation Type), Pause, Stop (back to the start).
+class FFLottieController {
+  AnimationController? _animation;
+  bool _repeat = true;
+  void play() {
+    final animation = _animation;
+    if (animation == null || animation.duration == null) return;
+    _repeat ? animation.repeat() : animation.forward();
+  }
+
+  void pause() => _animation?.stop();
+  void stop() {
+    _animation?.stop();
+    _animation?.reset();
+  }
+}
+
+/// A Lottie (`builder`) played by its controller: Auto Animate plays it once loaded.
+class FFLottieAnimation extends StatefulWidget {
+  const FFLottieAnimation({super.key, required this.controller, required this.builder, this.animate = true, this.repeat = true});
+  final FFLottieController controller;
+  final Widget Function(AnimationController animation, void Function(LottieComposition composition) onLoaded) builder;
+  final bool animate;
+  final bool repeat;
+
+  @override
+  State<FFLottieAnimation> createState() => _FFLottieAnimationState();
+}
+
+class _FFLottieAnimationState extends State<FFLottieAnimation> with SingleTickerProviderStateMixin {
+  late final AnimationController animation = AnimationController(vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller._animation = animation;
+    widget.controller._repeat = widget.repeat;
+  }
+
+  void loaded(LottieComposition composition) {
+    animation.duration = composition.duration;
+    if (widget.animate) widget.controller.play();
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller._animation == animation) widget.controller._animation = null;
+    animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(animation, loaded);
+}
+"#;
+
 pub const YOUTUBE_HELPER: &str = r#"
 /// YouTube Player (right/youtubeplayer): youtube_player_iframe.
 class FFYoutubePlayer extends StatefulWidget {
-  const FFYoutubePlayer({super.key, required this.url, this.width, this.height, this.mute = false, this.showControls = true, this.showFullScreen = true, this.strictRelatedVideos = true});
+  const FFYoutubePlayer({super.key, required this.url, this.width, this.height, this.mute = false, this.showControls = true, this.showFullScreen = true, this.strictRelatedVideos = true, this.pauseOnNavigate = true});
   final String url;
   final double? width;
   final double? height;
@@ -146,6 +260,8 @@ class FFYoutubePlayer extends StatefulWidget {
   final bool showControls;
   final bool showFullScreen;
   final bool strictRelatedVideos;
+  /// Pause on Forward Navigation: pauses when a page opens over this one.
+  final bool pauseOnNavigate;
 
   @override
   State<FFYoutubePlayer> createState() => _FFYoutubePlayerState();
@@ -157,8 +273,26 @@ class _FFYoutubePlayerState extends State<FFYoutubePlayer> {
     params: YoutubePlayerParams(mute: widget.mute, showControls: widget.showControls, showFullscreenButton: widget.showFullScreen, strictRelatedVideos: widget.strictRelatedVideos),
   );
 
+  Animation<double>? covered;
+
+  // A page opening over this one runs the route's secondary animation forward.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context)?.secondaryAnimation;
+    if (route != covered) {
+      covered?.removeStatusListener(coveredChanged);
+      covered = route?..addStatusListener(coveredChanged);
+    }
+  }
+
+  void coveredChanged(AnimationStatus status) {
+    if (widget.pauseOnNavigate && status == AnimationStatus.forward) controller.pauseVideo();
+  }
+
   @override
   void dispose() {
+    covered?.removeStatusListener(coveredChanged);
     controller.close();
     super.dispose();
   }
@@ -171,8 +305,11 @@ class _FFYoutubePlayerState extends State<FFYoutubePlayer> {
 pub const WEBVIEW_HELPER: &str = r#"
 /// WebView (right/webview): webview_flutter, a URL or HTML, optional forced scrolling.
 class FFWebView extends StatefulWidget {
-  const FFWebView({super.key, required this.url, this.html, this.width, this.height, this.verticalScroll = false, this.horizontalScroll = false});
+  const FFWebView({super.key, required this.url, this.html, this.width, this.height, this.verticalScroll = false, this.horizontalScroll = false, this.bypass = false});
   final String url;
+  /// Bypass Domain Restrictions: on the web, the page comes through a CORS proxy (a page that refuses to be framed
+  /// shows all the same), as webviewx_plus's urlBypass.
+  final bool bypass;
   final String? html;
   final double? width;
   final double? height;
@@ -193,7 +330,7 @@ class _FFWebViewState extends State<FFWebView> {
     if (html != null && html.isNotEmpty) {
       controller.loadHtmlString(html);
     } else {
-      controller.loadRequest(Uri.parse(widget.url));
+      controller.loadRequest(Uri.parse(kIsWeb && widget.bypass ? 'https://api.codetabs.com/v1/proxy/?quest=${Uri.encodeComponent(widget.url)}' : widget.url));
     }
   }
 
@@ -486,15 +623,17 @@ class _FFTooltipOnFocusState extends State<FFTooltipOnFocus> {
 
 pub const PDF_HELPER: &str = r#"
 /// PDF Viewer (right/pdfviewer): pdfx's PdfViewPinch on the network file (internet_file) or the
-/// asset; Horizontal Scroll turns the pages sideways. A custom proxy URL goes before the file's
-/// URL on the web.
+/// asset; Horizontal Scroll turns the pages sideways. On the web, with Use Proxy, the file's URL
+/// goes after a proxy: the custom one, else FlutterFlow's proxy of the app user's region (from the
+/// device's time zone offset: the Americas, Asia and Oceania, the rest EMEA).
 class FFPdfViewer extends StatefulWidget {
-  const FFPdfViewer({super.key, required this.path, this.isAsset = false, this.width, this.height, this.horizontal = false, this.proxyUrl});
+  const FFPdfViewer({super.key, required this.path, this.isAsset = false, this.width, this.height, this.horizontal = false, this.useProxy = true, this.proxyUrl});
   final String path;
   final bool isAsset;
   final double? width;
   final double? height;
   final bool horizontal;
+  final bool useProxy;
   final String? proxyUrl;
 
   @override
@@ -502,10 +641,19 @@ class FFPdfViewer extends StatefulWidget {
 }
 
 class _FFPdfViewerState extends State<FFPdfViewer> {
+  static const regionalProxies = [/*FF_CORS_PROXIES*/];
+
+  String get proxy {
+    final custom = widget.proxyUrl ?? '';
+    if (custom.isNotEmpty) return custom;
+    final hours = DateTime.now().timeZoneOffset.inHours;
+    return regionalProxies[hours <= -3 ? 0 : hours >= 5 ? 2 : 1];
+  }
+
   late final PdfControllerPinch controller = PdfControllerPinch(
     document: widget.isAsset
         ? PdfDocument.openAsset(widget.path)
-        : PdfDocument.openData(InternetFile.get(kIsWeb && (widget.proxyUrl ?? '').isNotEmpty ? '${widget.proxyUrl}${Uri.encodeComponent(widget.path)}' : widget.path)),
+        : PdfDocument.openData(InternetFile.get(kIsWeb && widget.useProxy ? '$proxy${Uri.encodeComponent(widget.path)}' : widget.path)),
   );
 
   @override

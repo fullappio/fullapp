@@ -6,9 +6,8 @@
 //! `MEDIA_ROWS`); Width and Height are the widget's own stored `width` / `height` (the size pair, its % unit in spec
 //! "width_unit" / "height_unit", ⚙ "width" / "height"), common stored fields.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): Load on Page Load and Pause on Forward Navigation (and its ⚙) aren't
-//! exported; a MediaDisplay's Cached isn't exported, nor its path's ⚙ for a picture; a picture in % is exported in
-//! pixels (the number alone); a picture is always Image.network (an asset path too), a video always a network one.
+//! Fixed (PLAN_MIGRATION.md, bugs): Load on Page Load (FFVideoPlayer's lazyLoad), Pause on Forward Navigation and its
+//! ⚙ (pauseOnNavigate) and a MediaDisplay's Cached (CachedNetworkImage) are exported; they were shown and saved only.
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -92,21 +91,27 @@ const SHOW_CONTROLS: PropSpec = spec_prop!("showControls", "Show Controls", Prop
 const ALLOW_FULL_SCREEN: PropSpec = spec_prop!("allowFullScreen", "Allow Full Screen", PropType::Bool, SpecValue::Bool, "fullscreen", Some("fullscreen"), "null: on");
 const ALLOW_SPEED: PropSpec = spec_prop!("allowPlaybackSpeedChanging", "Include Playback Speed Menu", PropType::Bool, SpecValue::Bool, "speed", Some("speed"),
     "the playback speed menu; null: off");
-/// Pause on Forward Navigation, with the ⚙ of the panel (`pause_nav`); not exported.
+/// Pause on Forward Navigation, with the ⚙ of the panel (`pause_nav`): the helper classes' pauseOnNavigate.
 pub(super) const PAUSE_ON_NAVIGATION: PropSpec = spec_prop!("pauseOnForwardNavigation", "Pause on Forward Navigation", PropType::Bool, SpecValue::Bool, "pause_nav",
-    Some("pause_nav"), "pauses when another page opens over this one; null: on; not exported (nor its ⚙)");
+    Some("pause_nav"), "pauses when another page opens over this one; null: on");
+
+/// `pauseOnNavigate: …` for the helper classes: only when off or from a variable (their default is on).
+pub(super) fn pause_on_navigation(g: &Gen, p: &Props, k: Kind) -> Option<String> {
+    let value = g.spec_on(p, k, "pause_nav");
+    (value != "true").then_some(value)
+}
 
 static PROPS: [PropSpec; 10] = [
     ASPECT_RATIO,
     PropSpec { help: "the path is an asset of the app (Video Type Asset); false: a network address (Network); null: false", ..IS_ASSET },
     spec_prop!("path", "Path", PropType::Text, SpecValue::Text, "path", Some("path"), "the video's address or asset path; null: a sample video"),
-    PropSpec { help: "plays on start; null: off (the panel has no ⚙ for it; the export reads one)", ..AUTO_PLAY },
+    AUTO_PLAY,
     LOOPING,
     SHOW_CONTROLS,
     ALLOW_FULL_SCREEN,
     ALLOW_SPEED,
-    spec_prop!("loadOnPageLoad", "Load on Page Load", PropType::Bool, SpecValue::Bool, "preload", None, "null: on; not exported"),
-    PropSpec { binding: None, help: "pauses when another page opens over this one; null: on; not exported", ..PAUSE_ON_NAVIGATION },
+    spec_prop!("loadOnPageLoad", "Load on Page Load", PropType::Bool, SpecValue::Bool, "preload", None, "null: on; off: the video loads when its play button is pressed"),
+    PropSpec { binding: None, help: "pauses when another page opens over this one; null: on", ..PAUSE_ON_NAVIGATION },
 ];
 
 static MEDIA_PROPS: [PropSpec; 12] = [
@@ -117,7 +122,7 @@ static MEDIA_PROPS: [PropSpec; 12] = [
     // Not `radius`: the stored one is another field.
     spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "the picture's corners (BorderRadius.circular); null: 8; \"\": 0"),
     spec_prop!("fit", "Box Fit", PropType::Choice(FIT_NAMES), SpecValue::Choice(FITS), "fit", None, "the picture's BoxFit; null: cover"),
-    spec_prop!("cached", "Cached", PropType::Bool, SpecValue::Bool, "cached", None, "null: off; not exported"),
+    spec_prop!("cached", "Cached", PropType::Bool, SpecValue::Bool, "cached", None, "a network picture kept in the device cache (CachedNetworkImage); null: off"),
     ASPECT_RATIO,
     AUTO_PLAY,
     LOOPING,
@@ -165,7 +170,8 @@ pub fn video_code(g: &Gen, n: &Node) -> Call {
     let w = g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into());
     let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
     let aspect = ws::opt(p, k, "aspect").map(|a| format!("{a:.3}")).unwrap_or_else(|| "null".into());
-    let source = if k == Kind::VideoPlayer { ws::text(p, k, "source") } else { "Network".into() };
+    // A MediaDisplay's video: an asset for a path of the app's assets (it was always a network one).
+    let source = if k == Kind::VideoPlayer { ws::text(p, k, "source") } else if media_asset(&ws::text(p, k, "path")) { "Asset".into() } else { "Network".into() };
     Call::new("FFVideoPlayer")
         .one_line()
         .arg("path", g.spec_text(p, k, "path"))
@@ -178,10 +184,38 @@ pub fn video_code(g: &Gen, n: &Node) -> Call {
         .arg("showControls", g.spec_on(p, k, "controls"))
         .arg("allowFullScreen", g.spec_on(p, k, "fullscreen"))
         .arg("allowPlaybackSpeedChanging", g.spec_on(p, k, "speed"))
+        .arg_if(pause_on_navigation(g, p, k).is_some(), "pauseOnNavigate", || pause_on_navigation(g, p, k).unwrap_or_default())
+        .arg_if(k == Kind::VideoPlayer && !ws::on(p, k, "preload"), "lazyLoad", || "true".into())
+}
+
+/// Whether a MediaDisplay shows a Cached picture (CachedNetworkImage: the export then depends on cached_network_image).
+pub fn media_cached(n: &Node) -> bool {
+    use crate::widget_specs as ws;
+    let k = Kind::MediaDisplay;
+    if n.kind != k || !ws::on(&n.props, k, "cached") { return false; }
+    let path = ws::text(&n.props, k, "path");
+    let file = path.to_lowercase().split('?').next().unwrap_or("").to_string();
+    let video = [".mp4", ".mov", ".webm", ".m3u8"].iter().any(|e| file.ends_with(e));
+    let written = if path.trim().is_empty() { media_sample(&n.props) } else { path.trim().to_string() };
+    !video && (n.props.bindings.contains_key("path") || !media_asset(&written))
+}
+
+/// Whether a MediaDisplay's path is one of the app's assets (not a web address): Image.asset, an asset video.
+fn media_asset(path: &str) -> bool {
+    let path = path.trim();
+    !path.is_empty() && !crate::media::is_remote(path) && !path.starts_with("data:")
+}
+
+/// The photo a MediaDisplay shows without a Media Path: the stored `label` the canvas draws (a photo picked for each new
+/// one), else the photo of its stored image_seed (an old one).
+fn media_sample(p: &Props) -> String {
+    if p.label.trim().is_empty() { format!("https://picsum.photos/seed/{}/600", p.image_seed) } else { p.label.trim().to_string() }
 }
 
 /// A MediaDisplay (right/mediadisplay): FFVideoPlayer for a video path, else `ClipRRect(borderRadius: …, child:
-/// Image.network(…, width: …, height: …, fit: …))` on one line (a sample photo without a path).
+/// Image.network(…, width: …, height: …, fit: …))` on one line: Image.asset for an asset path, CachedNetworkImage when
+/// Cached, the variable on Media Path's ⚙, the sample photo the canvas shows without a path; the size as the panel
+/// writes it (∞, %).
 pub fn media_code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
@@ -192,11 +226,17 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
     if [".mp4", ".mov", ".webm", ".m3u8"].iter().any(|e| file.ends_with(e)) {
         return video_code(g, n);
     }
-    let source = if path.trim().is_empty() { format!("'https://picsum.photos/seed/{}/600'", p.image_seed) } else { dart_str(path.trim()) };
-    let image = Call::new("Image.network")
-        .inline(source)
-        .arg("width", format!("{:.1}", g.number(p, "width", p.width)))
-        .arg("height", format!("{:.1}", g.number(p, "height", p.height)))
+    let bound = crate::bindings::dart_value(g.project, p, "path");
+    let written = if path.trim().is_empty() { media_sample(p) } else { path.trim().to_string() };
+    let asset = bound.is_none() && media_asset(&written);
+    let source = bound.clone().unwrap_or_else(|| dart_str(&written));
+    let cached = !asset && ws::on(p, k, "cached");
+    let image = if asset { Call::new("Image.asset").inline(source) }
+        else if cached { Call::new("CachedNetworkImage").inline(format!("imageUrl: {source}")) }
+        else { Call::new("Image.network").inline(source) };
+    let image = image
+        .arg("width", g.dimension(p, "width", p.width_mode, p.width).unwrap_or_else(|| "null".into()))
+        .arg("height", g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into()))
         .arg("fit", format!("BoxFit.{}", crate::codegen::fit_dart(&ws::text(p, k, "fit"))));
     Call::new("ClipRRect").one_line().arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius")))).arg_call("child", image)
 }
@@ -232,7 +272,7 @@ mod tests {
             "allowFullScreen": false, "allowPlaybackSpeedChanging": true, "loadOnPageLoad": false, "pauseOnForwardNavigation": false })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("FFVideoPlayer(path: 'assets/videos/a.mp4', isAsset: true, width: null, height: null, aspectRatio: 1.500, autoPlay: true, looping: false, \
-            showControls: false, allowFullScreen: false, allowPlaybackSpeedChanging: true),"), "{code}");
+            showControls: false, allowFullScreen: false, allowPlaybackSpeedChanging: true, pauseOnNavigate: false, lazyLoad: true),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("source").map(String::as_str), stored.spec.get("preload").map(String::as_str)), (Some("Asset"), Some("false")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
@@ -241,7 +281,8 @@ mod tests {
         set(&mut p, json!({ "isAsset": null, "path": null, "aspectRatio": null, "autoPlay": null, "looping": null, "showControls": null, "allowFullScreen": null,
             "allowPlaybackSpeedChanging": null })).unwrap();
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FFVideoPlayer(path: 'https://assets.mixkit.co/videos/529/529-720.mp4', isAsset: false, \
-            width: null, height: null, aspectRatio: null, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false),"));
+            width: null, height: null, aspectRatio: null, autoPlay: false, looping: true, showControls: true, allowFullScreen: true, allowPlaybackSpeedChanging: false, \
+            pauseOnNavigate: false, lazyLoad: true),"));
         let e = set(&mut p, json!({ "isAsset": 1 })).unwrap_err();
         assert!(e.contains("\"isAsset\" can't be 1"), "{e}");
     }
@@ -257,8 +298,8 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "path": "https://example.com/a.jpg", "borderRadius": 12, "fit": "fitWidth", "cached": true, "uiBuilderView": "video" })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("ClipRRect(borderRadius: BorderRadius.circular(12.0), child: Image.network('https://example.com/a.jpg', width: 300.0, height: 300.0, \
-            fit: BoxFit.fitWidth)),"), "{code}");
+        assert!(code.contains("ClipRRect(borderRadius: BorderRadius.circular(12.0), child: CachedNetworkImage(imageUrl: 'https://example.com/a.jpg', width: 300.0, \
+            height: 300.0, fit: BoxFit.fitWidth)),"), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
         assert_eq!((stored.spec.get("fit").map(String::as_str), stored.spec.get("view").map(String::as_str)), (Some("Fit Width"), Some("Video")));
         set(&mut p, json!({ "path": "https://example.com/a.mp4", "aspectRatio": 2, "autoPlay": true, "allowPlaybackSpeedChanging": true })).unwrap();
@@ -269,5 +310,54 @@ mod tests {
         assert_eq!((&view["props"]["uiBuilderView"], &view["props"]["borderRadius"], &view["props"]["cached"]), (&json!("video"), &json!(12), &json!(true)));
         let e = set(&mut p, json!({ "fit": "stretch" })).unwrap_err();
         assert!(e.contains("\"fit\" is one of"), "{e}");
+    }
+
+    /// Load on Page Load and Pause on Forward Navigation (and its ⚙) are FFVideoPlayer's; a MediaDisplay's Cached picture
+    /// is a CachedNetworkImage.
+    #[test]
+    fn the_players_take_their_navigation_and_loading_settings() {
+        let mut p = Project::blank("Video");
+        p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
+        let mut video = Node::new(Kind::VideoPlayer);
+        video.props.spec.insert("preload".into(), "false".into());
+        video.props.spec.insert("pause_nav".into(), "false".into());
+        let mut youtube = Node::new(Kind::YoutubePlayer);
+        youtube.props.bindings.insert("pause_nav".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
+        let mut media = Node::new(Kind::MediaDisplay);
+        media.props.spec.insert("path".into(), "https://example.com/a.jpg".into());
+        media.props.spec.insert("cached".into(), "true".into());
+        p.pages[0].root.children = vec![video, youtube, media];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("allowPlaybackSpeedChanging: false, pauseOnNavigate: false, lazyLoad: true),"), "{code}");
+        assert!(code.contains("strictRelatedVideos: true, pauseOnNavigate: FFAppState().flag),"), "{code}");
+        assert!(code.contains("child: CachedNetworkImage(imageUrl: 'https://example.com/a.jpg', width: 300.0, height: 300.0, fit: BoxFit.cover)),"), "{code}");
+        assert!(crate::project_settings::detected_dependencies(&p).iter().any(|d| d.name == "cached_network_image"));
+        let widgets = crate::codegen::widgets_file(&p).text;
+        assert!(widgets.contains("final bool pauseOnNavigate;") && widgets.contains("final bool lazyLoad;"), "{widgets}");
+    }
+
+    /// A MediaDisplay's picture: Image.asset for an asset path (an asset video too), its size as the panel writes it (∞,
+    /// %), its path's ⚙, and without a path the photo the canvas shows (the stored label).
+    #[test]
+    fn a_media_display_shows_what_the_editor_shows() {
+        let mut p = Project::blank("Media");
+        p.app_state.push(crate::model::Variable::new("photo", crate::model::VarType::ImagePath, "https://example.com/v.png"));
+        let mut asset = Node::new(Kind::MediaDisplay);
+        asset.props.spec.insert("path".into(), "assets/images/photo.png".into());
+        asset.props.width_mode = crate::model::SizeMode::Fill;
+        asset.props.spec.insert("height_unit".into(), "%".into());
+        asset.props.height = 50.0;
+        let mut video = Node::new(Kind::MediaDisplay);
+        video.props.spec.insert("path".into(), "assets/videos/loop.webm".into());
+        let mut bound = Node::new(Kind::MediaDisplay);
+        bound.props.bindings.insert("path".into(), serde_json::from_value(json!({ "source": "AppState", "name": "photo", "ty": "ImagePath" })).unwrap());
+        let mut sample = Node::new(Kind::MediaDisplay);
+        sample.props.label = "https://picsum.photos/seed/321/600".into();
+        p.pages[0].root.children = vec![asset, video, bound, sample];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("child: Image.asset('assets/images/photo.png', width: double.infinity, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.cover)),"), "{code}");
+        assert!(code.contains("FFVideoPlayer(path: 'assets/videos/loop.webm', isAsset: true,"), "{code}");
+        assert!(code.contains("child: Image.network(FFAppState().photo, width: 300.0,"), "{code}");
+        assert!(code.contains("child: Image.network('https://picsum.photos/seed/321/600', width: 300.0,"), "{code}");
     }
 }

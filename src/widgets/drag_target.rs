@@ -1,10 +1,10 @@
-//! DragTarget in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): Flutter's DragTarget<String> where a
-//! Draggable (crate::widgets::draggable) is dropped; its builder shows its one child, or without one an outlined box
-//! (its height, border colour and corners).
+//! DragTarget in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): Flutter's DragTarget<Object> where a
+//! Draggable (crate::widgets::draggable) of any type is dropped, its "On Accept" actions run then; its builder shows its
+//! one child, or without one an outlined box (its height, border colour and corners).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): onAcceptWithDetails is always empty (no trigger runs actions on a
-//! drop); the target only takes String data, so a Draggable of another type is never accepted; the box's corners have
-//! no row in the panel.
+//! Kept as it was (PLAN_MIGRATION.md, bugs): the box's corners have no row in the panel. Fixed: onAcceptWithDetails runs
+//! the On Accept actions (it was always empty), and the target takes a Draggable of any type (it was
+//! DragTarget<String>: an Integer, Double or Boolean Draggable was never accepted).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
@@ -17,7 +17,7 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::DragTarget,
-    description: "Where a Draggable's String value is dropped (Flutter's DragTarget<String>): shows its one child, or without one an outlined box of its height, borderColor and borderRadius.",
+    description: "Where a Draggable's value (of any type) is dropped (Flutter's DragTarget<Object>), running its On Accept actions: shows its one child, or without one an outlined box of its height, borderColor and borderRadius.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -40,8 +40,8 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     crate::bindings::row(ui, "Border Color", k, id, ctx.bindings, choices, |ui| color_field(ui, ("dt", id), &mut p.border_color, theme, false));
 }
 
-/// `DragTarget<String>(`, an empty `onAcceptWithDetails`, then `builder: (context, candidates, rejected) =>` its child
-/// (`[child][0]`) or the outlined box, for a call written at `ind`.
+/// `DragTarget<Object>(`, `onAcceptWithDetails` running the On Accept actions, then `builder: (context, candidates,
+/// rejected) =>` its child (`[child][0]`) or the outlined box, for a call written at `ind`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let fallback = format!("Container(height: {:.1}, decoration: BoxDecoration(border: Border.all(color: {}), borderRadius: BorderRadius.circular({:.1})))",
@@ -50,7 +50,11 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.line(at, "builder: (context, candidates, rejected) =>");
         g.one(n.children.first(), at + 1, &fallback);
     });
-    Call::new("DragTarget<String>").arg("onAcceptWithDetails", "(details) {}").children(builder)
+    let body = g.callback_body(n, &[crate::model::Trigger::OnAccept], "");
+    let c = Call::new("DragTarget<Object>");
+    let c = if body.is_empty() { c.arg("onAcceptWithDetails", "(details) {}") }
+        else { c.arg_callback("onAcceptWithDetails", "(details) async {".into(), body.lines().map(String::from).collect()) };
+    c.children(builder)
 }
 
 #[cfg(test)]
@@ -77,7 +81,7 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "borderColor": "#123456", "borderRadius": 4 })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("DragTarget<String>(\n") && code.contains("onAcceptWithDetails: (details) {},\n"), "{code}");
+        assert!(code.contains("DragTarget<Object>(\n") && code.contains("onAcceptWithDetails: (details) {},\n"), "{code}");
         assert!(code.contains("Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: Color(0xFF123456)), borderRadius: BorderRadius.circular(4.0))),\n"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["borderColor"], &view["props"]["borderRadius"]), (&json!("#123456"), &json!(4.0)));
@@ -86,5 +90,20 @@ mod tests {
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("border: Border.all(color: Colors.transparent)"));
         let e = set(&mut p, json!({ "borderRadius": "round" })).unwrap_err();
         assert!(e.contains("\"borderRadius\" can't be \"round\""), "{e}");
+    }
+
+    /// A DragTarget takes a Draggable of any type and runs its On Accept actions.
+    #[test]
+    fn a_drop_runs_the_on_accept_actions() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Target");
+        let mut target = Node::new(Kind::DragTarget);
+        let mut snack = crate::actions::new_call(crate::actions::def("show_snack_bar").unwrap());
+        snack.params.insert("message".into(), "Dropped".into());
+        target.flows.push(ActionFlow { trigger: Trigger::OnAccept, actions: vec![Action::Do(snack)] });
+        assert!(crate::inspector::triggers(&target).contains(&Trigger::OnAccept));
+        p.pages[0].root.children.push(target);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("DragTarget<Object>(") && code.contains("onAcceptWithDetails: (details) async {") && code.contains("Dropped"), "{code}");
     }
 }

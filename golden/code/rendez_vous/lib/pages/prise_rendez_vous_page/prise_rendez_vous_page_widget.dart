@@ -37,6 +37,7 @@ class _PriseRendezVousPageWidgetState extends State<PriseRendezVousPageWidget> {
   final Map<String, PageController> _ffPageControllers = {};
   final Map<String, ScrollController> _ffScrollControllers = {};
   final Map<String, FlutterFlowDataTableController<dynamic>> _ffDataTableControllers = {};
+  final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
@@ -117,7 +118,7 @@ safeSetState(() { _ffValues['20'] = val; });
                 ),
               ),
               FFCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: FlutterFlowTheme.of(context).titleMedium, dayOfWeekStyle: FlutterFlowTheme.of(context).labelMedium, dateStyle: FlutterFlowTheme.of(context).bodyMedium, selectedDateStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: FlutterFlowTheme.of(context).bodyMedium, bookedDateStyle: FlutterFlowTheme.of(context).bodyMedium, inactiveDateStyle: FlutterFlowTheme.of(context).bodyMedium, color: FlutterFlowTheme.of(context).primary, iconColor: FlutterFlowTheme.of(context).secondaryText, onChange: (range) => safeSetState(() { _ffValues['24'] = range; })),
-              FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000),
+              FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['597'] ??= FlutterFlowTimerController()),
               Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 20.0, 0.0, 8.0), child:
                 Text(FFLocalizations.of(context).getText('txt_bc10059b390b79f5', fallback: '3. Choisissez un créneau', variables: {}),
                   style: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontWeight: FontWeight.w600),
@@ -304,7 +305,7 @@ safeSetState(() { _ffValues['581'] = c; });
               FFEmbed(kind: 'AI chat', url: '', height: 420.0),
               ListTile(leading: CircleAvatar(child: Text('S')), title: Text(FFLocalizations.of(context).getText('txt_9836be19fa8f043c', fallback: 'Sam', variables: {}), style: FlutterFlowTheme.of(context).titleMedium), subtitle: Text(FFLocalizations.of(context).getText('txt_c296940649d5a349', fallback: 'See you tomorrow!', variables: {})), trailing: const Text('12:30'), tileColor: FlutterFlowTheme.of(context).secondaryBackground),
               FFCheckboxGroup(options: [FFLocalizations.of(context).getText('txt_cb9d8d82dc6a6857', fallback: 'Option 1', variables: {}), FFLocalizations.of(context).getText('txt_cb9d8e82dc6a6a0a', fallback: 'Option 2', variables: {}), FFLocalizations.of(context).getText('txt_cb9d8f82dc6a6bbd', fallback: 'Option 3', variables: {})], initiallySelected: [], disabled: false, itemPadding: EdgeInsets.all(0.0), labelPadding: EdgeInsets.all(0.0), borderRadius: 4.0, textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primary), uncheckedTextStyle: FlutterFlowTheme.of(context).bodyMedium, activeColor: FlutterFlowTheme.of(context).primary, checkboxBorderColor: FlutterFlowTheme.of(context).secondaryText, checkColor: FlutterFlowTheme.of(context).info, onChanged: (vals) => safeSetState(() { _ffValues['590'] = vals; })),
-              FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000),
+              FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['593'] ??= FlutterFlowTimerController()),
               AlignedTooltip(
                 content: Padding(padding: const EdgeInsets.all(4.0), child: Text(FFLocalizations.of(context).getText('txt_a2d1dc045ecac767', fallback: 'Tooltip message', variables: {}), style: FlutterFlowTheme.of(context).bodyMedium)),
                 triggerMode: TooltipTriggerMode.tap,
@@ -318,7 +319,7 @@ safeSetState(() { _ffValues['581'] = c; });
                 waitDuration: const Duration(milliseconds: 100),
                 showDuration: const Duration(milliseconds: 1500),
                 child:
-                  FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000),
+                  FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['595'] ??= FlutterFlowTimerController()),
               ),
               FFCreditCardForm(obscureNumber: true, obscureCvv: false, spacing: 12.0, textStyle: FlutterFlowTheme.of(context).bodyMedium, borderType: 'Outline', filled: true, fillColor: FlutterFlowTheme.of(context).secondaryBackground, borderWidth: 1.0, borderRadius: 8.0, contentPadding: EdgeInsets.all(12.0), dense: false),
               FFCalendar(rangeSelection: false, weekView: false, startOnMonday: false, rowHeight: 40.0, showHeader: true, monthsShown: 1, cellRadius: 8.0, showOutsideDays: true, fixedWeeks: false, showNavigation: true, showWeekNumbers: false, bookedDates: [], titleStyle: FlutterFlowTheme.of(context).titleMedium, dayOfWeekStyle: FlutterFlowTheme.of(context).labelMedium, dateStyle: FlutterFlowTheme.of(context).bodyMedium, selectedDateStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Colors.white), todayDateStyle: FlutterFlowTheme.of(context).bodyMedium, bookedDateStyle: FlutterFlowTheme.of(context).bodyMedium, inactiveDateStyle: FlutterFlowTheme.of(context).bodyMedium, color: FlutterFlowTheme.of(context).primary, iconColor: FlutterFlowTheme.of(context).secondaryText, onChange: (range) => safeSetState(() { _ffValues['592'] = range; })),

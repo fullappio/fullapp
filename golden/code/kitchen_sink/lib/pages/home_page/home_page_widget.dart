@@ -40,6 +40,11 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   final Map<String, dynamic> _ffCarouselControllers = {};
   final Map<String, FlutterFlowDataTableController<dynamic>> _ffDataTableControllers = {};
   final Map<String, bool> _ffShaderAnimRunning = {};
+  final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};
+  final Map<String, GlobalKey<FormState>> _ffFormKeys = {};
+  final Map<String, FFSwipeableStackController> _ffSwipeableStackControllers = {};
+  final Map<String, FlipCardController> _ffFlipCardControllers = {};
+  final Map<String, List<RiveAnimationController>> _ffRiveControllers = {};
   final Map<String, ExpandableController> _ffExpandableControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
@@ -372,6 +377,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   ],
                 ),
                 Form(
+                  key: _ffFormKeys['62'] ??= GlobalKey<FormState>(),
                   autovalidateMode: AutovalidateMode.disabled,
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
@@ -465,42 +471,46 @@ safeSetState(() { _ffValues['60'] = v; });
                     return MasonryGridView.count(crossAxisCount: 2, mainAxisSpacing: 10.0, crossAxisSpacing: 10.0, shrinkWrap: false, itemCount: children.length, itemBuilder: (context,index) => children[index]);
                   }),
                 ),
-                FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400,
-                  front:
-                    [
-                      Container(
-                        width: double.infinity,
-                        height: double.infinity,
-                        decoration: BoxDecoration(
-                          color: FlutterFlowTheme.of(context).primary,
-                          borderRadius: BorderRadius.circular(8.0),
-                        ),
-                        alignment: AlignmentDirectional(0.0, 0.0),
-                        child:
-                          Text('Front',
-                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                SizedBox(
+                  width: 100.0,
+                  height: 100.0,
+                  child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['86'] ??= FlipCardController(),
+                    front:
+                      [
+                        Container(
+                          width: double.infinity,
+                          height: double.infinity,
+                          decoration: BoxDecoration(
+                            color: FlutterFlowTheme.of(context).primary,
+                            borderRadius: BorderRadius.circular(8.0),
                           ),
-                      ),
-                    ][0],
-                  back:
-                    [
-                      Container(
-                        width: double.infinity,
-                        height: double.infinity,
-                        decoration: BoxDecoration(
-                          color: FlutterFlowTheme.of(context).secondary,
-                          borderRadius: BorderRadius.circular(8.0),
+                          alignment: AlignmentDirectional(0.0, 0.0),
+                          child:
+                            Text('Front',
+                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                            ),
                         ),
-                        alignment: AlignmentDirectional(0.0, 0.0),
-                        child:
-                          Text('Back',
-                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                      ][0],
+                    back:
+                      [
+                        Container(
+                          width: double.infinity,
+                          height: double.infinity,
+                          decoration: BoxDecoration(
+                            color: FlutterFlowTheme.of(context).secondary,
+                            borderRadius: BorderRadius.circular(8.0),
                           ),
-                      ),
-                    ][0],
+                          alignment: AlignmentDirectional(0.0, 0.0),
+                          child:
+                            Text('Back',
+                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                            ),
+                        ),
+                      ][0],
+                  ),
                 ),
                 Expanded(flex: 1, child:
-                  FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), children:
+                  FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['99'] ??= FFSwipeableStackController(), children:
                     [
                       Card(
                         clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -740,20 +750,20 @@ safeSetState(() { _ffValues['60'] = v; });
                   child:
                     const SizedBox(),
                 ),
-                ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/7/600', width: 300.0, height: 300.0, fit: BoxFit.cover)),
-                Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, animations: ['Main Loop'])),
-                FFPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false, proxyUrl: 'https://europe-west1-flutterflowcors.cloudfunctions.net/corsEMEA?url='),
+                ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/141/600', width: 300.0, height: 300.0, fit: BoxFit.cover)),
+                Container(width: 150.0, height: 130.0, child: RiveAnimation.network('https://public.rive.app/community/runtime-files/1199-2317-jack-olantern.riv', artboard: 'New Artboard', fit: BoxFit.cover, controllers: _ffRiveControllers['143'] ??= [OneShotAnimation('Main Loop', autoplay: true)])),
+                FFPdfViewer(path: 'http://www.pdf995.com/samples/pdf.pdf', isAsset: false, width: null, height: 300.0, horizontal: false),
                 CircularPercentIndicator(percent: 0.50, radius: 60.0, lineWidth: 12.0, animation: true, animateFromLastPercent: true, center: Text('50%', style: FlutterFlowTheme.of(context).headlineSmall), progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).accent4),
                 Container(width: 200.0, height: 40.0, padding: const EdgeInsets.symmetric(horizontal: 12.0), decoration: BoxDecoration(color: FlutterFlowTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, style: FlutterFlowTheme.of(context).bodyMedium, value: FFLocalizations.resolveCode(Localizations.localeOf(context)), onChanged: (v) { if (v != null) setAppLanguage(context, v); }, items: FFLocalizations.supportedLocales.map((locale) => DropdownMenuItem(value: locale.toString(), child: Text(locale.toString()))).toList()))),
                 Badge(isLabelVisible: true, label: Text('1', style: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF))), backgroundColor: FlutterFlowTheme.of(context).primary, textColor: Color(0xFFFFFFFF), padding: EdgeInsets.all(8.0), alignment: AlignmentDirectional.topEnd),
                 Container(width: 370.0, height: 230.0, color: null, child: LineChart(LineChartData(lineTouchData: const LineTouchData(enabled: false), backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), lineBarsData: [LineChartBarData(spots: [FlSpot(0, 4.00), FlSpot(1, 7.00), FlSpot(2, 3.00), FlSpot(3, 8.00), FlSpot(4, 6.00), FlSpot(5, 9.00)], isCurved: true, preventCurveOverShooting: false, color: FlutterFlowTheme.of(context).primary, barWidth: 2.0, dashArray: null, dotData: FlDotData(show: false), belowBarData: BarAreaData(show: true, color: FlutterFlowTheme.of(context).accent1))]))),
                 FFEmbed(kind: 'Live broadcast', url: '', height: 200.0),
-                FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000),
+                FlutterFlowTimer(initialTime: 60000, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText), countUp: false, format: 'mm:ss', updateInterval: 1000, controller: _ffTimerControllers['150'] ??= FlutterFlowTimerController()),
                 MouseRegion(cursor: MouseCursor.defer, opaque: false,
                   child:
                     const SizedBox(),
                 ),
-                BarcodeWidget(barcode: Barcode.qrCode(), data: '123456789012', width: 200.0, height: 200.0, color: FlutterFlowTheme.of(context).primaryText, backgroundColor: Color(0x00000000), drawText: true),
+                BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://flutterflow.io/', width: 200.0, height: 200.0, color: FlutterFlowTheme.of(context).primaryText, backgroundColor: Color(0x00000000), drawText: true),
                 AlignedTooltip(
                   content: Padding(padding: const EdgeInsets.all(4.0), child: Text('Message...', style: FlutterFlowTheme.of(context).bodyLarge)),
                   triggerMode: TooltipTriggerMode.tap,
@@ -824,7 +834,7 @@ safeSetState(() { _ffValues['60'] = v; });
                   feedback: const SizedBox(),
                   child: const SizedBox(),
                 ),
-                DragTarget<String>(
+                DragTarget<Object>(
                   onAcceptWithDetails: (details) {},
                   builder: (context, candidates, rejected) =>
                     Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: FlutterFlowTheme.of(context).primary), borderRadius: BorderRadius.circular(12.0))),
@@ -1061,22 +1071,15 @@ safeSetState(() { _ffValues['184'] = val; });
                     // Page View: no page view selected
                     // Tab Bar(index: 0)  — needs its online service set up in the exported project
                     // Carousel: no carousel selected
-                    // Swipeable Stack(action: Swipe Left)  — needs its online service set up in the exported project
-                    // Reset Swipeable Stack()  — needs its online service set up in the exported project
-                    // Flippable Card()  — needs its online service set up in the exported project
                     // Toggle Expandable: no expandable selected
-                    // Timer(action: Start)  — needs its online service set up in the exported project
                     // Clear Text Fields()  — needs its online service set up in the exported project
                     // Set Form Field()  — needs its online service set up in the exported project
                     // Reset Form Fields()  — needs its online service set up in the exported project
-                    // Validate Form()  — needs its online service set up in the exported project
-                    dynamic formValid;
+                    final formValid = false;
                     FocusScope.of(context).unfocus();
                     // Multiselect(action: Select All)  — needs its online service set up in the exported project
                     // Color Picker(initial: #4B39EF)  — needs its online service set up in the exported project
                     dynamic colorPicked;
-                    // Lottie Animation(action: Play)  — needs its online service set up in the exported project
-                    // Rive Animation(action: Play)  — needs its online service set up in the exported project
                     // Walkthrough(action: Start)  — needs its online service set up in the exported project
                     // Google Map(latitude: 48.8566, longitude: 2.3522, zoom: 12)  — needs its online service set up in the exported project
                     FFAppState().count = FFAppState().count + 0;

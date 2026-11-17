@@ -1586,6 +1586,8 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
             format!("// Uploading needs the online storage service; the PNG bytes are in {out}Image."),
             format!("String? {out};"),
         ],
+        // The widget actions on their widget's controller (controller_fields).
+        "timer" | "validate_form" | "swipeable_stack" | "clear_swipeable_stack" | "flippable_card" | "lottie_animation" | "rive_animation" => widget_controller_lines(c, project, &out),
         // Execute Callback: in a component with that Action parameter, `widget.<name>?.call(args)`
         // with each argument's value ("arg:<name>"); elsewhere there is no callback to call.
         "execute_callback" => {
@@ -1611,6 +1613,86 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
             }
             v
         }
+    }
+}
+
+/// The widget kinds whose actions reach a controller kept in the state by widget id: (kind, its actions, the map, its
+/// declaration).
+const CONTROLLED: [(Kind, &[&str], &str); 6] = [
+    (Kind::Timer, &["timer"], "  final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};\n"),
+    (Kind::Form, &["validate_form"], "  final Map<String, GlobalKey<FormState>> _ffFormKeys = {};\n"),
+    (Kind::SwipeableStack, &["swipeable_stack", "clear_swipeable_stack"], "  final Map<String, FFSwipeableStackController> _ffSwipeableStackControllers = {};\n"),
+    (Kind::FlippableCard, &["flippable_card"], "  final Map<String, FlipCardController> _ffFlipCardControllers = {};\n"),
+    (Kind::LottieAnimation, &["lottie_animation"], "  final Map<String, FFLottieController> _ffLottieControllers = {};\n"),
+    (Kind::RiveAnimation, &["rive_animation"], "  final Map<String, List<RiveAnimationController>> _ffRiveControllers = {};\n"),
+];
+
+/// The maps of the widgets' controllers that the widget actions reach (Timer, Validate Form, Swipeable Stack, Reset
+/// Swipeable Stack, Flippable Card, Lottie Animation, Rive Animation), in a page's or a component's state: for each kind
+/// that `root` holds (a Lottie only once an action targets one: the others always use theirs), or that an action of
+/// `root` (or of its page's On Page Load) runs on a widget of that kind.
+pub fn controller_fields(project: &Project, root: &Node) -> String {
+    let mut kinds = std::collections::HashSet::new();
+    root.walk(&mut |n| { kinds.insert(n.kind); });
+    let lottie_targets = action_targets(project, "lottie_animation");
+    let mut acted = std::collections::HashSet::new();
+    let mut visit = |list: &[Action]| walk(list, &mut |a| {
+        if let Action::Do(c) = a {
+            if let Some((kind, _, _)) = CONTROLLED.iter().find(|(kind, actions, _)| actions.contains(&c.kind.as_str()) && target_of(project, c.get("widget"), *kind)) { acted.insert(*kind); }
+        }
+    });
+    root.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
+    if let Some(page) = project.pages.iter().find(|p| p.root.id == root.id) { visit(&page.on_load); }
+    let lottie_here = { let mut found = false; root.walk(&mut |n| found |= n.kind == Kind::LottieAnimation && lottie_targets.contains(&n.id.to_string())); found };
+    CONTROLLED.iter()
+        .filter(|(kind, _, _)| acted.contains(kind) || if *kind == Kind::LottieAnimation { lottie_here } else { kinds.contains(kind) })
+        .map(|(_, _, field)| *field)
+        .collect()
+}
+
+thread_local! {
+    /// Set while the app's action blocks are written (lib/actions/action_blocks.dart): no widget state there.
+    pub static IN_ACTION_BLOCK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether `id` is a widget of `kind` in the project.
+fn target_of(project: &Project, id: &str, kind: Kind) -> bool {
+    id.parse::<u64>().ok().and_then(|id| crate::app::find_node(project, id)).is_some_and(|n| n.kind == kind)
+}
+
+/// Whether a Lottie is the target of a Lottie Animation action (it is then written in FFLottieAnimation).
+pub fn lottie_is_controlled(project: &Project, id: u64) -> bool {
+    action_targets(project, "lottie_animation").contains(&id.to_string())
+}
+
+/// A widget action on its widget's controller (controller_fields): nothing without a widget of its kind (Validate Form
+/// is then false).
+fn widget_controller_lines(c: &ActionCall, project: &Project, out: &str) -> Vec<String> {
+    let id = c.get("widget");
+    let kind = CONTROLLED.iter().find(|(_, actions, _)| actions.contains(&c.kind.as_str())).map_or(Kind::Timer, |(kind, _, _)| *kind);
+    // An action block has no page state, so no controller to reach.
+    if !target_of(project, id, kind) || IN_ACTION_BLOCK.with(|b| b.get()) {
+        return if c.kind == "validate_form" { vec![format!("final {out} = false;")] } else { vec![] };
+    }
+    match c.kind.as_str() {
+        // The Timer action's types (Start, Pause, Reset, Stop), as the preview runs them.
+        "timer" => {
+            let method = match c.get("action") { "Pause" => "pause", "Reset" => "reset", "Stop" => "stop", _ => "start" };
+            vec![format!("_ffTimerControllers['{id}']?.{method}();")]
+        }
+        "validate_form" => vec![format!("final {out} = _ffFormKeys['{id}']?.currentState?.validate() ?? false;")],
+        "swipeable_stack" => {
+            let method = match c.get("action") { "Swipe Right" => "swipeRight", "Swipe Up" => "swipeUp", "Swipe Down" => "swipeDown", "Undo" => "undo", _ => "swipeLeft" };
+            vec![format!("_ffSwipeableStackControllers['{id}']?.{method}();")]
+        }
+        "clear_swipeable_stack" => vec![format!("_ffSwipeableStackControllers['{id}']?.reset();")],
+        "flippable_card" => vec![format!("await _ffFlipCardControllers['{id}']?.toggleCard();")],
+        "lottie_animation" => {
+            let method = match c.get("action") { "Pause" => "pause", "Stop" => "stop", _ => "play" };
+            vec![format!("_ffLottieControllers['{id}']?.{method}();")]
+        }
+        // Rive Animation: its animations' controllers play or pause.
+        _ => vec![format!("for (final controller in _ffRiveControllers['{id}'] ?? <RiveAnimationController>[]) {{ controller.isActive = {}; }}", c.get("action") != "Pause")],
     }
 }
 

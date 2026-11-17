@@ -3,8 +3,10 @@
 //! The package (flip_card, exported by flutter_flow_widgets.dart) stays in codegen::PACKAGES; the Flippable Card action
 //! is in actions.rs. Its rows are spec rows (`ROWS`).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Flip on Tap and of the duration are shown and saved, never
-//! exported; the card's width and height (100 × 100 on a new one, drawn so on the canvas) aren't exported.
+//! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Flip on Tap and of the duration are exported (they were shown and saved
+//! only); the card's width and height (100 × 100 on a new one, drawn so on the canvas) are a SizedBox around it (they
+//! weren't exported); the Flippable Card action reaches the card's FlipCardController (`_ffFlipCardControllers`; it was
+//! exported as a comment).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -35,11 +37,11 @@ pub(crate) static ROWS: &[R] = &[
 
 static PROPS: [PropSpec; 4] = [
     spec_prop!("editBack", "Edit Back of Card", PropType::Bool, SpecValue::Bool, "back", None, "the canvas shows the back (second child); null: false; not exported"),
-    spec_prop!("flipOnTouch", "Flip on Tap", PropType::Bool, SpecValue::Bool, "flip_tap", Some("flip_tap"), "a tap flips the card; null: true; its ⚙ isn't exported"),
+    spec_prop!("flipOnTouch", "Flip on Tap", PropType::Bool, SpecValue::Bool, "flip_tap", Some("flip_tap"), "a tap flips the card; null: true"),
     spec_prop!("direction", "Flip Direction", PropType::Choice(&["horizontal", "vertical"]), SpecValue::Choice(DIRECTIONS), "direction", None,
         "FlipDirection.HORIZONTAL or VERTICAL; null: horizontal"),
     spec_prop!("speed", "Flip Animation Duration (ms)", PropType::Number, SpecValue::Number, "duration", Some("duration"),
-        "the flip's duration in milliseconds (whole); null: 400; its ⚙ isn't exported"),
+        "the flip's duration in milliseconds (whole); null: 400"),
 ];
 
 /// The Flippable Card Properties section: its rows.
@@ -57,11 +59,18 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.line(at, "back:");
         g.one(n.children.get(1), at + 1, "const SizedBox()");
     });
-    Call::new("FlipCard")
-        .inline(format!("flipOnTouch: {}", ws::on(p, k, "flip_tap")))
+    let speed = crate::bindings::dart_value(g.project, p, "duration").map_or_else(|| (ws::num(p, k, "duration") as i64).to_string(), |v| format!("({v}).toInt()"));
+    let card = Call::new("FlipCard")
+        .inline(format!("flipOnTouch: {}", g.spec_on(p, k, "flip_tap")))
         .inline(format!("direction: FlipDirection.{}", if ws::text(p, k, "direction") == "Vertical" { "VERTICAL" } else { "HORIZONTAL" }))
-        .inline(format!("speed: {}", ws::num(p, k, "duration") as i64))
-        .children(faces)
+        .inline(format!("speed: {speed}"))
+        // The Flippable Card action's controller (actions::controller_fields).
+        .inline(format!("controller: _ffFlipCardControllers['{}'] ??= FlipCardController()", n.id))
+        .children(faces);
+    // The card's own width and height (the canvas draws it so).
+    let (w, h) = (g.dimension(p, "width", p.width_mode, p.width), g.dimension(p, "height", p.height_mode, p.height));
+    if w.is_none() && h.is_none() { return card; }
+    Call::new("SizedBox").arg("width", w.unwrap_or_else(|| "null".into())).arg("height", h.unwrap_or_else(|| "null".into())).arg_call("child", card)
 }
 
 #[cfg(test)]
@@ -88,13 +97,40 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "flipOnTouch": false, "direction": "vertical", "speed": 750, "editBack": true })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FlipCard(flipOnTouch: false, direction: FlipDirection.VERTICAL, speed: 750,\n") && code.contains("back:\n"), "{code}");
+        assert!(code.contains(&format!("FlipCard(flipOnTouch: false, direction: FlipDirection.VERTICAL, speed: 750, controller: _ffFlipCardControllers['{id}'] ??= FlipCardController(),\n")) && code.contains("back:\n"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["direction"], &view["props"]["speed"], &view["props"]["editBack"]), (&json!("vertical"), &json!(750), &json!(true)));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "flipOnTouch": null, "direction": null, "speed": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400,\n"));
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains(&format!("FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['{id}'] ??= FlipCardController(),\n")));
         let e = set(&mut p, json!({ "direction": "diagonal" })).unwrap_err();
         assert!(e.contains("\"direction\" is one of horizontal, vertical"), "{e}");
+    }
+
+    /// The ⚙ of Flip on Tap and of the duration are exported, the card's width and height around it, and the Flippable
+    /// Card action reaches its FlipCardController.
+    #[test]
+    fn the_card_takes_its_settings_size_and_action() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Flip");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
+        let mut card = Node::new(Kind::FlippableCard);
+        card.id = 7741;
+        card.props.width_mode = crate::model::SizeMode::Fixed;
+        card.props.width = 100.0;
+        card.props.height_mode = crate::model::SizeMode::Fixed;
+        card.props.height = 120.0;
+        card.props.bindings.insert("flip_tap".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
+        card.props.bindings.insert("duration".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
+        let mut button = Node::new(Kind::Button);
+        let mut flip = crate::actions::new_call(crate::actions::def("flippable_card").unwrap());
+        flip.params.insert("widget".into(), "7741".into());
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(flip)] });
+        p.pages[0].root.children = vec![card, button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("width: 100.0,") && code.contains("height: 120.0,"), "{code}");
+        assert!(code.contains("FlipCard(flipOnTouch: FFAppState().flag, direction: FlipDirection.HORIZONTAL, speed: (FFAppState().value).toInt(), controller: _ffFlipCardControllers['7741'] ??= FlipCardController(),"), "{code}");
+        assert!(code.contains("await _ffFlipCardControllers['7741']?.toggleCard();") && code.contains("final Map<String, FlipCardController> _ffFlipCardControllers = {};"), "{code}");
     }
 }

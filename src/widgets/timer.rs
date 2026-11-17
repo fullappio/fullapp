@@ -3,8 +3,8 @@
 //! props shared with Text, crate::widgets::text, and the editor right::text_block). The "Timer" actions that start or
 //! stop it stay in actions.rs; its value in the Widget State, in variable_sources.rs.
 //!
-//! Kept as they were: Text Align and Text Overflow Replacement are shown, never exported; the update interval is
-//! written as 16 ms at least.
+//! Kept as it was: the update interval is written as 16 ms at least. Text Align and Text Overflow Replacement are
+//! FlutterFlowTimer's textAlign and overflow (they were shown, never exported).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
@@ -47,8 +47,8 @@ static PROPS: [PropSpec; 18] = [
     LINE_THROUGH,
     LETTER_SPACING,
     LINE_HEIGHT,
-    PropSpec { help: "shown in the panel; FlutterFlowTimer doesn't take it", ..TEXT_ALIGN },
-    PropSpec { help: "shown in the panel; FlutterFlowTimer doesn't take it", ..OVERFLOW },
+    PropSpec { help: "FlutterFlowTimer's textAlign", ..TEXT_ALIGN },
+    PropSpec { help: "FlutterFlowTimer's overflow", ..OVERFLOW },
     SHADOWS,
 ];
 
@@ -91,16 +91,21 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     text_block(ui, k, id, p, theme, bindings, choices, Some("Timer Text Style"));
 }
 
-/// `FlutterFlowTimer(…)` on one line: the time in ms, the style, the direction, the format and the interval.
+/// `FlutterFlowTimer(…)` on one line: the time in ms, the style, the direction, the format, the interval, the text's
+/// alignment and overflow when set, and the controller of the Timer actions.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = &p.form;
-    Call::new("FlutterFlowTimer").one_line()
+    let mut c = Call::new("FlutterFlowTimer").one_line()
         .arg("initialTime", ((p.value * 1000.0) as i64).to_string())
         .arg("style", g.text_style_code(p, if p.style.is_empty() { "Headline Small" } else { &p.style }))
         .arg("countUp", f.count_up.to_string())
         .arg("format", dart_str(&f.timer_format))
         .arg("updateInterval", (f.update_interval_ms.max(16.0) as i64).to_string())
+        // The Timer actions' controller (actions::controller_fields).
+        .arg("controller", format!("_ffTimerControllers['{}'] ??= FlutterFlowTimerController()", n.id));
+    for (name, value) in super::text::align_overflow(p) { c = c.arg(name, value); }
+    c
 }
 
 #[cfg(test)]
@@ -136,12 +141,126 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "initialTime": 90500, "countUp": true, "format": "HH:mm:ss", "updateInterval": 250, "color": "Primary", "fontSize": 20 })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FlutterFlowTimer(initialTime: 90500, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primary, fontSize: 20.0), countUp: true, format: 'HH:mm:ss', updateInterval: 250),\n"), "{code}");
+        assert!(code.contains(&format!("FlutterFlowTimer(initialTime: 90500, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primary, fontSize: 20.0), countUp: true, format: 'HH:mm:ss', updateInterval: 250, \
+            controller: _ffTimerControllers['{id}'] ??= FlutterFlowTimerController()),\n")), "{code}");
         assert_eq!(p.pages[0].root.find(id).unwrap().props.value, 90.5);
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["initialTime"], &view["props"]["countUp"], &view["props"]["format"]), (&json!(90500.0), &json!(true), &json!("HH:mm:ss")));
         assert!(!view["props"].as_object().unwrap().contains_key("form") && !view["props"].as_object().unwrap().contains_key("value"), "{view}");
         let e = set(&mut p, json!({ "initialTime": "soon" })).unwrap_err();
         assert!(e.contains("\"initialTime\" can't be \"soon\""), "{e}");
+    }
+
+    /// Text Align and Text Overflow Replacement are FlutterFlowTimer's; the Timer actions reach its controller.
+    #[test]
+    fn the_timer_takes_its_alignment_and_its_actions() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Timer");
+        let mut timer = Node::new(Kind::Timer);
+        timer.id = 7721;
+        timer.props.text_align = crate::model::TextAlignment::End;
+        timer.props.text_overflow = Some(crate::model::TextOverflowMode::Fade);
+        let mut button = Node::new(Kind::Button);
+        let action = |a: &str| { let mut c = crate::actions::new_call(crate::actions::def("timer").unwrap()); c.params.insert("widget".into(), "7721".into()); c.params.insert("action".into(), a.into()); Action::Do(c) };
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("Start"), action("Pause"), action("Reset"), action("Stop")] });
+        p.pages[0].root.children = vec![timer, button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("updateInterval: 1000, controller: _ffTimerControllers['7721'] ??= FlutterFlowTimerController(), textAlign: TextAlign.end, overflow: TextOverflow.fade),"), "{code}");
+        for method in ["start", "pause", "reset", "stop"] { assert!(code.contains(&format!("_ffTimerControllers['7721']?.{method}();")), "{code}"); }
+        assert!(code.contains("final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};") && !code.contains("needs its online service"), "{code}");
+        let widgets = crate::codegen::widgets_file(&p).text;
+        assert!(widgets.contains("class FlutterFlowTimerController {") && widgets.contains("textAlign: widget.textAlign, overflow: widget.overflow"), "{widgets}");
+    }
+
+    /// T2 of the specialised widgets' fixes (batch 4): `FLOWCRAFT_T2_OUT=<file.json> cargo test specialised_fixes_t2_project
+    /// -- --ignored` writes a project with every export change (variables on the ⚙, the widget actions on their
+    /// controllers, the helpers' new settings), to export and analyze with Flutter.
+    #[test]
+    #[ignore]
+    fn specialised_fixes_t2_project() {
+        use crate::model::{Action, ActionFlow, Component, SizeMode, Trigger, VarType, Variable};
+        let out = std::env::var("FLOWCRAFT_T2_OUT").expect("FLOWCRAFT_T2_OUT=<file.json>");
+        let mut p = Project::blank("Specialised Fixes");
+        for (name, ty, value) in [("value", VarType::Double, "4"), ("count", VarType::Integer, "3"), ("flag", VarType::Boolean, "true"), ("name", VarType::String, "https://example.com/a.json"),
+            ("tint", VarType::Color, "#FF5722"), ("photo", VarType::ImagePath, "https://example.com/v.png")] {
+            p.app_state.push(Variable::new(name, ty, value));
+        }
+        fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+            n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        fn spec(n: &mut Node, pairs: &[(&str, &str)]) { for (k, v) in pairs { n.props.spec.insert(k.to_string(), v.to_string()); } }
+        let text = |t: &str| { let mut n = Node::new(Kind::Text); n.props.text = t.into(); n };
+        let with = |kind: Kind, id: u64, f: &dyn Fn(&mut Node)| { let mut n = Node::new(kind); n.id = id; f(&mut n); n };
+        let action = |kind: &str, widget: u64, a: &str| {
+            let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
+            c.params.insert("widget".into(), widget.to_string());
+            if !a.is_empty() { c.params.insert("action".into(), a.into()); }
+            Action::Do(c)
+        };
+        let mut kids = vec![
+            with(Kind::Tooltip, 8001, &|n| { bind(n, "wait", "value", "Double"); bind(n, "show", "count", "Integer"); n.props.text_align = crate::model::TextAlignment::Center; n.children.push(text("Hover")); }),
+            with(Kind::Transform, 8002, &|n| { bind(n, "rotate", "value", "Double"); n.children.push(text("Rotated")); }),
+            with(Kind::Transform, 8003, &|n| { spec(n, &[("type", "Scale"), ("animate", "true")]); bind(n, "scale", "value", "Double"); n.children.push(text("Scaled")); }),
+            with(Kind::MouseRegion, 8004, &|n| { bind(n, "opaque", "flag", "Boolean"); n.children.push(text("Mouse")); }),
+            with(Kind::Draggable, 8005, &|n| { spec(n, &[("type", "Integer"), ("child_when_dragging", "true")]); bind(n, "value", "count", "Integer"); n.children.push(text("Drag")); n.children.push(text("Ghost")); }),
+            with(Kind::Draggable, 8006, &|n| { bind(n, "value", "name", "String"); n.children.push(text("Drag text")); }),
+            with(Kind::DragTarget, 8007, &|n| {
+                let mut snack = crate::actions::new_call(crate::actions::def("show_snack_bar").unwrap());
+                snack.params.insert("message".into(), "Dropped".into());
+                n.flows.push(ActionFlow { trigger: Trigger::OnAccept, actions: vec![Action::Do(snack)] });
+            }),
+            with(Kind::Markdown, 8008, &|n| bind(n, "selectable", "flag", "Boolean")),
+            with(Kind::HtmlView, 8009, &|n| bind(n, "text", "name", "String")),
+            with(Kind::Barcode, 8010, &|n| { bind(n, "w", "value", "Double"); spec(n, &[("h", "")]); bind(n, "show_text", "flag", "Boolean"); }),
+            with(Kind::LottieAnimation, 8011, &|n| { bind(n, "path", "name", "String"); bind(n, "h", "value", "Double"); spec(n, &[("type", "Once")]); }),
+            with(Kind::RiveAnimation, 8012, &|n| { spec(n, &[("type", "Loop"), ("animations", "Idle, Run")]); bind(n, "auto", "flag", "Boolean"); bind(n, "path", "name", "String"); }),
+            with(Kind::ProgressBar, 8013, &|n| { spec(n, &[("text_color", "Tertiary")]); n.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis); }),
+            with(Kind::ProgressBar, 8014, &|n| { n.props.circular = false; bind(n, "text_color", "tint", "Color"); bind(n, "height", "value", "Double"); }),
+            with(Kind::Timer, 8015, &|n| { n.props.text_align = crate::model::TextAlignment::End; n.props.text_overflow = Some(crate::model::TextOverflowMode::Fade); }),
+            with(Kind::AspectRatio, 8016, &|n| { bind(n, "aspect", "value", "Double"); n.children.push(text("Ratio")); }),
+            with(Kind::Blur, 8017, &|n| { bind(n, "value", "value", "Double"); bind(n, "apply_blur", "flag", "Boolean"); n.children.push(text("Blurred")); }),
+            with(Kind::Blur, 8018, &|n| { n.props.form.backdrop = true; bind(n, "sigma_y", "count", "Integer"); bind(n, "apply_blur", "flag", "Boolean"); n.children.push(text("Backdrop")); }),
+            with(Kind::SwipeableStack, 8019, &|n| { spec(n, &[("card_pad", "4,8,4,8")]); for k in ["count", "threshold", "max_angle", "offset_x"] { bind(n, k, "value", "Double"); } n.children = vec![text("One"), text("Two")]; }),
+            with(Kind::FlippableCard, 8020, &|n| { n.props.width_mode = SizeMode::Fixed; n.props.width = 100.0; n.props.height_mode = SizeMode::Fixed; n.props.height = 100.0;
+                bind(n, "flip_tap", "flag", "Boolean"); bind(n, "duration", "count", "Integer"); n.children = vec![text("Front"), text("Back")]; }),
+            with(Kind::Form, 8021, &|n| n.children.push(Node::new(Kind::TextField))),
+            with(Kind::VideoPlayer, 8022, &|n| spec(n, &[("preload", "false"), ("pause_nav", "false")])),
+            with(Kind::YoutubePlayer, 8023, &|n| bind(n, "pause_nav", "flag", "Boolean")),
+            with(Kind::AudioPlayer, 8024, &|n| { spec(n, &[("background", "Enabled"), ("pause_nav", "false")]); n.props.text_align = crate::model::TextAlignment::Center; }),
+            with(Kind::MediaDisplay, 8025, &|n| { spec(n, &[("path", "https://example.com/a.jpg"), ("cached", "true")]); n.props.width_mode = SizeMode::Fill; }),
+            with(Kind::MediaDisplay, 8026, &|n| spec(n, &[("path", "assets/images/photo.png")])),
+            with(Kind::MediaDisplay, 8027, &|n| bind(n, "path", "photo", "ImagePath")),
+            with(Kind::MediaDisplay, 8028, &|n| spec(n, &[("path", "assets/videos/loop.mp4")])),
+            with(Kind::WebView, 8029, &|n| bind(n, "bypass", "flag", "Boolean")),
+            with(Kind::PdfViewer, 8030, &|n| spec(n, &[("proxy", "false")])),
+            with(Kind::PdfViewer, 8031, &|n| { spec(n, &[("custom_proxy", "true")]); bind(n, "proxy_url", "name", "String"); }),
+        ];
+        let mut button = Node::new(Kind::Button);
+        button.props.text = "Act".into();
+        let mut validate = crate::actions::new_call(crate::actions::def("validate_form").unwrap());
+        validate.params.insert("widget".into(), "8021".into());
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![
+            action("timer", 8015, "Start"), action("timer", 8015, "Pause"), action("timer", 8015, "Reset"), action("timer", 8015, "Stop"), Action::Do(validate),
+            action("swipeable_stack", 8019, "Swipe Left"), action("swipeable_stack", 8019, "Undo"), action("clear_swipeable_stack", 8019, ""), action("flippable_card", 8020, ""),
+            action("lottie_animation", 8011, "Play"), action("lottie_animation", 8011, "Pause"), action("lottie_animation", 8011, "Stop"),
+            action("rive_animation", 8012, "Play"), action("rive_animation", 8012, "Pause"),
+        ] });
+        kids.push(button);
+        let mut column = Node::new(Kind::Column);
+        column.children = kids;
+        let mut scroll = Node::new(Kind::ListView);
+        scroll.children.push(column);
+        p.pages[0].root.children = vec![scroll];
+        // A component with its own Timer, Form and Swipeable Stack driven by its actions.
+        let mut root = Node::new(Kind::Column);
+        root.id = 8100;
+        let mut go = Node::new(Kind::Button);
+        let mut check = crate::actions::new_call(crate::actions::def("validate_form").unwrap());
+        check.params.insert("widget".into(), "8102".into());
+        go.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("timer", 8101, "Start"), Action::Do(check), action("swipeable_stack", 8103, "Swipe Right")] });
+        root.children = vec![with(Kind::Timer, 8101, &|_| {}), with(Kind::Form, 8102, &|n| n.children.push(Node::new(Kind::TextField))),
+            with(Kind::SwipeableStack, 8103, &|n| n.children = vec![text("A"), text("B")]), go];
+        p.components.push(Component { id: 8099, name: "Controls".into(), root });
+        std::fs::write(out, serde_json::to_string_pretty(&p).unwrap()).unwrap();
     }
 }

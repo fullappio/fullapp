@@ -3,15 +3,14 @@
 //! the stored `text` or a variable. The packages (exported by flutter_flow_widgets.dart) stay in codegen::PACKAGES. A
 //! new Markdown is exported in Expanded (its stored flex, model::Node::new).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Markdown's Selectable is shown and saved, never exported.
+//! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Markdown's Selectable is exported (it was shown and saved only).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
-use crate::app::MUTED;
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{Kind, Node, VarType};
-use egui::{RichText, Ui};
+use egui::Ui;
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -36,7 +35,7 @@ static PROPS: [PropSpec; 2] = [
     PropSpec { name: "data", label: "Data", ty: PropType::Text, optional: false, help: "the Markdown text", binding: Some("text"), fields: &["text"],
         get: |p| json!(p.text), set: |p, v| { p.text = from("data", v)?; Ok(()) } },
     // Not `selectable`: the stored `selectable` is a Text's (SelectionArea).
-    PropSpec { name: "selectableText", label: "Selectable", ty: PropType::Bool, optional: false, help: "MarkdownBody's selectable: the text can be selected; its ⚙ isn't exported",
+    PropSpec { name: "selectableText", label: "Selectable", ty: PropType::Bool, optional: false, help: "MarkdownBody's selectable: the text can be selected",
         binding: Some("selectable"), fields: &["form.selectable"], get: |p| json!(p.form.selectable), set: |p, v| { p.form.selectable = from("selectableText", v)?; Ok(()) } },
 ];
 
@@ -63,15 +62,19 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
 }
 
+/// The HTML with its ⚙ (the variable on "text", which the export reads).
 fn html_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
-    ui.label(RichText::new("HTML").color(MUTED).size(12.5));
-    ui.add(egui::TextEdit::multiline(&mut ctx.props.text).desired_rows(5).desired_width(f32::INFINITY).code_editor());
+    let (id, choices) = (ctx.id, ctx.choices);
+    let text = &mut ctx.props.text;
+    crate::bindings::row_keyed(ui, "HTML", id, "text", VarType::String, ctx.bindings, choices, |ui| {
+        ui.add(egui::TextEdit::multiline(text).desired_rows(5).desired_width(f32::INFINITY).code_editor());
+    });
 }
 
 /// `MarkdownBody(data: …, selectable: …)` on one line.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    Call::new("MarkdownBody").one_line().arg("data", g.bound_text(p, "text", &p.text)).arg("selectable", p.form.selectable.to_string())
+    Call::new("MarkdownBody").one_line().arg("data", g.bound_text(p, "text", &p.text)).arg("selectable", crate::bindings::dart_value(g.project, p, "selectable").unwrap_or_else(|| p.form.selectable.to_string()))
 }
 
 /// `HtmlWidget(…)` on one line.
@@ -117,5 +120,23 @@ mod tests {
         assert_eq!(view["props"]["html"], json!("<b>Hi</b>"));
         let e = set(&mut p, md_id, json!({ "selectableText": "yes" })).unwrap_err();
         assert!(e.contains("\"selectableText\" can't be"), "{e}");
+    }
+
+    /// The ⚙ of Markdown's Selectable is exported.
+    #[test]
+    fn selectable_from_a_variable_is_exported() {
+        fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+            n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        let mut p = Project::blank("Bugs");
+        for (name, ty, value) in [("value", crate::model::VarType::Double, "4"), ("flag", crate::model::VarType::Boolean, "true"), ("name", crate::model::VarType::String, "Ada"),
+            ("tint", crate::model::VarType::Color, "#FF5722")] {
+            p.app_state.push(crate::model::Variable::new(name, ty, value));
+        }
+        let mut md = Node::new(Kind::Markdown);
+        bind(&mut md, "selectable", "flag", "Boolean");
+        p.pages[0].root.children.push(md);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("selectable: FFAppState().flag)"), "{code}");
     }
 }

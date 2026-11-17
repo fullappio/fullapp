@@ -1119,6 +1119,18 @@ impl Reader<'_> {
                     p.spec.insert("fit".into(), name.join(" "));
                 }
                 dimensions(p, &l, "dimensions");
+                // The size is the Width / Height rows the export reads (spec "w" / "h", ∞ and % kept), not only the
+                // common size, which a Lottie doesn't export.
+                for (axis, key, mode, size) in [("width", "w", p.width_mode, p.width), ("height", "h", p.height_mode, p.height)] {
+                    match mode {
+                        SizeMode::Fixed => {
+                            p.spec.insert(key.into(), size.to_string());
+                            if p.spec.get(&format!("{axis}_unit")).is_some_and(|u| u == "%") { p.spec.insert(format!("{key}_unit"), "%".into()); }
+                        }
+                        SizeMode::Fill => { p.spec.insert(key.into(), "inf".into()); }
+                        _ => {}
+                    }
+                }
             }
             _ => {}
         }
@@ -1724,5 +1736,25 @@ mod tests {
         let v: Value = serde_json::json!({"c": {"inputValue": {"themeColor": "SECONDARY_TEXT"}}, "d": {"inputValue": {"value": "4278190335"}}});
         assert_eq!(colour(&v, "c"), Some(ColorRef::theme("Secondary Text")));
         assert_eq!(colour(&v, "d"), Some(ColorRef::Custom([0, 0, 255, 255])));
+    }
+
+    /// A Lottie's size comes over in the Width / Height rows the export reads (∞ and % kept), not only in the common
+    /// size, which a Lottie doesn't export.
+    #[test]
+    fn a_lottie_size_comes_over_in_its_rows() {
+        let mut files = BTreeMap::new();
+        let mut put = |path: &str, text: &str| { files.insert(path.to_string(), text.to_string()); };
+        put("app-details.yaml", "name: Sample\n");
+        put("page/id-Scaffold_p1.yaml", "name: Home\n");
+        put("page/id-Scaffold_p1/page-widget-tree-outline.yaml", "node:\n  key: Scaffold_p1\n  body:\n    key: Column_b1\n    children:\n      - key: LottieAnimation_a1\n      - key: LottieAnimation_a2\n");
+        let dir = "page/id-Scaffold_p1/page-widget-tree-outline/node";
+        put(&format!("{dir}/id-Scaffold_p1.yaml"), "key: Scaffold_p1\ntype: Scaffold\n");
+        put(&format!("{dir}/id-LottieAnimation_a1.yaml"), "key: LottieAnimation_a1\ntype: LottieAnimation\nprops:\n  lottieAnimation:\n    dimensions:\n      width:\n        pixelsValue:\n          inputValue: 120\n      height:\n        percentOfScreenSizeValue:\n          inputValue: 30\n");
+        put(&format!("{dir}/id-LottieAnimation_a2.yaml"), "key: LottieAnimation_a2\ntype: LottieAnimation\nprops:\n  lottieAnimation:\n    dimensions:\n      width:\n        pixelsValue:\n          inputValue: Infinity\n");
+        let (project, _) = project_from(&files).unwrap();
+        let home = project.pages.iter().find(|p| p.name == "Home").unwrap();
+        let code = crate::codegen::page_file(&project, home).text;
+        assert!(code.contains("width: 120.0, height: MediaQuery.sizeOf(context).height * 0.30,"), "{code}");
+        assert!(code.contains("width: double.infinity, height: 200.0,"), "{code}");
     }
 }

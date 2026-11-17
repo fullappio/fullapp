@@ -296,6 +296,8 @@ pub fn triggers(node: &Node) -> Vec<Trigger> {
             list
         }
         Kind::Spacer | Kind::Divider | Kind::VerticalDivider => vec![],
+        // A Draggable dropped on a DragTarget (crate::widgets::drag_target).
+        Kind::DragTarget => vec![OnTap, OnDoubleTap, OnLongPress, OnAccept],
         _ => vec![OnTap, OnDoubleTap, OnLongPress],
     };
     // Keep previously saved callbacks reachable after refining availability.

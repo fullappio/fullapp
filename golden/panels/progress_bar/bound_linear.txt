@@ -216,9 +216,8 @@ text 1153 1784 e6e7eaff "24.0"
 text 1317 1751.5 e6e7eaff "Text Color"
 text 1383.2 1751.5 dd976dff "\u{e986}"
 rect 1317 1777 160 30 fill 00000000 stroke 1 252a30ff
-rect 1326.5 1784.5 15 15 fill 4b39efff stroke 1 2a2c31ff
-text 1350 1784 e6e7eaff "Primary"
-text 1455.5 1785.5 969aa1ff "\u{e1b2}"
+rect 1326.5 1784.5 15 15 fill 00000000 stroke 1 2a2c31ff
+text 1350 1784 969aa1ff "Unset"
 text 1149 1817.5 e6e7eaff "Line Height"
 text 1220 1817.5 dd976dff "\u{e986}"
 rect 1149 1843 160 30 fill 16191dff stroke 1 333c43ff
@@ -251,9 +250,3 @@ circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"
 circle 1112 5128.7 15 17181cff
 text 1103.5 5120.2 969aa1ff "\u{e12e}"
-rect 1238.7 1391.5 20 21 fill 00000000 stroke 1 ff0000ff
-rect 1236.7 1412.5 218.2 18 fill 96969696 stroke 0 00000000
-text 1238.7 1414.5 ff0000ff "🔥 First use of widget ID 56F3"
-rect 1380.7 1748.5 20 21 fill 00000000 stroke 1 ff0000ff
-rect 1378.7 1769.5 225.2 18 fill 96969696 stroke 0 00000000
-text 1380.7 1771.5 ff0000ff "🔥 Second use of widget ID 56F3"

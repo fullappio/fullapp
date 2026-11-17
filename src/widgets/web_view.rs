@@ -3,8 +3,8 @@
 //! codegen.rs (`PACKAGES`, `widgets_file`), written only when the project has one. Its rows are spec rows (`ROWS`);
 //! Width and Height are the widget's own stored `width` / `height` (the size pair, without ∞), common stored fields.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): Bypass Domain Restrictions (and its ⚙) isn't exported; the stored
-//! `label` of a new WebView has no row and is never exported.
+//! Kept as it was (PLAN_MIGRATION.md, bugs): the stored `label` of a new WebView has no row and is never exported.
+//! Bypass Domain Restrictions (and its ⚙) is FFWebView's bypass (it was shown and saved only).
 
 use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -38,7 +38,7 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("url", "Webview URL", PropType::Text, SpecValue::Text, "url", Some("url"), "the page's address; null: https://flutter.dev"),
     spec_prop!("loadFromHtml", "Load content from HTML", PropType::Bool, SpecValue::Bool, "html_on", None, "shows the html instead of the page; null: off"),
     spec_prop!("html", "HTML", PropType::Text, SpecValue::Text, "html", Some("html"), "the HTML shown while loadFromHtml is on (FFWebView's html); null: none"),
-    spec_prop!("bypassDomainRestrictions", "Bypass Domain Restrictions", PropType::Bool, SpecValue::Bool, "bypass", Some("bypass"), "null: off; not exported (nor its ⚙)"),
+    spec_prop!("bypassDomainRestrictions", "Bypass Domain Restrictions", PropType::Bool, SpecValue::Bool, "bypass", Some("bypass"), "on the web, the page comes through a CORS proxy; null: off"),
     spec_prop!("verticalScroll", "Force Allow Vertical Scrolling", PropType::Bool, SpecValue::Bool, "vertical", Some("vertical"), "null: off"),
     spec_prop!("horizontalScroll", "Force Allow Horizontal Scrolling", PropType::Bool, SpecValue::Bool, "horizontal", Some("horizontal"), "null: off"),
 ];
@@ -62,6 +62,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("height", h)
         .arg("verticalScroll", g.spec_on(p, k, "vertical"))
         .arg("horizontalScroll", g.spec_on(p, k, "horizontal"))
+        .arg_if(g.spec_on(p, k, "bypass") != "false", "bypass", || g.spec_on(p, k, "bypass"))
 }
 
 #[cfg(test)]
@@ -88,14 +89,30 @@ mod tests {
         set(&mut p, json!({ "url": "https://example.com", "loadFromHtml": true, "html": "<b>Hi</b>", "verticalScroll": true, "horizontalScroll": true,
             "bypassDomainRestrictions": true })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("FFWebView(url: 'https://example.com', html: '<b>Hi</b>', width: null, height: 500.0, verticalScroll: true, horizontalScroll: true),"), "{code}");
+        assert!(code.contains("FFWebView(url: 'https://example.com', html: '<b>Hi</b>', width: null, height: 500.0, verticalScroll: true, horizontalScroll: true, bypass: true),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["loadFromHtml"], &view["props"]["html"]), (&json!(true), &json!("<b>Hi</b>")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "url": null, "loadFromHtml": null, "verticalScroll": null, "horizontalScroll": null })).unwrap();
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FFWebView(url: 'https://flutter.dev', html: null, width: null, height: 500.0, \
-            verticalScroll: false, horizontalScroll: false),"));
+            verticalScroll: false, horizontalScroll: false, bypass: true),"));
         let e = set(&mut p, json!({ "html": 3 })).unwrap_err();
         assert!(e.contains("\"html\" can't be 3"), "{e}");
+    }
+
+    /// Bypass Domain Restrictions (and its ⚙) is FFWebView's bypass.
+    #[test]
+    fn bypass_is_exported() {
+        let mut p = Project::blank("Web");
+        p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
+        let mut on = Node::new(Kind::WebView);
+        on.props.spec.insert("bypass".into(), "true".into());
+        let mut bound = Node::new(Kind::WebView);
+        bound.props.bindings.insert("bypass".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
+        p.pages[0].root.children = vec![on, bound, Node::new(Kind::WebView)];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("horizontalScroll: false, bypass: true),") && code.contains("horizontalScroll: false, bypass: FFAppState().flag),"), "{code}");
+        assert!(code.contains("horizontalScroll: false),"), "{code}");
+        assert!(crate::codegen::widgets_file(&p).text.contains("kIsWeb && widget.bypass"));
     }
 }

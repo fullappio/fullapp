@@ -3,11 +3,12 @@
 //! stay in codegen.rs (`PACKAGES`, `widgets_file`), written only when the project has one. Its rows are spec rows
 //! (`ROWS`); Width and Height are the widget's own stored `width` / `height` (the size pair), common stored fields.
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): Pause on Forward Navigation (and its ⚙) isn't exported; the stored
-//! `label` and `radius` of a new player have no row and are never exported.
+//! Kept as they were (PLAN_MIGRATION.md, bugs): the stored `label` and `radius` of a new player have no row and are never
+//! exported. Pause on Forward Navigation (and its ⚙) is FFYoutubePlayer's pauseOnNavigate (it was shown and saved only);
+//! Show Full Screen Control has its ⚙ in the panel (the export read a variable nothing showed).
 
 use super::panel::{spec_rows, Editor, Row};
-use super::video_player::PAUSE_ON_NAVIGATION;
+use super::video_player::{pause_on_navigation, PAUSE_ON_NAVIGATION};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
@@ -40,7 +41,7 @@ static PROPS: [PropSpec; 6] = [
     spec_prop!("mute", "Mute Video", PropType::Bool, SpecValue::Bool, "mute", Some("mute"), "null: off"),
     spec_prop!("showControls", "Show Controls", PropType::Bool, SpecValue::Bool, "controls", Some("controls"), "null: on"),
     spec_prop!("showFullScreen", "Show Full Screen Control", PropType::Bool, SpecValue::Bool, "fullscreen", Some("fullscreen"),
-        "the full screen button; null: on (the panel has no ⚙ for it; the export reads one)"),
+        "the full screen button; null: on"),
     PAUSE_ON_NAVIGATION,
     spec_prop!("strictRelatedVideos", "Strict related videos", PropType::Bool, SpecValue::Bool, "strict", Some("strict"), "related videos from the same channel only; null: on"),
 ];
@@ -64,6 +65,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("showControls", g.spec_on(p, k, "controls"))
         .arg("showFullScreen", g.spec_on(p, k, "fullscreen"))
         .arg("strictRelatedVideos", g.spec_on(p, k, "strict"))
+        .arg_if(pause_on_navigation(g, p, k).is_some(), "pauseOnNavigate", || pause_on_navigation(g, p, k).unwrap_or_default())
 }
 
 #[cfg(test)]
@@ -91,14 +93,22 @@ mod tests {
             "pauseOnForwardNavigation": false })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("FFYoutubePlayer(url: 'https://youtu.be/x', width: null, height: null, mute: true, showControls: false, showFullScreen: false, \
-            strictRelatedVideos: false),"), "{code}");
+            strictRelatedVideos: false, pauseOnNavigate: false),"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["mute"], &view["props"]["pauseOnForwardNavigation"]), (&json!(true), &json!(false)));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
         set(&mut p, json!({ "url": null, "mute": null, "showControls": null, "showFullScreen": null, "strictRelatedVideos": null })).unwrap();
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("FFYoutubePlayer(url: 'https://www.youtube.com/watch?v=GpXjU-ieAKU', width: null, height: null, \
-            mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true),"));
+            mute: false, showControls: true, showFullScreen: true, strictRelatedVideos: true, pauseOnNavigate: false),"));
         let e = set(&mut p, json!({ "mute": "yes" })).unwrap_err();
         assert!(e.contains("\"mute\" can't be"), "{e}");
+    }
+
+    /// Show Full Screen Control and Auto Play (VideoPlayer) carry their ⚙ in the panel, as the export reads one.
+    #[test]
+    fn the_switches_the_export_binds_have_their_variable_button() {
+        assert!(crate::widget_specs::variable_switch(Kind::YoutubePlayer, "Show Full Screen Control"));
+        assert!(crate::widget_specs::variable_switch(Kind::VideoPlayer, "Auto Play"));
+        assert!(crate::widget_specs::variable_switch(Kind::Barcode, "Show Text"));
     }
 }

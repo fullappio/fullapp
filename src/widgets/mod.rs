@@ -4003,6 +4003,9 @@ mod tests {
             bind_var(&mut pdf.props, key, name, ty);
         }
         kids.push(pdf);
+        // A new MediaDisplay's sample photo (its stored label, the canvas' and the export's) is picked at random: the same
+        // one for all here.
+        for n in kids.iter_mut().filter(|n| n.kind == Kind::MediaDisplay) { n.props.label = "https://picsum.photos/seed/7/600".into(); }
         p.pages[0].root.children = kids;
 
         let mut root = Node::new(Kind::Column);

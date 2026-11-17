@@ -4,8 +4,9 @@
 //! the child's focus. The package (aligned_tooltip) and the helper class stay in codegen.rs (PACKAGES, `widgets_file`).
 //! Its bubble's settings are spec rows (`ROWS`).
 //!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Wait / Show Duration are shown and saved, never exported; Text
-//! Align and Text Overflow Replacement are shown, never exported.
+//! Fixed (PLAN_MIGRATION.md, bugs): Text Align and Text Overflow Replacement are the message's (they were shown, never
+//! exported); the ⚙ of Wait / Show Duration are exported (`Duration(milliseconds: (…).toInt())`; they were shown and
+//! saved only).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
@@ -56,8 +57,8 @@ static PROPS: [PropSpec; 26] = [
     LINE_THROUGH,
     LETTER_SPACING,
     LINE_HEIGHT,
-    PropSpec { help: "shown in the panel; the message's Text doesn't take it", ..TEXT_ALIGN },
-    PropSpec { help: "shown in the panel; the message's Text doesn't take it", ..OVERFLOW },
+    PropSpec { help: "the message's textAlign", ..TEXT_ALIGN },
+    PropSpec { help: "the message's overflow", ..OVERFLOW },
     SHADOWS,
     PropSpec { name: "triggerMode", label: "Trigger Mode", ty: PropType::Choice(&["tap", "longPress", "manual"]), optional: false, help: "what shows the bubble (TooltipTriggerMode); manual: an action", binding: None,
         fields: &["form.tooltip_trigger"], get: |p| choice_value(TRIGGERS, &p.form.tooltip_trigger), set: |p, v| { p.form.tooltip_trigger = choice_from("triggerMode", TRIGGERS, v)?; Ok(()) } },
@@ -76,8 +77,8 @@ static PROPS: [PropSpec; 26] = [
     spec_prop!("borderRadius", "Border Radius", PropType::Number, SpecValue::Number, "radius", Some("radius"), "the bubble's corners; null: 8"),
     // Not `elevation`: the stored `elevation` (a Card's) is another field.
     spec_prop!("tooltipElevation", "Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "the bubble's elevation (AlignedTooltip's elevation); null: 4"),
-    spec_prop!("waitDuration", "Wait Duration (ms)", PropType::Number, SpecValue::Number, "wait", Some("wait"), "ms before the bubble shows; null: 100; its ⚙ isn't exported"),
-    spec_prop!("showDuration", "Show Duration (ms)", PropType::Number, SpecValue::Number, "show", Some("show"), "ms the bubble stays; null: 1500; its ⚙ isn't exported"),
+    spec_prop!("waitDuration", "Wait Duration (ms)", PropType::Number, SpecValue::Number, "wait", Some("wait"), "ms before the bubble shows; null: 100"),
+    spec_prop!("showDuration", "Show Duration (ms)", PropType::Number, SpecValue::Number, "show", Some("show"), "ms the bubble stays; null: 1500"),
 ];
 
 /// The Tooltip Properties section: Tooltip Type, Message (its text and the text block), Trigger Mode, Preferred
@@ -120,7 +121,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let k = n.kind;
     let on_focus = ws::on(p, k, "focus");
     let trigger = match p.form.tooltip_trigger.as_str() { "Long Press" => "longPress", "Manual" => "manual", _ => "tap" };
-    let content = format!("Padding(padding: const EdgeInsets.all(4.0), child: Text({}, style: {}))", g.bound_text(p, "text", &p.text), g.text_style_code(p, if p.style.is_empty() { "Body Large" } else { &p.style }));
+    let content = format!("Padding(padding: const EdgeInsets.all(4.0), child: Text({}, style: {}{}))", g.bound_text(p, "text", &p.text),
+        g.text_style_code(p, if p.style.is_empty() { "Body Large" } else { &p.style }), super::text::align_overflow_tail(p));
     let c = Call::new("AlignedTooltip")
         .arg_if(on_focus, "controller", || "tooltipController".into())
         .arg("content", content)
@@ -132,13 +134,22 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .arg("offset", format!("{:.1}", g.number(p, "offset", ws::num(p, k, "offset"))))
         .arg("tailBaseWidth", format!("{:.1}", g.number(p, "tail_w", ws::num(p, k, "tail_w"))))
         .arg("tailLength", format!("{:.1}", g.number(p, "tail_l", ws::num(p, k, "tail_l"))))
-        .arg("waitDuration", format!("const Duration(milliseconds: {})", ws::opt(p, k, "wait").unwrap_or(100.0) as i64))
-        .arg("showDuration", format!("const Duration(milliseconds: {})", ws::opt(p, k, "show").unwrap_or(1500.0) as i64));
+        .arg("waitDuration", duration(g, p, k, "wait", 100.0))
+        .arg("showDuration", duration(g, p, k, "show", 1500.0));
     let c = match g.child_block(n, ind) {
         Some(child) => c.children(child),
         None => c.arg("child", "const SizedBox()"),
     };
     if on_focus { Call::new("FFTooltipOnFocus").inline("builder: (tooltipController) =>").open().child_same(c) } else { c }
+}
+
+/// Wait / Show Duration as a `Duration`: the ms written (`default` while empty), or the variable on its ⚙ (not const).
+fn duration(g: &Gen, p: &crate::model::Props, k: Kind, key: &str, default: f32) -> String {
+    use crate::widget_specs as ws;
+    match crate::bindings::dart_value(g.project, p, key) {
+        Some(v) => format!("Duration(milliseconds: ({v}).toInt())"),
+        None => format!("const Duration(milliseconds: {})", ws::opt(p, k, key).unwrap_or(default) as i64),
+    }
 }
 
 #[cfg(test)]
@@ -198,5 +209,22 @@ mod tests {
         assert!(!code.contains("FFTooltipOnFocus(") && code.contains("triggerMode: TooltipTriggerMode.manual,\n"), "{code}");
         let e = set(&mut p, json!({ "preferredDirection": "left" })).unwrap_err();
         assert!(e.contains("\"preferredDirection\" is one of down, up"), "{e}");
+    }
+
+    /// The ⚙ of Wait Duration and Show Duration are exported, as whole ms (not const).
+    #[test]
+    fn the_durations_from_variables_are_exported() {
+        let mut p = Project::blank("Tooltip");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "250"));
+        p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "2000"));
+        let mut tooltip = Node::new(Kind::Tooltip);
+        tooltip.props.spec.insert("wait".into(), "300".into());
+        for (key, name, ty) in [("wait", "value", "Double"), ("show", "count", "Integer")] {
+            tooltip.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+        }
+        p.pages[0].root.children.push(tooltip);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("  waitDuration: Duration(milliseconds: (FFAppState().value).toInt()),\n"), "{code}");
+        assert!(code.contains("  showDuration: Duration(milliseconds: (FFAppState().count).toInt()),\n"), "{code}");
     }
 }

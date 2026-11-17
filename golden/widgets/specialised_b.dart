@@ -33,6 +33,9 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   final Map<String, dynamic> _ffEventSubscriptions = {};
   final Map<String, PageController> _ffPageControllers = {};
   final Map<String, ScrollController> _ffScrollControllers = {};
+  final Map<String, GlobalKey<FormState>> _ffFormKeys = {};
+  final Map<String, FFSwipeableStackController> _ffSwipeableStackControllers = {};
+  final Map<String, FlipCardController> _ffFlipCardControllers = {};
   void _ffVariableChanged() { if (mounted) setState(() {}); }
   @override
   void dispose() {
@@ -84,6 +87,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Form(
+              key: _ffFormKeys['9001'] ??= GlobalKey<FormState>(),
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -140,6 +144,7 @@ safeSetState(() { _ffValues['90011'] = v; });
               ),
             ),
             Form(
+              key: _ffFormKeys['9002'] ??= GlobalKey<FormState>(),
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -196,6 +201,7 @@ safeSetState(() { _ffValues['90021'] = v; });
               ),
             ),
             Form(
+              key: _ffFormKeys['9003'] ??= GlobalKey<FormState>(),
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -252,6 +258,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Form(
+              key: _ffFormKeys['9004'] ??= GlobalKey<FormState>(),
               autovalidateMode: AutovalidateMode.disabled,
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -260,8 +267,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             ),
             FFButtonWidget(
               onPressed: () async {
-                // Validate Form(widget: 9001)  — needs its online service set up in the exported project
-                dynamic formValid;
+                final formValid = _ffFormKeys['9001']?.currentState?.validate() ?? false;
               },
               text: 'Button',
               options: FFButtonOptions(
@@ -340,7 +346,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               child:
                 const SizedBox(),
             ),
-            MouseRegion(cursor: MouseCursor.defer, opaque: false,
+            MouseRegion(cursor: MouseCursor.defer, opaque: FFAppState().flag,
               child:
                 [
                   Text('Hover',
@@ -352,54 +358,50 @@ safeSetState(() { _ffValues['90031'] = v; });
               feedback: const SizedBox(),
               child: const SizedBox(),
             ),
-            Draggable<int>(data: 7,
-              feedback: Material(color: Colors.transparent, child:
+            Builder(builder: (context) {
+              final draggableChild =
                 Text('Card',
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-              ),
-              child:
+                );
+              return Draggable<int>(data: 7,
+                feedback: Material(color: Colors.transparent, child: draggableChild),
+                child: draggableChild,
+              );
+            }),
+            Builder(builder: (context) {
+              final draggableChild =
                 Text('Card',
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-            ),
-            Draggable<double>(data: 2.50,
-              feedback: Material(color: Colors.transparent, child:
+                );
+              return Draggable<double>(data: 2.50,
+                feedback: Material(color: Colors.transparent, child: draggableChild),
+                child: draggableChild,
+              );
+            }),
+            Builder(builder: (context) {
+              final draggableChild =
                 Text('Card',
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-              ),
-              child:
+                );
+              return Draggable<bool>(data: true,
+                feedback: Material(color: Colors.transparent, child: draggableChild),
+                child: draggableChild,
+              );
+            }),
+            Builder(builder: (context) {
+              final draggableChild =
                 Text('Card',
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-            ),
-            Draggable<bool>(data: true,
-              feedback: Material(color: Colors.transparent, child:
-                Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-              ),
-              child:
-                Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-            ),
-            Draggable<String>(data: 'card',
-              feedback: Material(color: Colors.transparent, child:
-                Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-              ),
-              childWhenDragging:
-                Text('Ghost',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-              child:
-                Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-            ),
+                );
+              return Draggable<String>(data: 'card',
+                feedback: Material(color: Colors.transparent, child: draggableChild),
+                childWhenDragging:
+                  Text('Ghost',
+                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
+                  ),
+                child: draggableChild,
+              );
+            }),
             Draggable<String>(data: 'card',
               feedback: Material(color: Colors.transparent, child:
                 Text('Dragged',
@@ -415,45 +417,42 @@ safeSetState(() { _ffValues['90031'] = v; });
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                 ),
             ),
-            Draggable<int>(data: 0,
-              feedback: Material(color: Colors.transparent, child:
+            Builder(builder: (context) {
+              final draggableChild =
                 Text('Card',
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-              ),
-              child:
+                );
+              return Draggable<int>(data: 0,
+                feedback: Material(color: Colors.transparent, child: draggableChild),
+                child: draggableChild,
+              );
+            }),
+            Builder(builder: (context) {
+              final draggableChild =
                 Text('Card',
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-            ),
-            Draggable<String>(data: 'fixed',
-              feedback: Material(color: Colors.transparent, child:
+                );
+              return Draggable<String>(data: FFAppState().name,
+                feedback: Material(color: Colors.transparent, child: draggableChild),
+                child: draggableChild,
+              );
+            }),
+            Builder(builder: (context) {
+              final draggableChild =
                 Text('Card',
                   style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-              ),
-              child:
-                Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-            ),
-            Draggable<String>(data: 'it\'s',
-              feedback: Material(color: Colors.transparent, child:
-                Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-              ),
-              child:
-                Text('Card',
-                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
-                ),
-            ),
-            DragTarget<String>(
+                );
+              return Draggable<String>(data: 'it\'s',
+                feedback: Material(color: Colors.transparent, child: draggableChild),
+                child: draggableChild,
+              );
+            }),
+            DragTarget<Object>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
                 Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: FlutterFlowTheme.of(context).primary), borderRadius: BorderRadius.circular(12.0))),
             ),
-            DragTarget<String>(
+            DragTarget<Object>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
                 [
@@ -462,18 +461,18 @@ safeSetState(() { _ffValues['90031'] = v; });
                   ),
                 ][0],
             ),
-            DragTarget<String>(
+            DragTarget<Object>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
                 Container(height: 100.0, decoration: BoxDecoration(border: Border.all(color: Colors.transparent), borderRadius: BorderRadius.circular(0.0))),
             ),
-            DragTarget<String>(
+            DragTarget<Object>(
               onAcceptWithDetails: (details) {},
               builder: (context, candidates, rejected) =>
                 Container(height: (FFAppState().value).toDouble(), decoration: BoxDecoration(border: Border.all(color: FFAppState().tint), borderRadius: BorderRadius.circular((FFAppState().value).toDouble()))),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), children:
+              FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9501'] ??= FFSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -515,7 +514,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), children:
+              FFSwipeableStack(height: 280.0, loop: true, direction: 'Vertical', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9502'] ??= FFSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -557,7 +556,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 320.0, loop: false, direction: 'All', displayCount: 5, nextCardScale: 0.80, maxAngle: 20.0, threshold: 0.30, backCardOffset: const Offset(4.0, -8.0), children:
+              FFSwipeableStack(height: 320.0, loop: false, direction: 'All', displayCount: 5, nextCardScale: 0.80, maxAngle: 20.0, threshold: 0.30, backCardOffset: const Offset(4.0, -8.0), cardPadding: EdgeInsetsDirectional.fromSTEB(4.0, 8.0, 4.0, 8.0), controller: _ffSwipeableStackControllers['9503'] ??= FFSwipeableStackController(), children:
                 [
                   Card(
                     clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -600,7 +599,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             ),
             Expanded(flex: 1, child:
               SizedBox(width: null, height: (FFAppState().value).toDouble(), child:
-                FFSwipeableStack(height: (FFAppState().value).toDouble(), loop: FFAppState().flag, direction: FFAppState().name, displayCount: 3, nextCardScale: (FFAppState().value).toDouble(), maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), children:
+                FFSwipeableStack(height: (FFAppState().value).toDouble(), loop: FFAppState().flag, direction: FFAppState().name, displayCount: (FFAppState().count).round(), nextCardScale: (FFAppState().value).toDouble(), maxAngle: (FFAppState().value).toDouble(), threshold: (FFAppState().value).toDouble(), backCardOffset: Offset((FFAppState().value).toDouble(), (FFAppState().value).toDouble()), controller: _ffSwipeableStackControllers['9504'] ??= FFSwipeableStackController(), children:
                   [
                     Card(
                       clipBehavior: Clip.antiAliasWithSaveLayer,
@@ -643,7 +642,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), children:
+              FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 3, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9505'] ??= FFSwipeableStackController(), children:
                 (() {
                   final items9505 = ((FFAppState().names) as List? ?? const []).take(2).toList();
                   return List<Widget>.generate(items9505.length, (nameIndex) {
@@ -658,143 +657,163 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
             ),
             Expanded(flex: 1, child:
-              FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 1, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), children:
+              FFSwipeableStack(height: 280.0, loop: false, direction: 'All', displayCount: 1, nextCardScale: 0.90, maxAngle: 30.0, threshold: 0.50, backCardOffset: const Offset(0.0, 40.0), controller: _ffSwipeableStackControllers['9506'] ??= FFSwipeableStackController(), children:
                 [
                 ],
               ),
             ),
-            FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400,
-              front:
-                [
-                  Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).primary,
-                      borderRadius: BorderRadius.circular(8.0),
-                    ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child:
-                      Text('Front',
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+            SizedBox(
+              width: 100.0,
+              height: 100.0,
+              child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['9601'] ??= FlipCardController(),
+                front:
+                  [
+                    Container(
+                      width: double.infinity,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: FlutterFlowTheme.of(context).primary,
+                        borderRadius: BorderRadius.circular(8.0),
                       ),
-                  ),
-                ][0],
-              back:
-                [
-                  Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).secondary,
-                      borderRadius: BorderRadius.circular(8.0),
+                      alignment: AlignmentDirectional(0.0, 0.0),
+                      child:
+                        Text('Front',
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                        ),
                     ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child:
-                      Text('Back',
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                  ][0],
+                back:
+                  [
+                    Container(
+                      width: double.infinity,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: FlutterFlowTheme.of(context).secondary,
+                        borderRadius: BorderRadius.circular(8.0),
                       ),
-                  ),
-                ][0],
+                      alignment: AlignmentDirectional(0.0, 0.0),
+                      child:
+                        Text('Back',
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                        ),
+                    ),
+                  ][0],
+              ),
             ),
-            FlipCard(flipOnTouch: false, direction: FlipDirection.VERTICAL, speed: 800,
-              front:
-                [
-                  Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).primary,
-                      borderRadius: BorderRadius.circular(8.0),
-                    ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child:
-                      Text('Front',
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+            SizedBox(
+              width: 100.0,
+              height: 100.0,
+              child: FlipCard(flipOnTouch: false, direction: FlipDirection.VERTICAL, speed: 800, controller: _ffFlipCardControllers['9602'] ??= FlipCardController(),
+                front:
+                  [
+                    Container(
+                      width: double.infinity,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: FlutterFlowTheme.of(context).primary,
+                        borderRadius: BorderRadius.circular(8.0),
                       ),
-                  ),
-                ][0],
-              back:
-                [
-                  Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).secondary,
-                      borderRadius: BorderRadius.circular(8.0),
+                      alignment: AlignmentDirectional(0.0, 0.0),
+                      child:
+                        Text('Front',
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                        ),
                     ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child:
-                      Text('Back',
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                  ][0],
+                back:
+                  [
+                    Container(
+                      width: double.infinity,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: FlutterFlowTheme.of(context).secondary,
+                        borderRadius: BorderRadius.circular(8.0),
                       ),
-                  ),
-                ][0],
+                      alignment: AlignmentDirectional(0.0, 0.0),
+                      child:
+                        Text('Back',
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                        ),
+                    ),
+                  ][0],
+              ),
             ),
-            FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400,
-              front:
-                [
-                  Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).primary,
-                      borderRadius: BorderRadius.circular(8.0),
-                    ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child:
-                      Text('Front',
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+            SizedBox(
+              width: 100.0,
+              height: 100.0,
+              child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['9603'] ??= FlipCardController(),
+                front:
+                  [
+                    Container(
+                      width: double.infinity,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: FlutterFlowTheme.of(context).primary,
+                        borderRadius: BorderRadius.circular(8.0),
                       ),
-                  ),
-                ][0],
-              back:
-                const SizedBox(),
+                      alignment: AlignmentDirectional(0.0, 0.0),
+                      child:
+                        Text('Front',
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                        ),
+                    ),
+                  ][0],
+                back:
+                  const SizedBox(),
+              ),
             ),
-            FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400,
-              front:
-                const SizedBox(),
-              back:
-                const SizedBox(),
+            SizedBox(
+              width: 100.0,
+              height: 100.0,
+              child: FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400, controller: _ffFlipCardControllers['9604'] ??= FlipCardController(),
+                front:
+                  const SizedBox(),
+                back:
+                  const SizedBox(),
+              ),
             ),
-            FlipCard(flipOnTouch: true, direction: FlipDirection.HORIZONTAL, speed: 400,
-              front:
-                [
-                  Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).primary,
-                      borderRadius: BorderRadius.circular(8.0),
-                    ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child:
-                      Text('Front',
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+            SizedBox(
+              width: 100.0,
+              height: 100.0,
+              child: FlipCard(flipOnTouch: FFAppState().flag, direction: FlipDirection.HORIZONTAL, speed: (FFAppState().count).toInt(), controller: _ffFlipCardControllers['9605'] ??= FlipCardController(),
+                front:
+                  [
+                    Container(
+                      width: double.infinity,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: FlutterFlowTheme.of(context).primary,
+                        borderRadius: BorderRadius.circular(8.0),
                       ),
-                  ),
-                ][0],
-              back:
-                [
-                  Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: FlutterFlowTheme.of(context).secondary,
-                      borderRadius: BorderRadius.circular(8.0),
+                      alignment: AlignmentDirectional(0.0, 0.0),
+                      child:
+                        Text('Front',
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                        ),
                     ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child:
-                      Text('Back',
-                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                  ][0],
+                back:
+                  [
+                    Container(
+                      width: double.infinity,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: FlutterFlowTheme.of(context).secondary,
+                        borderRadius: BorderRadius.circular(8.0),
                       ),
-                  ),
-                ][0],
+                      alignment: AlignmentDirectional(0.0, 0.0),
+                      child:
+                        Text('Back',
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                        ),
+                    ),
+                  ][0],
+              ),
             ),
             FFButtonWidget(
               onPressed: () async {
-                // Swipeable Stack(action: Swipe Right, widget: 9501)  — needs its online service set up in the exported project
-                // Reset Swipeable Stack(widget: 9502)  — needs its online service set up in the exported project
+                _ffSwipeableStackControllers['9501']?.swipeRight();
+                _ffSwipeableStackControllers['9502']?.reset();
               },
               text: 'Button',
               options: FFButtonOptions(
@@ -809,7 +828,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             ),
             FFButtonWidget(
               onPressed: () async {
-                // Flippable Card(widget: 9601)  — needs its online service set up in the exported project
+                await _ffFlipCardControllers['9601']?.toggleCard();
               },
               text: 'Button',
               options: FFButtonOptions(

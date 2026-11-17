@@ -2,8 +2,8 @@
 //! a Column that stretches them, Spacing apart (two TextFields and a Submit button on a new one,
 //! extra::default_children). The Validate Form action (actions.rs) checks the TextFields in it.
 //!
-//! Kept as it was (PLAN_MIGRATION.md, bugs): Validate Form is exported as a comment and `dynamic formValid;`, so the
-//! form is never validated in the app.
+//! Fixed (PLAN_MIGRATION.md, bugs): the Form's key is kept in the state by widget id (`_ffFormKeys`), and Validate Form
+//! validates it (it was exported as a comment and `dynamic formValid;`).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
@@ -45,7 +45,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let sep = (p.spacing > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox(height: {:.1})", g.number(p, "spacing", p.spacing)));
     let column = Call::new("Column").inline("mainAxisSize: MainAxisSize.min").inline("crossAxisAlignment: CrossAxisAlignment.stretch").children(g.children_block(n, ind + 1, sep));
-    Call::new("Form").arg("autovalidateMode", "AutovalidateMode.disabled").arg_call("child", column)
+    Call::new("Form").arg("key", format!("_ffFormKeys['{}'] ??= GlobalKey<FormState>()", n.id)).arg("autovalidateMode", "AutovalidateMode.disabled").arg_call("child", column)
 }
 
 #[cfg(test)]
@@ -79,5 +79,41 @@ mod tests {
         assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains(".divide("));
         let e = set(&mut p, json!({ "spacing": "wide" })).unwrap_err();
         assert!(e.contains("\"spacing\" can't be \"wide\""), "{e}");
+    }
+
+    /// Validate Form validates the Form's key, kept by widget id (it was a comment and `dynamic formValid;`).
+    #[test]
+    fn validate_form_validates_its_form() {
+        use crate::model::{Action, ActionFlow, Trigger};
+        let mut p = Project::blank("Form");
+        let mut form = Node::new(Kind::Form);
+        form.id = 7751;
+        let mut button = Node::new(Kind::Button);
+        let mut validate = crate::actions::new_call(crate::actions::def("validate_form").unwrap());
+        validate.params.insert("widget".into(), "7751".into());
+        button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(validate)] });
+        p.pages[0].root.children = vec![form, button];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("Form(\n") && code.contains("key: _ffFormKeys['7751'] ??= GlobalKey<FormState>(),"), "{code}");
+        assert!(code.contains("final formValid = _ffFormKeys['7751']?.currentState?.validate() ?? false;"), "{code}");
+        assert!(code.contains("final Map<String, GlobalKey<FormState>> _ffFormKeys = {};") && !code.contains("dynamic formValid;"), "{code}");
+    }
+
+    /// In an app action block (no page state), a widget action reaches no controller; a page without the widget
+    /// declares no map for it.
+    #[test]
+    fn an_action_block_reaches_no_controller() {
+        use crate::model::Action;
+        let mut p = Project::blank("Form");
+        let mut form = Node::new(Kind::Form);
+        form.id = 7761;
+        p.pages[0].root.children.push(form);
+        let mut validate = crate::actions::new_call(crate::actions::def("validate_form").unwrap());
+        validate.params.insert("widget".into(), "7761".into());
+        let mut block: crate::model::ActionBlock = serde_json::from_value(json!({ "id": 7762, "name": "Check" })).unwrap();
+        block.actions = vec![Action::Do(validate)];
+        p.action_blocks.push(block);
+        let blocks = crate::codegen::all_files(&p).into_iter().find(|f| f.path == "lib/actions/action_blocks.dart").unwrap().text;
+        assert!(blocks.contains("final formValid = false;") && !blocks.contains("_ffFormKeys"), "{blocks}");
     }
 }
