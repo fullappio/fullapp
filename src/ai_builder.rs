@@ -1428,7 +1428,13 @@ pub fn agent_flutter(app: &FlowApp) -> Option<(PathBuf, String)> {
     if let Some(s) = app.local.current_sdk() {
         return Some((s.path.clone(), s.version.clone()));
     }
-    let sdks = crate::localrun::detect_sdks(&app.local.custom_sdk);
+    detected_flutter(&app.local.custom_sdk)
+}
+
+/// The Flutter SDK found on this computer (`custom`: Local Run's own choice of folder), the version Local Run needs
+/// first.
+pub fn detected_flutter(custom: &str) -> Option<(PathBuf, String)> {
+    let sdks = crate::localrun::detect_sdks(custom);
     let pick = sdks.iter().find(|s| s.version == crate::localrun::REQUIRED_FLUTTER).or_else(|| sdks.first())?;
     Some((pick.path.clone(), pick.version.clone()))
 }
@@ -1486,6 +1492,18 @@ pub fn send_with(app: &mut FlowApp, ctx: &egui::Context, once: &[String]) {
 
 pub fn send_generation(app: &mut FlowApp, ctx: &egui::Context) {
     send_turn(app, ctx, &[], true);
+}
+
+/// What the agent is sent for one message: the turn's rules for `mode` (`plan`, or editing), the project's skills,
+/// then the person's request. Err: a project skill is invalid.
+pub fn turn_prompt(project: &crate::model::Project, prompt: &str, mode: &str) -> Result<String, String> {
+    let contract = if mode == "plan" {
+        "Inspect the editable builder project with read-only tools and explain your proposed changes. Keep the project unchanged during this planning turn."
+    } else {
+        "Apply requested changes directly to the editable builder project: edit the page and component Dart files of flowcraft/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the flutterflow_ai tools or flowcraft/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
+    };
+    let skill_context = crate::skills::agent_context(project)?;
+    Ok(format!("{contract}\n{skill_context}\nUser request\n\n{prompt}"))
 }
 
 /// The code exported for a turn (`prepare_turn`).
@@ -1595,17 +1613,10 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
         None => path_env(),
     };
     let flutter_root = flutter.as_ref().map(|(r, _)| r.display().to_string()).unwrap_or_default();
-    let contract = if mode == "plan" {
-        "Inspect the editable builder project with read-only tools and explain your proposed changes. Keep the project unchanged during this planning turn."
-    } else {
-        "Apply requested changes directly to the editable builder project: edit the page and component Dart files of flowcraft/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the flutterflow_ai tools or flowcraft/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
-    };
-    let skill_context = match crate::skills::agent_context(&app.project) {
-        Ok(context) => context,
+    let context_prompt = match turn_prompt(&app.project, &prompt, &mode) {
+        Ok(text) => text,
         Err(error) => { app.ai.chat.lock().unwrap().push(line(Role::Error,error)); return; },
     };
-    let builder_request = format!("{contract}\n{skill_context}\nUser request\n\n{prompt}");
-    let context_prompt = builder_request;
     let argv = args_rules(a, &context_prompt, &dir, &model, &mode, cont, &allow, &deny);
     let chime = setting(&app.project, "ai.chime", "false") == "true";
     // Original native handler 0x10001bd5c: absent name -> Glass; a supplied

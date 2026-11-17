@@ -13,6 +13,38 @@ Mesure ce que vaut l'agent sur le builder, avant et après chaque phase : réuss
    - **erreurs silencieuses** : réglages demandés absents du résultat sans message.
 4. Le projet résultant est gardé à côté (`results/<date>-<phase>/<n°>.json`) pour comparer.
 
+## Passage automatique (sans ouvrir FlowCraft)
+
+`run.py` fait les étapes 1 à 3 avec Claude Code, chaque demande dans un dossier neuf :
+
+```
+cargo build && cp target/debug/flowcraft-studio <scratch>/bin/   # binaire figé du commit mesuré
+golden/agent_bench/run.py --bin <scratch>/bin/flowcraft-studio --out <scratch>/bench [--only 1,2] [--jobs 3]
+```
+
+- **Dossier** : `flowcraft-studio --prepare-agent <dossier neuf> --project golden/projects/<projet>.json --request
+  <demande>` le prépare exactement comme un tour d'AI Builder (`ai_builder::prepare_turn` : code exporté,
+  `flowcraft/project.json`, `known-issues.txt`, `flowcraft/dsl/**`, AGENTS.md / CLAUDE.md / GEMINI.md,
+  `.claude/settings.json`) et donne en JSON le message du tour (`ai_builder::turn_prompt`, mode « Accept edits »)
+  et la configuration MCP de Claude Code (`mcp::claude_config` : `flowcraft-studio --mcp-server <dossier>`).
+- **Agent** : `claude -p <message> --output-format stream-json --verbose`, dossier courant = le dossier préparé,
+  `--mcp-config` (flutterflow_ai seul : `--strict-mcp-config`), `--permission-mode acceptEdits
+  --permission-prompts none` (rien ne bloque sur une question : ce qui demanderait est refusé et compté),
+  `--allowedTools` = `mcp__flutterflow_ai`, Read, Edit, Write, Glob, Grep et, en Bash, seulement
+  `flowcraft-studio --check-dart / --apply-dart / --check-project` (avec ou sans guillemets, comme les règles de
+  l'AI Builder) ; `--disallowedTools` = WebFetch, WebSearch et les autres commandes Bash que `.claude/settings.json`
+  autorise. `--setting-sources project,local --disable-slash-commands` : les réglages de l'utilisateur (crochets,
+  CLAUDE.md global, compétences, serveurs MCP de claude.ai) ne sont pas chargés, pour que chaque passage voie la même
+  chose ; le CLAUDE.md du dossier l'est. Modèle par défaut de la CLI (relevé dans le flux). 10 minutes au plus par
+  demande (`--timeout`), un dépassement compte comme un échec.
+- **Relevé** : `flowcraft-studio --collect-agent <dossier> --base <projet> --out <n>/result.json` relit
+  `flowcraft/project.json` comme le builder à la fin d'un tour (`load_agent_project_checked`, puis `merge_agent` sur
+  le projet de départ), avec ses diagnostics (`check_report`, problèmes connus à part) et ce qui a changé
+  (`project_diff`). `run.py` tire du flux stream-json le modèle, la durée, les tokens (entrée = non mis en cache +
+  écrits + lus dans le cache), le coût, les appels d'outil en erreur et les refus de permission (`metrics.json`).
+- La note de réussite (2/1/0) et les erreurs silencieuses se relèvent à la main en lisant `collect.json` et le Dart.
+  Les journaux bruts restent dans le dossier des passages, hors du dépôt.
+
 ## Demandes
 
 | n° | projet | demande |

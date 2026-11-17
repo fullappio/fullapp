@@ -324,6 +324,67 @@ fn main() -> eframe::Result<()> {
             return Ok(());
         }
     }
+    // --prepare-agent <folder> --project <file.json> [--request <text>]: a new folder prepared exactly as an AI Builder
+    // turn prepares it (ai_builder::prepare_turn: the code, flowcraft/project.json, known-issues.txt, flowcraft/dsl/,
+    // AGENTS.md / CLAUDE.md, the agents' settings), for the T7 bench (golden/agent_bench/). Prints JSON: the folder,
+    // the message the turn sends for --request (ai_builder::turn_prompt), Claude Code's MCP config, this program.
+    // --collect-agent <folder> --base <file.json> [--out <file.json>]: the project the agent left there, read as the
+    // builder reads it after a turn (load_agent_project_checked, then merge_agent onto the base as apply_pending
+    // does), with its diagnostics (check_report) and what changed (project_diff); --out saves it (format 2).
+    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
+    let read_project = |flag: &str| -> model::Project {
+        let Some(f) = value(flag) else { eprintln!("{flag} <file.json> is missing"); std::process::exit(2) };
+        match std::fs::read_to_string(&f).map_err(|e| e.to_string()).and_then(|t| model::project_from_json(&t)) {
+            Ok(p) => p,
+            Err(e) => { eprintln!("can't read {f}: {e}"); std::process::exit(1) }
+        }
+    };
+    if let Some(d) = value("--prepare-agent") {
+        let p = read_project("--project");
+        let dir = std::path::Path::new(&d);
+        if dir.read_dir().is_ok_and(|mut e| e.next().is_some()) {
+            eprintln!("{d} isn't empty: prepare a new folder");
+            std::process::exit(1);
+        }
+        let dir = std::fs::create_dir_all(dir).and_then(|_| std::fs::canonicalize(dir)).unwrap_or_else(|e| { eprintln!("{d}: {e}"); std::process::exit(1) });
+        let flutter = ai_builder::detected_flutter("");
+        let prepared = ai_builder::prepare_turn(&dir, &p, flutter.as_ref().map(|(r, v)| (r.as_path(), v.as_str()))).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
+        let prompt = value("--request").map(|r| ai_builder::turn_prompt(&p, &r, "edit").unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) }));
+        let exe = std::env::current_exe().unwrap_or_default();
+        println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+            "dir": dir.display().to_string(),
+            "prompt": prompt,
+            "mcp_config": mcp::claude_config(&exe, &dir),
+            "exe": exe.display().to_string(),
+            "flutter": flutter.as_ref().map(|(r, v)| format!("{} ({v})", r.display())),
+            "export": match &prepared.export { Ok(e) => format!("ok: {} files", e.files), Err(e) => format!("failed: {e}") },
+            "written": prepared.written,
+        })).unwrap_or_default());
+        return Ok(());
+    }
+    if let Some(d) = value("--collect-agent") {
+        let base = read_project("--base");
+        let file = std::path::Path::new(&d).join(ai_builder::PROJECT_FILE);
+        let text = std::fs::read_to_string(&file).unwrap_or_else(|e| { eprintln!("{}: {e}", file.display()); std::process::exit(1) });
+        let (incoming, unknown) = ai_builder::load_agent_project_checked(&text, &base).unwrap_or_else(|e| {
+            println!("{}", serde_json::json!({ "loaded": false, "error": e }));
+            std::process::exit(1)
+        });
+        let (p, _) = ai_builder::merge_agent(Some(&base), &base, &incoming).unwrap_or((incoming, false));
+        let (ok, report) = ai_builder::check_report(&file);
+        if let Some(out) = value("--out") {
+            if let Err(e) = std::fs::write(&out, model::project_to_json(&p)) { eprintln!("{out}: {e}"); std::process::exit(1) }
+        }
+        println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+            "loaded": true,
+            "changed": p != base,
+            "diff": if p == base { String::new() } else { ai_builder::project_diff(&base, &p) },
+            "unknown_fields": unknown,
+            "check_ok": ok,
+            "check": report,
+        })).unwrap_or_default());
+        return Ok(());
+    }
     // --export <folder>: write the sample project's Flutter code and quit (no window).
     // --generate <folder>: only what the code generator writes (codegen::all_files), without the export's checks,
     // media or platform files, so a project with errors still shows its code (golden/export.sh, gate T5).
