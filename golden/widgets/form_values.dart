@@ -80,7 +80,14 @@ class _HomePageWidgetState extends State<HomePageWidget> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Slider(min: 0.0, max: 10.0, value: ((_ffValues['9501'] as num?)?.toDouble() ?? 5), activeColor: FlutterFlowTheme.of(context).primary, inactiveColor: FlutterFlowTheme.of(context).alternate, onChanged: (v) => safeSetState(() { _ffValues['9501'] = double.parse(v.toStringAsFixed(2)); })),
+            Slider(min: 0.0, max: 10.0, value: ((_ffValues['9501'] as num?)?.toDouble() ?? 5), activeColor: FlutterFlowTheme.of(context).primary, inactiveColor: FlutterFlowTheme.of(context).alternate, onChanged: (v) async {
+v = double.parse(v.toStringAsFixed(2));
+safeSetState(() { _ffValues['9501'] = v; });
+ScaffoldMessenger.of(context).hideCurrentSnackBar();
+ScaffoldMessenger.of(context).showSnackBar(
+  SnackBar(content: Text('Slid'), duration: Duration(milliseconds: 4000)),
+);
+}),
             Slider.adaptive(min: -5.0, max: 20.0, value: ((_ffValues['9502'] as num?)?.toDouble() ?? 2.5), activeColor: FlutterFlowTheme.of(context).primary, inactiveColor: FlutterFlowTheme.of(context).alternate, divisions: 50, label: (((_ffValues['9502'] as num?)?.toDouble() ?? 2.5)).toStringAsFixed(1), onChanged: (v) async {
 safeSetState(() { _ffValues['9502'] = v; });
 context.safePop();
@@ -90,7 +97,7 @@ ScaffoldMessenger.of(context).showSnackBar(
 );
 }),
             SizedBox(width: 240.0, child: Slider(min: 0.0, max: 10.0, value: ((_ffValues['9503'] as num?)?.toDouble() ?? 5), activeColor: Color(0xFFFF5722), inactiveColor: Colors.transparent, divisions: 3, onChanged: null)),
-            SizedBox(width: (FFAppState().value).toDouble(), child: Slider(min: (FFAppState().value).toDouble(), max: (FFAppState().value).toDouble(), value: FFAppState().value, activeColor: FFAppState().tint, inactiveColor: FFAppState().tint, label: (FFAppState().value).toStringAsFixed(2), onChanged: (v) => safeSetState(() { _ffValues['9504'] = double.parse(v.toStringAsFixed(2)); }))),
+            SizedBox(width: (FFAppState().value).toDouble(), child: Slider(min: (FFAppState().value).toDouble(), max: (FFAppState().value).toDouble(), value: ((_ffValues['9504'] as num?)?.toDouble() ?? (FFAppState().value).toDouble()), activeColor: FFAppState().tint, inactiveColor: FFAppState().tint, label: (((_ffValues['9504'] as num?)?.toDouble() ?? (FFAppState().value).toDouble())).toStringAsFixed(2), onChanged: (v) => safeSetState(() { _ffValues['9504'] = double.parse(v.toStringAsFixed(2)); }))),
             SizedBox(width: MediaQuery.sizeOf(context).width * 0.50, child: Slider(min: 0.0, max: 10.0, value: ((_ffValues['9505'] as num?)?.toDouble() ?? 5), activeColor: FlutterFlowTheme.of(context).primary, inactiveColor: FlutterFlowTheme.of(context).alternate, onChanged: (v) async {
 safeSetState(() { _ffValues['9505'] = v; });
 },
@@ -134,9 +141,9 @@ safeSetState(() { _ffValues['9523'] = c; });
             Container(width: 160.0, height: 48.0, decoration: BoxDecoration(color: FlutterFlowTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: Colors.transparent, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:
               FlutterFlowCountController(count: (_ffValues['9524'] as int?) ?? 0, updateCount: (c) async {
 safeSetState(() { _ffValues['9524'] = c; });
-}, stepSize: 1, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: FlutterFlowTheme.of(context).secondary, disabledColor: Colors.transparent, textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0x80112233), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),
+}, stepSize: 1, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: FlutterFlowTheme.of(context).secondary, disabledColor: Colors.transparent, textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0x80112233), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]), textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),
             ),
-            Container(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), decoration: BoxDecoration(color: FFAppState().tint, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: FlutterFlowTheme.of(context).alternate, width: 2.0)), child:
+            Container(width: (FFAppState().value).toDouble(), height: (FFAppState().value).toDouble(), decoration: BoxDecoration(color: FFAppState().tint, borderRadius: BorderRadius.circular(8.0), border: Border.all(color: FFAppState().tint, width: 2.0), boxShadow: [BoxShadow(blurRadius: (FFAppState().value).toDouble() * 2, color: Color(0x33000000), offset: Offset(0, (FFAppState().value).toDouble()))]), child:
               FlutterFlowCountController(count: (FFAppState().count).toInt(), updateCount: (c) async {
 safeSetState(() { _ffValues['9525'] = c; });
 context.safePop();

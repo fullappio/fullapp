@@ -1,10 +1,9 @@
 //! PinCode in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): pin_code_fields' PinCodeTextField, its
 //! value kept in `_ffValues` and its focus node in `_ffFocus` (variable_sources), with Pin Length (the stored
 //! `columns`), every Pin Code Properties row (spec rows, `ROWS`) and the Pin Code Text Style (the text block: props of
-//! crate::widgets::text, editor right::text_block). The package (pin_code_fields) stays in codegen::PACKAGES.
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the Pin Code Text Style is shown and saved, never exported; the ⚙ of
-//! Animation Duration, Blink Duration and Error Border Width are shown and saved, never exported.
+//! crate::widgets::text, editor right::text_block) as its textStyle (round19/code/PinCode.dart).
+//! Its Text Align and Text Overflow Replacement have no PinCodeTextField argument. The package (pin_code_fields) stays
+//! in codegen::PACKAGES.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
@@ -67,9 +66,9 @@ const HINTS: &[(&str, &str)] = &[("●", "●"), ("*", "*"), ("-", "-"), ("_", "
 const ALIGNMENTS: &[(&str, &str)] = &[("Start", "start"), ("Center", "center"), ("End", "end"), ("Space Evenly", "spaceEvenly"), ("Space Around", "spaceAround"), ("Space Between", "spaceBetween")];
 const SHAPES: &[(&str, &str)] = &[("Box", "box"), ("Underline", "underline"), ("Circle", "circle")];
 
-const NOT_EXPORTED: &str = "Pin Code Text Style: shown in the panel; not exported (PinCodeTextField gets no textStyle)";
+const NOT_EXPORTED: &str = "Pin Code Text Style: shown in the panel; not exported (PinCodeTextField has no text alignment or overflow)";
 
-/// A prop of the Pin Code Text Style, which the export doesn't write.
+/// A prop of the Pin Code Text Style which PinCodeTextField has no argument for.
 const fn not_exported(p: PropSpec) -> PropSpec {
     PropSpec { help: NOT_EXPORTED, ..p }
 }
@@ -82,11 +81,11 @@ static PROPS: [PropSpec; 45] = [
     spec_prop!("animationType", "Animation", PropType::Choice(&["slide", "fade", "scale", "none"]), SpecValue::Choice(ANIMATIONS), "animation", None, "AnimationType; null: slide"),
     spec_prop!("animationCurve", "Animation Curve", PropType::Choice(&["unset", "linear", "ease", "easeIn", "easeOut", "easeInOut", "fastOutSlowIn", "bounceIn", "bounceOut", "elasticIn", "elasticOut"]),
         SpecValue::Choice(CURVE_NAMES), "curve", None, "Flutter's Curves; null or unset: not written"),
-    spec_prop!("animationDuration", "Animation Duration (ms)", PropType::Number, SpecValue::Number, "duration", Some("duration"), "milliseconds; null or \"\": not written (its ⚙ isn't exported)"),
+    spec_prop!("animationDuration", "Animation Duration (ms)", PropType::Number, SpecValue::Number, "duration", Some("duration"), "milliseconds; null or \"\": not written"),
     spec_prop!("obscureText", "Obscure Text", PropType::Bool, SpecValue::Bool, "obscure", Some("obscure"), "null: off"),
     spec_prop!("obscuringCharacter", "Obscuring Character", PropType::Choice(&["*", "●", "•", "#"]), SpecValue::Choice(OBSCURING), "obscuring", None, "null: *"),
     spec_prop!("blinkWhenObscuring", "Blink When Obscuring", PropType::Bool, SpecValue::Bool, "blink", Some("blink"), "null: off"),
-    spec_prop!("blinkDuration", "Blink Duration", PropType::Integer, SpecValue::Number, "blink_ms", Some("blink_ms"), "milliseconds; null: 500 (its ⚙ isn't exported)"),
+    spec_prop!("blinkDuration", "Blink Duration", PropType::Integer, SpecValue::Number, "blink_ms", Some("blink_ms"), "milliseconds; null: 500"),
     // Flutter has no switch: hintCharacter is written while it's on.
     spec_prop!("showHintCharacter", "Hint Text", PropType::Bool, SpecValue::Bool, "hint", None, "hintCharacter is written while on; null: on"),
     spec_prop!("hintCharacter", "Hint Character", PropType::Choice(&["●", "*", "-", "_"]), SpecValue::Choice(HINTS), "hint_char", None, "with showHintCharacter; null: ●"),
@@ -106,27 +105,28 @@ static PROPS: [PropSpec; 45] = [
     spec_prop!("backgroundColor", "Background Color", PropType::Color, SpecValue::Color, "background", Some("background"),
         "PinTheme's activeFillColor, inactiveFillColor and selectedFillColor (filled with enableActiveFill); null or \"\": none"),
     spec_prop!("errorTextSpace", "Error Text Height", PropType::Number, SpecValue::Number, "error_h", Some("error_h"), "null: 16"),
-    spec_prop!("errorBorderWidth", "Error Border Width", PropType::Number, SpecValue::Number, "error_w", Some("error_w"), "PinTheme's; null or \"\": not written (its ⚙ isn't exported)"),
+    spec_prop!("errorBorderWidth", "Error Border Width", PropType::Number, SpecValue::Number, "error_w", Some("error_w"), "PinTheme's; null or \"\": not written"),
     spec_prop!("errorBorderColor", "Error Border Color", PropType::Color, SpecValue::Color, "error_color", Some("error_color"), "PinTheme's; null or \"\": not written"),
     spec_prop!("readOnly", "Read Only", PropType::Bool, SpecValue::Bool, "read_only", Some("read_only"), "null: off"),
     spec_prop!("useHapticFeedback", "Haptic Feedback", PropType::Bool, SpecValue::Bool, "haptic", Some("haptic"), "null: off"),
     spec_prop!("enableActiveFill", "Enable Active Fill", PropType::Bool, SpecValue::Bool, "active_fill", Some("active_fill"), "the boxes filled with backgroundColor; null: off"),
     spec_prop!("showCursor", "Show Cursor", PropType::Bool, SpecValue::Bool, "cursor", None, "null: on"),
     spec_prop!("cursorColor", "Cursor Color", PropType::Color, SpecValue::Color, "cursor_color", Some("cursor_color"), "null or \"\": Flutter's own"),
-    not_exported(THEME_STYLE),
-    not_exported(FONT_FAMILY),
-    not_exported(FONT_WEIGHT),
-    not_exported(BOLD),
-    not_exported(FONT_SIZE),
-    not_exported(COLOR),
-    not_exported(LINE_HEIGHT),
-    not_exported(LETTER_SPACING),
-    not_exported(ITALIC),
-    not_exported(UNDERLINE),
-    not_exported(LINE_THROUGH),
+    // Pin Code Text Style: PinCodeTextField's textStyle.
+    PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE },
+    FONT_FAMILY,
+    FONT_WEIGHT,
+    BOLD,
+    FONT_SIZE,
+    COLOR,
+    LINE_HEIGHT,
+    LETTER_SPACING,
+    ITALIC,
+    UNDERLINE,
+    LINE_THROUGH,
     not_exported(TEXT_ALIGN),
     not_exported(OVERFLOW),
-    not_exported(SHADOWS),
+    SHADOWS,
 ];
 
 /// The Pin Code Properties section (right/strips/pincode).
@@ -157,27 +157,35 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         if let Some(c) = g.spec_color(p, k, key) { theme.push_str(&format!(", {arg}: {c}")); }
     }
     if let Some(bg) = g.spec_color(p, k, "background") { theme.push_str(&format!(", activeFillColor: {bg}, inactiveFillColor: {bg}, selectedFillColor: {bg}")); }
-    if let Some(w) = ws::opt(p, k, "error_w") { theme.push_str(&format!(", errorBorderWidth: {w:.1}")); }
+    if p.bindings.contains_key("error_w") { theme.push_str(&format!(", errorBorderWidth: {}", g.number(p, "error_w", 0.0))); }
+    else if let Some(w) = ws::opt(p, k, "error_w") { theme.push_str(&format!(", errorBorderWidth: {w:.1}")); }
     let mut call = Call::new("PinCodeTextField");
     if n.flows.iter().any(|f| f.trigger == Trigger::OnCompleted) {
         let body = g.callback_body(n, &[Trigger::OnCompleted], "value");
         call = call.inline(format!("onCompleted: (value) async {{\n{body}}}"));
     }
     let curve = curve_dart(&s("curve"));
+    // A duration in milliseconds, or its variable (`const` without one).
+    let millis = |key: &str, value: f32| match crate::bindings::dart_value(g.project, p, key) {
+        Some(v) => format!("Duration(milliseconds: ({v}).toInt())"),
+        None => format!("const Duration(milliseconds: {})", value as i64),
+    };
     let duration = ws::opt(p, k, "duration");
     let cursor = g.spec_color(p, k, "cursor_color");
     let (head, body) = value::on_changed(g, n, "v");
     call.arg("appContext", "context")
         .arg("focusNode", format!("_ffFocus['{}']", n.id))
         .arg("length", g.number(p, "columns", p.columns).to_string())
+        // Pin Code Text Style (round19/code/PinCode.dart; Body Medium while unset, as the other text blocks).
+        .arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style }))
         .arg("keyboardType", keyboard)
         .arg("animationType", format!("AnimationType.{animation}"))
         .arg_if(curve.is_some(), "animationCurve", || curve.unwrap_or_default().to_string())
-        .arg_if(duration.is_some(), "animationDuration", || format!("const Duration(milliseconds: {})", duration.unwrap_or_default() as i64))
+        .arg_if(duration.is_some() || p.bindings.contains_key("duration"), "animationDuration", || millis("duration", duration.unwrap_or_default()))
         .arg("obscureText", g.spec_on(p, k, "obscure"))
         .arg("obscuringCharacter", dart_str(&s("obscuring")))
         .arg("blinkWhenObscuring", g.spec_on(p, k, "blink"))
-        .arg("blinkDuration", format!("const Duration(milliseconds: {})", ws::num(p, k, "blink_ms") as i64))
+        .arg("blinkDuration", millis("blink_ms", ws::num(p, k, "blink_ms")))
         .arg_if(ws::on(p, k, "hint"), "hintCharacter", || dart_str(&s("hint_char")))
         .arg("autoFocus", g.spec_on(p, k, "autofocus"))
         .arg("enablePinAutofill", g.spec_on(p, k, "autofill"))
@@ -207,7 +215,7 @@ mod tests {
         assert_eq!(props["keyboardType"]["choices"], json!(["number", "text", "phone", "emailAddress"]));
         assert_eq!(props["keyboardType"]["default"], json!(null));
         assert_eq!(props["fieldHeight"]["bindable"], json!("field_h"));
-        assert_eq!(props["fontSize"]["help"], json!(super::NOT_EXPORTED));
+        assert_eq!(props["textAlign"]["help"], json!(super::NOT_EXPORTED));
     }
 
     #[test]
@@ -224,11 +232,60 @@ mod tests {
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.columns, n.props.spec.get("keyboard").map(String::as_str), n.props.spec.get("active").map(String::as_str), n.props.font_size), (4, Some("Phone"), Some("#ff5722ff"), 20.0));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            PinCodeTextField(\n              appContext: context,\n              focusNode: _ffFocus['{id}'],\n              length: 4,\n              keyboardType: TextInputType.phone,\n              animationType: AnimationType.fade,\n              animationCurve: Curves.easeIn,\n              animationDuration: const Duration(milliseconds: 300),\n              obscureText: true,\n              obscuringCharacter: '•',\n              blinkWhenObscuring: false,\n              blinkDuration: const Duration(milliseconds: 500),\n              autoFocus: false,\n              enablePinAutofill: false,\n              mainAxisAlignment: MainAxisAlignment.center,\n              readOnly: true,\n              useHapticFeedback: false,\n              enableActiveFill: true,\n              showCursor: true,\n              cursorColor: FlutterFlowTheme.of(context).primary,\n              errorTextSpace: 16.0,\n              pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFFF5722), inactiveColor: FlutterFlowTheme.of(context).secondary, errorBorderColor: FlutterFlowTheme.of(context).error, activeFillColor: FlutterFlowTheme.of(context).accent1, inactiveFillColor: FlutterFlowTheme.of(context).accent1, selectedFillColor: FlutterFlowTheme.of(context).accent1, errorBorderWidth: 3.0),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n            ),\n");
+        let expected = format!("            PinCodeTextField(\n              appContext: context,\n              focusNode: _ffFocus['{id}'],\n              length: 4,\n              textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 20.0),\n              keyboardType: TextInputType.phone,\n              animationType: AnimationType.fade,\n              animationCurve: Curves.easeIn,\n              animationDuration: const Duration(milliseconds: 300),\n              obscureText: true,\n              obscuringCharacter: '•',\n              blinkWhenObscuring: false,\n              blinkDuration: const Duration(milliseconds: 500),\n              autoFocus: false,\n              enablePinAutofill: false,\n              mainAxisAlignment: MainAxisAlignment.center,\n              readOnly: true,\n              useHapticFeedback: false,\n              enableActiveFill: true,\n              showCursor: true,\n              cursorColor: FlutterFlowTheme.of(context).primary,\n              errorTextSpace: 16.0,\n              pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFFF5722), inactiveColor: FlutterFlowTheme.of(context).secondary, errorBorderColor: FlutterFlowTheme.of(context).error, activeFillColor: FlutterFlowTheme.of(context).accent1, inactiveFillColor: FlutterFlowTheme.of(context).accent1, selectedFillColor: FlutterFlowTheme.of(context).accent1, errorBorderWidth: 3.0),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n            ),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["length"], &view["props"]["keyboardType"], &view["props"]["selectedColor"], &view["props"]["activeColor"]), (&json!(4), &json!("phone"), &json!(""), &json!("#FF5722")));
         assert!(view["props"].get("spec").is_none(), "{view}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "shape": "hexagon" }) }).is_err());
+    }
+
+    fn bug_code(nodes: Vec<Node>) -> String {
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "3"));
+        p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF5722"));
+        p.pages[0].root.children = nodes;
+        crate::codegen::page_file(&p, &p.pages[0]).text
+    }
+
+    fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+        n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+    }
+
+    /// The Pin Code Text Style is PinCodeTextField's textStyle, its ⚙
+    /// included (bug: shown and saved, never exported).
+    #[test]
+    fn the_pin_code_text_style_is_exported() {
+        let plain = Node::new(Kind::PinCode);
+        let mut styled = Node::new(Kind::PinCode);
+        styled.props.style = "Title Medium".into();
+        styled.props.button.font_weight = 700;
+        styled.props.italic = true;
+        styled.props.font_size = 18.0;
+        let mut bound = Node::new(Kind::PinCode);
+        bind(&mut bound, "font_size", "value", "Double");
+        bind(&mut bound, "color", "tint", "Color");
+        let code = bug_code(vec![plain, styled, bound]);
+        for expected in ["textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),",
+            "textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),",
+            "textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint, fontSize: (FFAppState().value).toDouble()),"] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
+    }
+
+    /// The ⚙ of Animation Duration, Blink Duration and Error Border Width are exported (bug: the panel's value, or
+    /// nothing, was written).
+    #[test]
+    fn the_duration_and_error_width_variables_are_exported() {
+        let mut pin = Node::new(Kind::PinCode);
+        bind(&mut pin, "duration", "count", "Integer");
+        bind(&mut pin, "blink_ms", "count", "Integer");
+        bind(&mut pin, "error_w", "value", "Double");
+        let code = bug_code(vec![pin]);
+        for expected in ["animationDuration: Duration(milliseconds: (FFAppState().count).toInt()),", "blinkDuration: Duration(milliseconds: (FFAppState().count).toInt()),",
+            ", errorBorderWidth: (FFAppState().value).toDouble()"] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
     }
 }

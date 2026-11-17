@@ -1,10 +1,8 @@
 //! RadioButton in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): FlutterFlowRadioButton with its
 //! options (crate::widgets::options), initial option, text style (the text block: props of crate::widgets::text,
 //! editor right::text_block), selected text style and layout (spec rows, `ROWS`). Its focus border goes to the
-//! radio button's own focus parameters (0x46ca64), not around it.
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of each option, of the selected text's size and of Option
-//! Spacing are shown and saved, never exported; those of Option Height and Width size a box around the widget.
+//! radio button's own focus parameters (0x46ca64), not around it. The ⚙ of Option Height and Option Width (keys
+//! "height" and "width") size each option: `Gen::node_inner` writes no box around the widget for them.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
@@ -69,12 +67,12 @@ static PROPS: [PropSpec; 31] = [
     PropSpec { help: "shown in the panel; not exported", ..OVERFLOW },
     spec_prop!("changeSelectedTextStyle", "Change Selected Text Style", PropType::Bool, SpecValue::Bool, "selected.custom", None, "the selected option's own text style (selectedTextStyle); null: on"),
     spec_prop!("selectedThemeStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "selected.style", None, "the selected option's theme text style; null: Body Medium"),
-    spec_prop!("selectedFontSize", "Font Size", PropType::Number, SpecValue::Number, "selected.size", Some("selected.size"), "the selected option's font size; null or \"\": the style's (its ⚙ isn't exported)"),
+    spec_prop!("selectedFontSize", "Font Size", PropType::Number, SpecValue::Number, "selected.size", Some("selected.size"), "the selected option's font size; null or \"\": the style's"),
     spec_prop!("selectedTextColor", "Text Color", PropType::Color, SpecValue::Color, "selected.color", Some("selected.color"), "the selected option's text colour; null: Primary Text; \"\": the style's"),
-    spec_prop!("optionHeight", "Option Height", PropType::Number, SpecValue::Number, "height", Some("height"), "null: 32 (its ⚙ sizes a box around the widget)"),
-    spec_prop!("optionWidth", "Option Width", PropType::Number, SpecValue::Number, "width", Some("width"), "null or \"\": unset (its ⚙ sizes a box around the widget)"),
+    spec_prop!("optionHeight", "Option Height", PropType::Number, SpecValue::Number, "height", Some("height"), "each option's height; null: 32"),
+    spec_prop!("optionWidth", "Option Width", PropType::Number, SpecValue::Number, "width", Some("width"), "each option's width; null or \"\": unset"),
     // Not `spacing`: the stored `spacing` is another field.
-    spec_prop!("optionSpacing", "Option Spacing", PropType::Number, SpecValue::Number, "spacing", Some("spacing"), "Flutter's spacing between options; null or \"\": unset (its ⚙ isn't exported)"),
+    spec_prop!("optionSpacing", "Option Spacing", PropType::Number, SpecValue::Number, "spacing", Some("spacing"), "Flutter's spacing between options; null or \"\": unset"),
     spec_prop!("margin", "Margin", PropType::Object, SpecValue::Padding, "margin", None, "[start, top, end, bottom]; null: none"),
     spec_prop!("direction", "Axis", PropType::Choice(&["vertical", "horizontal"]), SpecValue::Choice(AXES), "axis", None, "null: vertical"),
     spec_prop!("alignment", "Alignment", PropType::Choice(&["start", "center", "end"]), SpecValue::Choice(ALIGNMENTS), "align", None, "WrapAlignment of the options; null: start"),
@@ -126,9 +124,11 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c.arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style }))
         .arg_if(ws::on(p, k, "selected.custom"), "selectedTextStyle", || g.spec_style(p, k, "selected"))
         .arg_if(g.spec_color(p, k, "unselected_color").is_some(), "inactiveRadioButtonColor", || g.spec_color(p, k, "unselected_color").unwrap_or_default())
-        .arg("optionHeight", format!("{:.1}", ws::num(p, k, "height")))
-        .arg_if(ws::opt(p, k, "width").is_some(), "optionWidth", || format!("{:.1}", ws::opt(p, k, "width").unwrap_or_default()))
-        .arg_if(ws::opt(p, k, "spacing").is_some(), "spacing", || format!("{:.1}", ws::opt(p, k, "spacing").unwrap_or_default()))
+        // Option Height, Option Width and Option Spacing, or their variables (⚙ "height", "width", "spacing": each
+        // option's size, not the widget's, Gen::node_inner leaving them out).
+        .arg("optionHeight", format!("{:.1}", g.number(p, "height", ws::num(p, k, "height"))))
+        .arg_if(ws::opt(p, k, "width").is_some() || p.bindings.contains_key("width"), "optionWidth", || format!("{:.1}", g.number(p, "width", ws::opt(p, k, "width").unwrap_or_default())))
+        .arg_if(ws::opt(p, k, "spacing").is_some() || p.bindings.contains_key("spacing"), "spacing", || format!("{:.1}", g.number(p, "spacing", ws::opt(p, k, "spacing").unwrap_or_default())))
         .arg("margin", edge(&ws::pad(p, k, "margin")))
         .arg("alignment", format!("WrapAlignment.{}", match ws::text(p, k, "align").as_str() { "Center" => "center", "End" => "end", _ => "start" }))
         .arg("buttonOnRight", (ws::text(p, k, "position") == "Right").to_string())
@@ -173,5 +173,43 @@ mod tests {
         assert_eq!((&view["props"]["direction"], &view["props"]["optionWidth"], &view["props"]["inactiveRadioButtonColor"]), (&json!("horizontal"), &json!(90.5), &json!("")));
         assert!(view["props"].get("spec").is_none(), "{view}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "direction": "diagonal" }) }).is_err());
+    }
+
+    fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+        n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+    }
+
+    fn bug_project(nodes: Vec<Node>) -> String {
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("name", crate::model::VarType::String, "Ada"));
+        p.pages[0].root.children = nodes;
+        crate::codegen::page_file(&p, &p.pages[0]).text
+    }
+
+    /// The ⚙ of an option ("option_1") gives that option in a DropDown, a RadioButton and a CheckboxGroup, as in
+    /// ChoiceChips (bug: shown and saved, never exported).
+    #[test]
+    fn an_options_variable_is_exported() {
+        let nodes = [Kind::DropDown, Kind::RadioButton, Kind::CheckboxGroup].map(|kind| {
+            let mut n = Node::new(kind);
+            bind(&mut n, "option_1", "name", "String");
+            n
+        });
+        let code = bug_project(nodes.into());
+        assert!(code.contains("options: ['Option 1', FFAppState().name, 'Option 3'],"), "{code}");
+        assert!(code.contains("options: ['Option 1', FFAppState().name, 'Option 3'].toList(),"), "{code}");
+        assert!(code.contains("options: ['Option 1', FFAppState().name, 'Option 3'], initiallySelected"), "{code}");
+    }
+
+    /// The ⚙ of Option Spacing, Option Height and Option Width are exported as the static values are, the last two
+    /// on each option, not as a box around the widget (bug: never exported; a SizedBox around the widget).
+    #[test]
+    fn the_option_size_and_spacing_variables_are_exported() {
+        let mut radio = Node::new(Kind::RadioButton);
+        for key in ["spacing", "height", "width"] { bind(&mut radio, key, "value", "Double"); }
+        let code = bug_project(vec![radio]);
+        assert!(code.contains("optionHeight: (FFAppState().value).toDouble(), optionWidth: (FFAppState().value).toDouble(), spacing: (FFAppState().value).toDouble(),"), "{code}");
+        assert!(!code.contains("SizedBox("), "{code}");
     }
 }

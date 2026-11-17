@@ -1,18 +1,15 @@
 //! DropDown in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): FlutterFlowDropDown with its options
 //! (crate::widgets::options), option labels, initial option, hint, multi select, search, text style (the text props
-//! of crate::widgets::text) and the menu's style rows (spec rows, `ROWS`).
-//!
-//! Kept as they were (PLAN_MIGRATION.md, bugs): the ⚙ of Initial Option Value, Text Color ("text_color"), Max
-//! Height, Hides Underline, the menu offset and the icon, and Max Height in %, are shown and saved, never exported;
-//! the width is written as a number whatever its mode.
+//! of crate::widgets::text) and the menu's style rows (spec rows, `ROWS`). The panel keeps Text Color's ⚙ under
+//! "text_color" (the agent's under "color"), Max Height's under "max_height".
 
 use super::panel::{Editor, PanelCtx, Row};
-use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, SHADOWS, THEME_STYLE, UNDERLINE};
+use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, THEME_STYLE, UNDERLINE};
 use super::{from, options, spec_lines, spec_prop, set_spec_lines, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::app::{MUTED, TEXT};
-use crate::codegen::{color, dart_str, edge, icon, Gen};
+use crate::codegen::{color, dart_str, edge, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, VarType};
+use crate::model::{ColorRef, Kind, Node, TextOverflowMode, Trigger, VarType};
 use crate::right::{color_chip, dropdown, font_weight_label, lucide_text, number_box, padding_editor_labeled, size_cell, size_pair, spec_cell, spec_ui, style_combo, sub_section, switch_line, value_box};
 use crate::widget_specs::{h, head, r, F, R};
 use egui::{FontId, RichText, Ui};
@@ -47,14 +44,14 @@ pub(crate) static ROWS: &[R] = &[
     h("Icon Size", "icon_size", F::Num(24.0)), h("Icon Color", "icon_color", F::Color("Secondary Text")),
 ];
 
-static PROPS: [PropSpec; 37] = [
+static PROPS: [PropSpec; 38] = [
     options::OPTIONS,
     spec_prop!("showOptionLabels", "Add Option Labels", PropType::Bool, SpecValue::Bool, "option_labels", None, "optionLabels is written while on; null: off"),
     PropSpec { name: "optionLabels", label: "Option N Label", ty: PropType::Object, optional: true,
         help: "Flutter's optionLabels: the text shown for each option, in order (exported while showOptionLabels is on); null: never written",
         binding: None, fields: &["spec.option_label_list"],
         get: |p| spec_lines(p, "option_label_list"), set: |p, v| set_spec_lines(p, "option_label_list", "optionLabels", v) },
-    PropSpec { name: "initialOption", label: "Initial Option Value", ty: PropType::Text, optional: false, help: "the option chosen at the start; empty for none (its ⚙ isn't exported)",
+    PropSpec { name: "initialOption", label: "Initial Option Value", ty: PropType::Text, optional: false, help: "the option chosen at the start; empty for none",
         binding: Some("initial_option"), fields: &["form.initial_option"],
         get: |p| json!(p.form.initial_option), set: |p, v| { p.form.initial_option = from("initialOption", v)?; Ok(()) } },
     PropSpec { name: "hintText", label: "Hint Text", ty: PropType::Text, optional: false, help: "shown while nothing is chosen", binding: Some("hint"), fields: &["hint"],
@@ -64,7 +61,7 @@ static PROPS: [PropSpec; 37] = [
     spec_prop!("multiSelect", "Allow Multi Select", PropType::Bool, SpecValue::Bool, "multi", None, "several options can be chosen (onMultiChanged); null: off"),
     spec_prop!("searchable", "Is Searchable", PropType::Bool, SpecValue::Bool, "search", None, "a search field in the menu; null: off"),
     spec_prop!("searchHintText", "Search Hint Text", PropType::Text, SpecValue::Text, "search_hint", Some("search_hint"), "with searchable; null: \"Search...\""),
-    spec_prop!("maxHeight", "Max Height", PropType::Number, SpecValue::Number, "max_h", Some("max_height"), "the menu's height limit; null or \"\": none (its ⚙ and the panel's % aren't exported)"),
+    spec_prop!("maxHeight", "Max Height", PropType::Number, SpecValue::Number, "max_h", Some("max_height"), "the menu's height limit (in % of the screen's height with maxHeightUnit); null or \"\": none"),
     THEME_STYLE_PROP,
     FONT_FAMILY,
     FONT_WEIGHT,
@@ -77,6 +74,7 @@ static PROPS: [PropSpec; 37] = [
     UNDERLINE,
     LINE_THROUGH,
     SHADOWS,
+    PropSpec { help: "the options' text overflow (textOverflow)", ..OVERFLOW },
     spec_prop!("fillColor", "Fill Color", PropType::Color, SpecValue::Color, "fill", Some("fill"), "\"\": transparent; null: the stored fill (Secondary Background)"),
     // Not `elevation`: the stored `elevation` is another field (a widget's shadow).
     spec_prop!("menuElevation", "Menu Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "Flutter's elevation: the open menu's shadow; null: 2"),
@@ -87,15 +85,15 @@ static PROPS: [PropSpec; 37] = [
         get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
     spec_prop!("focusBorderColor", "Focus Border Color", PropType::Color, SpecValue::Color, "focus_border", Some("focus_border"), "the border while focused; null or \"\": none"),
     spec_prop!("margin", "Margin", PropType::Object, SpecValue::Padding, "margin", None, "[start, top, end, bottom] inside the field; null: [12, 0, 12, 0]"),
-    spec_prop!("hidesUnderline", "Hides Underline", PropType::Bool, SpecValue::Bool, "hides_underline", Some("hides_underline"), "null: off (its ⚙ isn't exported)"),
+    spec_prop!("hidesUnderline", "Hides Underline", PropType::Bool, SpecValue::Bool, "hides_underline", Some("hides_underline"), "null: off"),
     spec_prop!("fixPosition", "Fix Position", PropType::Bool, SpecValue::Bool, "fix_position", None, "the menu opens under the field (Flutter's isOverButton: false); null: off"),
-    spec_prop!("menuOffsetX", "Horizontal", PropType::Number, SpecValue::Number, "offset_x", Some("offset_x"), "Flutter's menuOffset dx; null: 0 (its ⚙ isn't exported)"),
-    spec_prop!("menuOffsetY", "Vertical", PropType::Number, SpecValue::Number, "offset_y", Some("offset_y"), "Flutter's menuOffset dy; null: 0 (its ⚙ isn't exported)"),
+    spec_prop!("menuOffsetX", "Horizontal", PropType::Number, SpecValue::Number, "offset_x", Some("offset_x"), "Flutter's menuOffset dx; null: 0"),
+    spec_prop!("menuOffsetY", "Vertical", PropType::Number, SpecValue::Number, "offset_y", Some("offset_y"), "Flutter's menuOffset dy; null: 0"),
     // Not `icon`: the stored `icon` is another field.
-    spec_prop!("dropdownIcon", "Icon", PropType::Text, SpecValue::Text, "icon", Some("icon"), "Flutter's icon: a Material icon name; \"\" for none; null: keyboard_arrow_down_rounded (its ⚙ isn't exported)"),
+    spec_prop!("dropdownIcon", "Icon", PropType::Text, SpecValue::Text, "icon", Some("icon"), "Flutter's icon: a Material icon name; \"\" for none; null: keyboard_arrow_down_rounded (a String variable on it keeps the icon)"),
     spec_prop!("iconSize", "Icon Size", PropType::Number, SpecValue::Number, "icon_size", Some("icon_size"), "null: 24"),
     spec_prop!("iconColor", "Icon Color", PropType::Color, SpecValue::Color, "icon_color", Some("icon_color"), "null: Secondary Text; \"\": Secondary Text"),
-    PropSpec { name: "maxHeightUnit", label: "Max Height (%)", ty: PropType::Choice(&["%"]), optional: true, help: "\"%\": Max Height in % of the screen in the panel (not exported); null: pixels",
+    PropSpec { name: "maxHeightUnit", label: "Max Height (%)", ty: PropType::Choice(&["%"]), optional: true, help: "\"%\": Max Height in % of the screen's height; null: pixels",
         binding: None, fields: &["spec.max_h_unit"],
         get: |p| p.spec.get("max_h_unit").map_or(serde_json::Value::Null, |u| json!(u)),
         set: |p, v| {
@@ -107,7 +105,7 @@ static PROPS: [PropSpec; 37] = [
         } },
 ];
 
-const THEME_STYLE_PROP: PropSpec = PropSpec { help: "a theme text style; empty for Body Medium (the panel writes Body Medium)", ..THEME_STYLE };
+const THEME_STYLE_PROP: PropSpec = PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE };
 
 /// The Define Options section of a DropDown (right/strips/dropdown).
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
@@ -186,11 +184,14 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 /// The DropDown's text style (right/strips/dropdown): no Styling or Text Align, the weight full width; an empty
-/// theme style is written Body Medium; Shadows and Text Overflow Replacement are drawn, inert.
+/// theme style shows as Body Medium (the export's) and stays empty until one is picked; Shadows (each one's x / y /
+/// blur with ×, then "Add Shadow") and Text Overflow Replacement as the text block's (right::text_block).
 fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::Props, theme: &crate::model::Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
-    if p.style.is_empty() { p.style = "Body Medium".into(); }
     ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
-    style_combo(ui, ("dd-style", id), &mut p.style, theme);
+    let mut style = if p.style.is_empty() { "Body Medium".to_string() } else { p.style.clone() };
+    let shown = style.clone();
+    style_combo(ui, ("dd-style", id), &mut style, theme);
+    if style != shown { p.style = style; }
     let b = &mut p.button;
     ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
     let family = if b.font_family.is_empty() { "Secondary Family".to_string() } else { b.font_family.clone() };
@@ -223,9 +224,25 @@ fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::Props, theme: &crate::m
         crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("dd-ls", id), &mut p.button.letter_spacing); });
     });
     ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-    let _ = crate::settings_ui::add_animated(ui, "Add Shadow", true);
+    let b = &mut p.button;
+    let mut remove = None;
+    for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
+        ui.horizontal(|ui| {
+            for (j, label) in ["x", "y", "blur"].iter().enumerate() {
+                ui.label(RichText::new(*label).color(MUTED).size(11.0));
+                ui.add(egui::DragValue::new(&mut shadow[j]).range(if j == 2 { 0.0..=100.0 } else { -50.0..=50.0 }));
+            }
+            if ui.small_button("×").clicked() { remove = Some(i); }
+        });
+    }
+    if let Some(i) = remove { b.text_shadows.remove(i); }
+    if crate::settings_ui::add_animated(ui, "Add Shadow", true).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
     ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
-    dropdown(ui, "Unspecified", |ui| { let _ = ui.selectable_label(true, "Unspecified"); });
+    let shown = p.text_overflow.map(|m| m.label()).unwrap_or("Unspecified");
+    dropdown(ui, shown, |ui| {
+        if ui.selectable_label(p.text_overflow.is_none(), "Unspecified").clicked() { p.text_overflow = None; ui.close(); }
+        for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); } }
+    });
 }
 
 /// FlutterFlowDropDown over several lines (right/strips/dropdown): the options, onChanged, width, hint, colours,
@@ -235,40 +252,72 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
+    let bound = |key: &str| p.bindings.contains_key(key);
     let (head, body) = options::on_changed(g, n);
     let fill = if p.spec.contains_key("fill") { g.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into()) } else { g.bound_color(p, "fill", &p.fill) };
     let margin = if p.spec.contains_key("margin") { ws::pad(p, k, "margin") } else { [12.0, 0.0, 12.0, 0.0] };
     let icon_name = ws::text(p, k, "icon");
     let offset = ws::opt(p, k, "offset_x").is_some() || ws::opt(p, k, "offset_y").is_some();
     let multi = ws::on(p, k, "multi");
-    Call::new("FlutterFlowDropDown<String>")
+    let width = g.dimension(p, "width", p.width_mode, p.width);
+    // Max Height in pixels or in % of the screen's height, or its variable (⚙ "max_height").
+    let max_height = if bound("max_height") { Some(g.number(p, "max_height", 0.0).to_string()) } else {
+        ws::opt(p, k, "max_h").map(|v| if p.spec.get("max_h_unit").is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).height * {:.2}", v / 100.0) } else { format!("{v:.1}") })
+    };
+    // The menu offset, `const` unless a variable gives one side.
+    let menu_offset = if bound("offset_x") || bound("offset_y") {
+        format!("Offset({:.1}, {:.1})", g.number(p, "offset_x", ws::opt(p, k, "offset_x").unwrap_or(0.0)), g.number(p, "offset_y", ws::opt(p, k, "offset_y").unwrap_or(0.0)))
+    } else {
+        format!("const Offset({:.1}, {:.1})", ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0))
+    };
+    // With multi select, onMultiChanged keeps the values then runs the On Selected actions, as onChanged does.
+    let multi_changed = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "vals");
+    let multi_actions = multi_changed.lines().count() > 1;
+    let mut c = Call::new("FlutterFlowDropDown<String>")
         .arg("options", options::options_code(g, p, &options::written(g, p)))
         .arg_callback("onChanged", head, body)
-        .arg("width", format!("{:.1}", g.number(p, "width", p.width)))
+        .arg_if(width.is_some(), "width", || width.clone().unwrap_or_default())
         .arg("hintText", g.bound_text(p, "hint", &p.hint))
         .arg("fillColor", fill)
         .arg("borderColor", g.bound_color(p, "border_color", &p.border_color))
         .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius)))
-        .arg_if(!p.form.initial_option.trim().is_empty(), "initialOption", || dart_str(p.form.initial_option.trim()))
+        .arg_if(!p.form.initial_option.trim().is_empty() || bound("initial_option"), "initialOption", || {
+            crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(p.form.initial_option.trim()))
+        })
         .arg_if(p.form.disabled, "disabled", || "true".into())
         .arg_if(multi, "multiSelect", || "true".into())
-        .arg_if(multi, "onMultiChanged", || format!("(vals) => safeSetState(() {{ _ffValues['{}'] = vals; }})", n.id))
+        .arg_if(multi && !multi_actions, "onMultiChanged", || format!("(vals) => safeSetState(() {{ _ffValues['{}'] = vals; }})", n.id));
+    if multi && multi_actions {
+        c = c.arg_callback("onMultiChanged", "(vals) async {".into(), multi_changed.lines().map(String::from).collect());
+    }
+    c
         // Both on one line, as the export has always written them.
         .arg_if(ws::on(p, k, "search"), "searchable", || format!("true, searchHintText: {}", g.spec_text(p, k, "search_hint")))
-        .arg_if(ws::opt(p, k, "max_h").is_some(), "maxHeight", || format!("{:.1}", ws::opt(p, k, "max_h").unwrap_or_default()))
+        .arg_if(max_height.is_some(), "maxHeight", || max_height.clone().unwrap_or_default())
         .arg("elevation", format!("{:.1}", g.number(p, "elevation", ws::num(p, k, "elevation"))))
         .arg("borderWidth", format!("{:.1}", g.number(p, "border_w", ws::num(p, k, "border_w"))))
         .arg("margin", edge(&margin))
-        .arg_if(ws::on(p, k, "hides_underline"), "hidesUnderline", || "true".into())
+        .arg_if(ws::on(p, k, "hides_underline") || bound("hides_underline"), "hidesUnderline", || g.spec_on(p, k, "hides_underline"))
         .arg_if(ws::on(p, k, "fix_position"), "isOverButton", || "false".into())
         .arg_if(g.spec_color(p, k, "focus_border").is_some(), "focusBorderColor", || g.spec_color(p, k, "focus_border").unwrap_or_default())
-        .arg_if(offset, "menuOffset", || format!("const Offset({:.1}, {:.1})", ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)))
-        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", icon(&icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
+        .arg_if(offset || bound("offset_x") || bound("offset_y"), "menuOffset", || menu_offset.clone())
+        // An icon from a String variable keeps the icon set (Gen::bound_icon).
+        .arg_if(!icon_name.is_empty(), "icon", || format!("Icon({}, color: {}, size: {:.1})", g.bound_icon(p, "icon", &icon_name), g.spec_color(p, k, "icon_color").unwrap_or_else(|| color(&ColorRef::theme("Secondary Text"))), g.number(p, "icon_size", ws::num(p, k, "icon_size"))))
         .arg_if(p.spec.get("option_labels").is_some_and(|v| v == "true"), "optionLabels", || {
             let labels: Vec<String> = p.spec.get("option_label_list").map(|s| s.split('\n').map(|l| g.text(l)).collect()).unwrap_or_default();
             format!("[{}]", labels.join(", "))
         })
-        .arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style }))
+        .arg_if(p.text_overflow.is_some(), "textOverflow", || p.text_overflow.map(|m| m.dart()).unwrap_or_default().to_string())
+        .arg("textStyle", g.text_style_code(&text_props(g, p), if p.style.is_empty() { "Body Medium" } else { &p.style }))
+}
+
+/// The props the text style is written from: Text Color's variable as the panel keeps it ("text_color", the agent's
+/// "color" first), "Primary Family" as the theme's primary font.
+fn text_props(g: &Gen, p: &crate::model::Props) -> crate::model::Props {
+    let mut look = p.clone();
+    if let Some(b) = p.bindings.get("text_color").filter(|_| !p.bindings.contains_key("color")) { look.bindings.insert("color".into(), b.clone()); }
+    if look.button.font_family == "Primary Family" { look.button.font_family = g.project.theme.heading_font.clone(); }
+    look
 }
 
 #[cfg(test)]
@@ -310,5 +359,143 @@ mod tests {
         assert_eq!((&view["props"]["margin"], &view["props"]["fillColor"], &view["props"]["optionLabels"]), (&json!([8, 0, 8, 0]), &json!(""), &json!(["S", "L"])));
         assert!(view["props"].get("spec").is_none(), "{view}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "margin": [1, 2] }) }).is_err());
+    }
+
+    fn bind(n: &mut Node, key: &str, name: &str, ty: &str) {
+        n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
+    }
+
+    fn bug_project(nodes: Vec<Node>) -> String {
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p.app_state.push(crate::model::Variable::new("name", crate::model::VarType::String, "Ada"));
+        p.app_state.push(crate::model::Variable::new("tint", crate::model::VarType::Color, "#FF5722"));
+        p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
+        p.pages[0].root.children = nodes;
+        crate::codegen::page_file(&p, &p.pages[0]).text
+    }
+
+    /// Initial Option Value's ⚙ is exported (bug: shown and saved, never exported).
+    #[test]
+    fn the_initial_option_variable_is_exported() {
+        let mut drop = Node::new(Kind::DropDown);
+        bind(&mut drop, "initial_option", "name", "String");
+        let code = bug_project(vec![drop]);
+        assert!(code.contains("initialOption: FFAppState().name,"), "{code}");
+    }
+
+    /// With multi select, the On Selected actions run when the choice changes (bug: onMultiChanged only kept the
+    /// values).
+    #[test]
+    fn multi_select_runs_the_on_selected_actions() {
+        let mut drop = Node::new(Kind::DropDown);
+        drop.props.spec.insert("multi".into(), "true".into());
+        drop.flows.push(crate::model::ActionFlow { trigger: crate::model::Trigger::OnSelected, actions: vec![crate::model::Action::ShowSnackBar { message: "Picked".into(), millis: 4000 }] });
+        let id = drop.id;
+        let code = bug_project(vec![drop]);
+        let multi = &code[code.find("onMultiChanged: ").expect(&code)..];
+        assert!(multi.starts_with(&format!("onMultiChanged: (vals) async {{\nsafeSetState(() {{ _ffValues['{id}'] = vals; }});\n")), "{code}");
+        assert!(multi[..multi.find("searchable").or(multi.find("elevation:")).unwrap()].contains("Picked"), "{code}");
+    }
+
+    /// Text Color's ⚙ (kept under "text_color" by the panel) colours the text (bug: the export read "color").
+    #[test]
+    fn the_text_color_variable_is_exported() {
+        let mut drop = Node::new(Kind::DropDown);
+        bind(&mut drop, "text_color", "tint", "Color");
+        let code = bug_project(vec![drop]);
+        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FFAppState().tint),"), "{code}");
+    }
+
+    /// The ⚙ of Max Height, Hides Underline, the menu offset and the icon are exported, and Max Height in % is a
+    /// share of the screen's height (bug: shown and saved, never exported; % written as pixels).
+    #[test]
+    fn the_menu_variables_and_max_height_in_percent_are_exported() {
+        let mut drop = Node::new(Kind::DropDown);
+        for (key, name, ty) in [("max_height", "value", "Double"), ("hides_underline", "flag", "Boolean"), ("offset_x", "value", "Double"), ("offset_y", "value", "Double")] {
+            bind(&mut drop, key, name, ty);
+        }
+        let mut percent = Node::new(Kind::DropDown);
+        percent.props.spec.insert("max_h".into(), "50".into());
+        percent.props.spec.insert("max_h_unit".into(), "%".into());
+        let code = bug_project(vec![drop, percent]);
+        for expected in ["maxHeight: (FFAppState().value).toDouble(),", "hidesUnderline: FFAppState().flag,", "menuOffset: Offset((FFAppState().value).toDouble(), (FFAppState().value).toDouble()),",
+            "maxHeight: MediaQuery.sizeOf(context).height * 0.50,"] {
+            assert!(code.contains(expected), "{expected}\n{code}");
+        }
+    }
+
+    /// Width in %, ∞ or unset (Width of the panel's size pair) is exported as such (bug: always the number).
+    #[test]
+    fn the_width_follows_its_mode() {
+        let mut percent = Node::new(Kind::DropDown);
+        percent.props.width = 50.0;
+        percent.props.spec.insert("width_unit".into(), "%".into());
+        let mut fill = Node::new(Kind::DropDown);
+        fill.props.width_mode = crate::model::SizeMode::Fill;
+        let code = bug_project(vec![percent, fill]);
+        assert!(code.contains("width: MediaQuery.sizeOf(context).width * 0.50,") && code.contains("width: double.infinity,"), "{code}");
+        let mut auto = Node::new(Kind::DropDown);
+        auto.props.width_mode = crate::model::SizeMode::Auto;
+        let code = bug_project(vec![auto]);
+        assert!(!code.contains("width:"), "{code}");
+    }
+
+    /// One frame of the DropDown's text style in the panel, the font set up as the editor's.
+    fn look_frame(ctx: &egui::Context, props: &mut crate::model::Props, events: Vec<egui::Event>) -> egui::FullOutput {
+        let theme = Project::blank("Look").theme;
+        let mut bindings = crate::bindings::Bindings::new();
+        ctx.run(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 1400.0))), events, ..Default::default() }, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| super::text_look(ui, 1, props, &theme, &mut bindings, &[]));
+        })
+    }
+
+    /// Where `label` is drawn in a frame.
+    fn find_text(output: &egui::FullOutput, label: &str) -> Option<egui::Pos2> {
+        fn locate(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos + t.galley.size() / 2.0),
+                egui::Shape::Vec(shapes) => shapes.iter().find_map(|s| locate(s, label)),
+                _ => None,
+            }
+        }
+        output.shapes.iter().find_map(|s| locate(&s.shape, label))
+    }
+
+    /// "Primary Family" is the theme's primary font, and drawing the panel leaves an empty theme style as it is (bug:
+    /// `fontFamily: 'Primary Family'`; the panel wrote Body Medium on each frame).
+    #[test]
+    fn primary_family_is_the_themes_and_the_panel_writes_nothing_when_drawn() {
+        let mut drop = Node::new(Kind::DropDown);
+        drop.props.button.font_family = "Primary Family".into();
+        let code = bug_project(vec![drop]);
+        assert!(code.contains("fontFamily: 'Inter Tight'") && !code.contains("Primary Family"), "{code}");
+        let ctx = egui::Context::default();
+        let _app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        let mut props = Node::new(Kind::DropDown).props;
+        props.style.clear();
+        let before = props.clone();
+        for _ in 0..3 { look_frame(&ctx, &mut props, vec![]); }
+        assert_eq!(props, before);
+    }
+
+    /// "Add Shadow" adds a shadow (exported in the text style) and Text Overflow Replacement is kept and exported
+    /// (bug: both drawn, inert).
+    #[test]
+    fn add_shadow_and_text_overflow_work() {
+        let ctx = egui::Context::default();
+        let _app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        let mut props = Node::new(Kind::DropDown).props;
+        for _ in 0..3 { look_frame(&ctx, &mut props, vec![]); }
+        let at = find_text(&look_frame(&ctx, &mut props, vec![]), "Add Shadow").expect("Add Shadow");
+        look_frame(&ctx, &mut props, vec![egui::Event::PointerMoved(at), egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE }]);
+        look_frame(&ctx, &mut props, vec![egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE }]);
+        assert_eq!(props.button.text_shadows.len(), 1);
+        props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        assert!(find_text(&look_frame(&ctx, &mut props, vec![]), "Ellipsis").is_some());
+        let mut drop = Node::new(Kind::DropDown);
+        drop.props = props;
+        let code = bug_project(vec![drop]);
+        assert!(code.contains("shadows: [Shadow(") && code.contains("textOverflow: TextOverflow.ellipsis,"), "{code}");
     }
 }

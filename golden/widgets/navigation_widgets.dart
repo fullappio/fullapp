@@ -199,11 +199,12 @@ class _FFCheckboxGroupState extends State<FFCheckboxGroup> {
 }
 
 class FFCreditCardForm extends StatelessWidget {
-  const FFCreditCardForm({super.key, this.obscureNumber = true, this.obscureCvv = false, this.spacing = 12, this.textStyle, this.borderType = 'Outline', this.filled = true, this.borderColor, this.fillColor, this.borderWidth = 1, this.borderRadius = 8, this.contentPadding, this.dense = false});
+  const FFCreditCardForm({super.key, this.obscureNumber = true, this.obscureCvv = false, this.spacing = 12, this.textStyle, this.textAlign = TextAlign.start, this.borderType = 'Outline', this.filled = true, this.borderColor, this.fillColor, this.borderWidth = 1, this.borderRadius = 8, this.contentPadding, this.dense = false});
   final bool obscureNumber;
   final bool obscureCvv;
   final double spacing;
   final TextStyle? textStyle;
+  final TextAlign textAlign;
   final String borderType;
   final bool filled;
   final Color? borderColor;
@@ -221,12 +222,12 @@ class FFCreditCardForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
-        TextFormField(obscureText: obscureNumber, style: textStyle, keyboardType: TextInputType.number, decoration: _decoration('Card number')),
+        TextFormField(obscureText: obscureNumber, style: textStyle, textAlign: textAlign, keyboardType: TextInputType.number, decoration: _decoration('Card number')),
         SizedBox(height: spacing),
         Row(children: [
-          Expanded(child: TextFormField(style: textStyle, keyboardType: TextInputType.datetime, decoration: _decoration('MM/YY'))),
+          Expanded(child: TextFormField(style: textStyle, textAlign: textAlign, keyboardType: TextInputType.datetime, decoration: _decoration('MM/YY'))),
           SizedBox(width: spacing),
-          Expanded(child: TextFormField(obscureText: obscureCvv, style: textStyle, keyboardType: TextInputType.number, decoration: _decoration('CVV'))),
+          Expanded(child: TextFormField(obscureText: obscureCvv, style: textStyle, textAlign: textAlign, keyboardType: TextInputType.number, decoration: _decoration('CVV'))),
         ]),
       ]);
 }
@@ -367,7 +368,7 @@ class _FlutterFlowIconButtonState extends State<FlutterFlowIconButton> {
 }
 
 class FlutterFlowDropDown<T> extends StatefulWidget {
-  const FlutterFlowDropDown({super.key, required this.options, this.onChanged, this.width, this.hintText, this.fillColor, this.borderColor, this.borderRadius = 8, this.initialOption, this.disabled = false, this.multiSelect = false, this.onMultiChanged, this.searchable = false, this.searchHintText, this.maxHeight, this.elevation = 2, this.textStyle, this.borderWidth = 2, this.margin, this.hidesUnderline = false, this.isOverButton = true, this.icon, this.optionLabels, this.focusBorderColor, this.menuOffset = Offset.zero});
+  const FlutterFlowDropDown({super.key, required this.options, this.onChanged, this.width, this.hintText, this.fillColor, this.borderColor, this.borderRadius = 8, this.initialOption, this.disabled = false, this.multiSelect = false, this.onMultiChanged, this.searchable = false, this.searchHintText, this.maxHeight, this.elevation = 2, this.textStyle, this.borderWidth = 2, this.margin, this.hidesUnderline = false, this.isOverButton = true, this.icon, this.optionLabels, this.focusBorderColor, this.menuOffset = Offset.zero, this.textOverflow});
   final double borderWidth;
   final EdgeInsetsGeometry? margin;
   // The box is outlined, so there is no underline to hide; kept for the settings it's given.
@@ -377,6 +378,7 @@ class FlutterFlowDropDown<T> extends StatefulWidget {
   final List<String>? optionLabels;
   final Color? focusBorderColor;
   final Offset menuOffset;
+  final TextOverflow? textOverflow;
   final List<T> options;
   final void Function(T?)? onChanged;
   final double? width;
@@ -429,12 +431,12 @@ class _FlutterFlowDropDownState<T> extends State<FlutterFlowDropDown<T>> {
                         setState(() => v == true ? selected.add(o) : selected.remove(o));
                         widget.onMultiChanged?.call(List.of(selected));
                       },
-                child: Text(_label(widget.options.indexOf(o)), style: widget.textStyle),
+                child: Text(_label(widget.options.indexOf(o)), style: widget.textStyle, overflow: widget.textOverflow),
               ),
           ],
           builder: (context, controller, child) => InkWell(
             onTap: widget.disabled ? null : () => controller.isOpen ? controller.close() : controller.open(),
-            child: InputDecorator(decoration: _decoration, child: Text(selected.isEmpty ? (widget.hintText ?? '') : selected.join(', '), style: widget.textStyle)),
+            child: InputDecorator(decoration: _decoration, child: Text(selected.isEmpty ? (widget.hintText ?? '') : selected.join(', '), style: widget.textStyle, overflow: widget.textOverflow)),
           ),
         ),
       );
@@ -465,7 +467,7 @@ class _FlutterFlowDropDownState<T> extends State<FlutterFlowDropDown<T>> {
         elevation: widget.elevation.round(),
         menuMaxHeight: widget.maxHeight,
         icon: widget.icon,
-        items: [for (var i = 0; i < widget.options.length; i++) DropdownMenuItem<T>(value: widget.options[i], child: Text(_label(i)))],
+        items: [for (var i = 0; i < widget.options.length; i++) DropdownMenuItem<T>(value: widget.options[i], child: Text(_label(i), overflow: widget.textOverflow))],
         onChanged: widget.disabled
             ? null
             : (v) {
@@ -651,7 +653,7 @@ class _FlutterFlowChoiceChipsState extends State<FlutterFlowChoiceChips> {
 }
 
 class FlutterFlowCountController extends StatefulWidget {
-  const FlutterFlowCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
+  const FlutterFlowCountController({super.key, required this.count, required this.updateCount, this.stepSize = 1, this.minimum, this.maximum, this.decrementIcon = Icons.remove_rounded, this.incrementIcon = Icons.add_rounded, this.iconSize = 24, this.decrementColor, this.incrementColor, this.disabledColor, this.textStyle, this.textAlign, this.overflow, this.contentPadding = const EdgeInsets.symmetric(horizontal: 12.0)});
   final int count;
   final void Function(int) updateCount;
   final int stepSize;
@@ -664,6 +666,8 @@ class FlutterFlowCountController extends StatefulWidget {
   final Color? incrementColor;
   final Color? disabledColor;
   final TextStyle? textStyle;
+  final TextAlign? textAlign;
+  final TextOverflow? overflow;
   final EdgeInsetsGeometry contentPadding;
 
   @override
@@ -686,7 +690,7 @@ class _FlutterFlowCountControllerState extends State<FlutterFlowCountController>
         padding: widget.contentPadding,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(icon: Icon(widget.decrementIcon, size: widget.iconSize, color: canDecrement ? widget.decrementColor : widget.disabledColor), onPressed: canDecrement ? () => _set(count - widget.stepSize) : null),
-          Text('$count', style: widget.textStyle),
+          Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow),
           IconButton(icon: Icon(widget.incrementIcon, size: widget.iconSize, color: canIncrement ? widget.incrementColor : widget.disabledColor), onPressed: canIncrement ? () => _set(count + widget.stepSize) : null),
         ]),
       );

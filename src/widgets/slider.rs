@@ -2,9 +2,9 @@
 //! Platform Type is Android, as a new Slider is), its value kept in `_ffValues` (crate::widgets::value). Platform Type
 //! stays drawn by right.rs, in the Platform section it shares with Switch and SwitchListTile.
 //!
-//! As the export always wrote it: with Round Value (on for a new Slider) onChanged rounds the value and runs no
-//! action; the divisions come from the panel's Minimum and Maximum even when they come from variables
-//! (PLAN_MIGRATION.md, bugs).
+//! With Round Value (on for a new Slider) onChanged rounds the value, keeps it, then runs the actions; from a variable
+//! (Initial Value's ⚙) the thumb starts there and follows the value the page keeps; limits from variables count the
+//! divisions in Dart.
 
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, toggle, value, PropSpec, PropType, WidgetSpec};
@@ -18,7 +18,7 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Slider,
-    description: "A slider between min and max whose value the page keeps; its On Selected actions run when it moves (not with roundValue). initialValue can come from a Double variable (binding \"value\").",
+    description: "A slider between min and max whose value the page keeps; its On Selected actions run when it moves. initialValue can come from a Double variable (binding \"value\"): the thumb starts there.",
     props: &PROPS,
     rules: super::no_rules,
     panel: &PANEL,
@@ -46,7 +46,7 @@ static PROPS: [PropSpec; 11] = [
     // Not `label`: the stored `label` is another widget's text.
     PropSpec { name: "showValue", label: "Show Value", ty: PropType::Bool, optional: false, help: "Flutter's label: the value above the thumb while it moves, with `decimals` places",
         binding: None, fields: &["form.show_value"], get: |p| json!(p.form.show_value), set: |p, v| { p.form.show_value = from("showValue", v)?; Ok(()) } },
-    PropSpec { name: "roundValue", label: "Round Value", ty: PropType::Bool, optional: false, help: "the page keeps the value rounded to `decimals` places (onChanged then runs no action, as the export has always written it)",
+    PropSpec { name: "roundValue", label: "Round Value", ty: PropType::Bool, optional: false, help: "the page keeps the value rounded to `decimals` places",
         binding: None, fields: &["form.round_value"], get: |p| json!(p.form.round_value), set: |p, v| { p.form.round_value = from("roundValue", v)?; Ok(()) } },
     PropSpec { name: "decimals", label: "Num Decimal Places", ty: PropType::Integer, optional: false, help: "the decimal places of showValue and roundValue (0 to 255)",
         binding: None, fields: &["form.decimals"], get: |p| json!(p.form.decimals), set: |p, v| { p.form.decimals = from("decimals", v)?; Ok(()) } },
@@ -112,25 +112,36 @@ fn decimals(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = &p.form;
-    let value = value::double(g, n);
+    // From a variable (Initial Value's ⚙), the thumb starts there, then follows the value the page keeps.
+    let value = if p.bindings.contains_key("value") { format!("((_ffValues['{}'] as num?)?.toDouble() ?? {})", n.id, g.number(p, "value", p.value)) } else { value::double(g, n) };
+    let (min, max) = (g.number(p, "min", p.min), g.number(p, "max", p.max));
     let mut c = Call::new(if f.platform_android { "Slider" } else { "Slider.adaptive" }).one_line()
-        .arg("min", format!("{:.1}", g.number(p, "min", p.min)))
-        .arg("max", format!("{:.1}", g.number(p, "max", p.max)))
+        .arg("min", format!("{min:.1}"))
+        .arg("max", format!("{max:.1}"))
         .arg("value", value.clone())
         .arg("activeColor", g.bound_color(p, "color", &p.color))
         .arg("inactiveColor", g.bound_color(p, "inactive_color", &f.inactive_color));
     if let Some(step) = f.step.filter(|s| *s > 0.0) {
-        c = c.arg("divisions", (((p.max - p.min) / step).round() as i64).max(1).to_string());
+        // Limits from variables: the divisions are counted in Dart.
+        let divisions = if p.bindings.contains_key("min") || p.bindings.contains_key("max") {
+            format!("(({max:.1} - {min:.1}) / {step}).round().clamp(1, 1000000).toInt()")
+        } else {
+            (((p.max - p.min) / step).round() as i64).max(1).to_string()
+        };
+        c = c.arg("divisions", divisions);
     }
     if f.show_value {
         c = c.arg("label", format!("({value}).toStringAsFixed({})", f.decimals));
     }
+    let (head, body) = value::on_changed(g, n, "v");
     c = if f.disabled {
         c.arg("onChanged", "null")
-    } else if f.round_value {
+    } else if f.round_value && body.len() == 1 {
         c.arg("onChanged", format!("(v) => safeSetState(() {{ _ffValues['{}'] = double.parse(v.toStringAsFixed({})); }})", n.id, f.decimals))
+    } else if f.round_value {
+        // Rounded, kept, then the actions (round19/code/Slider.dart rounds `newValue` first).
+        c.arg_callback("onChanged", head, std::iter::once(format!("v = double.parse(v.toStringAsFixed({}));", f.decimals)).chain(body).collect())
     } else {
-        let (head, body) = value::on_changed(g, n, "v");
         c.arg_callback("onChanged", head, body)
     };
     match g.dimension(p, "width", p.width_mode, p.width) {
@@ -175,5 +186,51 @@ mod tests {
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "disabled": true }) }).unwrap();
         assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("onChanged: null)"));
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "decimals": -1 }) }).is_err());
+    }
+
+    fn bind(n: &mut Node, key: &str) {
+        n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
+    }
+
+    fn bug_code(nodes: Vec<Node>) -> String {
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p.pages[0].root.children = nodes;
+        crate::codegen::page_file(&p, &p.pages[0]).text
+    }
+
+    /// With Round Value, onChanged rounds the value, keeps it, then runs the On Selected / On Changed actions (bug:
+    /// it ran none).
+    #[test]
+    fn round_value_runs_the_actions() {
+        let mut slider = Node::new(Kind::Slider);
+        slider.flows.push(crate::model::ActionFlow { trigger: crate::model::Trigger::OnSelected, actions: vec![crate::model::Action::ShowSnackBar { message: "Slid".into(), millis: 4000 }] });
+        let id = slider.id;
+        let code = bug_code(vec![slider]);
+        let changed = &code[code.find("onChanged: ").expect(&code)..];
+        assert!(changed.starts_with(&format!("onChanged: (v) async {{\nv = double.parse(v.toStringAsFixed(2));\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n")), "{code}");
+        assert!(changed.contains("Slid"), "{code}");
+    }
+
+    /// From a variable (Initial Value's ⚙), the thumb starts there and then follows the person's choice, which the
+    /// page keeps (bug: `value:` read the variable only, the slider didn't move).
+    #[test]
+    fn a_slider_from_a_variable_moves() {
+        let mut slider = Node::new(Kind::Slider);
+        bind(&mut slider, "value");
+        let id = slider.id;
+        let code = bug_code(vec![slider]);
+        assert!(code.contains(&format!("value: ((_ffValues['{id}'] as num?)?.toDouble() ?? (FFAppState().value).toDouble()),")), "{code}");
+    }
+
+    /// With Step Size, the divisions come from the limits' variables when they have some (bug: from the panel's
+    /// Minimum and Maximum).
+    #[test]
+    fn the_divisions_follow_the_limits_variables() {
+        let mut slider = Node::new(Kind::Slider);
+        slider.props.form.step = Some(0.5);
+        bind(&mut slider, "max");
+        let code = bug_code(vec![slider]);
+        assert!(code.contains("divisions: (((FFAppState().value).toDouble() - 0.0) / 0.5).round().clamp(1, 1000000).toInt(),"), "{code}");
     }
 }

@@ -116,7 +116,10 @@ context.safePop();
               initialOption: 'Red',
               disabled: true,
               multiSelect: true,
-              onMultiChanged: (vals) => safeSetState(() { _ffValues['9202'] = vals; }),
+              onMultiChanged: (vals) async {
+safeSetState(() { _ffValues['9202'] = vals; });
+context.safePop();
+},
               searchable: true, searchHintText: 'Find…',
               maxHeight: 240.0,
               elevation: 6.5,
@@ -128,6 +131,7 @@ context.safePop();
               menuOffset: const Offset(4.0, 0.0),
               icon: Icon(Icons.expand_more, color: FlutterFlowTheme.of(context).primary, size: 18.0),
               optionLabels: ['Rouge', 'C\'est'],
+              textOverflow: TextOverflow.ellipsis,
               textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: Color(0xFFFF5722), fontSize: 18.0, fontWeight: FontWeight.w700, fontFamily: 'Inter', fontStyle: FontStyle.italic, letterSpacing: 0.5, lineHeight: 1.40, shadows: [Shadow(color: Color(0x40000000), offset: Offset(2.0, 2.0), blurRadius: 4.0)]),
             ),
             FlutterFlowDropDown<String>(
@@ -140,6 +144,7 @@ safeSetState(() { _ffValues['9203'] = val; });
               fillColor: FFAppState().tint,
               borderColor: FFAppState().tint,
               borderRadius: (FFAppState().value).toDouble(),
+              initialOption: FFAppState().name,
               searchable: true, searchHintText: FFAppState().name,
               elevation: (FFAppState().value).toDouble(),
               borderWidth: (FFAppState().value).toDouble(),
@@ -193,7 +198,7 @@ ScaffoldMessenger.of(context).showSnackBar(
   SnackBar(content: Text('Chip'), duration: Duration(milliseconds: 4000)),
 );
 }, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: false, requireSelection: false, initiallySelected: ['Option 1'], alignment: WrapAlignment.start, selectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).info)), unselectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: FlutterFlowTheme.of(context).alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText))),
-            FlutterFlowChoiceChips(options: FFAppState().names.map((label) => ChipData(label)).toList(), onChanged: null, chipSpacing: (FFAppState().value).toDouble(), rowSpacing: 8.0, multiselect: false, requireSelection: FFAppState().flag, initiallySelected: [FFAppState().name], alignment: WrapAlignment.spaceEvenly, selectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).info)), unselectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: FlutterFlowTheme.of(context).alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText))),
+            FlutterFlowChoiceChips(options: FFAppState().names.map((label) => ChipData(label)).toList(), onChanged: null, chipSpacing: (FFAppState().value).toDouble(), rowSpacing: (FFAppState().value).toDouble(), multiselect: false, requireSelection: FFAppState().flag, initiallySelected: [FFAppState().name], alignment: WrapAlignment.spaceEvenly, selectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).primary, elevation: 0.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).info)), unselectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: FlutterFlowTheme.of(context).alternate, borderWidth: 1.0, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText))),
             FlutterFlowChoiceChips(options: [ChipData('It\'s', Icons.star), ChipData(FFAppState().name), ChipData('Three', Icons.favorite)], onChanged: (val) async {
 safeSetState(() { _ffValues['9223'] = val; });
 }, chipSpacing: 8.0, rowSpacing: 8.0, multiselect: true, requireSelection: false, initiallySelected: null, alignment: WrapAlignment.center, selectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).primary, iconColor: FlutterFlowTheme.of(context).info, iconSize: 16.0, elevation: 2.5, borderColor: FlutterFlowTheme.of(context).primary, borderWidth: 2.0, borderRadius: BorderRadius.circular(16.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).info, fontSize: 13.0, fontWeight: FontWeight.w600)), unselectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: FlutterFlowTheme.of(context).alternate, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText))),

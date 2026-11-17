@@ -892,6 +892,7 @@ safeSetState(() { _ffValues['173'] = val; });
                   appContext: context,
                   focusNode: _ffFocus['174'],
                   length: 6,
+                  textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                   keyboardType: TextInputType.number,
                   animationType: AnimationType.slide,
                   obscureText: false,

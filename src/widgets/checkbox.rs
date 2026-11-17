@@ -6,7 +6,7 @@ use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{choice_from, choice_value, color_from, color_value, from, list_tile, toggle, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, VarType};
+use crate::model::{ColorRef, Kind, Node, Props, VarType};
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -49,8 +49,11 @@ static PROPS: [PropSpec; 10] = [
     ACTIVE_COLOR,
     BORDER_COLOR,
     CHECK_COLOR,
-    PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "the box's corners (Flutter's shape), unless circularCheck", binding: Some("radius"), fields: &["form.check_radius"],
-        get: |p| json!(p.form.check_radius), set: |p, v| { p.form.check_radius = from("borderRadius", v)?; Ok(()) } },
+    PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false,
+        help: "the box's corners (Flutter's shape), unless circularCheck: every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …} for each one; a corner can come from a variable (bindings \"radius_tl\", \"radius_tr\", \"radius_bl\", \"radius_br\")",
+        binding: Some("radius"), fields: &["form.check_radius", "spec.check_radii"],
+        get: |p| list_tile::corners_value(&Some(check_corners(p))),
+        set: |p, v| { set_check_corners(p, list_tile::set_corners("borderRadius", v)?.ok_or("\"borderRadius\" is a number or an object of corners")?); Ok(()) } },
     CIRCULAR_CHECK,
     VISUAL_DENSITY,
     toggle::disable_options("Checkbox Disable Options"),
@@ -117,14 +120,30 @@ static TILE_PANEL: [Row; 11] = [
     Row::Editor(Editor::Custom(|ui, ctx| toggle::disable_block(ui, ctx, toggle::CHECK_DISABLE))),
 ];
 
-/// Border Radius: the corner editor on one value (every corner the same), its ⚙ on "radius"; in "Each corner" mode
-/// only the top left corner is kept.
+/// Border Radius: the corner editor, its ⚙ on "radius" in "All corners" mode and on "radius_tl"… in each corner;
+/// different corners are kept in spec "check_radii" (`set_check_corners`).
 fn check_radius(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
-    let f = &mut ctx.props.form;
-    let mut radius = Some([f.check_radius; 4]);
+    let before = check_corners(ctx.props);
+    let mut radius = Some(before);
     crate::right::corner_radius_editor_bound(ui, ("check-radius", id), &mut radius, Some((id, &mut *ctx.bindings, ctx.choices)));
-    f.check_radius = radius.map(|r| r[0]).unwrap_or(0.0);
+    let after = radius.unwrap_or([0.0; 4]);
+    if after != before { set_check_corners(ctx.props, after); }
+}
+
+/// The box's corners (top left, top right, bottom left, bottom right): spec "check_radii" when they differ, else
+/// Border Radius (`form.check_radius`) on each.
+fn check_corners(p: &Props) -> [f32; 4] {
+    p.spec.get("check_radii").and_then(|s| {
+        let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
+    }).unwrap_or([p.form.check_radius; 4])
+}
+
+/// Keep the corners: Border Radius the top left one, spec "check_radii" all four while they differ.
+fn set_check_corners(p: &mut Props, r: [f32; 4]) {
+    p.form.check_radius = r[0];
+    if r.iter().all(|v| *v == r[0]) { p.spec.remove("check_radii"); } else { p.spec.insert("check_radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3])); }
 }
 
 fn density(f: &crate::model::FormExtras) -> &'static str {
@@ -138,7 +157,16 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let f = &p.form;
     let (head, body) = toggle::on_changed(g, n);
     let active = g.bound_color(p, "color", &p.color);
-    let shape = if f.circular_check { "const CircleBorder()".to_string() } else { format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", g.number(p, "radius", f.check_radius)) };
+    // Each corner (they differ, or one comes from a variable), else every corner or its variable.
+    let corners = check_corners(p);
+    let k = crate::right::RADIUS_KEYS;
+    let radius = if corners.iter().any(|v| *v != corners[0]) || k.iter().any(|key| p.bindings.contains_key(*key)) {
+        format!("BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1}))",
+            g.number(p, k[0], corners[0]), g.number(p, k[1], corners[1]), g.number(p, k[2], corners[2]), g.number(p, k[3], corners[3]))
+    } else {
+        format!("BorderRadius.circular({:.1})", g.number(p, "radius", f.check_radius))
+    };
+    let shape = if f.circular_check { "const CircleBorder()".to_string() } else { format!("RoundedRectangleBorder(borderRadius: {radius})") };
     Call::new("Checkbox").one_line()
         .arg("value", toggle::value(g, n))
         .arg_callback("onChanged", head, body)
@@ -235,5 +263,49 @@ mod tests {
         assert_eq!(view["props"]["borderRadius"], json!({ "topLeft": 4.0, "topRight": 0.0, "bottomLeft": 0.0, "bottomRight": 4.0 }));
         assert_eq!(view["props"]["titleStyle"]["textAlign"], json!("center"));
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "titleStyle": { "size": 3 } }) }).is_err());
+    }
+
+    fn bind(n: &mut Node, key: &str) {
+        n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
+    }
+
+    fn bug_project() -> Project {
+        let mut p = Project::blank("Bugs");
+        p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
+        p
+    }
+
+    /// Border Radius in "Each corner" mode keeps every corner (spec "check_radii") and the corners' ⚙ are exported
+    /// (bug: only the top left corner was kept, the corners' ⚙ never exported).
+    #[test]
+    fn each_corner_of_the_border_radius_is_kept_and_exported() {
+        let mut p = bug_project();
+        let check = Node::new(Kind::Checkbox);
+        let id = check.id;
+        let mut bound = Node::new(Kind::Checkbox);
+        bind(&mut bound, "radius_tr");
+        p.pages[0].root.children = vec![check, bound];
+        crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id,
+            props: json!({ "borderRadius": { "topLeft": 2, "topRight": 4, "bottomLeft": 6, "bottomRight": 8 } }) }).unwrap();
+        let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
+        assert_eq!(view["props"]["borderRadius"], json!({ "topLeft": 2.0, "topRight": 4.0, "bottomLeft": 6.0, "bottomRight": 8.0 }));
+        assert_eq!(p.pages[0].root.find(id).unwrap().props.spec.get("check_radii").map(String::as_str), Some("2,4,6,8"));
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(2.0), topRight: Radius.circular(4.0), bottomLeft: Radius.circular(6.0), bottomRight: Radius.circular(8.0))),"), "{code}");
+        assert!(code.contains("shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular((FFAppState().value).toDouble()), bottomLeft: Radius.circular(4.0), bottomRight: Radius.circular(4.0))),"), "{code}");
+    }
+
+    /// The list tiles' Border Radius ⚙ in "All corners" mode (binding "radius") is exported (bug: only the corners'
+    /// ⚙ were read).
+    #[test]
+    fn the_tiles_all_corners_variable_is_exported() {
+        let mut p = bug_project();
+        for kind in [Kind::CheckboxListTile, Kind::SwitchListTile] {
+            let mut tile = Node::new(kind);
+            bind(&mut tile, "radius");
+            p.pages[0].root.children.push(tile);
+        }
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert_eq!(code.matches("shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular((FFAppState().value).toDouble())),").count(), 2, "{code}");
     }
 }

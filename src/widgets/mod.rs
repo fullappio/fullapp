@@ -188,13 +188,13 @@ const TEMPLATE_PHOTO: &str = "https://picsum.photos/seed/0/600";
 /// The axes (width, height) whose ⚙ variable the widget's own code writes (`Gen::dimension` / `Gen::number` on the
 /// "width" / "height" binding): the common SizedBox around a widget (`Gen::node_inner`) leaves them out, else the
 /// size came twice. A ProgressBar's "height" is its Thickness, an IconButton's "width" its Button Size, a
-/// CircleImage's its Diameter.
+/// CircleImage's its Diameter, a RadioButton's "width" / "height" each option's size (not the widget's).
 pub fn own_bound_size(kind: Kind) -> (bool, bool) {
     match kind {
         Kind::Container | Kind::Button | Kind::Image | Kind::PageView | Kind::Carousel | Kind::CountController | Kind::GoogleMap
-        | Kind::LanguageSelector | Kind::PdfViewer | Kind::CustomWidget => (true, true),
+        | Kind::LanguageSelector | Kind::PdfViewer | Kind::CustomWidget | Kind::Signature | Kind::RadioButton => (true, true),
         Kind::Slider | Kind::DropDown | Kind::IconButton | Kind::CircleImage => (true, false),
-        Kind::Divider | Kind::VerticalDivider | Kind::Signature | Kind::ProgressBar | Kind::DragTarget => (false, true),
+        Kind::Divider | Kind::VerticalDivider | Kind::ProgressBar | Kind::DragTarget => (false, true),
         _ => (false, false),
     }
 }
@@ -532,8 +532,8 @@ mod tests {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": "Double" })).unwrap());
         };
         let both = [Kind::Container, Kind::Button, Kind::Image, Kind::PageView, Kind::Carousel, Kind::CountController, Kind::GoogleMap,
-            Kind::LanguageSelector, Kind::PdfViewer, Kind::Slider, Kind::DropDown, Kind::IconButton, Kind::CircleImage];
-        let height_only = [Kind::Divider, Kind::VerticalDivider, Kind::Signature, Kind::ProgressBar, Kind::DragTarget];
+            Kind::LanguageSelector, Kind::PdfViewer, Kind::Signature, Kind::RadioButton, Kind::Slider, Kind::DropDown, Kind::IconButton, Kind::CircleImage];
+        let height_only = [Kind::Divider, Kind::VerticalDivider, Kind::ProgressBar, Kind::DragTarget];
         for (kind, width) in both.iter().map(|k| (*k, true)).chain(height_only.iter().map(|k| (*k, false))) {
             let mut p = Project::blank("Sizes");
             p.app_state.push(crate::model::Variable::new("w", crate::model::VarType::Double, "40"));

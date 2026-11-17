@@ -3,15 +3,16 @@
 //! `ROWS`): obscuring, line spacing, the Text Style (the text block: props of crate::widgets::text, editor
 //! right::text_block, without Styling) and the Input Decoration Properties.
 //!
-//! Kept as they were: Text Align and Text Overflow Replacement are shown and saved, never exported; the stored `fill`
-//! and `gradient_to` (Card color, Gradient To of a new form) have no row and are never exported.
+//! Text Align is each field's textAlign. Kept as they were: Text Overflow Replacement is shown and saved, never
+//! exported (a text field has no overflow; PLAN_MIGRATION.md, to decide); the stored `fill` and `gradient_to` (Card
+//! color, Gradient To of a new form) have no row and are never exported.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{edge, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node};
+use crate::model::{Kind, Node, TextAlignment};
 use crate::right::spec_ui;
 use crate::widget_specs::{h, head, r, F, R};
 use egui::Ui;
@@ -58,8 +59,8 @@ static PROPS: [PropSpec; 25] = [
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..ITALIC },
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..UNDERLINE },
     PropSpec { help: "exported; not shown in the panel (no Styling row)", ..LINE_THROUGH },
-    PropSpec { help: "shown in the panel; not exported", ..TEXT_ALIGN },
-    PropSpec { help: "shown in the panel; not exported", ..OVERFLOW },
+    PropSpec { help: "each field's text alignment (textAlign)", ..TEXT_ALIGN },
+    PropSpec { help: "shown in the panel; not exported (a text field has no overflow)", ..OVERFLOW },
     SHADOWS,
     spec_prop!("borderType", "Input Border Type", PropType::Choice(&["outline", "underline", "none"]), SpecValue::Choice(BORDER_TYPES), "border_type", None,
         "FFCreditCardForm's borderType ('Outline', 'Underline' or 'None'); null: outline"),
@@ -93,6 +94,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("obscureCvv", g.spec_on(p, k, "obscure_cvv"))
         .arg("spacing", format!("{:.1}", g.number(p, "spacing", ws::num(p, k, "spacing"))))
         .arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style }))
+        // Text Style's Text Align, on each field.
+        .arg_if(p.text_align != TextAlignment::Start, "textAlign", || format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::End => "end", _ => "justify" }))
         .arg("borderType", g.spec_text(p, k, "border_type"))
         .arg("filled", g.spec_on(p, k, "filled"))
         .arg_if(border.is_some(), "borderColor", || border.clone().unwrap_or_default())
@@ -138,5 +141,19 @@ mod tests {
         assert_eq!((&view["props"]["lineSpacing"], &view["props"]["borderType"], &view["props"]["fillColor"], &view["props"]["contentPadding"]), (&json!(16), &json!("underline"), &json!(""), &json!([8, 4, 8, 4])));
         assert!(view["props"].get("spec").is_none(), "{view}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "contentPadding": [1, 2] }) }).is_err());
+    }
+
+    /// Text Align of the Text Style aligns the fields' text (bug: shown and saved, never exported).
+    #[test]
+    fn text_align_is_exported() {
+        let mut p = Project::blank("Bugs");
+        let mut card = Node::new(Kind::CreditCardForm);
+        card.props.text_align = crate::model::TextAlignment::Center;
+        p.pages[0].root.children = vec![card, Node::new(Kind::CreditCardForm)];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert_eq!(code.matches("textAlign: ").count(), 1, "{code}");
+        assert!(code.contains("textStyle: FlutterFlowTheme.of(context).bodyMedium, textAlign: TextAlign.center,"), "{code}");
+        let widgets = crate::codegen::widgets_file(&p).text;
+        assert_eq!(widgets.matches("textAlign: textAlign,").count(), 3, "{widgets}");
     }
 }

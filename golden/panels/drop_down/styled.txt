@@ -240,143 +240,154 @@ text 1407.1 2092.5 dd976dff "\u{e986}"
 rect 1317 2118 160 30 fill 16191dff stroke 1 333c43ff
 text 1321 2125 e6e7eaff "0.5"
 text 1149 2154 e6e7eaff "Shadows"
-rect 1149 2176 119.6 30 fill 00000000 stroke 1 262b34ff
-text 1160.5 2184.5 e6e7eaff "\u{e13d}"
-text 1179 2183 e6e7eaff "Add Shadow"
-text 1149 2212 e6e7eaff "Text Overflow Replacement"
-rect 1149 2233 328 32 fill 00000000 stroke 1 333c43ff
-text 1159 2241 e6e7eaff "Unspecified"
-text 1454 2242 969aa1ff "\u{e06d}"
-line 1149 2276 1477 2276 1 2a2c31ff
-text 1149 2293 e6e7eaff "DropDown Properties"
-text 1461.5 2293.5 969aa1ff "\u{e06d}"
-text 1149 2323.5 e6e7eaff "Width"
-text 1195.4 2323.5 dd976dff "\u{e986}"
-rect 1257 2319 52 21 fill 1e2024ff stroke 0 00000000
-text 1264.3 2323 969aa1ff "PX"
-rect 1283 2321 24 17 fill 2c2e34ff stroke 0 00000000
-text 1290.5 2323 e6e7eaff "%"
-rect 1149 2349 160 32 fill 00000000 stroke 1 2a2c31ff
+text 1149 2181.5 e6e7eaff "x"
+rect 1162.9 2176 40 24 fill 1e2024ff stroke 1 333c43ff
+text 1179 2180 b4b4b4ff "2"
+text 1210.9 2181.5 e6e7eaff "y"
+rect 1225.1 2176 40 24 fill 1e2024ff stroke 1 333c43ff
+text 1241.1 2180 b4b4b4ff "2"
+text 1273.1 2181.5 e6e7eaff "blur"
+rect 1300.2 2176 40 24 fill 1e2024ff stroke 1 333c43ff
+text 1316 2180 b4b4b4ff "4"
+rect 1348.2 2180 24.6 16 fill 1e2024ff stroke 1 333c43ff
+text 1356.2 2180 b4b4b4ff "×"
+rect 1149 2206 119.6 30 fill 00000000 stroke 1 262b34ff
+text 1160.5 2214.5 e6e7eaff "\u{e13d}"
+text 1179 2213 e6e7eaff "Add Shadow"
+text 1149 2242 e6e7eaff "Text Overflow Replacement"
+rect 1149 2263 328 32 fill 00000000 stroke 1 333c43ff
+text 1159 2271 e6e7eaff "Ellipsis"
+text 1454 2272 969aa1ff "\u{e06d}"
+line 1149 2306 1477 2306 1 2a2c31ff
+text 1149 2323 e6e7eaff "DropDown Properties"
+text 1461.5 2323.5 969aa1ff "\u{e06d}"
+text 1149 2353.5 e6e7eaff "Width"
+text 1195.4 2353.5 dd976dff "\u{e986}"
+rect 1257 2349 52 21 fill 1e2024ff stroke 0 00000000
+text 1264.3 2353 969aa1ff "PX"
+rect 1283 2351 24 17 fill 2c2e34ff stroke 0 00000000
+text 1290.5 2353 e6e7eaff "%"
+rect 1149 2379 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1162 2357 e6e7eaff "50.0"
-rect 1286 2353 14 24 fill 00000000 stroke 0 00000000
-text 1286 2356 b4b4b4ff "∞"
-text 1317 2323.5 e6e7eaff "Height"
-text 1367.5 2323.5 dd976dff "\u{e986}"
-rect 1425 2319 52 21 fill 1e2024ff stroke 0 00000000
-rect 1427 2321 24 17 fill 2c2e34ff stroke 0 00000000
-text 1432.3 2323 e6e7eaff "PX"
-text 1458.5 2323 969aa1ff "%"
-rect 1317 2349 160 32 fill 00000000 stroke 1 2a2c31ff
+text 1162 2387 e6e7eaff "50.0"
+rect 1286 2383 14 24 fill 00000000 stroke 0 00000000
+text 1286 2386 b4b4b4ff "∞"
+text 1317 2353.5 e6e7eaff "Height"
+text 1367.5 2353.5 dd976dff "\u{e986}"
+rect 1425 2349 52 21 fill 1e2024ff stroke 0 00000000
+rect 1427 2351 24 17 fill 2c2e34ff stroke 0 00000000
+text 1432.3 2353 e6e7eaff "PX"
+text 1458.5 2353 969aa1ff "%"
+rect 1317 2379 160 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1330 2357 e6e7eaff ""
-rect 1454 2353 14 24 fill 00000000 stroke 0 00000000
-text 1454 2356 b4b4b4ff "∞"
-text 1149 2391.5 e6e7eaff "Max Height"
-text 1228.5 2391.5 dd976dff "\u{e986}"
-rect 1425 2387 52 21 fill 1e2024ff stroke 0 00000000
-text 1432.3 2391 969aa1ff "PX"
-rect 1451 2389 24 17 fill 2c2e34ff stroke 0 00000000
-text 1458.5 2391 e6e7eaff "%"
-rect 1149 2417 328 32 fill 00000000 stroke 1 2a2c31ff
+text 1330 2387 e6e7eaff ""
+rect 1454 2383 14 24 fill 00000000 stroke 0 00000000
+text 1454 2386 b4b4b4ff "∞"
+text 1149 2421.5 e6e7eaff "Max Height"
+text 1228.5 2421.5 dd976dff "\u{e986}"
+rect 1425 2417 52 21 fill 1e2024ff stroke 0 00000000
+text 1432.3 2421 969aa1ff "PX"
+rect 1451 2419 24 17 fill 2c2e34ff stroke 0 00000000
+text 1458.5 2421 e6e7eaff "%"
+rect 1149 2447 328 32 fill 00000000 stroke 1 2a2c31ff
 shape inf inf -inf -inf
-text 1162 2425 e6e7eaff "40.0"
-rect 1454 2421 14 24 fill 00000000 stroke 0 00000000
-text 1454 2424 b4b4b4ff "∞"
-text 1149 2464.5 e6e7eaff "Margin"
-rect 1197.3 2455 78 34 fill 1e2024ff stroke 0 00000000
-rect 1199.3 2460 36 24 fill 141518ff stroke 0 00000000
-text 1210.8 2465.5 e6e7eaff "\u{e257}"
-text 1248.8 2465.5 969aa1ff "\u{e167}"
-rect 1464 2460 13 24 fill 00000000 stroke 0 00000000
-text 1464 2465.5 b4b4b4ff "\u{e148}"
-rect 1443 2460 13 24 fill 00000000 stroke 0 00000000
-text 1443 2465.5 b4b4b4ff "\u{e0f3}"
-rect 1422 2460 13 24 fill 00000000 stroke 0 00000000
-text 1422 2465.5 b4b4b4ff "\u{e09e}"
-rect 1149 2495 328 127 fill 00000000 stroke 1 252a30ff
-line 1307 2501 1319 2501 2 969aa1ff
-line 1307 2616 1319 2616 2 969aa1ff
-line 1155 2552.5 1155 2564.5 2 969aa1ff
-line 1471 2552.5 1471 2564.5 2 969aa1ff
+text 1162 2455 e6e7eaff "40.0"
+rect 1454 2451 14 24 fill 00000000 stroke 0 00000000
+text 1454 2454 b4b4b4ff "∞"
+text 1149 2494.5 e6e7eaff "Margin"
+rect 1197.3 2485 78 34 fill 1e2024ff stroke 0 00000000
+rect 1199.3 2490 36 24 fill 141518ff stroke 0 00000000
+text 1210.8 2495.5 e6e7eaff "\u{e257}"
+text 1248.8 2495.5 969aa1ff "\u{e167}"
+rect 1464 2490 13 24 fill 00000000 stroke 0 00000000
+text 1464 2495.5 b4b4b4ff "\u{e148}"
+rect 1443 2490 13 24 fill 00000000 stroke 0 00000000
+text 1443 2495.5 b4b4b4ff "\u{e0f3}"
+rect 1422 2490 13 24 fill 00000000 stroke 0 00000000
+text 1422 2495.5 b4b4b4ff "\u{e09e}"
+rect 1149 2525 328 127 fill 00000000 stroke 1 252a30ff
+line 1307 2531 1319 2531 2 969aa1ff
+line 1307 2646 1319 2646 2 969aa1ff
+line 1155 2582.5 1155 2594.5 2 969aa1ff
+line 1471 2582.5 1471 2594.5 2 969aa1ff
 shape inf inf -inf -inf
-text 1303.4 2515 e6e7eaff "2.0"
+text 1303.4 2545 e6e7eaff "2.0"
 shape inf inf -inf -inf
-text 1174.9 2548.5 e6e7eaff "4.0"
+text 1174.9 2578.5 e6e7eaff "4.0"
 shape inf inf -inf -inf
-text 1430.9 2548.5 e6e7eaff "4.0"
+text 1430.9 2578.5 e6e7eaff "4.0"
 shape inf inf -inf -inf
-text 1303.4 2582 e6e7eaff "2.0"
-line 1149 2633 1477 2633 1 2a2c31ff
-text 1149 2650 e6e7eaff "DropDown Style"
-text 1461.5 2650.5 969aa1ff "\u{e06d}"
-text 1149 2680.5 e6e7eaff "Fill Color"
-text 1205.7 2680.5 dd976dff "\u{e986}"
-rect 1149 2706 160 30 fill 00000000 stroke 1 252a30ff
-rect 1158.5 2713.5 15 15 fill 1611474c stroke 1 2a2c31ff
-text 1182 2713 e6e7eaff "Accent 1"
-text 1287.5 2714.5 969aa1ff "\u{e1b2}"
-text 1317 2680.5 e6e7eaff "Menu Elevation"
-text 1413.3 2680.5 dd976dff "\u{e986}"
-rect 1317 2706 160 30 fill 16191dff stroke 1 333c43ff
-text 1321 2713 e6e7eaff "6.5"
-text 1149 2746.5 e6e7eaff "Border Color"
-text 1228.2 2746.5 dd976dff "\u{e986}"
-rect 1149 2772 160 30 fill 00000000 stroke 1 252a30ff
-rect 1158.5 2779.5 15 15 fill 39d2c0ff stroke 1 2a2c31ff
-text 1182 2779 e6e7eaff "Secondary"
-text 1287.5 2780.5 969aa1ff "\u{e1b2}"
-text 1317 2746.5 e6e7eaff "Border Width"
-text 1400.4 2746.5 dd976dff "\u{e986}"
-rect 1317 2772 160 30 fill 16191dff stroke 1 333c43ff
-text 1321 2779 e6e7eaff "1.5"
-text 1149 2812.5 e6e7eaff "Border Radius"
-text 1236 2812.5 dd976dff "\u{e986}"
-rect 1149 2838 160 30 fill 16191dff stroke 1 333c43ff
-text 1153 2845 e6e7eaff "12.0"
-text 1317 2812.5 e6e7eaff "Focus Border Color"
-text 1436.7 2812.5 dd976dff "\u{e986}"
-rect 1317 2838 160 30 fill 00000000 stroke 1 252a30ff
-rect 1326.5 2845.5 15 15 fill e53935ff stroke 1 2a2c31ff
-text 1350 2845 e6e7eaff "#E53935"
-text 1455.5 2846.5 969aa1ff "\u{e1b2}"
-text 1149 2878.5 e6e7eaff "Hides Underline"
-text 1254.3 2878.5 dd976dff "\u{e986}"
-rect 1443 2876 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 2886 7 ffffffff
-text 1149 2913.5 e6e7eaff "Fix Position"
-rect 1443 2911 34 20 fill 4b39efff stroke 0 00000000
-circle 1467 2921 7 ffffffff
-text 1149 2948.5 e6e7eaff "Menu Offset"
-rect 1229.5 2944 13 24 fill 00000000 stroke 0 00000000
-text 1229.5 2949.5 b4b4b4ff "\u{e148}"
-text 1149 2978.5 e6e7eaff "Horizontal"
-text 1215 2978.5 dd976dff "\u{e986}"
-rect 1149 3004 160 30 fill 16191dff stroke 1 333c43ff
-text 1153 3011 e6e7eaff "4.0"
-text 1317 2978.5 e6e7eaff "Vertical"
-text 1368 2978.5 dd976dff "\u{e986}"
-rect 1317 3004 160 30 fill 16191dff stroke 1 333c43ff
-text 1321 3011 e6e7eaff "8.0"
-line 1149 3045 1477 3045 1 2a2c31ff
-text 1149 3062 e6e7eaff "Icon Properties"
-text 1461.5 3062.5 969aa1ff "\u{e06d}"
-text 1149 3092.5 e6e7eaff "Icon"
-text 1179.3 3092.5 dd976dff "\u{e986}"
-rect 1149 3118 132 30 fill 00000000 stroke 1 252a30ff
-text 1159 3125 e6e7eaff "\u{e246}"
-text 1184 3125 e6e7eaff "Expand More"
-text 1149 3158.5 e6e7eaff "Icon Size"
-text 1208.3 3158.5 dd976dff "\u{e986}"
-rect 1149 3184 160 30 fill 16191dff stroke 1 333c43ff
-text 1153 3191 e6e7eaff "18.0"
-text 1317 3158.5 e6e7eaff "Icon Color"
-text 1382.7 3158.5 dd976dff "\u{e986}"
-rect 1317 3184 160 30 fill 00000000 stroke 1 252a30ff
-rect 1326.5 3191.5 15 15 fill 4b39efff stroke 1 2a2c31ff
-text 1350 3191 e6e7eaff "Primary"
-text 1455.5 3192.5 969aa1ff "\u{e1b2}"
-line 1149 3225 1477 3225 1 2a2c31ff
+text 1303.4 2612 e6e7eaff "2.0"
+line 1149 2663 1477 2663 1 2a2c31ff
+text 1149 2680 e6e7eaff "DropDown Style"
+text 1461.5 2680.5 969aa1ff "\u{e06d}"
+text 1149 2710.5 e6e7eaff "Fill Color"
+text 1205.7 2710.5 dd976dff "\u{e986}"
+rect 1149 2736 160 30 fill 00000000 stroke 1 252a30ff
+rect 1158.5 2743.5 15 15 fill 1611474c stroke 1 2a2c31ff
+text 1182 2743 e6e7eaff "Accent 1"
+text 1287.5 2744.5 969aa1ff "\u{e1b2}"
+text 1317 2710.5 e6e7eaff "Menu Elevation"
+text 1413.3 2710.5 dd976dff "\u{e986}"
+rect 1317 2736 160 30 fill 16191dff stroke 1 333c43ff
+text 1321 2743 e6e7eaff "6.5"
+text 1149 2776.5 e6e7eaff "Border Color"
+text 1228.2 2776.5 dd976dff "\u{e986}"
+rect 1149 2802 160 30 fill 00000000 stroke 1 252a30ff
+rect 1158.5 2809.5 15 15 fill 39d2c0ff stroke 1 2a2c31ff
+text 1182 2809 e6e7eaff "Secondary"
+text 1287.5 2810.5 969aa1ff "\u{e1b2}"
+text 1317 2776.5 e6e7eaff "Border Width"
+text 1400.4 2776.5 dd976dff "\u{e986}"
+rect 1317 2802 160 30 fill 16191dff stroke 1 333c43ff
+text 1321 2809 e6e7eaff "1.5"
+text 1149 2842.5 e6e7eaff "Border Radius"
+text 1236 2842.5 dd976dff "\u{e986}"
+rect 1149 2868 160 30 fill 16191dff stroke 1 333c43ff
+text 1153 2875 e6e7eaff "12.0"
+text 1317 2842.5 e6e7eaff "Focus Border Color"
+text 1436.7 2842.5 dd976dff "\u{e986}"
+rect 1317 2868 160 30 fill 00000000 stroke 1 252a30ff
+rect 1326.5 2875.5 15 15 fill e53935ff stroke 1 2a2c31ff
+text 1350 2875 e6e7eaff "#E53935"
+text 1455.5 2876.5 969aa1ff "\u{e1b2}"
+text 1149 2908.5 e6e7eaff "Hides Underline"
+text 1254.3 2908.5 dd976dff "\u{e986}"
+rect 1443 2906 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 2916 7 ffffffff
+text 1149 2943.5 e6e7eaff "Fix Position"
+rect 1443 2941 34 20 fill 4b39efff stroke 0 00000000
+circle 1467 2951 7 ffffffff
+text 1149 2978.5 e6e7eaff "Menu Offset"
+rect 1229.5 2974 13 24 fill 00000000 stroke 0 00000000
+text 1229.5 2979.5 b4b4b4ff "\u{e148}"
+text 1149 3008.5 e6e7eaff "Horizontal"
+text 1215 3008.5 dd976dff "\u{e986}"
+rect 1149 3034 160 30 fill 16191dff stroke 1 333c43ff
+text 1153 3041 e6e7eaff "4.0"
+text 1317 3008.5 e6e7eaff "Vertical"
+text 1368 3008.5 dd976dff "\u{e986}"
+rect 1317 3034 160 30 fill 16191dff stroke 1 333c43ff
+text 1321 3041 e6e7eaff "8.0"
+line 1149 3075 1477 3075 1 2a2c31ff
+text 1149 3092 e6e7eaff "Icon Properties"
+text 1461.5 3092.5 969aa1ff "\u{e06d}"
+text 1149 3122.5 e6e7eaff "Icon"
+text 1179.3 3122.5 dd976dff "\u{e986}"
+rect 1149 3148 132 30 fill 00000000 stroke 1 252a30ff
+text 1159 3155 e6e7eaff "\u{e246}"
+text 1184 3155 e6e7eaff "Expand More"
+text 1149 3188.5 e6e7eaff "Icon Size"
+text 1208.3 3188.5 dd976dff "\u{e986}"
+rect 1149 3214 160 30 fill 16191dff stroke 1 333c43ff
+text 1153 3221 e6e7eaff "18.0"
+text 1317 3188.5 e6e7eaff "Icon Color"
+text 1382.7 3188.5 dd976dff "\u{e986}"
+rect 1317 3214 160 30 fill 00000000 stroke 1 252a30ff
+rect 1326.5 3221.5 15 15 fill 4b39efff stroke 1 2a2c31ff
+text 1350 3221 e6e7eaff "Primary"
+text 1455.5 3222.5 969aa1ff "\u{e1b2}"
+line 1149 3255 1477 3255 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"
