@@ -331,7 +331,9 @@ pub(super) fn perform(
         | Prim::ListTile(_)
         | Prim::InputDecorator(_)
         | Prim::Chip(_)
-        | Prim::StickyHeader { .. } => {
+        | Prim::StickyHeader { .. }
+        | Prim::Table(_)
+        | Prim::LayoutBuilder(_) => {
             unreachable!("multi-child primitives have their own module")
         }
     }

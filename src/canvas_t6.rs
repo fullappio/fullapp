@@ -818,6 +818,87 @@ mod tests {
         ]
     }
 
+    /// Calendar, DataTable and PaginatedDataTable drawn by the new engine, block 900 (conception § 3.18, contenu
+    /// réservé): FFCalendar's settings (months always fixed by an Initial Date: no today mark), Material's DataTable,
+    /// data_table_2's PaginatedDataTable2 with the project's headers and cells.
+    fn table_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
+        let stretch = |kids: Vec<Node>| column(MainAxis::Start, CrossAxis::Stretch, kids);
+        let calendar = |pairs: &[(&str, &str)]| {
+            let mut n = Node::new(Kind::Calendar);
+            n.children.clear();
+            for (k, v) in pairs {
+                n.props.spec.insert((*k).into(), (*v).into());
+            }
+            n
+        };
+        let data_table = |labels: &[&str], rows: u32| {
+            let mut n = Node::new(Kind::DataTable);
+            n.children.clear();
+            n.props.options = labels.iter().map(|l| l.to_string()).collect();
+            n.props.columns = rows;
+            n
+        };
+        // A PaginatedDataTable as the palette adds it (three headers, three cells), in a bounded height.
+        let paginated = |height: f32, f: &dyn Fn(&mut Node)| {
+            let mut n = Node::new(Kind::PaginatedDataTable);
+            n.props.data_table.table_height = Some(height);
+            f(&mut n);
+            n
+        };
+        let cal = [300.0, 360.0];
+        vec![
+            c("calendar", "monday", cal, col(vec![calendar(&[("initial", "2020-03-01"), ("monday", "true")])])),
+            c("calendar", "no_navigation", cal, col(vec![calendar(&[("initial", "2021-06-15"), ("nav", "false")])])),
+            c("calendar", "outside_hidden", cal, col(vec![calendar(&[("initial", "2020-02-01"), ("outside", "false"), ("fixed", "true")])])),
+            c("calendar", "week_view", [300.0, 160.0], col(vec![calendar(&[("initial", "2020-02-12"), ("week", "true")])])),
+            c("calendar", "two_months", [300.0, 480.0], col(vec![calendar(&[("initial", "2019-12-01"), ("months", "2"), ("row_h", "24")])])),
+            // 2021-01-01 is in the ISO week 53 of 2020.
+            c("calendar", "week_numbers", cal, col(vec![calendar(&[("initial", "2021-01-01"), ("week_numbers", "true"), ("monday", "true")])])),
+            c("calendar", "booked_styles", cal, col(vec![calendar(&[("initial", "2020-02-01"), ("booked", "2020-02-10, 2020-02-11"), ("booked_style", "Title Large"),
+                ("title_style", "Headline Small"), ("dow_style", "Body Small"), ("inactive_style", "Label Small"), ("header", "Label"), ("style", "Classic")])])),
+            c("calendar", "header_hidden", [300.0, 300.0], col(vec![calendar(&[("initial", "2020-02-01"), ("header", "Hidden"), ("row_h", "32")])])),
+            // Material's DataTable: intrinsic columns of different widths (a long label in a heading that doesn't wrap),
+            // and a single column (its flex fills the room).
+            c("data_table", "widths", [560.0, 220.0], col(vec![data_table(&["ID", "Longer column", "Qty"], 2)])),
+            c("data_table", "one_column", [240.0, 220.0], stretch(vec![data_table(&["Name"], 2)])),
+            // data_table_2: the palette's table, selectable rows (a fixed and a sortable column), the pages of 120 rows,
+            // the dividers, a table wider than its room, one not paginated.
+            c("paginated_data_table", "default", [400.0, 320.0], col(vec![paginated(300.0, &|_| {})])),
+            c("paginated_data_table", "selectable", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
+                n.props.data_table.selectable = true;
+                n.props.data_table.builder_rows = 3;
+                n.children[0].props.width_mode = SizeMode::Fixed;
+                n.children[0].props.width = 120.0;
+                n.children[1].props.sortable = true;
+            })])),
+            c("paginated_data_table", "pages", [480.0, 420.0], col(vec![paginated(400.0, &|n| {
+                n.props.data_table.num_rows = Some(120);
+                n.props.data_table.show_first_last = true;
+            })])),
+            c("paginated_data_table", "dividers", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
+                let t = &mut n.props.data_table;
+                t.builder_rows = 2;
+                t.hide_default_dividers = false;
+                t.add_vertical_dividers = true;
+                t.vertical_divider_color = ColorRef::theme("Primary");
+                t.add_bottom_divider = true;
+                t.horizontal_divider_color = ColorRef::theme("Tertiary");
+                t.horizontal_divider_thickness = 2.0;
+                t.heading_row_color = ColorRef::theme("Accent 1");
+            })])),
+            c("paginated_data_table", "min_width", [320.0, 260.0], col(vec![paginated(240.0, &|n| {
+                n.props.data_table.builder_rows = 2;
+                n.props.data_table.min_width = Some(480.0);
+            })])),
+            c("paginated_data_table", "not_paginated", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
+                n.props.data_table.builder_rows = 3;
+                n.props.data_table.paginated = false;
+            })])),
+        ]
+    }
+
     /// The components the step-7 cases place (ids out of every case's block).
     const REST_COMPONENT: u64 = 599_000;
     const REST_SLOT_COMPONENT: u64 = 599_100;
@@ -900,7 +981,7 @@ mod tests {
 
     /// The sets of cases with the block of ids each starts at.
     fn case_sets() -> Vec<(u64, Vec<Case>)> {
-        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases())]
+        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases()), (900, table_cases())]
     }
 
     /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from
@@ -991,8 +1072,17 @@ mod tests {
             // A component instance's slots aren't widgets of their own (component_ref::code writes what fills them).
             let slots: Vec<u64> = nodes.iter().filter(|n| n.kind == Kind::ComponentRef)
                 .flat_map(|n| n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget).map(|c| c.id)).collect();
+            // A paginated table's cells are built once per row shown (each row's cell has the key): no single box.
+            let mut repeated: Vec<&Node> = vec![];
+            for table in nodes.iter().filter(|n| n.kind == Kind::PaginatedDataTable && n.props.data_table.num_rows.unwrap_or(n.props.data_table.builder_rows) > 1) {
+                for cell in table.children.iter().filter(|c| c.kind != Kind::DataTableHeader) {
+                    walk(cell, &mut repeated);
+                }
+            }
+            let repeated: Vec<u64> = repeated.iter().map(|n| n.id).collect();
             let nodes: Vec<String> = nodes.iter()
-                .filter(|n| n.kind != Kind::RichTextSpan && file.text.contains(&format!("ValueKey('{}')", n.id)) && !unbuilt.contains(&n.id) && !slots.contains(&n.id))
+                .filter(|n| n.kind != Kind::RichTextSpan && file.text.contains(&format!("ValueKey('{}')", n.id)) && !unbuilt.contains(&n.id) && !slots.contains(&n.id)
+                    && !repeated.contains(&n.id))
                 .map(|n| format!("{}: '{:?}'", n.id, n.kind)).collect();
             list.push_str(&format!("  T6Case('{}', '{}', {:.1}, {:.1}, {}, {{{}}}, () => {class}()),\n",
                 case.widget, case.name, case.size[0], case.size[1], platform(&device(case.size)), nodes.join(", ")));
@@ -1367,9 +1457,9 @@ mod tests {
 
     /// The widgets of step 7 (the rest: packages, media, components…), gated together whatever their text. `form` and
     /// `placeholder` (steps 4 and 5) and `signature` (step 6) stay with their step.
-    const REST: [&str; 20] = ["progress_bar", "timer", "barcode", "chart", "calendar", "place_picker", "embed", "chat", "conditional_builder",
+    const REST: [&str; 21] = ["progress_bar", "timer", "barcode", "chart", "calendar", "place_picker", "embed", "chat", "conditional_builder",
         "flippable_card", "sticky_header", "expandable", "swipeable_stack", "markdown", "html", "component", "custom_widget", "lottie",
-        "language_selector", "data_table"];
+        "language_selector", "data_table", "paginated_data_table"];
 
     /// The widgets of step 6 (forms and tiles), gated together whatever their text.
     const FORMS: [&str; 16] = ["list_tile", "checkbox_list_tile", "switch_list_tile", "slidable_list_tile", "checkbox", "switch", "radio_button",

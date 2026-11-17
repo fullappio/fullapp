@@ -138,6 +138,10 @@ pub struct BuildCx<'a> {
     pub(crate) in_component: Option<u64>,
     /// The component instances being lowered, the innermost last (`widgets::component_ref`).
     pub(crate) components: Vec<ComponentScope>,
+    /// What a `Text` of the project inherits from the `DefaultTextStyle` above it (`style::span`): Material 3's
+    /// `bodyMedium` under the page's `Material`, another style inside a widget that sets its own (a data table's
+    /// heading row: `titleSmall`).
+    pub text_inherit: super::style::Inherited,
 }
 
 impl<'a> BuildCx<'a> {
@@ -146,7 +150,7 @@ impl<'a> BuildCx<'a> {
         BuildCx {
             project, rt, media, platform, mode, dark, time: 0.0, anim_t0: 0.0, text, ctx,
             tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), scrolls: HashMap::new(), depth: 0, in_component: None,
-            components: Vec::new(),
+            components: Vec::new(), text_inherit: super::style::BODY_MEDIUM,
         }
     }
 

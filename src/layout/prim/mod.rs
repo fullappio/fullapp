@@ -10,6 +10,7 @@ pub mod paragraph;
 pub mod scroll;
 mod sticky;
 pub mod stack;
+pub mod table;
 pub mod viewport;
 pub mod wrap;
 
@@ -18,6 +19,7 @@ pub use flex::{CrossAxisAlignment, FlexSpec, MainAxisAlignment, MainAxisSize};
 pub use paragraph::{ParagraphBox, TextOverflow, TextWidthBasis};
 pub use scroll::ScrollOffset;
 pub use stack::{StackFit, StackSpec};
+pub use table::{CellAlign, ColumnWidth, LayoutHook, TableGeometry, TableSpec};
 pub use viewport::{SliverLayout, ViewportSpec};
 pub use wrap::{WrapAlignment, WrapCrossAlignment, WrapSpec};
 
@@ -94,6 +96,10 @@ pub enum Prim {
     Chip(forms::ChipSpec),
     /// sticky_headers' `RenderStickyHeader` (children: the content, then the header), `overlapHeaders`.
     StickyHeader { overlap: bool },
+    /// `RenderTable` (`table.rs`).
+    Table(Rc<table::TableSpec>),
+    /// `RenderLayoutBuilder` (`table.rs`): its widget reads the constraints before the child is laid out.
+    LayoutBuilder(Rc<dyn table::LayoutHook>),
 }
 
 impl Prim {
@@ -123,6 +129,8 @@ impl Prim {
             Prim::InputDecorator(_) => "_RenderDecoration",
             Prim::Chip(_) => "_RenderChip",
             Prim::StickyHeader { .. } => "RenderStickyHeader",
+            Prim::Table(_) => "RenderTable",
+            Prim::LayoutBuilder(h) => h.name(),
         }
     }
 }
@@ -247,6 +255,8 @@ fn perform(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
         Prim::InputDecorator(s) => forms::decorator_perform(t, id, &s, c, dry),
         Prim::Chip(s) => forms::chip_perform(t, id, &s, c, dry),
         Prim::StickyHeader { overlap } => sticky::perform(t, id, overlap, c, dry),
+        Prim::Table(s) => table::perform(t, id, &s, c, dry),
+        Prim::LayoutBuilder(h) => table::layout_builder(t, id, &h, c, dry),
         other => basic::perform(t, id, &other, first_child(t, id), c, dry),
     }
 }
@@ -265,6 +275,9 @@ fn compute_intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) ->
         Prim::InputDecorator(s) => forms::decorator_intrinsic(t, id, &s, dim, extent),
         Prim::Chip(s) => forms::chip_intrinsic(t, id, &s, dim, extent),
         Prim::StickyHeader { overlap } => sticky::intrinsic_size(t, id, overlap, dim, extent),
+        Prim::Table(s) => table::intrinsic_size(t, id, &s, dim, extent),
+        // `RenderLayoutBuilder` can't compute intrinsics (0 in release).
+        Prim::LayoutBuilder(_) => 0.0,
         other => basic::intrinsic_size(t, &other, first_child(t, id), dim, extent),
     }
 }
@@ -282,6 +295,8 @@ fn compute_dry_baseline(t: &mut BoxTree, id: BoxId, c: Constraints, which: TextB
         // boxes answer with the real one when laid out (none of the export's parents asks for it dry).
         Prim::ListTile(_) | Prim::InputDecorator(_) | Prim::Chip(_) => None,
         Prim::StickyHeader { .. } => None,
+        // No dry layout for a `RenderLayoutBuilder`; a table's cells are never baseline-aligned here.
+        Prim::Table(_) | Prim::LayoutBuilder(_) => None,
         other => basic::baseline_dry(t, &other, first_child(t, id), c, which),
     }
 }
@@ -304,6 +319,8 @@ fn compute_actual_baseline(t: &mut BoxTree, id: BoxId, which: TextBaseline) -> O
         Prim::InputDecorator(s) => forms::decorator_baseline(t, id, &s, which),
         Prim::Chip(_) => first_baseline(t, id, which),
         Prim::StickyHeader { .. } => None,
+        // `_baselineDistance`: only set by baseline-aligned cells.
+        Prim::Table(_) => None,
         Prim::Leaf(_) => None,
         Prim::Custom(c) => c.baseline(t.nodes[id.index()].size, which),
         Prim::Offstage(true) => None,
