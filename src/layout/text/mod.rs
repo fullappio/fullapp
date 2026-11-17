@@ -193,9 +193,18 @@ pub struct ParagraphSpec {
     pub strut: Option<Strut>,
     pub height_behavior: TextHeightBehavior,
     pub placeholders: Vec<Placeholder>,
+    /// The root `TextSpan`'s style when it isn't a span of its own (RichText's `text: TextSpan(style:, children:)`):
+    /// what `TextPainter` makes the `ParagraphStyle` of (`TextStyle.getParagraphStyle`: the paragraph's font, size,
+    /// height, weight, which spans without a family inherit and which an empty line takes). `None`: the first span's
+    /// style, as for a `Text` (its text is the root span). Its `text` is ignored.
+    pub root: Option<Span>,
 }
 
 impl ParagraphSpec {
+    /// The style the paragraph is built from (`root`, else the first span's).
+    pub fn root_style(&self) -> Option<&Span> {
+        self.root.as_ref().or(self.spans.first())
+    }
     pub fn new(spans: Vec<Span>) -> ParagraphSpec {
         ParagraphSpec { spans, text_scale: 1.0, ..ParagraphSpec::default() }
     }

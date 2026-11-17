@@ -2,12 +2,18 @@
 //! backend draws; the egui backend (`paint_egui`) scales it by the zoom around the screen origin and hands the
 //! widgets the new engine doesn't build to the old renderer. The `Placed` of each node (selection, drop, handles,
 //! scroll) come from the boxes, never from a measure made again at paint.
+//!
+//! What egui can't draw — a transform, a rounded or oval clip, an opacity layer, a shader mask — is a *layer*: the
+//! ops from its push to its pop are rasterized together by Skia (`paint_skia`, Flutter's own painter: the same
+//! anti-aliased clips, `saveLayer` opacity, blurred shadows) into a texture drawn by egui. A layer holding a widget
+//! of the old renderer (or another op Skia doesn't draw) is captured instead: its egui shapes are tessellated, then
+//! clipped to the shape and transformed vertex by vertex (`capture`), its opacity applied shape by shape as before.
 
 use super::build::{BuildCx, Special};
 use super::geom::{Axis, Offset, Rect};
 use super::prim::Prim;
 use super::text::TextLines;
-use super::tree::{Border, BoxId, BoxShadow, BoxShape, DecorationPosition, Overflow, Paint};
+use super::tree::{Border, BoxId, BoxShadow, BoxShape, DecorationPosition, Overflow, Paint, ShaderGradient, Transform};
 use crate::model::Node;
 use crate::render::{Placed, Renderer};
 use egui::{pos2, vec2, Color32, CornerRadius, Stroke, StrokeKind};
@@ -24,10 +30,20 @@ pub enum Op {
     Gradient { rect: Rect, radius: [f64; 4], colors: Vec<u32> },
     Border { rect: Rect, radius: [f64; 4], circle: bool, border: Border },
     Text { origin: Offset, lines: Arc<dyn TextLines> },
+    /// A hard-edged rectangular clip (`ClipRect`, a Stack's or a Flex's overflow).
     ClipPush(Rect),
+    /// An anti-aliased rounded or oval clip (`ClipRRect`, `ClipOval`, a Container's `ClipPath`); popped by `ClipPop`.
+    ClipRRect { rect: Rect, radius: [f64; 4], oval: bool },
     ClipPop,
+    /// `OpacityLayer`: the ops up to its pop composited together, then at this opacity.
     OpacityPush(f64),
     OpacityPop,
+    /// `TransformLayer`: a matrix in the root's dp, already around its pivot (see [`Transform::effective`]).
+    TransformPush([f64; 6]),
+    TransformPop,
+    /// `ShaderMaskLayer` (blend mode `modulate`): the ops up to its pop, then the gradient over `rect`.
+    ShaderMaskPush { rect: Rect, gradient: ShaderGradient },
+    ShaderMaskPop,
     /// A widget the old renderer draws (with its subtree) at this depth of the widget tree.
     Legacy { node: Rc<Node>, rect: Rect, depth: usize },
     Hint { node: Rc<Node>, rect: Rect },
@@ -98,9 +114,21 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>,
             out.ops.push(Op::OpacityPush(*o));
             after.push(Op::OpacityPop);
         }
-        Paint::Clip { .. } => {
-            out.ops.push(Op::ClipPush(rect));
+        Paint::Clip { radius, oval } => {
+            let radius = radii(*radius);
+            out.ops.push(if *oval || radius.iter().any(|r| *r > 0.0) { Op::ClipRRect { rect, radius, oval: *oval } } else { Op::ClipPush(rect) });
             after.push(Op::ClipPop);
+        }
+        Paint::Transform(tr) => {
+            let m = tr.effective(at, b.size);
+            if m != Transform::IDENTITY {
+                out.ops.push(Op::TransformPush(m));
+                after.push(Op::TransformPop);
+            }
+        }
+        Paint::ShaderMask(g) => {
+            out.ops.push(Op::ShaderMaskPush { rect, gradient: g.clone() });
+            after.push(Op::ShaderMaskPop);
         }
         Paint::Material { color, elevation, radius, circle } => {
             let radius = radii(*radius);
@@ -110,7 +138,7 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>,
             }
             out.ops.push(Op::Fill { rect, radius, circle: *circle, color: *color });
         }
-        Paint::Transform(_) | Paint::Hint | Paint::None => {}
+        Paint::Hint | Paint::None => {}
     }
     // What a primitive paints itself, and its clip.
     let clips = match &b.prim {
@@ -163,13 +191,74 @@ fn corner_radius(r: [f64; 4], s: f32) -> CornerRadius {
     CornerRadius { nw: c(r[0]), ne: c(r[1]), se: c(r[2]), sw: c(r[3]) }
 }
 
+/// Whether a push needs a layer (egui can't draw it as shapes in place).
+fn is_layer(op: &Op) -> bool {
+    match op {
+        Op::OpacityPush(o) => *o > 0.0 && *o < 1.0,
+        Op::ClipRRect { .. } | Op::ShaderMaskPush { .. } => true,
+        Op::TransformPush(m) => *m != Transform::IDENTITY,
+        _ => false,
+    }
+}
+
+pub(super) fn is_push(op: &Op) -> bool {
+    matches!(op, Op::ClipPush(_) | Op::ClipRRect { .. } | Op::OpacityPush(_) | Op::TransformPush(_) | Op::ShaderMaskPush { .. })
+}
+
+pub(super) fn is_pop(op: &Op) -> bool {
+    matches!(op, Op::ClipPop | Op::OpacityPop | Op::TransformPop | Op::ShaderMaskPop)
+}
+
+/// The index of the pop that closes the push at `i`.
+pub fn matching_pop(ops: &[Op], i: usize) -> usize {
+    let mut depth = 0usize;
+    for (k, op) in ops.iter().enumerate().skip(i) {
+        if is_push(op) {
+            depth += 1;
+        } else if is_pop(op) {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                return k;
+            }
+        }
+    }
+    ops.len() - 1
+}
+
+/// What a pop undoes in the egui backend.
+enum Frame {
+    Clip(egui::Rect),
+    Opacity(f32),
+    /// Shapes from `start` (in the painter's layer) to the pop, cut to `clip` (a convex polygon on the screen) and/or
+    /// moved by `transform` (on the screen) once tessellated, then drawn within `saved`.
+    Capture { start: usize, saved: egui::Rect, clip: Option<Vec<egui::Pos2>>, transform: Option<[f32; 6]> },
+    None,
+}
+
 /// Draws the list with the old renderer's painter, `origin` being the root's top left on the screen, at its zoom.
 pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
     let s = r.s;
     let to_screen = |rc: Rect| egui::Rect::from_min_size(origin + vec2(rc.x as f32 * s, rc.y as f32 * s), vec2(rc.w as f32 * s, rc.h as f32 * s));
-    let mut clips: Vec<egui::Rect> = Vec::new();
-    let mut opacities: Vec<f32> = Vec::new();
-    for op in &list.ops {
+    let mut frames: Vec<Frame> = Vec::new();
+    let ops = &list.ops;
+    let mut i = 0;
+    while i < ops.len() {
+        let op = &ops[i];
+        if let Op::OpacityPush(o) = op {
+            if *o <= 0.0 {
+                // `RenderOpacity` paints nothing at alpha 0.
+                i = matching_pop(ops, i) + 1;
+                continue;
+            }
+        }
+        if is_layer(op) {
+            let end = matching_pop(ops, i);
+            if super::paint_skia::layer(&ops[i..=end], &r.painter, origin, s) {
+                i = end + 1;
+                continue;
+            }
+        }
+        i += 1;
         let painter = r.painter.clone();
         match op {
             Op::Shadow { rect, radius, circle, shadow } => {
@@ -226,23 +315,38 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
             }
             Op::ClipPush(rect) => {
                 let saved = r.painter.clip_rect();
-                clips.push(saved);
+                frames.push(Frame::Clip(saved));
                 r.painter.set_clip_rect(saved.intersect(to_screen(*rect)));
             }
-            Op::ClipPop => {
-                if let Some(c) = clips.pop() {
-                    r.painter.set_clip_rect(c);
-                }
+            Op::ClipRRect { rect, radius, oval } => {
+                // Captured: the shapes inside are cut to the shape once tessellated.
+                let saved = r.painter.clip_rect();
+                let rc = to_screen(*rect);
+                let poly = if *oval { oval_polygon(rc) } else { rrect_polygon(rc, radius.map(|v| v as f32 * s)) };
+                frames.push(Frame::Capture { start: capture_start(&r.painter), saved, clip: Some(poly), transform: None });
+                r.painter.set_clip_rect(saved.intersect(rc));
             }
+            Op::TransformPush(m) => {
+                // Captured: the shapes inside are moved once tessellated, and the outside's clip applies after.
+                let saved = r.painter.clip_rect();
+                let screen = screen_matrix(*m, origin, s);
+                frames.push(Frame::Capture { start: capture_start(&r.painter), saved, clip: None, transform: Some(screen) });
+                r.painter.set_clip_rect(egui::Rect::EVERYTHING);
+            }
+            Op::ShaderMaskPush { .. } => frames.push(Frame::None),
             Op::OpacityPush(o) => {
-                opacities.push(r.painter.opacity());
+                frames.push(Frame::Opacity(r.painter.opacity()));
                 r.painter.multiply_opacity(*o as f32);
             }
-            Op::OpacityPop => {
-                if let Some(o) = opacities.pop() {
-                    r.painter.set_opacity(o);
+            Op::ClipPop | Op::OpacityPop | Op::TransformPop | Op::ShaderMaskPop => match frames.pop() {
+                Some(Frame::Clip(c)) => r.painter.set_clip_rect(c),
+                Some(Frame::Opacity(o)) => r.painter.set_opacity(o),
+                Some(Frame::Capture { start, saved, clip, transform }) => {
+                    r.painter.set_clip_rect(saved);
+                    capture(&r.painter, start, clip.as_deref(), transform);
                 }
-            }
+                Some(Frame::None) | None => {}
+            },
             Op::Legacy { node, rect, depth } => r.draw(node, to_screen(*rect), *depth),
             Op::Hint { node, rect } => {
                 r.draw_hint(node, to_screen(*rect));
@@ -255,6 +359,146 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
             Op::ErrorHatch { rect } => hatch(&painter, to_screen(*rect).expand(0.5), s),
         }
     }
+}
+
+/// A matrix of the root's dp as a matrix of screen points (`origin + s × p`).
+fn screen_matrix(m: [f64; 6], origin: egui::Pos2, s: f32) -> [f32; 6] {
+    let s = s as f64;
+    let (ox, oy) = (origin.x as f64, origin.y as f64);
+    // T(origin) · S(s) · m · S(1 / s) · T(−origin)
+    let inner = super::tree::concat(m, [1.0 / s, 0.0, 0.0, 1.0 / s, -ox / s, -oy / s]);
+    super::tree::concat([s, 0.0, 0.0, s, ox, oy], inner).map(|v| v as f32)
+}
+
+fn capture_start(painter: &egui::Painter) -> usize {
+    let layer = painter.layer_id();
+    painter.ctx().graphics_mut(|g| g.entry(layer).next_idx().0)
+}
+
+/// The shapes painted since `start` in the painter's layer, replaced by their tessellation cut to `clip` and moved
+/// by `transform` (both on the screen).
+fn capture(painter: &egui::Painter, start: usize, clip: Option<&[egui::Pos2]>, transform: Option<[f32; 6]>) {
+    let ctx = painter.ctx().clone();
+    let layer = painter.layer_id();
+    let shapes: Vec<egui::epaint::ClippedShape> = ctx.graphics_mut(|g| {
+        let list = g.entry(layer);
+        let end = list.next_idx().0;
+        let shapes: Vec<_> = list.all_entries().skip(start).cloned().collect();
+        for k in start..end {
+            list.reset_shape(egui::layers::ShapeIdx(k));
+        }
+        shapes
+    });
+    if shapes.is_empty() {
+        return;
+    }
+    let primitives = ctx.tessellate(shapes, ctx.pixels_per_point());
+    for p in primitives {
+        let egui::epaint::Primitive::Mesh(mut mesh) = p.primitive else { continue };
+        let bounds = mesh.calc_bounds();
+        if p.clip_rect.is_finite() && !p.clip_rect.contains_rect(bounds) {
+            let r = p.clip_rect;
+            mesh = clip_mesh(&mesh, &[r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()]);
+        }
+        if let Some(poly) = clip {
+            mesh = clip_mesh(&mesh, poly);
+        }
+        if let Some([a, b, c, d, e, f]) = transform {
+            for v in &mut mesh.vertices {
+                let (x, y) = (v.pos.x, v.pos.y);
+                v.pos = pos2(a * x + c * y + e, b * x + d * y + f);
+            }
+        }
+        if !mesh.is_empty() {
+            painter.add(egui::Shape::mesh(mesh));
+        }
+    }
+}
+
+/// A rounded rectangle as a convex polygon (8 segments a corner), clockwise on the screen.
+fn rrect_polygon(rc: egui::Rect, r: [f32; 4]) -> Vec<egui::Pos2> {
+    let half = rc.width().min(rc.height()) / 2.0;
+    let r = r.map(|v| v.clamp(0.0, half));
+    let corners = [
+        (pos2(rc.left() + r[0], rc.top() + r[0]), r[0], 180.0f32),
+        (pos2(rc.right() - r[1], rc.top() + r[1]), r[1], 270.0),
+        (pos2(rc.right() - r[2], rc.bottom() - r[2]), r[2], 0.0),
+        (pos2(rc.left() + r[3], rc.bottom() - r[3]), r[3], 90.0),
+    ];
+    let mut out = Vec::new();
+    for (c, radius, from) in corners {
+        if radius <= 0.0 {
+            out.push(c);
+            continue;
+        }
+        for k in 0..=8 {
+            let a = (from + 90.0 * k as f32 / 8.0).to_radians();
+            out.push(pos2(c.x + radius * a.cos(), c.y + radius * a.sin()));
+        }
+    }
+    out
+}
+
+fn oval_polygon(rc: egui::Rect) -> Vec<egui::Pos2> {
+    let c = rc.center();
+    (0..64)
+        .map(|k| {
+            let a = (k as f32 / 64.0) * std::f32::consts::TAU + std::f32::consts::PI;
+            pos2(c.x + rc.width() / 2.0 * a.cos(), c.y + rc.height() / 2.0 * a.sin())
+        })
+        .collect()
+}
+
+fn lerp_vertex(a: &egui::epaint::Vertex, b: &egui::epaint::Vertex, t: f32) -> egui::epaint::Vertex {
+    let c = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    let (ca, cb) = (a.color.to_array(), b.color.to_array());
+    egui::epaint::Vertex {
+        pos: a.pos + (b.pos - a.pos) * t,
+        uv: a.uv + (b.uv - a.uv) * t,
+        color: Color32::from_rgba_premultiplied(c(ca[0], cb[0]), c(ca[1], cb[1]), c(ca[2], cb[2]), c(ca[3], cb[3])),
+    }
+}
+
+/// The triangles of `mesh` cut to the convex polygon `poly` (Sutherland–Hodgman; colours and texture coordinates
+/// interpolated).
+fn clip_mesh(mesh: &egui::epaint::Mesh, poly: &[egui::Pos2]) -> egui::epaint::Mesh {
+    let area: f32 = (0..poly.len())
+        .map(|k| {
+            let (p, q) = (poly[k], poly[(k + 1) % poly.len()]);
+            p.x * q.y - q.x * p.y
+        })
+        .sum();
+    let sign = if area >= 0.0 { 1.0 } else { -1.0 };
+    let side = |p: egui::Pos2, a: egui::Pos2, b: egui::Pos2| sign * ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
+    let mut out = egui::epaint::Mesh::with_texture(mesh.texture_id);
+    for tri in mesh.indices.chunks_exact(3) {
+        let mut pts: Vec<egui::epaint::Vertex> = tri.iter().map(|&i| mesh.vertices[i as usize]).collect();
+        for k in 0..poly.len() {
+            if pts.is_empty() {
+                break;
+            }
+            let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+            let input = std::mem::take(&mut pts);
+            for j in 0..input.len() {
+                let (cur, prev) = (&input[j], &input[(j + input.len() - 1) % input.len()]);
+                let (dc, dp) = (side(cur.pos, a, b), side(prev.pos, a, b));
+                if (dc >= 0.0) != (dp >= 0.0) {
+                    pts.push(lerp_vertex(prev, cur, dp / (dp - dc)));
+                }
+                if dc >= 0.0 {
+                    pts.push(*cur);
+                }
+            }
+        }
+        if pts.len() >= 3 {
+            let base = out.vertices.len() as u32;
+            out.vertices.extend(pts.iter().copied());
+            for k in 1..pts.len() as u32 - 1 {
+                out.indices.extend([base, base + k, base + k + 1]);
+            }
+        }
+    }
+    out
 }
 
 /// Red diagonal hatching with a red outline (a box Flutter can't size).
@@ -279,8 +523,17 @@ pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Ve
         .iter()
         .filter(|n| !n.legacy)
         .map(|n| {
-            let at = cx.tree.global_offset(n.placed);
             let size = cx.tree.size(n.placed);
+            // Under a transform: the bounding box of the moved corners.
+            let (at, size) = match cx.tree.transform_to_root(n.placed) {
+                None => (cx.tree.global_offset(n.placed), size),
+                Some(m) => {
+                    let pts = [(0.0, 0.0), (size.w, 0.0), (0.0, size.h), (size.w, size.h)].map(|(x, y)| super::tree::apply(m, Offset::new(x, y)));
+                    let (x0, y0) = pts.iter().fold((f64::INFINITY, f64::INFINITY), |a, p| (a.0.min(p.x), a.1.min(p.y)));
+                    let (x1, y1) = pts.iter().fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |a, p| (a.0.max(p.x), a.1.max(p.y)));
+                    (Offset::new(x0, y0), super::geom::Size::new(x1 - x0, y1 - y0))
+                }
+            };
             let extent = scroll_extent(cx, n.own);
             Placed {
                 id: n.id,

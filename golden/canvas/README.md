@@ -294,3 +294,35 @@ Les cas de la famille 1 sous 100 % en boîtes, et pourquoi (Flutter → canevas,
 
 Avec texte : hauteurs de ligne et largeurs des paragraphes (héritage Material 3, voir plus haut), presque toutes les
 boîtes `Text` sont fausses, et avec elles les boîtes qui les entourent.
+
+## Étape 3, restes : dessin et texte du moteur commun (`paint_cases`, bloc 600)
+
+Quinze cas dans `refs/paint/` : clips arrondi et ovale d'un Container (Clip Content), opacité de groupe (un Container
+et son enfant à 50 %, un texte à 40 %), transformations (animations de chargement de page **au repos**, l'état de
+l'app après `pumpAndSettle` : Rotate 1/8 de tour d'un Container et de son enfant, Scale 1,5 × 0,8, Move 30, 20, un
+texte tourné), AutoSizeText (qui rétrécit, qui tient, sur deux lignes, bloqué au minimum) et GradientText (linéaire
+gauche → droite, haut → bas, radial). Les images du canevas sont désormais dessinées en mode Exact (`preview: true`,
+comme les boîtes), sans effet sur les cas des étapes précédentes (toujours 100,0 / 99,9 / 99,6).
+
+| Cas | Boîtes avant (canevas actuel) | Boîtes | Pixels | Contenu | Mise en page |
+|---|---:|---:|---:|---:|---:|
+| clip_rrect | 100.0 (2/2) | 100.0 (2/2) | 100.0 | 100.0 | 100.0 |
+| clip_oval | 100.0 (2/2) | 100.0 (2/2) | 100.0 | 100.0 | 100.0 |
+| opacity_group | 100.0 (2/2) | 100.0 (2/2) | 100.0 | 100.0 | 100.0 |
+| opacity_text | 50.0 (1/2) | 100.0 (2/2) | 100.0 | 100.0 | 100.0 |
+| rotate | 33.3 (1/3) | 100.0 (3/3) | 100.0 | 100.0 | 100.0 |
+| scale | 33.3 (1/3) | 100.0 (3/3) | 100.0 | 100.0 | 100.0 |
+| move | 0.0 (0/1) | 100.0 (1/1) | 100.0 | 100.0 | 100.0 |
+| rotate_text | 0.0 (0/2) | 100.0 (2/2) | 100.0 | 100.0 | 100.0 |
+| autosize_shrinks | 50.0 (1/2) | 100.0 (2/2) | 100.0 | 100.0 | 99.9 |
+| autosize_fits | 50.0 (1/2) | 100.0 (2/2) | 100.0 | 100.0 | 99.6 |
+| autosize_lines | 50.0 (1/2) | 100.0 (2/2) | 100.0 | 100.0 | 100.0 |
+| autosize_min | 100.0 (2/2) | 100.0 (2/2) | 100.0 | 100.0 | 99.9 |
+| gradient_ltr | 0.0 (0/1) | 100.0 (1/1) | 100.0 | 100.0 | 97.3 |
+| gradient_ttb | 50.0 (1/2) | 100.0 (2/2) | 100.0 | 100.0 | 96.6 |
+| gradient_radial | 0.0 (0/1) | 100.0 (1/1) | 100.0 | 100.0 | 96.1 |
+| **paint** | 51.7 (15/29), pixels 92.7 | **100.0 (29/29)** | **100.0** | **100.0** | **99.3** |
+
+Interrupteur allumé, les 110 cas des étapes 3 et de ces restes : boîtes 100 % (400/400), pixels 100,0, contenu 99,9,
+mise en page 99,6. La mise en page sous 100 des dégradés vient des bords des glyphes colorés (le score de mise en page
+range chaque pixel à la couleur du thème la plus proche ; un dégradé passe par des couleurs intermédiaires).

@@ -7,6 +7,7 @@ use super::Intrinsic;
 use crate::layout::geom::{Constraints, Offset, Size, TextDirection};
 use crate::layout::text::{ParagraphSpec, ShapedText, TextAlign, TextEngine, TextLines};
 use crate::layout::tree::{BoxId, BoxTree, Overflow, TextLayout};
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// `TextOverflow`.
@@ -31,6 +32,7 @@ pub enum TextWidthBasis {
 
 /// The input of a `Paragraph` box: the shaped text (style, spans, `maxLines`, ellipsis, scale) and the properties
 /// of `RenderParagraph` that are not the engine's.
+#[derive(Clone)]
 pub struct ParagraphBox {
     pub shaped: Arc<dyn ShapedText>,
     pub align: TextAlign,
@@ -38,6 +40,54 @@ pub struct ParagraphBox {
     pub soft_wrap: bool,
     pub overflow: TextOverflow,
     pub width_basis: TextWidthBasis,
+    /// `AutoSizeText`: the box is a `LayoutBuilder` that picks the text's size from its constraints (`shaped` is
+    /// then the text at its own size, unused by layout).
+    pub auto: Option<Rc<AutoSize>>,
+}
+
+/// auto_size_text 3.0.0's `_AutoSizeTextState` (no group, no preset sizes, `wrapWords: true`, the export's only
+/// setting being `minFontSize`): its `LayoutBuilder` finds the largest multiple of `stepGranularity` between
+/// `minFontSize` and the style's size whose text fits the constraints (`_calculateFontSize`, a binary search over
+/// `_checkTextFits`), then builds `Text(style: style.copyWith(fontSize:), textScaleFactor: 1)`. The text is shaped
+/// for every candidate size at build (the engine caches them), since the constraints only come at layout.
+pub struct AutoSize {
+    /// The `TextPainter` of `_checkTextFits` at the default size (the style's, clamped) and the `Text` built at it.
+    pub default: (Arc<dyn ShapedText>, Arc<dyn ShapedText>),
+    /// The candidates from `floor(minFontSize / stepGranularity)` to `ceil(default / stepGranularity)`: the check's
+    /// painter and the `Text`.
+    pub candidates: Vec<(Arc<dyn ShapedText>, Arc<dyn ShapedText>)>,
+    /// `textAlign ?? TextAlign.left`: the check's alignment.
+    pub check_align: TextAlign,
+}
+
+impl AutoSize {
+    /// The shaped text the `Text` gets for these constraints (`_calculateFontSize` then `_buildText`).
+    pub fn pick(&self, c: Constraints) -> Arc<dyn ShapedText> {
+        let fits = |shaped: &Arc<dyn ShapedText>| {
+            let check = ParagraphBox::text_with(shaped.clone(), self.check_align);
+            let pl = text_painter_layout(&check, 0.0, c.max_w);
+            !(pl.lines.did_exceed_max_lines() || pl.lines.height() > c.max_h || pl.content_width > c.max_w)
+        };
+        if fits(&self.default.0) {
+            return self.default.1.clone();
+        }
+        let (mut left, mut right) = (0i64, self.candidates.len() as i64 - 1);
+        let mut last_fits = false;
+        while left <= right {
+            let mid = left + (right - left) / 2;
+            if fits(&self.candidates[mid as usize].0) {
+                left = mid + 1;
+                last_fits = true;
+            } else {
+                right = mid - 1;
+            }
+        }
+        if !last_fits {
+            right += 1;
+        }
+        let k = right.clamp(0, self.candidates.len() as i64 - 1) as usize;
+        self.candidates[k].1.clone()
+    }
 }
 
 impl std::fmt::Debug for ParagraphBox {
@@ -47,6 +97,7 @@ impl std::fmt::Debug for ParagraphBox {
             .field("soft_wrap", &self.soft_wrap)
             .field("overflow", &self.overflow)
             .field("width_basis", &self.width_basis)
+            .field("auto", &self.auto.is_some())
             .finish()
     }
 }
@@ -69,7 +120,65 @@ impl ParagraphBox {
             soft_wrap,
             overflow,
             width_basis,
+            auto: None,
         }
+    }
+    /// A `TextPainter` of default settings over shaped text (soft wrap, clip, parent width basis).
+    fn text_with(shaped: Arc<dyn ShapedText>, align: TextAlign) -> ParagraphBox {
+        ParagraphBox {
+            shaped,
+            align,
+            text_direction: TextDirection::Ltr,
+            soft_wrap: true,
+            overflow: TextOverflow::Clip,
+            width_basis: TextWidthBasis::Parent,
+            auto: None,
+        }
+    }
+    /// `AutoSizeText(data, style:, minFontSize:, maxFontSize:, stepGranularity:, maxLines:, textAlign:, overflow:)`
+    /// with `spec`'s single span as the merged style (its size the style's, `text_scale` the user's
+    /// `MediaQuery.textScaleFactor`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn auto_size(
+        engine: &dyn TextEngine,
+        spec: ParagraphSpec,
+        min_font_size: f64,
+        max_font_size: f64,
+        step: f64,
+        overflow: TextOverflow,
+    ) -> ParagraphBox {
+        let user_scale = spec.text_scale;
+        let style_size = spec.spans.first().map_or(14.0, |s| s.font_size);
+        let check_align = match spec.align {
+            TextAlign::Start => TextAlign::Left,
+            a => a,
+        };
+        // `_checkTextFits`' TextPainter: the style at `textScaleFactor: scale`, no ellipsis.
+        let check = |scale: f64| {
+            let mut s = spec.clone();
+            s.text_scale = scale;
+            s.ellipsis = None;
+            engine.shape(&s)
+        };
+        // `_buildText`: the style at the font size found, `textScaleFactor: 1`.
+        let text = |font_size: f64| {
+            let mut s = spec.clone();
+            for span in &mut s.spans {
+                span.font_size = font_size;
+            }
+            s.text_scale = 1.0;
+            ParagraphBox::new(engine, s, true, overflow, TextWidthBasis::Parent).shaped
+        };
+        let default_size = style_size.clamp(min_font_size, max_font_size);
+        let default = (check(default_size * user_scale / style_size), text(default_size * user_scale));
+        let left = (min_font_size / step).floor() as i64;
+        let right = (default_size / step).ceil() as i64;
+        let candidates = (left..=right.max(left))
+            .map(|k| (check(k as f64 * user_scale * step / style_size), text(k as f64 * user_scale * step)))
+            .collect();
+        let mut b = ParagraphBox::new(engine, spec, true, overflow, TextWidthBasis::Parent);
+        b.auto = Some(Rc::new(AutoSize { default, candidates, check_align }));
+        b
     }
     /// `Text` defaults: soft wrap, clip, parent width basis.
     pub fn text(engine: &dyn TextEngine, spec: ParagraphSpec) -> ParagraphBox {
@@ -139,6 +248,14 @@ pub fn text_painter_layout(p: &ParagraphBox, min_w: f64, max_w: f64) -> PainterL
 }
 
 pub(super) fn perform(t: &mut BoxTree, id: BoxId, p: &ParagraphBox, c: Constraints, dry: bool) -> Size {
+    if let Some(auto) = &p.auto {
+        // `RenderLayoutBuilder`: no dry layout (`Size.zero`); the text it builds laid out with its constraints.
+        if dry {
+            return Size::ZERO;
+        }
+        let text = ParagraphBox { shaped: auto.pick(c), auto: None, ..p.clone() };
+        return perform(t, id, &text, c, dry);
+    }
     let pl = text_painter_layout(p, c.min_w, p.adjust_max_width(c.max_w));
     let text_size = pl.size();
     let size = c.constrain(text_size);
@@ -162,6 +279,10 @@ pub(super) fn perform(t: &mut BoxTree, id: BoxId, p: &ParagraphBox, c: Constrain
 }
 
 pub(super) fn intrinsic_size(p: &ParagraphBox, dim: Intrinsic, extent: f64) -> f64 {
+    if p.auto.is_some() {
+        // `RenderLayoutBuilder` can't compute intrinsics (0 in release).
+        return 0.0;
+    }
     match dim {
         Intrinsic::MinWidth => p.shaped.min_intrinsic_width(),
         Intrinsic::MaxWidth => p.shaped.max_intrinsic_width(),
@@ -172,5 +293,8 @@ pub(super) fn intrinsic_size(p: &ParagraphBox, dim: Intrinsic, extent: f64) -> f
 
 /// RenderParagraph always answers with the alphabetic baseline (paragraph.dart:901).
 pub(super) fn baseline_dry(p: &ParagraphBox, c: Constraints) -> Option<f64> {
+    if p.auto.is_some() {
+        return None;
+    }
     Some(text_painter_layout(p, c.min_w, p.adjust_max_width(c.max_w)).lines.alphabetic_baseline())
 }

@@ -85,7 +85,7 @@ impl FixedShaped {
         if !word.is_empty() {
             hard_lines.last_mut().unwrap().push(word);
         }
-        let first = spec.spans.first();
+        let first = spec.root_style();
         let empty_size = first.map_or(14.0, |s| s.font_size) * scale;
         let empty_line_height = empty_size * first.and_then(|s| s.height).unwrap_or(1.0);
         let strut_height = spec.strut.as_ref().filter(|s| s.force_strut_height).map(|s| {

@@ -79,8 +79,10 @@ pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
     let project = r.project;
     let rt = r.rt;
     let engine = super::text::app::engine();
+    watch_fonts(r.painter.ctx());
     let mut cx = BuildCx::new(project, rt, a.media, a.platform, a.mode, r.dark, &*engine, r.painter.ctx().clone());
     cx.time = r.time;
+    cx.anim_t0 = r.anim_t0;
     cx.in_component = r.in_component();
     let top = super::wrap::node(&mut cx, root, false).expect("a root is always lowered");
     super::fill_origins(&mut cx.tree, top);
@@ -100,6 +102,20 @@ pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
     let offset = egui::vec2((a.origin.x - a.screen.x) / s, (a.origin.y - a.screen.y) / s);
     let rows = super::dump::rows(&cx, (offset.x as f64, offset.y as f64));
     RootOut { size, placed, rows, errors: cx.tree.errors.clone() }
+}
+
+/// A font downloaded in the background asks this context for a frame when it lands (`text_engine::fonts`).
+fn watch_fonts(ctx: &egui::Context) {
+    static CTX: std::sync::Mutex<Option<egui::Context>> = std::sync::Mutex::new(None);
+    static HOOK: std::sync::Once = std::sync::Once::new();
+    HOOK.call_once(|| {
+        crate::text_engine::fonts::on_ready(|| {
+            if let Some(c) = CTX.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                c.request_repaint();
+            }
+        })
+    });
+    *CTX.lock().unwrap_or_else(|e| e.into_inner()) = Some(ctx.clone());
 }
 
 /// The new engine's media for a renderer without a device at hand (the old → new bridge).

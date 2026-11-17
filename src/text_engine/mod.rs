@@ -13,7 +13,6 @@
 #![allow(dead_code)]
 
 pub mod fonts;
-mod google_fonts_table;
 pub mod skia;
 #[cfg(test)]
 mod tests;

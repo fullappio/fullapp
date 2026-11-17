@@ -84,8 +84,10 @@ pub struct BuildCx<'a> {
     pub platform: Platform,
     pub mode: Mode,
     pub dark: bool,
-    /// The editor's time (animated opacity).
+    /// The editor's time (animated opacity, the preview's animations: 0 when no clock runs).
     pub time: f64,
+    /// When the page appeared on the editor's clock (its page-load animations start then).
+    pub anim_t0: f64,
     pub text: &'a dyn TextEngine,
     pub ctx: egui::Context,
     pub tree: BoxTree,
@@ -99,7 +101,7 @@ impl<'a> BuildCx<'a> {
     #[allow(clippy::too_many_arguments)]
     pub fn new(project: &'a Project, rt: &'a Runtime, media: Media, platform: Platform, mode: Mode, dark: bool, text: &'a dyn TextEngine, ctx: egui::Context) -> BuildCx<'a> {
         BuildCx {
-            project, rt, media, platform, mode, dark, time: 0.0, text, ctx,
+            project, rt, media, platform, mode, dark, time: 0.0, anim_t0: 0.0, text, ctx,
             tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), depth: 0, in_component: None,
         }
     }

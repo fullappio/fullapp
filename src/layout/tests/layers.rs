@@ -1,0 +1,130 @@
+//! The engine's own cases for the leftovers of step 3 (conception § 3.14): AutoSizeText's search, `getRect` through
+//! a transform, and the Skia layers (group opacity, shader mask).
+
+use super::*;
+use crate::layout::compose;
+use crate::layout::geom::{Offset, Rect};
+use crate::layout::paint::Op;
+use crate::layout::prim::{ParagraphBox, TextOverflow};
+use crate::layout::text::fixed::FixedTextEngine;
+use crate::layout::text::{ParagraphSpec, Span};
+use crate::layout::tree::{apply, GradientKind, ShaderGradient, Transform};
+
+fn auto(t: &mut BoxTree, text: &str, size: f64) -> BoxId {
+    let b = ParagraphBox::auto_size(&FixedTextEngine, ParagraphSpec::plain(text, size), 12.0, INF, 1.0, TextOverflow::Clip);
+    t.add_with(Prim::Paragraph(Rc::new(b)), &[])
+}
+
+/// auto_size_text: the largest whole size whose text fits, the minimum when none does, the style's own size when it
+/// fits; a `LayoutBuilder` has no dry layout and no intrinsics.
+#[test]
+fn auto_size_text_picks_the_largest_size_that_fits() {
+    // The test font's glyphs are squares of the font size: 10 letters at 15 are 150 wide, one line 15 high (larger
+    // sizes wrap the word onto two lines, too high).
+    let mut t = BoxTree::new();
+    let b = auto(&mut t, "abcdefghij", 20.0);
+    layout_box(&mut t, b, Some(Constraints::loose(Size::new(150.0, 15.0))));
+    assert_eq!(t.size(b), Size::new(150.0, 15.0));
+    // Two lines of « aaaa » / « bbbb » fit 25 high only at 12.
+    let mut t = BoxTree::new();
+    let b = auto(&mut t, "aaaa bbbb", 20.0);
+    layout_box(&mut t, b, Some(Constraints::loose(Size::new(100.0, 25.0))));
+    assert_eq!(t.size(b).h, 24.0);
+    // Unbounded height: the text fits by wrapping, at its own size.
+    let mut t = BoxTree::new();
+    let b = auto(&mut t, "abcdefghij", 20.0);
+    layout_box(&mut t, b, Some(Constraints::loose(Size::new(50.0, INF))));
+    assert_eq!(t.size(b).w, 50.0);
+    assert_eq!(t.node(b).text.as_ref().unwrap().lines.lines()[0].height, 20.0);
+    // Nothing fits (too high even at the minimum): the minimum, 12.
+    let mut t = BoxTree::new();
+    let b = auto(&mut t, "abcdefghij", 20.0);
+    layout_box(&mut t, b, Some(Constraints::loose(Size::new(100.0, 10.0))));
+    assert_eq!(t.node(b).text.as_ref().unwrap().lines.lines()[0].height, 12.0);
+    // Room enough: the style's size.
+    let mut t = BoxTree::new();
+    let b = auto(&mut t, "abc", 20.0);
+    layout_box(&mut t, b, Some(Constraints::loose(Size::new(800.0, INF))));
+    assert_eq!(t.size(b), Size::new(60.0, 20.0));
+    assert_eq!(dry(&mut t, b, Constraints::loose(Size::new(800.0, INF))), Size::ZERO);
+    assert_eq!(max_w(&mut t, b, INF), 0.0);
+}
+
+/// `tester.getRect` of a box under `Transform.rotate(angle: π / 2)` (around the centre): `Rect.fromPoints` of its two
+/// corners taken through the matrix.
+#[test]
+fn rects_through_a_transform() {
+    let mut t = BoxTree::new();
+    let child = compose::sized_box(&mut t, Some(100.0), Some(50.0), None);
+    let tr = compose::transform(&mut t, Transform::rotate(std::f64::consts::FRAC_PI_2, Alignment::CENTER), Some(child));
+    let root = compose::align(&mut t, Alignment::TOP_LEFT, Some(tr));
+    layout_root(&mut t, root, view());
+    assert_eq!(t.transform_to_root(tr), None);
+    let m = t.transform_to_root(child).expect("under a transform");
+    let (a, b) = (apply(m, Offset::ZERO), apply(m, Offset::new(100.0, 50.0)));
+    assert_eq!((a.x, a.y, b.x, b.y), (75.0, -25.0, 25.0, 75.0));
+    // Scale 2 around the top left, then a translation.
+    let mut t = BoxTree::new();
+    let child = compose::sized_box(&mut t, Some(10.0), Some(10.0), None);
+    let s = compose::transform(&mut t, Transform::scale(2.0, 3.0, Alignment::TOP_LEFT), Some(child));
+    let tr = compose::transform(&mut t, Transform::translate(5.0, 7.0), Some(s));
+    let root = compose::align(&mut t, Alignment::TOP_LEFT, Some(tr));
+    layout_root(&mut t, root, view());
+    let m = t.transform_to_root(child).unwrap();
+    assert_eq!(apply(m, Offset::new(10.0, 10.0)), Offset::new(25.0, 37.0));
+}
+
+fn pixel(r: &crate::layout::paint_skia::LayerRaster, x: usize, y: usize) -> [u8; 4] {
+    let i = (y * r.w + x) * 4;
+    [r.rgba[i], r.rgba[i + 1], r.rgba[i + 2], r.rgba[i + 3]]
+}
+
+/// An opacity layer composites its content first (`saveLayer`): two opaque boxes over each other at 50 % show the
+/// top one at half alpha, never the bottom one through it (egui's opacity per shape would).
+#[test]
+fn opacity_is_a_layer() {
+    let r = Rect::new(0.0, 0.0, 4.0, 4.0);
+    let ops = vec![
+        Op::OpacityPush(0.5),
+        Op::Fill { rect: r, radius: [0.0; 4], circle: false, color: 0xFFFF_0000 },
+        Op::Fill { rect: r, radius: [0.0; 4], circle: false, color: 0xFF00_00FF },
+        Op::OpacityPop,
+    ];
+    let raster = crate::layout::paint_skia::raster(&ops, 1.0, (0.0, 0.0), 4, 4).unwrap();
+    assert_eq!(pixel(&raster, 2, 2), [0, 0, 128, 128]);
+}
+
+/// simple_gradient_text's ShaderMask: white text modulated by the gradient over the box, left to right.
+#[test]
+fn shader_mask_modulates_by_the_gradient() {
+    let r = Rect::new(0.0, 0.0, 10.0, 2.0);
+    let gradient = ShaderGradient {
+        kind: GradientKind::Linear { begin: Alignment::CENTER_LEFT, end: Alignment::CENTER_RIGHT },
+        colors: vec![0xFFFF_0000, 0xFF00_00FF],
+        stops: None,
+    };
+    let ops = vec![
+        Op::ShaderMaskPush { rect: r, gradient },
+        Op::Fill { rect: Rect::new(0.0, 0.0, 10.0, 1.0), radius: [0.0; 4], circle: false, color: 0xFFFF_FFFF },
+        Op::ShaderMaskPop,
+    ];
+    let raster = crate::layout::paint_skia::raster(&ops, 1.0, (0.0, 0.0), 10, 2).unwrap();
+    let (left, right) = (pixel(&raster, 0, 0), pixel(&raster, 9, 0));
+    assert!(left[0] > 200 && left[2] < 40, "{left:?}");
+    assert!(right[2] > 200 && right[0] < 40, "{right:?}");
+    // Outside the text: nothing.
+    assert_eq!(pixel(&raster, 5, 1)[3], 0);
+}
+
+/// A span's root style: the paragraph's own (`ParagraphSpec::root`), else the first span's.
+#[test]
+fn root_style_of_a_paragraph() {
+    let spec = ParagraphSpec::plain("a", 10.0);
+    assert_eq!(spec.root_style().map(|s| s.font_size), Some(10.0));
+    let spec = ParagraphSpec { root: Some(Span::new("", 30.0)), ..ParagraphSpec::new(vec![]) };
+    // An empty paragraph takes the root's line height (the test font: the font size).
+    let mut t = BoxTree::new();
+    let b = compose::text(&mut t, &FixedTextEngine, spec);
+    layout_box(&mut t, b, Some(Constraints::loose(Size::new(100.0, INF))));
+    assert_eq!(t.size(b).h, 30.0);
+}

@@ -1,12 +1,16 @@
 //! The canvas's text engine: SkParagraph (`crate::text_engine::skia`, decision 3 of 17/11) with the app's fonts.
 //! A span names its family as the theme does (`Inter`); like `GoogleFonts.inter(fontWeight:)` in the app, the
-//! closest variant is loaded and the span becomes `Inter_600` with `Inter` as fallback. Painting rasterizes each
-//! laid-out paragraph at the screen's scale into an egui texture (`paint`).
+//! closest variant is loaded and the span becomes `Inter_600` with `Inter` as fallback. A font not on disk yet never
+//! blocks a frame: it is downloaded in the background and the span keeps its plain family meanwhile (the platform's
+//! fallback font draws it); when the file lands (`fonts::generation` changes) the families are resolved again, which
+//! registers the font and empties the shaped paragraphs (`SkiaTextEngine::fonts_changed`), so the next frame lays the
+//! text out again with it. Painting rasterizes each laid-out paragraph at the screen's scale into an egui texture
+//! (`paint`).
 
 use super::{ParagraphSpec, ShapedText, TextEngine, TextLines};
-use crate::text_engine::fonts::FontStore;
-use crate::text_engine::skia::{EngineConfig, SkiaLines, SkiaTextEngine};
-use std::cell::RefCell;
+use crate::text_engine::fonts::{self, FontStore};
+use crate::text_engine::skia::{EngineConfig, GoogleFont, SkiaLines, SkiaTextEngine};
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -16,6 +20,8 @@ pub struct AppTextEngine {
     store: FontStore,
     /// (family, weight, italic) → the family and fallback google_fonts registers, or none (outside its table).
     families: RefCell<HashMap<(String, u16, bool), Option<(String, Vec<String>)>>>,
+    /// The `fonts::generation` the families were resolved at.
+    generation: Cell<u64>,
 }
 
 thread_local! {
@@ -23,6 +29,7 @@ thread_local! {
         skia: SkiaTextEngine::new(EngineConfig::default()),
         store: FontStore::default(),
         families: RefCell::new(HashMap::new()),
+        generation: Cell::new(0),
     });
 }
 
@@ -33,11 +40,20 @@ pub fn engine() -> Rc<AppTextEngine> {
 
 impl AppTextEngine {
     fn family(&self, family: &str, weight: u16, italic: bool) -> Option<(String, Vec<String>)> {
+        let generation = fonts::generation();
+        if self.generation.get() != generation {
+            // A download landed: what fell back may now have its font.
+            self.families.borrow_mut().clear();
+            self.generation.set(generation);
+        }
         let key = (family.to_string(), weight, italic);
         if let Some(v) = self.families.borrow().get(&key) {
             return v.clone();
         }
-        let v = self.skia.load_google_font(&self.store, family, weight, italic).ok();
+        let v = match self.skia.google_font(&self.store, family, weight, italic, fonts::blocking()) {
+            GoogleFont::Ready(first, fallback) => Some((first, fallback)),
+            GoogleFont::Pending | GoogleFont::Missing(_) => None,
+        };
         self.families.borrow_mut().insert(key, v.clone());
         v
     }
@@ -46,7 +62,7 @@ impl AppTextEngine {
 impl TextEngine for AppTextEngine {
     fn shape(&self, spec: &ParagraphSpec) -> Arc<dyn ShapedText> {
         let mut spec = spec.clone();
-        for span in &mut spec.spans {
+        for span in spec.spans.iter_mut().chain(spec.root.iter_mut()) {
             let italic = span.font_style == super::FontStyle::Italic;
             if let Some((family, fallback)) = self.family(&span.font_family, span.font_weight, italic) {
                 span.font_family = family;
@@ -71,7 +87,7 @@ thread_local! {
 }
 
 /// A number for each egui context (textures belong to one).
-fn context_token(ctx: &egui::Context) -> u64 {
+pub(crate) fn context_token(ctx: &egui::Context) -> u64 {
     let id = egui::Id::new("layout-text-context-token");
     if let Some(t) = ctx.data(|d| d.get_temp::<u64>(id)) {
         return t;

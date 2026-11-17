@@ -5,6 +5,7 @@
 
 mod box_constraints;
 mod flex;
+mod layers;
 mod paragraph;
 mod proxy;
 mod stack;

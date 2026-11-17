@@ -137,6 +137,7 @@ fn spec(c: &Value) -> ParagraphSpec {
         strut,
         height_behavior: hb.unwrap_or_default(),
         placeholders: Vec::new(),
+        root: None,
     }
 }
 
@@ -418,6 +419,15 @@ fn placeholders_reserve_their_box() {
 #[test]
 fn google_fonts_like_the_package() {
     assert_eq!(fonts::GOOGLE_FONTS_VERSION, "6.3.3");
+    assert_eq!(fonts::table_version(), fonts::GOOGLE_FONTS_VERSION);
+    // Every family of `GoogleFonts.asMap()`, not only the editor's: by its name or the one the package registers.
+    assert_eq!(fonts::families().len(), 1709);
+    assert!(fonts::families().windows(2).all(|w| w[0].family < w[1].family));
+    let mono = fonts::google_family("Roboto Mono").unwrap();
+    assert_eq!((mono.api_family, mono.method), ("RobotoMono", "robotoMono"));
+    assert_eq!(fonts::google_family("RobotoMono").map(|f| f.family), Some("Roboto Mono"));
+    assert_eq!(fonts::google_fonts_families("Pacifico", 700, false).unwrap().0, ["Pacifico_regular", "Pacifico"]);
+    assert!(fonts::google_family("Not A Google Font").is_none());
     // Every family the editor offers (left.rs FONTS) is in the table, with a regular file.
     for f in crate::left::FONTS {
         let fam = fonts::google_family(f).unwrap_or_else(|| panic!("{f} missing"));
