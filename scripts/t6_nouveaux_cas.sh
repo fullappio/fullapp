@@ -24,8 +24,14 @@ fetch() {
 fetch InterTight-Regular.ttf d09b8f0d43ec915a1e498032fe7aaf881398894d747b4cefa2f4c0fea9daaf3d
 fetch InterTight-SemiBold.ttf 762c775d505b2500346fddfcfbe912b4579d39a2df74f04fd226312ec04ba200
 fetch InterTight-Bold.ttf a6d3bb37d0a595f5452ae34e774865633a53e265c0f6b40f64721624d3adebe3
-args=()
-for p in "$@"; do args+=(--plain-name "$p"); done
+# Une seule expression `--name` (motif1|motif2…, chacun échappé) : plusieurs `--plain-name` doivent tous correspondre au
+# même nom de test, aucun test n'était donc lancé dès deux motifs.
+regex=""
+for p in "$@"; do
+  escaped=$(printf '%s' "$p" | sed 's/[][\.*^$+?(){}|/]/\\&/g')
+  regex+="${regex:+|}$escaped"
+done
+args=(--name "($regex)")
 cd golden/canvas
 "$FLUTTER" pub get > /dev/null
 "$FLUTTER" test --update-goldens "${args[@]}"
