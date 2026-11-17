@@ -226,7 +226,7 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                                   children: <Widget>[
                                     Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
                                       Container(width: 70.0, height: 70.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                        child: Image.network('https://picsum.photos/seed/1/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+                                        child: Image.network('https://picsum.photos/seed/1/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                       ),
                                     ),
                                     Container(

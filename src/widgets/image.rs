@@ -165,14 +165,14 @@ static CIRCLE_PROPS: [PropSpec; 8] = [
     PATH,
     // Not `width`: the circle's width and height, from the stored width (the panel keeps height equal to it).
     PropSpec { name: "diameter", label: "Diameter", ty: PropType::Number, optional: false,
-        help: "the circle's width and height, a number or \"<n>%\" of the screen (the % is shown in the panel, the export writes the number)",
+        help: "the circle's width and height, a number or \"<n>%\" of the screen's width",
         binding: Some("width"), fields: &["width", "spec.width_unit"], get: width_value, set: |p, v| set_width_value(p, "diameter", v) },
     PropSpec { help: "how the picture fills the circle (BoxFit; not in the panel)", ..FIT },
     PropSpec { help: "not in the panel", ..CACHE_WIDTH },
     PropSpec { help: "not in the panel", ..CACHE_HEIGHT },
-    PropSpec { help: "shown in the panel; the circle's export doesn't use it", ..CACHED },
-    PropSpec { help: "shown in the panel; the circle always has the broken-image icon", ..SHOW_ERROR_IMAGE },
-    PropSpec { help: "shown in the panel; the circle's export doesn't use it", ..EXPANDABLE },
+    CACHED,
+    SHOW_ERROR_IMAGE,
+    EXPANDABLE,
 ];
 
 /// The Image section (right/strips/image): Width | Height with ⚙, PX | % and ∞; Mem Width ⚙ | Mem Height ⚙; the
@@ -395,21 +395,14 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         for mem in image.inline.into_iter().skip(1) { octo = octo.inline(mem); }
         image = octo;
     } else if cached_widget {
-        let mut c = Call::new("CachedNetworkImage").inline("fadeInDuration: Duration.zero").inline("fadeOutDuration: Duration.zero").inline(format!("imageUrl: {}", dart_str(path)));
-        // CachedNetworkImage's names for Mem Width / Height.
-        for mem in image.inline.into_iter().skip(1) { c = c.inline(mem.replacen("cacheWidth:", "memCacheWidth:", 1).replacen("cacheHeight:", "memCacheHeight:", 1)); }
-        image = c;
+        image = cached_network(image, path);
     }
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { image = image.arg("width", w); }
     if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { image = image.arg("height", h); }
     image = image.arg("fit", format!("BoxFit.{}", p.image_fit.dart()));
     let a = f.image_align;
     image = image.arg_if(a.x != 0 || a.y != 0, "alignment", || format!("Alignment({:.1}, {:.1})", a.x as f32, a.y as f32));
-    if let Some(v) = crate::bindings::dart_value(g.project, p, "error_image") {
-        image = image.arg(if cached_widget { "errorWidget" } else { "errorBuilder" }, format!("({v}) ? {ERROR_ICON} : null"));
-    } else if f.error_image {
-        image = image.arg(if cached_widget { "errorWidget" } else { "errorBuilder" }, ERROR_ICON);
-    }
+    image = error_image(g, p, image, cached_widget);
     if blur {
         // OctoImage's own names, as the text the export wrote was rewritten.
         let mem = |s: String| s.replace("cacheWidth:", "memCacheWidth:").replace("cacheHeight:", "memCacheHeight:");
@@ -422,24 +415,60 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     if f.hero {
         c = Call::new("Hero").inline(format!("tag: 'image{}'", n.id)).inline("transitionOnUserGestures: true").child_same(c);
     }
-    if f.expandable {
-        // The full screen viewer shows the picture as it is (not through OctoImage or the cache).
-        let viewer = picture(g, p).arg("fit", "BoxFit.contain").flat();
-        c = Call::new("InkWell").inline("splashColor: Colors.transparent")
-            .inline("onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => Scaffold(backgroundColor: Colors.black, body: GestureDetector(onTap: () => Navigator.pop(context), child: Center(child: InteractiveViewer(child:")
-            .continued(vec![(Some(0), format!("{viewer})))))),")), (Some(0), "child:".into())], c);
-    }
+    expandable(g, p, c)
+}
+
+/// The network picture `image` (`Image.network(url, cacheWidth…`) as a CachedNetworkImage of `path`.
+fn cached_network(image: Call, path: &str) -> Call {
+    let mut c = Call::new("CachedNetworkImage").inline("fadeInDuration: Duration.zero").inline("fadeOutDuration: Duration.zero").inline(format!("imageUrl: {}", dart_str(path)));
+    // CachedNetworkImage's names for Mem Width / Height.
+    for mem in image.inline.into_iter().skip(1) { c = c.inline(mem.replacen("cacheWidth:", "memCacheWidth:", 1).replacen("cacheHeight:", "memCacheHeight:", 1)); }
     c
 }
 
-/// `Container(width: d, height: d, …circle…,` and the picture filling it as its child, on one line.
+/// Show Error Image on Failure: the broken-image icon (under its ⚙'s condition), as a CachedNetworkImage's
+/// errorWidget or an Image's errorBuilder.
+fn error_image(g: &Gen, p: &Props, image: Call, cached_widget: bool) -> Call {
+    let arg = if cached_widget { "errorWidget" } else { "errorBuilder" };
+    if let Some(v) = crate::bindings::dart_value(g.project, p, "error_image") {
+        image.arg(arg, format!("({v}) ? {ERROR_ICON} : null"))
+    } else if p.form.error_image {
+        image.arg(arg, ERROR_ICON)
+    } else {
+        image
+    }
+}
+
+/// Make Expandable: `c` in an InkWell opening the picture full screen.
+fn expandable(g: &Gen, p: &Props, c: Call) -> Call {
+    if !p.form.expandable {
+        return c;
+    }
+    // The full screen viewer shows the picture as it is (not through OctoImage or the cache).
+    let viewer = picture(g, p).arg("fit", "BoxFit.contain").flat();
+    Call::new("InkWell").inline("splashColor: Colors.transparent")
+        .inline("onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => Scaffold(backgroundColor: Colors.black, body: GestureDetector(onTap: () => Navigator.pop(context), child: Center(child: InteractiveViewer(child:")
+        .continued(vec![(Some(0), format!("{viewer})))))),")), (Some(0), "child:".into())], c)
+}
+
+/// `Container(width: d, height: d, …circle…,` and the picture filling it as its child, on one line: a
+/// CachedNetworkImage when Cached and the path is a URL, the broken-image icon with Show Error Image on Failure, in
+/// the InkWell of Make Expandable when it is on.
 pub fn circle_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     // Diameter: its ⚙, a share of the screen's width in %, or pixels.
     let d = g.dimension(p, "width", SizeMode::Fixed, p.width).unwrap_or_default();
-    let image = picture(g, p).arg("width", "double.infinity").arg("height", "double.infinity").arg("fit", format!("BoxFit.{}", p.image_fit.dart())).arg("errorBuilder", ERROR_ICON);
-    Call::new("Container").inline(format!("width: {d}")).inline(format!("height: {d}")).inline("clipBehavior: Clip.antiAlias").inline("decoration: BoxDecoration(shape: BoxShape.circle)")
-        .arg("child", image.flat())
+    let path = p.image_path.trim();
+    let cached_widget = p.form.cached && crate::media::is_remote(path) && !p.bindings.contains_key("image_path");
+    let mut image = picture(g, p);
+    if cached_widget {
+        image = cached_network(image, path);
+    }
+    image = image.arg("width", "double.infinity").arg("height", "double.infinity").arg("fit", format!("BoxFit.{}", p.image_fit.dart()));
+    image = error_image(g, p, image, cached_widget);
+    let c = Call::new("Container").inline(format!("width: {d}")).inline(format!("height: {d}")).inline("clipBehavior: Clip.antiAlias").inline("decoration: BoxDecoration(shape: BoxShape.circle)")
+        .arg("child", image.flat());
+    expandable(g, p, c)
 }
 
 #[cfg(test)]
@@ -492,7 +521,7 @@ mod tests {
             )),
             ),
             Container(width: MediaQuery.sizeOf(context).width * 0.40, height: MediaQuery.sizeOf(context).width * 0.40, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-              child: Image.network('https://example.com/b.png', cacheWidth: 64, width: double.infinity, height: double.infinity, fit: BoxFit.fitHeight, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+              child: Image.network('https://example.com/b.png', cacheWidth: 64, width: double.infinity, height: double.infinity, fit: BoxFit.fitHeight),
             ),
 ".replace("{id}", &id.to_string());
         assert!(code.contains(&expected), "{code}");
@@ -537,5 +566,30 @@ mod tests {
         p.pages[0].root.children.push(image);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Image.network('https://example.com/a.png', cacheWidth: (FFAppState().w).toInt(), cacheHeight: (FFAppState().w).toInt(),"), "{code}");
+    }
+
+    /// A CircleImage's Cached (a URL: CachedNetworkImage), Show Error Image on Failure (and its ⚙) and Make Expandable
+    /// are exported as an Image's are; without Show Error Image on Failure there is no error icon.
+    #[test]
+    fn circle_settings_are_exported() {
+        let mut p = Project::blank("Circle");
+        p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
+        let mut cached = Node::new(Kind::CircleImage);
+        cached.props.image_path = "https://example.com/c.png".into();
+        cached.props.form.cached = true;
+        cached.props.form.error_image = true;
+        cached.props.form.expandable = true;
+        let mut plain = Node::new(Kind::CircleImage);
+        plain.props.image_path = "https://example.com/p.png".into();
+        let mut bound = Node::new(Kind::CircleImage);
+        bound.props.image_path = "https://example.com/b.png".into();
+        bound.props.bindings.insert("error_image".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
+        p.pages[0].root.children.extend([cached, plain, bound]);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("child: CachedNetworkImage(fadeInDuration: Duration.zero, fadeOutDuration: Duration.zero, imageUrl: 'https://example.com/c.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorWidget: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),"), "{code}");
+        assert!(code.contains("InkWell(splashColor: Colors.transparent, onTap: () => Navigator.push(") && code.contains("Image.network('https://example.com/c.png', fit: BoxFit.contain)"), "{code}");
+        assert!(code.contains("child: Image.network('https://example.com/p.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover),"), "{code}");
+        assert!(code.contains("child: Image.network('https://example.com/b.png', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (FFAppState().flag) ? (context"), "{code}");
+        assert!(crate::codegen::pubspec(&p).text.contains("cached_network_image"));
     }
 }

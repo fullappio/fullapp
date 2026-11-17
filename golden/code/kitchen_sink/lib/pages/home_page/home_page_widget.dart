@@ -633,7 +633,7 @@ safeSetState(() { _ffValues['60'] = v; });
                   ),
                 ),
                 Container(width: 200.0, height: 200.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                  child: Image.network('https://picsum.photos/seed/119/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+                  child: Image.network('https://picsum.photos/seed/119/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                 ),
                 Icon(Icons.arrow_back, color: FlutterFlowTheme.of(context).primaryText, size: 24.0),
                 FlutterFlowIconButton(

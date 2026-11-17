@@ -86,7 +86,7 @@ class _ProfilePageWidgetState extends State<ProfilePageWidget> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Container(width: 96.0, height: 96.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                child: Image.network('https://picsum.photos/seed/5/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+                child: Image.network('https://picsum.photos/seed/5/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
               ),
               Text('Alex Doe',
                 style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText),

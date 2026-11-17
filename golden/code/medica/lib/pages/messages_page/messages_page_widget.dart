@@ -497,7 +497,7 @@ class _MessagesPageWidgetState extends State<MessagesPageWidget> {
                                           crossAxisAlignment: CrossAxisAlignment.center,
                                           children: <Widget>[
                                             Container(width: 46.0, height: 46.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                              child: Image.asset('assets/images/doctor_lea_1d7c830b55cbb775.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+                                              child: Image.asset('assets/images/doctor_lea_1d7c830b55cbb775.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                             ),
                                             Expanded(flex: 1, child:
                                               Column(

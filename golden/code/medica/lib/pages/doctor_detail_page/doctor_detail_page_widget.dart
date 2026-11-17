@@ -511,15 +511,15 @@ class _DoctorDetailPageWidgetState extends State<DoctorDetailPageWidget> {
                                                 children: <Widget>[
                                                   if (functions.sameValue(FFAppState().selectedDoctor, 'Dr Léa Bernard'))
                                                   Container(width: 108.0, height: 108.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                                    child: Image.asset('assets/images/doctor_lea_1d7c830b55cbb775.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+                                                    child: Image.asset('assets/images/doctor_lea_1d7c830b55cbb775.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                                   ),
                                                   if (functions.sameValue(FFAppState().selectedDoctor, 'Dr Thomas Martin'))
                                                   Container(width: 108.0, height: 108.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                                    child: Image.asset('assets/images/doctor_martin_ec38a7b666397cc0.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+                                                    child: Image.asset('assets/images/doctor_martin_ec38a7b666397cc0.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                                   ),
                                                   if (functions.sameValue(FFAppState().selectedDoctor, 'Dr Sarah Moreau'))
                                                   Container(width: 108.0, height: 108.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                                    child: Image.asset('assets/images/doctor_sarah_647eff7260592840.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const Center(child: Icon(Icons.broken_image_outlined))),
+                                                    child: Image.asset('assets/images/doctor_sarah_647eff7260592840.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                                   ),
                                                 ],
                                               ),
