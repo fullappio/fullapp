@@ -486,6 +486,62 @@ mod editor_interaction_tests {
         assert_eq!(app.selected, Some(id));
     }
 
+    /// A widget dragged from the palette lands where the pointer is among the exact engine's boxes: below the lower
+    /// half of a Column's child, after it.
+    #[test]
+    fn a_palette_widget_dropped_on_the_canvas_is_inserted_at_the_pointer() {
+        let ctx = egui::Context::default();
+        let (mut app, _, parent) = fixture(&ctx);
+        let size = [1600.0, 1000.0];
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let target = crate::audit::ui_test::canvas_text_at(&ctx, &app, "Drop below me").expect("the text") + vec2(0.0, 4.0);
+        egui::DragAndDrop::set_payload(&ctx, DragItem::New(Kind::Image));
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(target)]);
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerButton { pos: target, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE }]);
+        let kids: Vec<Kind> = app.root().unwrap().find(parent).unwrap().children.iter().map(|c| c.kind).collect();
+        assert_eq!(kids, vec![Kind::Button, Kind::Text, Kind::Image]);
+    }
+
+    /// Hovering a widget outlines its exact box; the wheel moves the scroll view under the pointer (the page itself
+    /// never scrolls) and a pinch zooms the canvas.
+    #[test]
+    fn hover_wheel_and_zoom_follow_the_exact_canvas() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut list = Node::new(Kind::ListView);
+        list.props.flex = 1;
+        list.children = (0..30).map(|_| Node::new(Kind::Container).with(|p| { p.height_mode = SizeMode::Fixed; p.height = 60.0; p.fill = ColorRef::theme("Primary"); })).collect();
+        let (list_id, first_id) = (list.id, list.children[0].id);
+        let mut project = Project::blank("Wheel");
+        project.pages[0].root.children = vec![list];
+        app.open_project(project, None);
+        app.zoom = Some(1.0);
+        let size = [1600.0, 1000.0];
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        let view = placed.iter().find(|p| p.id == list_id).expect("the list").clone();
+        assert!(view.scroll_extent > 0.0);
+        // The hover outline (#8C82F8) around the deepest box under the pointer: an item.
+        let at = view.rect.center();
+        let out = frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at)]);
+        let item = placed.iter().filter(|p| p.rect.contains(at)).max_by_key(|p| p.depth).unwrap().rect;
+        let hovered = out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.stroke.color == Color32::from_rgb(0x8C, 0x82, 0xF8) && (r.rect.min - item.min).length() < 0.5));
+        assert!(hovered, "no hover outline on {item:?}");
+        for _ in 0..10 {
+            frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, -40.0), modifiers: egui::Modifiers::NONE }]);
+        }
+        for _ in 0..10 { frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at)]); }
+        let offset = app.canvas_view_scroll.get(&list_id).copied().unwrap_or(0.0);
+        assert!(offset > 0.0 && offset <= view.scroll_extent, "{offset}");
+        assert_eq!(app.canvas_scroll, 0.0);
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        let first = placed.iter().find(|p| p.id == first_id).map_or(0.0, |p| p.rect.height());
+        assert!(first < 60.0, "the first item scrolled out of view: {first}");
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at), egui::Event::Zoom(1.25)]);
+        assert!(app.zoom.is_some_and(|z| z > 1.0), "{:?}", app.zoom);
+    }
+
     #[test]
     fn dragging_a_canvas_widget_starts_a_move() {
         let ctx = egui::Context::default();
@@ -1353,7 +1409,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         time: app.time,
         anim_t0: pv.t0,
         s,
-        scroll: pv.scroll,
+        // A page never scrolls as a whole (its scroll views do, in the runtime).
+        scroll: 0.0,
         can_go_back: pv.stack.len() > 1,
         device: dev,
     };
@@ -1378,7 +1435,6 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
     }
     let out = draw_screen(&screen_painter, shown, &args);
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
-    pv.scrollables = out.placed.iter().filter(|p| p.scroll_extent > 0.0).map(|p| p.id).collect();
     // The wheel over a scrollable moves it (its deepest one), not the page.
     let (delta, pointer) = ui.input(|i| (i.smooth_scroll_delta, i.pointer.hover_pos()));
     let wheel = delta.y;
@@ -1395,7 +1451,6 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
     let _ = wheel_used;
-    let furthest = (out.content_h - out.body.height()).max(0.0);
     // Theme › Scrollbar: the thumb on the page and on each scrollable, always when "Thumb always
     // visible" is on, otherwise while it scrolls.
     {
@@ -1407,7 +1462,6 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         let (thick, radius, min_len, main_m, cross_m) = (num("thickness", 4.0) * s, num("radius", 8.0) * s, num("min_thumb", 18.0) * s, num("main_margin", 0.0) * s, num("cross_margin", 2.0) * s);
         let moving = wheel != 0.0;
         let mut bars: Vec<(Rect, f32, f32)> = Vec::new();
-        if furthest > 0.0 { bars.push((out.body, pv.scroll / furthest.max(1.0), out.body.height() / out.content_h.max(1.0))); }
         for area in out.placed.iter().filter(|p| p.scroll_extent > 0.0 && !p.scroll_horizontal) {
             let state = pv.rt.vals.get(&area.id);
             let offset = state.and_then(|v| v.scroll_fraction).unwrap_or_else(|| state.map(|v| v.scroll).unwrap_or(0.0) / area.scroll_extent.max(1.0));
@@ -1423,9 +1477,6 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 screen_painter.rect_filled(bar, CornerRadius::same(radius.min(255.0) as u8), thumb);
             }
         }
-    }
-    if let Some(fraction) = pv.scroll_fraction.take() {
-        pv.scroll = furthest * fraction;
     }
     // Scroll To Index: the list scrolls so that the generated item's leading edge sits at the alignment of its view
     // (ScrollablePositionedList's `scrollTo(index:, alignment:)`), from the items' whole boxes (the dump's rows, not
@@ -1445,7 +1496,6 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
     }
-    pv.scroll = pv.scroll.min(furthest);
     // A chip's box, a calendar's days: the exact engine's parts of the widget (`Placed::parts`).
     let chip_layout: Vec<(u64, Vec<Rect>)> = out.placed.iter().filter(|p| p.kind == Kind::ChoiceChips).map(|p| (p.id, p.parts.clone())).collect();
     let renderer_for_days = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
@@ -1453,14 +1503,6 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         .map(|p| (p.id, crate::layout::legacy::paint::calendar_days_for(&renderer_for_days, p.parts.first().copied().unwrap_or(p.rect), crate::app::find_node(&app.project, p.id).map(|n| &n.props))))
         .collect();
     drop(renderer_for_days);
-
-    // scrolling
-    let body_resp = ui.interact(out.body, ui.id().with("pvbody"), Sense::hover());
-    if body_resp.hovered() {
-        let dy = ui.input(|i| i.smooth_scroll_delta.y);
-        let max = (out.content_h - out.body.height()).max(0.0);
-        pv.scroll = (pv.scroll - dy).clamp(0.0, max);
-    }
 
     let mut to_run: Vec<Action> = vec![];
     let pointer = ui.input(|i| i.pointer.interact_pos());

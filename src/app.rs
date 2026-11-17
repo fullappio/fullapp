@@ -166,11 +166,6 @@ pub struct Preview {
     pub queue: VecDeque<Action>,
     pub wait_until: f64,
     pub dark: bool,
-    pub scroll: f32,
-    /// A Scroll To action's fraction of the furthest offset, applied once the page is measured.
-    pub scroll_fraction: Option<f32>,
-    /// The widgets drawn as scrollables on the last frame (they scroll on their own).
-    pub scrollables: Vec<u64>,
     /// A Scroll To Index action's list, item index and alignment, applied once the page is drawn.
     pub scroll_to_item: Option<(u64, usize, f32)>,
     pub focus_pin: Option<u64>,
@@ -1432,9 +1427,6 @@ impl FlowApp {
             queue: VecDeque::new(),
             wait_until: 0.0,
             dark: self.canvas_dark,
-            scroll: 0.0,
-            scroll_fraction: None,
-            scrollables: Vec::new(),
             scroll_to_item: None,
             focus_pin: None,
             menu: None,
@@ -1495,7 +1487,6 @@ impl FlowApp {
                             pv.stack.push(page);
                         }
                         pv.t0 = time;
-                        pv.scroll = 0.0;
                         pv.queue.extend(pg.on_load.iter().cloned());
                         pv.rt.page_state = page_state_defaults(pg);
                     }
@@ -1518,7 +1509,6 @@ impl FlowApp {
                         }
                     }
                     pv.t0 = time;
-                    pv.scroll = 0.0;
                 }
                 Action::ShowSnackBar { message, millis } => {
                     let msg = pv.rt.resolve(&message);

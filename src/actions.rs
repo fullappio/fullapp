@@ -988,21 +988,15 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
             }
             out = Some(ok.to_string());
         }
-        // The scrollable it targets moves (pixels as given, or a fraction of its furthest
-        // offset); a target that isn't drawn as a scrollable moves the page as before.
+        // The scrollable it targets moves (pixels as given, or a fraction of its furthest offset).
         "scroll_to" => {
             let value = scroll_fraction(c) as f32;
-            match c.get("widget").parse::<u64>() {
-                Ok(target) if pv.scrollables.contains(&target) => {
-                    let state = pv.rt.vals.entry(target).or_default();
-                    if c.get("mode") == "Pixels" { state.scroll = value.max(0.0); state.scroll_fraction = None; }
-                    else { state.scroll_fraction = Some(value.clamp(0.0, 1.0)); }
-                }
-                _ => if c.get("mode") == "Pixels" {
-                    pv.scroll = value.max(0.0);
-                } else {
-                    pv.scroll_fraction = Some(value.clamp(0.0, 1.0));
-                }
+            // The scroll view it targets (the page itself never scrolls: what isn't a scroll view has no controller
+            // in the export, and nothing moves).
+            if let Ok(target) = c.get("widget").parse::<u64>() {
+                let state = pv.rt.vals.entry(target).or_default();
+                if c.get("mode") == "Pixels" { state.scroll = value.max(0.0); state.scroll_fraction = None; }
+                else { state.scroll_fraction = Some(value.clamp(0.0, 1.0)); }
             }
         }
         // The list scrolls so that the item's leading edge sits at the start (or the middle) of its view, where
