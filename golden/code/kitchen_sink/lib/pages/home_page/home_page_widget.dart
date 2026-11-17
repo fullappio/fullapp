@@ -889,7 +889,6 @@ safeSetState(() { _ffValues['170'] = v; });
                   activeColor: FlutterFlowTheme.of(context).primary,
                   checkColor: FlutterFlowTheme.of(context).info,
                   side: BorderSide(width: 2, color: FlutterFlowTheme.of(context).alternate),
-                  checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4.0)),
                   visualDensity: VisualDensity.compact,
                   dense: false,
                   controlAffinity: ListTileControlAffinity.trailing,

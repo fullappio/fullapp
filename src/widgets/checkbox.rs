@@ -61,7 +61,7 @@ static PROPS: [PropSpec; 10] = [
     toggle::DISABLED_CHECK_COLOR,
 ];
 
-static TILE_PROPS: [PropSpec; 19] = [
+static TILE_PROPS: [PropSpec; 18] = [
     toggle::initial_value("Checkbox Initial Value"),
     list_tile::TITLE,
     list_tile::SUBTITLE,
@@ -71,10 +71,8 @@ static TILE_PROPS: [PropSpec; 19] = [
     ACTIVE_COLOR,
     PropSpec { label: "Unchecked Color", ..BORDER_COLOR },
     CHECK_COLOR,
-    // Not in the panel; written in checkboxShape.
-    PropSpec { name: "checkboxRadius", label: "Checkbox Radius", ty: PropType::Number, optional: false, help: "the box's corners (Flutter's checkboxShape), unless circularCheck; not in the panel", binding: None, fields: &["form.check_radius"],
-        get: |p| json!(p.form.check_radius), set: |p, v| { p.form.check_radius = from("checkboxRadius", v)?; Ok(()) } },
-    CIRCULAR_CHECK,
+    // The box's radius has no row, as in the original: Flutter's corners, or a circle (Circular Check).
+    PropSpec { help: "a round box (checkboxShape: const CircleBorder()); off, Flutter's corners", ..CIRCULAR_CHECK },
     PropSpec { label: "Checkbox Density", ..VISUAL_DENSITY },
     list_tile::CONTENT_PADDING,
     list_tile::BORDER_RADIUS,
@@ -179,18 +177,18 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("materialTapTargetSize", "MaterialTapTargetSize.shrinkWrap")
 }
 
-/// The CheckboxListTile (right/checkboxlisttile) in its tile: the box's colours, outline, shape (its radius isn't
-/// bindable), density and, with Disable Options' colour, its fill.
+/// The CheckboxListTile (right/checkboxlisttile) in its tile: the box's colours, outline, its shape only with Circular
+/// Check (the original's `const CircleBorder()`; round19/code/CheckboxListTile.dart has none otherwise, a stored
+/// `form.check_radius` is unused), density and, with Disable Options' colour, its fill.
 pub fn tile_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = &p.form;
     list_tile::code(g, n, "CheckboxListTile", |c| {
         let active = g.bound_color(p, "color", &p.color);
-        let shape = if f.circular_check { "const CircleBorder()".to_string() } else { format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", f.check_radius) };
         c.arg("activeColor", active.clone())
             .arg("checkColor", g.bound_color(p, "check_color", &f.check_color))
             .arg("side", format!("BorderSide(width: 2, color: {})", g.bound_color(p, "check_border", &f.check_border_color)))
-            .arg("checkboxShape", shape)
+            .arg_if(f.circular_check, "checkboxShape", || "const CircleBorder()".to_string())
             .arg("visualDensity", density(f))
             .arg_if(f.disable_options && f.disabled_colors[0] != ColorRef::None, "fillColor", || toggle::disabled_fill(&f.disabled_colors[0], &active))
     })
@@ -223,7 +221,7 @@ mod tests {
         assert_eq!(props["borderRadius"]["default"], json!(8.0));
         assert_eq!(props["contentPadding"]["default"], json!([12.0, 0.0, 12.0, 0.0]));
         assert_eq!(props["controlAffinity"]["default"], json!("trailing"));
-        assert_eq!(props["checkboxRadius"]["default"], json!(4.0));
+        assert!(props.get("checkboxRadius").is_none());
     }
 
     #[test]
@@ -252,17 +250,38 @@ mod tests {
         let id = tile.id;
         p.pages[0].root.children.push(tile);
         let set = json!({ "title": "Accept", "subtitle": "", "titleStyle": { "fontSize": 18, "color": "Primary", "textAlign": "center", "overflow": "fade" }, "tileColor": null,
-            "checkboxRadius": 2, "circularCheck": false, "borderRadius": { "topLeft": 4, "bottomRight": 4 }, "contentPadding": null, "dense": true, "controlAffinity": "leading" });
+            "circularCheck": false, "borderRadius": { "topLeft": 4, "bottomRight": 4 }, "contentPadding": null, "dense": true, "controlAffinity": "leading" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
         assert_eq!((n.props.list_tile.radius, n.props.list_tile.leading, n.props.list_tile.title.style.as_str()), (Some([4.0, 0.0, 0.0, 4.0]), true, "Title Large"));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        let expected = format!("            Material(color: Colors.transparent, child:\n            CheckboxListTile(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              title: Text('Accept', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0), textAlign: TextAlign.center, overflow: TextOverflow.fade),\n              activeColor: FlutterFlowTheme.of(context).primary,\n              checkColor: FlutterFlowTheme.of(context).info,\n              side: BorderSide(width: 2, color: FlutterFlowTheme.of(context).alternate),\n              checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2.0)),\n              visualDensity: VisualDensity.compact,\n              dense: true,\n              controlAffinity: ListTileControlAffinity.leading,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(4.0))),\n            )),\n");
+        let expected = format!("            Material(color: Colors.transparent, child:\n            CheckboxListTile(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              title: Text('Accept', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0), textAlign: TextAlign.center, overflow: TextOverflow.fade),\n              activeColor: FlutterFlowTheme.of(context).primary,\n              checkColor: FlutterFlowTheme.of(context).info,\n              side: BorderSide(width: 2, color: FlutterFlowTheme.of(context).alternate),\n              visualDensity: VisualDensity.compact,\n              dense: true,\n              controlAffinity: ListTileControlAffinity.leading,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(4.0))),\n            )),\n");
         assert!(code.contains(&expected), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["props"]["borderRadius"], json!({ "topLeft": 4.0, "topRight": 0.0, "bottomLeft": 0.0, "bottomRight": 4.0 }));
         assert_eq!(view["props"]["titleStyle"]["textAlign"], json!("center"));
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "titleStyle": { "size": 3 } }) }).is_err());
+    }
+
+    /// The CheckboxListTile's box follows the original (round19/code/CheckboxListTile.dart): no checkboxShape (Flutter's
+    /// corners) except with Circular Check, the original's `const CircleBorder()`; checkboxRadius, which no panel row
+    /// shows, is no longer a prop of the agent (a stored radius stays, unused).
+    #[test]
+    fn the_tile_writes_a_checkbox_shape_only_with_circular_check() {
+        let mut p = Project::blank("CheckboxListTile");
+        let plain = Node::new(Kind::CheckboxListTile);
+        let mut circular = Node::new(Kind::CheckboxListTile);
+        circular.props.form.circular_check = true;
+        let mut radius = Node::new(Kind::CheckboxListTile);
+        radius.props.form.check_radius = 9.0;
+        let id = plain.id;
+        p.pages[0].root.children = vec![plain, circular, radius];
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert_eq!(code.matches("checkboxShape: ").count(), 1, "{code}");
+        assert!(code.contains("checkboxShape: const CircleBorder(),\n"), "{code}");
+        let schema = crate::widgets::schema(Kind::CheckboxListTile).unwrap();
+        assert!(schema["props"].get("checkboxRadius").is_none());
+        assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: json!({ "checkboxRadius": 2 }) }).is_err());
     }
 
     fn bind(n: &mut Node, key: &str) {
