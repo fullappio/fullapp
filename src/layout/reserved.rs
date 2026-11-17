@@ -48,7 +48,7 @@ pub fn sized(cx: &mut BuildCx, n: &Node, w: Option<f64>, h: Option<f64>, inner: 
 }
 
 /// A reserved leaf as big as the old renderer measures the widget (a package laying out text or data the canvas
-/// doesn't lay out itself: Markdown, HTML…): its natural size, constrained.
+/// doesn't lay out itself: a DataTable, a custom widget…): its natural size, constrained.
 pub fn measured(cx: &mut BuildCx, n: &Node) -> BoxId {
     let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(MeasuredBox { id: n.id, legacy: super::legacy::LegacyBox::new(&content_node(n)) })), None, "RenderBox");
     content(cx, n, b)

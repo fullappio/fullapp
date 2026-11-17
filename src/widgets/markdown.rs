@@ -85,13 +85,17 @@ pub fn html_code(g: &Gen, n: &Node) -> Call {
     Call::new("HtmlWidget").one_line().inline(g.bound_text(p, "text", &p.text))
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `MarkdownBody` (flutter_markdown 0.7.3+1,
-/// shrinkWrap and fitContent: a `Column(min, start)` of blocks 8 apart, each a shrink-wrapping `Wrap`) and
-/// `HtmlWidget` (flutter_widget_from_html_core 0.16: a `Column(min, start)`, block elements as wide as the room) lay
-/// out text the canvas doesn't parse: their size is the old renderer's measure of it, within the constraints, and the
-/// text is the reserved content.
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7; § 3.18, contenu réservé): the package's
+/// own composition in the new engine, from the text as the export writes it (its variable already resolved in `n`):
+/// `MarkdownBody(data:, selectable:)` of flutter_markdown 0.7.3+1 (`layout::markdown`) or `HtmlWidget(html)` of
+/// flutter_widget_from_html_core 0.16 (`layout::html`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    crate::layout::reserved::measured(cx, n)
+    let p = &n.props;
+    let text = crate::render::resolve_text(cx.project, cx.rt, &p.text);
+    match n.kind {
+        Kind::HtmlView => crate::layout::html::html_widget(cx, &text),
+        _ => crate::layout::markdown::markdown_body(cx, &text, p.form.selectable),
+    }
 }
 
 #[cfg(test)]
