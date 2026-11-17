@@ -708,7 +708,7 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     }
     if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Supabase) { add("supabase_flutter", "^2.0.0", "Backend Query".into()); }
     if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Algolia) { add("http", "^1.2.2", "Algolia Backend Query".into()); }
-    if crate::inspector_export::uses_query(p,crate::inspector::QueryKind::Sqlite) { add("sqflite", "2.3.3+1", "SQLite Backend Query".into()); }
+    if crate::inspector_export::uses_sqlite(p) { add("sqflite", "2.3.3+1", "SQLite Backend Query".into()); }
     if crate::variable_sources::uses_global(p, "Current Device Location") { add("geolocator", "^14.1.2", "Current Device Location".into()); }
     if get(p, "firebase.remote_config", "false") == "true" || (get(p, "auth.enabled", "false") == "true" && get(p, "auth.type", "Firebase Auth") == "Firebase Auth") {
         add("firebase_core", "4.15.2", "Firebase variable sources".into());
@@ -731,6 +731,9 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
         add("supabase_flutter", "^2.0.0", "Supabase integration".into());
     }
     for (name, version, reason) in crate::online_actions::packages(p) {
+        add(name, version, reason.into());
+    }
+    for (name, version, reason) in crate::action_exports::packages(p) {
         add(name, version, reason.into());
     }
     for file in &p.custom_code {
@@ -1979,8 +1982,17 @@ pub fn extra_export_files(p: &Project) -> Vec<crate::codegen::CodeFile> {
                     "false"
                 },
             );
+        if p.data_types.iter().any(|t| t.folder == "Supabase" && crate::action_exports::uses_table(p, &t.name)) {
+            code.push_str(crate::action_exports::SUPABASE_TABLE);
+        }
         for table in p.data_types.iter().filter(|t| t.folder == "Supabase") {
-            code.push_str(&format!("\n// Table: {}\nclass {}Table {{\n  static SupabaseQueryBuilder get query => SupaFlow.client.from({});\n}}\n",table.name,crate::codegen::pascal(&table.name),q(&table.name)));
+            // A table an action writes or reads (crate::action_exports) is also the original's XTable(): its insert,
+            // update, delete and queryRows.
+            if crate::action_exports::uses_table(p, &table.name) {
+                code.push_str(&format!("\n// Table: {}\nclass {}Table extends SupabaseTable {{\n  {}Table() : super({});\n  static SupabaseQueryBuilder get query => SupaFlow.client.from({});\n}}\n",table.name,crate::codegen::pascal(&table.name),crate::codegen::pascal(&table.name),q(&table.name),q(&table.name)));
+            } else {
+                code.push_str(&format!("\n// Table: {}\nclass {}Table {{\n  static SupabaseQueryBuilder get query => SupaFlow.client.from({});\n}}\n",table.name,crate::codegen::pascal(&table.name),q(&table.name)));
+            }
         }
         files.push(crate::codegen::CodeFile {
             path: "lib/backend/supabase/supabase.dart".into(),

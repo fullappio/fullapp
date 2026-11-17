@@ -619,6 +619,10 @@ fn needs(p: &Project) -> Needs {
             _ => {}
         }
     }
+    // Upload/Save Media uploads to Firebase Storage with the signature's helpers (crate::action_exports).
+    if crate::action_exports::uses_media(p) && crate::action_exports::media_to_firebase(p) {
+        n.firebase_storage = true;
+    }
     n.supabase_client |= n.supabase_storage;
     n
 }
@@ -673,7 +677,7 @@ pub fn widget_exports(p: &Project) -> String {
     if n.firebase_storage {
         s.push_str("export 'package:firebase_storage/firebase_storage.dart' show FirebaseStorage;\nexport '/backend/firebase_storage/storage.dart';\n");
     }
-    if n.signature_upload {
+    if n.signature_upload || (crate::action_exports::uses_media(p) && (crate::action_exports::media_to_firebase(p) || supabase(p))) {
         s.push_str("export '/flutter_flow/upload_data.dart';\n");
     }
     if n.supabase_client {
@@ -719,8 +723,21 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     if n.firebase_storage {
         v.push(CodeFile { path: "lib/backend/firebase_storage/storage.dart".into(), text: FIREBASE_STORAGE.into() });
     }
-    if n.signature_upload {
-        v.push(CodeFile { path: "lib/flutter_flow/upload_data.dart".into(), text: UPLOAD_DATA.into() });
+    // upload_data.dart: the signature's upload and Upload/Save Media's (crate::action_exports::MEDIA_UPLOAD), on
+    // Firebase Storage under the user's folder, or Supabase Storage.
+    let media = crate::action_exports::uses_media(p) && (crate::action_exports::media_to_firebase(p) || supabase(p));
+    if n.signature_upload || media {
+        let firebase_media = crate::action_exports::media_to_firebase(p);
+        let mut text = if n.signature_upload || firebase_media { UPLOAD_DATA.to_string() } else {
+            UPLOAD_DATA.replacen("import 'package:firebase_auth/firebase_auth.dart';\n", "import 'package:supabase_flutter/supabase_flutter.dart';\n", 1)
+                .replacen(UPLOAD_SIGNATURE_PATH, "", 1)
+        };
+        if media {
+            text = text.replacen("import 'package:flutter/material.dart';\n", "import 'dart:typed_data';\n\nimport 'package:flutter/material.dart';\nimport 'package:image_picker/image_picker.dart';\n", 1);
+            text.push_str(crate::action_exports::MEDIA_UPLOAD);
+            text.push_str(if n.signature_upload || firebase_media { "\nString ffUploadUserId() => FirebaseAuth.instance.currentUser?.uid ?? '';\n" } else { "\nString ffUploadUserId() => Supabase.instance.client.auth.currentUser?.id ?? '';\n" });
+        }
+        v.push(CodeFile { path: "lib/flutter_flow/upload_data.dart".into(), text });
     }
     if n.supabase_storage {
         v.push(CodeFile { path: "lib/backend/supabase/storage/storage.dart".into(), text: SUPABASE_STORAGE.into() });
@@ -792,6 +809,17 @@ Future<String?> uploadData(String path, Uint8List data) async {
 
 /// `lib/flutter_flow/upload_data.dart`: where a signature goes (the signed-in user's uploads folder) and the upload
 /// messages, as FlutterFlow's.
+/// The signature's storage path in UPLOAD_DATA (left out of a Supabase-only upload_data.dart).
+const UPLOAD_SIGNATURE_PATH: &str = r#"String _firebasePathPrefix() =>
+    'users/${FirebaseAuth.instance.currentUser?.uid}/uploads';
+
+String getSignatureStoragePath([String? pathPrefix]) {
+  pathPrefix ??= _firebasePathPrefix();
+  final timestamp = DateTime.now().microsecondsSinceEpoch;
+  return '$pathPrefix/signature_$timestamp.png';
+}
+"#;
+
 const UPLOAD_DATA: &str = r#"import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 

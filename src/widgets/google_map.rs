@@ -238,6 +238,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     };
     let c = Call::new("FFGoogleMap")
         .one_line()
+        // A map the Google Map action moves: its id, which keeps its controller (crate::action_exports).
+        .arg_if(crate::action_exports::targets(g.project, &["google_map"]).contains(&n.id), "mapId", || format!("'{}'", n.id))
         .arg("lat", g.number(p, "lat", format!("{:?}", num("lat", 13.106061))).to_string())
         .arg("lng", g.number(p, "lng", format!("{:?}", num("lng", -59.613158))).to_string())
         // The zoom as typed (its f32's shortest digits: 11.3, not 11.300000190734863), or its variable.

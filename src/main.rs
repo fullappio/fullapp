@@ -12,6 +12,7 @@ mod integration_pages;
 mod provider_pages;
 mod actions;
 mod online_actions;
+mod action_exports;
 mod ai_builder;
 mod ai_tool_groups;
 mod home_ai;

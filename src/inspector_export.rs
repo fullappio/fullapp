@@ -8,6 +8,11 @@ pub fn nodes(project: &Project) -> Vec<&Node> {
     for component in &project.components { collect(&component.root, &mut result); }
     result
 }
+/// Whether the SQLite helpers are written: a SQLite query, or a SQLite Query action (crate::action_exports).
+pub fn uses_sqlite(project: &Project) -> bool {
+    uses_query(project, QueryKind::Sqlite) || crate::action_exports::uses_sqlite(project)
+}
+
 pub fn uses_query(project: &Project, kind: QueryKind) -> bool { nodes(project).iter().any(|n| n.inspector.backend.as_ref().is_some_and(|q| q.kind == kind)) }
 pub fn uses_animations(project: &Project) -> bool { nodes(project).iter().any(|n| !n.animations.is_empty()) }
 
@@ -55,7 +60,7 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     let firestore = uses_query(project, QueryKind::Collection) || uses_query(project, QueryKind::Document);
     let supabase = uses_query(project, QueryKind::Supabase);
     let algolia = uses_query(project, QueryKind::Algolia);
-    let sqlite = uses_query(project, QueryKind::Sqlite);
+    let sqlite = uses_sqlite(project);
     if firestore { text.insert_str(0,"import 'package:cloud_firestore/cloud_firestore.dart';\n"); text.push_str(FIRESTORE); }
     if supabase { text.insert_str(0,"import 'package:supabase_flutter/supabase_flutter.dart';\n"); text.push_str(SUPABASE); }
     if algolia { text.insert_str(0,"import 'package:http/http.dart' as http;\n"); text.push_str(ALGOLIA); }

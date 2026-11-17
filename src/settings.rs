@@ -548,6 +548,10 @@ pub const SECTIONS: &[Section] = &[
         icon: "payments",
         fields: &[
             f("braintree.enabled", "Enable Braintree/PayPal", F::Bool, "false", ""),
+            f("braintree.tokenization_key", "Tokenization Key", F::Text, "", "Braintree's client tokenization key (Settings › API in Braintree)."),
+            f("braintree.merchant_id", "Merchant ID", F::Text, "", ""),
+            f("braintree.public_key", "Public Key", F::Text, "", ""),
+            f("braintree.private_key", "Private Key", F::Text, "", "Kept in the exported Cloud Function (functions/braintree.js), never in the app."),
             f("braintree.sandbox", "Is Production", F::Bool, "true", ""),
             f("braintree.sandbox.merchant", "Merchant ID", F::Text, "", ""),
             f("braintree.sandbox.tokenization", "Tokenization Key", F::Text, "", ""),
@@ -583,6 +587,7 @@ pub const SECTIONS: &[Section] = &[
         icon: "payments",
         fields: &[
             f("razorpay.enabled", "Enable Razorpay payments", F::Bool, "false", ""),
+            f("razorpay.key_id", "Key ID", F::Text, "", "The Razorpay key id the checkout opens with."),
             f("razorpay.production", "Is Production", F::Bool, "false", ""),
             f("razorpay.test.key", "Key ID", F::Text, "", ""),
             f("razorpay.test.secret", "Key Secret", F::Secret, "", ""),

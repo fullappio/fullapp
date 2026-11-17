@@ -307,6 +307,13 @@ const INPUTS: &[Kind] = &[
     Kind::RatingBar,
     Kind::CountController,
 ];
+/// The form fields (Set Form Field, Reset Form Fields).
+pub const FORM_FIELDS: &[Kind] = INPUTS;
+
+/// Whether Set Form Field can set a widget of this kind.
+pub fn form_field_kind(kind: Kind) -> bool {
+    INPUTS.contains(&kind)
+}
 const LISTS: &[Kind] = &[Kind::ListView, Kind::GridView, Kind::DataTable, Kind::PaginatedDataTable, Kind::StaggeredView, Kind::Column];
 
 pub const CATEGORIES: &[&str] = &[
@@ -334,7 +341,7 @@ pub const CATALOG: &[ActionDef] = &[
     // Backend / database
     a("api_call", "API Call", "Backend/Database", "⇄", &[p("method", "Method", P::Choice(METHODS), "GET"), p("url", "URL", P::Text, "https://"), p("headers", "Headers (one per line)", P::Multiline, ""), p("body", "Body", P::Multiline, "")], Some("apiResult")),
     a("create_document", "Create Document", "Backend/Database", "🗋", &[p("collection", "Collection", P::Text, "items"), p("fields", "Fields (name: value)", P::Multiline, "name: ")], Some("createdDocument")),
-    a("update_document", "Update Document", "Backend/Database", "🗋", &[p("document", "Document reference", P::Text, ""), p("fields", "Fields (name: value)", P::Multiline, "")], None),
+    a("update_document", "Update Document", "Backend/Database", "🗋", &[p("document", "Document reference", P::Text, ""), p("fields", "Fields (name: value)", P::Multiline, ""), p("collection", "Collection (typed fields)", P::Text, "")], None),
     a("delete_document", "Delete Document", "Backend/Database", "🗑", &[p("document", "Document reference", P::Text, "")], None),
     a("insert_row", "Insert Row", "Backend/Database", "▤", &[p("table", "Table", P::Text, "items"), p("fields", "Fields (name: value)", P::Multiline, "")], Some("insertedRow")),
     a("update_row", "Update Row", "Backend/Database", "▤", &[p("table", "Table", P::Text, "items"), p("filter", "Matching rows (filter)", P::Text, "id = 1"), p("fields", "Fields (name: value)", P::Multiline, "")], None),
@@ -439,7 +446,7 @@ pub const CATALOG: &[ActionDef] = &[
     // FFShaderAnimationAction (shaderAnimationProperties 0xbf8df0); the type labels are the
     // enum's names (START / STOP / RESET_SHADER_ANIMATION) in words.
     a("shader_animation", "Shader Animation", "Widgets", "✦", &[p("widget", "Choose Shader Widget", P::Widget(&[Kind::ShaderWrapper, Kind::ShaderFill]), ""), p("action", "Shader Animation Action Type", P::Choice(SHADER_ANIMATION_TYPES), "Start Shader Animation")], None),
-    a("walkthrough", "Walkthrough", "Widgets", "☞", &[p("action", "Action", P::Choice(&["Start", "Next", "Skip"]), "Start")], None),
+    a("walkthrough", "Walkthrough", "Widgets", "☞", &[p("action", "Action", P::Choice(&["Start", "Next", "Skip"]), "Start"), p("tour", "Walkthrough (empty: the first)", P::Text, "")], None),
     a("google_map", "Google Map", "Widgets", "🗺", &[p("widget", "Map", P::Widget(&[Kind::GoogleMap]), ""), p("latitude", "Latitude", P::Number, "48.8566"), p("longitude", "Longitude", P::Number, "2.3522"), p("zoom", "Zoom", P::Number, "12")], None),
     // State
     a("update_app_state", "Update App State", "State Management", "⧉", &[p("variable", "Field", P::AppVar, ""), p("op", "Update type", P::Choice(APP_OPS), "Set Value"), p("value", "Value", P::Text, "")], None),
@@ -491,7 +498,9 @@ pub const CATALOG: &[ActionDef] = &[
     a("stop_audio_recording", "Stop Audio Recording", "Media", "⏹", &[], Some("recordedAudio")),
     // Notifications
     a("trigger_push_notification", "Trigger Push Notification", "Notifications", "🔔", &[p("title", "Title", P::Text, ""), p("message", "Message", P::Text, ""), p("page", "Page to open", P::Page, "")], None),
-    a("onesignal", "OneSignal Notification", "Notifications", "🔔", &[p("title", "Title", P::Text, ""), p("message", "Message", P::Text, "")], None),
+    // FFOneSignalAction: Add User (its email and SMS subscriptions) or Delete User (strings "OneSignal action to add
+    // user.", "OneSignal action to delete user.").
+    a("onesignal", "OneSignal", "Notifications", "🔔", &[p("action", "Action", P::Choice(&["Add User", "Delete User"]), "Add User"), p("email", "Email Address", P::Text, ""), p("phone", "Phone Number", P::Text, "")], None),
     // Share
     a("share", "Share", "Share", "⇪", &[p("text", "Text or link", P::Text, ""), p("subject", "Subject", P::Text, "")], None),
     // GenerateCurrentPageLinkActionClass 0x244fc5c: "Generate Short Link" (FlutterFlow Dynamic Links), its Link Preview
@@ -517,7 +526,7 @@ pub const CATALOG: &[ActionDef] = &[
         p("chat", "Chat Document Variable", P::Text, ""),
     ], Some("groupChat")),
     // Integrations
-    a("stripe_payment", "Stripe Payment", "Integrations", "💳", &[p("amount", "Amount (cents)", P::Number, "1000"), p("currency", "Currency", P::Text, "usd"), p("description", "Description", P::Text, "")], Some("paymentId")),
+    a("stripe_payment", "Stripe Payment", "Integrations", "💳", &[p("amount", "Amount (cents)", P::Number, "1000"), p("currency", "Currency", P::Text, "usd"), p("description", "Description", P::Text, ""), p("email", "Customer Email (Required)", P::Text, "")], Some("paymentId")),
     a("braintree", "Braintree Payment", "Integrations", "💳", &[p("amount", "Amount", P::Number, "10"), p("currency", "Currency", P::Text, "USD")], Some("transactionId")),
     a("razorpay", "Razorpay Payment", "Integrations", "💳", &[p("amount", "Amount (paise)", P::Number, "1000"), p("currency", "Currency", P::Text, "INR")], Some("razorpayPaymentId")),
     a("revenuecat", "RevenueCat", "Integrations", "💰", &[p("action", "Action", P::Choice(&["Purchase", "Restore Purchases", "Get Offerings"]), "Purchase"), p("package", "Package id", P::Text, "")], Some("didPurchase")),
@@ -528,7 +537,7 @@ pub const CATALOG: &[ActionDef] = &[
     a("image_gen", "Generate Image", "AI", "🖼", &[p("prompt", "Prompt", P::Text, "")], Some("generatedImage")),
     a("video_gen", "Generate Video", "AI", "▶", &[p("prompt", "Prompt", P::Text, "")], Some("generatedVideo")),
     a("text_to_speech", "Text to Speech", "AI", "🔊", &[p("text", "Text", P::Text, "")], None),
-    a("speech_to_text", "Speech to Text", "AI", "🎙", &[], Some("transcript")),
+    a("speech_to_text", "Speech to Text", "AI", "🎙", &[p("audio", "Audio URL", P::Text, "")], Some("transcript")),
     // Custom code
     a("custom_action", "Custom Action", "Custom Code", "</>", &[p("name", "Action name", P::Text, "myCustomAction"), p("arguments", "Arguments (name: value)", P::Multiline, "")], Some("")),
     a("custom_function", "Custom Function", "Custom Code", "ƒ", &[p("name", "Function name", P::Text, "")], Some("")),
@@ -731,6 +740,9 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
             let need = |k: &str| c.get(k).trim().is_empty() || c.get(k).trim() == "https://";
             if crate::online_actions::handles(c) || c.kind == "upload_signature" {
                 v.extend(crate::online_actions::problems(c, project));
+            }
+            if crate::action_exports::KINDS.contains(&c.kind.as_str()) {
+                v.extend(crate::action_exports::problems(c, project));
             }
             match c.kind.as_str() {
                 "custom_action" | "custom_function" if crate::custom::find(project, if c.kind == "custom_action" { "Actions" } else { "Functions" }, c.get("name")).is_none() => v.push(format!("{label} has no definition selected")),
@@ -1287,6 +1299,9 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
     if let Some(lines) = crate::online_actions::dart_lines(c, project, &out) {
         return lines;
     }
+    if let Some(lines) = crate::action_exports::dart_lines(c, project, &out) {
+        return lines;
+    }
     match c.kind.as_str() {
         "navigate_to" => {
             let Some(p) = page("page") else { return vec!["// Navigate To: no page selected".into()] };
@@ -1664,14 +1679,8 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
                 None => vec![format!("// Execute Callback: {} (a component's callback parameter)", ident(name))],
             }
         }
-        _ => {
-            let args: Vec<String> = c.params.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| format!("{k}: {}", v.replace('\n', " "))).collect();
-            let mut v = vec![format!("// {label}({})  — needs its online service set up in the exported project", args.join(", "))];
-            if def(&c.kind).and_then(|d| d.output).is_some() && !c.output.is_empty() {
-                v.push(format!("dynamic {out};"));
-            }
-            v
-        }
+        // Every catalogue action has its Dart above (test every_catalogue_action_exports_code).
+        _ => vec![],
     }
 }
 
