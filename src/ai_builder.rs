@@ -1275,6 +1275,24 @@ pub fn project_diff(a: &crate::model::Project, b: &crate::model::Project) -> Str
     if a.data_types != b.data_types {
         parts.push("data types".into());
     }
+    // The project's own settings, each by name (`show_nav_bar: false → true`), not only "settings".
+    let (va, vb) = (serde_json::to_value(a).unwrap_or_default(), serde_json::to_value(b).unwrap_or_default());
+    let empty = serde_json::Map::new();
+    let (oa, ob) = (va.as_object().unwrap_or(&empty), vb.as_object().unwrap_or(&empty));
+    let mut keys: Vec<&String> = oa.keys().chain(ob.keys()).filter(|k| !["pages", "components", "app_state", "data_types"].contains(&k.as_str())).collect();
+    keys.sort();
+    keys.dedup();
+    for k in keys {
+        let (x, y) = (oa.get(k), ob.get(k));
+        if x == y {
+            continue;
+        }
+        let scalar = |v: Option<&serde_json::Value>| v.filter(|v| !v.is_object() && !v.is_array()).map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string()));
+        match (scalar(x), scalar(y)) {
+            (Some(x), Some(y)) if x.chars().count() + y.chars().count() < 60 => parts.push(format!("{k}: {x} → {y}")),
+            _ => parts.push(k.clone()),
+        }
+    }
     if parts.is_empty() { "settings".into() } else { parts.join("; ") }
 }
 
@@ -1501,14 +1519,24 @@ pub fn send_generation(app: &mut FlowApp, ctx: &egui::Context) {
 
 /// What the agent is sent for one message: the turn's rules for `mode` (`plan`, or editing), the project's skills,
 /// then the person's request. Err: a project skill is invalid.
-pub fn turn_prompt(project: &crate::model::Project, prompt: &str, mode: &str) -> Result<String, String> {
+/// `export_note`: what the message says when the code couldn't be exported at the start of the turn.
+pub fn turn_prompt(project: &crate::model::Project, prompt: &str, mode: &str, export_note: Option<&str>) -> Result<String, String> {
     let contract = if mode == "plan" {
         "Inspect the editable builder project with read-only tools and explain your proposed changes. Keep the project unchanged during this planning turn."
     } else {
         "Apply requested changes directly to the editable builder project: edit the page and component Dart files of flowcraft/dsl/ and apply them with --apply-dart (see AGENTS.md), or use the flutterflow_ai tools or flowcraft/project.json. Publish a first useful page/widget change early, then refine it; changes appear live in the builder. Keep UI in the builder project. Validate with --check-dart and --check-project from AGENTS.md. For builder-only edits, skip Flutter dependency installs, analysis and builds. Preview and Local Run are available to the person after generation; finish this turn after applying and checking the changes. Never start flutter run, a server, a watcher or another persistent command during this turn."
     };
     let skill_context = crate::skills::agent_context(project)?;
-    Ok(format!("{contract}\n{skill_context}\nUser request\n\n{prompt}"))
+    let note = export_note.map(|n| format!("{n}\n")).unwrap_or_default();
+    Ok(format!("{contract}\n{note}{skill_context}\nUser request\n\n{prompt}"))
+}
+
+/// The turn's word on a project that couldn't be exported at its start (`prepare_turn`): lib/ is missing or stale,
+/// and why (T7 bench: the agent searched lib/ and pubspec.yaml that weren't there). None when the export went well.
+pub fn export_note(export: &Result<TurnExport, String>) -> Option<String> {
+    let e = export.as_ref().err()?;
+    let first: String = e.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(300).collect();
+    Some(format!("Note: FlowCraft couldn't export the code at the start of this turn ({first}), so lib/ and pubspec.yaml are missing or out of date: don't read or search them. Work on the builder's project (flowcraft/dsl/, flowcraft/project.json, the MCP tools); its problems, already there before your turn, are in flowcraft/known-issues.txt."))
 }
 
 /// The code exported for a turn (`prepare_turn`).
@@ -1618,7 +1646,7 @@ fn send_turn(app: &mut FlowApp, ctx: &egui::Context, once: &[String], require_ch
         None => path_env(),
     };
     let flutter_root = flutter.as_ref().map(|(r, _)| r.display().to_string()).unwrap_or_default();
-    let context_prompt = match turn_prompt(&app.project, &prompt, &mode) {
+    let context_prompt = match turn_prompt(&app.project, &prompt, &mode, export_note(&prepared.export).as_deref()) {
         Ok(text) => text,
         Err(error) => { app.ai.chat.lock().unwrap().push(line(Role::Error,error)); return; },
     };
@@ -2784,6 +2812,13 @@ mod tests {
         let pg = p.pages.last().unwrap();
         assert!(pg.id != 0 && pg.route == "/booking" && pg.root.children.len() == 2 && pg.root.children[0].props.text == "Book an appointment");
         assert!(project_diff(&cur, &p).contains("added Booking"));
+        // A project setting is said by name (T7 bench, 9: the bottom bar switched on was only "settings").
+        let mut nav = cur.clone();
+        nav.show_nav_bar = !cur.show_nav_bar;
+        assert_eq!(project_diff(&cur, &nav), format!("show_nav_bar: {} → {}", cur.show_nav_bar, nav.show_nav_bar));
+        nav.name = format!("{} 2", cur.name);
+        let said = project_diff(&cur, &nav);
+        assert!(said.starts_with(&format!("name: {} → {} 2; ", cur.name, cur.name)) && said.contains("show_nav_bar: "), "{said}");
         assert!(crate::codegen::all_files(&p).iter().any(|f| f.path.contains("booking")));
         // unknown widgets are refused with a clear reason, and the project stays as it was
         let mut bad = serde_json::to_value(&cur).unwrap();
@@ -2923,6 +2958,12 @@ mod check_tests {
         let dir = agent_dir("no-export");
         let p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/ai_small.json").unwrap()).unwrap();
         let prepared = prepare_turn(&dir, &p, None).unwrap();
+        // The turn's message says that lib/ is missing or stale, and why (T7 bench: the agent searched lib/).
+        let note = export_note(&prepared.export).expect("a note");
+        let prompt = turn_prompt(&p, "Fix the errors", "edit", Some(&note)).unwrap();
+        assert!(note.starts_with("Note: FlowCraft couldn't export the code at the start of this turn (") && note.contains("lib/ and pubspec.yaml are missing or out of date"), "{note}");
+        assert!(prompt.contains(&note) && prompt.ends_with("User request\n\nFix the errors"), "{prompt}");
+        assert!(!turn_prompt(&p, "x", "edit", None).unwrap().contains("Note: FlowCraft"));
         let e = prepared.export.err().expect("ai_small doesn't export");
         assert!(e.contains("Select an existing data source"), "{e}");
         let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
@@ -2939,7 +2980,9 @@ mod check_tests {
         // A project that exports gets its code too.
         let dir = agent_dir("export");
         let tasks = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tasks.json").unwrap()).unwrap();
-        let export = prepare_turn(&dir, &tasks, None).unwrap().export.unwrap();
+        let export = prepare_turn(&dir, &tasks, None).unwrap().export;
+        assert!(export_note(&export).is_none());
+        let export = export.unwrap();
         assert!(export.first && export.files > 0 && dir.join("pubspec.yaml").exists() && dir.join("lib/main.dart").exists());
         assert!(!prepare_turn(&dir, &tasks, None).unwrap().export.unwrap().first);
         let _ = std::fs::remove_dir_all(&dir);
