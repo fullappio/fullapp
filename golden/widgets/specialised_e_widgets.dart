@@ -963,7 +963,7 @@ class _FFCalendarState extends State<FFCalendar> {
 /// Google Map (right/googlemap): google_maps_flutter with the panel's settings; the map styles
 /// are the original's (Silver, Retro, Dark, Night, Aubergine).
 class FFGoogleMap extends StatefulWidget {
-  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.centerOnMarkerTap = true, this.onCameraIdle});
+  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle});
   final double lat;
   final double lng;
   final double zoom;
@@ -981,6 +981,8 @@ class FFGoogleMap extends StatefulWidget {
   final bool traffic;
   final List<LatLng> markers;
   final double markerHue;
+  /// Marker Icon "Asset": the markers' picture (an asset of the app); the hue's default marker until it is loaded.
+  final String? markerImage;
   final bool centerOnMarkerTap;
   final VoidCallback? onCameraIdle;
 
@@ -990,6 +992,28 @@ class FFGoogleMap extends StatefulWidget {
 
 class _FFGoogleMapState extends State<FFGoogleMap> {
   gm.GoogleMapController? _controller;
+  gm.BitmapDescriptor? _markerImage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMarkerImage();
+  }
+
+  @override
+  void didUpdateWidget(FFGoogleMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.markerImage != widget.markerImage) _loadMarkerImage();
+  }
+
+  void _loadMarkerImage() {
+    final image = widget.markerImage;
+    _markerImage = null;
+    if (image == null) return;
+    gm.BitmapDescriptor.asset(const ImageConfiguration(size: Size.square(48)), image).then((icon) {
+      if (mounted && widget.markerImage == image) setState(() => _markerImage = icon);
+    });
+  }
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -1005,7 +1029,7 @@ class _FFGoogleMapState extends State<FFGoogleMap> {
               gm.Marker(
                 markerId: gm.MarkerId('marker_$i'),
                 position: gm.LatLng(widget.markers[i].latitude, widget.markers[i].longitude),
-                icon: gm.BitmapDescriptor.defaultMarkerWithHue(widget.markerHue),
+                icon: _markerImage ?? gm.BitmapDescriptor.defaultMarkerWithHue(widget.markerHue),
                 onTap: widget.centerOnMarkerTap ? () => _controller?.animateCamera(gm.CameraUpdate.newLatLng(gm.LatLng(widget.markers[i].latitude, widget.markers[i].longitude))) : null,
               ),
           },

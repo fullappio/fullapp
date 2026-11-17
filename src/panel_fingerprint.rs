@@ -66,8 +66,11 @@ mod tests {
             };
             crate::rive_file::preset(&path, state);
         }
-        // The variables a Google Map's marker sources offer (LatLng ones, lists for Multiple).
+        // The variables a Google Map's marker sources offer (LatLng ones, lists for Multiple), and its Marker Image, an
+        // asset of the project.
         if node.kind == Kind::GoogleMap {
+            let image = crate::widget_specs::text(&node.props, Kind::GoogleMap, "marker_image");
+            if image.starts_with("assets/") { project.assets.push(image); }
             project.app_state.push(Variable::new("spot", VarType::LatLng, "13.1, -59.6"));
             let mut spots = Variable::new("spots", VarType::LatLng, "");
             spots.is_list = true;
@@ -2684,7 +2687,8 @@ mod tests {
     /// The GoogleMap panel before it moved to the registry: new; each Num Markers / Marker Type pair (a single LatLng,
     /// Document and Data Type; multiple of each); every other option changed (an asset icon, a colour, the map type and
     /// style, the centre, the zoom, every switch); an emptied centre and zoom; every ⚙ (its section has no size row);
-    /// the marker's "Set from Variable" menu open (the harness gives this widget LatLng variables).
+    /// the marker's "Set from Variable" menu open (the harness gives this widget LatLng variables); an asset icon with
+    /// its Marker Image chosen (decided 17/11).
     fn google_map_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::GoogleMap, |_| {}), &[]),
@@ -2706,6 +2710,7 @@ mod tests {
                 }
             }), &[]),
             ("marker_menu", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")])), &["Set from Variable"]),
+            ("marker_image", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Asset"), ("marker_image", "assets/pin_0123456789abcdef.png")])), &[]),
         ];
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
