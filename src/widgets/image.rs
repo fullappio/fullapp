@@ -210,9 +210,14 @@ static CIRCLE_PANEL: [Row; 6] = [
 ];
 
 /// Diameter ⚙ with PX | % and ∞ (∞ isn't kept); the height follows it.
+/// Diameter: the width; a new diameter is the height too. Drawing it changes nothing (a circle whose height differs,
+/// from the agent or an import, keeps it until the diameter is changed).
 fn diameter(ui: &mut Ui, ctx: &mut PanelCtx) {
+    let before = ctx.props.width;
     super::panel::width_cell(ui, ctx, "img-diameter", "Diameter");
-    ctx.props.height = ctx.props.width;
+    if ctx.props.width != before {
+        ctx.props.height = ctx.props.width;
+    }
 }
 
 /// Network or Asset: Asset takes the project's first image asset, Network clears the path.

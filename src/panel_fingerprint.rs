@@ -223,6 +223,31 @@ mod tests {
         }
     }
 
+    /// Selecting a CircleImage whose height differs from its width (the agent, an import) and drawing its panel
+    /// leaves the project as it is.
+    #[test]
+    fn drawing_a_circle_panel_changes_nothing() {
+        let size = [1500.0, 9000.0];
+        let mut node = Node::new(Kind::CircleImage);
+        node.props.width = 80.0;
+        node.props.height = 50.0;
+        let id = node.id;
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Panels");
+        project.pages[0].root.children.push(node);
+        app.open_project(project, None);
+        app.left = LeftTab::Pages;
+        app.selected = Some(id);
+        app.right = RightTab::Properties;
+        for _ in 0..3 {
+            crate::audit::ui_test::frame(&ctx, &mut app, size, vec![]);
+        }
+        let p = props(&app, id);
+        assert_eq!((p.width, p.height), (80.0, 50.0));
+    }
+
     /// Clicking in the registry's Text panel changes the Text: italic, centre alignment, Selectable.
     #[test]
     fn panel_edits_reach_the_text() {
