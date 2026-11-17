@@ -294,6 +294,28 @@ pub fn preset(ctx: &Context, source: &str, state: ImageState) {
     cache(ctx).lock().unwrap().insert(source.into(), (Instant::now(), state));
 }
 
+/// The T6 bench's network (`canvas_t6`): `https://t6.flowcraft.test/<file>` is `<dir>/<file>`, as the Flutter test's
+/// `HttpOverrides` serve it (golden/canvas/test/canvas_test.dart).
+static TEST_NETWORK: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+#[cfg(test)]
+pub fn set_test_network(dir: Option<std::path::PathBuf>) {
+    *TEST_NETWORK.lock().unwrap() = dir;
+}
+
+/// The file the bench serves for `source` while its network is on: the file of one of its addresses, a path that
+/// doesn't exist for any other web address (the Flutter test answers 404).
+pub fn test_network_file(source: &str) -> Option<std::path::PathBuf> {
+    if !(source.starts_with("http://") || source.starts_with("https://")) {
+        return None;
+    }
+    let dir = TEST_NETWORK.lock().ok()?.clone()?;
+    Some(match source.strip_prefix("https://t6.flowcraft.test/") {
+        Some(rest) => dir.join(rest),
+        None => dir.join("not-served"),
+    })
+}
+
 pub fn load(ctx: &Context, source: &str) -> ImageState {
     let cache = cache(ctx);
     {
@@ -332,6 +354,11 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
             }
             Err(e) => ImageState::Error(e),
         };
+    if let Some(file) = test_network_file(source) {
+        let state = finish(std::fs::read(&file).map_err(|e| e.to_string()), ctx);
+        cache.lock().unwrap().insert(source.into(), (Instant::now(), state.clone()));
+        return state;
+    }
     if is_remote(source) {
         let source = source.to_owned();
         let ctx = ctx.clone();

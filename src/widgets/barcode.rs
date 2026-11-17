@@ -154,7 +154,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         cx.text.shape(&spec)
     };
     let mut texts: Vec<Arc<dyn ShapedText>> = Vec::new();
-    let error = match codes::make(code, &data, 200.0, 100.0, draw_text, 14.0, 5.0) {
+    let error: Option<sketch::SketchFn> = match codes::make(code, &data, 200.0, 100.0, draw_text, 14.0, 5.0) {
         Ok(elements) => {
             for e in elements {
                 if let Element::Text { text, align, .. } = e {
@@ -168,27 +168,12 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             }
             None
         }
-        Err(message) => {
-            let span = Span { text: message, font_family: "monospace".into(), font_size: 14.0, font_weight: 700, color: Some(0xFFFF_FF66), ..Span::default() };
-            Some(shape(cx, span, TextAlign::Left))
-        }
+        Err(message) => Some(reserved::error_painter(cx, message)),
     };
     let painter: sketch::SketchFn = std::rc::Rc::new(move |rect: Rect| {
         let mut ops = Vec::new();
-        if let Some(message) = &error {
-            // RenderErrorBox.paint.
-            ops.push(sketch::rect(rect, 0xF090_0000));
-            let (mut width, mut left, mut top) = (rect.w, 0.0, 0.0);
-            if width > 64.0 + 200.0 + 64.0 {
-                width -= 128.0;
-                left += 64.0;
-            }
-            let lines = message.layout(width);
-            if rect.h > 96.0 + lines.height() + 12.0 {
-                top += 96.0;
-            }
-            ops.push(Op::Text { origin: Offset::new(rect.x + left, rect.y + top), lines });
-            return ops;
+        if let Some(error) = &error {
+            return error(rect);
         }
         let Ok(elements) = codes::make(code, &data, rect.w, rect.h, draw_text, 14.0, 5.0) else { return ops };
         let mut t = texts.iter();

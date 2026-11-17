@@ -130,6 +130,30 @@ pub fn image(cx: &mut BuildCx, url: &str, w: Option<f64>, h: Option<f64>, fit: c
     compose::proxy(&mut cx.tree, super::tree::Paint::Clip { radius: (radius > 0.0).then_some([radius; 4]), oval: false }, Some(b), "ClipRRect")
 }
 
+/// `RenderErrorBox.paint` in debug (an `ErrorWidget`, a package's error): dark red, the message in bold yellow
+/// `monospace` 14, padded (64, 96, 64, 12) once the box has the room.
+pub fn error_painter(cx: &BuildCx, message: String) -> super::sketch::SketchFn {
+    use super::geom::{Offset, Rect};
+    use super::text::{ParagraphSpec, Span, TextAlign};
+    let span = Span { text: message, font_family: "monospace".into(), font_size: 14.0, font_weight: 700, color: Some(0xFFFF_FF66), ..Span::default() };
+    let mut spec = ParagraphSpec::new(vec![span]);
+    spec.align = TextAlign::Left;
+    spec.text_scale = cx.media.text_scale;
+    let shaped = cx.text.shape(&spec);
+    Rc::new(move |rect: Rect| {
+        let (mut width, mut left, mut top) = (rect.w, 0.0, 0.0);
+        if width > 64.0 + 200.0 + 64.0 {
+            width -= 128.0;
+            left += 64.0;
+        }
+        let lines = shaped.layout(width);
+        if rect.h > 96.0 + lines.height() + 12.0 {
+            top += 96.0;
+        }
+        vec![super::sketch::rect(rect, 0xF090_0000), super::paint::Op::Text { origin: Offset::new(rect.x + left, rect.y + top), lines }]
+    })
+}
+
 /// One axis of a [`RuleBox`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Dim {

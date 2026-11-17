@@ -259,6 +259,20 @@ pub fn build_lottie(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout:
     use crate::layout::{compose, prim::Prim, reserved};
     let p = &n.props;
     let (w, h) = (reserved::sheet_dim(cx, p, n.kind, "w"), reserved::sheet_dim(cx, p, n.kind, "h"));
+    // A file that can't be loaded: `LottieBuilder` shows `SizedBox(width:, height:) › ErrorWidget(error)` in debug, the
+    // error `package:http`'s (`readBytes`: the status of the answer).
+    let path = cx.rt.resolve(&path(p, n.kind));
+    if cx.preview() && crate::lottie::load(&cx.ctx, &path).is_none() && crate::lottie::failed(&path) {
+        let message = if path.starts_with("http") {
+            format!("ClientException: Request to {path} failed with status 404: Not Found., uri={path}")
+        } else {
+            format!("Unable to load asset: \"{path}\".")
+        };
+        let painter = reserved::error_painter(cx, message);
+        let b = compose::leaf(&mut cx.tree, crate::layout::prim::LeafRule::Biggest);
+        cx.special.insert(b, crate::layout::build::Special::Sketch(painter));
+        return compose::sized_box(&mut cx.tree, w, h, Some(b));
+    }
     let b = compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(LottieBox { w, h })), None, "RenderLottie");
     reserved::painted(cx, n, b, 0)
 }
