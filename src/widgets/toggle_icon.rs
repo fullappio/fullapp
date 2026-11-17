@@ -5,6 +5,7 @@
 use super::icon::{icon_call, ICON_HELP};
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
+use crate::bindings::Source;
 use crate::codegen::Gen;
 use crate::dart::Call;
 use crate::model::{ColorRef, Kind, Node, Trigger, VarType};
@@ -111,10 +112,16 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let f = &p.form;
     let value = crate::bindings::dart_value(g.project, p, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, p.checked));
+    // Toggle Value from an app, page or component state variable: the tap toggles that variable, which `value`
+    // reads (the original: "ToggleIcon requires its value to be set from a Firestore or Local State variable.").
+    let toggled = p.bindings.get("checked")
+        .filter(|b| matches!(b.source, Source::AppState | Source::PageState | Source::ComponentState) && b.operation.is_empty())
+        .map(|_| format!("safeSetState(() => {value} = !{value});"))
+        .unwrap_or_else(|| format!("safeSetState(() {{ _ffValues['{}'] = !(_ffValues['{}'] as bool? ?? {}); }});", n.id, n.id, p.checked));
     let actions: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnToggle).flat_map(|f| f.actions.clone()).collect();
     let on_pressed = g.block(ind + 1, |g, at| {
         g.line(at, "onPressed: () async {");
-        g.line(at + 1, &format!("safeSetState(() {{ _ffValues['{}'] = !(_ffValues['{}'] as bool? ?? {}); }});", n.id, n.id, p.checked));
+        g.line(at + 1, &toggled);
         g.actions(at + 1, &actions);
         g.line(at, "},");
     });
@@ -159,5 +166,23 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("ToggleIcon(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onPressed: () async {{\n                safeSetState(() {{ _ffValues['{id}'] = !(_ffValues['{id}'] as bool? ?? true); }});\n              }},\n              onIcon: Icon(Icons.favorite, color: Color(0xFFFF5722), size: 24.0),\n              offIcon: Icon(Icons.favorite_border, color: Colors.transparent, size: 18.0),\n            ),");
         assert!(code.contains(&expected), "{code}");
+    }
+
+    /// Bound to an app or page state variable, a tap toggles that variable (which `value` reads); bound to something
+    /// that can't be written (a page parameter), it toggles its own value as an unbound one does.
+    #[test]
+    fn a_bound_toggle_flips_its_variable() {
+        let mut p = Project::blank("Toggle");
+        p.app_state.push(crate::model::Variable::new("liked", crate::model::VarType::Boolean, "false"));
+        p.pages[0].state.push(crate::model::Variable::new("open", crate::model::VarType::Boolean, "false"));
+        let bound = |source: &str, name: &str| {
+            let mut n = Node::new(Kind::ToggleIcon);
+            n.props.bindings.insert("checked".into(), serde_json::from_value(serde_json::json!({ "source": source, "name": name, "ty": "Boolean" })).unwrap());
+            n
+        };
+        p.pages[0].root.children.extend([bound("AppState", "liked"), bound("PageState", "open")]);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("value: FFAppState().liked,\n              onPressed: () async {\n                safeSetState(() => FFAppState().liked = !FFAppState().liked);\n"), "{code}");
+        assert!(code.contains("value: open,\n              onPressed: () async {\n                safeSetState(() => open = !open);\n"), "{code}");
     }
 }
