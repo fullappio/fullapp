@@ -268,7 +268,7 @@ class FFCreditCardForm extends StatelessWidget {
 }
 
 class FFButtonOptions {
-  const FFButtonOptions({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines});
+  const FFButtonOptions({this.width, this.height, this.padding, this.color, this.textStyle, this.elevation, this.borderSide, this.borderRadius, this.iconColor, this.iconPadding, this.iconAlignment, this.disabledColor, this.disabledTextColor, this.hoverColor, this.hoverTextColor, this.hoverBorderSide, this.hoverElevation, this.maxLines, this.textOverflow});
   final BorderSide? hoverBorderSide;
   final double? hoverElevation;
   final Color? iconColor;
@@ -287,6 +287,7 @@ class FFButtonOptions {
   final BorderSide? borderSide;
   final BorderRadius? borderRadius;
   final int? maxLines;
+  final TextOverflow? textOverflow;
 }
 
 class FFButtonWidget extends StatefulWidget {
@@ -336,7 +337,7 @@ class _FFButtonWidgetState extends State<FFButtonWidget> {
     );
     final Widget label = loading
         ? SizedBox(width: 23, height: 23, child: CircularProgressIndicator(strokeWidth: 2, color: options.textStyle?.color))
-        : Text(widget.text, style: options.textStyle, maxLines: options.maxLines);
+        : Text(widget.text, style: options.textStyle, maxLines: options.maxLines, overflow: options.textOverflow);
     Widget? icon = widget.icon;
     if (icon != null && options.iconColor != null) icon = IconTheme.merge(data: IconThemeData(color: options.iconColor), child: icon);
     if (icon != null && options.iconPadding != null) icon = Padding(padding: options.iconPadding!, child: icon);

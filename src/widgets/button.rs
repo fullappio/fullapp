@@ -52,7 +52,7 @@ static PROPS: [PropSpec; 35] = [
     LETTER_SPACING,
     LINE_HEIGHT,
     SHADOWS,
-    PropSpec { help: "shown in the panel; the button's text doesn't take it", ..OVERFLOW },
+    PropSpec { help: "the button's text (FFButtonOptions' textOverflow)", ..OVERFLOW },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "a Material icon name, \"fa:<name>\" for Font Awesome, or empty for no icon", binding: Some("icon"), fields: &["icon"],
         get: |p| json!(p.icon), set: |p, v| { p.icon = from("icon", v)?; Ok(()) } },
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
@@ -343,6 +343,7 @@ fn options(g: &Gen, n: &Node) -> Call {
         .arg("padding", edge(&p.padding))
         .arg("color", g.bound_color(p, "fill", &p.fill))
         .arg("textStyle", text_style(g, n))
+        .arg_if(p.text_overflow.is_some(), "textOverflow", || p.text_overflow.map(|m| m.dart()).unwrap_or_default().into())
         .arg("elevation", format!("{:.1}", g.number(p, "elevation", p.elevation)))
         .arg_if(p.border_width > 0.0 || p.bindings.contains_key("border_width"), "borderSide", || {
             format!("BorderSide(color: {}, width: {:.1})", g.bound_color(p, "border_color", &p.border_color), g.number(p, "border_width", p.border_width))
@@ -435,5 +436,19 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w600),"), "{code}");
         assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontWeight: FontWeight.w300),"), "{code}");
+    }
+
+    /// Text Overflow Replacement is the button text's overflow (FFButtonOptions' textOverflow, which the helper's
+    /// Text takes).
+    #[test]
+    fn text_overflow_is_exported() {
+        let mut p = Project::blank("Button");
+        let mut button = Node::new(Kind::Button);
+        button.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        p.pages[0].root.children.push(button);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains("override(color: Color(0xFFFFFFFF)),\n                textOverflow: TextOverflow.ellipsis,\n"), "{code}");
+        let helper = crate::codegen::all_files(&p).into_iter().find(|f| f.path.ends_with("flutter_flow_widgets.dart")).unwrap().text;
+        assert!(helper.contains("final TextOverflow? textOverflow;") && helper.contains("overflow: options.textOverflow"), "{helper}");
     }
 }
