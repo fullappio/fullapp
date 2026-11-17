@@ -904,31 +904,29 @@ maintainState: true,
               ),
             ),
             Expanded(flex: 1, child:
-              SizedBox(width: (FFAppState().value).toDouble(), height: null, child:
-                Container(
-                  width: (FFAppState().value).toDouble(),
-                  color: FFAppState().tint,
-                  child: ExpandableNotifier(
-                    controller: _ffExpandableControllers['7204'] ??= ExpandableController(initialExpanded: FFAppState().flag),
-                    child: ExpandablePanel(
-                      header: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleMedium),
-                      collapsed: Container(),
-                      expanded: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                        ],
-                      ),
-                      theme: ExpandableThemeData(
-                        tapHeaderToExpand: true,
-                        tapBodyToExpand: FFAppState().flag,
-                        tapBodyToCollapse: false,
-                        headerAlignment: ExpandablePanelHeaderAlignment.center,
-                        hasIcon: FFAppState().flag,
-                        expandIcon: Icons.expand_more,
-                        collapseIcon: Icons.expand_less,
-                        iconSize: (FFAppState().value).toDouble(),
-                        iconColor: FFAppState().tint,
-                      ),
+              Container(
+                width: (FFAppState().value).toDouble(),
+                color: FFAppState().tint,
+                child: ExpandableNotifier(
+                  controller: _ffExpandableControllers['7204'] ??= ExpandableController(initialExpanded: FFAppState().flag),
+                  child: ExpandablePanel(
+                    header: Text(FFAppState().name, style: FlutterFlowTheme.of(context).titleMedium),
+                    collapsed: Container(),
+                    expanded: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                      ],
+                    ),
+                    theme: ExpandableThemeData(
+                      tapHeaderToExpand: true,
+                      tapBodyToExpand: FFAppState().flag,
+                      tapBodyToCollapse: false,
+                      headerAlignment: ExpandablePanelHeaderAlignment.center,
+                      hasIcon: FFAppState().flag,
+                      expandIcon: Icons.expand_more,
+                      collapseIcon: Icons.expand_less,
+                      iconSize: (FFAppState().value).toDouble(),
+                      iconColor: FFAppState().tint,
                     ),
                   ),
                 ),

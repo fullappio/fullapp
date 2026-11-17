@@ -83,9 +83,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
           children: <Widget>[
             FFEmbed(kind: 'Live broadcast', url: '', height: 200.0),
             FFEmbed(kind: 'Live broadcast', url: '', height: 320.5),
-            SizedBox(width: null, height: (FFAppState().value).toDouble(), child:
-              FFEmbed(kind: 'Live broadcast', url: '', height: (FFAppState().value).toDouble()),
-            ),
+            FFEmbed(kind: 'Live broadcast', url: '', height: (FFAppState().value).toDouble()),
             FFEmbed(kind: 'Live broadcast', url: '', height: double.infinity),
             FFEmbed(kind: 'Ad banner', url: '', width: double.infinity, height: 50.0),
             FFEmbed(kind: 'Ad banner', url: '', width: 320.0, height: 90.0),
