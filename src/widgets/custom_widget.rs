@@ -25,6 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules,
     panel: &PANEL,
     sections: &SECTIONS,
+    build: None,
 };
 
 static PROPS: [PropSpec; 3] = [

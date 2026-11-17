@@ -22,6 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The selected text style and the layout (right/strips/radiobutton), drawn after the text block.

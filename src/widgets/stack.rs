@@ -15,6 +15,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::rules::multi_child,
     panel: &PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 /// AlignmentDirectional's constants (a PageView's indicatorAlignment too), row by row (y = -1, 0, 1), each from start to end (x = -1, 0, 1).
@@ -45,6 +46,24 @@ pub(super) const ALIGNMENT: PropSpec =
 static PANEL: [Row; 2] = [Row::Editor(Editor::Size), Row::Labeled("Default Child Alignment", "", Editor::AlignGrid)];
 
 /// `Stack(alignment: …, children: …)`. `ind` is where the call is written (crate::codegen::Gen::children_block).
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5): [Container(width, height) = ConstrainedBox] ›
+/// Stack(alignment, fit: loose, clip: hardEdge).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::Alignment;
+    use crate::layout::prim::StackSpec;
+    let p = &n.props;
+    let children = cx.children(n);
+    let spec = StackSpec { alignment: Alignment::new(p.align.x as f64, p.align.y as f64), ..StackSpec::default() };
+    let stack = compose::stack(&mut cx.tree, spec, &children);
+    let width = (!p.bindings.contains_key("width")).then(|| cx.dimension(p, "width", p.width_mode, p.width)).flatten();
+    let height = (!p.bindings.contains_key("height")).then(|| cx.dimension(p, "height", p.height_mode, p.height)).flatten();
+    if width.is_none() && height.is_none() {
+        return stack;
+    }
+    compose::container(&mut cx.tree, ContainerSpec { width, height, child: Some(stack), ..ContainerSpec::default() })
+}
+
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     // Width and Height of Stack Properties (right/strips/stack): the Stack in a Container of that size, as the

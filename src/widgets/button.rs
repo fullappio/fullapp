@@ -25,6 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &SECTIONS,
+    build: None,
 };
 
 const ICON_ALIGNMENTS: &[&str] = &["start", "end"];

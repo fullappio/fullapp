@@ -17,6 +17,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static LIST_TILE: WidgetSpec = WidgetSpec {
@@ -26,6 +27,7 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &TILE_PANEL,
     sections: &list_tile::SECTIONS,
+    build: None,
 };
 
 const ACTIVE_TRACK_COLOR: PropSpec = PropSpec { name: "activeTrackColor", label: "Active Track Color", ty: PropType::Color, optional: true, help: "the track while on", binding: Some("active_track"),

@@ -29,6 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The Google Map rows (right/strips/googlemap), drawn by right::spec_ui.

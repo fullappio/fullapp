@@ -15,6 +15,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 pub(super) const COLOR: PropSpec = PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
@@ -100,6 +101,35 @@ fn line_style(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
 }
 
 /// The Divider itself, in a SizedBox when it has a width.
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5), with Material's `Divider.build`
+/// (material/divider.dart): [SizedBox(width: lineWidth)] › SizedBox(height: height ?? 16) › Center ›
+/// Container(height: thickness, margin: indent / endIndent, bottom border of the thickness). Unbounded across (in a
+/// Row) it is 0 wide, as in the app. The styled (dashed, dotted) one takes the same room.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::Edges;
+    use crate::layout::tree::{Border, BorderSide, Decoration};
+    let p = &n.props;
+    let f = &p.form;
+    let thickness = p.border_width as f64;
+    // No `height:` while it equals the thickness: Material 3's space, 16.
+    let height = if p.bindings.contains_key("height") || p.height != p.border_width { p.height as f64 } else { 16.0 };
+    let side = BorderSide::solid(thickness, cx.color(&p.color));
+    let line = compose::container(&mut cx.tree, ContainerSpec {
+        height: Some(thickness),
+        margin: Some(Edges::ltrb(f.indent.unwrap_or(0.0) as f64, 0.0, f.end_indent.unwrap_or(0.0) as f64, 0.0)),
+        decoration: Some(Decoration { border: Some(Border { bottom: side, ..Border::default() }), ..Decoration::default() }),
+        ..ContainerSpec::default()
+    });
+    let centered = compose::center(&mut cx.tree, Some(line));
+    let mut b = compose::sized_box(&mut cx.tree, None, Some(height), Some(centered));
+    cx.tree.node_mut(b).origin.flutter = "Divider";
+    if let Some(w) = f.line_width {
+        b = compose::sized_box(&mut cx.tree, Some(w as f64), None, Some(b));
+    }
+    b
+}
+
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let f = &p.form;

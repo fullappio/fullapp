@@ -30,6 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &list_tile::PANEL,
     sections: &list_tile::LIST_TILE_SECTIONS,
+    build: None,
 };
 
 pub static ACTION: WidgetSpec = WidgetSpec {
@@ -39,6 +40,7 @@ pub static ACTION: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &[],
     sections: &ACTION_SECTIONS,
+    build: None,
 };
 
 // Not `label` (Flutter's name): the stored `label` is another field (a subtitle, a URL…).

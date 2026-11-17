@@ -24,6 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// A limit (Minimum, Maximum): unset or a whole number.

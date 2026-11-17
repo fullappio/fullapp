@@ -15,6 +15,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// What an icon prop takes.

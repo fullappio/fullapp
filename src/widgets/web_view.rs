@@ -23,6 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The WebView rows (right/strips/webview), drawn by right::spec_ui.

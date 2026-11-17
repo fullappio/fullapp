@@ -32,6 +32,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 // The text look rows of the chart axes (right/live/chart-xaxis-open).

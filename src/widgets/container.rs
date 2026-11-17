@@ -20,6 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 /// The panel's choices (label, Flutter name).
@@ -430,6 +431,89 @@ fn constraints(g: &Gen, p: &Props) -> Option<String> {
         Some(format!("{arg}: {value}"))
     }).collect();
     (!parts.is_empty()).then(|| format!("BoxConstraints({})", parts.join(", ")))
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5): [SafeArea → Padding(insets)] › Container
+/// (`layout::compose::container`: ConstrainedBox(tighten(width, height) of `constraints`) › DecoratedBox ›
+/// [ClipPath] › Padding(padding + border) › Align(alignment) › child; without child LimitedBox › ConstrainedBox
+/// (expand)). The animated one at rest is the same.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::{Alignment, Constraints, Edges};
+    use crate::layout::tree::{Border, BorderSide, BoxShadow, BoxShape, Decoration};
+    let p = &n.props;
+    let x = &p.container;
+    let child = n.children.first().map(|c| cx.child(c));
+    let limit = |key: &str| -> Option<f64> {
+        let v = limit(p, key);
+        if v == 0.0 {
+            return None;
+        }
+        if v.is_infinite() {
+            return Some(f64::INFINITY);
+        }
+        if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {
+            let screen = if key.ends_with("width") { cx.media.size.w } else { cx.media.size.h };
+            return Some(screen * ((v as f64 / 100.0) * 100.0).round() / 100.0);
+        }
+        Some(v as f64)
+    };
+    let (min_w, min_h, max_w, max_h) = (limit("min_width"), limit("min_height"), limit("max_width"), limit("max_height"));
+    let constraints = (min_w.is_some() || min_h.is_some() || max_w.is_some() || max_h.is_some()).then(|| Constraints {
+        min_w: min_w.unwrap_or(0.0),
+        max_w: max_w.unwrap_or(f64::INFINITY),
+        min_h: min_h.unwrap_or(0.0),
+        max_h: max_h.unwrap_or(f64::INFINITY),
+    });
+    // `BoxDecoration(…)` as `decoration()` writes it.
+    let rounded = p.radius > 0.0 || p.spec.contains_key("radii");
+    let radius = (!p.circular && rounded).then(|| match corners(p) {
+        // Stored topLeft, topRight, bottomLeft, bottomRight; the decoration takes them clockwise.
+        Some(v) => [v[0] as f64, v[1] as f64, v[3] as f64, v[2] as f64],
+        None => [p.radius as f64; 4],
+    });
+    let border = (p.border_width > 0.0).then(|| {
+        let side = BorderSide::solid(p.border_width as f64, cx.color(&p.border_color));
+        let on = |i: usize| if x.border_sides[i] { side } else { BorderSide::default() };
+        Border { top: on(0), right: on(1), bottom: on(2), left: on(3) }
+    });
+    let shadows = if p.elevation > 0.0 || x.box_shadow {
+        let elevation = if p.elevation > 0.0 { p.elevation } else { 2.0 } as f64;
+        vec![BoxShadow { color: 0x3300_0000, dx: 0.0, dy: elevation, blur_radius: elevation * 3.0, spread_radius: 0.0 }]
+    } else {
+        vec![]
+    };
+    let decoration = Decoration {
+        color: (!p.gradient).then(|| cx.color(&p.fill)),
+        border,
+        border_radius: radius,
+        shape: if p.circular { BoxShape::Circle } else { BoxShape::Rectangle },
+        shadows,
+        gradient: p.gradient.then(|| vec![cx.color(&p.fill), cx.color(&p.gradient_to)]),
+    };
+    let (width, height) = (cx.dimension(p, "width", p.width_mode, p.width), cx.dimension(p, "height", p.height_mode, p.height));
+    let mut b = compose::container(&mut cx.tree, ContainerSpec {
+        alignment: child.is_some().then(|| Alignment::new(p.align.x as f64, p.align.y as f64)),
+        padding: (p.padding != [0.0; 4]).then(|| crate::layout::wrap::edges(p.padding)),
+        decoration: Some(decoration),
+        width,
+        height,
+        constraints,
+        clip: x.clip,
+        child,
+        ..ContainerSpec::default()
+    });
+    cx.tree.node_mut(b).origin.flutter = if x.implicit_animated { "AnimatedContainer" } else { "Container" };
+    if x.safe_area {
+        // `SafeArea(top:, left:, right:, bottom:)`: the MediaQuery padding of the edges kept (all when unset).
+        let on: Vec<bool> = p.spec.get("safe_edges").map(|e| e.split(',').map(|v| v.trim() == "1").collect()).unwrap_or_default();
+        let at = |i: usize| on.get(i).copied().unwrap_or(true);
+        let m = cx.media.padding;
+        let insets = Edges::ltrb(if at(1) { m.left } else { 0.0 }, if at(0) { m.top } else { 0.0 }, if at(2) { m.right } else { 0.0 }, if at(3) { m.bottom } else { 0.0 });
+        b = compose::padding(&mut cx.tree, insets, Some(b));
+        cx.tree.node_mut(b).origin.flutter = "SafeArea";
+    }
+    b
 }
 
 /// `Container(…)` or `AnimatedContainer(…)`, in a SafeArea written at the same level when it has one. `ind` is where

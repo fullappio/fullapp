@@ -31,6 +31,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &SECTIONS,
+    build: None,
 };
 
 /// The custom label, hint and error styles (right/textfield), drawn by right::spec_ui in ranges: 0..4 in Label

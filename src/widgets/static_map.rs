@@ -23,6 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The Static Map rows (right/strips/staticmap), drawn by right::spec_ui.

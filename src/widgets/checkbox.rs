@@ -16,6 +16,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static LIST_TILE: WidgetSpec = WidgetSpec {
@@ -25,6 +26,7 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &TILE_PANEL,
     sections: &list_tile::SECTIONS,
+    build: None,
 };
 
 /// Visual Density: the panel's labels and Flutter's VisualDensity.

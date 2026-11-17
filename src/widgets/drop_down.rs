@@ -22,6 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The menu's rows (right/strips/dropdown), drawn by right::spec_ui in ranges: 0..5 after Disable Dropdown, then

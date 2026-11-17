@@ -25,6 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &LIST_TILE_SECTIONS,
+    build: None,
 };
 
 /// A ListTile's Content Padding while it isn't set.

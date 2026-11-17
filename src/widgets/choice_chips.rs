@@ -22,6 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &SECTIONS,
+    build: None,
 };
 
 /// Wrap alignment: the panel's labels and Flutter's WrapAlignment.

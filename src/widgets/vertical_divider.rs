@@ -16,6 +16,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 7] = [
@@ -36,6 +37,28 @@ static PANEL: [Row; 4] = [
     Row::Columns([Cell::new("Width", Editor::OptionalBox("lineWidth", "div-width")), Cell::bound("Height", "height", VarType::Double, Editor::Value("height", "div-height"))]),
     INDENTS,
 ];
+
+/// `code()` lowered, with Material's `VerticalDivider.build` (material/divider.dart): SizedBox(height) ›
+/// SizedBox(width: lineWidth ?? 16) › Center › Container(width: thickness, margin: indent / endIndent, left border).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::Edges;
+    use crate::layout::tree::{Border, BorderSide, Decoration};
+    let p = &n.props;
+    let f = &p.form;
+    let thickness = p.border_width as f64;
+    let side = BorderSide::solid(thickness, cx.color(&p.color));
+    let line = compose::container(&mut cx.tree, ContainerSpec {
+        width: Some(thickness),
+        margin: Some(Edges::ltrb(0.0, f.indent.unwrap_or(0.0) as f64, 0.0, f.end_indent.unwrap_or(0.0) as f64)),
+        decoration: Some(Decoration { border: Some(Border { left: side, ..Border::default() }), ..Decoration::default() }),
+        ..ContainerSpec::default()
+    });
+    let centered = compose::center(&mut cx.tree, Some(line));
+    let divider = compose::sized_box(&mut cx.tree, Some(f.line_width.unwrap_or(16.0) as f64), None, Some(centered));
+    cx.tree.node_mut(divider).origin.flutter = "VerticalDivider";
+    compose::sized_box(&mut cx.tree, None, Some(p.height as f64), Some(divider))
+}
 
 /// `SizedBox(height: …, child: VerticalDivider(width: …, thickness: …, color: …))`.
 pub fn code(g: &Gen, n: &Node) -> Call {

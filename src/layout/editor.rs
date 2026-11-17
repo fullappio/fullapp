@@ -1,0 +1,77 @@
+//! The editor's substitutions (conception § 3.8, decision 1 of 17/11): what the builder shows and the running app
+//! doesn't — the hint in an empty widget, the blank 100 × 100 of an empty Wrap, the copies of a generated list.
+//! `Mode::Builder` only; `Mode::Exact` (preview, T6, the layout dump) ignores them all.
+
+use super::build::{BuildCx, Mode, Special};
+use super::geom::Size;
+use crate::model::{Kind, Node};
+use std::borrow::Cow;
+use std::rc::Rc;
+
+/// The children a multi-child widget lays out: a list generated from data (`inspector::expand_dynamic`), or in the
+/// builder the template repeated (`Renderer::builder_copies`), else its own.
+pub fn generated<'n>(cx: &BuildCx, n: &'n Node) -> Cow<'n, Node> {
+    let builder = cx.mode == Mode::Builder;
+    if builder && n.props.spec.contains_key("generator") {
+        if let Some(c) = copies(n) {
+            return Cow::Owned(c);
+        }
+    }
+    if let Some(e) = crate::inspector::expand_dynamic(n, cx.project, cx.rt) {
+        return Cow::Owned(e);
+    }
+    if builder {
+        if let Some(c) = copies(n) {
+            return Cow::Owned(c);
+        }
+    }
+    Cow::Borrowed(n)
+}
+
+/// `Renderer::builder_copies`: the builder shows a generated vertical list without data as its template four times,
+/// the copies faded.
+fn copies(n: &Node) -> Option<Node> {
+    if n.children.len() != 1 || !matches!(n.kind, Kind::ListView | Kind::GridView | Kind::Column | Kind::Row | Kind::Wrap) {
+        return None;
+    }
+    let imported = n.props.spec.contains_key("generator");
+    if !imported && (n.kind != Kind::ListView || crate::model::list_horizontal(n)) {
+        return None;
+    }
+    if !imported && n.inspector.dynamic.is_none() {
+        return None;
+    }
+    let mut c = n.clone();
+    c.inspector.dynamic = None;
+    c.props.spec.remove("generator");
+    c.children = (0..crate::render::BUILDER_COPIES)
+        .map(|i| {
+            let mut child = n.children[0].clone();
+            if i > 0 {
+                child.props.opacity.value = crate::bindings::Input::literal(crate::model::VarType::Double, crate::render::BUILDER_COPY_OPACITY.to_string());
+            }
+            child
+        })
+        .collect();
+    Some(c)
+}
+
+/// The builder's substitute for a migrated widget, or `None` to build it as the app does.
+pub fn substitute(cx: &mut BuildCx, n: &Node) -> Option<super::tree::BoxId> {
+    if cx.mode != Mode::Builder || !n.children.is_empty() {
+        return None;
+    }
+    if n.kind == Kind::Wrap {
+        // An empty Wrap is a blank 100 × 100 on the original's canvas (WidgetsTest capture).
+        return Some(super::wrap::hint_leaf(cx, n, Some(Size::new(100.0, 100.0))));
+    }
+    crate::render::builder_hint(n)?;
+    if cx.depth == 0 && matches!(n.kind, Kind::Column | Kind::Flex) && !crate::model::lays_out_horizontally(n) {
+        // An empty page root keeps its size and shows « Drag Widgets Into Column » over it.
+        let build = crate::widgets::spec(n.kind)?.build?;
+        let b = build(cx, n);
+        cx.special.insert(b, Special::EmptyRoot(Rc::new(n.clone())));
+        return Some(b);
+    }
+    Some(super::wrap::hint_leaf(cx, n, None))
+}

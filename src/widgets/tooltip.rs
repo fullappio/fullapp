@@ -27,6 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// Its bubble's rows (right/tooltip), drawn by right::spec_ui after the message and the trigger.

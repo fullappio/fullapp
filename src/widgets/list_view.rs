@@ -30,6 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::rules::multi_child,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 const SEPARATORS: [(SeparatorType, &str); 2] = [(SeparatorType::Spacing, "spacing"), (SeparatorType::Component, "component")];

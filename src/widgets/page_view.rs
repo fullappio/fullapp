@@ -36,6 +36,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The import of the dots, prefixed as PageViewCodeGen writes them.

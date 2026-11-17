@@ -34,6 +34,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules,
     panel: &PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 fn no_gradient(p: &Props) -> bool { p.text_gradient.is_none() }
@@ -322,6 +323,43 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         c = c.arg_if(gradient.radial, "radius", || crate::shaders::dart_double(gradient.radius as f64));
     }
     c.arg("style", text_style(g, n))
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5): [SelectionArea] › [AnimatedDefaultTextStyle] ›
+/// `RichText` (Text, AutoSizeText and GradientText alike for now: AutoSizeText's search for the size that fits and
+/// GradientText's shader come later), with the style the app resolves (`layout::style`).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::prim::{ParagraphBox, TextOverflow, TextWidthBasis};
+    use crate::layout::text::{ParagraphSpec, TextAlign};
+    let p = &n.props;
+    let text = crate::render::resolve_text(cx.project, cx.rt, &p.text);
+    let mut spec = ParagraphSpec::new(vec![crate::layout::style::span(cx, p, text)]);
+    spec.align = match p.text_align {
+        TextAlignment::Start => TextAlign::Start,
+        TextAlignment::Center => TextAlign::Center,
+        TextAlignment::End => TextAlign::End,
+        TextAlignment::Justify => TextAlign::Justify,
+    };
+    spec.max_lines = (p.max_lines > 0 && p.text_gradient.is_none()).then_some(p.max_lines as u32);
+    spec.text_scale = cx.media.text_scale;
+    let overflow = match p.text_overflow {
+        None | Some(TextOverflowMode::Clip) => TextOverflow::Clip,
+        Some(TextOverflowMode::Ellipsis) => TextOverflow::Ellipsis,
+        Some(TextOverflowMode::Fade) => TextOverflow::Fade,
+        Some(TextOverflowMode::Visible) => TextOverflow::Visible,
+    };
+    let paragraph = ParagraphBox::new(cx.text, spec, true, overflow, TextWidthBasis::Parent);
+    let mut b = compose::paragraph(&mut cx.tree, paragraph);
+    let name = if p.text_gradient.is_some() { "GradientText" } else if p.auto_size { "AutoSizeText" } else { "Text" };
+    cx.tree.node_mut(b).origin.flutter = name;
+    if p.text_animation.is_some() && p.text_gradient.is_none() && !p.auto_size {
+        b = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(b), "AnimatedDefaultTextStyle");
+    }
+    if p.selectable && !crate::codegen::app_text_selection(cx.project) {
+        b = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(b), "SelectionArea");
+    }
+    b
 }
 
 /// The theme style with the Text's own settings over it: `FlutterFlowTheme.of(context).bodyMedium.override(…)`.

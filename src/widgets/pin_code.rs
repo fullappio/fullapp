@@ -24,6 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The Pin Code Properties rows after Pin Length (right/strips/pincode), the Pin Code Text Style last.

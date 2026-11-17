@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 // right/strips/placepicker: "Button Default Style" is the panel's own section (widget_specs::title).

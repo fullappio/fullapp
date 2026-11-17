@@ -23,6 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The stored text of a new Barcode (extra::defaults), not shown by the panel nor the canvas.

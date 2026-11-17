@@ -35,6 +35,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &[],
     sections: &SECTIONS,
+    build: None,
 };
 
 pub static HEADER: WidgetSpec = WidgetSpec {
@@ -44,6 +45,7 @@ pub static HEADER: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &[],
     sections: &HEADER_SECTIONS,
+    build: None,
 };
 
 pub static DATA_TABLE: WidgetSpec = WidgetSpec {
@@ -53,6 +55,7 @@ pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &DATA_TABLE_PANEL,
     sections: &[],
+    build: None,
 };
 
 /// A size of the table (`data_table.<key>` with its unit in spec "<key>_unit") as the agent reads it: null while

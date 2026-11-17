@@ -202,6 +202,10 @@ pub struct ScreenOut {
     pub app_bar: Option<Rect>,
     pub drawer_button: Option<Rect>,
     pub end_drawer_button: Option<Rect>,
+    /// With the exact canvas on: the T6 rows of the body's boxes (crate::layout::dump) and Flutter's constraint
+    /// errors met laying it out.
+    pub exact_rows: Option<Vec<crate::layout::dump::Row>>,
+    pub exact_errors: Vec<crate::layout::LayoutError>,
 }
 
 #[derive(Clone, Copy)]
@@ -233,7 +237,7 @@ pub struct ScreenArgs<'a> {
 /// Paint one app screen (a page, or a component on its own) into `screen`.
 pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut {
     let s = a.s;
-    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None };
+    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, exact_rows: None, exact_errors: vec![] };
     let theme_color = |n: &str| crate::render::c32(a.project.theme.color(n, a.dark));
     let resolve = |c: &ColorRef| match c {
         ColorRef::Theme(n) => theme_color(n),
@@ -440,6 +444,39 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     let mut r = Renderer::new(a.project, &runtime, body_painter, a.dark, s, a.preview, a.time);
     r.viewport = a.viewport;
     r.anim_t0 = a.anim_t0;
+    if crate::layout::canvas::enabled(&runtime) {
+        // The exact canvas (docs/phase5/conception_mise_en_page.md § 3.8): a page's body gets the Scaffold's loose
+        // constraints and never scrolls (what doesn't fit overflows, as in the app); a component on its own gets the
+        // device's width and an unbounded height, its frame scrolling when taller than the window.
+        use crate::layout::{Constraints, Edges, Size};
+        let dp = |v: f32| v as f64 / s as f64;
+        let (constraints, origin) = if a.page.is_some() {
+            (Constraints::loose(Size::new(dp(body.width()), dp(body.height()))), body.min)
+        } else {
+            (Constraints::new(0.0, dp(body.width()), 0.0, f64::INFINITY), body.min - vec2(0.0, a.scroll))
+        };
+        // MediaQuery.padding: what the page's SafeArea doesn't take.
+        let unsafe_top = if a.page.is_some_and(|p| p.app_bar.is_none()) && !safe_edges.top { dp(status_h) } else { 0.0 };
+        let media = crate::layout::Media {
+            size: Size::new(a.viewport.x as f64, a.viewport.y as f64),
+            padding: Edges::ltrb(0.0, unsafe_top, 0.0, 0.0),
+            text_scale: runtime.text_scale.unwrap_or(1.0) as f64,
+        };
+        let root_out = crate::layout::canvas::draw_root(&mut r, a.root, &crate::layout::canvas::RootArgs {
+            constraints,
+            media,
+            platform: crate::layout::Platform::of_device(a.device.name),
+            mode: if a.preview { crate::layout::Mode::Exact } else { crate::layout::Mode::Builder },
+            depth: 0,
+            origin,
+            screen: screen.min,
+            paint: true,
+        });
+        out.content_h = if a.page.is_some() { body.height() } else { root_out.size.h as f32 * s };
+        out.placed = root_out.placed;
+        out.exact_rows = Some(root_out.rows);
+        out.exact_errors = root_out.errors;
+    } else {
     let size = r.size(a.root, body.width(), body.height());
     let size = vec2(size.x, size.y);
     let origin = body.min - vec2(0.0, a.scroll);
@@ -451,6 +488,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     r.draw(a.root, root_rect, 0);
     out.content_h = size.y;
     out.placed = std::mem::take(&mut r.out);
+    }
 
     // Home indicator and dynamic island
     if framed && phone && a.page.is_some() {

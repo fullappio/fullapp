@@ -22,6 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 const STATIC: &str = "Colors in the signature widget are static. This means they will not change once the widget has initialized.";

@@ -20,6 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static HTML: WidgetSpec = WidgetSpec {
@@ -29,6 +30,7 @@ pub static HTML: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &HTML_PANEL,
     sections: &[],
+    build: None,
 };
 
 static PROPS: [PropSpec; 2] = [

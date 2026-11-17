@@ -24,6 +24,7 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &CHAT_PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
@@ -33,6 +34,7 @@ pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &CHAT_PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static PREVIEW: WidgetSpec = WidgetSpec {
@@ -42,6 +44,7 @@ pub static PREVIEW: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PREVIEW_PANEL,
     sections: &[],
+    build: None,
 };
 
 // ChatPage and GenUIChat: not `hint` / `fill`, the stored fields (a TextField's hint, a fill), named after what they are.

@@ -61,6 +61,13 @@ pub fn of_project(p: &Project) -> Vec<Diagnostic> {
         let severity = match severity { 2 => Severity::Error, 1 => Severity::Warning, _ => Severity::Suggestion };
         v.push(Diagnostic { severity, message, at, blocks_export: false });
     }
+    // With the exact canvas on: Flutter's constraint errors the app would meet laying a page out (an Expanded in a
+    // scrollable Column, a Fill width in a Row…), found before the export (docs/phase5/conception_mise_en_page.md § 3.8).
+    if crate::layout::canvas::enabled_anywhere() {
+        for (page, node, message) in crate::layout::diagnose(p) {
+            v.push(Diagnostic { severity: Severity::Warning, message: format!("Layout: {message}"), at: Some((page, node)), blocks_export: false });
+        }
+    }
     v
 }
 

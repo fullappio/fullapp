@@ -33,6 +33,7 @@ pub static WRAPPER: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static FILL: WidgetSpec = WidgetSpec {
@@ -45,6 +46,7 @@ pub static FILL: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &FILL_PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The import of both (ShaderWrapperCodeGen.requiredImportsInternal 0x40a0dc).

@@ -141,6 +141,10 @@ pub struct WidgetSpec {
     pub panel: &'static [panel::Row],
     /// The sections drawn after its own (IconButton's Icon Properties…), in order.
     pub sections: &'static [panel::Section],
+    /// Its lowering into the exact layout engine's boxes (docs/phase5/conception_mise_en_page.md § 3.5), read next
+    /// to `code()`: `None` while the widget isn't migrated (the engine then measures and draws it with the old
+    /// renderer, `layout::legacy`).
+    pub build: Option<crate::layout::BuildFn>,
 }
 
 /// Every widget in the registry.

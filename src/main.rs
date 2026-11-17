@@ -89,7 +89,7 @@ mod diagnostics;
 mod commands;
 mod dart;
 mod widgets;
-// Phase 5 layout engine, not wired into the canvas yet (step 1 of docs/phase5/conception_mise_en_page.md).
+// Phase 5 layout engine (docs/phase5/conception_mise_en_page.md), behind the exact canvas switch (step 3).
 #[allow(dead_code, unused_imports)]
 mod layout;
 mod panel_fingerprint;
@@ -343,6 +343,30 @@ fn main() -> eframe::Result<()> {
             Err(e) => { eprintln!("can't read {f}: {e}"); std::process::exit(1) }
         }
     };
+    // --layout-dump <project.json> <page> --device <name> [--out <file>]: every widget's boxes as the exact canvas
+    // lays the page out, in dp, for T6 (crate::layout::dump; docs/phase5/conception_mise_en_page.md § 3.10).
+    if let Some(i) = args.iter().position(|a| a == "--layout-dump") {
+        let (Some(file), Some(page)) = (args.get(i + 1), args.get(i + 2)) else {
+            eprintln!("--layout-dump <project.json> <page> --device <name> [--out <file>]");
+            std::process::exit(2)
+        };
+        let device = value("--device").unwrap_or_else(|| screen::DEVICES[0].name.to_string());
+        let project = match std::fs::read_to_string(file).map_err(|e| e.to_string()).and_then(|t| model::project_from_json(&t)) {
+            Ok(p) => p,
+            Err(e) => { eprintln!("can't read {file}: {e}"); std::process::exit(1) }
+        };
+        match layout::dump::page(&project, page, &device) {
+            Ok(rows) => {
+                let text = layout::dump::to_json(&rows);
+                match value("--out") {
+                    Some(out) => std::fs::write(&out, text).unwrap_or_else(|e| { eprintln!("can't write {out}: {e}"); std::process::exit(1) }),
+                    None => println!("{text}"),
+                }
+            }
+            Err(e) => { eprintln!("{e}"); std::process::exit(1) }
+        }
+        return Ok(());
+    }
     if let Some(d) = value("--prepare-agent") {
         let p = read_project("--project");
         let dir = std::path::Path::new(&d);

@@ -31,6 +31,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &[],
     sections: &SECTIONS,
+    build: None,
 };
 
 pub static TAB: WidgetSpec = WidgetSpec {
@@ -40,6 +41,7 @@ pub static TAB: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &[],
     sections: &TAB_SECTIONS,
+    build: None,
 };
 
 /// The style as the agent writes it (stored `tab_bar.style`).

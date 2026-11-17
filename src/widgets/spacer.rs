@@ -14,6 +14,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 static PROPS: [PropSpec; 1] = [
@@ -38,6 +39,11 @@ fn flex(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
         let mut flex = p.flex.max(1) as f32;
         ui.allocate_ui(egui::vec2(ui.available_width() / 2.0, 30.0), |ui| { if crate::right::number_box(ui, ("spacer-flex", id), &mut flex) { p.flex = (flex.round() as i64).clamp(1, 99) as _; } });
     });
+}
+
+/// `code()` lowered: `Spacer(flex:)` = `Expanded(flex:, child: SizedBox.shrink())` (widgets/spacer.dart).
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    crate::layout::compose::spacer(&mut cx.tree, n.props.flex.max(1) as u32)
 }
 
 pub fn code(g: &Gen, n: &Node) -> Call {

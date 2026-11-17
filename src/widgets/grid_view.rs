@@ -29,6 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::rules::multi_child,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The number of columns (or rows on a horizontal grid): `columns`, shared with StaggeredView. Not `columns`: a

@@ -5,6 +5,7 @@
 //! Implementations: `fixed.rs` (a deterministic test double with the metrics of Flutter's test font, used by the
 //! ported Flutter tests), then SkParagraph (`skia-safe`, decision 3 of 17/11) written against these traits.
 
+pub mod egui;
 pub mod fixed;
 
 use super::geom::{Rect, TextBaseline};

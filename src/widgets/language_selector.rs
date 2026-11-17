@@ -26,6 +26,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The Language Selector rows (right/strips/languageselector), drawn by right::spec_ui.

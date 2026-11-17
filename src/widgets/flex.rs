@@ -24,6 +24,7 @@ pub static ROW: WidgetSpec = WidgetSpec {
     rules: super::rules::row_column,
     panel: &ROW_PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 pub static COLUMN: WidgetSpec = WidgetSpec {
@@ -33,6 +34,7 @@ pub static COLUMN: WidgetSpec = WidgetSpec {
     rules: super::rules::row_column,
     panel: &COLUMN_PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 pub static FLEX: WidgetSpec = WidgetSpec {
@@ -42,6 +44,7 @@ pub static FLEX: WidgetSpec = WidgetSpec {
     rules: super::rules::row_column,
     panel: &FLEX_PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 /// MainAxisAlignment and CrossAxisAlignment as stored and as Flutter names them, in Flutter's order.
@@ -312,6 +315,73 @@ fn bare(g: &mut Gen, n: &Node, ind: usize) -> Call {
     if let Some(v) = trail_var { ends.push_str(&format!(".addToEnd(SizedBox({axis}: {v}))")); } else if trail > 0.0 { ends.push_str(&format!(".addToEnd(SizedBox({axis}: {trail:.1}))")); }
     let children = if ends.is_empty() || n.inspector.dynamic.is_some() { g.children_block(n, ind, sep) } else { g.children_block_ends(n, ind, sep, &ends) };
     c.children(children)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5): [ScrollView] › [IntrinsicHeight / Width] ›
+/// Flex, its children divided by `SizedBox(spacing)` and Start / End Spacing added as `SizedBox` children
+/// (`.divide`, `.addToStart`, `.addToEnd`) as `bare` writes them.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::compose;
+    use crate::layout::geom::Axis;
+    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisAlignment, MainAxisSize};
+    let p = &n.props;
+    let horizontal = crate::model::lays_out_horizontally(n);
+    let axis = if horizontal { Axis::Horizontal } else { Axis::Vertical };
+    let gap = |cx: &mut crate::layout::BuildCx, v: f32| {
+        let v = Some(v as f64);
+        if horizontal { compose::sized_box(&mut cx.tree, v, None, None) } else { compose::sized_box(&mut cx.tree, None, v, None) }
+    };
+    let kids = cx.children(n);
+    let mut children = Vec::with_capacity(kids.len() * 2 + 2);
+    for (i, k) in kids.into_iter().enumerate() {
+        if i > 0 && p.spacing > 0.0 {
+            children.push(gap(cx, p.spacing));
+        }
+        children.push(k);
+    }
+    let (lead, trail) = crate::model::list_padding(cx.project, n);
+    if n.inspector.dynamic.is_none() {
+        if lead > 0.0 {
+            let b = gap(cx, lead);
+            children.insert(0, b);
+        }
+        if trail > 0.0 {
+            children.push(gap(cx, trail));
+        }
+    }
+    let min = n.inspector.widget_fields.get("mainAxisSize").is_some_and(|i| i.value == "min");
+    let spec = FlexSpec {
+        direction: axis,
+        main_axis_size: if min { MainAxisSize::Min } else { MainAxisSize::Max },
+        main_axis_alignment: match p.main_axis {
+            MainAxis::Start => MainAxisAlignment::Start,
+            MainAxis::Center => MainAxisAlignment::Center,
+            MainAxis::End => MainAxisAlignment::End,
+            MainAxis::SpaceBetween => MainAxisAlignment::SpaceBetween,
+            MainAxis::SpaceAround => MainAxisAlignment::SpaceAround,
+            MainAxis::SpaceEvenly => MainAxisAlignment::SpaceEvenly,
+        },
+        cross_axis_alignment: match p.cross_axis {
+            CrossAxis::Start => CrossAxisAlignment::Start,
+            CrossAxis::Center => CrossAxisAlignment::Center,
+            CrossAxis::End => CrossAxisAlignment::End,
+            CrossAxis::Stretch => CrossAxisAlignment::Stretch,
+        },
+        ..FlexSpec::default()
+    };
+    let mut b = compose::flex(&mut cx.tree, spec, &children);
+    if n.kind == Kind::Flex {
+        cx.tree.node_mut(b).origin.flutter = "Flex";
+    }
+    let sc = &p.scroll;
+    if sc.intrinsic && n.kind != Kind::Flex {
+        b = if n.kind == Kind::Row { compose::intrinsic_height(&mut cx.tree, Some(b)) } else { compose::intrinsic_width(&mut cx.tree, Some(b)) };
+    }
+    if sc.scrollable {
+        let offset = cx.rt.vals.get(&n.id).map_or(0.0, |v| v.scroll as f64);
+        b = compose::scroll_view(&mut cx.tree, axis, offset, Some(b));
+    }
+    b
 }
 
 /// generateInternalCodeFlex (0x4449f8): the widget in IntrinsicWidth (Column) or IntrinsicHeight (Row), then in a

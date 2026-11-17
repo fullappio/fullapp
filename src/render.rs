@@ -50,6 +50,8 @@ pub struct Runtime {
     pub text_scale: Option<f32>,
     /// Canvas Settings › Show Overflows: Flutter's overflow bands on Rows and Columns.
     pub show_overflows: bool,
+    /// Canvas Settings › Exact Layout: the phase 5 layout engine draws what it builds (crate::layout::canvas).
+    pub exact_canvas: bool,
     pub vals: HashMap<u64, RtVal>,
     pub app_state: HashMap<String, String>,
     pub constants: HashMap<String, String>,
@@ -111,6 +113,40 @@ pub struct Renderer<'a> {
     /// While drawing a component instance: its filled child slots, by parameter name
     /// (the instance's PlaceholderWidget children, addChildSlotPlaceholders 0x54fb74).
     pub slots: Vec<(String, Node)>,
+}
+
+/// A text as the canvas shows it: a custom function's label, the preview language, {{variable}} replaced with its
+/// value (app state, page state, constants), `[name]` for an unknown one.
+pub fn resolve_text(project: &Project, rt: &Runtime, text: &str) -> String {
+    if let Some(binding) = crate::custom::decode(text) { return format!("ƒ {} · Dart Preview", binding.name); }
+    let localized = crate::localization::preview_text(project,text);
+    let text = localized.as_str();
+    if !text.contains("{{") {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("{{") {
+        out.push_str(&rest[..i]);
+        if let Some(j) = rest[i..].find("}}") {
+            let key = rest[i + 2..i + j].trim();
+            match rt.app_state.get(key).or_else(|| rt.page_state.get(key))
+                .or_else(|| rt.constants.get(key)) {
+                Some(v) => out.push_str(v),
+                None => {
+                    out.push('[');
+                    out.push_str(key);
+                    out.push(']');
+                }
+            }
+            rest = &rest[i + j + 2..];
+        } else {
+            out.push_str(&rest[i..]);
+            rest = "";
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 pub fn c32(c: [u8; 4]) -> Color32 {
@@ -343,35 +379,12 @@ impl<'a> Renderer<'a> {
 
     /// Replace {{variable}} with the app state value.
     pub fn resolve(&self, text: &str) -> String {
-        if let Some(binding) = crate::custom::decode(text) { return format!("ƒ {} · Dart Preview", binding.name); }
-        let localized = crate::localization::preview_text(self.project,text);
-        let text = localized.as_str();
-        if !text.contains("{{") {
-            return text.to_string();
-        }
-        let mut out = String::new();
-        let mut rest = text;
-        while let Some(i) = rest.find("{{") {
-            out.push_str(&rest[..i]);
-            if let Some(j) = rest[i..].find("}}") {
-                let key = rest[i + 2..i + j].trim();
-                match self.rt.app_state.get(key).or_else(|| self.rt.page_state.get(key))
-                    .or_else(|| self.rt.constants.get(key)) {
-                    Some(v) => out.push_str(v),
-                    None => {
-                        out.push('[');
-                        out.push_str(key);
-                        out.push(']');
-                    }
-                }
-                rest = &rest[i + j + 2..];
-            } else {
-                out.push_str(&rest[i..]);
-                rest = "";
-            }
-        }
-        out.push_str(rest);
-        out
+        resolve_text(self.project, self.rt, text)
+    }
+
+    /// The component instance being drawn, if any (its nodes' `Placed::in_component`).
+    pub(crate) fn in_component(&self) -> Option<u64> {
+        self.comp_stack.first().copied()
     }
 
     pub(crate) fn font(&self, style: &str, override_size: f32, bold: bool) -> (FontId, bool) {
@@ -569,6 +582,8 @@ impl<'a> Renderer<'a> {
 
     /// Size of a node given the most width and height it may take (height may be infinite).
     pub fn size(&mut self, n: &Node, max_w: f32, max_h: f32) -> Vec2 {
+        // A migrated widget, with the exact canvas on: the new engine lays it out (crate::layout::canvas).
+        if crate::layout::canvas::routes(self, n) { return crate::layout::canvas::bridge_size(self, n, max_w, max_h); }
         if n.props.spec.contains_key("generator") {
             if let Some(copies) = self.builder_copies(n) { return self.size(&copies, max_w, max_h); }
         }
@@ -1018,6 +1033,7 @@ impl<'a> Renderer<'a> {
     }
 
     pub fn draw(&mut self, n: &Node, rect: Rect, depth: usize) {
+        if crate::layout::canvas::routes(self, n) { return crate::layout::canvas::bridge_draw(self, n, rect, depth); }
         if n.props.spec.contains_key("generator") {
             if let Some(copies) = self.builder_copies(n) { return self.draw(&copies, rect, depth); }
         }
@@ -2003,7 +2019,7 @@ impl<'a> Renderer<'a> {
     /// Flutter's debug overflow indicator (DebugOverflowIndicatorMixin): black and yellow
     /// stripes along the overflowing edge, a tenth of the box deep, labelled
     /// "BOTTOM/RIGHT OVERFLOWED BY <n> PIXELS" in dark red 7.5 px heavy text.
-    fn overflow_band(&self, inner: Rect, overflow: f32, bottom: bool) {
+    pub(crate) fn overflow_band(&self, inner: Rect, overflow: f32, bottom: bool) {
         let s = self.s;
         // _calculateOverflowRegions: from 0.9 of the box to its end.
         let band = if bottom {
@@ -2164,7 +2180,7 @@ impl<'a> Renderer<'a> {
         true
     }
 
-    fn empty_hint(&self, r: Rect, what: &str) {
+    pub(crate) fn empty_hint(&self, r: Rect, what: &str) {
         if r.height() < 30.0 || r.width() < 60.0 {
             let rr = if r.height() < 30.0 { Rect::from_min_size(r.min, vec2(r.width().max(60.0), 40.0 * self.s)) } else { r };
             self.painter.rect_stroke(rr, CornerRadius::same(4), Stroke::new(1.0, self.tc("Alternate")), StrokeKind::Inside);

@@ -25,6 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static MEDIA: WidgetSpec = WidgetSpec {
@@ -35,6 +36,7 @@ pub static MEDIA: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The Video Player rows (right/strips/videoplayer), drawn by right::spec_ui.

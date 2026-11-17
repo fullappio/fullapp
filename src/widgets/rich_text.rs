@@ -25,6 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static SPAN: WidgetSpec = WidgetSpec {
@@ -34,6 +35,7 @@ pub static SPAN: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &SPAN_PANEL,
     sections: &SPAN_SECTIONS,
+    build: None,
 };
 
 /// The RichText's own style rows: the style under every span (its TextSpan's `style:`, the theme text style with

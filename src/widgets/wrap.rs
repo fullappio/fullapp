@@ -15,6 +15,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::rules::multi_child,
     panel: &PANEL,
     sections: &[],
+    build: Some(build),
 };
 
 /// The panel's choices (label, Flutter name); the first is what the code writes for a value not listed.
@@ -73,6 +74,39 @@ static PANEL: [Row; 7] = [
 /// The Flutter name the code writes for a stored label: the first choice's when it isn't listed.
 fn dart(choices: &[(&str, &'static str)], label: &str) -> &'static str {
     choices.iter().find(|(l, _)| *l == label).map_or(choices[0].1, |(_, name)| *name)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5): `Wrap` with the arguments `code()` writes.
+pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::geom::{Axis, VerticalDirection};
+    use crate::layout::prim::{WrapAlignment, WrapCrossAlignment, WrapSpec};
+    let p = &n.props;
+    let f = &p.form;
+    let alignment = |label: &str| match dart(ALIGNMENTS, label) {
+        "end" => WrapAlignment::End,
+        "center" => WrapAlignment::Center,
+        "spaceBetween" => WrapAlignment::SpaceBetween,
+        "spaceAround" => WrapAlignment::SpaceAround,
+        "spaceEvenly" => WrapAlignment::SpaceEvenly,
+        _ => WrapAlignment::Start,
+    };
+    let spec = WrapSpec {
+        direction: if f.wrap_vertical { Axis::Vertical } else { Axis::Horizontal },
+        alignment: alignment(&f.wrap_alignment),
+        spacing: p.spacing as f64,
+        run_alignment: alignment(&f.run_alignment),
+        run_spacing: f.run_spacing as f64,
+        cross_axis_alignment: match dart(CROSS, &f.wrap_cross) {
+            "end" => WrapCrossAlignment::End,
+            "center" => WrapCrossAlignment::Center,
+            _ => WrapCrossAlignment::Start,
+        },
+        vertical_direction: if f.vertical_up { VerticalDirection::Up } else { VerticalDirection::Down },
+        clip: dart(CLIPS, &f.clip) != "none",
+        ..WrapSpec::default()
+    };
+    let children = cx.children(n);
+    crate::layout::compose::wrap(&mut cx.tree, spec, &children)
 }
 
 /// `Wrap(spacing: …, …, clipBehavior: Clip.…,` with every argument on the first line, then the children. `ind` is

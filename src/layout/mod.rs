@@ -1,31 +1,101 @@
 //! Phase 5 · the exact layout engine (docs/phase5/conception_mise_en_page.md). Step 1, the core: geometry and
 //! `BoxConstraints` (`geom`), the box tree (`tree`), the primitive render boxes ported from Flutter's framework
 //! (`prim`), the text engine interface and its test double (`text`), and the compositions of Flutter's own widgets
-//! (`compose`). Nothing is wired into the canvas yet (step 3); the module is tested by the ports of Flutter's
-//! rendering tests (`tests`).
+//! (`compose`). Step 3, the canvas: the lowering of the registry's widgets (`build`, the common wrappers `wrap`, the
+//! editor's substitutions `editor`, the widgets' `build` next to their `code()`), the paint step (`paint`), the
+//! bridge with the old renderer both ways (`legacy`, `canvas`), the T6 rows (`dump`), behind the `exact_canvas`
+//! switch (`canvas::enabled`), off by default.
 //!
 //! The protocol is Flutter's: a parent gives constraints to each child (`prim::layout`), the child picks a size that
 //! satisfies them, the parent writes the child's offset. Logical pixels (dp), `f64`; the zoom only exists at paint.
 
+pub mod build;
+pub mod canvas;
 pub mod compose;
+pub mod dump;
+pub mod editor;
 pub mod geom;
+pub mod legacy;
+pub mod paint;
 pub mod prim;
+pub mod style;
 pub mod text;
 pub mod tree;
+pub mod wrap;
 
 #[cfg(test)]
 mod tests;
 
+pub use build::{BuildCx, BuildFn, Media, Mode, Platform};
 pub use geom::{Alignment, Axis, Constraints, Edges, Offset, Rect, Size};
 pub use prim::{layout_root, Prim};
 pub use tree::{BoxId, BoxTree, RBox};
 
 /// A constraint error of Flutter met during layout (conception § 2.10, § 3.8): the message is Flutter's, the box
-/// got a deterministic fallback size. The editor shows it and `diagnostics.rs` will report it (step 3).
+/// got a deterministic fallback size. The editor hatches it and `diagnostics.rs` reports it.
 #[derive(Clone, PartialEq, Debug)]
 pub struct LayoutError {
     pub box_id: BoxId,
     /// The project node the box was lowered from, when known.
     pub node: Option<u64>,
     pub message: String,
+}
+
+impl LayoutError {
+    /// The first sentence of Flutter's message, for a diagnostic.
+    pub fn summary(&self) -> String {
+        let first = self.message.lines().next().unwrap_or_default();
+        match first.find(". ") {
+            Some(i) => first[..=i].to_string(),
+            None => first.to_string(),
+        }
+    }
+}
+
+/// Every box takes the node of its nearest lowered ancestor (a box inside a widget's composition is that widget's),
+/// so that an error deep in a composition names its widget.
+pub fn fill_origins(t: &mut BoxTree, root: BoxId) {
+    let mut stack = vec![(root, None)];
+    while let Some((id, inherited)) = stack.pop() {
+        let node = {
+            let o = &mut t.node_mut(id).origin;
+            if o.node.is_none() {
+                o.node = inherited;
+                o.role = tree::Role::Wrapper;
+            }
+            o.node
+        };
+        for c in t.children(id).to_vec() {
+            stack.push((c, node));
+        }
+    }
+}
+
+/// The constraint errors of every page as the app would lay it out (Exact mode, a phone of the device menu, the
+/// test text engine, widgets not migrated yet left empty): (page id, node id, message) — `diagnostics.rs`.
+pub fn diagnose(project: &crate::model::Project) -> Vec<(u64, u64, String)> {
+    let device = crate::screen::DEVICES[0];
+    let size = Size::new(device.w as f64, device.h as f64);
+    let engine = text::fixed::FixedTextEngine;
+    let rt = crate::canvas::editor_runtime(project);
+    let ctx = egui::Context::default();
+    let mut out = Vec::new();
+    for page in &project.pages {
+        let media = Media { size, padding: Edges::ZERO, text_scale: 1.0 };
+        let mut cx = BuildCx::new(project, &rt, media, Platform::of_device(device.name), Mode::Exact, false, &engine, ctx.clone());
+        let Some(root) = wrap::node(&mut cx, &page.root, false) else { continue };
+        fill_origins(&mut cx.tree, root);
+        // The Scaffold's body: under the status bar and an app bar, loose (`_BodyBoxConstraints`).
+        let top = if page.app_bar.is_some() || page.safe_area { 54.0 + if page.app_bar.is_some() { 56.0 } else { 0.0 } } else { 0.0 };
+        layout_root(&mut cx.tree, root, Constraints::loose(Size::new(size.w, (size.h - top).max(0.0))));
+        for e in &cx.tree.errors {
+            if let Some(node) = e.node {
+                let message = e.summary();
+                if !out.iter().any(|(p, n, m)| *p == page.id && *n == node && *m == message) {
+                    out.push((page.id, node, message));
+                }
+            }
+        }
+    }
+    out
 }

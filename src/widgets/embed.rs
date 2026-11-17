@@ -23,6 +23,7 @@ pub static MUX: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &MUX_PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static AD_BANNER: WidgetSpec = WidgetSpec {
@@ -32,6 +33,7 @@ pub static AD_BANNER: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &AD_PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The MuxBroadcast Properties section: a note.

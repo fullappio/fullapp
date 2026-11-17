@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// A custom code widget's or a component instance's parameter values (stored `custom_args`), as the agent reads them:

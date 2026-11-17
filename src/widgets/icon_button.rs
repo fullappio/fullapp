@@ -20,6 +20,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &SECTIONS,
+    build: None,
 };
 
 /// A colour prop of the button's own (`disabledColor`…): no ⚙.

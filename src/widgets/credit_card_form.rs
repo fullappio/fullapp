@@ -24,6 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The Credit Card Form rows (right/strips/creditcardform), the Text Style among them.

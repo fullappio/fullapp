@@ -27,6 +27,7 @@ pub static LOTTIE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static RIVE: WidgetSpec = WidgetSpec {
@@ -36,6 +37,7 @@ pub static RIVE: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// Animation Source (label, the agent's name: Lottie.network / Lottie.asset).

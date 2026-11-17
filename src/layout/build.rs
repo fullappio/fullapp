@@ -1,0 +1,179 @@
+//! The lowering's context (conception § 3.3 `BuildCx`): what a widget's `build` reads (the project, the runtime
+//! values, the device's `MediaQuery`, the emulated platform, the mode) and what it writes (the box tree, and for
+//! each project node the boxes the canvas needs: its outer box for T6, the one its `Placed` takes, its own).
+
+use super::geom::{Edges, Size};
+use super::text::TextEngine;
+use super::tree::{BoxId, BoxTree};
+use crate::model::{Kind, Node, Project};
+use crate::render::Runtime;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+/// `Exact` lays out what the running app shows (preview, T6, the layout dump); `Builder` adds the editor's own
+/// substitutions (hints in empty widgets, copies of a generated list, hidden widgets greyed) — decision 1 of 17/11,
+/// conception § 3.8.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    Exact,
+    Builder,
+}
+
+/// The platform the canvas emulates (decision 2 of 17/11): an iPhone frame is iOS, every other device Android. It
+/// selects the Material defaults that depend on the platform (density, tap target, scroll physics, font fallback);
+/// family 1 reads none of them yet.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Platform {
+    Android,
+    Ios,
+}
+
+impl Platform {
+    pub fn of_device(name: &str) -> Platform {
+        if name.starts_with("iPhone") { Platform::Ios } else { Platform::Android }
+    }
+}
+
+/// `MediaQuery` as the exported page reads it: the logical size of the device (the « % » sizes of
+/// `Gen::dimension`), the insets not consumed by a SafeArea above, and the text scale.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Media {
+    pub size: Size,
+    pub padding: Edges,
+    pub text_scale: f64,
+}
+
+/// What a box of the tree stands for besides its primitive, for the paint step.
+#[derive(Clone)]
+pub enum Special {
+    /// A widget without `build`: measured and drawn by the old renderer (conception § 3.9).
+    Legacy(Rc<Node>),
+    /// The builder's hint in an empty widget (Builder mode only, § 3.8).
+    Hint(Rc<Node>),
+    /// The big « Drag Widgets Into … » hint over an empty page root (Builder mode only).
+    EmptyRoot(Rc<Node>),
+    /// A hidden widget the editor still shows: greyed over (Builder mode only).
+    Dim,
+}
+
+/// The boxes of one project node (conception § 3.5).
+#[derive(Clone, Debug)]
+pub struct NodeBoxes {
+    pub id: u64,
+    pub kind: Kind,
+    /// The outermost box of its chain: what `tester.getRect(find.byKey(…))` measures on the `KeyedSubtree` of the
+    /// exported code (T6).
+    pub outer: BoxId,
+    /// The box just under its `Align` (its padding and the widget): the canvas's selection rectangle.
+    pub placed: BoxId,
+    /// The widget's own top box (inside its padding).
+    pub own: BoxId,
+    pub depth: usize,
+    pub accepts: bool,
+    pub in_component: Option<u64>,
+    /// Drawn by the old renderer (its `Placed` come from there).
+    pub legacy: bool,
+}
+
+pub type BuildFn = fn(&mut BuildCx, &Node) -> BoxId;
+
+pub struct BuildCx<'a> {
+    pub project: &'a Project,
+    pub rt: &'a Runtime,
+    pub media: Media,
+    pub platform: Platform,
+    pub mode: Mode,
+    pub dark: bool,
+    /// The editor's time (animated opacity).
+    pub time: f64,
+    pub text: &'a dyn TextEngine,
+    pub ctx: egui::Context,
+    pub tree: BoxTree,
+    pub nodes: Vec<NodeBoxes>,
+    pub special: HashMap<BoxId, Special>,
+    pub(crate) depth: usize,
+    pub(crate) in_component: Option<u64>,
+}
+
+impl<'a> BuildCx<'a> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(project: &'a Project, rt: &'a Runtime, media: Media, platform: Platform, mode: Mode, dark: bool, text: &'a dyn TextEngine, ctx: egui::Context) -> BuildCx<'a> {
+        BuildCx {
+            project, rt, media, platform, mode, dark, time: 0.0, text, ctx,
+            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), depth: 0, in_component: None,
+        }
+    }
+
+    pub fn preview(&self) -> bool {
+        self.mode == Mode::Exact
+    }
+
+    /// The viewport as the old renderer takes it (logical size of the device).
+    pub fn viewport(&self) -> egui::Vec2 {
+        egui::vec2(self.media.size.w as f32, self.media.size.h as f32)
+    }
+
+    /// A child node, lowered one level deeper (`Gen::node`: `Visibility` around a hidden widget).
+    pub fn child(&mut self, n: &Node) -> BoxId {
+        self.depth += 1;
+        let b = super::wrap::node(self, n, false);
+        self.depth -= 1;
+        b.expect("a single child is always lowered")
+    }
+
+    /// The children of a multi-child widget (`Gen::collection_node`): a hidden one is left out of the list in
+    /// Exact mode, like the `if (…)` of the exported list.
+    pub fn children(&mut self, n: &Node) -> Vec<BoxId> {
+        let n = super::editor::generated(self, n);
+        self.depth += 1;
+        let out = n.children.iter().filter_map(|c| super::wrap::node(self, c, true)).collect();
+        self.depth -= 1;
+        out
+    }
+
+    /// The node with its bound properties resolved, as the old renderer resolves them.
+    pub fn resolved(&self, n: &Node) -> Node {
+        if n.props.bindings.is_empty() {
+            return n.clone();
+        }
+        let mut r = n.clone();
+        r.props = crate::bindings::resolve_in(&n.props, Some(self.project), self.rt, self.viewport(), self.dark);
+        r
+    }
+
+    /// A colour of the theme or custom, ARGB.
+    pub fn color(&self, c: &crate::model::ColorRef) -> u32 {
+        let v = match c {
+            crate::model::ColorRef::Theme(name) => self.project.theme.color(name, self.dark),
+            crate::model::ColorRef::Custom(v) => *v,
+            crate::model::ColorRef::None => [0, 0, 0, 0],
+        };
+        argb(v)
+    }
+
+    /// A theme colour by name, ARGB.
+    pub fn theme_color(&self, name: &str) -> u32 {
+        argb(self.project.theme.color(name, self.dark))
+    }
+
+    /// A length of the panel: fixed, a share of the screen (`MediaQuery.sizeOf(context).width * f`), Fill
+    /// (`double.infinity`) or none (`Gen::dimension`).
+    pub fn dimension(&self, p: &crate::model::Props, key: &str, mode: crate::model::SizeMode, value: f32) -> Option<f64> {
+        use crate::model::SizeMode;
+        match mode {
+            SizeMode::Auto => None,
+            SizeMode::Fill => Some(f64::INFINITY),
+            SizeMode::Fixed if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") => {
+                let screen = if key == "width" { self.media.size.w } else { self.media.size.h };
+                // `MediaQuery.sizeOf(context).width * 0.50`: the factor is written with two decimals.
+                Some(screen * ((value as f64 / 100.0) * 100.0).round() / 100.0)
+            }
+            SizeMode::Fixed => Some(value as f64),
+        }
+    }
+}
+
+/// `[r, g, b, a]` to ARGB.
+pub fn argb(v: [u8; 4]) -> u32 {
+    (v[3] as u32) << 24 | (v[0] as u32) << 16 | (v[1] as u32) << 8 | v[2] as u32
+}

@@ -23,6 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// The YouTube Player rows (right/strips/youtubeplayer), drawn by right::spec_ui.

@@ -24,6 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: image_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 pub static CIRCLE: WidgetSpec = WidgetSpec {
@@ -33,6 +34,7 @@ pub static CIRCLE: WidgetSpec = WidgetSpec {
     rules: circle_rules,
     panel: &CIRCLE_PANEL,
     sections: &[],
+    build: None,
 };
 
 /// BoxFit's values, in the panel's order.

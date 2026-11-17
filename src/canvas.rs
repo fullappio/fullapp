@@ -545,10 +545,12 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     // ButtonSettings, CardVocalList, Paycreditv1 captures, 2026-11-15).
     let component_size = if let Editing::Component(_) = app.editing {
         app.root().cloned().map(|root| {
-            let rt = editor_runtime(&app.project);
+            let mut rt = editor_runtime(&app.project);
+            rt.exact_canvas = app.canvas_settings.exact_layout;
             let mut r = Renderer::new(&app.project, &rt, painter.clone(), app.canvas_dark, 1.0, false, app.time);
             r.viewport = dsize;
-            let sz = r.size(&root, dsize.x, f32::INFINITY);
+            // The exact canvas: the component laid out by the new engine at the device's width (conception § 3.8).
+            let sz = if crate::layout::canvas::enabled(&rt) { crate::layout::canvas::component_size(&mut r, &root, dsize) } else { r.size(&root, dsize.x, f32::INFINITY) };
             vec2(sz.x.clamp(1.0, dsize.x), sz.y.max(1.0))
         })
     } else { None };
@@ -564,6 +566,8 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(page) = app.page() { rt.page_state = page_state_defaults(page); }
     rt.text_scale = Some(app.canvas_settings.text_scale());
     rt.show_overflows = app.canvas_settings.show_overflows;
+    rt.exact_canvas = app.canvas_settings.exact_layout;
+    crate::layout::canvas::set_setting(app.canvas_settings.exact_layout);
     let root = match app.root() {
         Some(r) => r.clone(),
         None => return,
@@ -891,11 +895,13 @@ pub struct CanvasSettings {
     pub canvas_color: Option<Color32>,
     pub show_overflows: bool,
     pub keep_collapsed: bool,
+    /// The phase 5 layout engine (crate::layout, docs/phase5/conception_mise_en_page.md): off until it is exact.
+    pub exact_layout: bool,
 }
 
 impl Default for CanvasSettings {
     fn default() -> Self {
-        Self { adjust_text: false, text_step: 3, snapping: false, snap: [SNAP_DEFAULT; 2], resize_bars: false, canvas_color: None, show_overflows: false, keep_collapsed: false }
+        Self { adjust_text: false, text_step: 3, snapping: false, snap: [SNAP_DEFAULT; 2], resize_bars: false, canvas_color: None, show_overflows: false, keep_collapsed: false, exact_layout: false }
     }
 }
 
@@ -1061,6 +1067,7 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
     ui.separator();
     header(ui, "PREVIEW");
     toggle(ui, &mut cs.show_overflows, "Show Overflows", "Whether to show overflow errors as they will appear in Test Mode.");
+    toggle(ui, &mut cs.exact_layout, "Exact Layout (beta)", "Lay out the canvas with Flutter's rules, as the app does (Container, Row, Column, Stack, Wrap, Divider, Spacer and Text so far).");
     toggle(ui, &mut cs.adjust_text, "Adjust Text Sizing", "Preview the app with different text scale settings.");
     if cs.adjust_text {
         ui.horizontal(|ui| {
@@ -1220,6 +1227,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
 
     let Some(mut pv) = app.preview.take() else { return };
     pv.rt.text_scale = Some(app.canvas_settings.text_scale());
+    pv.rt.exact_canvas = app.canvas_settings.exact_layout;
     let page_id = *pv.stack.last().unwrap_or(&app.project.initial_page);
     let Some(page) = app.project.page(page_id).cloned() else {
         app.preview = None;
@@ -2201,5 +2209,250 @@ mod zoom_levels {
         assert_eq!(zoom_step(2.0, true), 2.0);
         assert_eq!(zoom_step(0.33, true), 0.5);
         assert_eq!(zoom_step(1.03, true), 1.1);
+    }
+}
+
+/// The exact canvas (Canvas Settings › Exact Layout, docs/phase5/conception_mise_en_page.md, step 3), drawn off screen
+/// next to the old one. Where the two differ the canvas changes look on purpose, to show what the app shows; each test
+/// says why.
+#[cfg(test)]
+mod exact_canvas {
+    use crate::model::*;
+    use crate::screen::{draw_screen, Device, DeviceKind, ScreenArgs, ScreenChrome, ScreenOut};
+
+    /// The page drawn at zoom 1 on a frameless screen of `size` (no status bar, no safe area), and the texts drawn.
+    fn draw(project: &Project, size: [f32; 2], exact: bool, preview: bool) -> (ScreenOut, Vec<String>) {
+        fn walk(shape: &egui::Shape, v: &mut Vec<String>) {
+            match shape {
+                egui::Shape::Text(t) => v.push(t.galley.job.text.clone()),
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| walk(s, v)),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        crate::setup_style(&ctx);
+        let device = Device { name: "Exact", w: size[0], h: size[1], kind: DeviceKind::Desktop, island: false };
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size[0], size[1]));
+        let mut rt = super::editor_runtime(project);
+        rt.text_scale = Some(1.0);
+        rt.exact_canvas = exact;
+        let page = &project.pages[0];
+        let mut last = None;
+        for _ in 0..2 {
+            let mut result = None;
+            let out = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ctx| {
+                let painter = ctx.layer_painter(egui::LayerId::background());
+                result = Some(draw_screen(&painter, screen, &ScreenArgs {
+                    chrome: Some(ScreenChrome { frame: false, status_bar: false, safe_area: false }),
+                    project, root: &page.root, page: Some(page), rt: &rt, dark: false, preview, time: 0.0, anim_t0: 0.0,
+                    s: 1.0, viewport: egui::vec2(size[0], size[1]), scroll: 0.0, can_go_back: false, device: &device,
+                }));
+            });
+            let mut texts = vec![];
+            out.shapes.iter().for_each(|s| walk(&s.shape, &mut texts));
+            last = Some((result.expect("drawn"), texts));
+        }
+        last.unwrap()
+    }
+
+    fn with_children(kind: Kind, children: Vec<Node>) -> Node {
+        let mut n = Node::new(kind);
+        n.children = children;
+        n
+    }
+
+    fn page(children: Vec<Node>) -> Project {
+        let mut p = Project::blank("Exact");
+        p.pages[0].root = with_children(Kind::Column, children);
+        p.pages[0].app_bar = None;
+        p.pages[0].safe_area = false;
+        p
+    }
+
+    fn boxed(w: f32, h: f32) -> Node {
+        Node::new(Kind::Container).with(|p| {
+            p.width = w;
+            p.height = h;
+            p.width_mode = SizeMode::Fixed;
+            p.height_mode = SizeMode::Fixed;
+        })
+    }
+
+    fn text(t: &str) -> Node {
+        Node::new(Kind::Text).with(|p| p.text = t.into())
+    }
+
+    fn rect(out: &ScreenOut, id: u64) -> egui::Rect {
+        out.placed.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("no Placed for {id}")).rect
+    }
+
+    const LONG: &str = "The quick brown fox jumps over the lazy dog, then naps in the warm afternoon sun.";
+
+    /// A Text in a Row gets an unbounded width in Flutter (`_constraintsForNonFlexChild`): a long one doesn't wrap
+    /// but overflows the Row, with the yellow and black band. The old canvas gave it the Row's room and wrapped it.
+    #[test]
+    fn a_long_text_in_a_row_overflows_instead_of_wrapping() {
+        let t = text(LONG);
+        let id = t.id;
+        let project = page(vec![with_children(Kind::Row, vec![t])]);
+        let (old, _) = draw(&project, [240.0, 160.0], false, false);
+        assert!(rect(&old, id).width() <= 240.5, "{:?}", rect(&old, id));
+        let (new, texts) = draw(&project, [240.0, 160.0], true, false);
+        assert!(rect(&new, id).width() > 400.0, "{:?}", rect(&new, id));
+        assert!(rect(&new, id).height() < 30.0, "one line: {:?}", rect(&new, id));
+        assert!(texts.iter().any(|t| t.starts_with("RIGHT OVERFLOWED BY")), "{texts:?}");
+    }
+
+    /// A Divider is `SizedBox(height: 16, Center(Container(height: thickness)))`: in a Row (unbounded across) it
+    /// is 0 wide, invisible as in the app. The old canvas gave it the rest of the Row.
+    #[test]
+    fn a_divider_in_a_row_is_invisible() {
+        let d = Node::new(Kind::Divider);
+        let id = d.id;
+        let project = page(vec![with_children(Kind::Row, vec![boxed(40.0, 40.0), d])]);
+        let (old, _) = draw(&project, [240.0, 160.0], false, false);
+        assert!(rect(&old, id).width() > 100.0, "{:?}", rect(&old, id));
+        let (new, _) = draw(&project, [240.0, 160.0], true, false);
+        assert_eq!(rect(&new, id).width(), 0.0);
+        assert_eq!(rect(&new, id).height(), 16.0);
+    }
+
+    /// The exported Container always writes `alignment:` when it has a child, an `Align` that takes all the room
+    /// it is given: a Container without a width in a Column is as wide as the page (gap 8 of the design).
+    #[test]
+    fn a_container_with_a_child_fills_the_columns_width() {
+        let mut c = Node::new(Kind::Container).with(|p| {
+            p.width_mode = SizeMode::Auto;
+            p.height_mode = SizeMode::Auto;
+        });
+        c.children.push(boxed(40.0, 40.0));
+        let id = c.id;
+        let project = page(vec![c]);
+        let (old, _) = draw(&project, [240.0, 160.0], false, false);
+        assert!(rect(&old, id).width() < 240.0, "{:?}", rect(&old, id));
+        let (new, _) = draw(&project, [240.0, 160.0], true, false);
+        assert_eq!(rect(&new, id), egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(240.0, 40.0)));
+    }
+
+    /// Expanded children of a Column share the room the others leave by their flex (`spacePerFlex`), whatever
+    /// their own height: T6 `column/expanded` (gap 6 of golden/canvas/README.md).
+    #[test]
+    fn expanded_children_of_a_column_share_by_flex() {
+        let a = boxed(80.0, 30.0);
+        let mut b = boxed(80.0, 100.0);
+        b.props.flex = 1;
+        let mut c = boxed(80.0, 100.0);
+        c.props.flex = 2;
+        let (ib, ic) = (b.id, c.id);
+        let project = page(vec![a, b, c]);
+        let (new, _) = draw(&project, [240.0, 160.0], true, false);
+        let (rb, rc) = (rect(&new, ib), rect(&new, ic));
+        assert!((rb.top() - 30.0).abs() < 0.01 && (rb.height() - 130.0 / 3.0).abs() < 0.01, "{rb:?}");
+        assert!((rc.top() - (30.0 + 130.0 / 3.0)).abs() < 0.01 && (rc.bottom() - 160.0).abs() < 0.01, "{rc:?}");
+    }
+
+    /// A page doesn't scroll (decision 4 of 17/11): taller than the screen, it overflows with the band, shown
+    /// whatever Show Overflows says (the old canvas only drew it with that setting on).
+    #[test]
+    fn a_tall_page_overflows_instead_of_scrolling() {
+        let project = page(vec![boxed(100.0, 300.0)]);
+        let (_, old_texts) = draw(&project, [240.0, 160.0], false, false);
+        assert!(!old_texts.iter().any(|t| t.contains("OVERFLOWED")));
+        let (new, texts) = draw(&project, [240.0, 160.0], true, false);
+        assert_eq!(new.content_h, 160.0);
+        assert!(texts.iter().any(|t| t == "BOTTOM OVERFLOWED BY 140 PIXELS"), "{texts:?}");
+    }
+
+    /// A hidden widget is left out of its Column's list in the app (`if (…)` before `.divide`): no spacing for it.
+    /// The editor still shows it, greyed, in its place.
+    #[test]
+    fn a_hidden_widget_takes_no_room_in_the_app() {
+        let a = boxed(40.0, 40.0);
+        let hidden = boxed(40.0, 40.0).with(|p| p.visible = false);
+        let c = boxed(40.0, 40.0);
+        let (hid, cid) = (hidden.id, c.id);
+        let mut project = page(vec![a, hidden, c]);
+        project.pages[0].root.props.spacing = 10.0;
+        let (preview, _) = draw(&project, [240.0, 200.0], true, true);
+        assert!(preview.placed.iter().all(|p| p.id != hid));
+        assert_eq!(rect(&preview, cid).top(), 50.0);
+        let (editor, _) = draw(&project, [240.0, 200.0], true, false);
+        assert_eq!(rect(&editor, hid).top(), 50.0);
+        assert_eq!(rect(&editor, cid).top(), 100.0);
+    }
+
+    /// The builder's hint in an empty Row stays (Builder mode); the app draws nothing there (Exact mode).
+    #[test]
+    fn an_empty_row_keeps_its_hint_in_the_editor_only() {
+        let row = Node::new(Kind::Row);
+        let id = row.id;
+        let project = page(vec![row]);
+        let (editor, texts) = draw(&project, [240.0, 160.0], true, false);
+        assert!(texts.iter().any(|t| t == "Example"), "{texts:?}");
+        assert!(rect(&editor, id).height() > 20.0, "{:?}", rect(&editor, id));
+        let (preview, texts) = draw(&project, [240.0, 160.0], true, true);
+        assert!(!texts.iter().any(|t| t == "Example"));
+        assert_eq!(rect(&preview, id).height(), 0.0);
+    }
+
+    /// Widgets not migrated yet are measured and drawn by the old renderer, both ways: a Button in a Column, a
+    /// Column with a Text in a Card.
+    #[test]
+    fn unmigrated_widgets_cross_the_bridge_both_ways() {
+        let button = Node::new(Kind::Button);
+        let t = text("In a card");
+        let inner = with_children(Kind::Column, vec![t]);
+        let mut card = Node::new(Kind::Card);
+        let (bid, iid, tid) = (button.id, inner.id, t_id(&inner));
+        card.children.push(inner);
+        let cid = card.id;
+        let project = page(vec![button, card]);
+        let (out, texts) = draw(&project, [300.0, 400.0], true, false);
+        for id in [bid, cid, iid, tid] {
+            let r = rect(&out, id);
+            assert!(r.width() > 0.0 && r.height() > 0.0, "{id}: {r:?}");
+        }
+        assert!(rect(&out, cid).top() >= rect(&out, bid).bottom() - 0.5);
+        assert!(rect(&out, tid).top() >= rect(&out, cid).top());
+        assert!(texts.iter().any(|t| t == "In a card"), "{texts:?}");
+    }
+
+    fn t_id(column: &Node) -> u64 {
+        column.children[0].id
+    }
+
+    /// An Expanded in a scrollable Column is an error in Flutter (unbounded height): the box is hatched and the
+    /// project's diagnostics say so, with the exact canvas on.
+    #[test]
+    fn a_constraint_error_is_reported() {
+        let mut e = boxed(40.0, 40.0);
+        e.props.flex = 1;
+        let mut column = with_children(Kind::Column, vec![e]);
+        column.props.scroll.scrollable = true;
+        let cid = column.id;
+        let project = page(vec![column]);
+        let (out, _) = draw(&project, [240.0, 160.0], true, false);
+        let flex = "RenderFlex children have non-zero flex but incoming height constraints are unbounded";
+        assert!(out.exact_errors.iter().any(|e| e.message.starts_with(flex)), "{:?}", out.exact_errors);
+        let found = crate::layout::diagnose(&project);
+        assert!(found.iter().any(|(page, node, m)| *page == project.pages[0].id && *node == cid && m.starts_with(flex)), "{found:?}");
+    }
+
+    /// The T6 rows: each node's outer box and own box, in dp from the screen (Exact mode).
+    #[test]
+    fn the_layout_dump_gives_outer_and_own_boxes() {
+        let mut inner = boxed(60.0, 40.0);
+        inner.props.padding = [10.0, 0.0, 0.0, 0.0];
+        inner.props.spec.insert("align_self".into(), "1,0".into());
+        let id = inner.id;
+        let project = page(vec![inner]);
+        let (out, _) = draw(&project, [240.0, 160.0], true, true);
+        let rows = out.exact_rows.expect("rows");
+        let row = |role: &str| rows.iter().find(|r| r.id == id && r.role == role).unwrap_or_else(|| panic!("{role} of {id}")).rect;
+        // The Align takes the Column's width; the Container (inside its Container padding) is at the right.
+        assert_eq!(row("outer"), [0.0, 0.0, 240.0, 40.0]);
+        assert_eq!(row("own"), [180.0, 0.0, 60.0, 40.0]);
+        let json = crate::layout::dump::to_json(&rows);
+        assert!(json.contains("\"role\": \"outer\"") && json.contains("\"rect\": {"), "{json}");
     }
 }

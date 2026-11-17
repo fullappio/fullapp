@@ -19,6 +19,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rules: super::no_rules,
     panel: &PANEL,
     sections: &[],
+    build: None,
 };
 
 /// Its row (right/strips/stickyheader), drawn by right::spec_ui.
