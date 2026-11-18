@@ -601,3 +601,32 @@ fn import_marks_survive_saving_the_project() {
     let marks = |p: &Project| { let mut v = vec![]; p.pages[0].root.walk(&mut |n| v.push((n.id, n.props.spec.clone()))); v };
     assert_eq!(marks(&back), marks(&project));
 }
+
+/// L'Expandable réservait la place de son icône sans la dessiner : pas de chevron sur le canevas ni dans l'aperçu,
+/// alors que Flutter (référence T6 expandable/collapsed) et FlutterFlow (VocoStar SettingsSupport) en montrent un.
+#[test]
+fn an_expandable_draws_its_chevron() {
+    fn glyphs(out: &egui::FullOutput, glyph: char) -> usize {
+        fn walk(s: &egui::Shape, glyph: char, n: &mut usize) {
+            match s {
+                egui::Shape::Text(t) if t.galley.job.text.contains(glyph) => *n += 1,
+                egui::Shape::Vec(v) => for s in v { walk(s, glyph, n) },
+                _ => {}
+            }
+        }
+        let mut n = 0;
+        for s in &out.shapes { walk(&s.shape, glyph, &mut n); }
+        n
+    }
+    let ctx = egui::Context::default();
+    let mut node = Node::new(Kind::Expandable);
+    *node.props.text_mut() = "Question".into();
+    let mut app = app_with(&ctx, vec![node]);
+    settle(&ctx, &mut app, 2, "expandable");
+    let out = frame(&ctx, &mut app, SIZE, vec![]);
+    assert_eq!(glyphs(&out, crate::render::icon_glyph("expand_more")), 1, "le chevron fermé");
+    app.start_preview();
+    settle(&ctx, &mut app, 2, "aperçu");
+    let out = frame(&ctx, &mut app, SIZE, vec![]);
+    assert_eq!(glyphs(&out, crate::render::icon_glyph("expand_more")), 1, "le chevron dans l'aperçu");
+}

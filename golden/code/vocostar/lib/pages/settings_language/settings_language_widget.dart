@@ -102,21 +102,22 @@ class _SettingsLanguageWidgetState extends State<SettingsLanguageWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('SettingsLanguage', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderWidget(clean: false, menuVIew: false),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 20.0, 10.0, 0.0), child:

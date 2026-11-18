@@ -103,21 +103,22 @@ class _Onboard03WidgetState extends State<Onboard03Widget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).alternate,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('onboard03', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderOnBoardingWidget(),
             Expanded(flex: 1, child:
@@ -129,11 +130,9 @@ class _Onboard03WidgetState extends State<Onboard03Widget> {
                     decoration: BoxDecoration(
                       color: Colors.transparent,
                     ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
+                    alignment: AlignmentDirectional(-1.0, -1.0),
                     child:
                       ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
-                        width: 300.0,
-                        height: 200.0,
                         fit: BoxFit.cover,
                       )),
                   ),
@@ -143,13 +142,13 @@ class _Onboard03WidgetState extends State<Onboard03Widget> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(FFAppState().appBoard,
+                        Text('x',
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
                         ),
-                        Text(FFAppState().appBoard,
+                        Text('x',
                           style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
                         ),
-                      ].divide(SizedBox(height: 15.0)),
+                      ].divide(SizedBox(height: 15.0)).addToEnd(SizedBox(height: 10.0)),
                     ),
                   ),
                 ],
@@ -160,26 +159,29 @@ class _Onboard03WidgetState extends State<Onboard03Widget> {
                 Column(
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Text('Ready for a custom experience? Let’s set up your profile.',
                       style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
                     ),
                     Expanded(flex: 1, child:
-                      FFButtonWidget(
-                        onPressed: () async {
-                        },
-                        text: 'Continue',
-                        options: FFButtonOptions(
-                          iconPadding: EdgeInsets.all(0.0),
-                          width: MediaQuery.sizeOf(context).width * 1.00,
-                          height: 60.0,
-                          padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                          color: FlutterFlowTheme.of(context).tertiary,
-                          textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
-                          elevation: 0.0,
-                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                          borderRadius: BorderRadius.circular(10.0),
+                      Align(alignment: AlignmentDirectional(0.0, 1.0), child:
+                        FFButtonWidget(
+                          onPressed: () async {
+                            context.pushNamed(Onboard04Widget.routeName);
+                          },
+                          text: 'Continue',
+                          options: FFButtonOptions(
+                            iconPadding: EdgeInsets.all(0.0),
+                            width: MediaQuery.sizeOf(context).width * 1.00,
+                            height: 60.0,
+                            padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                            color: FlutterFlowTheme.of(context).tertiary,
+                            textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
+                            elevation: 0.0,
+                            borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
+                            borderRadius: BorderRadius.circular(10.0),
+                          ),
                         ),
                       ),
                     ),

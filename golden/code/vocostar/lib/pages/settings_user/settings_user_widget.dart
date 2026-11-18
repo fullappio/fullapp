@@ -102,21 +102,22 @@ class _SettingsUserWidgetState extends State<SettingsUserWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('SettingsUser', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderWidget(clean: false, menuVIew: false),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 0.0), child:
@@ -126,12 +127,12 @@ class _SettingsUserWidgetState extends State<SettingsUserWidget> {
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: <Widget>[
-                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: '', textRight: ''),
-                  ButtonSettingsWidget(text: 'Create Account', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Language', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Terms of use', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Privacy policy', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Support', firstIcon: '', lastIcon: ''),
+                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: 'custom:MyFlutterApp:e801:crownn', textRight: FFAppState().userCredits),
+                  ButtonSettingsWidget(text: 'Create Account', firstIcon: 'input_rounded', lastIcon: 'arrow_forward_ios_rounded'),
+                  ButtonSettingsWidget(text: 'Language', firstIcon: 'fas:language:f1ab', lastIcon: 'arrow_forward_ios_rounded'),
+                  ButtonSettingsWidget(text: 'Terms of use', firstIcon: 'fas:solidFileAlt:f15c', lastIcon: 'arrow_forward_ios_rounded'),
+                  ButtonSettingsWidget(text: 'Privacy policy', firstIcon: 'privacy_tip_outlined', lastIcon: 'arrow_forward_ios_rounded'),
+                  ButtonSettingsWidget(text: 'Support', firstIcon: 'support_agent', lastIcon: 'arrow_forward_ios_rounded'),
                   Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
                     Text('Delete Account',
                       textAlign: TextAlign.center,

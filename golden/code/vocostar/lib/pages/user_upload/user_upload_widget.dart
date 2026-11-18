@@ -108,21 +108,22 @@ class _UserUploadWidgetState extends State<UserUploadWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('UserUpload', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 2.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderWidget(clean: true, menuVIew: false),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 50.0, 20.0, 0.0), child:
@@ -132,7 +133,7 @@ class _UserUploadWidgetState extends State<UserUploadWidget> {
               ),
             ),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 50.0, 0.0, 0.0), child:
-              Lottie.network('projects/vocal-transform-z2j7dp/assets/2rss5upwumoq/process.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
+              Lottie.asset('vocostar.media/process_80e4fe6bf9964172.json', width: MediaQuery.sizeOf(context).width * 1.00, height: 300.0, fit: BoxFit.contain, animate: true),
             ),
             Text('The time depends on your internet speed',
               style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 14.0),
@@ -142,9 +143,9 @@ class _UserUploadWidgetState extends State<UserUploadWidget> {
                 color: Colors.transparent,
               ),
               padding: EdgeInsetsDirectional.fromSTEB(20.0, 20.0, 20.0, 0.0),
-              alignment: AlignmentDirectional(0.0, 0.0),
+              alignment: AlignmentDirectional(-1.0, -1.0),
               child:
-                LinearPercentIndicator(percent: 0.50, lineHeight: 12.0, animation: true, animateFromLastPercent: true, progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, barRadius: Radius.circular(6.0), padding: EdgeInsets.zero),
+                LinearPercentIndicator(percent: 0.00, lineHeight: 30.0, animation: true, animateFromLastPercent: true, progressColor: FlutterFlowTheme.of(context).primary, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, barRadius: Radius.circular(15.0), padding: EdgeInsets.zero),
             ),
           ],
         ),

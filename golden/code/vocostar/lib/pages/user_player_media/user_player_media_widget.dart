@@ -45,7 +45,6 @@ import '/pages/onboard03/onboard03_widget.dart';
 import '/pages/user_sign_account/user_sign_account_widget.dart';
 import '/pages/user_upload/user_upload_widget.dart';
 import '/pages/onboard04/onboard04_widget.dart';
-import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/scheduler.dart';
@@ -111,14 +110,15 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: Color(0xFF010000),
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('UserPlayerMedia', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 4.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
@@ -128,7 +128,7 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
           decoration: BoxDecoration(
             color: Color(0xFF000000),
           ),
-          alignment: AlignmentDirectional(0.0, 0.0),
+          alignment: AlignmentDirectional(-1.0, -1.0),
           child:
             Stack(
               alignment: AlignmentDirectional(-1.0, -1.0),
@@ -139,49 +139,32 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                     height: MediaQuery.sizeOf(context).height * 1.00,
                     child: Stack(
                       children: [
-                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
-                          PageView(
-                            controller: _ffPageControllers['1681'] ??= PageController(initialPage: 0),
-                            scrollDirection: Axis.horizontal,
-                            children: [
-                              Container(
-                                width: MediaQuery.sizeOf(context).width * 1.00,
-                                height: MediaQuery.sizeOf(context).height * 1.00,
-                                child:
-                                  Stack(
-                                    alignment: AlignmentDirectional(-1.0, -1.0),
-                                    children: <Widget>[
-                                      Container(
-                                        decoration: BoxDecoration(
-                                          color: Colors.transparent,
+                        PageView(
+                          controller: _ffPageControllers['304'] ??= PageController(initialPage: 0),
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            Container(
+                              width: MediaQuery.sizeOf(context).width * 1.00,
+                              height: MediaQuery.sizeOf(context).height * 1.00,
+                              child:
+                                Stack(
+                                  alignment: AlignmentDirectional(-1.0, -1.0),
+                                  children: <Widget>[
+                                    Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+                                      Container(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
+                                        custom_widgets.AppMediaPlayer(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, path: '', isVideo: false, image: '', autoPlay: true, looping: true, player: false,
+                                          onPlayStateChanged: null,
+                                          onProgressUpdate: null,
+                                          onPositionUpdate: null,
+                                          onTotalUpdate: null,
                                         ),
                                       ),
-                                    ],
-                                  ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                          smooth_page_indicator.SmoothPageIndicator(
-                            controller: _ffPageControllers['1681'] ??= PageController(initialPage: 0),
-                            count: 1,
-                            axisDirection: Axis.horizontal,
-                            onDotClicked: (i) async {
-                              await _ffPageControllers['1681']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
-                              safeSetState(() {});
-                            },
-                            effect: smooth_page_indicator.SlideEffect(
-                              spacing: 8.0,
-                              radius: 8.0,
-                              dotWidth: 8.0,
-                              dotHeight: 8.0,
-                              dotColor: FlutterFlowTheme.of(context).accent1,
-                              activeDotColor: FlutterFlowTheme.of(context).primary,
-                              paintStyle: PaintingStyle.fill,
+                                    ),
+                                  ],
+                                ),
                             ),
-                          ),
-                        )),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -192,127 +175,127 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                   decoration: BoxDecoration(
                     color: Colors.transparent,
                   ),
-                  alignment: AlignmentDirectional(0.0, 0.0),
+                  alignment: AlignmentDirectional(-1.0, -1.0),
                   child:
                     HeaderWidget(clean: false, menuVIew: false),
                 ),
-                Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 20.0, 0.0), child:
-                  Column(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
-                        Row(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: <Widget>[
-                            Column(
-                              mainAxisSize: MainAxisSize.max,
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text('[currentMediaName]',
-                                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 20.0, fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                            Container(
-                              height: 80.0,
-                              child:
-                                Stack(
-                                  alignment: AlignmentDirectional(0.0, 1.0),
-                                  children: <Widget>[
-                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
-                                      Container(width: 70.0, height: 70.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                        child: Image.network('https://picsum.photos/seed/1/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
-                                      ),
-                                    ),
-                                    Container(
-                                      width: 20.0,
-                                      height: 20.0,
-                                      decoration: BoxDecoration(
-                                        color: Color(0xFF000000),
-                                        borderRadius: BorderRadius.circular(20.0),
-                                      ),
-                                    ),
-                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
-                                      Icon(FontAwesomeIcons.circlePlus.data, color: FlutterFlowTheme.of(context).primary, size: 24.0),
-                                    ),
-                                  ],
-                                ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: <Widget>[
-                          Expanded(flex: 1, child:
-                            Container(
-                              height: 5.0,
-                              decoration: BoxDecoration(
-                                color: Colors.transparent,
-                              ),
-                              alignment: AlignmentDirectional(0.0, 0.0),
-                              child:
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: Colors.transparent,
+                FFAnimatedWidget(id: '331', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
+                  Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 20.0, 0.0), child:
+                    Column(
+                      mainAxisSize: MainAxisSize.max,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: <Widget>[
+                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
+                          Row(
+                            mainAxisSize: MainAxisSize.max,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: <Widget>[
+                              Column(
+                                mainAxisSize: MainAxisSize.max,
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: <Widget>[
+                                  Text('Name',
+                                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 20.0, fontWeight: FontWeight.w600),
                                   ),
-                                ),
-                            ),
+                                ],
+                              ),
+                              Container(
+                                height: 80.0,
+                                child:
+                                  Stack(
+                                    alignment: AlignmentDirectional(0.0, 1.0),
+                                    children: <Widget>[
+                                      Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 10.0), child:
+                                        Container(width: 70.0, height: 70.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
+                                          child: Image.network('https://picsum.photos/seed/1/600', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
+                                        ),
+                                      ),
+                                      Container(
+                                        width: 20.0,
+                                        height: 20.0,
+                                        decoration: BoxDecoration(
+                                          color: Color(0xFF000000),
+                                          borderRadius: BorderRadius.circular(20.0),
+                                        ),
+                                      ),
+                                      Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
+                                        Icon(FontAwesomeIcons.plusCircle.data, color: FlutterFlowTheme.of(context).primary, size: 24.0),
+                                      ),
+                                    ],
+                                  ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0), child:
+                        ),
                         Row(
                           mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: <Widget>[
-                            Text('[timePosition]',
-                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
-                            ),
-                            Text('[timeTotal]',
-                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                            Expanded(flex: 1, child:
+                              Container(
+                                height: 5.0,
+                                decoration: BoxDecoration(
+                                  color: Colors.transparent,
+                                ),
+                                alignment: AlignmentDirectional(-1.0, -1.0),
+                                child:
+                                  Container(width: MediaQuery.sizeOf(context).width * 1.00, height: 5.0, child:
+                                    custom_widgets.AppBarProgress(width: MediaQuery.sizeOf(context).width * 1.00, height: 5.0, progressColor: Color(0x00000000), backgroundColor: Color(0x00000000), value: 0.0),
+                                  ),
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: <Widget>[
-                          Icon(Icons.delete, color: Color(0xFFFFFFFF), size: 26.0),
-                          Icon(Icons.skip_previous_rounded, color: Color(0xFFFFFFFF), size: 40.0),
-                          [
-                            FlutterFlowIconButton(
-                              borderRadius: 50.0,
-                              buttonSize: 60.0,
-                              fillColor: Color(0xFFFFFFFF),
-                              icon: Icon(Icons.stop_sharp, color: FlutterFlowTheme.of(context).alternate, size: 40.0),
-                              onPressed: () async {
-                              },
-                            ),
-                            FlutterFlowIconButton(
-                              borderRadius: 50.0,
-                              buttonSize: 60.0,
-                              fillColor: Color(0xFFFFFFFF),
-                              icon: Icon(Icons.play_arrow, color: FlutterFlowTheme.of(context).alternate, size: 40.0),
-                              onPressed: () async {
-                              },
-                            ),
-                          ][0],
-                          Icon(Icons.skip_next_rounded, color: Color(0xFFFFFFFF), size: 40.0),
-                          Icon(Icons.share, color: Color(0xFFFFFFFF), size: 26.0),
-                        ].divide(SizedBox(width: 40.0)),
-                      ),
-                    ],
+                        Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0), child:
+                          Row(
+                            mainAxisSize: MainAxisSize.max,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: <Widget>[
+                              Text('Position',
+                                style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                              ),
+                              Text('[timeTotal]',
+                                style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.max,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: <Widget>[
+                            Icon(Icons.delete, color: Color(0xFFFFFFFF), size: 26.0),
+                            Icon(Icons.skip_previous_rounded, color: Color(0xFFFFFFFF), size: 40.0),
+                            [
+                              FlutterFlowIconButton(
+                                borderRadius: 50.0,
+                                buttonSize: 60.0,
+                                fillColor: Color(0xFFFFFFFF),
+                                icon: Icon(Icons.stop_sharp, color: FlutterFlowTheme.of(context).alternate, size: 40.0),
+                                onPressed: () async {
+                                },
+                              ),
+                              FlutterFlowIconButton(
+                                borderRadius: 50.0,
+                                buttonSize: 60.0,
+                                fillColor: Color(0xFFFFFFFF),
+                                icon: Icon(Icons.play_arrow, color: FlutterFlowTheme.of(context).alternate, size: 40.0),
+                                onPressed: () async {
+                                },
+                              ),
+                            ][0],
+                            Icon(Icons.skip_next_rounded, color: Color(0xFFFFFFFF), size: 40.0),
+                            Icon(Icons.share, color: Color(0xFFFFFFFF), size: 26.0),
+                          ].divide(SizedBox(width: 40.0)),
+                        ),
+                      ].addToEnd(SizedBox(height: 20.0)),
+                    ),
                   ),
                 ),
               ],

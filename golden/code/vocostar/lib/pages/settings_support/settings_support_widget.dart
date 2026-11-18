@@ -104,21 +104,22 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('SettingsSupport', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderWidget(clean: false, menuVIew: false),
             Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 20.0, 10.0, 0.0), child:
@@ -136,7 +137,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                       color: FlutterFlowTheme.of(context).secondaryBackground,
                       borderRadius: BorderRadius.circular(10.0),
                     ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
+                    alignment: AlignmentDirectional(-1.0, -1.0),
                     child:
                       Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
                         ListView(
@@ -149,7 +150,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                               Container(
                                 width: double.infinity,
                                 child: ExpandableNotifier(
-                                  controller: _ffExpandableControllers['1875'] ??= ExpandableController(initialExpanded: false),
+                                  controller: _ffExpandableControllers['576'] ??= ExpandableController(initialExpanded: false),
                                   child: ExpandablePanel(
                                     header: Text('How do I cancel my subscription ?', style: FlutterFlowTheme.of(context).titleMedium),
                                     collapsed: Container(),
@@ -167,7 +168,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                                       tapHeaderToExpand: true,
                                       tapBodyToExpand: false,
                                       tapBodyToCollapse: false,
-                                      headerAlignment: ExpandablePanelHeaderAlignment.center,
+                                      headerAlignment: ExpandablePanelHeaderAlignment.top,
                                       hasIcon: true,
                                       expandIcon: Icons.expand_more,
                                       collapseIcon: Icons.expand_less,
@@ -180,7 +181,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                               Container(
                                 width: double.infinity,
                                 child: ExpandableNotifier(
-                                  controller: _ffExpandableControllers['1877'] ??= ExpandableController(initialExpanded: false),
+                                  controller: _ffExpandableControllers['579'] ??= ExpandableController(initialExpanded: false),
                                   child: ExpandablePanel(
                                     header: Text('If I cancel my subscription, will I be charged ?', style: FlutterFlowTheme.of(context).titleMedium),
                                     collapsed: Container(),
@@ -198,7 +199,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                                       tapHeaderToExpand: true,
                                       tapBodyToExpand: false,
                                       tapBodyToCollapse: false,
-                                      headerAlignment: ExpandablePanelHeaderAlignment.center,
+                                      headerAlignment: ExpandablePanelHeaderAlignment.top,
                                       hasIcon: true,
                                       expandIcon: Icons.expand_more,
                                       collapseIcon: Icons.expand_less,
@@ -211,7 +212,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                               Container(
                                 width: double.infinity,
                                 child: ExpandableNotifier(
-                                  controller: _ffExpandableControllers['1879'] ??= ExpandableController(initialExpanded: false),
+                                  controller: _ffExpandableControllers['582'] ??= ExpandableController(initialExpanded: false),
                                   child: ExpandablePanel(
                                     header: Text('How are the payments processed ? ', style: FlutterFlowTheme.of(context).titleMedium),
                                     collapsed: Container(),
@@ -229,7 +230,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                                       tapHeaderToExpand: true,
                                       tapBodyToExpand: false,
                                       tapBodyToCollapse: false,
-                                      headerAlignment: ExpandablePanelHeaderAlignment.center,
+                                      headerAlignment: ExpandablePanelHeaderAlignment.top,
                                       hasIcon: true,
                                       expandIcon: Icons.expand_more,
                                       collapseIcon: Icons.expand_less,
@@ -242,7 +243,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                               Container(
                                 width: double.infinity,
                                 child: ExpandableNotifier(
-                                  controller: _ffExpandableControllers['1881'] ??= ExpandableController(initialExpanded: false),
+                                  controller: _ffExpandableControllers['585'] ??= ExpandableController(initialExpanded: false),
                                   child: ExpandablePanel(
                                     header: Text('Are my credit card details kept secure ?', style: FlutterFlowTheme.of(context).titleMedium),
                                     collapsed: Container(),
@@ -260,7 +261,7 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                                       tapHeaderToExpand: true,
                                       tapBodyToExpand: false,
                                       tapBodyToCollapse: false,
-                                      headerAlignment: ExpandablePanelHeaderAlignment.center,
+                                      headerAlignment: ExpandablePanelHeaderAlignment.top,
                                       hasIcon: true,
                                       expandIcon: Icons.expand_more,
                                       collapseIcon: Icons.expand_less,
@@ -273,8 +274,14 @@ class _SettingsSupportWidgetState extends State<SettingsSupportWidget> {
                         ),
                       ),
                   ),
-                  Text('Can\'t find what your are looking for ?',
-                    style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 16.0),
+                  InkWell(
+                    onTap: () async {
+                      context.pushNamed(SettingsTicketWidget.routeName);
+                    },
+                    child:
+                    Text('Can\'t find what your are looking for ?',
+                      style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 16.0),
+                    ),
                   ),
                 ].divide(SizedBox(height: 20.0)),
               ),

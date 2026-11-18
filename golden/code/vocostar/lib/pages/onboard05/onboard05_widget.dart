@@ -103,68 +103,91 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: Color(0xFF000000),
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: false,
-          title: Text('onboard05', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            [
-              Lottie.network('projects/voice-transformer-ymscvs/assets/fazsgimyo4to/ffCJUSeivx.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
-              Lottie.network('projects/voice-transformer-ymscvs/assets/poh8ymn0ykc7/mSenV2cLGf.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
-            ][0],
-            [
-              Text('AI Architecture',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
-              ),
-              Text('AI Voice Ready To Use',
-                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
-              ),
-            ][0],
-            [
-              Lottie.network('projects/voice-transformer-ymscvs/assets/1r9louuq7i3o/RlFQB6Q0kH.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
-              Container(
-                width: 1.0,
-                height: 1.0,
-                decoration: BoxDecoration(
-                  color: FlutterFlowTheme.of(context).primaryBackground,
+            FFAnimatedWidget(id: '378', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
+              [
+                FFAnimatedWidget(id: '374', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
+                  Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+                    Lottie.asset('vocostar.media/ffCJUSeivx_bd277489815e7299.json', width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.contain, animate: true),
+                  ),
                 ),
-              ),
-            ][0],
-            Expanded(flex: 1, child:
-              Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
-                Column(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    FFButtonWidget(
-                      onPressed: () async {
-                      },
-                      text: 'Continue',
-                      options: FFButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: MediaQuery.sizeOf(context).width * 1.00,
-                        height: 60.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                        color: FlutterFlowTheme.of(context).primary,
-                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
-                        elevation: 0.0,
-                        borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                        borderRadius: BorderRadius.circular(10.0),
+                Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+                  Lottie.asset('vocostar.media/mSenV2cLGf_0097144a4eed579d.json', width: MediaQuery.sizeOf(context).width * 0.70, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.contain, animate: true, repeat: false),
+                ),
+              ][0],
+            ),
+            FFAnimatedWidget(id: '385', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
+              [
+                Text('AI Architecture',
+                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
+                ),
+                Text('Model Training',
+                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
+                ),
+                Text('Performance processing',
+                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
+                ),
+                FFAnimatedWidget(id: '382', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
+                  Text('AI Voice Ready To Use',
+                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
+                  ),
+                ),
+              ][0],
+            ),
+            FFAnimatedWidget(id: '390', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
+              [
+                Lottie.asset('vocostar.media/RlFQB6Q0kH_2f73ed773e039a8a.json', width: 150.0, height: 30.0, fit: BoxFit.contain, animate: true),
+                Container(
+                  width: 1.0,
+                  height: 1.0,
+                  decoration: BoxDecoration(
+                    color: FlutterFlowTheme.of(context).primaryBackground,
+                  ),
+                ),
+              ][0],
+            ),
+            FFAnimatedWidget(id: '392', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
+              Expanded(flex: 1, child:
+                Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
+                  Column(
+                    mainAxisSize: MainAxisSize.max,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: <Widget>[
+                      FFButtonWidget(
+                        onPressed: () async {
+                        },
+                        text: 'Continue',
+                        options: FFButtonOptions(
+                          iconPadding: EdgeInsets.all(0.0),
+                          width: MediaQuery.sizeOf(context).width * 1.00,
+                          height: 60.0,
+                          padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                          color: FlutterFlowTheme.of(context).primary,
+                          textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
+                          elevation: 0.0,
+                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
+                          borderRadius: BorderRadius.circular(10.0),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

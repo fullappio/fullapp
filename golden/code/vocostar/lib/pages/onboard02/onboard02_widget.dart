@@ -45,7 +45,6 @@ import '/pages/onboard03/onboard03_widget.dart';
 import '/pages/user_sign_account/user_sign_account_widget.dart';
 import '/pages/user_upload/user_upload_widget.dart';
 import '/pages/onboard04/onboard04_widget.dart';
-import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -104,23 +103,24 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: Color(0xFF000000),
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0xFF000000),
           automaticallyImplyLeading: true,
           leading: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => context.safePop()),
-          iconTheme: IconThemeData(color: Color(0xFFFFFFFF)),
-          title: Text('onboard02', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          iconTheme: IconThemeData(color: Color(0xFF000000)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderOnBoardingWidget(),
             Expanded(flex: 1, child:
@@ -129,138 +129,125 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
                 height: MediaQuery.sizeOf(context).height * 1.00,
                 child: Stack(
                   children: [
-                    Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
-                      PageView(
-                        controller: _ffPageControllers['1837'] ??= PageController(initialPage: 0),
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 50.0), child:
-                                Text('[generator variable]',
-                                  style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 24.0, fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              Expanded(flex: 1, child:
-                                Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-                                  ListView(
-                                    padding: EdgeInsets.zero,
-                                    primary: false,
-                                    shrinkWrap: true,
-                                    scrollDirection: Axis.vertical,
-                                    children: <Widget>[
-                                      Container(
-                                        width: MediaQuery.sizeOf(context).width * 1.00,
-                                        decoration: BoxDecoration(
-                                          color: Colors.transparent,
-                                          borderRadius: BorderRadius.circular(10.0),
-                                        ),
-                                        alignment: AlignmentDirectional(0.0, 0.0),
-                                        child:
-                                          Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 15.0, 0.0, 15.0), child:
-                                            Row(
-                                              mainAxisSize: MainAxisSize.max,
-                                              mainAxisAlignment: MainAxisAlignment.start,
-                                              crossAxisAlignment: CrossAxisAlignment.center,
-                                              children: <Widget>[
-                                                Container(
-                                                  width: 26.0,
-                                                  height: 26.0,
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.transparent,
-                                                  ),
-                                                  alignment: AlignmentDirectional(0.0, 0.0),
-                                                  child:
-                                                    ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
+                    PageView(
+                      controller: _ffPageControllers['539'] ??= PageController(initialPage: 0),
+                      scrollDirection: Axis.horizontal,
+                      children:
+                        (() {
+                          final items539 = ((FFAppState().appQuestions) as List? ?? const []);
+                          return List<Widget>.generate(items539.length, (appQuestionIndex) {
+                            final appQuestion = items539[appQuestionIndex];
+                            return [
+                              Column(
+                                mainAxisSize: MainAxisSize.max,
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: <Widget>[
+                                  Align(alignment: AlignmentDirectional(-1.0, 0.0), child:
+                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 50.0), child:
+                                      Text('[app_question item -> question]',
+                                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 24.0, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(flex: 1, child:
+                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
+                                      ListView(
+                                        padding: EdgeInsets.zero,
+                                        primary: false,
+                                        shrinkWrap: true,
+                                        scrollDirection: Axis.vertical,
+                                        children: <Widget>[
+                                          Container(
+                                            width: MediaQuery.sizeOf(context).width * 1.00,
+                                            decoration: BoxDecoration(
+                                              color: FlutterFlowTheme.of(context).secondaryBackground,
+                                              borderRadius: BorderRadius.circular(10.0),
+                                            ),
+                                            alignment: AlignmentDirectional(-1.0, -1.0),
+                                            child:
+                                              Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 15.0, 0.0, 15.0), child:
+                                                Row(
+                                                  mainAxisSize: MainAxisSize.max,
+                                                  mainAxisAlignment: MainAxisAlignment.start,
+                                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                                  children: <Widget>[
+                                                    Container(
                                                       width: 26.0,
                                                       height: 26.0,
-                                                      fit: BoxFit.contain,
-                                                    )),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.transparent,
+                                                      ),
+                                                      alignment: AlignmentDirectional(-1.0, -1.0),
+                                                      child:
+                                                        ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
+                                                          width: 26.0,
+                                                          height: 26.0,
+                                                          fit: BoxFit.contain,
+                                                        )),
+                                                    ),
+                                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 0.0, 0.0), child:
+                                                      Text('[reponse item -> name_language]',
+                                                        style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                                Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 0.0, 0.0), child:
-                                                  Text('[generator variable]',
-                                                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
-                                                  ),
-                                                ),
-                                              ],
+                                              ),
+                                          ),
+                                        ].divide(SizedBox(height: 10.0)),
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
+                                    Column(
+                                      mainAxisSize: MainAxisSize.max,
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      children: <Widget>[
+                                        [
+                                          FFButtonWidget(
+                                            onPressed: () async {
+                                            },
+                                            text: 'Continue',
+                                            options: FFButtonOptions(
+                                              iconPadding: EdgeInsets.all(0.0),
+                                              width: MediaQuery.sizeOf(context).width * 1.00,
+                                              height: 60.0,
+                                              padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                                              color: FlutterFlowTheme.of(context).primary,
+                                              textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
+                                              elevation: 0.0,
+                                              borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
+                                              borderRadius: BorderRadius.circular(10.0),
                                             ),
                                           ),
-                                      ),
-                                    ].divide(SizedBox(height: 10.0)),
+                                          FFButtonWidget(
+                                            onPressed: () async {
+                                            },
+                                            text: 'Continue',
+                                            options: FFButtonOptions(
+                                              iconPadding: EdgeInsets.all(0.0),
+                                              width: MediaQuery.sizeOf(context).width * 1.00,
+                                              height: 60.0,
+                                              padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
+                                              color: FlutterFlowTheme.of(context).secondaryBackground,
+                                              textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
+                                              elevation: 0.0,
+                                              borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
+                                              borderRadius: BorderRadius.circular(10.0),
+                                            ),
+                                          ),
+                                        ][0],
+                                      ],
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
-                              Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
-                                Column(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    [
-                                      FFButtonWidget(
-                                        onPressed: () async {
-                                        },
-                                        text: 'Continue',
-                                        options: FFButtonOptions(
-                                          iconPadding: EdgeInsets.all(0.0),
-                                          width: MediaQuery.sizeOf(context).width * 1.00,
-                                          height: 60.0,
-                                          padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                                          color: FlutterFlowTheme.of(context).primary,
-                                          textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 18.0),
-                                          elevation: 0.0,
-                                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                                          borderRadius: BorderRadius.circular(10.0),
-                                        ),
-                                      ),
-                                      FFButtonWidget(
-                                        onPressed: () async {
-                                        },
-                                        text: 'Continue',
-                                        options: FFButtonOptions(
-                                          iconPadding: EdgeInsets.all(0.0),
-                                          width: MediaQuery.sizeOf(context).width * 1.00,
-                                          height: 60.0,
-                                          padding: EdgeInsetsDirectional.fromSTEB(24.0, 0.0, 24.0, 0.0),
-                                          color: FlutterFlowTheme.of(context).secondaryBackground,
-                                          textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
-                                          elevation: 0.0,
-                                          borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
-                                          borderRadius: BorderRadius.circular(10.0),
-                                        ),
-                                      ),
-                                    ][0],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                            ].first;
+                          });
+                        })(),
                     ),
-                    Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                      smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['1837'] ??= PageController(initialPage: 0),
-                        count: 1,
-                        axisDirection: Axis.horizontal,
-                        onDotClicked: (i) async {
-                          await _ffPageControllers['1837']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
-                          safeSetState(() {});
-                        },
-                        effect: smooth_page_indicator.SlideEffect(
-                          spacing: 8.0,
-                          radius: 8.0,
-                          dotWidth: 8.0,
-                          dotHeight: 8.0,
-                          dotColor: FlutterFlowTheme.of(context).accent1,
-                          activeDotColor: FlutterFlowTheme.of(context).primary,
-                          paintStyle: PaintingStyle.fill,
-                        ),
-                      ),
-                    )),
                   ],
                 ),
               ),

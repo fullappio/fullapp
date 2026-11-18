@@ -33,7 +33,7 @@ class MenuBottomWidget extends StatefulWidget {
 }
 
 class _MenuBottomWidgetState extends State<MenuBottomWidget> {
-  final Map<String, dynamic> _ffValues = {'2142': true};
+  final Map<String, dynamic> _ffValues = {'242': true};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -56,67 +56,68 @@ class _MenuBottomWidgetState extends State<MenuBottomWidget> {
   Widget build(BuildContext context) {
     return
     Container(
+      width: MediaQuery.sizeOf(context).width * 1.00,
       decoration: BoxDecoration(
-        color: Color(0x00000000),
+        color: FlutterFlowTheme.of(context).primaryBackground,
+        boxShadow: [BoxShadow(blurRadius: 15.0, color: Color(0x33000000), offset: Offset(0.0, 5.0))],
+        borderRadius: BorderRadius.circular(10.0),
       ),
-      alignment: AlignmentDirectional(0.0, 0.0),
+      alignment: AlignmentDirectional(-1.0, -1.0),
       child:
-        Container(
-          width: MediaQuery.sizeOf(context).width * 1.00,
-          decoration: BoxDecoration(
-            color: FlutterFlowTheme.of(context).primaryBackground,
-            boxShadow: [BoxShadow(blurRadius: 15.0, color: Color(0x33000000), offset: Offset(0.0, 5.0))],
-            borderRadius: BorderRadius.circular(10.0),
-          ),
-          alignment: AlignmentDirectional(0.0, 0.0),
-          child:
-            Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 15.0), child:
-              Column(
+        Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 15.0), child:
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: 'custom:MyFlutterApp:e801:crownn', textRight: FFAppState().userCredits),
+              Row(
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
-                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: '', textRight: ''),
-                  Row(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Switch.adaptive(value: (_ffValues['2142'] as bool? ?? true), onChanged: (v) async {
-safeSetState(() { _ffValues['2142'] = v; });
+                  Switch.adaptive(value: (_ffValues['242'] as bool? ?? true), onChanged: (v) async {
+safeSetState(() { _ffValues['242'] = v; });
 }, activeColor: FlutterFlowTheme.of(context).primary, activeTrackColor: FlutterFlowTheme.of(context).primary, inactiveTrackColor: FlutterFlowTheme.of(context).alternate, inactiveThumbColor: FlutterFlowTheme.of(context).secondaryBackground),
-                      ButtonSettingsWidget(text: 'Settings', firstIcon: '', lastIcon: ''),
-                    ],
+                  Expanded(flex: 1, child:
+                    ButtonSettingsWidget(text: 'Settings', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
                   ),
-                  ButtonSettingsWidget(text: 'Audio Source', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Audio HD', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Video Source', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Video HD', firstIcon: '', lastIcon: ''),
-                  ButtonSettingsWidget(text: 'Video SD', firstIcon: '', lastIcon: ''),
-                  Text('Generate the same AI voice change with a different voice',
-                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
-                  ),
-                  Container(
-                    width: MediaQuery.sizeOf(context).width * 1.00,
-                    height: 100.0,
-                    decoration: BoxDecoration(
-                      color: Colors.transparent,
-                    ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
-                    child:
-                      ListView(
-                        padding: EdgeInsets.zero,
-                        primary: false,
-                        shrinkWrap: true,
-                        scrollDirection: Axis.vertical,
-                        children: <Widget>[
-                          CardVocalMediaWidget(file: '', mediaType: '', vocalAuUn: '', vocalID: '', vocalImage: '', vocalName: ''),
-                        ].divide(SizedBox(height: 10.0)),
-                      ),
-                  ),
-                ].divide(SizedBox(height: 10.0)),
+                ],
               ),
-            ),
+              ButtonSettingsWidget(text: 'Audio Source', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ButtonSettingsWidget(text: 'Audio HD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ButtonSettingsWidget(text: 'Video Source', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ButtonSettingsWidget(text: 'Video HD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              ButtonSettingsWidget(text: 'Video SD', firstIcon: 'settings_sharp', lastIcon: 'arrow_forward_ios_rounded'),
+              Text('Generate the same AI voice change with a different voice',
+                style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 16.0, fontWeight: FontWeight.w600),
+              ),
+              Container(
+                width: MediaQuery.sizeOf(context).width * 1.00,
+                height: 100.0,
+                decoration: BoxDecoration(
+                  color: Colors.transparent,
+                ),
+                alignment: AlignmentDirectional(-1.0, -1.0),
+                child:
+                  ListView(
+                    padding: EdgeInsets.zero,
+                    primary: false,
+                    shrinkWrap: true,
+                    scrollDirection: Axis.horizontal,
+                    children: (() {
+                      final items252 = ((FFAppState().appVocals) as List? ?? const []);
+                      return List<Widget>.generate(items252.length, (vocalIndex) {
+                        final vocal = items252[vocalIndex];
+                        return [
+                          CardVocalMediaWidget(file: (widget.vid ?? 'id'), mediaType: (widget.type ?? ''), vocalAuUn: '', vocalID: '', vocalImage: '', vocalName: ''),
+                        ].first;
+                      });
+                    })().divide(SizedBox(width: 10.0)),
+                  ),
+              ),
+            ].divide(SizedBox(height: 10.0)).addToStart(SizedBox(height: 15.0)),
+          ),
         ),
     );
   }

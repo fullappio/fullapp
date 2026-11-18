@@ -102,21 +102,22 @@ class _UserVocalsWidgetState extends State<UserVocalsWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: FlutterFlowTheme.of(context).alternate,
           automaticallyImplyLeading: false,
-          title: Text('UserVocals', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderWidget(clean: false, menuVIew: true),
             Expanded(flex: 1, child:
@@ -127,12 +128,12 @@ class _UserVocalsWidgetState extends State<UserVocalsWidget> {
                   color: Color(0x00000000),
                 ),
                 padding: EdgeInsetsDirectional.fromSTEB(10.0, 10.0, 10.0, 0.0),
-                alignment: AlignmentDirectional(0.0, 0.0),
+                alignment: AlignmentDirectional(-1.0, -1.0),
                 child:
                   Column(
-                    mainAxisSize: MainAxisSize.max,
+                    mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
                       Row(
                         mainAxisSize: MainAxisSize.max,
@@ -145,29 +146,29 @@ class _UserVocalsWidgetState extends State<UserVocalsWidget> {
                             decoration: BoxDecoration(
                               color: Colors.transparent,
                             ),
-                            alignment: AlignmentDirectional(0.0, 0.0),
+                            alignment: AlignmentDirectional(-1.0, -1.0),
                             child:
                               ListView(
-                                padding: EdgeInsets.zero,
+                                padding: EdgeInsets.fromLTRB(0, 0, 40.0, 0),
                                 primary: false,
                                 shrinkWrap: true,
-                                scrollDirection: Axis.vertical,
+                                scrollDirection: Axis.horizontal,
                                 children: <Widget>[
                                   FFButtonWidget(
                                     onPressed: () async {
                                     },
-                                    text: '[generator variable]',
+                                    text: '[appCategory item -> name_language]',
                                     options: FFButtonOptions(
                                       iconPadding: EdgeInsets.all(0.0),
                                       height: 35.0,
                                       padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                                      color: FlutterFlowTheme.of(context).primary,
-                                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontSize: 14.0),
+                                      color: FlutterFlowTheme.of(context).secondaryBackground,
+                                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).secondaryText, fontSize: 14.0),
                                       elevation: 0.0,
                                       borderRadius: BorderRadius.circular(8.0),
                                     ),
                                   ),
-                                ].divide(SizedBox(height: 7.0)),
+                                ].divide(SizedBox(width: 7.0)),
                               ),
                           ),
                         ],
@@ -176,10 +177,10 @@ class _UserVocalsWidgetState extends State<UserVocalsWidget> {
                         Padding(padding: EdgeInsetsDirectional.fromSTEB(5.0, 10.0, 5.0, 0.0), child:
                           GridView(
                             padding: EdgeInsets.zero,
-                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 7.0, mainAxisSpacing: 7.0, childAspectRatio: 1.00),
+                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 7.0, mainAxisSpacing: 7.0, childAspectRatio: 1.00),
                             shrinkWrap: true,
                             children: <Widget>[
-                              CardVocalListWidget(vocalAuVi: 'vocalAudio', vocalAuAu: '', vocalType: '', vocalAuTx: '', vocalAuUn: '', vocalID: '', vocalImage: '', vocalName: ''),
+                              CardVocalListWidget(vocalAuVi: 'vocalAudio', vocalAuAu: '', vocalType: '[vocalType]', vocalAuTx: '', vocalAuUn: '', vocalID: '', vocalImage: '', vocalName: ''),
                             ],
                           ),
                         ),

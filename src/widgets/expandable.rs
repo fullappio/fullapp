@@ -157,9 +157,17 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let text = crate::render::resolve_text(cx.project, cx.rt, p.text());
     let header = reserved::text(cx, &header_props, text);
     let mut row = vec![compose::expanded(&mut cx.tree, 1, header)];
+    // Open or not: the header's icon shows it, and the body below.
+    let open = cx.rt.vals.get(&n.id).and_then(|v| v.on).filter(|_| cx.preview()).unwrap_or_else(|| ws::on(p, k, "initial"));
     if ws::on(p, k, "has_icon") {
         let size = ws::opt(p, k, "icon_size").unwrap_or(24.0) as f64;
-        let icon = compose::sized_box(&mut cx.tree, Some(size), Some(size), None);
+        // `ExpandableIcon`: the Collapsed (else Expanded) Icon, in Icon Color, else the theme's black54. Its box was
+        // laid out, its glyph not drawn: the canvas showed no chevron where Flutter and FlutterFlow do (T6
+        // expandable, VocoStar SettingsSupport).
+        let key = if open { "expanded_icon" } else { "collapsed_icon" };
+        let name = Some(ws::text(p, k, key)).filter(|v| !v.trim().is_empty()).unwrap_or_else(|| if open { "expand_less".into() } else { "expand_more".into() });
+        let color = match ws::color(p, k, "icon_color") { crate::model::ColorRef::None => 0x8A00_0000, c => cx.color(&c) };
+        let icon = crate::widgets::icon::icon_box(cx, &name, size, color);
         row.push(compose::padding(&mut cx.tree, Edges::all(8.0), Some(icon)));
     }
     let cross = match ws::text(p, k, "header_align").as_str() {
@@ -172,7 +180,6 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     // The header a tap toggles in the preview (Tap Header to Toggle).
     cx.part(n.id, row);
     // The body: both children are in the tree, the hidden one positioned and invisible.
-    let open = cx.rt.vals.get(&n.id).and_then(|v| v.on).filter(|_| cx.preview()).unwrap_or_else(|| ws::on(p, k, "initial"));
     let collapsed = compose::container(&mut cx.tree, compose::ContainerSpec::default());
     let kids = cx.children(n);
     let column = FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() };

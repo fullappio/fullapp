@@ -45,7 +45,6 @@ import '/pages/onboard03/onboard03_widget.dart';
 import '/pages/user_sign_account/user_sign_account_widget.dart';
 import '/pages/user_upload/user_upload_widget.dart';
 import '/pages/onboard04/onboard04_widget.dart';
-import 'package:smooth_page_indicator/smooth_page_indicator.dart' as smooth_page_indicator;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -104,21 +103,22 @@ class _Onboard00WidgetState extends State<Onboard00Widget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: Color(0xFF000000),
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: Color(0x00010000),
           automaticallyImplyLeading: false,
-          title: Text('onboard00', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: false,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             HeaderOnBoardingWidget(),
             Flexible(flex: 1, child:
@@ -127,57 +127,55 @@ class _Onboard00WidgetState extends State<Onboard00Widget> {
                 height: MediaQuery.sizeOf(context).height * 1.00,
                 child: Stack(
                   children: [
-                    Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 40.0), child:
-                      PageView(
-                        controller: _ffPageControllers['1886'] ??= PageController(initialPage: 0),
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          Column(
-                            mainAxisSize: MainAxisSize.max,
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Expanded(flex: 1, child:
-                                Stack(
-                                  alignment: AlignmentDirectional(-1.0, -1.0),
-                                  children: <Widget>[
-                                    Container(
-                                      width: MediaQuery.sizeOf(context).width * 1.00,
-                                      decoration: BoxDecoration(
-                                        color: Colors.transparent,
-                                      ),
-                                      alignment: AlignmentDirectional(0.0, 0.0),
-                                      child:
-                                        ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
-                                          width: 300.0,
-                                          height: 200.0,
-                                          fit: BoxFit.cover,
-                                        )),
+                    PageView(
+                      controller: _ffPageControllers['613'] ??= PageController(initialPage: 0),
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        Column(
+                          mainAxisSize: MainAxisSize.max,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: <Widget>[
+                            Expanded(flex: 1, child:
+                              Stack(
+                                alignment: AlignmentDirectional(-1.0, -1.0),
+                                children: <Widget>[
+                                  Container(
+                                    width: MediaQuery.sizeOf(context).width * 1.00,
+                                    decoration: BoxDecoration(
+                                      color: Colors.transparent,
                                     ),
-                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 450.0, 15.0, 0.0), child:
-                                      Column(
-                                        mainAxisSize: MainAxisSize.max,
-                                        mainAxisAlignment: MainAxisAlignment.start,
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: <Widget>[
-                                          Text('[generator variable]',
-                                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
-                                          ),
-                                          Text('[generator variable]',
-                                            style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
-                                          ),
-                                        ].divide(SizedBox(height: 15.0)),
-                                      ),
+                                    alignment: AlignmentDirectional(-1.0, -1.0),
+                                    child:
+                                      ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/1/600',
+                                        fit: BoxFit.cover,
+                                      )),
+                                  ),
+                                  Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 450.0, 15.0, 0.0), child:
+                                    Column(
+                                      mainAxisSize: MainAxisSize.max,
+                                      mainAxisAlignment: MainAxisAlignment.start,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text('[appOnBoard item -> title]',
+                                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFFFFFFFF), fontSize: 32.0, fontWeight: FontWeight.w600),
+                                        ),
+                                        Text('[appOnBoard item -> text]',
+                                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: Color(0xFF989898), fontSize: 16.0),
+                                        ),
+                                      ].divide(SizedBox(height: 15.0)).addToEnd(SizedBox(height: 10.0)),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
-                              Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
-                                Column(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment: MainAxisAlignment.start,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
+                            ),
+                            Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
+                              Column(
+                                mainAxisSize: MainAxisSize.max,
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: <Widget>[
+                                  Align(alignment: AlignmentDirectional(0.0, 1.0), child:
                                     FFButtonWidget(
                                       onPressed: () async {
                                       },
@@ -188,40 +186,20 @@ class _Onboard00WidgetState extends State<Onboard00Widget> {
                                         height: 60.0,
                                         padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
                                         color: FlutterFlowTheme.of(context).tertiary,
-                                        textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).alternate),
+                                        textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).alternate, fontWeight: FontWeight.w500),
                                         elevation: 0.0,
                                         borderSide: BorderSide(color: Color(0x00000000), width: 1.0),
                                         borderRadius: BorderRadius.circular(10.0),
                                       ),
                                     ),
-                                  ].divide(SizedBox(height: 10.0)),
-                                ),
+                                  ),
+                                ].divide(SizedBox(height: 10.0)),
                               ),
-                            ].divide(SizedBox(height: 10.0)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Align(alignment: AlignmentDirectional(0.0, 1.0), child: Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 16.0), child:
-                      smooth_page_indicator.SmoothPageIndicator(
-                        controller: _ffPageControllers['1886'] ??= PageController(initialPage: 0),
-                        count: 1,
-                        axisDirection: Axis.horizontal,
-                        onDotClicked: (i) async {
-                          await _ffPageControllers['1886']!.animateToPage(i, duration: Duration(milliseconds: 500), curve: Curves.ease);
-                          safeSetState(() {});
-                        },
-                        effect: smooth_page_indicator.SlideEffect(
-                          spacing: 8.0,
-                          radius: 8.0,
-                          dotWidth: 8.0,
-                          dotHeight: 8.0,
-                          dotColor: FlutterFlowTheme.of(context).accent1,
-                          activeDotColor: FlutterFlowTheme.of(context).primary,
-                          paintStyle: PaintingStyle.fill,
+                            ),
+                          ].divide(SizedBox(height: 10.0)),
                         ),
-                      ),
-                    )),
+                      ],
+                    ),
                   ],
                 ),
               ),

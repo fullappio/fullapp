@@ -111,16 +111,17 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: Color(0xFF000000),
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: FlutterFlowTheme.of(context).alternate,
           automaticallyImplyLeading: true,
           leading: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => context.safePop()),
           iconTheme: IconThemeData(color: Color(0xFFFFFFFF)),
-          title: Text('UserRecordVideo', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
@@ -131,16 +132,20 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
             Stack(
               alignment: AlignmentDirectional(-1.0, -1.0),
               children: <Widget>[
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
+                Align(alignment: AlignmentDirectional(0.0, -1.0), child:
+                  Container(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, child:
+                    custom_widgets.CameraRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: MediaQuery.sizeOf(context).height * 1.00, maxWidth: 1.0, maxHeight: 1.0, isRecordingVideo: false, isSwitchCamera: false, isDeleteVideo: false, timerBottomPadding: 100.0, timerFontSize: 16.0, timerColor: Color(0x00000000),
+                      onRecordComplete: null,
+                      onVideoAutoStop: null,
+                      onVideoError: null,
+                    ),
                   ),
                 ),
-                HeaderMediaWidget(vocalImage: 'https://', vocalAuUn: 'https://', menu: 'video', vocalName: 'name', vocalType: '', vocalAuVi: 'https://', headerType: 'recorder', vocalAuTx: 'https://', vocalID: 'id', vocalAuAu: 'https://'),
+                HeaderMediaWidget(vocalImage: (widget.vocalImage ?? ''), vocalAuUn: (widget.vocalAuUn ?? ''), menu: 'video', vocalName: (widget.vocalName ?? ''), vocalType: (widget.vocalType ?? ''), vocalAuVi: (widget.vocalAuVi ?? ''), headerType: 'recorder', vocalAuTx: (widget.vocalAuTx ?? ''), vocalID: (widget.vocalID ?? ''), vocalAuAu: (widget.vocalAuAu ?? '')),
                 Column(
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 20.0), child:
                       Row(
@@ -152,7 +157,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                             decoration: BoxDecoration(
                               color: Colors.transparent,
                             ),
-                            alignment: AlignmentDirectional(0.0, 0.0),
+                            alignment: AlignmentDirectional(-1.0, -1.0),
                             child:
                               [
                                 Column(
@@ -172,6 +177,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                             text: 'Record',
                                             icon: Icon(Icons.fiber_manual_record_sharp, size: 24.0),
                                             options: FFButtonOptions(
+                                              iconColor: FlutterFlowTheme.of(context).error,
                                               iconPadding: EdgeInsets.all(0.0),
                                               width: MediaQuery.sizeOf(context).width * 1.00,
                                               height: 60.0,
@@ -208,6 +214,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                             fillColor: FlutterFlowTheme.of(context).secondaryBackground,
                                             icon: Icon(Icons.flip_camera_android_rounded, color: FlutterFlowTheme.of(context).primaryText, size: 30.0),
                                             onPressed: () async {
+                                              await Future.delayed(const Duration(milliseconds: 500));
                                             },
                                           ),
                                         ),
@@ -222,10 +229,12 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                   children: <Widget>[
                                     FFButtonWidget(
                                       onPressed: () async {
+                                        await Future.delayed(const Duration(milliseconds: 600));
                                       },
                                       text: 'Reset',
-                                      icon: Icon(FontAwesomeIcons.rotateRight.data, size: 24.0),
+                                      icon: Icon(FontAwesomeIcons.redoAlt.data, size: 16.0),
                                       options: FFButtonOptions(
+                                        iconColor: FlutterFlowTheme.of(context).secondaryText,
                                         iconPadding: EdgeInsets.all(0.0),
                                         width: 160.0,
                                         height: 60.0,
@@ -237,20 +246,23 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                         borderRadius: BorderRadius.circular(10.0),
                                       ),
                                     ),
-                                    FFButtonWidget(
-                                      onPressed: () async {
-                                      },
-                                      text: 'Generate ',
-                                      icon: Icon(Icons.auto_awesome_sharp, size: 24.0),
-                                      options: FFButtonOptions(
-                                        iconPadding: EdgeInsets.all(0.0),
-                                        width: 160.0,
-                                        height: 60.0,
-                                        padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 0.0, 0.0),
-                                        color: FlutterFlowTheme.of(context).primary,
-                                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
-                                        elevation: 0.0,
-                                        borderRadius: BorderRadius.circular(10.0),
+                                    Padding(padding: EdgeInsetsDirectional.fromSTEB(20.0, 0.0, 0.0, 0.0), child:
+                                      FFButtonWidget(
+                                        onPressed: () async {
+                                        },
+                                        text: 'Generate ',
+                                        icon: Icon(Icons.auto_awesome_sharp, size: 23.0),
+                                        options: FFButtonOptions(
+                                          iconColor: FlutterFlowTheme.of(context).alternate,
+                                          iconPadding: EdgeInsets.all(0.0),
+                                          width: 160.0,
+                                          height: 60.0,
+                                          padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                                          color: FlutterFlowTheme.of(context).primary,
+                                          textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate),
+                                          elevation: 0.0,
+                                          borderRadius: BorderRadius.circular(10.0),
+                                        ),
                                       ),
                                     ),
                                   ],

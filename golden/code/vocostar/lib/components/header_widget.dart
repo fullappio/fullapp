@@ -41,20 +41,16 @@ class _HeaderWidgetState extends State<HeaderWidget> {
   @override
   Widget build(BuildContext context) {
     return
-    Container(
-      decoration: BoxDecoration(
-        color: Color(0x00000000),
-      ),
-      alignment: AlignmentDirectional(0.0, 0.0),
-      child:
-        Container(
-          width: MediaQuery.sizeOf(context).width * 1.00,
-          height: 60.0,
-          decoration: BoxDecoration(
-            color: FlutterFlowTheme.of(context).alternate,
-          ),
-          alignment: AlignmentDirectional(0.0, 0.0),
-          child:
+    Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+      Container(
+        width: MediaQuery.sizeOf(context).width * 1.00,
+        height: 60.0,
+        decoration: BoxDecoration(
+          color: FlutterFlowTheme.of(context).alternate,
+        ),
+        alignment: AlignmentDirectional(-1.0, -1.0),
+        child:
+          Align(alignment: AlignmentDirectional(-1.0, -1.0), child:
             Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
               Row(
                 mainAxisSize: MainAxisSize.max,
@@ -66,12 +62,12 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                     decoration: BoxDecoration(
                       color: Colors.transparent,
                     ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
+                    alignment: AlignmentDirectional(-1.0, -1.0),
                     child:
                       Column(
                         mainAxisSize: MainAxisSize.max,
                         mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
                           [
                             Container(
@@ -79,7 +75,7 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
                               ),
-                              alignment: AlignmentDirectional(0.0, 0.0),
+                              alignment: AlignmentDirectional(-1.0, -1.0),
                               child:
                                 Icon(Icons.notes, color: Color(0xFFFFFFFF), size: 35.0),
                             ),
@@ -88,9 +84,15 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
                               ),
-                              alignment: AlignmentDirectional(0.0, 0.0),
+                              alignment: AlignmentDirectional(-1.0, -1.0),
                               child:
-                                Icon(Icons.chevron_left_rounded, color: FlutterFlowTheme.of(context).secondary, size: 35.0),
+                                InkWell(
+                                  onTap: () async {
+                                    context.safePop();
+                                  },
+                                  child:
+                                  Icon(Icons.chevron_left_rounded, color: FlutterFlowTheme.of(context).secondary, size: 35.0),
+                                ),
                             ),
                           ][0],
                         ],
@@ -99,11 +101,10 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                   Column(
                     mainAxisSize: MainAxisSize.max,
                     mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.asset('assets/images/logo_vocostar_e471449b8758a5ff.png',
+                      ClipRRect(borderRadius: BorderRadius.circular(0.0), child: Image.asset('assets/images/logo_vocostar_f3c93ff6012d42d2_f8bc764f50c53894.png',
                         width: 175.0,
-                        height: 200.0,
                         fit: BoxFit.contain,
                       )),
                     ],
@@ -113,15 +114,15 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                     decoration: BoxDecoration(
                       color: Colors.transparent,
                     ),
-                    alignment: AlignmentDirectional(0.0, 0.0),
+                    alignment: AlignmentDirectional(-1.0, -1.0),
                     child:
                       Column(
                         mainAxisSize: MainAxisSize.max,
                         mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
                           Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 5.0, 0.0, 0.0), child:
-                            Icon(Icons.crownn, color: FlutterFlowTheme.of(context).tertiary, size: 35.0),
+                            Icon(IconData(0xe801, fontFamily: 'MyFlutterApp'), color: FlutterFlowTheme.of(context).tertiary, size: 35.0),
                           ),
                         ],
                       ),
@@ -129,7 +130,8 @@ class _HeaderWidgetState extends State<HeaderWidget> {
                 ],
               ),
             ),
-        ),
+          ),
+      ),
     );
   }
 }

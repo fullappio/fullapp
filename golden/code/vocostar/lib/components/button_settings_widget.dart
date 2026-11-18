@@ -43,41 +43,36 @@ class _ButtonSettingsWidgetState extends State<ButtonSettingsWidget> {
   Widget build(BuildContext context) {
     return
     Container(
+      width: double.infinity,
+      height: 50.0,
       decoration: BoxDecoration(
-        color: Color(0x00000000),
+        color: FlutterFlowTheme.of(context).secondaryBackground,
+        borderRadius: BorderRadius.circular(10.0),
+        border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).accent1, width: 1.0)),
       ),
-      alignment: AlignmentDirectional(0.0, 0.0),
+      alignment: AlignmentDirectional(-1.0, -1.0),
       child:
-        Container(
-          width: double.infinity,
-          height: 50.0,
-          decoration: BoxDecoration(
-            color: FlutterFlowTheme.of(context).secondaryBackground,
-            borderRadius: BorderRadius.circular(10.0),
-            border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).accent1, width: 1.0)),
-          ),
-          alignment: AlignmentDirectional(0.0, 0.0),
-          child:
-            Padding(padding: EdgeInsets.all(8.0), child:
-              Row(
-                mainAxisSize: MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  Padding(padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child:
-                    Icon(Icons.input_rounded, color: FlutterFlowTheme.of(context).primary, size: 24.0),
-                  ),
-                  Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
-                    Text((widget.text ?? ''),
-                      style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 14.0, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  Expanded(flex: 1, child:
-                    Icon(Icons.arrow_forward_ios, color: FlutterFlowTheme.of(context).primary, size: 18.0),
-                  ),
-                ],
+        Padding(padding: EdgeInsets.all(8.0), child:
+          Row(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Padding(padding: EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child:
+                Icon(Icons.settings_sharp, color: FlutterFlowTheme.of(context).primaryText, size: 24.0),
               ),
-            ),
+              Padding(padding: EdgeInsetsDirectional.fromSTEB(12.0, 0.0, 0.0, 0.0), child:
+                Text((widget.text ?? ''),
+                  style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 14.0, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Expanded(flex: 1, child:
+                Align(alignment: AlignmentDirectional(0.9, 0.0), child:
+                  Icon(Icons.arrow_forward_ios, color: FlutterFlowTheme.of(context).primaryText, size: 18.0),
+                ),
+              ),
+            ],
+          ),
         ),
     );
   }

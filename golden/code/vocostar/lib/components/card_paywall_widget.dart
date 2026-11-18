@@ -49,116 +49,109 @@ class _CardPaywallWidgetState extends State<CardPaywallWidget> {
   Widget build(BuildContext context) {
     return
     Container(
+      width: MediaQuery.sizeOf(context).width * 1.00,
+      height: 90.0,
       decoration: BoxDecoration(
-        color: Colors.transparent,
+        color: (((widget.selected ?? false) == true) ? Color(0xFFFFF1CB) : FlutterFlowTheme.of(context).secondaryBackground),
+        borderRadius: BorderRadius.circular(10.0),
+        border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).primaryBackground, width: 2.0)),
       ),
-      alignment: AlignmentDirectional(0.0, 0.0),
+      alignment: AlignmentDirectional(-1.0, -1.0),
       child:
-        Container(
-          width: MediaQuery.sizeOf(context).width * 1.00,
-          height: 90.0,
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(10.0),
-            border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 2.0)),
-          ),
-          alignment: AlignmentDirectional(0.0, 0.0),
-          child:
-            Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-              Row(
-                mainAxisSize: MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  Expanded(flex: 1, child:
-                    Column(
-                      mainAxisSize: MainAxisSize.max,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text((widget.title ?? ''),
-                          style: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.start,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            Text((widget.number ?? ''),
-                              style: FlutterFlowTheme.of(context).bodySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0),
-                            ),
-                            Text((widget.credits ?? ''),
-                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0),
-                            ),
-                          ].divide(SizedBox(width: 4.0)),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.start,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            Text((widget.sub1 ?? ''),
-                              style: FlutterFlowTheme.of(context).bodySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0),
-                            ),
-                            Text((widget.sub2 ?? ''),
-                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0),
-                            ),
-                            Text((widget.sub3 ?? ''),
-                              style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0),
-                            ),
-                          ].divide(SizedBox(width: 4.0)),
-                        ),
-                      ].divide(SizedBox(height: 3.0)),
+        Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Expanded(flex: 1, child:
+                Column(
+                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text((widget.title ?? ''),
+                      style: FlutterFlowTheme.of(context).titleMedium.override(color: (((widget.selected ?? false) == true) ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).primaryText), fontSize: 18.0),
                     ),
-                  ),
-                  Expanded(flex: 1, child:
-                    Column(
+                    Row(
                       mainAxisSize: MainAxisSize.max,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
-                        Row(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                        Text((widget.number ?? ''),
+                          style: FlutterFlowTheme.of(context).bodySmall.override(color: (((widget.selected ?? false) == true) ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).primaryText), fontSize: 12.0),
+                        ),
+                        Text((widget.credits ?? ''),
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: (((widget.selected ?? false) == true) ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).primaryText), fontSize: 12.0),
+                        ),
+                      ].divide(SizedBox(width: 4.0)),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.max,
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: <Widget>[
+                        Text((widget.sub1 ?? ''),
+                          style: FlutterFlowTheme.of(context).bodySmall.override(color: (((widget.selected ?? false) == true) ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).primaryText), fontSize: 12.0),
+                        ),
+                        Text((widget.sub2 ?? ''),
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: (((widget.selected ?? false) == true) ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).primaryText), fontSize: 12.0),
+                        ),
+                        Text((widget.sub3 ?? ''),
+                          style: FlutterFlowTheme.of(context).bodyMedium.override(color: (((widget.selected ?? false) == true) ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).primaryText), fontSize: 12.0),
+                        ),
+                      ].divide(SizedBox(width: 4.0)),
+                    ),
+                  ].divide(SizedBox(height: 3.0)),
+                ),
+              ),
+              Expanded(flex: 1, child:
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Row(
+                      mainAxisSize: MainAxisSize.max,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: <Widget>[
+                        Expanded(flex: 1, child:
+                          Container(
+                            height: 30.0,
+                            decoration: BoxDecoration(
+                              color: (((widget.selected ?? false) == true) ? FlutterFlowTheme.of(context).tertiary : FlutterFlowTheme.of(context).primaryBackground),
+                              borderRadius: BorderRadius.circular(10.0),
+                            ),
+                            alignment: AlignmentDirectional(0.0, 0.0),
+                            child:
+                              Text((widget.textBadge ?? ''),
+                                style: FlutterFlowTheme.of(context).bodyMedium.override(color: (((widget.selected ?? false) == true) ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).primaryText), fontSize: 12.0, fontWeight: FontWeight.w600),
+                              ),
+                          ),
+                        ),
+                        Stack(
+                          alignment: AlignmentDirectional(-1.0, -1.0),
                           children: <Widget>[
-                            Expanded(flex: 1, child:
-                              Container(
-                                height: 30.0,
-                                decoration: BoxDecoration(
-                                  color: Colors.transparent,
-                                  borderRadius: BorderRadius.circular(10.0),
-                                ),
-                                alignment: AlignmentDirectional(0.0, 0.0),
-                                child:
-                                  Text((widget.textBadge ?? ''),
-                                    style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0, fontWeight: FontWeight.w600),
-                                  ),
+                            Container(
+                              width: 25.0,
+                              height: 25.0,
+                              decoration: BoxDecoration(
+                                color: (((widget.selected ?? false) == true) ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).primaryBackground),
+                                borderRadius: BorderRadius.circular(24.0),
+                                border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).primaryBackground, width: 3.0)),
                               ),
                             ),
-                            Stack(
-                              alignment: AlignmentDirectional(-1.0, -1.0),
-                              children: <Widget>[
-                                Container(
-                                  width: 25.0,
-                                  height: 25.0,
-                                  decoration: BoxDecoration(
-                                    color: Colors.transparent,
-                                    borderRadius: BorderRadius.circular(24.0),
-                                    border: Border.fromBorderSide(BorderSide(color: Colors.transparent, width: 3.0)),
-                                  ),
-                                ),
-                                Icon(Icons.check_circle, color: FlutterFlowTheme.of(context).tertiary, size: 25.0),
-                              ],
-                            ),
-                          ].divide(SizedBox(width: 10.0)),
+                            Icon(Icons.check_circle, color: FlutterFlowTheme.of(context).tertiary, size: 25.0),
+                          ],
                         ),
-                      ],
+                      ].divide(SizedBox(width: 10.0)),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ],
+          ),
         ),
     );
   }

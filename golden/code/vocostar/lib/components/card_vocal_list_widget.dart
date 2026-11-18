@@ -48,38 +48,35 @@ class _CardVocalListWidgetState extends State<CardVocalListWidget> {
   Widget build(BuildContext context) {
     return
     Container(
-      decoration: BoxDecoration(
-        color: Color(0x00000000),
-      ),
-      alignment: AlignmentDirectional(0.0, 0.0),
+      width: 100.0,
+      height: 100.0,
       child:
-        Container(
-          width: 100.0,
-          height: 100.0,
-          child:
-            Stack(
-              alignment: AlignmentDirectional(0.0, 0.0),
-              children: <Widget>[
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(10.0),
-                  ),
-                  alignment: AlignmentDirectional(0.0, 0.0),
-                  child:
-                    ClipRRect(borderRadius: BorderRadius.circular(24.0), child: Image.network('https://picsum.photos/seed/1/600',
-                      width: MediaQuery.sizeOf(context).width * 1.00,
-                      height: MediaQuery.sizeOf(context).height * 1.00,
-                      fit: BoxFit.cover,
-                    )),
+        Stack(
+          alignment: AlignmentDirectional(0.0, 0.0),
+          children: <Widget>[
+            Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(10.0),
                 ),
-                Padding(padding: EdgeInsetsDirectional.fromSTEB(7.0, 0.0, 0.0, 3.0), child:
-                  Text((widget.voiceName ?? ''),
-                    style: FlutterFlowTheme.of(context).bodyLarge.override(color: Color(0xFFFFFFFF), fontSize: 12.0, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
+                alignment: AlignmentDirectional(-1.0, -1.0),
+                child:
+                  ClipRRect(borderRadius: BorderRadius.circular(10.0), child: Image(image: ((widget.vocalImage ?? '')).startsWith('http') ? NetworkImage((widget.vocalImage ?? '')) : AssetImage((widget.vocalImage ?? '')) as ImageProvider,
+                    width: MediaQuery.sizeOf(context).width * 1.00,
+                    height: MediaQuery.sizeOf(context).height * 1.00,
+                    fit: BoxFit.cover,
+                  )),
+              ),
             ),
+            Align(alignment: AlignmentDirectional(-1.0, 1.0), child:
+              Padding(padding: EdgeInsetsDirectional.fromSTEB(7.0, 0.0, 0.0, 3.0), child:
+                Text((widget.vocalName ?? ''),
+                  style: FlutterFlowTheme.of(context).bodyLarge.override(color: Color(0xFFFFFFFF), fontSize: 12.0, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
         ),
     );
   }

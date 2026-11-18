@@ -182,7 +182,8 @@ pub fn register_project_fonts(ctx: &egui::Context, project: &crate::model::Proje
         if ready.contains(&key) || asked.contains(&key) { return; }
         let mut ok = false;
         for (name, file) in faces {
-            let Ok(bytes) = std::fs::read(&file) else { continue };
+            // Found as any media of the project (`media::local_path`): beside its file, in its `.media` folder.
+            let Ok(bytes) = std::fs::read(crate::media::local_path(&file)) else { continue };
             ctx.add_font(egui::epaint::text::FontInsert::new(&name, egui::FontData::from_owned(bytes),
                 vec![egui::epaint::text::InsertFontFamily { family: FontFamily::Name(name.clone().into()), priority: egui::epaint::text::FontPriority::Highest }]));
             // Characters the face lacks (Korean, Japanese…) come from the system's Unicode font, as

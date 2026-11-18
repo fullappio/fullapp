@@ -50,205 +50,203 @@ class _HeaderMediaWidgetState extends State<HeaderMediaWidget> {
   @override
   Widget build(BuildContext context) {
     return
-    Container(
-      decoration: BoxDecoration(
-        color: Color(0x00000000),
-      ),
-      alignment: AlignmentDirectional(0.0, 0.0),
-      child:
-        Column(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Container(
-              width: MediaQuery.sizeOf(context).width * 1.00,
-              height: 60.0,
-              decoration: BoxDecoration(
-                color: FlutterFlowTheme.of(context).alternate,
-              ),
-              alignment: AlignmentDirectional(0.0, 0.0),
-              child:
-                Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
-                  Row(
+    Column(
+      mainAxisSize: MainAxisSize.max,
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Container(
+          width: MediaQuery.sizeOf(context).width * 1.00,
+          height: 60.0,
+          decoration: BoxDecoration(
+            color: FlutterFlowTheme.of(context).alternate,
+          ),
+          alignment: AlignmentDirectional(-1.0, -1.0),
+          child:
+            Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:
+              Row(
+                mainAxisSize: MainAxisSize.max,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  Column(
                     mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      Column(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Container(
-                            width: 50.0,
-                            decoration: BoxDecoration(
-                              color: Colors.transparent,
+                      Container(
+                        width: 50.0,
+                        decoration: BoxDecoration(
+                          color: Colors.transparent,
+                        ),
+                        alignment: AlignmentDirectional(-1.0, -1.0),
+                        child:
+                          [
+                            FlutterFlowIconButton(
+                              borderRadius: 8.0,
+                              buttonSize: 50.0,
+                              fillColor: Colors.transparent,
+                              icon: Icon(Icons.person_remove_alt_1, color: Color(0xFFFFFFFF), size: 30.0),
+                              onPressed: () async {
+                              },
                             ),
-                            alignment: AlignmentDirectional(0.0, 0.0),
-                            child:
-                              [
-                                FlutterFlowIconButton(
-                                  borderRadius: 8.0,
-                                  buttonSize: 50.0,
-                                  fillColor: Colors.transparent,
-                                  icon: Icon(Icons.person_remove_alt_1, color: Color(0xFFFFFFFF), size: 30.0),
-                                  onPressed: () async {
-                                  },
-                                ),
-                                FlutterFlowIconButton(
-                                  borderRadius: 8.0,
-                                  buttonSize: 50.0,
-                                  fillColor: Colors.transparent,
-                                  icon: Icon(Icons.person_add_alt_1, color: Color(0xFFFFFFFF), size: 30.0),
-                                  onPressed: () async {
-                                  },
-                                ),
-                              ][0],
-                          ),
-                        ],
-                      ),
-                      Column(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text((widget.parameter1 ?? ''),
-                            textAlign: TextAlign.center,
-                            style: FlutterFlowTheme.of(context).headlineSmall.override(color: Color(0xFFFFFFFF), fontSize: 18.0),
-                          ),
-                        ],
-                      ),
-                      Column(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: <Widget>[
-                          Container(
-                            width: 50.0,
-                            decoration: BoxDecoration(
-                              color: Colors.transparent,
+                            FlutterFlowIconButton(
+                              borderRadius: 8.0,
+                              buttonSize: 50.0,
+                              fillColor: Colors.transparent,
+                              icon: Icon(Icons.person_add_alt_1, color: Color(0xFFFFFFFF), size: 30.0),
+                              onPressed: () async {
+                              },
                             ),
-                            alignment: AlignmentDirectional(1.0, 0.0),
-                            child:
-                              Icon(FontAwesomeIcons.solidRectangleXmark.data, color: Color(0xFFFFFFFF), size: 24.0),
-                          ),
-                        ],
+                          ][0],
                       ),
                     ],
                   ),
-                ),
-            ),
-            Container(
-              width: MediaQuery.sizeOf(context).width * 0.80,
-              height: 45.0,
-              decoration: BoxDecoration(
-                color: FlutterFlowTheme.of(context).secondaryBackground,
-                borderRadius: BorderRadius.circular(10.0),
+                  Column(
+                    mainAxisSize: MainAxisSize.max,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: <Widget>[
+                      Text((widget.vocalName ?? 'name'),
+                        textAlign: TextAlign.center,
+                        style: FlutterFlowTheme.of(context).headlineSmall.override(color: Color(0xFFFFFFFF), fontSize: 18.0),
+                      ),
+                    ],
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.max,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      Container(
+                        width: 50.0,
+                        decoration: BoxDecoration(
+                          color: Colors.transparent,
+                        ),
+                        alignment: AlignmentDirectional(1.0, 0.0),
+                        child:
+                          Icon(FontAwesomeIcons.solidWindowClose.data, color: Color(0xFFFFFFFF), size: 24.0),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0),
-              alignment: AlignmentDirectional(0.0, 0.0),
-              child:
-                Row(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: <Widget>[
-                    FFButtonWidget(
-                      onPressed: () async {
-                      },
-                      text: 'Video',
-                      options: FFButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: 90.0,
-                        height: 35.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: FlutterFlowTheme.of(context).primary,
-                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontSize: 14.0),
-                        elevation: 0.0,
-                        borderRadius: BorderRadius.circular(10.0),
-                      ),
-                    ),
-                    FFButtonWidget(
-                      onPressed: () async {
-                      },
-                      text: 'Audio',
-                      options: FFButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: 90.0,
-                        height: 35.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: FlutterFlowTheme.of(context).primary,
-                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontSize: 14.0),
-                        elevation: 0.0,
-                        borderRadius: BorderRadius.circular(10.0),
-                      ),
-                    ),
-                    FFButtonWidget(
-                      onPressed: () async {
-                      },
-                      text: 'Text',
-                      options: FFButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: 90.0,
-                        height: 35.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: FlutterFlowTheme.of(context).primary,
-                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: Color(0xFFFFFFFF), fontSize: 14.0),
-                        elevation: 0.0,
-                        borderRadius: BorderRadius.circular(10.0),
-                      ),
-                    ),
-                  ],
-                ),
             ),
-            Container(
-              width: MediaQuery.sizeOf(context).width * 1.00,
-              height: 120.0,
-              decoration: BoxDecoration(
-                color: Colors.transparent,
-              ),
-              alignment: AlignmentDirectional(0.0, 0.0),
-              child:
-                Stack(
-                  alignment: AlignmentDirectional(0.0, 1.0),
-                  children: <Widget>[
+        ),
+        Container(
+          width: MediaQuery.sizeOf(context).width * 0.80,
+          height: 45.0,
+          decoration: BoxDecoration(
+            color: FlutterFlowTheme.of(context).secondaryBackground,
+            borderRadius: BorderRadius.circular(10.0),
+          ),
+          padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0),
+          alignment: AlignmentDirectional(-1.0, -1.0),
+          child:
+            Row(
+              mainAxisSize: MainAxisSize.max,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                FFButtonWidget(
+                  onPressed: () async {
+                  },
+                  text: 'Video',
+                  options: FFButtonOptions(
+                    iconPadding: EdgeInsets.all(0.0),
+                    width: 90.0,
+                    height: 35.0,
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    color: (((widget.menu ?? 'video') == 'video') ? FlutterFlowTheme.of(context).primary : FlutterFlowTheme.of(context).secondaryBackground),
+                    textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).secondaryText), fontSize: 14.0),
+                    elevation: 0.0,
+                    borderRadius: BorderRadius.circular(10.0),
+                  ),
+                ),
+                FFButtonWidget(
+                  onPressed: () async {
+                  },
+                  text: 'Audio',
+                  options: FFButtonOptions(
+                    iconPadding: EdgeInsets.all(0.0),
+                    width: 90.0,
+                    height: 35.0,
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    color: (((widget.menu ?? 'video') == 'audio') ? FlutterFlowTheme.of(context).primary : FlutterFlowTheme.of(context).secondaryBackground),
+                    textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: (((widget.menu ?? 'video') == 'audio') ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).secondaryText), fontSize: 14.0),
+                    elevation: 0.0,
+                    borderRadius: BorderRadius.circular(10.0),
+                  ),
+                ),
+                FFButtonWidget(
+                  onPressed: () async {
+                  },
+                  text: 'Text',
+                  options: FFButtonOptions(
+                    iconPadding: EdgeInsets.all(0.0),
+                    width: 90.0,
+                    height: 35.0,
+                    padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                    color: (((widget.menu ?? 'video') == 'text') ? FlutterFlowTheme.of(context).primary : FlutterFlowTheme.of(context).secondaryBackground),
+                    textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: (((widget.menu ?? 'video') == 'text') ? FlutterFlowTheme.of(context).alternate : FlutterFlowTheme.of(context).secondaryText), fontSize: 14.0),
+                    elevation: 0.0,
+                    borderRadius: BorderRadius.circular(10.0),
+                  ),
+                ),
+              ],
+            ),
+        ),
+        Align(alignment: AlignmentDirectional(0.0, 0.0), child:
+          Container(
+            width: MediaQuery.sizeOf(context).width * 1.00,
+            height: 120.0,
+            decoration: BoxDecoration(
+              color: Colors.transparent,
+            ),
+            alignment: AlignmentDirectional(-1.0, -1.0),
+            child:
+              Stack(
+                alignment: AlignmentDirectional(0.0, 1.0),
+                children: <Widget>[
+                  Align(alignment: AlignmentDirectional(0.0, 0.0), child:
                     Container(
                       decoration: BoxDecoration(
                         color: FlutterFlowTheme.of(context).primary,
                         borderRadius: BorderRadius.circular(100.0),
                       ),
-                      alignment: AlignmentDirectional(0.0, 0.0),
+                      alignment: AlignmentDirectional(-1.0, -1.0),
                       child:
                         Padding(padding: EdgeInsets.all(4.0), child:
-                          ClipRRect(borderRadius: BorderRadius.circular(96.0), child: Image.network('https://picsum.photos/seed/1/600',
+                          ClipRRect(borderRadius: BorderRadius.circular(96.0), child: Image(image: ((widget.vocalImage ?? 'https://')).startsWith('http') ? NetworkImage((widget.vocalImage ?? 'https://')) : AssetImage((widget.vocalImage ?? 'https://')) as ImageProvider,
                             width: 100.0,
                             height: 100.0,
                             fit: BoxFit.cover,
                           )),
                         ),
                     ),
-                    FFButtonWidget(
-                      onPressed: () async {
-                      },
-                      text: '',
-                      icon: Icon(Icons.play_arrow, size: 24.0),
-                      options: FFButtonOptions(
-                        iconPadding: EdgeInsets.all(0.0),
-                        width: 100.0,
-                        height: 40.0,
-                        padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
-                        color: FlutterFlowTheme.of(context).primary,
-                        textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 16.0),
-                        elevation: 0.0,
-                        borderRadius: BorderRadius.circular(10.0),
-                      ),
+                  ),
+                  FFButtonWidget(
+                    onPressed: () async {
+                    },
+                    text: '',
+                    icon: Icon(Icons.play_arrow, size: 40.0),
+                    options: FFButtonOptions(
+                      iconColor: FlutterFlowTheme.of(context).alternate,
+                      iconPadding: EdgeInsets.all(0.0),
+                      width: 100.0,
+                      height: 40.0,
+                      padding: EdgeInsetsDirectional.fromSTEB(16.0, 0.0, 16.0, 0.0),
+                      color: FlutterFlowTheme.of(context).primary,
+                      textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).alternate, fontSize: 16.0),
+                      elevation: 0.0,
+                      borderRadius: BorderRadius.circular(10.0),
                     ),
-                  ],
-                ),
-            ),
-          ],
+                  ),
+                ],
+              ),
+          ),
         ),
+      ],
     );
   }
 }

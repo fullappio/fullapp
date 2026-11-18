@@ -102,23 +102,26 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
       child: Scaffold(
         key: scaffoldKey,
         backgroundColor: FlutterFlowTheme.of(context).primaryBackground,
-        appBar: AppBar(
+        appBar: PreferredSize(preferredSize: Size.fromHeight(0.0), child: AppBar(
           backgroundColor: FlutterFlowTheme.of(context).alternate,
           automaticallyImplyLeading: false,
-          title: Text('UserClone', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
+          title: Text('', style: FlutterFlowTheme.of(context).headlineMedium.override(color: Color(0xFFFFFFFF), fontSize: 22.0)),
           actions: [],
           centerTitle: true,
           elevation: 0.0,
-        ),
+          toolbarHeight: 0.0,
+        )),
         body: SafeArea(
           top: true,
           child:
         Column(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            HeaderWidget(clean: false, menuVIew: true),
+            Align(alignment: AlignmentDirectional(0.0, -0.5), child:
+              HeaderWidget(clean: false, menuVIew: true),
+            ),
             Container(
               width: MediaQuery.sizeOf(context).width * 1.00,
               decoration: BoxDecoration(
@@ -127,7 +130,7 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                 border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).accent1, width: 2.0)),
               ),
               padding: EdgeInsets.all(10.0),
-              alignment: AlignmentDirectional(0.0, 0.0),
+              alignment: AlignmentDirectional(-1.0, -1.0),
               child:
                 Padding(padding: EdgeInsets.all(20.0), child:
                   Column(
@@ -154,11 +157,13 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                 border: Border.fromBorderSide(BorderSide(color: FlutterFlowTheme.of(context).accent1, width: 2.0)),
               ),
               padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 10.0),
-              alignment: AlignmentDirectional(0.0, 0.0),
+              alignment: AlignmentDirectional(-1.0, -1.0),
               child:
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
+                Container(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, child:
+                  custom_widgets.AudioRecord(width: MediaQuery.sizeOf(context).width * 1.00, height: 120.0, readyText: '', recordingText: '', mainColor: Color(0x00000000), recordingColor: Color(0x00000000), backgroundColor: Color(0x00000000), fontSize: 18.0, iconSize: 70.0, chronoSize: 24.0, isRecordingAudio: false, isDeleteAudio: false,
+                    onRecordComplete: null,
+                    onAudioAutoStop: null,
+                    onAudioError: null,
                   ),
                 ),
             ),
@@ -170,6 +175,7 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                   text: 'Record',
                   icon: Icon(Icons.fiber_manual_record_rounded, size: 24.0),
                   options: FFButtonOptions(
+                    iconColor: FlutterFlowTheme.of(context).error,
                     iconPadding: EdgeInsets.all(0.0),
                     width: MediaQuery.sizeOf(context).width * 1.00,
                     height: 60.0,
@@ -213,6 +219,7 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                     children: <Widget>[
                       FFButtonWidget(
                         onPressed: () async {
+                          await Future.delayed(const Duration(milliseconds: 600));
                         },
                         text: 'Reset',
                         options: FFButtonOptions(
@@ -252,23 +259,23 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                 Column(
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     Expanded(flex: 1, child:
                       Container(
                         decoration: BoxDecoration(
                           color: Colors.transparent,
                         ),
-                        alignment: AlignmentDirectional(0.0, 0.0),
+                        alignment: AlignmentDirectional(-1.0, -1.0),
                         child:
                           Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 0.0), child:
                             ListView(
-                              padding: EdgeInsets.zero,
+                              padding: EdgeInsets.fromLTRB(0, 0, 0, 120.0),
                               primary: false,
                               shrinkWrap: true,
                               scrollDirection: Axis.vertical,
                               children: <Widget>[
-                                CardCloneListWidget(vocalType: '', name: '', job: false, vocalID: '', image: '', progress: 0.0, createdAt: DateTime.now(), audio: '', unaudio: ''),
+                                CardCloneListWidget(vocalType: '[vocalType]', name: '', job: false, vocalID: '', image: '', progress: 0.0, createdAt: DateTime.now(), audio: '', unaudio: ''),
                               ].divide(SizedBox(height: 10.0)),
                             ),
                           ),
