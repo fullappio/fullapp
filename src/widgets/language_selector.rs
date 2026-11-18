@@ -1,7 +1,8 @@
 //! LanguageSelector in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a Container holding a
 //! DropdownButton of the app's languages (`FFLocalizations.supportedLocales`, the project's localisation written by
 //! crate::localization), the current one chosen (`FFLocalizations.resolveCode`), `setAppLanguage` on change; each
-//! language with its country's flag emoji (worked out from the language code at run time) unless Hide Flags is on. Its
+//! language with its flag (ffLanguageFlag: FlutterFlow's table of each language's country, its flag emoji or a
+//! picture, as flutterflow_ui's languageToCountryInfo; "fr" has the French flag) unless Hide Flags is on. Its
 //! colours, radius, border, flag size and gap, and its text style (the text block: props of crate::widgets::text, editor
 //! right::text_block without Styling). No package or helper class. Its rows are spec rows (`ROWS`); Width and Height are
 //! the widget's own stored `width` / `height` (the size pair, ⚙ "width" / "height"), common stored fields.
@@ -66,6 +67,32 @@ static PROPS: [PropSpec; 22] = [
     PropSpec { help: "the languages' overflow", ..OVERFLOW },
 ];
 
+/// FlutterFlow's language names and flags (flutterflow_ui 0.3.1: `_defaultLanguagesList`, `languageToCountryInfo`;
+/// assets/language-flags.json, the same tables as the export's language_flags.dart).
+fn languages_table() -> &'static serde_json::Value {
+    static TABLE: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| serde_json::from_str(include_str!("../../assets/language-flags.json")).expect("valid bundled language table"))
+}
+
+/// A language's name as the selector shows it (« français »), its code when the table has none.
+pub fn language_name(code: &str) -> String {
+    let names = &languages_table()["names"];
+    let base = code.split(['_', '-']).next().unwrap_or(code);
+    names.get(code).or_else(|| names.get(base)).and_then(serde_json::Value::as_str).unwrap_or(code).to_string()
+}
+
+/// A language's flag: Some(country) for an emoji flag ("fr"), Some("") for a picture (a language without a country),
+/// None for none.
+pub fn language_flag(code: &str) -> Option<String> {
+    let flags = &languages_table()["flags"];
+    let base = code.split(['_', '-']).next().unwrap_or(code);
+    match flags.get(code).or_else(|| flags.get(base)) {
+        Some(serde_json::Value::String(country)) => Some(country.clone()),
+        Some(_) => Some(String::new()),
+        None => code.split_once(['_', '-']).map(|(_, country)| country.to_lowercase()).filter(|c| c.len() == 2),
+    }
+}
+
 /// The Language Selector section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
@@ -81,7 +108,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let border = g.spec_color(p, k, "border").unwrap_or_else(|| "Colors.transparent".into());
     let text_style = g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style });
     // The language's Text with the text block's Text Align and Text Overflow Replacement.
-    let mut language = Call::new("Text").inline("locale.toString()");
+    // Its name as FlutterFlow's selector shows it (ffLanguageName: « français », not « fr »).
+    let mut language = Call::new("Text").inline("ffLanguageName(locale)");
     if p.text_align != TextAlignment::Start {
         language = language.arg("textAlign", format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
     }
@@ -92,13 +120,14 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let item = if hide.is_none() && ws::on(p, k, "hide_flags") {
         format!("(locale) => DropdownMenuItem(value: locale.toString(), child: {language})")
     } else {
-        // emoji_flag_converter's conversion: each letter of the country code to its regional indicator symbol. The flag's
-        // size and the gap (or their variables: not const then).
+        // The language's flag as FlutterFlow's selector finds it (ffLanguageFlag: its table of languages' countries, the
+        // emoji of the country's regional indicator symbols, or a picture). The flag's size and the gap (or their
+        // variables: not const then).
         let (size, gap) = (g.number(p, "flag", ws::num(p, k, "flag")), g.number(p, "gap", ws::opt(p, k, "gap").unwrap_or(8.0)));
         let constant = |key: &str| if p.bindings.contains_key(key) { "" } else { "const " };
         let shown = hide.map(|h| format!("!({h}) && ")).unwrap_or_default();
-        format!("(locale) {{ final region = (locale.countryCode ?? '').toUpperCase(); final flag = region.length == 2 ? String.fromCharCodes(region.codeUnits.map((c) => c + 127397)) : ''; return DropdownMenuItem(value: locale.toString(), child: Row(mainAxisSize: MainAxisSize.min, children: [if ({shown}flag.isNotEmpty) ...[Text(flag, style: {}TextStyle(fontSize: {size:.1})), {}SizedBox(width: {gap:.1})], {language}])); }}",
-            constant("flag"), constant("gap"))
+        format!("(locale) {{ final flag = ffLanguageFlag(locale, {size:.1}); return DropdownMenuItem(value: locale.toString(), child: Row(mainAxisSize: MainAxisSize.min, children: [if ({shown}flag != null) ...[flag, {}SizedBox(width: {gap:.1})], {language}])); }}",
+            constant("gap"))
     };
     let mut dropdown = Call::new("DropdownButton<String>").arg("isExpanded", "true");
     if let Some(c) = g.spec_color(p, k, "items") { dropdown = dropdown.arg("dropdownColor", c); }
@@ -159,7 +188,11 @@ mod tests {
             borderRadius: BorderRadius.circular(12.0), border: Border.all(color: FlutterFlowTheme.of(context).primary)), child: DropdownButtonHideUnderline(child: \
             DropdownButton<String>(isExpanded: true, dropdownColor: FlutterFlowTheme.of(context).secondaryBackground, iconEnabledColor: FlutterFlowTheme.of(context).tertiary, \
             style: FlutterFlowTheme.of(context).bodySmall.override(fontSize: 13.0), value:"), "{code}");
-        assert!(code.contains("Text(flag, style: const TextStyle(fontSize: 28.0)), const SizedBox(width: 6.0)"), "{code}");
+        assert!(code.contains("final flag = ffLanguageFlag(locale, 28.0);") && code.contains("[if (flag != null) ...[flag, const SizedBox(width: 6.0)], "), "{code}");
+        // Every language has its flag as FlutterFlow's selector gives it ("fr" the French one, not only "fr_FR"), from
+        // the table in the widgets file.
+        let widgets = crate::codegen::widgets_file(&p).text;
+        assert!(widgets.contains("const Map<String, Object> ffLanguageFlags = {") && widgets.contains("  \"fr\": \"fr\",\n") && widgets.contains("Widget? ffLanguageFlag(Locale locale, double size) {"), "{widgets}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["hideFlags"], &view["props"]["backgroundColor"]), (&json!(false), &json!("#123456")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec"), "{view}");
@@ -168,7 +201,7 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("decoration: BoxDecoration(color: FlutterFlowTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: \
             Border.all(color: Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, style:"), "{code}");
-        assert!(code.contains("child: Text(locale.toString()))).toList()))),"), "{code}");
+        assert!(code.contains("child: Text(ffLanguageName(locale)))).toList()))),"), "{code}");
         let e = set(&mut p, json!({ "hideFlags": "maybe" })).unwrap_err();
         assert!(e.contains("\"hideFlags\" can't be \"maybe\""), "{e}");
     }
@@ -189,7 +222,21 @@ mod tests {
         selector.props.text_overflow = Some(TextOverflowMode::Fade);
         p.pages[0].root.children.push(selector);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
-        assert!(code.contains("children: [if (!(FFAppState().flag) && flag.isNotEmpty) ...[Text(flag, style: TextStyle(fontSize: (FFAppState().value).toDouble())), \
-            SizedBox(width: (FFAppState().value).toDouble())], Text(locale.toString(), textAlign: TextAlign.end, overflow: TextOverflow.fade)]));"), "{code}");
+        assert!(code.contains("final flag = ffLanguageFlag(locale, (FFAppState().value).toDouble());") && code.contains("children: [if (!(FFAppState().flag) && flag != null) ...[flag, \
+            SizedBox(width: (FFAppState().value).toDouble())], Text(ffLanguageName(locale), textAlign: TextAlign.end, overflow: TextOverflow.fade)]));"), "{code}");
+    }
+
+    /// The selector names and flags languages as FlutterFlow's does (flutterflow_ui's tables): « français » with the
+    /// French flag for « fr » (it showed « fr » and no flag), a picture for Arabic, the locale's own country otherwise.
+    #[test]
+    fn languages_are_named_and_flagged_as_the_original() {
+        assert_eq!((super::language_name("fr"), super::language_name("en"), super::language_name("xx")), ("français".to_string(), "English".to_string(), "xx".to_string()));
+        assert_eq!(super::language_flag("fr").as_deref(), Some("fr"));
+        assert_eq!(super::language_flag("en").as_deref(), Some("gb"));
+        assert_eq!(super::language_flag("ar").as_deref(), Some(""));
+        assert_eq!(super::language_flag("xx_CA").as_deref(), Some("ca"));
+        assert_eq!(super::language_flag("xx"), None);
+        let widgets = crate::codegen::widgets_file(&{ let mut p = Project::blank("L"); p.pages[0].root.children.push(Node::new(Kind::LanguageSelector)); p }).text;
+        assert!(widgets.contains("  \"fr\": \"français\",\n") && widgets.contains("String ffLanguageName(Locale locale) =>"), "{widgets}");
     }
 }

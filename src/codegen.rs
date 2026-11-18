@@ -2235,6 +2235,10 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if kinds.contains(&Kind::WebView) || kinds.contains(&Kind::GoogleMap) {
         head.push_str("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n");
     }
+    // The Language Selector's flags (crate::widgets::language_selector).
+    if kinds.contains(&Kind::LanguageSelector) {
+        body.push_str(include_str!("language_flags.dart"));
+    }
     if kinds.contains(&Kind::WebView) {
         head.push_str("import 'package:webview_flutter/webview_flutter.dart';\n");
         body.push_str(crate::codegen_helpers::WEBVIEW_HELPER);

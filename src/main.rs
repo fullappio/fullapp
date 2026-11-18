@@ -3,6 +3,7 @@
 
 mod status_rules;
 mod code_expr;
+mod project_yaml_read;
 mod light_editor;
 mod shader_canvas;
 mod audit;

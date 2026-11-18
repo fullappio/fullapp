@@ -2302,12 +2302,26 @@ pub fn draw(r: &mut Renderer, n: &Node, rect: Rect, inner: Rect, depth: usize) {
             let radius = crate::widget_specs::num(p, n.kind, "radius");
             painter.rect_filled(rect, rr(r, radius), r.sc(p, n.kind, "background"));
             painter.rect_stroke(rect, rr(r, radius), Stroke::new(2.0 * s, r.sc(p, n.kind, "border")), StrokeKind::Inside);
-            let lang = p.options.get(rt.sel.unwrap_or(0)).cloned().unwrap_or_default();
-            // With Hide Flags off a flag-sized mark precedes the name (the editor has no colour
-            // emoji; the exported app shows the country's flag emoji).
-            // WidgetsTest capture: the language's name at 12 dp from the start, a down chevron at the
-            // end; the flag is an emoji the exported app draws (the editor has none to show).
-            painter.text(rect.left_center() + vec2(12.0 * s, 0.0), Align2::LEFT_CENTER, lang, FontId::proportional(14.0 * s), text_col);
+            // The app's language (the one chosen in the preview), named as the exported selector names it
+            // (ffLanguageName: « English », « français »).
+            let codes = crate::localization::codes(r.project);
+            let current = crate::settings::get(r.project, "lang.preview", codes.first().map(String::as_str).unwrap_or("en"));
+            let code = rt.sel.and_then(|i| codes.get(i).cloned()).unwrap_or(current);
+            let lang = crate::widgets::language_selector::language_name(&code);
+            // WidgetsTest capture: the language's name at 12 dp from the start, a down chevron at the end. With Hide
+            // Flags off, the flag's room and the gap before the name, as the app: a mark with the country's letters
+            // stands for the flag emoji (egui draws no colour emoji), a blank one for a language's picture.
+            let mut x = rect.left() + 12.0 * s;
+            if !crate::widget_specs::on(p, n.kind, "hide_flags") {
+                if let Some(country) = crate::widgets::language_selector::language_flag(&code) {
+                    let size = crate::widget_specs::num(p, n.kind, "flag").max(1.0) * s;
+                    let mark = Rect::from_min_size(pos2(x, rect.center().y - size * 0.375), vec2(size, size * 0.75));
+                    painter.rect_filled(mark, rr(r, 2.0), Color32::from_gray(0xD9));
+                    painter.text(mark.center(), Align2::CENTER_CENTER, country.to_uppercase(), FontId::proportional(size * 0.4), Color32::from_gray(0x3C));
+                    x += size + crate::widget_specs::opt(p, n.kind, "gap").unwrap_or(8.0) * s;
+                }
+            }
+            painter.text(pos2(x, rect.center().y), Align2::LEFT_CENTER, lang, FontId::proportional(14.0 * s), text_col);
             let icon = match crate::widget_specs::color(p, n.kind, "icon") { crate::model::ColorRef::None => text_col, c => r.color(&c) };
             painter.text(rect.right_center() - vec2(24.0 * s, 0.0), Align2::CENTER_CENTER, crate::render::icon_glyph("keyboard_arrow_down"), crate::nav_icons::font(22.0 * s), icon);
         }
