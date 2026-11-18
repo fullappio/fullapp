@@ -120,7 +120,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 
 /// Blur as the export writes it: off, the child itself (no box of its own); without Backdrop,
 /// `ImageFiltered(child)`, its blur painted (a Skia layer, as the engine's `ImageFilterLayer`); with it,
-/// `ClipRRect(radius)` › `BackdropFilter` › `Container(color: tint, child)`.
+/// `ClipRRect(radius)` › `BackdropFilter` › `Container(color: tint, child)`, what is painted behind it blurred in the
+/// clip (`BackdropFilterLayer`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
     use crate::layout::tree::Paint;
@@ -138,7 +139,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     }
     let fill = cx.color(p.fill());
     let tint = compose::container(&mut cx.tree, compose::ContainerSpec { color: Some(fill), child: Some(child), ..Default::default() });
-    let filter = compose::proxy(&mut cx.tree, Paint::None, Some(tint), "BackdropFilter");
+    let (sx, sy) = (p.value() as f64, p.form().sigma_y.map_or(p.value() as f64, |v| v as f64));
+    let filter = compose::proxy(&mut cx.tree, Paint::Backdrop { sigma_x: sx, sigma_y: sy }, Some(tint), "BackdropFilter");
     compose::proxy(&mut cx.tree, Paint::Clip { radius: Some([p.radius() as f64; 4]), oval: false }, Some(filter), "ClipRRect")
 }
 

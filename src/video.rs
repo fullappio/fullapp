@@ -13,6 +13,8 @@ use std::time::Instant;
 /// The first frame, the video's size and its length in seconds.
 pub struct Poster {
     pub texture: TextureHandle,
+    /// Its pixels, registered with the texture (`media::register_pixels`).
+    _pixels: Arc<crate::media::TexPixels>,
     pub size: [usize; 2],
     pub duration: f32,
 }
@@ -69,7 +71,12 @@ fn load_poster(ctx: &Context, source: &str) -> State {
     match o {
         Ok(o) if o.stdout.len() >= w * h * 4 => {
             let image = egui::ColorImage::from_rgba_unmultiplied([w, h], &o.stdout[..w * h * 4]);
-            State::Ready(Arc::new(Poster { texture: ctx.load_texture(format!("video-poster-{source}"), image, egui::TextureOptions::LINEAR), size, duration }))
+            let texture = ctx.load_texture(format!("video-poster-{source}"), image, egui::TextureOptions::LINEAR);
+            let mut rgba = o.stdout;
+            rgba.truncate(w * h * 4);
+            let pixels = Arc::new(crate::media::TexPixels { size: [w, h], premultiplied: false, rgba });
+            crate::media::register_pixels(texture.id(), &pixels);
+            State::Ready(Arc::new(Poster { texture, _pixels: pixels, size, duration }))
         }
         _ => State::Error("Could not read the video.".into()),
     }
@@ -110,6 +117,8 @@ struct Stream {
     frame: Arc<Mutex<Option<Vec<u8>>>>,
     size: [usize; 2],
     texture: Option<TextureHandle>,
+    /// The frame shown, registered with the texture.
+    pixels: Option<Arc<crate::media::TexPixels>>,
     started: Instant,
     used: Instant,
 }
@@ -152,7 +161,7 @@ pub fn playing_frame(ctx: &Context, id: u64, source: &str, looping: bool, poster
                 repaint.request_repaint();
             }
         });
-        all.insert(key.clone(), Stream { child, frame, size: [w, h], texture: None, started: Instant::now(), used: Instant::now() });
+        all.insert(key.clone(), Stream { child, frame, size: [w, h], texture: None, pixels: None, started: Instant::now(), used: Instant::now() });
     }
     let s = all.get_mut(&key)?;
     s.used = Instant::now();
@@ -162,6 +171,11 @@ pub fn playing_frame(ctx: &Context, id: u64, source: &str, looping: bool, poster
             Some(t) => t.set(image, egui::TextureOptions::LINEAR),
             None => s.texture = Some(ctx.load_texture(format!("video-{id}"), image, egui::TextureOptions::LINEAR)),
         }
+        let pixels = Arc::new(crate::media::TexPixels { size: s.size, premultiplied: false, rgba: px });
+        if let Some(t) = &s.texture {
+            crate::media::register_pixels(t.id(), &pixels);
+        }
+        s.pixels = Some(pixels);
     }
     let played = s.started.elapsed().as_secs_f32();
     let played = if looping && poster.duration > 0.0 { played % poster.duration } else { played.min(poster.duration.max(0.0)) };

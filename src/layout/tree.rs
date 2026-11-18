@@ -396,6 +396,9 @@ pub enum Paint {
     /// `ColorFiltered(colorFilter: ColorFilter.matrix(…))`: the 4 × 5 row-major matrix, the offsets in 0…255 as
     /// Flutter takes them, applied to the subtree's unpremultiplied colours.
     ColorMatrix([f64; 20]),
+    /// `BackdropFilter(filter: ImageFilter.blur(…))`: what is painted behind the box, within the clip around it,
+    /// blurred, then the subtree.
+    Backdrop { sigma_x: f64, sigma_y: f64 },
     /// The editor's hint for an empty widget (Builder mode only).
     Hint,
 }

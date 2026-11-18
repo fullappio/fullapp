@@ -60,16 +60,19 @@ were deleted.
   counter buttons, sliders, rating stars, chips, expandable headers, a slidable tile's actions, calendar days, a
   paginated table's buttons, tabs, text fields' input lines; Scroll To and Scroll To Index scroll the targeted view.
 - **Measured.** Gate T6 (golden/canvas/: the same pages rendered by `flutter test` and by the canvas): boxes 100 %
-  (1006 / 1006) on 314 cases (18/11). Not on the bench because `flutter test` can't draw them as the app does:
+  (1018 / 1018) on 318 cases (18/11). Not on the bench because `flutter test` can't draw them as the app does:
   video, YouTube, WebView, Google Map, PDF, Rive, shaders (their boxes are unit-tested; Rive has its own bench against
   the Dart runtime, below).
 - **Drawn since 18/11.** The Blur, Saturate, Shimmer and Tint animation effects and the flips' and tilt's
   perspective with its depth (`layout/anim.rs`, painted by Skia: `ImageFiltered`, `ColorFiltered`, a `srcATop`
-  `ShaderMask` over Shimmer's `Padding(0.5)`, a 3 × 3 matrix), at rest and while the preview plays them, icons and
-  pictures included (the glyph as `Icon`'s `RichText`, the picture as `paintImage` in its `ClipRRect`: the blur is
-  exact; only a widget's own painting, a picture still loading and a `custom:` icon without its font keep egui's
-  stand-in, 16 faint copies); the Blur widget's `ImageFiltered` (its `BackdropFilter` blurs what is behind it, which egui drew: the canvas shows
-  it unblurred); data_table_2's progress-indicator row (Number of Rows past the list; at rest the arc of the app after
+  `ShaderMask` over Shimmer's `Padding(0.5)`, a 3 × 3 matrix), at rest and while the preview plays them, whatever is
+  inside: icons (the glyph as `Icon`'s `RichText`), pictures (`paintImage` in its `ClipRRect`) and what egui draws —
+  a widget's own painting (checkbox, switch, rating…), the editor's hints — taken out of egui once tessellated and
+  drawn by Skia (`Op::Meshes`: egui's triangles, its font atlas and the textures their makers register), so every
+  effect is exact; the Blur widget's `ImageFiltered`, and its `BackdropFilter` (`Op::BackdropPush`: the layer is
+  drawn over what is behind it — the page's background, then the ops before it — blurred within its `ClipRRect`).
+  A picture is kept once: its file's bytes, the decoded pixels living in the texture, decoded again for Skia a few at a
+  time; data_table_2's progress-indicator row (Number of Rows past the list; at rest the arc of the app after
   `pumpAndSettle`); the Swipeable Stack's dragged card in the preview (moved and turned as `FFSwipeableStack` does).
 - **Rive** (`src/rive_paint.rs` and `src/rive_paint/`): a port of the Dart runtime the export uses (rive 0.13.20 and
   rive_common 0.4.15), painted by Skia into a texture over the box: nothing while the file loads or when the app

@@ -2139,6 +2139,8 @@ fn parsed(source: &str) -> Option<Arc<Riv>> {
 
 struct Cached {
     texture: egui::TextureHandle,
+    /// Its pixels, registered with the texture (`media::register_pixels`): a layer's Skia draws it too.
+    _pixels: Arc<crate::media::TexPixels>,
     used: u64,
     /// A frame of an animation playing (kept two passes only: the next frame draws another).
     frame: bool,
@@ -2195,7 +2197,9 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, zoom: f32, source: &str,
         playing = going && elapsed.is_some();
         let image = egui::ColorImage::from_rgba_premultiplied([w as usize, h as usize], &rgba);
         let texture = ctx.load_texture(format!("rive-{key}"), image, egui::TextureOptions::LINEAR);
-        t.insert(key, Cached { texture: texture.clone(), used: pass, frame: elapsed.is_some(), playing });
+        let pixels = Arc::new(crate::media::TexPixels { size: [w as usize, h as usize], premultiplied: true, rgba });
+        crate::media::register_pixels(texture.id(), &pixels);
+        t.insert(key, Cached { texture: texture.clone(), _pixels: pixels, used: pass, frame: elapsed.is_some(), playing });
         Some(texture)
     });
     let Some(texture) = texture else { return false };

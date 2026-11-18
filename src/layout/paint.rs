@@ -5,9 +5,12 @@
 //!
 //! What egui can't draw — a transform, a rounded or oval clip, an opacity layer, a shader mask — is a *layer*: the
 //! ops from its push to its pop are rasterized together by Skia (`paint_skia`, Flutter's own painter: the same
-//! anti-aliased clips, `saveLayer` opacity, blurred shadows) into a texture drawn by egui. A layer holding an op
-//! Skia doesn't draw (a widget's own painting, a hint) is captured instead: its egui shapes are tessellated, then
-//! clipped to the shape and transformed vertex by vertex (`capture`), its opacity applied shape by shape as before.
+//! anti-aliased clips, `saveLayer` opacity, blurred shadows) into a texture drawn by egui. An op inside a layer that
+//! only egui draws (a widget's own painting, a hint, a glyph without its font) is first painted by egui and its
+//! shapes tessellated into an `Op::Meshes` (`substitute`), which Skia draws as vertices with egui's font atlas and
+//! textures: the layer's blur, mask or opacity then applies to it exactly. A `BackdropFilter` (`Op::BackdropPush`)
+//! is drawn the same way, over the ops painted before it. Only a layer Skia can't draw at all (a texture Skia
+//! doesn't know) falls back to egui: its shapes clipped and transformed vertex by vertex (`capture`).
 
 use super::build::{BuildCx, Special};
 use super::geom::{Axis, Offset, Rect};
@@ -67,6 +70,19 @@ pub enum Op {
     Image { rect: Rect, source: String, fit: crate::model::ImageFit, radius: f64 },
     /// `Canvas.drawPath` (`layout::sketch`), always drawn by Skia.
     Path { path: Rc<super::sketch::Path>, paint: super::sketch::SketchPaint },
+    /// `BackdropFilterLayer` of a blur (sigmas in dp): what is already painted behind it, within the clip, blurred;
+    /// popped by `FilterPop`.
+    BackdropPush { sigma_x: f64, sigma_y: f64 },
+    /// What egui drew for an op Skia doesn't draw itself (a widget's own painting, a hint…), tessellated: so that a
+    /// layer holding it is drawn by Skia like the rest (`paint_skia`), its effects exact.
+    Meshes(Rc<Meshes>),
+}
+
+/// egui's triangles for an op (`capture_op`): positions in the root's dp, premultiplied colours, each mesh's texture
+/// (egui's font atlas, a picture's); `hash` fingerprints them.
+pub struct Meshes {
+    pub meshes: Vec<egui::epaint::Mesh>,
+    pub hash: u64,
 }
 
 #[derive(Default, Clone)]
@@ -155,6 +171,10 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, errors: &HashMap<BoxId, ()>, o
             out.ops.push(Op::ColorMatrixPush(*m));
             after.push(Op::FilterPop);
         }
+        Paint::Backdrop { sigma_x, sigma_y } => {
+            out.ops.push(Op::BackdropPush { sigma_x: *sigma_x, sigma_y: *sigma_y });
+            after.push(Op::FilterPop);
+        }
         Paint::Material { color, elevation, radius, circle } => {
             let radius = radii(*radius);
             if *elevation > 0.0 {
@@ -223,7 +243,7 @@ fn corner_radius(r: [f64; 4], s: f32) -> CornerRadius {
 fn is_layer(op: &Op) -> bool {
     match op {
         Op::OpacityPush(o) => *o > 0.0 && *o < 1.0,
-        Op::ClipRRect { .. } | Op::ShaderMaskPush { .. } | Op::PerspectivePush(_) | Op::BlurPush { .. } | Op::ColorMatrixPush(_) => true,
+        Op::ClipRRect { .. } | Op::ShaderMaskPush { .. } | Op::PerspectivePush(_) | Op::BlurPush { .. } | Op::ColorMatrixPush(_) | Op::BackdropPush { .. } => true,
         Op::TransformPush(m) => *m != Transform::IDENTITY,
         _ => false,
     }
@@ -232,7 +252,15 @@ fn is_layer(op: &Op) -> bool {
 pub(super) fn is_push(op: &Op) -> bool {
     matches!(
         op,
-        Op::ClipPush(_) | Op::ClipRRect { .. } | Op::OpacityPush(_) | Op::TransformPush(_) | Op::PerspectivePush(_) | Op::ShaderMaskPush { .. } | Op::BlurPush { .. } | Op::ColorMatrixPush(_)
+        Op::ClipPush(_)
+            | Op::ClipRRect { .. }
+            | Op::OpacityPush(_)
+            | Op::TransformPush(_)
+            | Op::PerspectivePush(_)
+            | Op::ShaderMaskPush { .. }
+            | Op::BlurPush { .. }
+            | Op::ColorMatrixPush(_)
+            | Op::BackdropPush { .. }
     )
 }
 
@@ -305,6 +333,7 @@ fn leaf_bounds(op: &Op) -> Option<Rect> {
         | Op::Dim { rect } | Op::Widget { rect, .. } | Op::OverflowBand { rect, .. } | Op::ErrorHatch { rect } | Op::Glyph { rect, .. }
         | Op::Image { rect, .. } => Some(*rect),
         Op::Text { origin, lines } => Some(Rect::new(origin.x, origin.y, lines.width().max(lines.longest_line()), lines.height())),
+        Op::Meshes(m) => m.bounds(),
         _ => None,
     }
 }
@@ -337,12 +366,89 @@ enum Shading {
 
 /// Draws the list with the renderer's painter, `origin` being the root's top left on the screen, at its zoom.
 pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
+    #[cfg(test)]
+    {
+        let s = r.s;
+        let to_screen = |rc: Rect| egui::Rect::from_min_size(origin + vec2(rc.x as f32 * s, rc.y as f32 * s), vec2(rc.w as f32 * s, rc.h as f32 * s));
+        record_texts(list, r.painter.ctx(), &to_screen);
+    }
+    paint_ops(&list.ops, true, false, r, origin);
+}
+
+/// Whether egui draws the op (Skia doesn't: a widget's own painting, the editor's hints, a picture not decoded yet,
+/// an icon whose font isn't loaded, a paragraph not shaped by Skia).
+fn egui_drawn(op: &Op, ctx: &egui::Context) -> bool {
+    match op {
+        Op::Widget { .. } | Op::Hint { .. } | Op::EmptyRoot { .. } | Op::Dim { .. } | Op::OverflowBand { .. } | Op::ErrorHatch { .. } => true,
+        Op::Glyph { icon, .. } => crate::icon_picker::glyph_font(icon).is_none(),
+        Op::Image { source, .. } => !crate::media::has_pixels(ctx, source),
+        Op::Text { lines, .. } => lines.as_any().downcast_ref::<crate::text_engine::skia::SkiaLines>().is_none(),
+        _ => false,
+    }
+}
+
+/// The ops with each one egui draws replaced by what egui draws for it, tessellated (`capture_op`).
+fn substitute(ops: &[Op], r: &mut Renderer, origin: egui::Pos2) -> Vec<Op> {
+    let ctx = r.painter.ctx().clone();
+    ops.iter().map(|op| if egui_drawn(op, &ctx) { Op::Meshes(capture_op(op, r, origin)) } else { op.clone() }).collect()
+}
+
+/// What egui draws for a leaf op, taken out of the painter's layer and tessellated, in the root's dp (no clip but the
+/// shapes' own, at full opacity: the layer around it applies those).
+fn capture_op(op: &Op, r: &mut Renderer, origin: egui::Pos2) -> Rc<Meshes> {
+    use std::hash::{Hash, Hasher};
+    let s = r.s;
+    let (clip, opacity) = (r.painter.clip_rect(), r.painter.opacity());
+    r.painter.set_clip_rect(egui::Rect::EVERYTHING);
+    r.painter.set_opacity(1.0);
+    let start = capture_start(&r.painter);
+    paint_leaf(op, r, origin);
+    let shapes = take_shapes(&r.painter, start);
+    r.painter.set_clip_rect(clip);
+    r.painter.set_opacity(opacity);
+    let ctx = r.painter.ctx().clone();
+    let mut meshes = Vec::new();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    if !shapes.is_empty() {
+        for p in ctx.tessellate(shapes, ctx.pixels_per_point()) {
+            let egui::epaint::Primitive::Mesh(mut mesh) = p.primitive else { continue };
+            let bounds = mesh.calc_bounds();
+            if p.clip_rect.is_finite() && !p.clip_rect.contains_rect(bounds) {
+                let c = p.clip_rect;
+                mesh = clip_mesh(&mesh, &[c.left_top(), c.right_top(), c.right_bottom(), c.left_bottom()]);
+            }
+            if mesh.is_empty() {
+                continue;
+            }
+            for v in &mut mesh.vertices {
+                v.pos = pos2((v.pos.x - origin.x) / s, (v.pos.y - origin.y) / s);
+                (v.pos.x.to_bits(), v.pos.y.to_bits(), v.uv.x.to_bits(), v.uv.y.to_bits(), v.color.to_array()).hash(&mut h);
+            }
+            (format!("{:?}", mesh.texture_id), &mesh.indices).hash(&mut h);
+            meshes.push(mesh);
+        }
+    }
+    Rc::new(Meshes { meshes, hash: h.finish() })
+}
+
+impl Meshes {
+    /// The box (dp) the triangles cover.
+    pub fn bounds(&self) -> Option<Rect> {
+        let mut b: Option<egui::Rect> = None;
+        for m in &self.meshes {
+            let r = m.calc_bounds();
+            b = Some(b.map_or(r, |x| x.union(r)));
+        }
+        b.filter(|b| b.is_finite()).map(|b| Rect::new(b.min.x as f64, b.min.y as f64, b.width() as f64, b.height() as f64))
+    }
+}
+
+/// Paints `ops` (balanced pushes and pops); `top`: the display list itself (what is behind a layer is the ops before
+/// it); `in_layer`: `ops` is a layer Skia didn't draw, its first push is egui's.
+fn paint_ops(ops: &[Op], top: bool, in_layer: bool, r: &mut Renderer, origin: egui::Pos2) {
     let s = r.s;
     let to_screen = |rc: Rect| egui::Rect::from_min_size(origin + vec2(rc.x as f32 * s, rc.y as f32 * s), vec2(rc.w as f32 * s, rc.h as f32 * s));
-    #[cfg(test)]
-    record_texts(list, r.painter.ctx(), &to_screen);
     let mut frames: Vec<Frame> = Vec::new();
-    let ops = &list.ops;
     let mut i = 0;
     while i < ops.len() {
         let op = &ops[i];
@@ -353,9 +459,38 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 continue;
             }
         }
-        if is_layer(op) {
+        if is_layer(op) && !(in_layer && i == 0) {
             let end = matching_pop(ops, i);
-            if super::paint_skia::layer(&ops[i..=end], &r.painter, origin, s) {
+            let layer = &ops[i..=end];
+            // What egui draws inside is tessellated and drawn by Skia with the rest (its effects exact); what is
+            // behind a backdrop filter (the ops before the layer) too.
+            let ctx = r.painter.ctx().clone();
+            let egui_ops = layer.iter().any(|o| egui_drawn(o, &ctx));
+            let sub = if egui_ops { substitute(layer, r, origin) } else { Vec::new() };
+            let layer_ops: &[Op] = if egui_ops { &sub } else { layer };
+            let backdrop = layer_ops.iter().any(|o| matches!(o, Op::BackdropPush { .. }));
+            let before = if backdrop && top {
+                // The page's background first (egui paints it under the root), then the ops before the layer.
+                let mut before: Vec<Op> = r
+                    .backdrop
+                    .map(|c| {
+                        let [cr, cg, cb, ca] = c.to_srgba_unmultiplied();
+                        let color = u32::from_be_bytes([ca, cr, cg, cb]);
+                        Op::Fill { rect: Rect::new(-1e5, -1e5, 2e5, 2e5), radius: [0.0; 4], circle: false, color }
+                    })
+                    .into_iter()
+                    .collect();
+                before.extend(substitute(&ops[..i], r, origin));
+                before
+            } else {
+                Vec::new()
+            };
+            if super::paint_skia::layer(layer_ops, &before, &r.painter, origin, s) {
+                i = end + 1;
+                continue;
+            }
+            if egui_ops {
+                paint_ops(&sub, false, true, r, origin);
                 i = end + 1;
                 continue;
             }
@@ -363,7 +498,7 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
         if let Op::Path { .. } = op {
             // Paths are Skia's: a run of them is one texture.
             let end = i + ops[i..].iter().take_while(|o| matches!(o, Op::Path { .. })).count();
-            super::paint_skia::layer(&ops[i..end], &r.painter, origin, s);
+            super::paint_skia::layer(&ops[i..end], &[], &r.painter, origin, s);
             i = end;
             continue;
         }
@@ -376,60 +511,7 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 continue;
             }
         }
-        let painter = r.painter.clone();
         match op {
-            Op::Shadow { rect, radius, circle, shadow } => {
-                let rc = to_screen(*rect);
-                let cr = if *circle { CornerRadius::same((rc.width().min(rc.height()) / 2.0).min(255.0) as u8) } else { corner_radius(*radius, s) };
-                let sh = egui::epaint::Shadow {
-                    offset: [(shadow.dx as f32 * s).round().clamp(-128.0, 127.0) as i8, (shadow.dy as f32 * s).round().clamp(-128.0, 127.0) as i8],
-                    blur: (shadow.blur_radius as f32 * s).clamp(0.0, 255.0) as u8,
-                    spread: (shadow.spread_radius as f32 * s).clamp(0.0, 255.0) as u8,
-                    color: argb(shadow.color),
-                };
-                painter.add(sh.as_shape(rc, cr));
-            }
-            Op::Fill { rect, radius, circle, color } => {
-                let rc = to_screen(*rect);
-                if *circle {
-                    painter.circle_filled(rc.center(), rc.width().min(rc.height()) / 2.0, argb(*color));
-                } else {
-                    painter.rect_filled(rc, corner_radius(*radius, s), argb(*color));
-                }
-            }
-            Op::Gradient { rect, radius, colors } => {
-                let top = colors.first().copied().map(argb).unwrap_or(Color32::TRANSPARENT);
-                let bottom = colors.last().copied().map(argb).unwrap_or(top);
-                crate::render::gradient_rrect(&painter, to_screen(*rect), radius[0] as f32 * s, top, bottom);
-            }
-            Op::Border { rect, radius, circle, border } => {
-                let rc = to_screen(*rect);
-                let sides = [border.top, border.right, border.bottom, border.left];
-                if *circle {
-                    let w = border.top.width as f32 * s;
-                    painter.circle_stroke(rc.center(), rc.width().min(rc.height()) / 2.0 - w / 2.0, Stroke::new(w, argb(border.top.color)));
-                } else if sides.iter().all(|x| *x == sides[0]) {
-                    if sides[0].width > 0.0 {
-                        painter.rect_stroke(rc, corner_radius(*radius, s), Stroke::new(sides[0].width as f32 * s, argb(sides[0].color)), StrokeKind::Inside);
-                    }
-                } else {
-                    // Each side on its own, inside the box (`BorderSide.strokeAlignInside`).
-                    let side = |a: egui::Pos2, b: egui::Pos2, w: f64, c: u32| {
-                        if w > 0.0 {
-                            painter.line_segment([a, b], Stroke::new(w as f32 * s, argb(c)));
-                        }
-                    };
-                    let (t, ri, bo, l) = (border.top.width as f32 * s / 2.0, border.right.width as f32 * s / 2.0, border.bottom.width as f32 * s / 2.0, border.left.width as f32 * s / 2.0);
-                    side(pos2(rc.left(), rc.top() + t), pos2(rc.right(), rc.top() + t), border.top.width, border.top.color);
-                    side(pos2(rc.right() - ri, rc.top()), pos2(rc.right() - ri, rc.bottom()), border.right.width, border.right.color);
-                    side(pos2(rc.left(), rc.bottom() - bo), pos2(rc.right(), rc.bottom() - bo), border.bottom.width, border.bottom.color);
-                    side(pos2(rc.left() + l, rc.top()), pos2(rc.left() + l, rc.bottom()), border.left.width, border.left.color);
-                }
-            }
-            Op::Text { origin: o, lines } => {
-                let at = origin + vec2(o.x as f32 * s, o.y as f32 * s);
-                super::text::app::paint(lines, &painter, at, s);
-            }
             Op::ClipPush(rect) => {
                 let saved = r.painter.clip_rect();
                 frames.push(Frame::Clip(saved));
@@ -483,6 +565,71 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 }
                 Some(Frame::None) | None => {}
             },
+            // In a layer Skia couldn't draw: nothing blurred behind (what is behind was drawn by egui).
+            Op::BackdropPush { .. } => frames.push(Frame::None),
+            op => paint_leaf(op, r, origin),
+        }
+    }
+}
+
+/// Draws a leaf op with egui.
+fn paint_leaf(op: &Op, r: &mut Renderer, origin: egui::Pos2) {
+    let s = r.s;
+    let to_screen = |rc: Rect| egui::Rect::from_min_size(origin + vec2(rc.x as f32 * s, rc.y as f32 * s), vec2(rc.w as f32 * s, rc.h as f32 * s));
+    let painter = r.painter.clone();
+    match op {
+            Op::Shadow { rect, radius, circle, shadow } => {
+                let rc = to_screen(*rect);
+                let cr = if *circle { CornerRadius::same((rc.width().min(rc.height()) / 2.0).min(255.0) as u8) } else { corner_radius(*radius, s) };
+                let sh = egui::epaint::Shadow {
+                    offset: [(shadow.dx as f32 * s).round().clamp(-128.0, 127.0) as i8, (shadow.dy as f32 * s).round().clamp(-128.0, 127.0) as i8],
+                    blur: (shadow.blur_radius as f32 * s).clamp(0.0, 255.0) as u8,
+                    spread: (shadow.spread_radius as f32 * s).clamp(0.0, 255.0) as u8,
+                    color: argb(shadow.color),
+                };
+                painter.add(sh.as_shape(rc, cr));
+            }
+            Op::Fill { rect, radius, circle, color } => {
+                let rc = to_screen(*rect);
+                if *circle {
+                    painter.circle_filled(rc.center(), rc.width().min(rc.height()) / 2.0, argb(*color));
+                } else {
+                    painter.rect_filled(rc, corner_radius(*radius, s), argb(*color));
+                }
+            }
+            Op::Gradient { rect, radius, colors } => {
+                let top = colors.first().copied().map(argb).unwrap_or(Color32::TRANSPARENT);
+                let bottom = colors.last().copied().map(argb).unwrap_or(top);
+                crate::render::gradient_rrect(&painter, to_screen(*rect), radius[0] as f32 * s, top, bottom);
+            }
+            Op::Border { rect, radius, circle, border } => {
+                let rc = to_screen(*rect);
+                let sides = [border.top, border.right, border.bottom, border.left];
+                if *circle {
+                    let w = border.top.width as f32 * s;
+                    painter.circle_stroke(rc.center(), rc.width().min(rc.height()) / 2.0 - w / 2.0, Stroke::new(w, argb(border.top.color)));
+                } else if sides.iter().all(|x| *x == sides[0]) {
+                    if sides[0].width > 0.0 {
+                        painter.rect_stroke(rc, corner_radius(*radius, s), Stroke::new(sides[0].width as f32 * s, argb(sides[0].color)), StrokeKind::Inside);
+                    }
+                } else {
+                    // Each side on its own, inside the box (`BorderSide.strokeAlignInside`).
+                    let side = |a: egui::Pos2, b: egui::Pos2, w: f64, c: u32| {
+                        if w > 0.0 {
+                            painter.line_segment([a, b], Stroke::new(w as f32 * s, argb(c)));
+                        }
+                    };
+                    let (t, ri, bo, l) = (border.top.width as f32 * s / 2.0, border.right.width as f32 * s / 2.0, border.bottom.width as f32 * s / 2.0, border.left.width as f32 * s / 2.0);
+                    side(pos2(rc.left(), rc.top() + t), pos2(rc.right(), rc.top() + t), border.top.width, border.top.color);
+                    side(pos2(rc.right() - ri, rc.top()), pos2(rc.right() - ri, rc.bottom()), border.right.width, border.right.color);
+                    side(pos2(rc.left(), rc.bottom() - bo), pos2(rc.right(), rc.bottom() - bo), border.bottom.width, border.bottom.color);
+                    side(pos2(rc.left() + l, rc.top()), pos2(rc.left() + l, rc.bottom()), border.left.width, border.left.color);
+                }
+            }
+            Op::Text { origin: o, lines } => {
+                let at = origin + vec2(o.x as f32 * s, o.y as f32 * s);
+                super::text::app::paint(lines, &painter, at, s);
+            }
             Op::Hint { node, rect } => {
                 r.draw_hint(node, to_screen(*rect));
             }
@@ -508,8 +655,17 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                     crate::media::paint_on_canvas(&painter, source, rc, *fit, radius);
                 }
             }
+            Op::Meshes(m) => {
+                for mesh in &m.meshes {
+                    let mut mesh = mesh.clone();
+                    for v in &mut mesh.vertices {
+                        v.pos = origin + vec2(v.pos.x * s, v.pos.y * s);
+                    }
+                    painter.add(egui::Shape::mesh(mesh));
+                }
+            }
+            _ => {}
         }
-    }
 }
 
 /// A row-major 3 × 3 matrix of the root's dp as one of screen points (`origin + s × p`).
@@ -527,12 +683,10 @@ fn capture_start(painter: &egui::Painter) -> usize {
     painter.ctx().graphics_mut(|g| g.entry(layer).next_idx().0)
 }
 
-/// The shapes painted since `start` in the painter's layer, replaced by their tessellation cut to `clip`, moved by
-/// `transform` (both on the screen) and changed by `effect`.
-fn capture(painter: &egui::Painter, start: usize, clip: Option<&[egui::Pos2]>, transform: Option<[f32; 9]>, effect: &Shading) {
-    let ctx = painter.ctx().clone();
+/// The shapes painted since `start` in the painter's layer, taken out of it.
+fn take_shapes(painter: &egui::Painter, start: usize) -> Vec<egui::epaint::ClippedShape> {
     let layer = painter.layer_id();
-    let shapes: Vec<egui::epaint::ClippedShape> = ctx.graphics_mut(|g| {
+    painter.ctx().graphics_mut(|g| {
         let list = g.entry(layer);
         let end = list.next_idx().0;
         let shapes: Vec<_> = list.all_entries().skip(start).cloned().collect();
@@ -540,7 +694,14 @@ fn capture(painter: &egui::Painter, start: usize, clip: Option<&[egui::Pos2]>, t
             list.reset_shape(egui::layers::ShapeIdx(k));
         }
         shapes
-    });
+    })
+}
+
+/// The shapes painted since `start` in the painter's layer, replaced by their tessellation cut to `clip`, moved by
+/// `transform` (both on the screen) and changed by `effect`.
+fn capture(painter: &egui::Painter, start: usize, clip: Option<&[egui::Pos2]>, transform: Option<[f32; 9]>, effect: &Shading) {
+    let ctx = painter.ctx().clone();
+    let shapes = take_shapes(painter, start);
     if shapes.is_empty() {
         return;
     }

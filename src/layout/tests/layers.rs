@@ -215,7 +215,7 @@ fn perspective_layer_draws_with_depth() {
 /// longer the egui backend's stand-in (16 faint copies); while the picture isn't decoded, it stays egui's.
 #[test]
 fn blurred_icon_and_picture_are_drawn_by_skia() {
-    use crate::layout::paint_skia::{drawable, layer, raster_with, Pictures};
+    use crate::layout::paint_skia::{drawable, layer, raster_with, Pictures, Textures};
     let source = "t6-blur-test.png";
     let picture = image::RgbaImage::from_pixel(4, 4, image::Rgba([0, 0, 255, 255]));
     let ops = vec![
@@ -225,12 +225,12 @@ fn blurred_icon_and_picture_are_drawn_by_skia() {
         Op::FilterPop,
     ];
     let mut pictures = Pictures::new();
-    assert!(!drawable(&ops, &pictures));
+    assert!(!drawable(&ops, &pictures, &Textures::new()));
     pictures.insert(source.into(), (std::sync::Arc::new(picture.clone()), [4, 4]));
-    assert!(drawable(&ops, &pictures));
+    assert!(drawable(&ops, &pictures, &Textures::new()));
     // Both painted, blurred: the glyph red and soft, the picture blue, spread past its box.
-    let r = raster_with(&ops, &pictures, 1.0, (0.0, 0.0), 72, 32).unwrap();
-    let sharp = raster_with(&ops[1..3], &pictures, 1.0, (0.0, 0.0), 72, 32).unwrap();
+    let r = raster_with(&ops, &[], &pictures, &Textures::new(), 1.0, (0.0, 0.0), 72, 32).unwrap();
+    let sharp = raster_with(&ops[1..3], &[], &pictures, &Textures::new(), 1.0, (0.0, 0.0), 72, 32).unwrap();
     let soft = |r: &crate::layout::paint_skia::LayerRaster| (0..32).flat_map(|y| (0..34).map(move |x| (x, y))).filter(|&(x, y)| (1..255).contains(&pixel(r, x, y)[3])).count();
     assert!((0..32).any(|y| (0..34).any(|x| pixel(&sharp, x, y)[3] == 255 && pixel(&sharp, x, y)[0] == 255)), "no glyph");
     assert!(soft(&r) > 2 * soft(&sharp), "the glyph isn't blurred: {} soft pixels, {} sharp", soft(&r), soft(&sharp));
@@ -244,7 +244,7 @@ fn blurred_icon_and_picture_are_drawn_by_skia() {
         let mut drawn = false;
         let _ = ctx.run(egui::RawInput::default(), |ctx| {
             let painter = ctx.layer_painter(egui::LayerId::background());
-            drawn = layer(&ops, &painter, egui::pos2(0.0, 0.0), 1.0);
+            drawn = layer(&ops, &[], &painter, egui::pos2(0.0, 0.0), 1.0);
         });
         drawn
     };

@@ -26,13 +26,17 @@ use std::sync::Arc;
 /// size (`media::pixels`).
 pub type Pictures = HashMap<String, (Arc<image::RgbaImage>, [usize; 2])>;
 
+/// The textures egui's triangles in a layer sample (`Op::Meshes`): its font atlas, a picture's, registered pixels.
+pub type Textures = HashMap<egui::TextureId, skia_safe::Image>;
+
 /// The largest layer (pixels); a larger one is cut to the visible part of the screen.
 const LAYER_LIMIT: f64 = (16 << 20) as f64;
 
 /// Whether Skia draws every op of the layer (a widget's own painting, the editor's hints and the overflow band are
 /// egui's, and so are a picture not decoded yet and the letter of a `custom:` icon whose font isn't loaded).
-pub fn drawable(ops: &[Op], pictures: &Pictures) -> bool {
+pub fn drawable(ops: &[Op], pictures: &Pictures, textures: &Textures) -> bool {
     ops.iter().all(|op| match op {
+        Op::Meshes(m) => m.meshes.iter().all(|mesh| textures.contains_key(&mesh.texture_id)),
         Op::Shadow { .. } | Op::Fill { .. } | Op::Gradient { .. } | Op::Border { .. } | Op::Path { .. } => true,
         Op::Text { lines, .. } => lines.as_any().downcast_ref::<SkiaLines>().is_some(),
         Op::Glyph { icon, .. } => crate::icon_picker::glyph_font(icon).is_some(),
@@ -114,6 +118,12 @@ fn bounds(ops: &[Op]) -> Option<Rect> {
                 grow += 3.0 * sigma_x.max(*sigma_y);
                 None
             }
+            // A backdrop filter paints everywhere its clip lets it (what is behind, blurred).
+            Op::BackdropPush { .. } => {
+                stack.push((m, clip, grow));
+                Some(Rect::new(-1e6, -1e6, 2e6, 2e6))
+            }
+            Op::Meshes(meshes) => meshes.bounds(),
             Op::TransformPush(t) => {
                 stack.push((m, clip, grow));
                 m = concat3(m, to3(*t));
@@ -168,7 +178,7 @@ fn hash_gradient(h: &mut DefaultHasher, g: &ShaderGradient) {
 
 /// A fingerprint of what the ops draw (a paragraph and a picture's pixels by their address: the cache keeps them
 /// alive).
-fn fingerprint(ops: &[Op], pictures: &Pictures, h: &mut DefaultHasher) {
+fn fingerprint(ops: &[Op], pictures: &Pictures, textures: &Textures, h: &mut DefaultHasher) {
     for op in ops {
         std::mem::discriminant(op).hash(h);
         match op {
@@ -210,7 +220,7 @@ fn fingerprint(ops: &[Op], pictures: &Pictures, h: &mut DefaultHasher) {
             Op::Image { rect, source, fit, radius } => {
                 hash_rect(h, rect);
                 (source, std::mem::discriminant(fit), radius.to_bits()).hash(h);
-                pictures.get(source).map(|(p, size)| (Arc::as_ptr(p) as usize, size)).hash(h);
+                pictures.get(source).map(|(_, size)| size).hash(h);
             }
             Op::ClipPush(rect) => hash_rect(h, rect),
             Op::ClipRRect { rect, radius, oval } => {
@@ -226,7 +236,13 @@ fn fingerprint(ops: &[Op], pictures: &Pictures, h: &mut DefaultHasher) {
                 hash_gradient(h, gradient);
                 blend.hash(h);
             }
-            Op::BlurPush { sigma_x, sigma_y } => (sigma_x.to_bits(), sigma_y.to_bits()).hash(h),
+            Op::BlurPush { sigma_x, sigma_y } | Op::BackdropPush { sigma_x, sigma_y } => (sigma_x.to_bits(), sigma_y.to_bits()).hash(h),
+            Op::Meshes(m) => {
+                m.hash.hash(h);
+                for mesh in &m.meshes {
+                    (format!("{:?}", mesh.texture_id), textures.contains_key(&mesh.texture_id)).hash(h);
+                }
+            }
             Op::ColorMatrixPush(m) => m.map(f64::to_bits).hash(h),
             _ => {}
         }
@@ -444,7 +460,7 @@ fn sk_image(pixels: &Arc<image::RgbaImage>) -> Option<skia_safe::Image> {
         let (w, h) = (pixels.width() as i32, pixels.height() as i32);
         let info = ImageInfo::new((w, h), ColorType::RGBA8888, AlphaType::Unpremul, None);
         let image = skia_safe::images::raster_from_data(&info, skia_safe::Data::new_copy(pixels.as_raw()), w as usize * 4)?;
-        if cache.len() >= 32 {
+        if cache.len() >= 4 {
             cache.remove(0);
         }
         cache.push((pixels.clone(), image.clone()));
@@ -478,8 +494,97 @@ fn draw_picture(canvas: &skia_safe::Canvas, rect: &Rect, fit: crate::model::Imag
     canvas.restore();
 }
 
+/// The tile mode of a `BackdropFilter`'s blur (`ImageFilter.blur` without one). It only shows where the blur reaches
+/// the edge of the surface: on T6 `paint/backdrop_text_icon`, clamp, mirror and decal score the same.
+const BACKDROP_TILE: TileMode = TileMode::Clamp;
+
+/// egui's triangles (`Op::Meshes`, in dp) as egui draws them: each vertex's colour times its texture's colour there
+/// (premultiplied), the texture sampled bilinearly.
+fn draw_meshes(canvas: &skia_safe::Canvas, m: &super::paint::Meshes, textures: &Textures) {
+    use skia_safe::vertices::{Builder, BuilderFlags, VertexMode};
+    for mesh in &m.meshes {
+        let Some(image) = textures.get(&mesh.texture_id) else { continue };
+        let (tw, th) = (image.width() as f32, image.height() as f32);
+        let Some(shader) = image.to_shader((TileMode::Clamp, TileMode::Clamp), skia_safe::SamplingOptions::new(skia_safe::FilterMode::Linear, skia_safe::MipmapMode::None), None) else {
+            continue;
+        };
+        let mut paint = Paint::default();
+        paint.set_shader(shader);
+        for part in mesh.clone().split_to_u16() {
+            let n = part.vertices.len();
+            let mut b = Builder::new(VertexMode::Triangles, n, part.indices.len(), BuilderFlags::HAS_TEX_COORDS | BuilderFlags::HAS_COLORS);
+            for (p, v) in b.positions().iter_mut().zip(&part.vertices) {
+                *p = Point::new(v.pos.x, v.pos.y);
+            }
+            if let Some(t) = b.tex_coords() {
+                for (t, v) in t.iter_mut().zip(&part.vertices) {
+                    *t = Point::new(v.uv.x * tw, v.uv.y * th);
+                }
+            }
+            if let Some(c) = b.colors() {
+                for (c, v) in c.iter_mut().zip(&part.vertices) {
+                    // egui's colours are premultiplied, Skia's vertex colours not.
+                    let [r, g, bl, a] = v.color.to_array();
+                    let un = |x: u8| if a == 0 { 0 } else { ((x as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8 };
+                    *c = Color::from_argb(a, un(r), un(g), un(bl));
+                }
+            }
+            if let Some(i) = b.indices() {
+                i.copy_from_slice(&part.indices);
+            }
+            canvas.draw_vertices(&b.detach(), BlendMode::Modulate, &paint);
+        }
+    }
+}
+
+/// egui's font atlas as a Skia image (premultiplied), fetched once a pass at most.
+fn atlas_image(ctx: &egui::Context) -> Option<skia_safe::Image> {
+    thread_local! {
+        static ATLAS: RefCell<Option<((u64, u64), skia_safe::Image)>> = const { RefCell::new(None) };
+    }
+    let key = (super::text::app::context_token(ctx), ctx.cumulative_pass_nr());
+    if let Some(i) = ATLAS.with(|a| a.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, i)| i.clone())) {
+        return Some(i);
+    }
+    let atlas = ctx.fonts(|f| f.image());
+    let [w, h] = atlas.size;
+    let bytes: Vec<u8> = atlas.pixels.iter().flat_map(|c| c.to_array()).collect();
+    let info = ImageInfo::new((w as i32, h as i32), ColorType::RGBA8888, AlphaType::Premul, None);
+    let image = skia_safe::images::raster_from_data(&info, skia_safe::Data::new_copy(&bytes), w * 4)?;
+    ATLAS.with(|a| *a.borrow_mut() = Some((key, image.clone())));
+    Some(image)
+}
+
+/// The Skia image of a texture egui's triangles sample, when its pixels are known.
+fn texture_image(ctx: &egui::Context, id: egui::TextureId) -> Option<skia_safe::Image> {
+    thread_local! {
+        static PIXELS: RefCell<Vec<(Arc<crate::media::TexPixels>, skia_safe::Image)>> = const { RefCell::new(Vec::new()) };
+    }
+    if id == egui::TextureId::default() {
+        return atlas_image(ctx);
+    }
+    match crate::media::texture_pixels(ctx, id)? {
+        crate::media::TextureSource::Picture(p) => sk_image(&p),
+        crate::media::TextureSource::Pixels(px) => PIXELS.with(|cache| {
+            let mut cache = cache.borrow_mut();
+            if let Some((_, i)) = cache.iter().find(|(p, _)| Arc::ptr_eq(p, &px)) {
+                return Some(i.clone());
+            }
+            let [w, h] = px.size;
+            let alpha = if px.premultiplied { AlphaType::Premul } else { AlphaType::Unpremul };
+            let info = ImageInfo::new((w as i32, h as i32), ColorType::RGBA8888, alpha, None);
+            let image = skia_safe::images::raster_from_data(&info, skia_safe::Data::new_copy(&px.rgba), w * 4)?;
+            if cache.len() >= 8 {
+                cache.remove(0);
+            }
+            cache.push((px.clone(), image.clone()));
+            Some(image)
+        }),
+    }
+}
+
 /// Paints the ops on a canvas whose units are the root's dp, the pictures' pixels from `pictures`.
-pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures) {
+pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures, textures: &Textures) {
     let mut masks: Vec<(Rect, ShaderGradient, MaskBlend)> = Vec::new();
     for op in ops {
         match op {
@@ -605,6 +710,15 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op], pictures: &Pictures) {
                 p.set_image_filter(skia_safe::image_filters::blur((*sigma_x as f32, *sigma_y as f32), TileMode::Decal, None, None));
                 canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default().paint(&p));
             }
+            Op::BackdropPush { sigma_x, sigma_y } => {
+                // `BackdropFilterLayer`: a layer starting from what is painted behind it, blurred (within the clip).
+                let filter = skia_safe::image_filters::blur((*sigma_x as f32, *sigma_y as f32), BACKDROP_TILE, None, None);
+                match filter {
+                    Some(f) => canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default().backdrop(&f)),
+                    None => canvas.save(),
+                };
+            }
+            Op::Meshes(m) => draw_meshes(canvas, m, textures),
             Op::ColorMatrixPush(m) => {
                 // `ColorFilter.matrix`: Flutter's offsets are in 0…255, Skia's in 0…1 (color_filter.cc).
                 let mut a = m.map(|v| v as f32);
@@ -632,18 +746,25 @@ pub struct LayerRaster {
 
 /// The ops drawn into `w × h` pixels, the root's dp `p` landing on pixel `off + k × p`.
 pub fn raster(ops: &[Op], k: f64, off: (f64, f64), w: usize, h: usize) -> Option<LayerRaster> {
-    raster_with(ops, &Pictures::new(), k, off, w, h)
+    raster_with(ops, &[], &Pictures::new(), &Textures::new(), k, off, w, h)
 }
 
-/// [`raster`] with the layer's pictures.
-pub fn raster_with(ops: &[Op], pictures: &Pictures, k: f64, off: (f64, f64), w: usize, h: usize) -> Option<LayerRaster> {
+/// [`raster`] with the layer's pictures and textures, what is behind it drawn first (`before`: for a backdrop filter).
+#[allow(clippy::too_many_arguments)]
+pub fn raster_with(ops: &[Op], before: &[Op], pictures: &Pictures, textures: &Textures, k: f64, off: (f64, f64), w: usize, h: usize) -> Option<LayerRaster> {
     let info = ImageInfo::new((w as i32, h as i32), ColorType::RGBA8888, AlphaType::Premul, None);
     let mut surface = skia_safe::surfaces::raster(&info, None, None)?;
     let canvas = surface.canvas();
     canvas.clear(Color::TRANSPARENT);
     canvas.translate((off.0 as f32, off.1 as f32));
     canvas.scale((k as f32, k as f32));
-    draw(canvas, ops, pictures);
+    if !before.is_empty() {
+        let n = canvas.save();
+        draw(canvas, before, pictures, textures);
+        canvas.restore_to_count(n);
+    }
+    draw(canvas, ops, pictures, textures);
+    canvas.restore_to_count(1);
     let mut rgba = vec![0u8; w * h * 4];
     surface.read_pixels(&info, &mut rgba, w * 4, (0, 0)).then_some(LayerRaster { w, h, rgba })
 }
@@ -651,8 +772,6 @@ pub fn raster_with(ops: &[Op], pictures: &Pictures, k: f64, off: (f64, f64), w: 
 struct Cached {
     /// Keeps the paragraphs (and so the addresses in the key) alive.
     _lines: Vec<Arc<dyn TextLines>>,
-    /// Keeps the pictures' pixels (and so their addresses in the key) alive.
-    _pictures: Vec<Arc<image::RgbaImage>>,
     texture: egui::TextureHandle,
     used: u64,
 }
@@ -663,21 +782,36 @@ thread_local! {
 
 /// Draws a layer (`ops` from its push to its pop) with Skia into a texture, laid on the screen's pixels; false when
 /// Skia can't draw one of its ops (the egui backend then captures it).
-pub fn layer(ops: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) -> bool {
+pub fn layer(ops: &[Op], before: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) -> bool {
     let ctx = painter.ctx();
     let mut pictures = Pictures::new();
-    for op in ops {
-        if let Op::Image { source, .. } = op {
-            if !pictures.contains_key(source) {
-                // Not decoded yet (or not readable): egui's, which loads it.
-                let Some(p) = crate::media::pixels(ctx, source) else { return false };
-                pictures.insert(source.clone(), p);
+    let mut textures = Textures::new();
+    let gather = |list: &[Op], pictures: &mut Pictures, textures: &mut Textures| -> bool {
+        for op in list {
+            match op {
+                Op::Image { source, .. } if !pictures.contains_key(source) => {
+                    // Not decoded yet (or not readable): egui's, which loads it.
+                    let Some(p) = crate::media::pixels(ctx, source) else { return false };
+                    pictures.insert(source.clone(), p);
+                }
+                Op::Meshes(m) => {
+                    for mesh in &m.meshes {
+                        if !textures.contains_key(&mesh.texture_id) {
+                            let Some(i) = texture_image(ctx, mesh.texture_id) else { return false };
+                            textures.insert(mesh.texture_id, i);
+                        }
+                    }
+                }
+                _ => {}
             }
         }
-    }
-    if !drawable(ops, &pictures) {
+        true
+    };
+    if !gather(ops, &mut pictures, &mut textures) || !drawable(ops, &pictures, &textures) {
         return false;
     }
+    // What is behind a backdrop filter: drawn first when Skia can (else the filter blurs nothing).
+    let before = if !before.is_empty() && gather(before, &mut pictures, &mut textures) && drawable(before, &pictures, &textures) { before } else { &[] };
     let Some(b) = bounds(ops) else { return true };
     let ppp = ctx.pixels_per_point() as f64;
     let k = s as f64 * ppp;
@@ -708,7 +842,26 @@ pub fn layer(ops: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) ->
         (w, h) = (((w as f64 * f).ceil() as usize).clamp(1, max_side), ((h as f64 * f).ceil() as usize).clamp(1, max_side));
     }
     let mut hasher = DefaultHasher::new();
-    fingerprint(ops, &pictures, &mut hasher);
+    fingerprint(ops, &pictures, &textures, &mut hasher);
+    fingerprint(before, &pictures, &textures, &mut hasher);
+    // What the pictures and textures are (their bytes or pixels kept by their makers; the atlas by its size: it only
+    // grows, a glyph added changes the triangles).
+    let mut sources: Vec<&String> = pictures.keys().collect();
+    sources.sort();
+    for source in sources {
+        crate::media::picture_identity(ctx, source).hash(&mut hasher);
+    }
+    let mut ids: Vec<String> = textures.keys().map(|id| format!("{id:?}")).collect();
+    ids.sort();
+    ids.hash(&mut hasher);
+    for id in textures.keys() {
+        if *id == egui::TextureId::default() {
+            textures[id].dimensions().width.hash(&mut hasher);
+            textures[id].dimensions().height.hash(&mut hasher);
+        } else {
+            crate::media::texture_identity(ctx, *id).hash(&mut hasher);
+        }
+    }
     (k.to_bits(), off.0.to_bits(), off.1.to_bits(), w, h).hash(&mut hasher);
     let key = (super::text::app::context_token(ctx), hasher.finish());
     let pass = ctx.cumulative_pass_nr();
@@ -719,12 +872,11 @@ pub fn layer(ops: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) ->
             return Some(c.texture.clone());
         }
         t.retain(|k, c| k.0 != key.0 || c.used + 120 >= pass);
-        let r = raster_with(ops, &pictures, k, off, w, h)?;
+        let r = raster_with(ops, before, &pictures, &textures, k, off, w, h)?;
         let image = egui::ColorImage::from_rgba_premultiplied([r.w, r.h], &r.rgba);
         let texture = ctx.load_texture(format!("layer-{}", key.1), image, egui::TextureOptions::LINEAR);
-        let lines = ops.iter().filter_map(|op| if let Op::Text { lines, .. } = op { Some(lines.clone()) } else { None }).collect();
-        let kept = pictures.values().map(|(p, _)| p.clone()).collect();
-        t.insert(key, Cached { _lines: lines, _pictures: kept, texture: texture.clone(), used: pass });
+        let lines = ops.iter().chain(before).filter_map(|op| if let Op::Text { lines, .. } = op { Some(lines.clone()) } else { None }).collect();
+        t.insert(key, Cached { _lines: lines, texture: texture.clone(), used: pass });
         Some(texture)
     });
     let Some(texture) = texture else { return false };
