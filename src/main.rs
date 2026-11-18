@@ -108,6 +108,7 @@ mod theme_presets;
 mod text_engine;
 mod theme_widgets;
 mod file_dialog;
+mod open_with;
 mod platform_scaffold;
 mod platform_scaffold_files;
 mod test_pilot;

@@ -52,6 +52,7 @@ Quand FlutterFlow a un comportement observable, il est cité : **FF** (source : 
 | R6 | `src/ff_import.rs` | Archive FF abîmée : décompression sans limite (mémoire). | 256 Mo au plus par fichier. | fuzz ZIP / import FF |
 | R7 | `src/mcp.rs` | Page donnée par un nombre refusée, id négatif mal dit, une panique d'outil arrêtait le serveur, `insert_widget`/`move_widget` acceptaient un enfant que le parent refuse, `add_page` un nom pris. | Corrigés, `call_guarded`. | `odd_inputs_are_refused_with_a_reason` |
 | R8 | `src/file_dialog.rs` (22 appels) | Un test qui cliquait « Download screenshot » ouvrait un dialogue natif : sur macOS rfd panique hors du fil principal (test des onglets de gauche, signalé sur le Mac). | Tous les dialogues passent par `file_dialog::FileDialog` ; sous les tests rien ne s'ouvre et la réponse est programmable (`answer`, `asked`). Le code de test n'appelle plus rfd du tout, donc macOS et Linux suivent le même chemin. | `a_test_s_dialog_opens_nothing_and_answers_what_it_was_told`, `every_left_tab_survives_odd_input` |
+| R10 | `src/open_with.rs`, `src/app.rs`, `src/localrun.rs` | « Open in VS Code », « Finder » / « Open Project Folder », « Open in <IDE> » et l'IDE personnalisé appelaient `open` / `open -a` de macOS : sous Linux (où l'éditeur est aussi lancé) rien ne s'ouvrait, et VS Code était dit absent même installé ; la liste des IDE ne cherchait que dans /Applications. | Commande choisie par système : macOS `open` / `open -a` ; Linux `xdg-open` et la commande de l'IDE trouvée dans le PATH (`code`, `cursor`, `idea`, `studio`, `zed`, `subl`…, ou le nom tapé) ; Windows `explorer` et la commande du PATH (PATHEXT). IDE absent : « VS Code isn't installed on this computer: no `code`, … command in the PATH. » ; Xcode : « only available on macOS ». Restent sur `open -a` : Xcode et le Simulateur iOS (macOS seulement, boutons inactifs ailleurs). | `the_folder_opens_with_each_systems_file_manager`, `an_ide_opens_with_each_systems_command`, `installed_ides_are_found_in_the_path_outside_macos`, `which_finds_an_executable_in_the_path` |
 | R9 | `src/fuzz_tests.rs`, `src/panel_monkey_tests.rs` | Le crochet de panique global de ces tests rendait muettes les paniques des autres tests ; tests trop lourds pour la machine (575 s, ~650 Mo). | `QuietPanics` par fil ; tailles réduites (variables d'env. pour plus). | — |
 
 ## 2. Réglages sans effet sur le code : classés
@@ -91,13 +92,11 @@ Quand FlutterFlow a un comportement observable, il est cité : **FF** (source : 
 - PDF Viewer web de kitchen_sink : le proxy CORS de FlutterFlow (`europe-west1-flutterflowcors…/corsEMEA`) répond 500
   pour `http://www.pdf995.com/samples/pdf.pdf`. Service externe, et l'option « Use Proxy » de FF fait de même.
 - Mapbox sans clé (CORS) dans kitchen_sink : il faut une clé, comme chez FF.
-- Linux : « Open in VS Code », « Finder », « Open in <IDE> » appellent `open -a` (macOS). L'app vise macOS ; sous Linux le
-  bouton dit que VS Code n'est pas installé. Non changé.
 
 ## 5. Portes (après `git merge main`)
 
 - `cargo build` : 34 avertissements (pas de nouveau).
-- `cargo test` complet : 1213 passés, 0 échec, 24 ignorés (chacun avec sa raison).
+- `cargo test` complet : 1217 passés, 0 échec, 24 ignorés (chacun avec sa raison).
 - T5 (`golden/export.sh`) : OK, après `--update` pour E12 (clés Maps dans le manifeste et l'AppDelegate de kitchen_sink
   et online_actions), E14 (shaders du pubspec de kitchen_sink) et E16 (`web/index.html` de chaque projet web).
 - T4 (`cargo test panel_fingerprint`) : 109/109. `golden/panels/child_slot/{plain,named,sized,bound}.linux.txt` :
