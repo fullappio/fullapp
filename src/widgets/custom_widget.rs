@@ -36,14 +36,14 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 static PROPS: [PropSpec; 3] = [
     // Not `name`: the widget's own name in the tree is the node's.
     PropSpec { name: "widgetName", label: "Custom Widget", ty: PropType::Text, optional: false, help: "the name of the custom code widget (Custom Code › Widgets); one without a definition exports const SizedBox.shrink()",
-        binding: None, fields: &["custom_name"], get: |p| json!(p.custom_name), set: |p, v| { p.custom_name = from("widgetName", v)?; Ok(()) } },
+        binding: None, fields: &["custom_name"], get: |p| json!(p.custom_name()), set: |p, v| { *p.custom_name_mut() = from("widgetName", v)?; Ok(()) } },
     PropSpec { name: "parameters", label: "Parameters", ty: PropType::Object, optional: true,
         help: "the values of the widget's parameters by name, each the text of its value (\"4\", \"true\", \"[\\\"a\\\"]\", \"{{variable}}\"; an Action parameter's is a trigger, \"On Tap\"); an object changes the values it names (null takes one out), null takes them all out",
         binding: None, fields: &["custom_args"], get: super::component_ref::parameters_value, set: |p, v| super::component_ref::set_parameters(p, "parameters", v) },
     PropSpec { name: "enforceWidthAndHeight", label: "Enforce Width and Height", ty: PropType::Bool, optional: false,
         help: "wrap the widget in a Container of its width and height (new widgets: true); off when the widget sizes itself", binding: None,
-        fields: &["enforce_custom_widget_dimensions"], get: |p| json!(p.enforce_custom_widget_dimensions),
-        set: |p, v| { p.enforce_custom_widget_dimensions = from("enforceWidthAndHeight", v)?; Ok(()) } },
+        fields: &["enforce_custom_widget_dimensions"], get: |p| json!(p.enforce_custom_widget_dimensions()),
+        set: |p, v| { *p.enforce_custom_widget_dimensions_mut() = from("enforceWidthAndHeight", v)?; Ok(()) } },
 ];
 
 /// The Custom Widget Properties section: the widget, its code, its parameters and callbacks.
@@ -57,15 +57,15 @@ static SIZE: [Row; 2] = [Row::Editor(Editor::Size), Row::Editor(Editor::Custom(e
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, sources) = (ctx.id, ctx.custom_code);
     let p = &mut *ctx.props;
-    egui::ComboBox::from_id_salt(("custom_widget", id)).selected_text(&p.custom_name).show_ui(ui, |ui| {
-        for file in sources.iter().filter(|f| f.category == "Widgets") { ui.selectable_value(&mut p.custom_name, file.name.clone(), &file.name); }
+    egui::ComboBox::from_id_salt(("custom_widget", id)).selected_text(p.custom_name()).show_ui(ui, |ui| {
+        for file in sources.iter().filter(|f| f.category == "Widgets") { ui.selectable_value(p.custom_name_mut(), file.name.clone(), &file.name); }
     });
-    if let Some((idx, file)) = sources.iter().enumerate().find(|(_, f)| f.category == "Widgets" && f.name == p.custom_name) {
+    if let Some((idx, file)) = sources.iter().enumerate().find(|(_, f)| f.category == "Widgets" && f.name == *p.custom_name()) {
         if ui.button("</> Open custom widget code").clicked() { ctx.open_custom = Some(idx); }
         let var_names: Vec<_> = ctx.vars.iter().map(|(n, _)| n.clone()).collect();
-        crate::custom::arguments_ui(ui, file, &mut p.custom_args, "", &var_names);
+        crate::custom::arguments_ui(ui, file, p.custom_args_mut(), "", &var_names);
         for arg in file.parameters.iter().filter(|arg| arg.ty == "Action") {
-            if let Some(trigger) = p.custom_args.get(&arg.name).and_then(|v| Trigger::ALL.iter().copied().find(|t| t.label() == v)) {
+            if let Some(trigger) = p.custom_args().get(&arg.name).and_then(|v| Trigger::ALL.iter().copied().find(|t| t.label() == v)) {
                 if ui.button(format!("⚡ Edit {} flow", arg.name)).clicked() { ctx.open_flow = Some(trigger); }
             }
         }
@@ -74,7 +74,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 fn enforce(ui: &mut Ui, ctx: &mut PanelCtx) {
-    ui.checkbox(&mut ctx.props.enforce_custom_widget_dimensions, "Enforce Width and Height")
+    ui.checkbox(ctx.props.enforce_custom_widget_dimensions_mut(), "Enforce Width and Height")
         .on_hover_text("Wrap this custom widget in a Container with the specified width and height. Disable this when the widget handles its own dimensions.");
 }
 
@@ -90,8 +90,8 @@ pub const MISSING: &str = "const SizedBox.shrink(), // Missing custom widget def
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
     let p = &n.props;
     let project = g.project;
-    let file = crate::custom::find(project, "Widgets", &p.custom_name).filter(|f| !f.exclude)?;
-    let args = file.parameters.iter().filter(|arg| arg.ty != "Action").map(|arg| format!("{}: {}", arg.name, crate::custom::value_dart(p.custom_args.get(&arg.name).map(String::as_str).unwrap_or(""), arg, project)));
+    let file = crate::custom::find(project, "Widgets", p.custom_name()).filter(|f| !f.exclude)?;
+    let args = file.parameters.iter().filter(|arg| arg.ty != "Action").map(|arg| format!("{}: {}", arg.name, crate::custom::value_dart(p.custom_args().get(&arg.name).map(String::as_str).unwrap_or(""), arg, project)));
     let width = g.dimension(p, "width", p.width_mode, p.width).unwrap_or("null".into());
     let height = g.dimension(p, "height", p.height_mode, p.height).unwrap_or("null".into());
     let mut call = Call::new(&format!("custom_widgets.{}", pascal(&file.name))).inline(format!("width: {width}")).inline(format!("height: {height}"));
@@ -103,7 +103,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         return Some(call.one_line());
     }
     for arg in callbacks {
-        let trigger = p.custom_args.get(&arg.name).and_then(|v| Trigger::ALL.iter().find(|t| t.label() == v));
+        let trigger = p.custom_args().get(&arg.name).and_then(|v| Trigger::ALL.iter().find(|t| t.label() == v));
         call = match trigger {
             Some(trigger) => {
                 let lines = g.block(ind + 1, |g, at| {
@@ -123,7 +123,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
 /// holding the widget, `Container(width: …, height: …, child:`, the size the widget gets (a share of the screen, a
 /// variable: Gen::dimension; null when automatic).
 pub fn enforced_size(g: &Gen, n: &Node) -> Option<String> {
-    if n.kind != Kind::CustomWidget || !n.props.enforce_custom_widget_dimensions {
+    if n.kind != Kind::CustomWidget || !n.props.enforce_custom_widget_dimensions() {
         return None;
     }
     let p = &n.props;
@@ -137,16 +137,16 @@ pub fn enforced_size(g: &Gen, n: &Node) -> Option<String> {
 pub fn callback_triggers(project: &Project, n: &Node) -> Vec<Trigger> {
     if n.kind == Kind::ComponentRef { return super::component_ref::callback_triggers(project, n); }
     if n.kind != Kind::CustomWidget { return vec![]; }
-    let Some(file) = crate::custom::find(project, "Widgets", &n.props.custom_name) else { return vec![] };
+    let Some(file) = crate::custom::find(project, "Widgets", n.props.custom_name()) else { return vec![] };
     file.parameters.iter().filter(|p| p.ty == "Action")
-        .filter_map(|p| n.props.custom_args.get(&p.name).and_then(|v| Trigger::ALL.iter().copied().find(|t| t.label() == v)))
+        .filter_map(|p| n.props.custom_args().get(&p.name).and_then(|v| Trigger::ALL.iter().copied().find(|t| t.label() == v)))
         .collect()
 }
 
 /// A custom widget whose definition is left out of compilation ("Exclude from compilation"): the export leaves an empty
 /// space (`MISSING`), a warning says so.
 fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
-    match crate::custom::find(project, "Widgets", &n.props.custom_name) {
+    match crate::custom::find(project, "Widgets", n.props.custom_name()) {
         Some(file) if file.exclude => vec![(1, format!("Custom widget '{}' is excluded from compilation: the export leaves an empty space.", file.name))],
         _ => vec![],
     }
@@ -155,13 +155,13 @@ fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
 /// A custom widget naming no widget of the custom code. crate::custom::project_errors checks it with the project's
 /// other custom code (its messages are sorted), so it stays there rather than in the kind's rules.
 pub fn missing_definition(project: &Project, n: &Node) -> Option<String> {
-    (n.kind == Kind::CustomWidget && crate::custom::find(project, "Widgets", &n.props.custom_name).is_none()).then(|| format!("Custom widget '{}' has no definition", n.props.custom_name))
+    (n.kind == Kind::CustomWidget && crate::custom::find(project, "Widgets", n.props.custom_name()).is_none()).then(|| format!("Custom widget '{}' has no definition", n.props.custom_name()))
 }
 
 /// Enforce Width and Height without a width or a height (original inspector messages at 0x4090bd0, 0x3e82300 and
 /// 0x3cedae0), checked by crate::custom::project_errors.
 pub fn dimension_error(node: &Node) -> Option<&'static str> {
-    if node.kind != Kind::CustomWidget || !node.props.enforce_custom_widget_dimensions {
+    if node.kind != Kind::CustomWidget || !node.props.enforce_custom_widget_dimensions() {
         return None;
     }
     match (node.props.width_mode == SizeMode::Auto, node.props.height_mode == SizeMode::Auto) {
@@ -182,7 +182,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::model::SizeMode;
     use crate::layout::{compose, reserved};
     let p = &n.props;
-    if crate::custom::find(cx.project, "Widgets", &p.custom_name).filter(|f| !f.exclude).is_none() && cx.mode == crate::layout::Mode::Exact {
+    if crate::custom::find(cx.project, "Widgets", p.custom_name()).filter(|f| !f.exclude).is_none() && cx.mode == crate::layout::Mode::Exact {
         return compose::sized_box_shrink(&mut cx.tree, None);
     }
     let s = |mode: SizeMode, value: f32, key: &str, auto: f64| match mode {
@@ -194,7 +194,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let rule = reserved::RuleBox { w: s(p.width_mode, p.width, "width_unit", 220.0), h: s(p.height_mode, p.height, "height_unit", 100.0) };
     let widget = compose::single(&mut cx.tree, crate::layout::prim::Prim::Custom(std::rc::Rc::new(rule)), None, "RenderBox");
     let widget = reserved::painted(cx, n, widget, 0);
-    if !p.enforce_custom_widget_dimensions {
+    if !p.enforce_custom_widget_dimensions() {
         return widget;
     }
     let (width, height) = reserved::dims(cx, p);
@@ -247,8 +247,8 @@ mod tests {
         let file = p.custom_code.iter_mut().find(|f| f.name == "WelcomeCard").unwrap();
         file.parameters.push(crate::custom::Parameter { name: "onClear".into(), ty: "Action".into(), ..Default::default() });
         let mut w = Node::new(Kind::CustomWidget);
-        w.props.custom_name = "WelcomeCard".into();
-        w.props.custom_args.insert("onClear".into(), "On Long Press".into());
+        *w.props.custom_name_mut() = "WelcomeCard".into();
+        w.props.custom_args_mut().insert("onClear".into(), "On Long Press".into());
         w.props.width = 50.0;
         w.props.width_mode = crate::model::SizeMode::Fixed;
         w.props.spec.insert("width_unit".into(), "%".into());
@@ -277,7 +277,7 @@ mod tests {
         let file = p.custom_code.iter_mut().find(|f| f.name == "WelcomeCard").unwrap();
         file.parameters.push(crate::custom::Parameter { name: "subtitle".into(), ..Default::default() });
         let mut w = Node::new(Kind::CustomWidget);
-        w.props.custom_name = "WelcomeCard".into();
+        *w.props.custom_name_mut() = "WelcomeCard".into();
         let id = w.id;
         p.pages[0].root.children.push(w);
         app.open_project(p, None);
@@ -286,6 +286,6 @@ mod tests {
         app.selected = Some(id);
         app.right = RightTab::Properties;
         for _ in 0..3 { crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 2000.0], vec![]); }
-        assert_eq!(app.project.pages[0].root.find(id).unwrap().props.custom_args, before.pages[0].root.find(id).unwrap().props.custom_args);
+        assert_eq!(app.project.pages[0].root.find(id).unwrap().props.custom_args(), before.pages[0].root.find(id).unwrap().props.custom_args());
     }
 }

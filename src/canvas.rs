@@ -33,10 +33,10 @@ mod editor_interaction_tests {
     fn fixture(ctx: &egui::Context) -> (FlowApp, u64, u64) {
         let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
         app.screenshot = None;
-        let mut button = Node::new(Kind::Button).with(|p| p.text = "Drag this button".into());
+        let mut button = Node::new(Kind::Button).with(|p| *p.text_mut() = "Drag this button".into());
         button.name = "CanvasButton".into();
         let id = button.id;
-        let mut target = Node::new(Kind::Text).with(|p| p.text = "Drop below me".into());
+        let mut target = Node::new(Kind::Text).with(|p| *p.text_mut() = "Drop below me".into());
         target.name = "DropTarget".into();
         let parent = Node::new(Kind::Column).kids(vec![button, target]);
         let parent_id = parent.id;
@@ -139,7 +139,7 @@ mod editor_interaction_tests {
         item.page = Some(list.id);
         item.ty = Some(VarType::String);
         list.children[0].props.bindings.insert("text".into(), item);
-        *list.props.list_view = ListViewSettings { reorderable: true, drag_handle: DragHandle::EntireItem, ..Default::default() };
+        *list.props.list_view_mut() = ListViewSettings { reorderable: true, drag_handle: DragHandle::EntireItem, ..Default::default() };
         list.flows.push(ActionFlow { trigger: Trigger::OnReorder, actions: vec![Action::ShowSnackBar { message: "Moved {{reorderableOldIndex}} to {{reorderableNewIndex}}".into(), millis: 4000 }] });
         project.pages[0].root.children = vec![tile, list];
         app.open_project(project, None);
@@ -173,14 +173,14 @@ mod editor_interaction_tests {
         let mut project = Project::blank("Menu fixture");
         // A DropDown opens its menu; picking an option closes it.
         let mut dd = Node::new(Kind::DropDown);
-        dd.props.options = vec!["One".into(), "Two".into(), "Three".into()];
-        dd.props.hint = "Pick".into();
+        *dd.props.options_mut() = vec!["One".into(), "Two".into(), "Three".into()];
+        *dd.props.hint_mut() = "Pick".into();
         let dd_id = dd.id;
         // A Tooltip shows its message when its child is tapped.
         let mut tip = Node::new(Kind::Tooltip);
-        tip.props.text = "Helpful".into();
+        *tip.props.text_mut() = "Helpful".into();
         let mut child = Node::new(Kind::Text);
-        child.props.text = "Tap me".into();
+        *child.props.text_mut() = "Tap me".into();
         tip.children = vec![child];
         let tip_id = tip.id;
         // A Date Range calendar keeps its first and last tapped days.
@@ -227,7 +227,7 @@ mod editor_interaction_tests {
         app.screenshot = None;
         let mut project = Project::blank("Gestures");
         let (slider, radio, group, rating, counter) = (Node::new(Kind::Slider), Node::new(Kind::RadioButton), Node::new(Kind::CheckboxGroup), Node::new(Kind::RatingBar), Node::new(Kind::CountController));
-        let (ids, start, step, max) = ([slider.id, radio.id, group.id, rating.id, counter.id], counter.props.value, if counter.props.step > 0.0 { counter.props.step } else { 1.0 }, slider.props.max);
+        let (ids, start, step, max) = ([slider.id, radio.id, group.id, rating.id, counter.id], counter.props.value(), if counter.props.step() > 0.0 { counter.props.step() } else { 1.0 }, slider.props.max());
         let rating_node = rating.clone();
         project.pages[0].root.children = vec![slider, radio, group, rating, counter];
         app.open_project(project, None);
@@ -396,7 +396,7 @@ mod editor_interaction_tests {
         let mut boxed = Node::new(Kind::Container);
         boxed.props.width = 100.0;
         let id = boxed.id;
-        project.pages[0].root.props.cross_axis = CrossAxis::Center;
+        *project.pages[0].root.props.cross_axis_mut() = CrossAxis::Center;
         project.pages[0].root.children = vec![boxed];
         app.open_project(project, None);
         app.selected = Some(id);
@@ -544,7 +544,7 @@ mod editor_interaction_tests {
         app.screenshot = None;
         let mut list = Node::new(Kind::ListView);
         list.props.flex = 1;
-        list.children = (0..30).map(|_| Node::new(Kind::Container).with(|p| { p.height_mode = SizeMode::Fixed; p.height = 60.0; p.fill = ColorRef::theme("Primary"); })).collect();
+        list.children = (0..30).map(|_| Node::new(Kind::Container).with(|p| { p.height_mode = SizeMode::Fixed; p.height = 60.0; *p.fill_mut() = ColorRef::theme("Primary"); })).collect();
         let (list_id, first_id) = (list.id, list.children[0].id);
         let mut project = Project::blank("Wheel");
         project.pages[0].root.children = vec![list];
@@ -1544,7 +1544,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         .filter(|p| p.kind == Kind::ListView)
         .filter_map(|p| {
             let n = crate::app::find_node(&app.project, p.id)?;
-            let lv = &n.props.list_view;
+            let lv = n.props.list_view();
             if !lv.reorderable {
                 return None;
             }
@@ -1617,7 +1617,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         // for its Show Duration (1.5 s until set).
         if k == Kind::Tooltip {
             let (tap, long, at) = ui.input(|i| (i.pointer.primary_clicked(), i.pointer.secondary_clicked(), i.pointer.interact_pos()));
-            let trigger = node.props.form.tooltip_trigger.as_str();
+            let trigger = node.props.form().tooltip_trigger.as_str();
             if at.is_some_and(|q| r.contains(q)) && ((trigger == "Tap" && tap) || (trigger == "Long Press" && long)) {
                 let ms = crate::widget_specs::opt(&node.props, k, "show").unwrap_or(1500.0);
                 pv.tooltip = Some((pl.id, app.time + ms as f64 / 1000.0));
@@ -1632,10 +1632,10 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             // and error are the canvas's, which leaves the text to this box).
             let v = pv.rt.vals.entry(pl.id).or_default();
             let inner = pl.parts.first().copied().unwrap_or(pl.rect);
-            let style = app.project.theme.style(&node.props.style);
-            let size = if node.props.font_size > 0.0 { node.props.font_size } else if node.props.style.is_empty() { 16.0 } else { style.size };
+            let style = app.project.theme.style(node.props.style());
+            let size = if node.props.font_size() > 0.0 { node.props.font_size() } else if node.props.style().is_empty() { 16.0 } else { style.size };
             let te = egui::TextEdit::singleline(&mut v.text)
-                .password(node.props.obscure)
+                .password(node.props.obscure())
                 .frame(false)
                 .margin(egui::Margin::ZERO)
                 .font(FontId::proportional(size * s))
@@ -1662,7 +1662,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             let Some(input) = pl.parts.first().copied() else { continue };
             let v = pv.rt.vals.entry(pl.id).or_default();
             let te = egui::TextEdit::singleline(&mut v.draft)
-                .hint_text(RichText::new(&node.props.hint).color(Color32::TRANSPARENT))
+                .hint_text(RichText::new(node.props.hint()).color(Color32::TRANSPARENT))
                 .frame(false)
                 .font(FontId::proportional(14.0 * s))
                 .text_color(crate::render::c32(app.project.theme.color("Primary Text", pv.dark)))
@@ -1686,14 +1686,14 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         match k {
             Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::ToggleIcon => {
                 if resp.clicked() {
-                    v.on = Some(!v.on.unwrap_or(p.checked));
+                    v.on = Some(!v.on.unwrap_or(p.checked()));
                     changed = true;
                 }
             }
             Kind::Timer => {
                 if resp.clicked() {
                     if v.num.is_none() {
-                        v.num = Some(p.value);
+                        v.num = Some(p.value());
                     }
                     v.on = Some(!v.on.unwrap_or(false));
                 }
@@ -1703,7 +1703,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                     // Along the track `slider::paint` draws in the slider's box.
                     let (l, right) = crate::widgets::slider::track(pl.parts.first().copied().unwrap_or(pl.rect), s);
                     let t = ((pointer.map_or(l, |q| q.x) - l) / (right - l).max(1.0)).clamp(0.0, 1.0);
-                    v.num = Some(p.min + (p.max - p.min) * t);
+                    v.num = Some(p.min() + (p.max() - p.min()) * t);
                     changed = true;
                 }
             }
@@ -1718,7 +1718,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 if resp.clicked() {
                     // The option's box (its radio and label) under the pointer.
                     let i = pointer.and_then(|q| pl.parts.iter().position(|r| r.contains(q))).unwrap_or(usize::MAX);
-                    if i < p.options.len() {
+                    if i < p.options().len() {
                         v.sel = Some(i);
                         changed = true;
                     }
@@ -1739,7 +1739,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                     // The item under the pointer (its icon and padding), along the bar's direction.
                     let cells = crate::widgets::rating_bar::cells(node, pl.parts.first().copied().unwrap_or(pl.rect));
                     if let Some(i) = pointer.and_then(|q| cells.iter().position(|r| r.contains(q))) {
-                        v.num = Some(((i + 1) as f32).clamp(0.0, p.max));
+                        v.num = Some(((i + 1) as f32).clamp(0.0, p.max()));
                         changed = true;
                     }
                 }
@@ -1747,8 +1747,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             Kind::CountController => {
                 if resp.clicked() {
                     // canDecrement / canIncrement: minimum == null || count -/+ step stays within it
-                    let cur = v.num.unwrap_or(p.value);
-                    let step = if p.step > 0.0 { p.step } else { 1.0 };
+                    let cur = v.num.unwrap_or(p.value());
+                    let step = if p.step() > 0.0 { p.step() } else { 1.0 };
                     // Its IconButtons: decrement, increment.
                     let on = |i: usize| pointer.is_some_and(|q| pl.parts.get(i).is_some_and(|r| r.contains(q)));
                     let next = if on(0) {
@@ -1759,7 +1759,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                         None
                     };
                     if let Some(n) = next {
-                        if !p.limit || (n >= p.min && n <= p.max) {
+                        if !p.limit() || (n >= p.min() && n <= p.max()) {
                             v.num = Some(n);
                             changed = true;
                         }
@@ -1883,7 +1883,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             Kind::CheckboxGroup => {
                 if resp.clicked() {
                     let i = pointer.and_then(|q| pl.parts.iter().position(|r| r.contains(q))).unwrap_or(usize::MAX);
-                    if i < p.options.len() {
+                    if i < p.options().len() {
                         if let Some(pos) = v.multi.iter().position(|x| *x == i) {
                             v.multi.remove(pos);
                         } else {
@@ -1952,7 +1952,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::GoogleMap => {
                 if resp.clicked() {
-                    let z = v.num.unwrap_or(p.value);
+                    let z = v.num.unwrap_or(p.value());
                     v.num = Some(if local.y < pl.rect.height() / 2.0 { (z + 1.0).min(20.0) } else { (z - 1.0).max(3.0) });
                 }
             }
@@ -1960,7 +1960,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         }
         if changed {
             for f in node.flows.iter().filter(|f| f.trigger == Trigger::OnChanged || f.trigger == Trigger::OnSelected ||
-                (f.trigger == Trigger::OnToggledOn && v.on.unwrap_or(p.checked)) || (f.trigger == Trigger::OnToggledOff && !v.on.unwrap_or(p.checked)) ||
+                (f.trigger == Trigger::OnToggledOn && v.on.unwrap_or(p.checked())) || (f.trigger == Trigger::OnToggledOff && !v.on.unwrap_or(p.checked())) ||
                 (f.trigger == Trigger::OnPageSwipe && k == Kind::PageView) || (f.trigger == Trigger::OnToggle && k == Kind::ToggleIcon)) {
                 to_run.extend(f.actions.clone());
             }
@@ -2032,7 +2032,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
 
     // pin code typing
     if let Some(pid) = pv.focus_pin {
-        let len = crate::app::find_node(&app.project, pid).map(|n| n.props.columns as usize).unwrap_or(4);
+        let len = crate::app::find_node(&app.project, pid).map(|n| n.props.columns() as usize).unwrap_or(4);
         let events = ui.input(|i| i.events.clone());
         let v = pv.rt.vals.entry(pid).or_default();
         let previous = v.text.clone();
@@ -2071,7 +2071,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let renderer = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
                 let fill = if dd { renderer.sc(p, k, "fill") } else { renderer.sc(p, k, "background") };
                 let text_col = if dd {
-                    if p.color == ColorRef::None { renderer.tc("Primary Text") } else { renderer.color(&p.color) }
+                    if *p.color() == ColorRef::None { renderer.tc("Primary Text") } else { renderer.color(p.color()) }
                 } else {
                     match ws::color(p, k, "items") { ColorRef::None => renderer.tc("Primary Text"), c => renderer.color(&c) }
                 };
@@ -2088,7 +2088,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let options = if k == Kind::LanguageSelector {
                     crate::localization::codes(&app.project).iter().map(|c| crate::widgets::language_selector::language_name(c)).collect()
                 } else {
-                    p.options.clone()
+                    p.options().clone()
                 };
                 let items: Vec<(usize, String)> = options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
                 let offset = if dd { vec2(ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)) * s } else { egui::Vec2::ZERO };
@@ -2133,7 +2133,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                         }
                         x += 30.0 * s;
                     }
-                    list.text(pos2(x, item.center().y), Align2::LEFT_CENTER, o, FontId::proportional(if p.font_size > 0.0 { p.font_size } else { 14.0 } * s), text_col);
+                    list.text(pos2(x, item.center().y), Align2::LEFT_CENTER, o, FontId::proportional(if p.font_size() > 0.0 { p.font_size() } else { 14.0 } * s), text_col);
                     if resp.clicked() && pointer.is_some_and(|q| item.contains(q) && menu.contains(q)) {
                         if multi {
                             match v.multi.iter().position(|x| x == i) { Some(at) => { v.multi.remove(at); } None => v.multi.push(*i) }
@@ -2165,14 +2165,14 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let (p, k) = (&node.props, node.kind);
                 let renderer = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
                 let background = renderer.sc(p, k, "background");
-                let style = app.project.theme.style(if p.style.is_empty() { "Body Large" } else { &p.style });
-                let colour = renderer.text_color(&p.color, if p.style.is_empty() { "Body Large" } else { &p.style });
-                let text = renderer.resolve(&p.text);
+                let style = app.project.theme.style(if p.style().is_empty() { "Body Large" } else { p.style() });
+                let colour = renderer.text_color(p.color(), if p.style().is_empty() { "Body Large" } else { p.style() });
+                let text = renderer.resolve(p.text());
                 drop(renderer);
                 let g = painter.layout(text, FontId::proportional(style.size * s), colour, screen_rect.width() - 40.0 * s);
                 let (tail_w, tail_l, gap) = (ws::num(p, k, "tail_w") * s, ws::num(p, k, "tail_l") * s, ws::num(p, k, "offset") * s);
                 let size = g.size() + vec2(16.0 * s, 16.0 * s);
-                let above = (p.form.prefer_above && target.top() - gap - tail_l - size.y > screen_rect.top()) || target.bottom() + gap + tail_l + size.y > screen_rect.bottom();
+                let above = (p.form().prefer_above && target.top() - gap - tail_l - size.y > screen_rect.top()) || target.bottom() + gap + tail_l + size.y > screen_rect.bottom();
                 let x = (target.center().x - size.x / 2.0).clamp(screen_rect.left() + 8.0 * s, (screen_rect.right() - 8.0 * s - size.x).max(screen_rect.left()));
                 let tip = if above { pos2(target.center().x, target.top() - gap) } else { pos2(target.center().x, target.bottom() + gap) };
                 let bubble = if above { Rect::from_min_size(pos2(x, tip.y - tail_l - size.y), size) } else { Rect::from_min_size(pos2(x, tip.y + tail_l), size) };
@@ -2506,7 +2506,7 @@ mod exact_canvas {
     }
 
     fn text(t: &str) -> Node {
-        Node::new(Kind::Text).with(|p| p.text = t.into())
+        Node::new(Kind::Text).with(|p| *p.text_mut() = t.into())
     }
 
     fn rect(out: &ScreenOut, id: u64) -> egui::Rect {
@@ -2598,7 +2598,7 @@ mod exact_canvas {
         let c = boxed(40.0, 40.0);
         let (hid, cid) = (hidden.id, c.id);
         let mut project = page(vec![a, hidden, c]);
-        project.pages[0].root.props.spacing = 10.0;
+        *project.pages[0].root.props.spacing_mut() = 10.0;
         let (preview, _) = draw(&project, [240.0, 200.0], true);
         assert!(preview.placed.iter().all(|p| p.id != hid));
         assert_eq!(rect(&preview, cid).top(), 50.0);
@@ -2627,7 +2627,7 @@ mod exact_canvas {
     fn reserved_content_draws_its_children_with_the_engine() {
         let above = boxed(60.0, 30.0);
         let mut table = Node::new(Kind::PaginatedDataTable);
-        table.props.data_table.table_height = Some(200.0);
+        table.props.data_table_mut().table_height = Some(200.0);
         // Not Expanded (a new table is): its own height.
         table.props.flex = 0;
         let header = table.children.iter().find(|c| c.kind == Kind::DataTableHeader).expect("a header");
@@ -2654,7 +2654,7 @@ mod exact_canvas {
         let mut e = boxed(40.0, 40.0);
         e.props.flex = 1;
         let mut column = with_children(Kind::Column, vec![e]);
-        column.props.scroll.scrollable = true;
+        column.props.scroll_mut().scrollable = true;
         let cid = column.id;
         let project = page(vec![column]);
         let (out, _) = draw(&project, [240.0, 160.0], false);
@@ -2689,7 +2689,7 @@ mod exact_canvas {
     /// pick), and the list says how far it scrolls, vertically, for the wheel.
     #[test]
     fn a_scrolled_list_moves_and_cuts_its_items() {
-        let list = with_children(Kind::ListView, (0..4).map(|_| boxed(60.0, 50.0)).collect()).with(|p| p.spacing = 0.0);
+        let list = with_children(Kind::ListView, (0..4).map(|_| boxed(60.0, 50.0)).collect()).with(|p| *p.spacing_mut() = 0.0);
         let (lid, ids): (u64, Vec<u64>) = (list.id, list.children.iter().map(|c| c.id).collect());
         let mut project = page(vec![]);
         project.pages[0].root = list;

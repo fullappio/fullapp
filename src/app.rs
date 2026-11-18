@@ -584,9 +584,9 @@ impl FlowApp {
                 let mut page = Page::new("Gallery");
                 page.app_bar = Some(AppBar { title: "Gallery".into(), ..AppBar::default() });
                 page.drawer = true;
-                page.root.props.spacing = 12.0;
+                *page.root.props.spacing_mut() = 12.0;
                 page.root.props.padding = [12.0; 4];
-                page.root.props.cross_axis = CrossAxis::Stretch;
+                *page.root.props.cross_axis_mut() = CrossAxis::Stretch;
                 for k in all.into_iter().skip(i).take(7) {
                     let mut node = Node::new(k);
                     // A wrapper effect shows over a child: give the gallery's one an image.
@@ -928,7 +928,7 @@ impl FlowApp {
             self.toast("A component can't contain itself");
             return;
         }
-        let mut n = Node::new(Kind::ComponentRef).with(|p| p.component = comp);
+        let mut n = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = comp);
         if let Some(component) = self.project.component(comp) {
             for name in crate::extra::child_slot_names(component) {
                 let mut slot = Node::new(Kind::PlaceholderWidget);
@@ -983,7 +983,7 @@ impl FlowApp {
                 let end = (index + 2).min(n.children.len());
                 n.children.drain(index..end);
                 let tabs = crate::model::tab_bar_parts(n).0.len();
-                n.props.tab_bar.active = n.props.tab_bar.active.min(tabs.saturating_sub(1));
+                n.props.tab_bar_mut().active = n.props.tab_bar().active.min(tabs.saturating_sub(1));
             }
             self.selected = Some(bar);
             return;
@@ -1066,7 +1066,7 @@ impl FlowApp {
         if kind == Kind::Container {
             w.props.width_mode = SizeMode::Auto;
             w.props.height_mode = SizeMode::Auto;
-            w.props.fill = ColorRef::None;
+            *w.props.fill_mut() = ColorRef::None;
         }
         let wid = w.id;
         w.children.push(node);
@@ -1090,7 +1090,7 @@ impl FlowApp {
         if let Some(root) = self.root_mut() {
             root.remove(id);
             if let Some(p) = root.find_mut(parent) {
-                let inst = Node::new(Kind::ComponentRef).with(|p| p.component = cid);
+                let inst = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = cid);
                 let iid = inst.id;
                 p.children.insert(i, inst);
                 self.selected = Some(iid);
@@ -1329,7 +1329,7 @@ impl FlowApp {
                 for f in &n.flows {
                     check_actions(&f.actions, pg.id, n.id, &mut v);
                 }
-                let mut rest = if crate::custom::decode(&n.props.text).is_some() { "" } else { n.props.text.as_str() };
+                let mut rest = if crate::custom::decode(n.props.text()).is_some() { "" } else { n.props.text().as_str() };
                 while let Some(i) = rest.find("{{") {
                     if let Some(j) = rest[i..].find("}}") {
                         let key = rest[i + 2..i + j].trim();

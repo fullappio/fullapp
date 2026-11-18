@@ -14,7 +14,7 @@ use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, style, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props, Trigger, VarType};
+use crate::model::{Kind, Node, WidgetProps, Trigger, VarType};
 use crate::widget_specs::{h, r, F, R};
 use serde_json::{json, Value};
 
@@ -104,7 +104,7 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
 /// A two-choice row (Selection, Header: spec `key`) as FFCalendar's switch: true for `on`, false for `off`, null while
 /// unset, else the stored text.
-fn choice_bool(p: &Props, key: &str, on: &str, off: &str) -> Value {
+fn choice_bool(p: &WidgetProps, key: &str, on: &str, off: &str) -> Value {
     match p.spec.get(key).map(String::as_str) {
         None => Value::Null,
         Some(s) if s == on => json!(true),
@@ -113,7 +113,7 @@ fn choice_bool(p: &Props, key: &str, on: &str, off: &str) -> Value {
     }
 }
 
-fn set_choice_bool(p: &mut Props, key: &str, on: &str, off: &str, name: &str, v: Value) -> Result<(), String> {
+fn set_choice_bool(p: &mut WidgetProps, key: &str, on: &str, off: &str, name: &str, v: Value) -> Result<(), String> {
     let text = match v {
         Value::Null => {
             p.spec.remove(key);

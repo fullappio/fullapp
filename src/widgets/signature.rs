@@ -35,14 +35,14 @@ const STATIC: &str = "Colors in the signature widget are static. This means they
 static PROPS: [PropSpec; 4] = [
     // Not `color` nor `fill`: Flutter's names (SignatureController's penColor, Signature's backgroundColor).
     PropSpec { name: "penColor", label: "Pen Color", ty: PropType::Color, optional: true, help: "SignatureController's; null: transparent", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("penColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("penColor", v)?; Ok(()) } },
     PropSpec { name: "penStrokeWidth", label: "Pen Stroke Width", ty: PropType::Number, optional: false, help: "SignatureController's; 0 or less draws and exports 2", binding: None,
-        fields: &["pen_stroke_width"], get: |p| json!(p.pen_stroke_width), set: |p, v| { p.pen_stroke_width = from("penStrokeWidth", v)?; Ok(()) } },
+        fields: &["pen_stroke_width"], get: |p| json!(p.pen_stroke_width()), set: |p, v| { *p.pen_stroke_width_mut() = from("penStrokeWidth", v)?; Ok(()) } },
     PropSpec { name: "backgroundColor", label: "Background Color", ty: PropType::Color, optional: true, help: "null: transparent", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("backgroundColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) } },
     PropSpec { name: "exportBackgroundColor", label: "Export Background Color", ty: PropType::Color, optional: true,
         help: "SignatureController's: the background of the PNG Upload Signature saves; null: transparent", binding: None, fields: &["export_background"],
-        get: |p| color_value(&p.export_background), set: |p, v| { p.export_background = color_from("exportBackgroundColor", v)?; Ok(()) } },
+        get: |p| color_value(p.export_background()), set: |p, v| { *p.export_background_mut() = color_from("exportBackgroundColor", v)?; Ok(()) } },
 ];
 
 /// The Signature section (FFSignatureClass.internalPropertyEditors 0xe17f88: labels and help texts).
@@ -57,15 +57,15 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     size_pair(ui, k, id, p, bindings, choices);
     ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Pen Color", k, id, bindings, choices, |ui| { ui.scope(|ui| color_chip(ui, ("sg", id), &mut p.color, theme, ColorRef::None)).response.on_hover_text(STATIC); });
-        crate::bindings::row(&mut cols[1], "Pen Stroke Width", k, id, bindings, choices, |ui| { value_box(ui, ("sg-w", id), &mut p.pen_stroke_width); });
+        crate::bindings::row(&mut cols[0], "Pen Color", k, id, bindings, choices, |ui| { ui.scope(|ui| color_chip(ui, ("sg", id), p.color_mut(), theme, ColorRef::None)).response.on_hover_text(STATIC); });
+        crate::bindings::row(&mut cols[1], "Pen Stroke Width", k, id, bindings, choices, |ui| { value_box(ui, ("sg-w", id), p.pen_stroke_width_mut()); });
     });
     ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Background Color", k, id, bindings, choices, |ui| { ui.scope(|ui| color_chip(ui, ("sgb", id), &mut p.fill, theme, ColorRef::None)).response.on_hover_text(STATIC); });
+        crate::bindings::row(&mut cols[0], "Background Color", k, id, bindings, choices, |ui| { ui.scope(|ui| color_chip(ui, ("sgb", id), p.fill_mut(), theme, ColorRef::None)).response.on_hover_text(STATIC); });
     });
     ui.columns(2, |cols| {
         crate::bindings::row(&mut cols[0], "Export Background Color", k, id, bindings, choices, |ui| {
-            ui.scope(|ui| color_chip(ui, ("sge", id), &mut p.export_background, theme, ColorRef::None)).response.on_hover_text("Change the color of the signature PNG that is saved.  ".to_string() + STATIC);
+            ui.scope(|ui| color_chip(ui, ("sge", id), p.export_background_mut(), theme, ColorRef::None)).response.on_hover_text("Change the color of the signature PNG that is saved.  ".to_string() + STATIC);
         });
     });
 }
@@ -77,11 +77,11 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     let controller = Call::new("SignatureController").one_line().trailing_comma()
         .arg("penStrokeWidth", format!("{:.1}", crate::model::signature_pen_width(p)))
-        .arg("penColor", g.bound_color(p, "color", &p.color))
-        .arg("exportBackgroundColor", color(&p.export_background));
+        .arg("penColor", g.bound_color(p, "color", p.color()))
+        .arg("exportBackgroundColor", color(p.export_background()));
     let signature = Call::new("Signature").one_line().trailing_comma()
         .arg("controller", format!("_ffSignatures['{}'] ??= {}", n.id, controller.flat()))
-        .arg("backgroundColor", g.bound_color(p, "fill", &p.fill))
+        .arg("backgroundColor", g.bound_color(p, "fill", p.fill()))
         .arg("height", format!("{:.1}", g.number(p, "height", p.height)));
     // Width fixed, in % of the screen or from a variable; unset or ∞, the parent's.
     let width = g.dimension(p, "width", p.width_mode, p.width).filter(|_| p.width_mode == crate::model::SizeMode::Fixed || p.bindings.contains_key("width"));
@@ -115,7 +115,7 @@ mod tests {
         let set = json!({ "penColor": "#FF5722", "penStrokeWidth": 3.5, "backgroundColor": null, "exportBackgroundColor": "Primary", "height": 200 });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.pen_stroke_width, n.props.height), (3.5, 200.0));
+        assert_eq!((n.props.pen_stroke_width(), n.props.height), (3.5, 200.0));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("            ClipRect(child: Signature(controller: _ffSignatures['{id}'] ??= SignatureController(penStrokeWidth: 3.5, penColor: Color(0xFFFF5722), exportBackgroundColor: FlutterFlowTheme.of(context).primary,), backgroundColor: Colors.transparent, height: 200.0,),),\n");
         assert!(code.contains(&expected), "{code}");
@@ -175,8 +175,8 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect)
     let p = &n.props;
     let s = r.s;
     let painter = &r.painter;
-    painter.rect_filled(rect, 0.0, r.color(&p.fill));
-    let col = r.color(&p.color);
+    painter.rect_filled(rect, 0.0, r.color(p.fill()));
+    let col = r.color(p.color());
     if let Some(rt) = r.rt(n.id) {
         for stroke in &rt.points {
             let pts: Vec<egui::Pos2> = stroke.iter().map(|(x, y)| pos2(rect.left() + x * rect.width(), rect.top() + y * rect.height())).collect();

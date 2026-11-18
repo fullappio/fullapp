@@ -1,7 +1,7 @@
 # Props par type (fin de la phase 4) : mémoire et format 5
 
 Point 3 de la fin de la phase 4 (`PLAN_MIGRATION.md`, « supprimer le `Props` commun en mémoire »), fait après la
-fusion de `fusion-ab` (ancien dessin du canevas supprimé). Deux étapes :
+fusion de `fusion-ab` (ancien dessin du canevas supprimé). Trois étapes :
 
 - **A, en mémoire** (`65a85f9`) : les groupes de `Props` propres à certains types (`form`, `chips`, `data_table`,
   `tab_bar`, `list_tile`, `shader`, `button`, `text_field`, `list_view`, `page_view`, `container`) sont des
@@ -10,10 +10,11 @@ fusion de `fusion-ab` (ancien dessin du canevas supprimé). Deux étapes :
   pas ; enregistrés et comparés comme le groupe entier, comme avant (fichiers, export, vue de l'agent identiques).
 - **B, les champs de chaque type et le format 5** (`f370307`, renuméroté à la fusion de `main` qui avait pris le
   format 4 pour la PaginatedDataTable) : le registre dit les champs stockés de chaque type, un widget ne garde que ceux-là.
+- **C, le `Props` commun supprimé** (branche `props-par-type`, ci-dessous « Props par type en mémoire ») : un widget
+  garde ses champs communs, puis seulement les valeurs de son type qui diffèrent de leur défaut, lues et écrites par des
+  accès typés (`n.props.text()`, `n.props.text_mut()`). Format inchangé (format 5).
 
-Les champs plats (`text`, `hint`, `options`, `spec`…) restent dans `Props` ; vides hors de leurs types, ils
-n'allouent rien. La variante « props par nom Flutter » (`BTreeMap<&str, Value>`) n'a pas été retenue : elle réécrit
-chaque lecture de `n.props.<champ>` ; elle peut se faire type par type sur cette base.
+(Avant C, les champs plats `text`, `hint`, `options`… restaient dans `Props`, vides hors de leurs types.)
 
 ## Les champs d'un type (`widgets::own_fields`)
 
@@ -68,6 +69,93 @@ Tests (`src/widgets/stored_tests.rs`) :
 
 (Avant : `main` 4e6f0fd, format 3 ; le kitchen_sink et online_actions ont changé entre-temps par d'autres chantiers.)
 Le reste d'un widget en mémoire est surtout hors de `Props` (`Node` : inspecteur, flux d'actions, animations).
+
+## Props par type en mémoire (étape C : le `Props` commun supprimé)
+
+### Décision
+
+Le `struct Props` commun (84 champs : ceux de tous les types, 864 o par widget) est remplacé par
+`model::WidgetProps` (`src/model/props.rs`), en deux parties :
+
+- **les champs communs** à tous les widgets (`widgets::COMMON_FIELDS` : liaisons, style partagé, taille, marge, flex,
+  visibilité, opacité, `show_in_builder`) et la table `spec` restent des champs ordinaires : `n.props.width`,
+  `n.props.spec` ;
+- **les valeurs propres aux types** (69 champs : `text`, `style`, `color`, `options`, `max`… et les groupes `button`,
+  `form`, `tab_bar`…) sont des valeurs typées rangées par nom dans un petit magasin (`Vec<Field>`, une variante
+  d'enum par champ, portant son type) qui ne garde que celles qui diffèrent de leur défaut. Chaque champ a deux accès
+  typés générés : `p.text() -> &String` (ou par copie pour un nombre, un booléen, une énumération : `p.max() -> f32`),
+  absent → son défaut ; `p.text_mut() -> &mut String`, qui le range au premier accès. Un groupe (`button`, `form`…)
+  est rangé derrière une `Box`, comme `Own<T>` le faisait (le type `Own` est supprimé).
+
+Le registre range ces valeurs par type : `widgets::own_fields(kind)` (props du registre, lignes de spec, `stored`,
+widget neuf) dit lesquelles un type garde ; un widget lu d'un fichier ou de la vue de l'agent ne garde que celles-là
+(format 5, étape B), et le test `widgets_read_hold_only_their_kinds_fields` vérifie désormais toutes les valeurs que
+le magasin garde (`WidgetProps::stored_names`), plus seulement les groupes.
+
+Variantes écartées :
+- **une enum de structs par type** (91 structs) : un même champ sert à plusieurs types (`text` du Text, du Button, de
+  l'onglet, du code-barres ; le style de texte du Text rangé dans le groupe `button`, partagé par la TabBar, le
+  Timer…) ; chaque lecture commune (`Gen::text_style_code`, `right::text_block`, le canevas) aurait demandé un `match`
+  sur le type, et la lecture d'un fichier un aiguillage par type. Les tests de l'étape B montrent déjà qu'aucun type ne
+  lit les champs d'un autre ; la frontière est tenue par le registre et ces tests, pas par 91 structs ;
+- **des `serde_json::Value` par nom Flutter** : chaque lecture aurait converti la valeur à chaque accès et perdu le
+  type à la compilation.
+
+Le catalogue des champs (`widget_props!` dans `src/model/props.rs` : nom, nom de l'accès en écriture, type, défaut,
+règle serde) est la seule liste à tenir : ajouter une valeur propre à un type, c'est une ligne du catalogue et ses
+props dans le registre. La macro en tire la struct, l'enum du magasin, les accès, `Default`, `PartialEq`, `Debug`,
+`Serialize`, `Deserialize`.
+
+### Fichiers et vue de l'agent : rien ne change
+
+Une `WidgetProps` s'écrit exactement comme l'ancien `Props` : tous les champs, dans l'ordre de l'ancienne struct
+(`bindings` et `spec` seulement s'ils ne sont pas vides), un champ absent du magasin écrit à son défaut ; `storage`
+garde ensuite, comme avant, les seuls champs du type qui diffèrent d'un widget neuf. La lecture garde les règles de
+l'ancienne struct dérivée : champs requis (« missing field `text` »), champ en double refusé, champ inconnu laissé
+de côté (et signalé par `serde_ignored` pour `SetProps`), message « expected struct Props ». Le `Debug` (comparaisons
+des tests, `widgets::node_diff`) est celui de l'ancienne struct. Aucun défaut ne change (`golden/templates/` identique),
+pas d'étape de format.
+
+### Migration
+
+Faite par familles, chaque commit compilé et testé (1149 tests) : d'abord les accès typés posés sur l'ancien `Props`
+(encore adossés à ses champs), puis les lectures et écritures de chaque famille réécrites (`n.props.text` →
+`n.props.text()`, `n.props.text = x` → `*n.props.text_mut() = x`, `&mut n.props.text` → `n.props.text_mut()`), repérées
+par le compilateur (champs rendus privés le temps de relever leurs emplacements) ; enfin le magasin remplace les champs
+et `Props` disparaît.
+
+Seule contrainte nouvelle : deux valeurs du type ne s'empruntent plus en écriture en même temps (l'ancien `Props`
+séparait les champs). Les panneaux qui en modifient plusieurs à la fois (Text Style, Blur, ChoiceChips, GridView,
+CountController, DataTable, TabBar, ProgressBar, Timer, RatingBar…) les éditent en copies, écrites seulement si elles
+ont changé : une valeur que le panneau n'a pas touchée n'est pas rangée.
+
+### Tests (`src/model/props.rs`)
+
+- `props_write_every_field_in_order_and_read_back` : pour un widget neuf de chaque type et chaque widget des projets
+  de test, l'ordre des champs écrits est celui de l'ancienne struct et la relecture redonne les mêmes props (et le même
+  `Debug`) ;
+- `widgets_store_only_values_that_differ_from_their_defaults` : lu, un widget range exactement ses valeurs propres qui
+  diffèrent de leur défaut ;
+- `absent_values_read_as_their_defaults`, `reading_keeps_the_rules_of_the_old_struct`.
+
+### Mesures (`cargo test widget_weight -- --ignored --nocapture`)
+
+`size_of::<Props>()` 864 o → `size_of::<WidgetProps>()` 248 o (dont l'opacité commune, 104 o) ; `size_of::<Node>()` :
+1 936 o → 1 320 o. Fichiers enregistrés identiques (octet pour octet).
+
+| projet | widgets | mémoire par widget avant → après |
+|---|---|---|
+| kitchen_sink | 153 | 2 652 → 2 076 o |
+| ai_small | 12 | 2 401 → 1 758 o |
+| medica | 1 155 | 2 050 → 1 476 o |
+| online_actions | 33 | 3 560 → 2 968 o |
+| rendez_vous | 135 | 2 082 → 1 487 o |
+| tasks | 19 | 2 340 → 1 713 o |
+| tiny | 3 | 4 193 → 3 152 o |
+| travel_app | 86 | 2 130 → 1 520 o |
+| vocostar | 484 | 2 384 → 1 750 o |
+
+(Avant : `75c4ab3`, après : cette branche ; même calcul que ci-dessus, copie de l'arbre comptée par l'allocateur.)
 
 ## Inventaire de départ (avant l'étape)
 

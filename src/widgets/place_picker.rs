@@ -19,7 +19,7 @@ use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, LETTER_SPACI
 use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{color, edge, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, Project, Props, TextAlignment, VarType};
+use crate::model::{ColorRef, Kind, Node, Project, WidgetProps, TextAlignment, VarType};
 use crate::widget_specs::{h, head, head_var, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -90,7 +90,7 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
 /// A size row of a widget's spec (Width "w", Height "h"…) as Dart: its variable (⚙) as a double, the row's default once
 /// emptied, else `widget_specs::dim` (a number, a share of the screen, double.infinity).
-pub(crate) fn spec_dim(g: &Gen, p: &Props, k: Kind, key: &str) -> String {
+pub(crate) fn spec_dim(g: &Gen, p: &WidgetProps, k: Kind, key: &str) -> String {
     use crate::widget_specs as ws;
     if let Some(v) = crate::bindings::dart_value(g.project, p, key) { return format!("({v}).toDouble()"); }
     if ws::raw(p, k, key).trim().is_empty() {
@@ -112,8 +112,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let border = g.spec_color(p, k, "border").unwrap_or_else(|| "Colors.transparent".into());
     // No Styling row (as the original's): italic, underline and strikethrough stored on the picker aren't written.
     let mut unstyled = p.clone();
-    (unstyled.italic, unstyled.underline, unstyled.button.strikethrough) = (false, false, false);
-    let text_style = g.text_style_code(&unstyled, if p.style.is_empty() { "Title Small" } else { &p.style });
+    *unstyled.italic_mut() = false;
+    *unstyled.underline_mut() = false;
+    unstyled.button_mut().strikethrough = false;
+    let text_style = g.text_style_code(&unstyled, if p.style().is_empty() { "Title Small" } else { p.style() });
     // Max Lines beside Text Align (right/strips/placepicker), or its variable.
     let max_lines = crate::bindings::dart_value(g.project, p, "max_lines").or_else(|| ws::opt(p, k, "max_lines").filter(|v| *v >= 1.0).map(|v| format!("{}", v as i64)));
     // The icon can be cleared (Place ×) or come from a variable; a String variable can't be IconData: the icon set
@@ -137,10 +139,10 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("iconPadding", edge(&ws::pad(p, k, "btn_pad")));
     if let Some(v) = max_lines { options = options.arg("maxLines", v); }
     // Text Align and Text Overflow Replacement of the text block (FFButtonOptions' textAlign, textOverflow).
-    if p.text_align != TextAlignment::Start {
-        options = options.arg("textAlign", format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
+    if p.text_align() != TextAlignment::Start {
+        options = options.arg("textAlign", format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
     }
-    if let Some(mode) = p.text_overflow { options = options.arg("textOverflow", mode.dart()); }
+    if let Some(mode) = p.text_overflow() { options = options.arg("textOverflow", mode.dart()); }
     // The project's Google Maps API keys (Settings › Google Maps), as the original's FlutterFlowPlacePicker takes them.
     let key = |name: &str| crate::codegen::state_literal(VarType::String, crate::settings::get(g.project, name, "").trim());
     Call::new("FFPlacePicker")
@@ -150,7 +152,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("webGoogleMapsApiKey", key("maps.web"))
         // The place chosen is the widget's value (Widget State, a GooglePlace).
         .arg("onSelect", format!("(place) async {{ safeSetState(() => _ffValues['{}'] = place); }}", n.id))
-        .arg("defaultText", g.bound_text(p, "text", &p.text))
+        .arg("defaultText", g.bound_text(p, "text", p.text()))
         .arg("icon", icon_arg)
         .arg_call("buttonOptions", options)
 }
@@ -181,35 +183,38 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let bp = &mut b.props;
     *bp = p.clone();
     // No Styling row: italic, underline and strikethrough aren't written.
-    (bp.italic, bp.underline, bp.button.strikethrough) = (false, false, false);
+    *bp.italic_mut() = false;
+    *bp.underline_mut() = false;
+    bp.button_mut().strikethrough = false;
     // A place picked in the preview: its name is the button's text.
     if let Some(name) = crate::layout::forms::rt_val(cx, n).map(|v| v.text.clone()).filter(|t| cx.preview() && !t.is_empty()) {
-        bp.text = name;
+        *bp.text_mut() = name;
         bp.bindings.remove("text");
     }
-    if bp.style.is_empty() {
-        bp.style = "Title Small".into();
+    if bp.style().is_empty() {
+        *bp.style_mut() = "Title Small".into();
     }
     (bp.width_mode, bp.width) = if w.is_infinite() { (SizeMode::Fill, 0.0) } else { (SizeMode::Fixed, w as f32) };
     bp.height = h as f32;
-    bp.fill = ws::color(p, k, "fill");
-    bp.border_color = ws::color(p, k, "border");
-    bp.border_width = ws::num(p, k, "border_w");
-    bp.radius = ws::num(p, k, "radius");
+    *bp.fill_mut() = ws::color(p, k, "fill");
+    *bp.border_color_mut() = ws::color(p, k, "border");
+    *bp.border_width_mut() = ws::num(p, k, "border_w");
+    *bp.radius_mut() = ws::num(p, k, "radius");
     bp.spec.remove("radii");
-    bp.elevation = ws::num(p, k, "elevation");
+    *bp.elevation_mut() = ws::num(p, k, "elevation");
     let icon = ws::text(p, k, "icon");
     let from_string = p.bindings.get("icon").is_some_and(|b| b.ty == Some(VarType::String));
-    bp.icon = if from_string { String::new() } else { icon };
-    bp.icon_size = ws::num(p, k, "icon_size");
-    bp.button.icon_color = match ws::color(p, k, "icon_color") {
+    *bp.icon_mut() = if from_string { String::new() } else { icon };
+    *bp.icon_size_mut() = ws::num(p, k, "icon_size");
+    bp.button_mut().icon_color = match ws::color(p, k, "icon_color") {
         ColorRef::None => ColorRef::theme("Info"),
         c => c,
     };
-    bp.button.icon_padding = ws::pad(p, k, "btn_pad");
-    bp.button.icon_trailing = false;
-    (bp.button.disable_options, bp.button.disable_preview) = (false, false);
-    bp.padding = if bp.icon.is_empty() { [24.0, 0.0, 24.0, 0.0] } else { [16.0, 0.0, 24.0, 0.0] };
+    bp.button_mut().icon_padding = ws::pad(p, k, "btn_pad");
+    bp.button_mut().icon_trailing = false;
+    bp.button_mut().disable_options = false;
+    bp.button_mut().disable_preview = false;
+    bp.padding = if bp.icon().is_empty() { [24.0, 0.0, 24.0, 0.0] } else { [16.0, 0.0, 24.0, 0.0] };
     super::button::build(cx, &b)
 }
 
@@ -224,7 +229,7 @@ mod tests {
     fn a_place_picked_in_the_preview_names_the_button() {
         let mut p = Project::blank("Places");
         let picker = Node::new(Kind::PlacePicker);
-        let (id, stored) = (picker.id, picker.props.text.clone());
+        let (id, stored) = (picker.id, picker.props.text().clone());
         p.pages[0].root.children.push(picker);
         let mut rt = crate::canvas::editor_runtime(&p);
         rt.vals.entry(id).or_default().text = "Location picked".into();
@@ -319,8 +324,8 @@ mod tests {
         let mut picker = Node::new(Kind::PlacePicker);
         picker.props.bindings.insert("h".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value" })).unwrap());
         picker.props.spec.insert("w".into(), String::new());
-        picker.props.text_align = crate::model::TextAlignment::Center;
-        picker.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        *picker.props.text_align_mut() = crate::model::TextAlignment::Center;
+        *picker.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         p.pages[0].root.children.push(picker);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("buttonOptions: FFButtonOptions(width: 200.0, height: (FFAppState().value).toDouble(), color:"), "{code}");
@@ -334,9 +339,9 @@ mod tests {
         let mut p = Project::blank("Picker");
         let mut picker = Node::new(Kind::PlacePicker);
         let id = picker.id;
-        picker.props.italic = true;
-        picker.props.underline = true;
-        picker.props.button.strikethrough = true;
+        *picker.props.italic_mut() = true;
+        *picker.props.underline_mut() = true;
+        picker.props.button_mut().strikethrough = true;
         p.pages[0].root.children.push(picker);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("textStyle: FlutterFlowTheme.of(context).titleSmall.override(color: FlutterFlowTheme.of(context).info), elevation:"), "{code}");
@@ -349,6 +354,6 @@ mod tests {
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "text": "Where?" })).unwrap();
         let kept = &p.pages[0].root.find(id).unwrap().props;
-        assert!(kept.italic && kept.underline && kept.button.strikethrough);
+        assert!(kept.italic() && kept.underline() && kept.button().strikethrough);
     }
 }

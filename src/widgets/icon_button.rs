@@ -32,36 +32,36 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 macro_rules! button_color {
     ($name:literal, $label:literal, $help:literal, $field:ident) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: None, fields: &[concat!("button.", stringify!($field))],
-            get: |p| color_value(&p.button.$field), set: |p, v| { p.button.$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.button().$field), set: |p, v| { p.button_mut().$field = color_from($name, v)?; Ok(()) } }
     };
 }
 
 static PROPS: [PropSpec; 15] = [
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some("icon"), fields: &["icon"],
-        get: |p| json!(p.icon), set: |p, v| { p.icon = from("icon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
-        get: |p| json!(p.icon_size), set: |p, v| { p.icon_size = from("iconSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("iconSize", v)?; Ok(()) } },
     // Not `color`: the button has no colour of its own; this is its icon's (stored in `color`).
     PropSpec { name: "iconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the icon's colour", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("iconColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("iconColor", v)?; Ok(()) } },
     PropSpec { name: "buttonSize", label: "Button Size", ty: PropType::Number, optional: false, help: "its width and height, a number or \"<n>%\" of the screen's width",
         binding: Some("width"), fields: &["width", "spec.width_unit"], get: width_value, set: |p, v| set_width_value(p, "buttonSize", v) },
     PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "null for no border", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| color_value(&p.border_color), set: |p, v| { p.border_color = color_from("borderColor", v)?; Ok(()) } },
+        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for no border", binding: Some("border_width"), fields: &["border_width"],
-        get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("borderWidth", v)?; Ok(()) } },
+        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "", binding: Some("radius"), fields: &["radius"],
-        get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
+        get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) } },
     PropSpec { name: "showLoadingIndicator", label: "Show Loading Indicator", ty: PropType::Bool, optional: false, help: "a spinner while the actions run", binding: Some("show_loading"), fields: &["form.loading"],
-        get: |p| json!(p.form.loading), set: |p, v| { p.form.loading = from("showLoadingIndicator", v)?; Ok(()) } },
+        get: |p| json!(p.form().loading), set: |p, v| { p.form_mut().loading = from("showLoadingIndicator", v)?; Ok(()) } },
     PropSpec { name: "disabled", label: "Disable", ty: PropType::Bool, optional: false, help: "the button doesn't react, in its disabled colours", binding: None, fields: &["button.disable_options"],
-        get: |p| json!(p.button.disable_options), set: |p, v| { p.button.disable_options = from("disabled", v)?; Ok(()) } },
+        get: |p| json!(p.button().disable_options), set: |p, v| { p.button_mut().disable_options = from("disabled", v)?; Ok(()) } },
     button_color!("disabledColor", "Disabled Color", "with disabled", disabled_color),
     button_color!("disabledIconColor", "Disabled Icon Color", "with disabled", disabled_text_color),
     PropSpec { name: "hoverStyle", label: "Button Hover Style", ty: PropType::Bool, optional: false, help: "use hoverColor and hoverIconColor under the pointer", binding: None, fields: &["button.hover_style"],
-        get: |p| json!(p.button.hover_style), set: |p, v| { p.button.hover_style = from("hoverStyle", v)?; Ok(()) } },
+        get: |p| json!(p.button().hover_style), set: |p, v| { p.button_mut().hover_style = from("hoverStyle", v)?; Ok(()) } },
     button_color!("hoverColor", "Hover Color", "with hoverStyle", hover_color),
     button_color!("hoverIconColor", "Hover Icon Color", "with hoverStyle", hover_text_color),
 ];
@@ -94,13 +94,13 @@ static SECTIONS: [Section; 2] = [
         Row::BoundSwitch("Show Loading Indicator", "show_loading", VarType::Boolean, "showLoadingIndicator"),
         Row::Separator,
         Row::BoldSwitch("disabled", "Disable"),
-        Row::When(|p| p.button.disable_options, &[Row::Columns([
+        Row::When(|p| p.button().disable_options, &[Row::Columns([
             Cell::property("Disabled Color", Editor::Color("disabledColor", "ibdc", "")),
             Cell::property("Disabled Icon Color", Editor::Color("disabledIconColor", "ibdi", "")),
         ])]),
         Row::Separator,
         Row::BoldSwitch("hoverStyle", "Button Hover Style"),
-        Row::When(|p| p.button.hover_style, &[Row::Columns([
+        Row::When(|p| p.button().hover_style, &[Row::Columns([
             Cell::property("Hover Color", Editor::Color("hoverColor", "ibhc", "")),
             Cell::property("Hover Icon Color", Editor::Color("hoverIconColor", "ibhi", "")),
         ])]),
@@ -116,25 +116,25 @@ fn button_size(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
 /// FlutterFlowIconButton for a call written at `ind`, its On Tap actions in onPressed (the last argument).
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let b = &p.button;
+    let b = p.button();
     let acts: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
     let mut c = Call::new("FlutterFlowIconButton")
-        .arg_if(p.border_color != ColorRef::None || p.bindings.contains_key("border_color"), "borderColor", || g.bound_color(p, "border_color", &p.border_color))
-        .arg_if(p.border_width > 0.0 || p.bindings.contains_key("border_width"), "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width)))
+        .arg_if(*p.border_color() != ColorRef::None || p.bindings.contains_key("border_color"), "borderColor", || g.bound_color(p, "border_color", p.border_color()))
+        .arg_if(p.border_width() > 0.0 || p.bindings.contains_key("border_width"), "borderWidth", || format!("{:.1}", g.number(p, "border_width", p.border_width())))
         .arg_if(b.disable_options && b.disabled_color != ColorRef::None, "disabledColor", || color(&b.disabled_color))
         .arg_if(b.disable_options && b.disabled_text_color != ColorRef::None, "disabledIconColor", || color(&b.disabled_text_color))
         .arg_if(b.hover_style && b.hover_color != ColorRef::None, "hoverColor", || color(&b.hover_color))
         .arg_if(b.hover_style && b.hover_text_color != ColorRef::None, "hoverIconColor", || color(&b.hover_text_color));
     match crate::bindings::dart_value(g.project, p, "show_loading") {
         Some(v) => c = c.arg("showLoadingIndicator", v),
-        None if p.form.loading => c = c.arg("showLoadingIndicator", "true"),
+        None if p.form().loading => c = c.arg("showLoadingIndicator", "true"),
         None => {}
     }
     c = c.arg_if(b.disable_options, "disabled", || "true".into())
-        .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius)))
+        .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius())))
         // Button Size: its ⚙, a share of the screen's width in %, or pixels.
         .arg("buttonSize", g.dimension(p, "width", crate::model::SizeMode::Fixed, p.width).unwrap_or_default())
-        .arg("fillColor", g.bound_color(p, "fill", &p.fill))
+        .arg("fillColor", g.bound_color(p, "fill", p.fill()))
         .arg("icon", icon_call(g, p).flat());
     let on_pressed = g.block(ind + 1, |g, at| {
         g.line(at, "onPressed: () async {");
@@ -152,15 +152,15 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::tree::{BorderSide, Paint};
     let p = &n.props;
     let size = cx.dimension(p, "width", crate::model::SizeMode::Fixed, p.width).unwrap_or(0.0);
-    let color = super::icon::icon_color(cx, &p.color);
-    let icon = super::icon::icon_box(cx, &p.icon, p.icon_size as f64, color);
+    let color = super::icon::icon_color(cx, p.color());
+    let icon = super::icon::icon_box(cx, p.icon(), p.icon_size() as f64, color);
     let center = compose::center(&mut cx.tree, Some(icon));
     let sized = compose::sized_box(&mut cx.tree, Some(size), Some(size), Some(center));
     let ink = compose::proxy(&mut cx.tree, Paint::None, Some(sized), "InkWell");
     // `borderWidth ?? 1` under a border colour.
-    let side = (p.border_color != ColorRef::None).then(|| BorderSide::solid(if p.border_width > 0.0 { p.border_width as f64 } else { 1.0 }, cx.color(&p.border_color)));
-    let fill = if p.fill == ColorRef::None { 0 } else { cx.color(&p.fill) };
-    let b = compose::material(&mut cx.tree, MaterialSpec { color: fill, radius: Some([p.radius as f64; 4]), side, clip: true, ..MaterialSpec::default() }, Some(ink));
+    let side = (*p.border_color() != ColorRef::None).then(|| BorderSide::solid(if p.border_width() > 0.0 { p.border_width() as f64 } else { 1.0 }, cx.color(p.border_color())));
+    let fill = if *p.fill() == ColorRef::None { 0 } else { cx.color(p.fill()) };
+    let b = compose::material(&mut cx.tree, MaterialSpec { color: fill, radius: Some([p.radius() as f64; 4]), side, clip: true, ..MaterialSpec::default() }, Some(ink));
     cx.tree.node_mut(b).origin.flutter = "FlutterFlowIconButton";
     b
 }
@@ -190,7 +190,7 @@ mod tests {
             "disabled": true, "disabledColor": "Alternate", "hoverStyle": true, "hoverIconColor": "#445566", "showLoadingIndicator": true });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.width, n.props.spec.get("width_unit").map(String::as_str), n.props.button.disable_options), (25.0, Some("%"), true));
+        assert_eq!((n.props.width, n.props.spec.get("width_unit").map(String::as_str), n.props.button().disable_options), (25.0, Some("%"), true));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = "FlutterFlowIconButton(\n              borderColor: Color(0xFF112233),\n              borderWidth: 1.5,\n              disabledColor: FlutterFlowTheme.of(context).alternate,\n              hoverIconColor: Color(0xFF445566),\n              showLoadingIndicator: true,\n              disabled: true,\n              borderRadius: 8.0,\n              buttonSize: MediaQuery.sizeOf(context).width * 0.25,\n              fillColor: FlutterFlowTheme.of(context).primary,\n              icon: Icon(Icons.star, color: FlutterFlowTheme.of(context).primaryText, size: 20.0),\n              onPressed: () async {\n                context.safePop();\n              },\n            ),";
         assert!(code.contains(expected), "{code}");
@@ -211,8 +211,8 @@ mod tests {
         let mut button = Node::new(Kind::IconButton);
         button.props.width = 20.0;
         button.props.spec.insert("width_unit".into(), "%".into());
-        button.props.border_color = crate::model::ColorRef::None;
-        button.props.border_width = 0.0;
+        *button.props.border_color_mut() = crate::model::ColorRef::None;
+        *button.props.border_width_mut() = 0.0;
         for (key, name, ty) in [("border_color", "tint", "Color"), ("border_width", "w", "Double")] {
             button.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         }

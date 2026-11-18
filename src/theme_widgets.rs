@@ -38,21 +38,21 @@ pub fn apply(style: &WidgetTheme, node: &mut Node) {
     let p = &mut node.props;
     let s = &style.props;
     p.widget_theme = style.id;
-    p.style = s.style.clone();
-    p.color = s.color.clone();
-    p.fill = s.fill.clone();
-    p.border_color = s.border_color.clone();
-    p.border_width = s.border_width;
-    p.radius = s.radius;
-    p.elevation = s.elevation;
-    p.gradient = s.gradient;
-    p.gradient_to = s.gradient_to.clone();
-    p.font_size = s.font_size;
-    p.bold = s.bold;
+    *p.style_mut() = s.style().clone();
+    *p.color_mut() = s.color().clone();
+    *p.fill_mut() = s.fill().clone();
+    *p.border_color_mut() = s.border_color().clone();
+    *p.border_width_mut() = s.border_width();
+    *p.radius_mut() = s.radius();
+    *p.elevation_mut() = s.elevation();
+    *p.gradient_mut() = s.gradient();
+    *p.gradient_to_mut() = s.gradient_to().clone();
+    *p.font_size_mut() = s.font_size();
+    *p.bold_mut() = s.bold();
     p.padding = s.padding;
-    p.italic = s.italic;
-    p.underline = s.underline;
-    p.button = s.button.clone();
+    *p.italic_mut() = s.italic();
+    *p.underline_mut() = s.underline();
+    *p.button_mut() = s.button().clone();
 }
 
 fn visit(project: &mut Project, mut f: impl FnMut(&mut Node)) {
@@ -165,33 +165,33 @@ fn controls(ui: &mut Ui, project: &Project, style: &mut WidgetTheme) {
     let p = &mut style.props;
     ui.label(RichText::new("Button Text / Typography").strong());
     ui.label("Preview text");
-    ui.add(egui::TextEdit::singleline(&mut p.text).desired_width(f32::INFINITY));
-    egui::ComboBox::from_id_salt("theme_text_style").selected_text(&p.style).width(ui.available_width()).show_ui(ui, |ui| {
-        for s in &project.theme.styles { ui.selectable_value(&mut p.style, s.name.clone(), &s.name); }
+    ui.add(egui::TextEdit::singleline(p.text_mut()).desired_width(f32::INFINITY));
+    egui::ComboBox::from_id_salt("theme_text_style").selected_text(p.style()).width(ui.available_width()).show_ui(ui, |ui| {
+        for s in &project.theme.styles { ui.selectable_value(p.style_mut(), s.name.clone(), &s.name); }
     });
     ui.horizontal(|ui| {
-        ui.label("Font size"); ui.add(egui::DragValue::new(&mut p.font_size).range(0.0..=120.0));
-        ui.checkbox(&mut p.bold, "Bold");
+        ui.label("Font size"); ui.add(egui::DragValue::new(p.font_size_mut()).range(0.0..=120.0));
+        ui.checkbox(p.bold_mut(), "Bold");
     });
     ui.label(RichText::new("0 uses the theme text size").size(11.0).color(MUTED));
     ui.label("Text Color");
-    crate::right::color_field(ui, "style_text_color", &mut p.color, &project.theme, true);
+    crate::right::color_field(ui, "style_text_color", p.color_mut(), &project.theme, true);
     ui.separator();
     ui.label(RichText::new("Fill & Border").strong());
-    crate::right::color_field(ui, "style_fill", &mut p.fill, &project.theme, true);
-    ui.checkbox(&mut p.gradient, "Gradient");
-    if p.gradient { crate::right::color_field(ui, "style_gradient", &mut p.gradient_to, &project.theme, false); }
+    crate::right::color_field(ui, "style_fill", p.fill_mut(), &project.theme, true);
+    ui.checkbox(p.gradient_mut(), "Gradient");
+    if p.gradient() { crate::right::color_field(ui, "style_gradient", p.gradient_to_mut(), &project.theme, false); }
     ui.horizontal(|ui| {
-        ui.label("Corner radius"); ui.add(egui::DragValue::new(&mut p.radius).range(0.0..=200.0));
-        token(ui, project, "theme.radii", &mut p.radius, None);
+        ui.label("Corner radius"); ui.add(egui::DragValue::new(p.radius_mut()).range(0.0..=200.0));
+        token(ui, project, "theme.radii", p.radius_mut(), None);
     });
-    crate::right::color_field(ui, "style_border", &mut p.border_color, &project.theme, true);
-    ui.horizontal(|ui| { ui.label("Border width"); ui.add(egui::DragValue::new(&mut p.border_width).range(0.0..=20.0)); });
+    crate::right::color_field(ui, "style_border", p.border_color_mut(), &project.theme, true);
+    ui.horizontal(|ui| { ui.label("Border width"); ui.add(egui::DragValue::new(p.border_width_mut()).range(0.0..=20.0)); });
     ui.separator();
     ui.label(RichText::new("Shadows").strong());
     ui.horizontal(|ui| {
-        ui.label("Elevation"); ui.add(egui::DragValue::new(&mut p.elevation).range(0.0..=24.0));
-        token(ui, project, "theme.shadows", &mut p.elevation, None);
+        ui.label("Elevation"); ui.add(egui::DragValue::new(p.elevation_mut()).range(0.0..=24.0));
+        token(ui, project, "theme.shadows", p.elevation_mut(), None);
     });
     ui.separator();
     ui.label(RichText::new("Padding").strong());
@@ -238,7 +238,7 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                 if matches!(node.kind, Kind::Container | Kind::Card) {
                     node.props.width_mode = SizeMode::Fixed; node.props.width = 220.0;
                     node.props.height_mode = SizeMode::Fixed; node.props.height = 120.0;
-                    node.children.push(Node::new(Kind::Text).with(|p| p.text = "Theme preview".into()));
+                    node.children.push(Node::new(Kind::Text).with(|p| *p.text_mut() = "Theme preview".into()));
                 }
                 let size = renderer.size(&node, preview_w - 48.0, r.height() - 48.0);
                 renderer.draw(&node, egui::Rect::from_center_size(r.center(), size), 0);
@@ -266,19 +266,19 @@ mod tests {
     fn shared_theme_updates_pages_and_components_without_changing_content_or_actions() {
         let mut p = Project::blank("Themes");
         let mut style = create(&p, Kind::Button);
-        style.props.radius = 24.0;
-        let mut node = Node::new(Kind::Button).with(|p| { p.text = "Checkout".into(); p.width = 300.0; });
+        *style.props.radius_mut() = 24.0;
+        let mut node = Node::new(Kind::Button).with(|p| { *p.text_mut() = "Checkout".into(); p.width = 300.0; });
         node.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
         apply(&style, &mut node);
         let comp = Component { id: new_id(), name: "Shared".into(), root: node.cloned_fresh() };
         p.components.push(comp);
         p.pages[0].root.children.push(node);
-        style.props.radius = 32.0;
-        style.props.text = "Preview only".into();
+        *style.props.radius_mut() = 32.0;
+        *style.props.text_mut() = "Preview only".into();
         assert_eq!(save(&mut p, style.clone()), Ok(2));
         let n = &p.pages[0].root.children[0];
-        assert_eq!(n.props.radius, 32.0);
-        assert_eq!(n.props.text, "Checkout");
+        assert_eq!(n.props.radius(), 32.0);
+        assert_eq!(n.props.text(), "Checkout");
         assert_eq!(n.props.width, 300.0);
         assert_eq!(n.flows[0].actions, vec![Action::NavigateBack]);
         let json = serde_json::to_string(&p).unwrap();
@@ -286,7 +286,7 @@ mod tests {
         assert_eq!(restored, p);
         remove(&mut restored, style.id);
         assert_eq!(restored.pages[0].root.children[0].props.widget_theme, 0);
-        assert_eq!(restored.pages[0].root.children[0].props.radius, 32.0);
+        assert_eq!(restored.pages[0].root.children[0].props.radius(), 32.0);
         assert!(restored.theme.widgets.is_empty());
     }
 
@@ -313,7 +313,7 @@ mod tests {
             let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
             app.screenshot = None;
             let mut draft = create(&app.project, Kind::Button);
-            draft.props.radius = 26.0;
+            *draft.props.radius_mut() = 26.0;
             app.schema.theme_editor = Some(draft.clone());
             crate::audit::ui_test::click(&ctx, &mut app, size, "Cancel");
             assert!(app.schema.theme_editor.is_none());
@@ -321,7 +321,7 @@ mod tests {
             app.schema.theme_editor = Some(draft.clone());
             crate::audit::ui_test::click(&ctx, &mut app, size, "Save");
             assert!(app.schema.theme_editor.is_none());
-            assert_eq!(app.project.theme.widgets[0].props.radius, 26.0);
+            assert_eq!(app.project.theme.widgets[0].props.radius(), 26.0);
             assert_eq!(app.project.theme.widgets[0].name, draft.name);
         }
     }

@@ -16,7 +16,7 @@ use super::panel::{spec_rows, Editor, Row};
 use super::{from, spec_prop, spec_size_prop, spec_value, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props};
+use crate::model::{Kind, Node, WidgetProps};
 use crate::widget_specs::{h, r, F, R, SOURCE};
 use serde_json::{json, Value};
 
@@ -123,7 +123,7 @@ static RIVE_PROPS: [PropSpec; 10] = [
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
 /// A Lottie's Animation Type as the agent reads it: true for Loop, false for Once, null while unset, else the text.
-fn repeat_value(p: &Props) -> Value {
+fn repeat_value(p: &WidgetProps) -> Value {
     match p.spec.get("type").map(String::as_str) {
         None => Value::Null,
         Some("Loop") => json!(true),
@@ -132,7 +132,7 @@ fn repeat_value(p: &Props) -> Value {
     }
 }
 
-fn set_repeat(p: &mut Props, v: Value) -> Result<(), String> {
+fn set_repeat(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     let text = match v {
         Value::Null => {
             p.spec.remove("type");
@@ -149,13 +149,13 @@ fn set_repeat(p: &mut Props, v: Value) -> Result<(), String> {
 
 /// A Rive's animations as the agent reads them: their names, or the text as stored when the list wouldn't give it
 /// back ("A,B" without the space the panel writes), null while unset.
-fn animations_value(p: &Props) -> Value {
+fn animations_value(p: &WidgetProps) -> Value {
     let Some(s) = p.spec.get("animations") else { return Value::Null };
     let names: Vec<&str> = s.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
     if names.join(", ") == *s { json!(names) } else { spec_value(p, "animations", SpecValue::Text) }
 }
 
-fn set_animations(p: &mut Props, v: Value) -> Result<(), String> {
+fn set_animations(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     let text = match v {
         Value::Null => {
             p.spec.remove("animations");
@@ -169,17 +169,17 @@ fn set_animations(p: &mut Props, v: Value) -> Result<(), String> {
 }
 
 /// The file's path: the Path row, or the stored label of an old project while no Path is typed.
-fn path(p: &Props, kind: Kind) -> String {
-    if !p.spec.contains_key("path") && !p.label.is_empty() { p.label.clone() } else { crate::widget_specs::text(p, kind, "path") }
+fn path(p: &WidgetProps, kind: Kind) -> String {
+    if !p.spec.contains_key("path") && !p.label().is_empty() { p.label().clone() } else { crate::widget_specs::text(p, kind, "path") }
 }
 
 /// The path as Dart: the variable on the Path's ⚙, else the path written.
-fn path_code(g: &Gen, p: &Props, kind: Kind) -> String {
+fn path_code(g: &Gen, p: &WidgetProps, kind: Kind) -> String {
     crate::bindings::dart_value(g.project, p, "path").unwrap_or_else(|| dart_str(&path(p, kind)))
 }
 
 /// `network` or `asset`, the constructor of the source.
-fn constructor(p: &Props, kind: Kind) -> &'static str {
+fn constructor(p: &WidgetProps, kind: Kind) -> &'static str {
     if crate::widget_specs::text(p, kind, "source") == "Asset" { "asset" } else { "network" }
 }
 
@@ -267,7 +267,7 @@ impl crate::layout::prim::CustomBox for LottieBox {
 /// address that answered an error; for another path through `Lottie.network`, dart:io's refusal of the file address
 /// `Uri.base.resolve(path)` gives (the app's directory on a phone is `/`; VocoStar's imported « projects/…/process.json
 /// »); through `Lottie.asset`, the asset bundle's.
-fn lottie_error(p: &Props, kind: Kind, path: &str) -> String {
+fn lottie_error(p: &WidgetProps, kind: Kind, path: &str) -> String {
     if path.starts_with("http") {
         format!("ClientException: Request to {path} failed with status 404: Not Found., uri={path}")
     } else if constructor(p, kind) == "network" {

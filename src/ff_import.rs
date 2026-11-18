@@ -165,7 +165,7 @@ fn padding_of(v: &Value) -> Option<[f32; 4]> {
 
 /// Width and height from `dimensions` (pixels, Infinity to fill, or a share of the screen). A
 /// size the YAML leaves out is the widget's natural one, never the editor's default for a new widget.
-fn dimensions(p: &mut Props, v: &Value, path: &str) {
+fn dimensions(p: &mut WidgetProps, v: &Value, path: &str) {
     p.width_mode = SizeMode::Auto;
     p.height_mode = SizeMode::Auto;
     p.spec.remove("width_unit");
@@ -368,7 +368,7 @@ impl Reader<'_> {
 
     /// A value bound to one of the component's parameters stays bound to it (`key` is the
     /// property it sets); true when it was.
-    fn bind_parameter(&mut self, p: &mut Props, key: &str, value: Option<&Value>, owner: Option<u64>, ty: VarType) -> bool {
+    fn bind_parameter(&mut self, p: &mut WidgetProps, key: &str, value: Option<&Value>, owner: Option<u64>, ty: VarType) -> bool {
         let Some(var) = value.and_then(|v| v.get("variable")) else { return false };
         let (Some(component), Some((name, _))) = (owner, self.parameter_of(var, owner)) else { return false };
         if text_of(var, "source").as_deref() != Some("WIDGET_CLASS_PARAMETER") { return false; }
@@ -407,7 +407,7 @@ impl Reader<'_> {
     /// bound as a Conditional Value, so an instance paints what its arguments pick, as the
     /// original's builder does (VocoStar Header's "Audio" tab, Primary for menu "audio").
     /// Other conditions stay on their "else" colour (`colour`).
-    fn bind_conditional_colour(&mut self, p: &mut Props, key: &str, value: Option<&Value>, owner: Option<u64>) {
+    fn bind_conditional_colour(&mut self, p: &mut WidgetProps, key: &str, value: Option<&Value>, owner: Option<u64>) {
         let Some(cv) = value.and_then(|v| at(v, "variable.functionCall.conditionalValue")) else { return };
         let Some(component) = owner else { return };
         let colour_input = |v: &Value| -> Option<Input> {
@@ -457,7 +457,7 @@ impl Reader<'_> {
 impl Reader<'_> {
     /// A text value: typed, translated, or bound (a component parameter stays bound; app state
     /// too; anything else shows as "[name]").
-    fn text(&mut self, p: &mut Props, field: &str, v: Option<&Value>, owner: Option<u64>) -> Option<String> {
+    fn text(&mut self, p: &mut WidgetProps, field: &str, v: Option<&Value>, owner: Option<u64>) -> Option<String> {
         let v = v?;
         if let Some(s) = text_of(v, "textValue.inputValue").or_else(|| text_of(v, "translatableText.textValue.inputValue")).or_else(|| text_of(v, "inputValue")) { return Some(s); }
         let var = at(v, "textValue.variable").or_else(|| v.get("variable"))?;
@@ -539,7 +539,7 @@ impl Reader<'_> {
         // A custom widget instance: its name and the dimensions passed to it.
         if let Some(name) = text_of(&file, "parameterValues.customWidgetIdentifier.name").or_else(|| text_of(&file, "customWidgetIdentifier.name")) {
             let mut n = Node::new(Kind::CustomWidget);
-            n.props.custom_name = name;
+            *n.props.custom_name_mut() = name;
             self.common(&mut n.props, file.get("props").unwrap_or(&Value::Null));
             if let Some(Value::Object(passes)) = at(&file, "parameterValues.parameterPasses") {
                 if let Some(pass) = passes.values().find(|pass| at(pass, "widgetProperty.dimensions").is_some()) { dimensions(&mut n.props, pass, "widgetProperty.dimensions"); }
@@ -548,7 +548,7 @@ impl Reader<'_> {
                     let Some(param) = text_of(pass, "paramIdentifier.name") else { continue };
                     let value = text_of(pass, "inputValue.serializedValue").or_else(|| text_of(pass, "inputValue.translatableText.textValue.inputValue"))
                         .or_else(|| text_of(pass, "inputValue.textValue.inputValue"));
-                    if let Some(value) = value { n.props.custom_args.insert(param, value); }
+                    if let Some(value) = value { n.props.custom_args_mut().insert(param, value); }
                 }
             }
             return Some(n);
@@ -556,16 +556,16 @@ impl Reader<'_> {
         // A component instance.
         if let Some(component) = text_of(&file, "componentClassKeyRef.key") {
             let mut n = Node::new(Kind::ComponentRef);
-            n.props.component = self.components.get(&component).copied().unwrap_or(0);
+            *n.props.component_mut() = self.components.get(&component).copied().unwrap_or(0);
             if let Some(name) = text_of(&file, "name") { n.name = name; }
             if let Some(Value::Object(passes)) = at(&file, "parameterValues.parameterPasses") {
-                let declared = self.parameters.get(&n.props.component).cloned().unwrap_or_default();
+                let declared = self.parameters.get(&n.props.component()).cloned().unwrap_or_default();
                 for pass in passes.values() {
                     let Some(name) = text_of(pass, "paramIdentifier.name") else { continue };
                     // The parameter by its key: a pass keeps the name it had when it was made
                     // (VocoStar's HeaderMedia: "parameter1" for vocalName).
                     let key = text_of(pass, "paramIdentifier.key").unwrap_or_default();
-                    let name = self.parameter_keys.get(&n.props.component).and_then(|d| d.get(&key)).map(|(n, _)| n.clone()).unwrap_or(name);
+                    let name = self.parameter_keys.get(&n.props.component()).and_then(|d| d.get(&key)).map(|(n, _)| n.clone()).unwrap_or(name);
                     let theme_colour = text_of(pass, "inputValue.color.themeColor").or_else(|| text_of(pass, "inputValue.themeColor")).map(|c| words(&c));
                     let custom_colour = text_of(pass, "inputValue.color.value").or_else(|| text_of(pass, "inputValue.value")).and_then(|v| argb(&v)).map(|c| format!("#{:02x}{:02x}{:02x}{:02x}", c[0], c[1], c[2], c[3]));
                     let value = text_of(pass, "inputValue.serializedValue").or_else(|| text_of(pass, "inputValue.translatableText.textValue.inputValue"))
@@ -597,8 +597,8 @@ impl Reader<'_> {
             Some(kind) => Node::new(kind),
             None => {
                 *self.report.unknown.entry(ty.clone()).or_default() += 1;
-                let mut boxed = Node::new(Kind::Container).with(|p| { p.width_mode = SizeMode::Fill; p.height_mode = SizeMode::Auto; p.padding = [8.0; 4]; p.radius = 8.0; });
-                boxed.children = vec![Node::new(Kind::Text).with(|p| { p.text = ty.clone(); p.style = "Label Medium".into(); p.color = ColorRef::theme("Secondary Text"); })];
+                let mut boxed = Node::new(Kind::Container).with(|p| { p.width_mode = SizeMode::Fill; p.height_mode = SizeMode::Auto; p.padding = [8.0; 4]; *p.radius_mut() = 8.0; });
+                boxed.children = vec![Node::new(Kind::Text).with(|p| { *p.text_mut() = ty.clone(); *p.style_mut() = "Label Medium".into(); *p.color_mut() = ColorRef::theme("Secondary Text"); })];
                 boxed.children.extend(kids);
                 return Some(boxed);
             }
@@ -606,7 +606,7 @@ impl Reader<'_> {
         if let Some(name) = text_of(&file, "name") { n.name = name; }
         let props = file.get("props").cloned().unwrap_or(Value::Null);
         // The palette's sample media for a new widget isn't the archive's: none unless it says.
-        if matches!(n.kind, Kind::MediaDisplay | Kind::VideoPlayer) { n.props.label.clear(); }
+        if matches!(n.kind, Kind::MediaDisplay | Kind::VideoPlayer) { n.props.label_mut().clear(); }
         self.apply(&mut n, &props, owner);
         if n.kind == Kind::Expandable {
             // The header's text is the Expandable's; the expanded view (else the collapsed one) its body.
@@ -615,11 +615,11 @@ impl Reader<'_> {
             // (VocoStar SettingsSupport: 16 regular grey questions, 10 above and below).
             if let Some(head) = slot("header") {
                 if let Some(t) = first_text_node(&head) {
-                    n.props.text = t.props.text.clone();
-                    n.props.style = t.props.style.clone();
-                    n.props.font_size = t.props.font_size;
-                    n.props.bold = t.props.bold;
-                    n.props.color = t.props.color.clone();
+                    *n.props.text_mut() = t.props.text().clone();
+                    *n.props.style_mut() = t.props.style().clone();
+                    *n.props.font_size_mut() = t.props.font_size();
+                    *n.props.bold_mut() = t.props.bold();
+                    *n.props.color_mut() = t.props.color().clone();
                     if t.props.spec.contains_key("weight_regular") { n.props.spec.insert("weight_regular".into(), "1".into()); }
                     n.props.spec.insert("header_padding".into(), t.props.padding.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","));
                 }
@@ -745,7 +745,7 @@ impl Reader<'_> {
 
     /// What every widget may have: padding, expansion, its own alignment (an Align around it)
     /// and opacity.
-    fn common(&mut self, p: &mut Props, v: &Value) {
+    fn common(&mut self, p: &mut WidgetProps, v: &Value) {
         if let Some(pad) = v.get("padding").and_then(padding_of) { p.padding = pad; }
         // Conditional visibility: the builder hides a widget bound to a condition whose most recent
         // value is false (VocoStar CardCloneList's Lottie, hidden in the person's FlutterFlow; the
@@ -783,46 +783,46 @@ impl Reader<'_> {
             Kind::Text => {
                 let t = v.get("text").cloned().unwrap_or(Value::Null);
                 // The theme style (Body Medium when none) with the colour the project's theme gives it.
-                p.style = text_of(&t, "themeStyle").map(|s| words(&s)).unwrap_or_else(|| "Body Medium".into());
-                p.color = self.style_colours.get(&p.style).cloned().unwrap_or_else(|| ColorRef::theme(Theme::style_default_color(&p.style)));
-                if let Some(s) = self.text(p, "text", Some(&t), owner) { p.text = s; }
-                if let Some(c) = colour(&t, "colorValue") { p.color = c; } else { self.bind_parameter(p, "color", t.get("colorValue"), owner, VarType::Color); }
+                *p.style_mut() = text_of(&t, "themeStyle").map(|s| words(&s)).unwrap_or_else(|| "Body Medium".into());
+                *p.color_mut() = self.style_colours.get(p.style()).cloned().unwrap_or_else(|| ColorRef::theme(Theme::style_default_color(p.style())));
+                if let Some(s) = self.text(p, "text", Some(&t), owner) { *p.text_mut() = s; }
+                if let Some(c) = colour(&t, "colorValue") { *p.color_mut() = c; } else { self.bind_parameter(p, "color", t.get("colorValue"), owner, VarType::Color); }
                 self.bind_conditional_colour(p, "color", t.get("colorValue"), owner);
-                if let Some(lines) = num(&t, "maxLinesValue.inputValue") { p.max_lines = lines as u32; }
-                if let Some(size) = num(&t, "fontSizeValue.inputValue") { p.font_size = size; }
+                if let Some(lines) = num(&t, "maxLinesValue.inputValue") { *p.max_lines_mut() = lines as u32; }
+                if let Some(size) = num(&t, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
                 if let Some(w) = text_of(&t, "fontWeightValue.inputValue") {
                     let weight = w.trim_start_matches('w').parse::<u32>().unwrap_or(400);
-                    p.bold = weight >= 600;
+                    *p.bold_mut() = weight >= 600;
                     // Written lighter than a bold theme style: drawn regular (VocoStar FAQ, w400).
                     if weight < 600 { p.spec.insert("weight_regular".into(), "1".into()); }
                 }
-                if let Some(italic) = flag(&t, "italicValue.inputValue") { p.italic = italic; }
-                p.text_align = match text_of(&t, "textAlignValue.inputValue").as_deref() { Some("ALIGN_CENTER") => TextAlignment::Center, Some("ALIGN_END") | Some("ALIGN_RIGHT") => TextAlignment::End, Some("ALIGN_JUSTIFY") => TextAlignment::Justify, _ => TextAlignment::Start };
+                if let Some(italic) = flag(&t, "italicValue.inputValue") { *p.italic_mut() = italic; }
+                *p.text_align_mut() = match text_of(&t, "textAlignValue.inputValue").as_deref() { Some("ALIGN_CENTER") => TextAlignment::Center, Some("ALIGN_END") | Some("ALIGN_RIGHT") => TextAlignment::End, Some("ALIGN_JUSTIFY") => TextAlignment::Justify, _ => TextAlignment::Start };
             }
             Kind::Button => {
                 let b = v.get("button").cloned().unwrap_or(Value::Null);
-                if let Some(s) = self.text(p, "text", b.get("text"), owner) { p.text = s; }
+                if let Some(s) = self.text(p, "text", b.get("text"), owner) { *p.text_mut() = s; }
                 // No style of its own: 14 dp regular in the original's builder (AppointmentDetailPage,
                 // "Annuler le rendez-vous"), i.e. Body Medium, not the new-button Title Small.
-                match text_of(&b, "text.themeStyle") { Some(style) => p.style = words(&style), None => { p.style = "Body Medium".into(); p.bold = false; } }
-                if let Some(c) = colour(&b, "text.colorValue") { p.color = c; }
+                match text_of(&b, "text.themeStyle") { Some(style) => *p.style_mut() = words(&style), None => { *p.style_mut() = "Body Medium".into(); *p.bold_mut() = false; } }
+                if let Some(c) = colour(&b, "text.colorValue") { *p.color_mut() = c; }
                 self.bind_conditional_colour(p, "color", at(&b, "text.colorValue"), owner);
-                if let Some(size) = num(&b, "text.fontSizeValue.inputValue") { p.font_size = size; }
-                if let Some(c) = colour(&b, "fillColorValue") { p.fill = c; }
+                if let Some(size) = num(&b, "text.fontSizeValue.inputValue") { *p.font_size_mut() = size; }
+                if let Some(c) = colour(&b, "fillColorValue") { *p.fill_mut() = c; }
                 self.bind_conditional_colour(p, "fill", b.get("fillColorValue"), owner);
-                if let Some(c) = colour(&b, "borderColorValue") { p.border_color = c; }
-                if let Some(w) = num(&b, "borderWidthValue.inputValue") { p.border_width = w; }
-                if let Some(r) = radius(&b, "borderRadius") { p.radius = r; }
-                if let Some(e) = num(&b, "elevationValue.inputValue") { p.elevation = e; }
-                if let Some(icon) = icon_name(&b, "iconValue.inputValue") { p.icon = icon; }
+                if let Some(c) = colour(&b, "borderColorValue") { *p.border_color_mut() = c; }
+                if let Some(w) = num(&b, "borderWidthValue.inputValue") { *p.border_width_mut() = w; }
+                if let Some(r) = radius(&b, "borderRadius") { *p.radius_mut() = r; }
+                if let Some(e) = num(&b, "elevationValue.inputValue") { *p.elevation_mut() = e; }
+                if let Some(icon) = icon_name(&b, "iconValue.inputValue") { *p.icon_mut() = icon; }
                 // An icon the component's caller passes: bound to it, its UI Builder icon meanwhile
                 // (VocoStar CardToken's "Upgrade plan" crown, passed by SettingsUser).
                 else if self.bind_parameter(p, "icon", b.get("iconValue"), owner, VarType::String) {
-                    if let Some(name) = at(&b, "iconValue.variable.uiBuilderValue.icon.iconDataValue.inputValue").and_then(icon_value) { p.icon = name; }
+                    if let Some(name) = at(&b, "iconValue.variable.uiBuilderValue.icon.iconDataValue.inputValue").and_then(icon_value) { *p.icon_mut() = name; }
                 }
-                if let Some(size) = num(&b, "iconValue.inputValue.sizeValue.inputValue") { p.icon_size = size; }
-                if let Some(c) = colour(&b, "iconValue.inputValue.colorValue") { p.button.icon_color = c; }
-                if let Some(w) = text_of(&b, "text.fontWeightValue.inputValue") { p.button.font_weight = w.trim_start_matches('w').parse().unwrap_or(0); }
+                if let Some(size) = num(&b, "iconValue.inputValue.sizeValue.inputValue") { *p.icon_size_mut() = size; }
+                if let Some(c) = colour(&b, "iconValue.inputValue.colorValue") { p.button_mut().icon_color = c; }
+                if let Some(w) = text_of(&b, "text.fontWeightValue.inputValue") { p.button_mut().font_weight = w.trim_start_matches('w').parse().unwrap_or(0); }
                 if colour(&b, "fillColorValue").is_none() { self.bind_parameter(p, "fill", b.get("fillColorValue"), owner, VarType::Color); }
                 // Its padding around it (the generated Padding) apart from the button's own inner
                 // padding, 16 / 0 / 16 / 0 unless written (VocoStar UserSignAccount: 16 below
@@ -836,49 +836,49 @@ impl Reader<'_> {
             Kind::Container => {
                 let c = v.get("container").cloned().unwrap_or(Value::Null);
                 // A container without a colour shows none.
-                p.fill = colour(&c, "boxDecoration.colorValue").unwrap_or(ColorRef::None);
-                if p.fill == ColorRef::None { self.bind_parameter(p, "fill", at(&c, "boxDecoration.colorValue"), owner, VarType::Color); }
+                *p.fill_mut() = colour(&c, "boxDecoration.colorValue").unwrap_or(ColorRef::None);
+                if *p.fill() == ColorRef::None { self.bind_parameter(p, "fill", at(&c, "boxDecoration.colorValue"), owner, VarType::Color); }
                 self.bind_conditional_colour(p, "fill", at(&c, "boxDecoration.colorValue"), owner);
-                if let Some(b) = colour(&c, "boxDecoration.borderColorValue").or_else(|| colour(&c, "boxDecoration.border.colorValue")) { p.border_color = b; }
-                if let Some(w) = num(&c, "boxDecoration.border.widthValue.inputValue") { p.border_width = w; }
+                if let Some(b) = colour(&c, "boxDecoration.borderColorValue").or_else(|| colour(&c, "boxDecoration.border.colorValue")) { *p.border_color_mut() = b; }
+                if let Some(w) = num(&c, "boxDecoration.border.widthValue.inputValue") { *p.border_width_mut() = w; }
                 // A shadow (blur and offset) reads as the box's elevation.
                 if let Some(blur) = num(&c, "boxDecoration.boxShadow.blurRadiusValue.inputValue").filter(|b| *b > 0.0) {
-                    p.container.box_shadow = true;
-                    p.elevation = p.elevation.max(blur / 3.0);
+                    p.container_mut().box_shadow = true;
+                    *p.elevation_mut() = p.elevation().max(blur / 3.0);
                 }
-                if let Some(path) = text_of(&c, "boxDecoration.image.pathValue.inputValue") { p.container.background_image = self.asset(&path); }
-                if let Some(w) = num(&c, "minDimensions.width.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container.min_width = w; }
-                if let Some(h) = num(&c, "minDimensions.height.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container.min_height = h; }
-                if let Some(w) = num(&c, "maxDimensions.width.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container.max_width = w; }
-                if let Some(h) = num(&c, "maxDimensions.height.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container.max_height = h; }
-                if let Some(w) = num(&c, "boxDecoration.borderWidthValue.inputValue") { p.border_width = w; }
-                if let Some(r) = radius(&c, "boxDecoration.borderRadius") { p.radius = r; }
-                if text_of(&c, "boxDecoration.boxShape").as_deref() == Some("FF_BOX_SHAPE_CIRCLE") { p.radius = 999.0; }
-                if let Some(e) = num(&c, "elevationValue.inputValue") { p.elevation = e; }
+                if let Some(path) = text_of(&c, "boxDecoration.image.pathValue.inputValue") { p.container_mut().background_image = self.asset(&path); }
+                if let Some(w) = num(&c, "minDimensions.width.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().min_width = w; }
+                if let Some(h) = num(&c, "minDimensions.height.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().min_height = h; }
+                if let Some(w) = num(&c, "maxDimensions.width.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().max_width = w; }
+                if let Some(h) = num(&c, "maxDimensions.height.pixelsValue.inputValue").filter(|v| v.is_finite()) { p.container_mut().max_height = h; }
+                if let Some(w) = num(&c, "boxDecoration.borderWidthValue.inputValue") { *p.border_width_mut() = w; }
+                if let Some(r) = radius(&c, "boxDecoration.borderRadius") { *p.radius_mut() = r; }
+                if text_of(&c, "boxDecoration.boxShape").as_deref() == Some("FF_BOX_SHAPE_CIRCLE") { *p.radius_mut() = 999.0; }
+                if let Some(e) = num(&c, "elevationValue.inputValue") { *p.elevation_mut() = e; }
                 // A container takes its content's size until given one.
                 p.width_mode = SizeMode::Auto;
                 p.height_mode = SizeMode::Auto;
                 dimensions(p, &c, "dimensions");
-                if let (Some(x), Some(y)) = (num(&c, "childAlignment.xValue.inputValue"), num(&c, "childAlignment.yValue.inputValue")) { p.align = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 }; }
+                if let (Some(x), Some(y)) = (num(&c, "childAlignment.xValue.inputValue"), num(&c, "childAlignment.yValue.inputValue")) { *p.align_mut() = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 }; }
                 else {
                     // No child alignment: Flutter's Container hands its own size to the child (top
                     // left, stretched where the box is sized), as the original shows it (VocoStar
                     // UserVocals capture: the chips row at the top of its box, 2026-11-15).
-                    p.align = Align9 { x: -1, y: -1 };
+                    *p.align_mut() = Align9 { x: -1, y: -1 };
                     p.spec.insert("fill_child".into(), "1".into());
                 }
             }
             Kind::Column | Kind::Row => {
                 let c = v.get(if kind == Kind::Row { "row" } else { "column" }).cloned().unwrap_or(Value::Null);
-                if let Some(m) = text_of(&c, "mainAxisAlignmentValue.inputValue").or_else(|| text_of(&c, "mainAxisAlignment")) { p.main_axis = main_axis(&m); }
+                if let Some(m) = text_of(&c, "mainAxisAlignmentValue.inputValue").or_else(|| text_of(&c, "mainAxisAlignment")) { *p.main_axis_mut() = main_axis(&m); }
                 // Left out, the cross axis is Flutter's default: centred.
-                p.cross_axis = text_of(&c, "crossAxisAlignmentValue.inputValue").or_else(|| text_of(&c, "crossAxisAlignment")).map(|x| cross_axis(&x)).unwrap_or(CrossAxis::Center);
-                if let Some(s) = num(&c, "listSpacing.spacingValue.inputValue") { p.spacing = s; }
+                *p.cross_axis_mut() = text_of(&c, "crossAxisAlignmentValue.inputValue").or_else(|| text_of(&c, "crossAxisAlignment")).map(|x| cross_axis(&x)).unwrap_or(CrossAxis::Center);
+                if let Some(s) = num(&c, "listSpacing.spacingValue.inputValue") { *p.spacing_mut() = s; }
                 // Spacing before the first child and after the last (VocoStar onboard04: 15 under
                 // "Enable Notifications").
-                if let Some(s) = num(&c, "listSpacing.startSpacingValue.inputValue") { p.list_view.start_spacing = Some(s); }
-                if let Some(s) = num(&c, "listSpacing.endSpacingValue.inputValue") { p.list_view.end_spacing = Some(s); }
-                if let Some(scroll) = flag(&c, "scrollable") { p.scroll.scrollable = scroll; }
+                if let Some(s) = num(&c, "listSpacing.startSpacingValue.inputValue") { p.list_view_mut().start_spacing = Some(s); }
+                if let Some(s) = num(&c, "listSpacing.endSpacingValue.inputValue") { p.list_view_mut().end_spacing = Some(s); }
+                if let Some(scroll) = flag(&c, "scrollable") { p.scroll_mut().scrollable = scroll; }
                 // Main Axis Size: min (the original's minSizeValue), else Flutter's max.
                 if at(&c, "minSizeValue.inputValue").and_then(Value::as_bool) == Some(true) {
                     n.inspector.widget_fields.insert("mainAxisSize".into(), Input::literal(VarType::String, "min"));
@@ -887,38 +887,38 @@ impl Reader<'_> {
             Kind::Stack => {
                 let s = v.get("stack").cloned().unwrap_or(Value::Null);
                 dimensions(p, &s, "dimensions");
-                if let (Some(x), Some(y)) = (num(&s, "childAlignment.xValue.inputValue"), num(&s, "childAlignment.yValue.inputValue")) { p.align = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 }; }
+                if let (Some(x), Some(y)) = (num(&s, "childAlignment.xValue.inputValue"), num(&s, "childAlignment.yValue.inputValue")) { *p.align_mut() = Align9 { x: x.round().clamp(-1.0, 1.0) as i8, y: y.round().clamp(-1.0, 1.0) as i8 }; }
             }
             Kind::Icon => {
                 let i = v.get("icon").cloned().unwrap_or(Value::Null);
-                if let Some(name) = at(&i, "iconDataValue.inputValue").and_then(icon_value) { p.icon = name; }
-                if let Some(size) = num(&i, "sizeValue.inputValue") { p.icon_size = size; }
-                if let Some(c) = colour(&i, "colorValue") { p.color = c; } else { self.bind_parameter(p, "color", i.get("colorValue"), owner, VarType::Color); }
+                if let Some(name) = at(&i, "iconDataValue.inputValue").and_then(icon_value) { *p.icon_mut() = name; }
+                if let Some(size) = num(&i, "sizeValue.inputValue") { *p.icon_size_mut() = size; }
+                if let Some(c) = colour(&i, "colorValue") { *p.color_mut() = c; } else { self.bind_parameter(p, "color", i.get("colorValue"), owner, VarType::Color); }
                 self.bind_conditional_colour(p, "color", i.get("colorValue"), owner);
                 // The whole icon passed by the component's caller (a widget property): the caller's
                 // icon in Flutter's default colour, else the UI Builder icon (VocoStar SettingsUser
                 // rows: black privacy, language, support icons, 2026-11-15).
                 if self.bind_parameter(p, "icon", Some(&i), owner, VarType::String) {
-                    if let Some(name) = at(&i, "variable.uiBuilderValue.icon.iconDataValue.inputValue").and_then(icon_value) { p.icon = name; }
-                    p.color = colour(&i, "variable.uiBuilderValue.icon.colorValue").unwrap_or_else(|| ColorRef::theme("Primary Text"));
+                    if let Some(name) = at(&i, "variable.uiBuilderValue.icon.iconDataValue.inputValue").and_then(icon_value) { *p.icon_mut() = name; }
+                    *p.color_mut() = colour(&i, "variable.uiBuilderValue.icon.colorValue").unwrap_or_else(|| ColorRef::theme("Primary Text"));
                 }
             }
             Kind::IconButton => {
                 let i = v.get("iconButton").cloned().unwrap_or(Value::Null);
-                if let Some(name) = at(&i, "iconValue.inputValue.iconDataValue.inputValue").and_then(icon_value) { p.icon = name; }
-                if let Some(size) = num(&i, "iconValue.inputValue.sizeValue.inputValue") { p.icon_size = size; }
-                if let Some(c) = colour(&i, "iconValue.inputValue.colorValue") { p.color = c; }
-                p.fill = colour(&i, "fillColorValue").unwrap_or(ColorRef::None);
-                if let Some(c) = colour(&i, "borderColorValue") { p.border_color = c; }
-                if let Some(w) = num(&i, "borderWidthValue.inputValue") { p.border_width = w; }
-                if let Some(r) = num(&i, "borderRadiusValue.inputValue") { p.radius = r; }
+                if let Some(name) = at(&i, "iconValue.inputValue.iconDataValue.inputValue").and_then(icon_value) { *p.icon_mut() = name; }
+                if let Some(size) = num(&i, "iconValue.inputValue.sizeValue.inputValue") { *p.icon_size_mut() = size; }
+                if let Some(c) = colour(&i, "iconValue.inputValue.colorValue") { *p.color_mut() = c; }
+                *p.fill_mut() = colour(&i, "fillColorValue").unwrap_or(ColorRef::None);
+                if let Some(c) = colour(&i, "borderColorValue") { *p.border_color_mut() = c; }
+                if let Some(w) = num(&i, "borderWidthValue.inputValue") { *p.border_width_mut() = w; }
+                if let Some(r) = num(&i, "borderRadiusValue.inputValue") { *p.radius_mut() = r; }
                 if let Some(size) = num(&i, "buttonSize.pixelsValue.inputValue") { p.width = size; }
             }
             Kind::Image | Kind::CircleImage => {
                 // Only the archive's own picture: not the palette's sample photo for a new image.
-                p.image_path.clear();
+                p.image_path_mut().clear();
                 let i = v.get("image").cloned().unwrap_or(Value::Null);
-                if let Some(path) = text_of(&i, "pathValue.inputValue") { p.image_path = self.asset(&path); }
+                if let Some(path) = text_of(&i, "pathValue.inputValue") { *p.image_path_mut() = self.asset(&path); }
                 else {
                     self.bind_parameter(p, "image_path", i.get("pathValue"), owner, VarType::ImagePath);
                     // A path from a variable: the original's builder draws nothing until it has one
@@ -931,23 +931,23 @@ impl Reader<'_> {
                     }
                 }
                 dimensions(p, &i, "dimensions");
-                if let Some(r) = radius(&i, "borderRadius") { p.radius = r; }
-                p.image_fit = match text_of(&i, "fit").as_deref() { Some("FF_BOX_FIT_CONTAIN") => ImageFit::Contain, Some("FF_BOX_FIT_FILL") => ImageFit::Fill, _ => ImageFit::Cover };
+                if let Some(r) = radius(&i, "borderRadius") { *p.radius_mut() = r; }
+                *p.image_fit_mut() = match text_of(&i, "fit").as_deref() { Some("FF_BOX_FIT_CONTAIN") => ImageFit::Contain, Some("FF_BOX_FIT_FILL") => ImageFit::Fill, _ => ImageFit::Cover };
             }
             Kind::TextField => {
                 let t = v.get("textField").cloned().unwrap_or(Value::Null);
-                if let Some(s) = self.text(p, "label", at(&t, "inputDecoration.labelText"), owner) { p.label = s; }
-                if let Some(s) = self.text(p, "hint", at(&t, "inputDecoration.hintText"), owner) { p.hint = s; }
-                if let Some(lines) = num(&t, "maxLinesValue.inputValue") { p.max_lines = lines as u32; }
-                if flag(&t, "passwordField").unwrap_or(false) { p.obscure = true; }
+                if let Some(s) = self.text(p, "label", at(&t, "inputDecoration.labelText"), owner) { *p.label_mut() = s; }
+                if let Some(s) = self.text(p, "hint", at(&t, "inputDecoration.hintText"), owner) { *p.hint_mut() = s; }
+                if let Some(lines) = num(&t, "maxLinesValue.inputValue") { *p.max_lines_mut() = lines as u32; }
+                if flag(&t, "passwordField").unwrap_or(false) { *p.obscure_mut() = true; }
             }
             Kind::ListView => {
                 let l = v.get("listView").cloned().unwrap_or(Value::Null);
-                if let Some(s) = num(&l, "listSpacing.spacingValue.inputValue") { p.spacing = s; }
+                if let Some(s) = num(&l, "listSpacing.spacingValue.inputValue") { *p.spacing_mut() = s; }
                 // Spacing before the first child and after the last (VocoStar onboard04: 15 under
                 // "Enable Notifications").
-                if let Some(s) = num(&l, "listSpacing.startSpacingValue.inputValue") { p.list_view.start_spacing = Some(s); }
-                if let Some(s) = num(&l, "listSpacing.endSpacingValue.inputValue") { p.list_view.end_spacing = Some(s); }
+                if let Some(s) = num(&l, "listSpacing.startSpacingValue.inputValue") { p.list_view_mut().start_spacing = Some(s); }
+                if let Some(s) = num(&l, "listSpacing.endSpacingValue.inputValue") { p.list_view_mut().end_spacing = Some(s); }
                 if text_of(&l, "axis").as_deref() == Some("FF_AXIS_HORIZONTAL") {
                     n.inspector.widget_fields.insert("scrollDirection".into(), Input::literal(VarType::String, "horizontal"));
                 }
@@ -955,14 +955,14 @@ impl Reader<'_> {
             Kind::GridView => {
                 let g = v.get("gridView").cloned().unwrap_or(Value::Null);
                 // A count chosen by conditions shows its UI Builder value (VocoStar UserVocals: 3).
-                if let Some(c) = num(&g, "crossAxisCountValue.inputValue").or_else(|| text_of(&g, "crossAxisCountValue.variable.uiBuilderValue.serializedValue").and_then(|v| v.parse().ok())) { p.columns = c as u32; }
-                if let Some(s) = num(&g, "crossAxisSpacingValue.inputValue") { p.spacing = s; }
-                if let Some(a) = num(&g, "childAspectRatioValue.inputValue") { p.aspect = a; }
+                if let Some(c) = num(&g, "crossAxisCountValue.inputValue").or_else(|| text_of(&g, "crossAxisCountValue.variable.uiBuilderValue.serializedValue").and_then(|v| v.parse().ok())) { *p.columns_mut() = c as u32; }
+                if let Some(s) = num(&g, "crossAxisSpacingValue.inputValue") { *p.spacing_mut() = s; }
+                if let Some(a) = num(&g, "childAspectRatioValue.inputValue") { *p.aspect_mut() = a; }
             }
             Kind::Divider => {
                 let d = v.get("divider").cloned().unwrap_or(Value::Null);
-                if let Some(c) = colour(&d, "colorValue") { p.color = c; }
-                if let Some(t) = num(&d, "thicknessValue.inputValue") { p.border_width = t; p.height = t; }
+                if let Some(c) = colour(&d, "colorValue") { *p.color_mut() = c; }
+                if let Some(t) = num(&d, "thicknessValue.inputValue") { *p.border_width_mut() = t; p.height = t; }
                 // FFDivider.lineStyle (FFDividerLineStyle: SOLID, DASHED, DOTTED, DASHDOTTED).
                 match text_of(&d, "lineStyle").as_deref() {
                     Some("DASHED") => { p.spec.insert("line_style".into(), "Dashed".into()); }
@@ -973,83 +973,83 @@ impl Reader<'_> {
             }
             Kind::Card => {
                 let c = v.get("card").cloned().unwrap_or(Value::Null);
-                if let Some(col) = colour(&c, "colorValue") { p.fill = col; }
-                if let Some(r) = radius(&c, "borderRadius") { p.radius = r; }
-                if let Some(e) = num(&c, "elevationValue.inputValue") { p.elevation = e; }
+                if let Some(col) = colour(&c, "colorValue") { *p.fill_mut() = col; }
+                if let Some(r) = radius(&c, "borderRadius") { *p.radius_mut() = r; }
+                if let Some(e) = num(&c, "elevationValue.inputValue") { *p.elevation_mut() = e; }
             }
             Kind::RichTextSpan => {
                 let t = at(v, "richTextSpan.textSpan").cloned().unwrap_or(Value::Null);
-                if let Some(style) = text_of(&t, "themeStyle") { p.style = words(&style); }
-                if let Some(s) = self.text(p, "text", Some(&t), owner) { p.text = s; }
-                if let Some(c) = colour(&t, "colorValue") { p.color = c; }
-                if let Some(size) = num(&t, "fontSizeValue.inputValue") { p.font_size = size; }
+                if let Some(style) = text_of(&t, "themeStyle") { *p.style_mut() = words(&style); }
+                if let Some(s) = self.text(p, "text", Some(&t), owner) { *p.text_mut() = s; }
+                if let Some(c) = colour(&t, "colorValue") { *p.color_mut() = c; }
+                if let Some(size) = num(&t, "fontSizeValue.inputValue") { *p.font_size_mut() = size; }
                 if let Some(w) = text_of(&t, "fontWeightValue.inputValue") {
                     let weight = w.trim_start_matches('w').parse::<u32>().unwrap_or(400);
-                    p.bold = weight >= 600;
+                    *p.bold_mut() = weight >= 600;
                     // Written lighter than a bold theme style: drawn regular (VocoStar FAQ, w400).
                     if weight < 600 { p.spec.insert("weight_regular".into(), "1".into()); }
                 }
-                if let Some(i) = flag(&t, "italicValue.inputValue") { p.italic = i; }
-                if let Some(u) = flag(&t, "underline") { p.underline = u; }
+                if let Some(i) = flag(&t, "italicValue.inputValue") { *p.italic_mut() = i; }
+                if let Some(u) = flag(&t, "underline") { *p.underline_mut() = u; }
             }
-            Kind::RichText => { if let Some(style) = text_of(v, "richText.textStyle.themeStyle") { p.style = words(&style); } }
+            Kind::RichText => { if let Some(style) = text_of(v, "richText.textStyle.themeStyle") { *p.style_mut() = words(&style); } }
             Kind::Spacer => { if let Some(f) = num(v, "spacer.flexValue.inputValue") { p.flex = f as u32; } }
             Kind::Wrap => {
                 // FFWrap (ff_protos, evidence/scaffold-deep/snapshot/text/classes.txt and objs.txt): spacingValue,
                 // runSpacingValue, childAlignment and runAlignment (FFWrapAlignment), crossAxisAlignment
                 // (FFWrapCrossAlignment), direction (FFAxis), verticalDirection, clipBehavior (FFClip).
                 let w = v.get("wrap").cloned().unwrap_or(Value::Null);
-                if let Some(s) = num(&w, "spacingValue.inputValue") { p.spacing = s; }
-                if let Some(s) = num(&w, "runSpacingValue.inputValue") { p.form.run_spacing = s; }
+                if let Some(s) = num(&w, "spacingValue.inputValue") { *p.spacing_mut() = s; }
+                if let Some(s) = num(&w, "runSpacingValue.inputValue") { p.form_mut().run_spacing = s; }
                 let alignment = |name: &str| match name {
                     "wrap_start" => Some("Start"), "wrap_end" => Some("End"), "wrap_center" => Some("Center"),
                     "wrap_space_between" => Some("Space Between"), "wrap_space_around" => Some("Space Around"), "wrap_space_evenly" => Some("Space Evenly"), _ => None,
                 };
-                if let Some(a) = text_of(&w, "childAlignment").as_deref().and_then(alignment) { p.form.wrap_alignment = a.into(); }
-                if let Some(a) = text_of(&w, "runAlignment").as_deref().and_then(alignment) { p.form.run_alignment = a.into(); }
+                if let Some(a) = text_of(&w, "childAlignment").as_deref().and_then(alignment) { p.form_mut().wrap_alignment = a.into(); }
+                if let Some(a) = text_of(&w, "runAlignment").as_deref().and_then(alignment) { p.form_mut().run_alignment = a.into(); }
                 match text_of(&w, "crossAxisAlignment").as_deref() {
-                    Some("wrap_cross_start") => p.form.wrap_cross = "Start".into(),
-                    Some("wrap_cross_end") => p.form.wrap_cross = "End".into(),
-                    Some("wrap_cross_center") => p.form.wrap_cross = "Center".into(),
+                    Some("wrap_cross_start") => p.form_mut().wrap_cross = "Start".into(),
+                    Some("wrap_cross_end") => p.form_mut().wrap_cross = "End".into(),
+                    Some("wrap_cross_center") => p.form_mut().wrap_cross = "Center".into(),
                     _ => {}
                 }
-                match text_of(&w, "direction").as_deref() { Some("FF_AXIS_HORIZONTAL") => p.form.wrap_vertical = false, Some("FF_AXIS_VERTICAL") => p.form.wrap_vertical = true, _ => {} }
-                match text_of(&w, "verticalDirection").as_deref() { Some("FF_VERTICAL_DIRECTION_DOWN") => p.form.vertical_up = false, Some("FF_VERTICAL_DIRECTION_UP") => p.form.vertical_up = true, _ => {} }
-                match text_of(&w, "clipBehavior").as_deref() { Some("FF_CLIP_NONE") => p.form.clip = "No clip".into(), Some("FF_CLIP_ANTI_ALIAS") => p.form.clip = "Anti Alias".into(), _ => {} }
+                match text_of(&w, "direction").as_deref() { Some("FF_AXIS_HORIZONTAL") => p.form_mut().wrap_vertical = false, Some("FF_AXIS_VERTICAL") => p.form_mut().wrap_vertical = true, _ => {} }
+                match text_of(&w, "verticalDirection").as_deref() { Some("FF_VERTICAL_DIRECTION_DOWN") => p.form_mut().vertical_up = false, Some("FF_VERTICAL_DIRECTION_UP") => p.form_mut().vertical_up = true, _ => {} }
+                match text_of(&w, "clipBehavior").as_deref() { Some("FF_CLIP_NONE") => p.form_mut().clip = "No clip".into(), Some("FF_CLIP_ANTI_ALIAS") => p.form_mut().clip = "Anti Alias".into(), _ => {} }
             }
             Kind::Switch => {
                 let s = v.get("switchWidget").cloned().unwrap_or(Value::Null);
-                if let Some(on) = flag(&s, "initialValueValue.inputValue") { p.checked = on; }
-                if let Some(c) = colour(&s, "activeColorValue") { p.color = c; }
+                if let Some(on) = flag(&s, "initialValueValue.inputValue") { *p.checked_mut() = on; }
+                if let Some(c) = colour(&s, "activeColorValue") { *p.color_mut() = c; }
             }
             Kind::ProgressBar => {
                 let b = v.get("progressBar").cloned().unwrap_or(Value::Null);
                 // A value from a variable shows its UI Builder value (VocoStar's onboarding bar: 0.1).
-                if let Some(pct) = num(&b, "percentValue.inputValue").or_else(|| text_of(&b, "percentValue.variable.uiBuilderValue.serializedValue").and_then(|v| v.parse().ok())) { p.value = pct; }
+                if let Some(pct) = num(&b, "percentValue.inputValue").or_else(|| text_of(&b, "percentValue.variable.uiBuilderValue.serializedValue").and_then(|v| v.parse().ok())) { *p.value_mut() = pct; }
                 // Without one, the builder draws it empty (VocoStar CardCloneList's bar, 2026-11-15).
                 else if at(&b, "percentValue.variable").is_some() {
-                    p.value = 0.0;
+                    *p.value_mut() = 0.0;
                     self.bind_parameter(p, "value", b.get("percentValue"), owner, VarType::Double);
                 }
-                p.circular = text_of(&b, "shape").as_deref() != Some("Linear");
+                *p.circular_mut() = text_of(&b, "shape").as_deref() != Some("Linear");
                 // Size: a ring's diameter and thickness, or a bar's length and thickness.
                 if let Some(width) = num(&b, "size.width.pixelsValue.inputValue").filter(|v| v.is_finite()) {
-                    if p.circular { p.form.diameter = width; } else { p.width_mode = SizeMode::Fixed; p.width = width; }
+                    if p.circular() { p.form_mut().diameter = width; } else { p.width_mode = SizeMode::Fixed; p.width = width; }
                 }
                 // A bar's length as a share of the screen (VocoStar: 90 %).
-                if let Some(share) = num(&b, "size.width.percentOfScreenSizeValue.inputValue").filter(|_| !p.circular) {
+                if let Some(share) = num(&b, "size.width.percentOfScreenSizeValue.inputValue").filter(|_| !p.circular()) {
                     p.width_mode = SizeMode::Fixed; p.width = share; p.spec.insert("width_unit".into(), "%".into());
                 }
                 if let Some(thick) = num(&b, "size.height.pixelsValue.inputValue") { p.height = thick; }
-                if let Some(style) = text_of(&b, "text.themeStyle") { p.style = words(&style); }
-                if let Some(c) = colour(&b, "progressColorValue") { p.color = c; }
-                if let Some(c) = colour(&b, "backgroundColorValue") { p.fill = c; }
-                if let Some(s) = self.text(p, "text", b.get("text"), owner) { p.text = s; }
+                if let Some(style) = text_of(&b, "text.themeStyle") { *p.style_mut() = words(&style); }
+                if let Some(c) = colour(&b, "progressColorValue") { *p.color_mut() = c; }
+                if let Some(c) = colour(&b, "backgroundColorValue") { *p.fill_mut() = c; }
+                if let Some(s) = self.text(p, "text", b.get("text"), owner) { *p.text_mut() = s; }
             }
             Kind::DropDown => {
                 let d = v.get("dropDown").cloned().unwrap_or(Value::Null);
-                if let Some(Value::Array(options)) = at(&d, "options") { p.options = options.iter().filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "serializedValue"))).collect(); }
-                if let Some(s) = self.text(p, "hint", d.get("hintText"), owner) { p.hint = s; }
+                if let Some(Value::Array(options)) = at(&d, "options") { *p.options_mut() = options.iter().filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "serializedValue"))).collect(); }
+                if let Some(s) = self.text(p, "hint", d.get("hintText"), owner) { *p.hint_mut() = s; }
                 // An initial option chosen by conditions: the builder labels it by how many it
                 // weighs (VocoStar UserRecordText: "[If/Then/Else (7 Conditions) Label]", six
                 // conditions and the else).
@@ -1058,23 +1058,23 @@ impl Reader<'_> {
                         p.spec.insert("initial_label".into(), format!("[If/Then/Else ({} Conditions) Label]", cases.len() + 1));
                     }
                 }
-                if let Some(c) = colour(&d, "fillColorValue") { p.fill = c; }
-                if let Some(c) = colour(&d, "borderColorValue") { p.border_color = c; }
-                if let Some(r) = num(&d, "borderRadiusValue.inputValue") { p.radius = r; }
+                if let Some(c) = colour(&d, "fillColorValue") { *p.fill_mut() = c; }
+                if let Some(c) = colour(&d, "borderColorValue") { *p.border_color_mut() = c; }
+                if let Some(r) = num(&d, "borderRadiusValue.inputValue") { *p.radius_mut() = r; }
                 dimensions(p, &d, "dimensions");
             }
             Kind::ChoiceChips => {
                 let c = v.get("choiceChips").cloned().unwrap_or(Value::Null);
-                if let Some(Value::Array(options)) = at(&c, "options") { p.options = options.iter().filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "label.textValue.inputValue"))).collect(); }
-                if let Some(s) = num(&c, "chipSpacingValue.inputValue") { p.spacing = s; }
+                if let Some(Value::Array(options)) = at(&c, "options") { *p.options_mut() = options.iter().filter_map(|o| text_of(o, "textValue.inputValue").or_else(|| text_of(o, "label.textValue.inputValue"))).collect(); }
+                if let Some(s) = num(&c, "chipSpacingValue.inputValue") { *p.spacing_mut() = s; }
             }
             Kind::ListTile => {
                 let l = v.get("listTile").cloned().unwrap_or(Value::Null);
-                if let Some(s) = self.text(p, "text", l.get("title"), owner) { p.text = s; }
-                if let Some(s) = self.text(p, "label", l.get("subtitle"), owner) { p.label = s; }
-                if let Some(c) = colour(&l, "colorValue") { p.fill = c; }
-                if let Some(r) = radius(&l, "borderRadius") { p.radius = r; }
-                if let Some(icon) = at(&l, "trailingValue.inputValue.iconDataValue.inputValue").and_then(icon_value) { p.icon = icon; }
+                if let Some(s) = self.text(p, "text", l.get("title"), owner) { *p.text_mut() = s; }
+                if let Some(s) = self.text(p, "label", l.get("subtitle"), owner) { *p.label_mut() = s; }
+                if let Some(c) = colour(&l, "colorValue") { *p.fill_mut() = c; }
+                if let Some(r) = radius(&l, "borderRadius") { *p.radius_mut() = r; }
+                if let Some(icon) = at(&l, "trailingValue.inputValue.iconDataValue.inputValue").and_then(icon_value) { *p.icon_mut() = icon; }
             }
             Kind::Expandable => {
                 let e = v.get("expandable").cloned().unwrap_or(Value::Null);
@@ -1090,7 +1090,7 @@ impl Reader<'_> {
                 let pv = v.get("pageView").cloned().unwrap_or(Value::Null);
                 dimensions(p, &pv, "dimensions");
                 // Indicator Properties: shown or not, and its dots (VocoStar's onboarding has none).
-                let pv_props = &mut *p.page_view;
+                let pv_props = p.page_view_mut();
                 // Its margin as written: "margin: {}" is none (a new PageView's 40 below is only
                 // the palette default; VocoStar onboard00 measured 40 dp too short without this).
                 let side = |k: &str| num(&pv, &format!("margin.{k}Value.inputValue")).unwrap_or(0.0);
@@ -1107,7 +1107,7 @@ impl Reader<'_> {
                 if let Some(c) = colour(&pv, "indicatorOptions.inactiveColorValue") { pv_props.inactive_color = c; }
                 if let Some(i) = num(&pv, "initialPageIndexValue.inputValue") { pv_props.initial_index = i as u32; }
             }
-            Kind::WebView => { if let Some(url) = text_of(v, "webView.urlValue.inputValue").or_else(|| text_of(v, "webView.url")) { p.label = url; } }
+            Kind::WebView => { if let Some(url) = text_of(v, "webView.urlValue.inputValue").or_else(|| text_of(v, "webView.url")) { *p.label_mut() = url; } }
             Kind::LottieAnimation => {
                 let l = v.get("lottieAnimation").cloned().unwrap_or(Value::Null);
                 if let Some(path) = text_of(&l, "pathValue.inputValue").or_else(|| text_of(&l, "networkPathValue.inputValue")) { let path = self.asset(&path); p.spec.insert("path".into(), path); }
@@ -1353,9 +1353,9 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
                 // The title: the first text of the bar's own widgets, with its style and colour
                 // (AppointmentDetailPage in the original: Title Large in Primary Text).
                 if let Some(title) = scaffold.get("appBar").and_then(|a| reader.node(a, &dir, None)).and_then(|n| first_text_node(&n).cloned()) {
-                    app_bar.title = title.props.text.clone();
-                    app_bar.title_style = title.props.style.clone();
-                    if title.props.color != ColorRef::None { app_bar.text_color = title.props.color.clone(); }
+                    app_bar.title = title.props.text().clone();
+                    app_bar.title_style = title.props.style().clone();
+                    if *title.props.color() != ColorRef::None { app_bar.text_color = title.props.color().clone(); }
                 }
                 reader.report.widgets += 1;
                 Some(app_bar)
@@ -1368,7 +1368,7 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
                 if root.props.width_mode == SizeMode::Auto { root.props.width_mode = SizeMode::Fill; }
                 // The Scaffold's body gets the whole screen: a column that doesn't scroll fills it
                 // (so an Expanded child takes the rest), as Flutter lays it out.
-                if root.props.height_mode == SizeMode::Auto && !root.props.scroll.scrollable && matches!(root.kind, Kind::Column | Kind::Row | Kind::Stack | Kind::Container) {
+                if root.props.height_mode == SizeMode::Auto && !root.props.scroll().scrollable && matches!(root.kind, Kind::Column | Kind::Row | Kind::Stack | Kind::Container) {
                     root.props.height_mode = SizeMode::Fill;
                 }
                 root
@@ -1550,7 +1550,7 @@ fn animations(file: &Value) -> Vec<Animation> {
 /// <family>.ttf / .otf, kept in "theme.icon_fonts" for the canvas to draw them.
 fn icon_fonts(project: &mut Project, assets: &HashMap<String, String>) {
     let mut families = std::collections::BTreeSet::new();
-    let mut look = |n: &Node| if let Some(rest) = n.props.icon.strip_prefix("custom:") { families.insert(rest.split(':').next().unwrap_or("").to_string()); };
+    let mut look = |n: &Node| if let Some(rest) = n.props.icon().strip_prefix("custom:") { families.insert(rest.split(':').next().unwrap_or("").to_string()); };
     for page in &project.pages { page.root.walk(&mut look); }
     for c in &project.components { c.root.walk(&mut look); }
     let fonts: BTreeMap<String, String> = families.into_iter().filter_map(|f| {
@@ -1615,11 +1615,11 @@ fn nav_bar(project: &mut Project, files: &BTreeMap<String, String>, page_ids: &H
 }
 
 fn first_text(n: &Node) -> Option<String> {
-    first_text_node(n).map(|t| t.props.text.clone())
+    first_text_node(n).map(|t| t.props.text().clone())
 }
 
 fn first_text_node(n: &Node) -> Option<&Node> {
-    if n.kind == Kind::Text && !n.props.text.is_empty() { return Some(n); }
+    if n.kind == Kind::Text && !n.props.text().is_empty() { return Some(n); }
     n.children.iter().find_map(first_text_node)
 }
 
@@ -1639,7 +1639,7 @@ mod tests {
         assert_eq!(project.pages.len(), original.pages.len());
         assert_eq!(report.pages, original.pages.len());
         assert_eq!(project.components.len(), original.components.len());
-        let texts = |p: &Project| { let mut t = vec![]; for page in &p.pages { page.root.walk(&mut |n| if n.kind == Kind::Text { t.push(n.props.text.clone()) }); } t.sort(); t };
+        let texts = |p: &Project| { let mut t = vec![]; for page in &p.pages { page.root.walk(&mut |n| if n.kind == Kind::Text { t.push(n.props.text().clone()) }); } t.sort(); t };
         assert_eq!(texts(&project), texts(&original));
         assert!(report.widgets > 10);
     }
@@ -1675,7 +1675,7 @@ mod tests {
         // "[appOnBoard item -> title]", in a list marked for the builder's template-and-copies view.
         let list = &home.root.children[1];
         assert_eq!(list.props.spec.get("generator").map(String::as_str), Some("appOnBoard"));
-        assert_eq!(list.children[0].props.text, "[appOnBoard item -> title]");
+        assert_eq!(list.children[0].props.text(), "[appOnBoard item -> title]");
         assert!(project.show_nav_bar && home.nav_item.as_ref().is_some_and(|i| i.label == "Home"));
         assert_eq!(project.settings.get("navbar.style").map(String::as_str), Some("Floating Nav Bar"));
         assert_eq!(project.settings.get("navbar.order").unwrap(), &serde_json::to_string(&[other.id, home.id]).unwrap());
@@ -1697,8 +1697,8 @@ mod tests {
         let mut found = None;
         project.pages[0].root.walk(&mut |n| if n.kind == Kind::Wrap { found = Some(n.props.clone()) });
         let p = found.expect("the Wrap");
-        let f = &p.form;
-        assert_eq!((p.spacing, f.run_spacing, f.wrap_alignment.as_str(), f.run_alignment.as_str(), f.wrap_cross.as_str(), f.wrap_vertical, f.vertical_up, f.clip.as_str()),
+        let f = p.form();
+        assert_eq!((p.spacing(), f.run_spacing, f.wrap_alignment.as_str(), f.run_alignment.as_str(), f.wrap_cross.as_str(), f.wrap_vertical, f.vertical_up, f.clip.as_str()),
             (6.0, 4.0, "Space Between", "Center", "End", true, true, "Anti Alias"));
     }
 
@@ -1727,12 +1727,12 @@ mod tests {
         let bar = page.app_bar.as_ref().unwrap();
         assert!(bar.title.is_empty());
         assert_eq!(bar.toolbar_height, Some(0.0));
-        assert_eq!(page.root.props.cross_axis, CrossAxis::Center);
+        assert_eq!(page.root.props.cross_axis(), CrossAxis::Center);
         let image = &page.root.children[0].props;
         assert_eq!((image.width_mode, image.width, image.height_mode), (SizeMode::Fixed, 175.0, SizeMode::Auto));
         // A Font Awesome 5 name keeps its code point (62000 = f230), which the 6 font draws.
-        assert_eq!(page.root.children[1].props.icon, "fas:redoAlt:f230");
-        assert_eq!(page.root.children[2].props.icon, "custom:MyFlutterApp:e801:crownn");
+        assert_eq!(page.root.children[1].props.icon(), "fas:redoAlt:f230");
+        assert_eq!(page.root.children[2].props.icon(), "custom:MyFlutterApp:e801:crownn");
     }
 
     #[test]

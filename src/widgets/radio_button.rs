@@ -56,7 +56,7 @@ static PROPS: [PropSpec; 31] = [
     options::OPTIONS,
     // Not `value`: the stored `value` is another field (a number).
     PropSpec { name: "initialValue", label: "Initial Option", ty: PropType::Text, optional: false, help: "the option chosen at the start; empty for none", binding: None, fields: &["form.initial_option"],
-        get: |p| json!(p.form.initial_option), set: |p, v| { p.form.initial_option = from("initialValue", v)?; Ok(()) } },
+        get: |p| json!(p.form().initial_option), set: |p, v| { p.form_mut().initial_option = from("initialValue", v)?; Ok(()) } },
     PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE },
     FONT_FAMILY,
     FONT_WEIGHT,
@@ -99,7 +99,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     options::define_options(ui, ctx);
     ui.separator();
     let p = &mut *ctx.props;
-    let f = &mut *p.form;
+    let f = p.form_mut();
     ui.label(RichText::new("Initial Option").color(MUTED).size(12.5));
     ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut f.initial_option).vertical_align(egui::Align::Center));
     crate::right::text_block(ui, k, id, p, ctx.theme, ctx.bindings, ctx.choices, Some("Radio Button Text Style"));
@@ -118,7 +118,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg_callback("onChanged", head, body)
         .arg("radioButtonColor", g.spec_color(p, k, "selected_color").unwrap_or_else(|| "null".into()))
         .arg("direction", format!("Axis.{}", if ws::text(p, k, "axis") == "Horizontal" { "horizontal" } else { "vertical" }))
-        .arg_if(!p.form.initial_option.trim().is_empty(), "initialValue", || dart_str(p.form.initial_option.trim()));
+        .arg_if(!p.form().initial_option.trim().is_empty(), "initialValue", || dart_str(p.form().initial_option.trim()));
     // 0x46ca64: the focus border goes to the radio button's own focus parameters.
     if let Some(f) = n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
         for line in focus_border_props_named(f, "focusBorder", "focusBorderRadius", "focusBorderPadding") {
@@ -127,7 +127,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         }
         c = c.arg_if(!f.border_text, "showBorderAroundRadioButtonAndText", || "false".into());
     }
-    c.arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style }))
+    c.arg("textStyle", g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() }))
         .arg_if(ws::on(p, k, "selected.custom"), "selectedTextStyle", || g.spec_style(p, k, "selected"))
         .arg_if(g.spec_color(p, k, "unselected_color").is_some(), "inactiveRadioButtonColor", || g.spec_color(p, k, "unselected_color").unwrap_or_default())
         // Option Height, Option Width and Option Spacing, or their variables (⚙ "height", "width", "spacing": each
@@ -157,7 +157,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::forms::{self as f, Dart};
     use crate::layout::style::BODY_MEDIUM;
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options.clone());
+    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options().clone());
     let sel = selected(f::rt_val(cx, n).and_then(|v| v.sel), &options, d.get("initialValue").and_then(f::dart_string));
     let style = d.get("textStyle").unwrap_or("").to_string();
     let selected_style = d.get("selectedTextStyle").map(str::to_string);
@@ -187,7 +187,7 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) 
     let p = &n.props;
     let k = Kind::RadioButton;
     let s = r.s;
-    let sel = r.rt(n.id).and_then(|v| v.sel).or_else(|| p.options.iter().position(|o| !p.form.initial_option.is_empty() && *o == p.form.initial_option));
+    let sel = r.rt(n.id).and_then(|v| v.sel).or_else(|| p.options().iter().position(|o| !p.form().initial_option.is_empty() && *o == p.form().initial_option));
     let on = sel == Some(part as usize);
     let dim = if ws::on(p, k, "disable") { 0.45 } else { 1.0 };
     let col = if on { r.sc(p, k, "selected_color") } else { r.sc(p, k, "unselected_color") };

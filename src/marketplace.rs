@@ -110,9 +110,9 @@ fn used_components(project: &Project, roots: &[&Node]) -> Vec<Component> {
     let mut queue: Vec<Node> = roots.iter().map(|n| (*n).clone()).collect();
     while let Some(n) = queue.pop() {
         n.walk(&mut |x| {
-            if x.kind == Kind::ComponentRef && !ids.contains(&x.props.component) {
-                ids.push(x.props.component);
-                if let Some(c) = project.components.iter().find(|c| c.id == x.props.component) { queue.push(c.root.clone()); }
+            if x.kind == Kind::ComponentRef && !ids.contains(&x.props.component()) {
+                ids.push(x.props.component());
+                if let Some(c) = project.components.iter().find(|c| c.id == x.props.component()) { queue.push(c.root.clone()); }
             }
         });
     }
@@ -185,7 +185,7 @@ pub fn draw_preview(painter: &egui::Painter, area: egui::Rect, item: &Item, them
 /// `name`, with the components it uses added to the project.
 pub fn new_component(item: &Item, project: &mut Project, name: &str) -> Option<u64> {
     let Content::Node(node) = &item.content else { return None };
-    let main = item.components.iter().find(|c| node.kind == Kind::ComponentRef && c.id == node.props.component)?;
+    let main = item.components.iter().find(|c| node.kind == Kind::ComponentRef && c.id == node.props.component())?;
     for c in item.components.iter().filter(|c| c.id != main.id) {
         if project.components.iter().all(|have| have.id != c.id) { project.components.push(c.clone()); }
     }
@@ -336,7 +336,7 @@ pub fn import_flutterflow_into(library: &Path, archive: &Path) -> Result<Importe
         // Placed in a page, the component is an instance of itself, its parameters at their defaults.
         let mut uses = used_components(&project, &[&root]);
         uses.push(c.clone());
-        root = Node::new(Kind::ComponentRef).with(|p| p.component = c.id);
+        root = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = c.id);
         root.name = c.name.clone();
         add(&mut items, item(ItemKind::Component, &c.name, &description, Content::Node(root), uses));
     }
@@ -388,7 +388,7 @@ mod tests {
         let mut original = project_from_template("Travel App", "Round Trip");
         // A component used by a page, to see it carried along.
         let card = Component { id: new_id(), name: "PlaceCard".into(), root: Node::new(Kind::Container) };
-        original.pages[0].root.children.push(Node::new(Kind::ComponentRef).with(|p| p.component = card.id));
+        original.pages[0].root.children.push(Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = card.id));
         original.components.push(card);
         let archive = dir.join("round-trip_yamls.zip");
         std::fs::write(&archive, crate::project_yaml::zip(&crate::project_yaml::files(&original))).unwrap();

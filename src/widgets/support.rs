@@ -76,8 +76,8 @@ pub fn component_imports(root: &Node, declared: &BTreeSet<&'static str>) -> (Str
 pub fn referenced_components(root: &Node) -> HashSet<u64> {
     let mut referenced = HashSet::new();
     root.walk(&mut |node| {
-        if node.kind == Kind::ComponentRef { referenced.insert(node.props.component); }
-        if node.kind == Kind::ListView && node.props.list_view.show_empty { referenced.insert(node.props.list_view.empty_component); }
+        if node.kind == Kind::ComponentRef { referenced.insert(node.props.component()); }
+        if node.kind == Kind::ListView && node.props.list_view().show_empty { referenced.insert(node.props.list_view().empty_component); }
     });
     referenced
 }

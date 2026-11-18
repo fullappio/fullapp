@@ -154,9 +154,9 @@ pub(crate) mod tests {
                 done.push(format!("{name}: {key} no longer the current time (« {} » unset: it changes from run to run)", n.props.bindings[&key].name));
                 n.props.bindings.remove(&key);
             }
-            if !crate::icon_picker::known(&n.props.icon) {
-                done.push(format!("{name}: icon « {} », which doesn't exist, cleared", n.props.icon));
-                n.props.icon.clear();
+            if !crate::icon_picker::known(n.props.icon()) {
+                done.push(format!("{name}: icon « {} », which doesn't exist, cleared", n.props.icon()));
+                n.props.icon_mut().clear();
             }
         };
         for page in &mut p.pages {
@@ -263,8 +263,8 @@ pub(crate) mod tests {
         fn walk(project: &Project, n: &Node, uses: &mut HashMap<u64, usize>, out: &mut Vec<(u64, Kind)>, depth: usize) {
             out.push((n.id, n.kind));
             if n.kind == Kind::ComponentRef && depth < 8 {
-                *uses.entry(n.props.component).or_default() += 1;
-                if let Some(c) = project.components.iter().find(|c| c.id == n.props.component) {
+                *uses.entry(n.props.component()).or_default() += 1;
+                if let Some(c) = project.components.iter().find(|c| c.id == n.props.component()) {
                     walk(project, &c.root, uses, out, depth + 1);
                 }
             }
@@ -299,7 +299,7 @@ pub(crate) mod tests {
             one.components = vec![];
             let mut page = crate::model::Page::new("one");
             let mut image = Node::new(Kind::Image);
-            image.props.image_path = source.clone();
+            *image.props.image_path_mut() = source.clone();
             page.root.children.push(image);
             one.pages.push(page);
             one.assets = vec![];
@@ -746,7 +746,7 @@ pub(crate) mod tests {
         c.root.children.push(Node::new(Kind::Text));
         let inner = c.root.children[0].id;
         p.components.push(c);
-        let instance = || { let mut n = Node::new(Kind::ComponentRef); n.props.component = 77; n };
+        let instance = || { let mut n = Node::new(Kind::ComponentRef); *n.props.component_mut() = 77; n };
         let mut page = crate::model::Page::new("P");
         page.root.children = vec![instance(), instance()];
         let nodes = measured_nodes(&p, &page);

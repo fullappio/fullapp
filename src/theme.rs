@@ -551,9 +551,9 @@ fn font(ui: &mut Ui, label: &str, value: &mut String) {
 pub fn apply_widget_defaults(project: &Project, node: &mut Node) {
     let prefix = format!("theme.widget.{}", node.kind.label());
     if let Some(radius) = project.settings.get(&format!("{prefix}.radius")).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()) {
-        node.props.radius = radius.clamp(0.0, 100.0);
+        *node.props.radius_mut() = radius.clamp(0.0, 100.0);
     }
     if let Some(color) = project.settings.get(&format!("{prefix}.background")) {
-        node.props.fill = ColorRef::theme(color);
+        *node.props.fill_mut() = ColorRef::theme(color);
     }
 }

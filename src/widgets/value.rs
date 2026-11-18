@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 /// The value as a double: Initial Value's variable, or the one the page keeps in `_ffValues`.
 pub(super) fn double(g: &Gen, n: &Node) -> String {
-    crate::bindings::dart_value(g.project, &n.props, "value").unwrap_or_else(|| format!("((_ffValues['{}'] as num?)?.toDouble() ?? {})", n.id, n.props.value))
+    crate::bindings::dart_value(g.project, &n.props, "value").unwrap_or_else(|| format!("((_ffValues['{}'] as num?)?.toDouble() ?? {})", n.id, n.props.value()))
 }
 
 /// The callback keeping the new value (`variable`) as `Arg::Callback`: its head and its body, which runs the On

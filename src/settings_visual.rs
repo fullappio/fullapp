@@ -949,7 +949,7 @@ mod tests {
             .find(|n| n.kind == Kind::Text)
             .unwrap();
         let target_id = target.id;
-        target.props.text = "Tour target".into();
+        *target.props.text_mut() = "Tour target".into();
         click(&ctx, &mut app, size, "Tour target");
         click(&ctx, &mut app, size, "Confirm");
         let component = Component {
@@ -1057,13 +1057,13 @@ mod tests {
             ColorRef::Custom([0x12, 0xAB, 0x34, 255])
         );
         let mut p = Project::blank("Settings Preview");
-        p.pages[0].root = Node::new(Kind::Text).with(|props| props.text = "HOME VIEW".into());
+        p.pages[0].root = Node::new(Kind::Text).with(|props| *props.text_mut() = "HOME VIEW".into());
         p.pages[0].nav_item = Some(NavItem {
             label: "Home".into(),
             icon: "home".into(),
         });
         let mut second = Page::new("SavedPage");
-        second.root = Node::new(Kind::Text).with(|props| props.text = "SAVED VIEW".into());
+        second.root = Node::new(Kind::Text).with(|props| *props.text_mut() = "SAVED VIEW".into());
         second.nav_item = Some(NavItem {
             label: "Saved".into(),
             icon: "favorite".into(),

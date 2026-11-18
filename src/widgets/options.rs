@@ -8,7 +8,7 @@ use super::panel::PanelCtx;
 use super::{from, PropSpec, PropType};
 use crate::app::{LUCIDE_X, MUTED};
 use crate::codegen::Gen;
-use crate::model::{Node, Props, Trigger, VarType};
+use crate::model::{Node, WidgetProps, Trigger, VarType};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Stroke, Ui};
 use serde_json::json;
 
@@ -16,17 +16,17 @@ use serde_json::json;
 pub(super) const OPTIONS: PropSpec = PropSpec { name: "options", label: "Define Options", ty: PropType::Object, optional: false,
     help: "the written options, a list of texts; a list variable can give them instead (binding \"options\"); each option's ⚙ is binding \"option_0\", \"option_1\"…",
     binding: Some("options"), fields: &["options"],
-    get: |p| json!(p.options), set: |p, v| { p.options = from("options", v)?; Ok(()) } };
+    get: |p| json!(p.options()), set: |p, v| { *p.options_mut() = from("options", v)?; Ok(()) } };
 
 /// "Define Options" from a list variable (its ⚙), else the written options, as Dart: `[…]` of `written`.
-pub(super) fn options_code(g: &Gen, p: &Props, written: &[String]) -> String {
+pub(super) fn options_code(g: &Gen, p: &WidgetProps, written: &[String]) -> String {
     crate::bindings::dart_value(g.project, p, "options").unwrap_or_else(|| format!("[{}]", written.join(", ")))
 }
 
 /// The written options as Dart texts (each one translated when it has translations), or the variable set on one
 /// (its ⚙, "option_0", "option_1"…).
-pub(super) fn written(g: &Gen, p: &Props) -> Vec<String> {
-    p.options.iter().enumerate().map(|(i, o)| crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| g.text(o))).collect()
+pub(super) fn written(g: &Gen, p: &WidgetProps) -> Vec<String> {
+    p.options().iter().enumerate().map(|(i, o)| crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| g.text(o))).collect()
 }
 
 /// onChanged keeping the selected value in `_ffValues` then running the On Selected actions (and the On Changed
@@ -56,7 +56,7 @@ pub(super) fn options_from_variable(ui: &mut Ui, ctx: &mut PanelCtx) -> bool {
 /// Returns true when × was pressed.
 pub(super) fn option_field(ui: &mut Ui, ctx: &mut PanelCtx, i: usize) -> bool {
     let (id, bindings, choices) = (ctx.id, &mut *ctx.bindings, ctx.choices);
-    let option = &mut ctx.props.options[i];
+    let option = &mut ctx.props.options_mut()[i];
     let key: &'static str = ["option_0", "option_1", "option_2", "option_3", "option_4", "option_5", "option_6", "option_7", "option_8", "option_9"].get(i).copied().unwrap_or("option_n");
     let top = ui.cursor().min;
     let width = ui.available_width();
@@ -87,18 +87,19 @@ pub(super) fn add_option_clicked(ui: &mut Ui) -> bool {
 }
 
 /// A new option at the end: "Option N".
-pub(super) fn add_option(p: &mut Props) {
-    p.options.push(format!("Option {}", p.options.len() + 1));
+pub(super) fn add_option(p: &mut WidgetProps) {
+    let n = p.options().len() + 1;
+    p.options_mut().push(format!("Option {n}"));
 }
 
 /// The written options with ×, then "Add Option", unless a list variable gives them (RadioButton, CheckboxGroup).
 pub(super) fn define_options(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !options_from_variable(ui, ctx) {
         let mut remove = None;
-        for i in 0..ctx.props.options.len() {
+        for i in 0..ctx.props.options().len() {
             if option_field(ui, ctx, i) { remove = Some(i); }
         }
-        if let Some(i) = remove { ctx.props.options.remove(i); }
+        if let Some(i) = remove { ctx.props.options_mut().remove(i); }
         if add_option_clicked(ui) { add_option(ctx.props); }
     }
 }

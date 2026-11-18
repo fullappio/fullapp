@@ -79,11 +79,11 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let kind = if !p.spec.contains_key("type") && p.value != 1.0 && p.value != 0.0 { "Scale".to_string() } else { ws::text(p, k, "type") };
+    let kind = if !p.spec.contains_key("type") && p.value() != 1.0 && p.value() != 0.0 { "Scale".to_string() } else { ws::text(p, k, "type") };
     let animate = ws::on(p, k, "animate");
     let c = match kind.as_str() {
         "Scale" => {
-            let scale = g.number(p, "scale", if p.spec.contains_key("scale") || p.value == 0.0 { ws::num(p, k, "scale") } else { p.value });
+            let scale = g.number(p, "scale", if p.spec.contains_key("scale") || p.value() == 0.0 { ws::num(p, k, "scale") } else { p.value() });
             if animate {
                 Call::new("AnimatedScale").inline(format!("scale: {scale:.2}")).inline("duration: const Duration(milliseconds: 300)")
             } else {
@@ -127,7 +127,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let k = n.kind;
     let child = super::aspect_ratio::one_child(cx, n);
     // As `code()` picks the kind and its values (the angle in radians written with five decimals).
-    let kind = if !p.spec.contains_key("type") && p.value != 1.0 && p.value != 0.0 { "Scale".to_string() } else { ws::text(p, k, "type") };
+    let kind = if !p.spec.contains_key("type") && p.value() != 1.0 && p.value() != 0.0 { "Scale".to_string() } else { ws::text(p, k, "type") };
     let alignment = || {
         let name = ALIGNMENTS.iter().find(|(label, _)| *label == ws::text(p, k, "origin")).map_or("center", |(_, name)| *name);
         let x = if name.ends_with("Left") { -1.0 } else if name.ends_with("Right") { 1.0 } else { 0.0 };
@@ -136,7 +136,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     };
     let (matrix, alignment) = match kind.as_str() {
         "Scale" => {
-            let s = if p.spec.contains_key("scale") || p.value == 0.0 { ws::num(p, k, "scale") } else { p.value } as f64;
+            let s = if p.spec.contains_key("scale") || p.value() == 0.0 { ws::num(p, k, "scale") } else { p.value() } as f64;
             ([s, 0.0, 0.0, s, 0.0, 0.0], alignment())
         }
         "Translate" => ([1.0, 0.0, 0.0, 1.0, ws::num(p, k, "dx") as f64, ws::num(p, k, "dy") as f64], None),

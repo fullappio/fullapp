@@ -69,57 +69,57 @@ fn set_component(name: &str, v: Value) -> Result<u64, String> {
 static PROPS: [PropSpec; 20] = [
     PropSpec { name: "separatorType", label: "List Separator Type", ty: PropType::Choice(SEPARATOR_NAMES), optional: false,
         help: "what separates the items: the spacing, or separatorComponent; a reorderable list has none", binding: None, fields: &["list_view.separator"],
-        get: |p| json!(name_of(&SEPARATORS, p.list_view.separator)), set: |p, v| { p.list_view.separator = named("separatorType", &SEPARATORS, v)?; Ok(()) } },
+        get: |p| json!(name_of(&SEPARATORS, p.list_view().separator)), set: |p, v| { p.list_view_mut().separator = named("separatorType", &SEPARATORS, v)?; Ok(()) } },
     PropSpec { name: "separatorComponent", label: "Component Name", ty: PropType::Integer, optional: true,
         help: "the id of the component between two items, while separatorType is component; null for none", binding: None, fields: &["list_view.separator_component"],
-        get: |p| component_value(p.list_view.separator_component), set: |p, v| { p.list_view.separator_component = set_component("separatorComponent", v)?; Ok(()) } },
+        get: |p| component_value(p.list_view().separator_component), set: |p, v| { p.list_view_mut().separator_component = set_component("separatorComponent", v)?; Ok(()) } },
     PropSpec { name: "separatorWidth", label: "Width", ty: PropType::Number, optional: true,
         help: "the separator component's width; null for its own", binding: Some("separator_width"), fields: &["list_view.separator_width"],
-        get: |p| json!(p.list_view.separator_width), set: |p, v| { p.list_view.separator_width = from("separatorWidth", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().separator_width), set: |p, v| { p.list_view_mut().separator_width = from("separatorWidth", v)?; Ok(()) } },
     PropSpec { name: "separatorHeight", label: "Height", ty: PropType::Number, optional: true,
         help: "the separator component's height; null for its own", binding: Some("separator_height"), fields: &["list_view.separator_height"],
-        get: |p| json!(p.list_view.separator_height), set: |p, v| { p.list_view.separator_height = from("separatorHeight", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().separator_height), set: |p, v| { p.list_view_mut().separator_height = from("separatorHeight", v)?; Ok(()) } },
     PropSpec { help: "the space between two items (a SizedBox along the axis) while separatorType is spacing", ..super::flex::SPACING },
     PropSpec { help: "the spacing as the list's padding before the first item and after the last too (not with a component separator)", ..super::flex::APPLY_TO_START_END },
     PropSpec { help: "the list's padding before the first item, while applyToStartEnd is off; null for none", ..super::flex::START_SPACING },
     PropSpec { help: "the list's padding after the last item, while applyToStartEnd is off; null for none", ..super::flex::END_SPACING },
     PropSpec { name: "startAtEnd", label: "Start at End", ty: PropType::Bool, optional: false,
         help: "opens scrolled to its end (one jump once built), the items in their order; not on an infinite-scroll list nor on a Scroll To Index target", binding: None,
-        fields: &["list_view.start_at_end"], get: |p| json!(p.list_view.start_at_end), set: |p, v| { p.list_view.start_at_end = from("startAtEnd", v)?; Ok(()) } },
+        fields: &["list_view.start_at_end"], get: |p| json!(p.list_view().start_at_end), set: |p, v| { p.list_view_mut().start_at_end = from("startAtEnd", v)?; Ok(()) } },
     PropSpec { name: "reorderable", label: "Reorderable", ty: PropType::Bool, optional: false,
         help: "items reordered by dragging (ReorderableListView.builder), its On Reorder actions reading Old / New Index; needs generated children, not with infinite scroll", binding: None,
-        fields: &["list_view.reorderable"], get: |p| json!(p.list_view.reorderable), set: |p, v| { p.list_view.reorderable = from("reorderable", v)?; Ok(()) } },
+        fields: &["list_view.reorderable"], get: |p| json!(p.list_view().reorderable), set: |p, v| { p.list_view_mut().reorderable = from("reorderable", v)?; Ok(()) } },
     PropSpec { name: "dragHandle", label: "Drag Handle", ty: PropType::Choice(DRAG_HANDLE_NAMES), optional: false,
         help: "how a reorderable item is grabbed: default (Flutter's drag handles), entireItem (anywhere on it), custom (dragHandleComponent at its end)", binding: None,
-        fields: &["list_view.drag_handle"], get: |p| json!(name_of(&DRAG_HANDLES, p.list_view.drag_handle)), set: |p, v| { p.list_view.drag_handle = named("dragHandle", &DRAG_HANDLES, v)?; Ok(()) } },
+        fields: &["list_view.drag_handle"], get: |p| json!(name_of(&DRAG_HANDLES, p.list_view().drag_handle)), set: |p, v| { p.list_view_mut().drag_handle = named("dragHandle", &DRAG_HANDLES, v)?; Ok(()) } },
     PropSpec { name: "dragHandleComponent", label: "Component Name", ty: PropType::Integer, optional: true,
         help: "the id of the component used as the drag handle, while dragHandle is custom; null for none", binding: None, fields: &["list_view.drag_component"],
-        get: |p| component_value(p.list_view.drag_component), set: |p, v| { p.list_view.drag_component = set_component("dragHandleComponent", v)?; Ok(()) } },
+        get: |p| component_value(p.list_view().drag_component), set: |p, v| { p.list_view_mut().drag_component = set_component("dragHandleComponent", v)?; Ok(()) } },
     PropSpec { name: "showEmptyListWidget", label: "Show Empty List Widget", ty: PropType::Bool, optional: false,
         help: "a generated list shows emptyListWidgetType while its list is empty", binding: None, fields: &["list_view.show_empty"],
-        get: |p| json!(p.list_view.show_empty), set: |p, v| { p.list_view.show_empty = from("showEmptyListWidget", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().show_empty), set: |p, v| { p.list_view_mut().show_empty = from("showEmptyListWidget", v)?; Ok(()) } },
     PropSpec { name: "emptyListWidgetType", label: "Widget Type", ty: PropType::Choice(EMPTY_TYPE_NAMES), optional: true,
         help: "the Empty List Widget: emptyListComponent or emptyListImage; null is component", binding: None, fields: &["list_view.empty_kind"],
-        get: |p| if p.list_view.empty_kind.is_empty() { Value::Null } else { choice_value(EMPTY_TYPES, &p.list_view.empty_kind) },
-        set: |p, v| { p.list_view.empty_kind = if v.is_null() { String::new() } else { choice_from("emptyListWidgetType", EMPTY_TYPES, v)? }; Ok(()) } },
+        get: |p| if p.list_view().empty_kind.is_empty() { Value::Null } else { choice_value(EMPTY_TYPES, &p.list_view().empty_kind) },
+        set: |p, v| { p.list_view_mut().empty_kind = if v.is_null() { String::new() } else { choice_from("emptyListWidgetType", EMPTY_TYPES, v)? }; Ok(()) } },
     PropSpec { name: "emptyListComponent", label: "Select Component", ty: PropType::Integer, optional: true,
         help: "the id of the component shown while the list is empty; null for none", binding: None, fields: &["list_view.empty_component"],
-        get: |p| component_value(p.list_view.empty_component), set: |p, v| { p.list_view.empty_component = set_component("emptyListComponent", v)?; Ok(()) } },
+        get: |p| component_value(p.list_view().empty_component), set: |p, v| { p.list_view_mut().empty_component = set_component("emptyListComponent", v)?; Ok(()) } },
     PropSpec { name: "emptyListImage", label: "Image Path", ty: PropType::Text, optional: false,
         help: "the image shown while the list is empty: a URL or an asset path", binding: None, fields: &["list_view.empty_image"],
-        get: |p| json!(p.list_view.empty_image), set: |p, v| { p.list_view.empty_image = from("emptyListImage", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_image), set: |p, v| { p.list_view_mut().empty_image = from("emptyListImage", v)?; Ok(()) } },
     PropSpec { name: "emptyListViewInBuilder", label: "View in UI Builder", ty: PropType::Bool, optional: false,
         help: "the canvas shows the Empty List Widget instead of the items", binding: None, fields: &["list_view.empty_view_in_builder"],
-        get: |p| json!(p.list_view.empty_view_in_builder), set: |p, v| { p.list_view.empty_view_in_builder = from("emptyListViewInBuilder", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_view_in_builder), set: |p, v| { p.list_view_mut().empty_view_in_builder = from("emptyListViewInBuilder", v)?; Ok(()) } },
     PropSpec { name: "emptyListWidth", label: "Width", ty: PropType::Number, optional: true,
         help: "the Empty List Widget's width (a SizedBox); null for its own", binding: None, fields: &["list_view.empty_width"],
-        get: |p| json!(p.list_view.empty_width), set: |p, v| { p.list_view.empty_width = from("emptyListWidth", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_width), set: |p, v| { p.list_view_mut().empty_width = from("emptyListWidth", v)?; Ok(()) } },
     PropSpec { name: "emptyListHeight", label: "Height", ty: PropType::Number, optional: true,
         help: "the Empty List Widget's height (a SizedBox); null for its own", binding: None, fields: &["list_view.empty_height"],
-        get: |p| json!(p.list_view.empty_height), set: |p, v| { p.list_view.empty_height = from("emptyListHeight", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_height), set: |p, v| { p.list_view_mut().empty_height = from("emptyListHeight", v)?; Ok(()) } },
     PropSpec { name: "emptyListCenter", label: "Center Component", ty: PropType::Bool, optional: false,
         help: "the Empty List Widget in a Center", binding: None, fields: &["list_view.empty_center"],
-        get: |p| json!(p.list_view.empty_center), set: |p, v| { p.list_view.empty_center = from("emptyListCenter", v)?; Ok(()) } },
+        get: |p| json!(p.list_view().empty_center), set: |p, v| { p.list_view_mut().empty_center = from("emptyListCenter", v)?; Ok(()) } },
 ];
 
 /// The Additional Properties fields of a ListView and a GridView (key, label, type, default, options, how a value is
@@ -205,7 +205,7 @@ fn component_name(components: &[(u64, String)], id: u64) -> String {
 fn separator(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (kind, id, choices, components) = (ctx.kind, ctx.id, ctx.choices, ctx.components);
     let bindings = &mut *ctx.bindings;
-    let lv = &mut *ctx.props.list_view;
+    let lv = ctx.props.list_view_mut();
     ui.label(RichText::new("List Separator Type").color(MUTED).size(12.5));
     let tip = if lv.reorderable { "Not supported for reorderable lists." } else { "Whether to separate items with fixed spacing or with a custom component." };
     ui.add_enabled_ui(!lv.reorderable, |ui| {
@@ -243,7 +243,7 @@ fn start_at_end_switch(ui: &mut Ui, ctx: &mut PanelCtx) {
         Some(host) => format!("Unavailable: {} is scrolled by index, because of a Scroll To Index action on {host}. Aligning the last item exactly with the bottom of the screen needs the other kind of scrolling, and a list can only use one. Remove that to turn this on.\n\n{start_help}", ctx.name),
         None => start_help.to_string(),
     };
-    let lv = &mut *ctx.props.list_view;
+    let lv = ctx.props.list_view_mut();
     ui.add_enabled_ui(ctx.index_host.is_none(), |ui| switch_line(ui, "Start at End", false, &mut lv.start_at_end)).inner.on_hover_text(&start_tip).on_disabled_hover_text(&start_tip);
 }
 
@@ -252,7 +252,7 @@ fn start_at_end_switch(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn reordering(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (kind, id, choices, components, paginated) = (ctx.kind, ctx.id, ctx.choices, ctx.components, ctx.paginated);
     let bindings = &mut *ctx.bindings;
-    let lv = &mut *ctx.props.list_view;
+    let lv = ctx.props.list_view_mut();
     let reorder_tip = if paginated { "Cannot enable reordering when infinite scrolling is enabled." } else { "Whether to allow reordering of items in the list.\n\nNote: This will not automatically persist the order of items in the list, but instead lets you define an \"On Reorder\" action to make any necessary changes yourself.\n\nOn Web or Desktop this will add drag handles, but on mobile the reorder is triggered by long pressing an item." };
     ui.add_enabled_ui(!paginated || lv.reorderable, |ui| switch_line(ui, "Reorderable", false, &mut lv.reorderable)).inner.on_hover_text(reorder_tip).on_disabled_hover_text(reorder_tip);
     if !lv.reorderable {
@@ -281,7 +281,7 @@ fn reordering(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// Center.
 fn empty_list_widget(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, components) = (ctx.id, ctx.components);
-    let lv = &mut *ctx.props.list_view;
+    let lv = ctx.props.list_view_mut();
     switch_line(ui, "Show Empty List Widget", false, &mut lv.show_empty);
     if !lv.show_empty {
         return;
@@ -319,7 +319,7 @@ pub fn issues(p: &Project, n: &Node) -> Vec<(u8, String)> {
     if n.kind != Kind::ListView {
         return vec![];
     }
-    let lv = &n.props.list_view;
+    let lv = n.props.list_view();
     let dynamic = n.inspector.dynamic.as_ref().is_some_and(|d| d.value.is_some());
     let paginated = n.inspector.backend.as_ref().is_some_and(|q| q.infinite_scroll);
     let mut v = vec![];
@@ -386,7 +386,7 @@ pub fn uses_scroll_direction_trigger(root: &Node) -> bool {
 /// positioned list, gets the jump to its end (wrapInStartAtEnd 0x45c628).
 pub fn starts_at_end_as_plain_list(project: &Project, n: &Node) -> bool {
     n.kind == Kind::ListView
-        && n.props.list_view.start_at_end
+        && n.props.list_view().start_at_end
         && !n.inspector.backend.as_ref().is_some_and(|q| q.infinite_scroll)
         && !crate::actions::uses_positioned_list(project, n)
 }
@@ -406,13 +406,13 @@ fn controlled(project: &Project, n: &Node) -> bool {
 /// Start / End Spacing on the list's axis, or `EdgeInsets.zero` when none is set.
 fn padding_code(g: &Gen, n: &Node) -> String {
     let p = &n.props;
-    let lv = &p.list_view;
+    let lv = p.list_view();
     let horizontal = crate::model::list_horizontal(n);
     if lv.apply_to_start_end && crate::model::list_separator_component(g.project, n).is_none() {
-        if p.spacing <= 0.0 && !p.bindings.contains_key("spacing") {
+        if p.spacing() <= 0.0 && !p.bindings.contains_key("spacing") {
             return "EdgeInsets.zero".into();
         }
-        return format!("EdgeInsets.symmetric({}: {:.1})", if horizontal { "horizontal" } else { "vertical" }, g.number(p, "spacing", p.spacing));
+        return format!("EdgeInsets.symmetric({}: {:.1})", if horizontal { "horizontal" } else { "vertical" }, g.number(p, "spacing", p.spacing()));
     }
     // A spacing set from a variable (its ⚙) is the variable, as a double (an Integer one too), as Items Spacing.
     let bound = |key: &str| crate::bindings::dart_value(g.project, p, key).map(|v| format!("({v}).toDouble()"));
@@ -430,7 +430,7 @@ fn padding_code(g: &Gen, n: &Node) -> String {
 /// (`width:` on a horizontal list); none without spacing. Reorderable lists have none.
 fn separator_code(g: &Gen, n: &Node) -> Option<String> {
     let p = &n.props;
-    if p.list_view.reorderable {
+    if p.list_view().reorderable {
         return None;
     }
     if let Some(component) = crate::model::list_separator_component(g.project, n) {
@@ -438,16 +438,16 @@ fn separator_code(g: &Gen, n: &Node) -> Option<String> {
             Some(var) => format!("({var}).toDouble()"),
             None => v.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".into()),
         };
-        return Some(format!("SizedBox(width: {}, height: {}, child: {}Widget({}))", dimension("separator_width", p.list_view.separator_width), dimension("separator_height", p.list_view.separator_height),
+        return Some(format!("SizedBox(width: {}, height: {}, child: {}Widget({}))", dimension("separator_width", p.list_view().separator_width), dimension("separator_height", p.list_view().separator_height),
             pascal(&component.name), super::component_ref::default_args(component)));
     }
-    (p.spacing > 0.0 || p.bindings.contains_key("spacing"))
-        .then(|| format!("SizedBox({}: {:.1})", if crate::model::list_horizontal(n) { "width" } else { "height" }, g.number(p, "spacing", p.spacing)))
+    (p.spacing() > 0.0 || p.bindings.contains_key("spacing"))
+        .then(|| format!("SizedBox({}: {:.1})", if crate::model::list_horizontal(n) { "width" } else { "height" }, g.number(p, "spacing", p.spacing())))
 }
 
 /// The Empty List Widget as code, with the generated list it watches.
 fn empty_list_widget_code(g: &mut Gen, n: &Node) -> Option<(String, String)> {
-    let lv = &n.props.list_view;
+    let lv = n.props.list_view();
     if !lv.show_empty { return None; }
     let (list, _) = g.dynamic_items(n)?;
     let mut widget = if lv.empty_kind == "Image" {
@@ -457,7 +457,7 @@ fn empty_list_widget_code(g: &mut Gen, n: &Node) -> Option<(String, String)> {
     } else {
         g.project.component(lv.empty_component)?;
         let mut node = Node::new(Kind::ComponentRef);
-        node.props.component = lv.empty_component;
+        *node.props.component_mut() = lv.empty_component;
         let start = g.out.len();
         g.node(&node, 0);
         g.out.split_off(start).trim().trim_end_matches(',').to_string()
@@ -486,7 +486,7 @@ enum Body {
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let body = match g.dynamic_items(n) {
         Some((list, item)) if crate::actions::uses_positioned_list(g.project, n) => Body::Positioned(list, item),
-        Some((list, item)) if n.props.list_view.reorderable => Body::Reorderable(list, item),
+        Some((list, item)) if n.props.list_view().reorderable => Body::Reorderable(list, item),
         _ => Body::Plain,
     };
     match empty_list_widget_code(g, n) {
@@ -668,7 +668,7 @@ fn wrapped(g: &mut Gen, n: &Node, ind: usize, body: &Body) -> Call {
 /// handle, a drag listener on the whole item or on a component at its end
 /// (internalGeneratedChildCode 0x423b5c).
 fn reorderable_list(g: &mut Gen, n: &Node, ind: usize, list: &str, variable: &str) -> Call {
-    let lv = &n.props.list_view;
+    let lv = n.props.list_view();
     let template = &n.children[0];
     let index = format!("{variable}Index");
     let project = g.project;
@@ -813,13 +813,13 @@ pub fn lower(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::{ScrollOffset, ViewportSpec};
     use crate::layout::tree::Positioned;
     let p = &n.props;
-    let lv = &p.list_view;
+    let lv = p.list_view();
     let horizontal = crate::model::list_horizontal(n);
     let axis = if horizontal { Axis::Horizontal } else { Axis::Vertical };
     let component_separator = crate::model::list_separator_component(cx.project, n).map(|c| c.id);
     // `padding_code`.
     let padding = if lv.apply_to_start_end && component_separator.is_none() {
-        let v = p.spacing.max(0.0) as f64;
+        let v = p.spacing().max(0.0) as f64;
         if horizontal { Edges::symmetric(v, 0.0) } else { Edges::symmetric(0.0, v) }
     } else {
         let (start, end) = (lv.start_spacing.unwrap_or(0.0) as f64, lv.end_spacing.unwrap_or(0.0) as f64);
@@ -835,8 +835,8 @@ pub fn lower(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
                 let leaf = crate::layout::scrolling::component_leaf(cx, component);
                 let (w, h) = (lv.separator_width.map(|v| v as f64), lv.separator_height.map(|v| v as f64));
                 children.push(compose::sized_box(&mut cx.tree, w, h, Some(leaf)));
-            } else if p.spacing > 0.0 {
-                let v = Some(p.spacing as f64);
+            } else if p.spacing() > 0.0 {
+                let v = Some(p.spacing() as f64);
                 children.push(if horizontal { compose::sized_box(&mut cx.tree, v, None, None) } else { compose::sized_box(&mut cx.tree, None, v, None) });
             }
         }
@@ -919,11 +919,11 @@ mod tests {
         set(&mut p, rid, json!({ "reorderable": true, "dragHandle": "custom", "dragHandleComponent": grip, "startAtEnd": true })).unwrap();
         set(&mut p, eid, json!({ "showEmptyListWidget": true, "emptyListWidgetType": "image", "emptyListImage": "https://example.com/e.png", "emptyListHeight": 80,
             "emptyListCenter": true, "startSpacing": 10, "endSpacing": 4 })).unwrap();
-        let lv = p.pages[0].root.find(sid).unwrap().props.list_view.clone();
+        let lv = p.pages[0].root.find(sid).unwrap().props.list_view().clone();
         assert_eq!((lv.separator, lv.separator_component, lv.separator_width, lv.separator_height, lv.apply_to_start_end), (SeparatorType::Component, divider, None, Some(12.0), true));
-        let lv = p.pages[0].root.find(rid).unwrap().props.list_view.clone();
+        let lv = p.pages[0].root.find(rid).unwrap().props.list_view().clone();
         assert_eq!((lv.reorderable, lv.drag_handle, lv.drag_component, lv.start_at_end), (true, DragHandle::Custom, grip, true));
-        let lv = p.pages[0].root.find(eid).unwrap().props.list_view.clone();
+        let lv = p.pages[0].root.find(eid).unwrap().props.list_view().clone();
         assert_eq!((lv.show_empty, lv.empty_kind.as_str(), lv.empty_height, lv.empty_center), (true, "Image", Some(80.0), true));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("].divide(SizedBox(width: null, height: 12.0, child: ItemDividerWidget())),"), "{code}");
@@ -940,8 +940,8 @@ mod tests {
         // Null takes a component and the widget type back out; a wrong name is refused with the choices.
         set(&mut p, sid, json!({ "separatorComponent": null })).unwrap();
         set(&mut p, eid, json!({ "emptyListWidgetType": null })).unwrap();
-        assert_eq!(p.pages[0].root.find(sid).unwrap().props.list_view.separator_component, 0);
-        assert_eq!(p.pages[0].root.find(eid).unwrap().props.list_view.empty_kind, "");
+        assert_eq!(p.pages[0].root.find(sid).unwrap().props.list_view().separator_component, 0);
+        assert_eq!(p.pages[0].root.find(eid).unwrap().props.list_view().empty_kind, "");
         let e = set(&mut p, rid, json!({ "dragHandle": "grip" })).unwrap_err();
         assert!(e.contains("\"dragHandle\" is one of default, entireItem, custom"), "{e}");
         let e = set(&mut p, sid, json!({ "separatorType": "line" })).unwrap_err();
@@ -978,18 +978,18 @@ mod tests {
         let bind = |n: &mut Node, key: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap()); };
         let texts = || vec![Node::new(Kind::Text), Node::new(Kind::Text)];
         let mut separated = Node::new(Kind::ListView).kids(texts());
-        separated.props.list_view.separator = SeparatorType::Component;
-        separated.props.list_view.separator_component = 4501;
+        separated.props.list_view_mut().separator = SeparatorType::Component;
+        separated.props.list_view_mut().separator_component = 4501;
         bind(&mut separated, "separator_height");
         let mut reorderable = Node::new(Kind::ListView).kids(texts());
         generated(&mut reorderable);
-        reorderable.props.list_view.reorderable = true;
-        reorderable.props.list_view.show_empty = true;
-        reorderable.props.list_view.empty_component = 4502;
+        reorderable.props.list_view_mut().reorderable = true;
+        reorderable.props.list_view_mut().show_empty = true;
+        reorderable.props.list_view_mut().empty_component = 4502;
         let mut positioned = Node::new(Kind::ListView).kids(texts());
         generated(&mut positioned);
-        positioned.props.list_view.show_empty = true;
-        positioned.props.list_view.empty_component = 4502;
+        positioned.props.list_view_mut().show_empty = true;
+        positioned.props.list_view_mut().empty_component = 4502;
         let target = positioned.id;
         let mut outer = Node::new(Kind::ListView).kids(vec![positioned]);
         outer.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(VarType::Boolean, "true"));

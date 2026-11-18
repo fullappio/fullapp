@@ -63,9 +63,9 @@ pub(crate) fn scaffold_fixture() -> crate::model::Project {
     let mut safe = Page::new("SafePage");
     let mut edge = Page::new("EdgePage");
     for page in [&mut safe, &mut edge] {
-        page.root.children = vec![Node::new(Kind::Text).with(|p| { p.text = page.name.clone(); p.font_size = 24.0; }),
-            Node::new(Kind::TextField).with(|p| p.hint = "Keyboard check".into()),
-            Node::new(Kind::Button).with(|p| p.text = "Back".into()).on_tap(Action::NavigateBack)];
+        page.root.children = vec![Node::new(Kind::Text).with(|p| { *p.text_mut() = page.name.clone(); *p.font_size_mut() = 24.0; }),
+            Node::new(Kind::TextField).with(|p| *p.hint_mut() = "Keyboard check".into()),
+            Node::new(Kind::Button).with(|p| *p.text_mut() = "Back".into()).on_tap(Action::NavigateBack)];
     }
     edge.safe_area = false;
     edge.hide_keyboard_on_tap = false;
@@ -73,16 +73,16 @@ pub(crate) fn scaffold_fixture() -> crate::model::Project {
     project.pages[0].exclude_background_dismiss_from_accessibility = true;
     project.pages[0].disable_android_back_button = true;
     project.pages[0].disable_resize_to_avoid_bottom_inset = true;
-    project.pages[0].root.children = vec![Node::new(Kind::Text).with(|p| { p.text = "Scaffold options".into(); p.font_size = 24.0; }),
-        Node::new(Kind::TextField).with(|p| p.hint = "Keyboard check".into()),
-        Node::new(Kind::Button).with(|p| p.text = "Open safe page".into()).on_tap(Action::NavigateTo { page: safe.id }),
-        Node::new(Kind::Button).with(|p| p.text = "Open edge page".into()).on_tap(Action::NavigateTo { page: edge.id })];
+    project.pages[0].root.children = vec![Node::new(Kind::Text).with(|p| { *p.text_mut() = "Scaffold options".into(); *p.font_size_mut() = 24.0; }),
+        Node::new(Kind::TextField).with(|p| *p.hint_mut() = "Keyboard check".into()),
+        Node::new(Kind::Button).with(|p| *p.text_mut() = "Open safe page".into()).on_tap(Action::NavigateTo { page: safe.id }),
+        Node::new(Kind::Button).with(|p| *p.text_mut() = "Open edge page".into()).on_tap(Action::NavigateTo { page: edge.id })];
     project.pages.extend([safe, edge]);
     for mask in 0..16 {
         let mut page = Page::new(&format!("Mask{mask}Page"));
         page.safe_area = false;
         page.safe_area_edges = Some(SafeAreaEdges { left: mask & 1 != 0, top: mask & 2 != 0, right: mask & 4 != 0, bottom: mask & 8 != 0 });
-        page.root.children = vec![Node::new(Kind::Text).with(|p| { p.text = format!("Independent edges {mask}"); p.font_size = 24.0; })];
+        page.root.children = vec![Node::new(Kind::Text).with(|p| { *p.text_mut() = format!("Independent edges {mask}"); *p.font_size_mut() = 24.0; })];
         project.pages.push(page);
     }
     project
@@ -106,11 +106,11 @@ pub(crate) fn component_parameters_fixture() -> crate::model::Project {
     let binding = |id, name:&str, ty| {
         let mut b = Binding::new(Source::ComponentParameter, name); b.page=Some(id); b.ty=Some(ty); b
     };
-    let mut text = Node::new(Kind::Text); text.props.text="Unresolved parameter".into();
+    let mut text = Node::new(Kind::Text); *text.props.text_mut()="Unresolved parameter".into();
     text.props.bindings.insert("text".into(),binding(component.id,"title",VarType::String));
     let mut box_node = Node::new(Kind::Container).with(|p| {
         p.width_mode=SizeMode::Fixed; p.height_mode=SizeMode::Fixed; p.width=80.0; p.height=12.0;
-        p.fill=ColorRef::Custom([75,57,239,255]);
+        *p.fill_mut()=ColorRef::Custom([75,57,239,255]);
     });
     box_node.props.bindings.insert("width".into(),binding(component.id,"cardWidth",VarType::Double));
     let mut height = Binding::new(Source::DesignToken,"spacingOptions");
@@ -118,7 +118,7 @@ pub(crate) fn component_parameters_fixture() -> crate::model::Project {
     height.args.insert("index".into(),Input::literal(VarType::Integer,"1"));
     box_node.props.bindings.insert("height".into(),height);
     component.root.children=vec![text,box_node];
-    let instance = |name:&str| { let mut n=Node::new(Kind::ComponentRef); n.name=name.into(); n.props.component=component.id; n };
+    let instance = |name:&str| { let mut n=Node::new(Kind::ComponentRef); n.name=name.into(); *n.props.component_mut()=component.id; n };
     let mut first=instance("FirstInstance");
     first.inspector.component_arguments.insert("title".into(),Input::literal(VarType::String,"First component"));
     first.inspector.component_arguments.insert("cardWidth".into(),Input::literal(VarType::Double,"140"));
@@ -135,7 +135,7 @@ pub(crate) fn component_parameters_fixture() -> crate::model::Project {
         nested.inspector.component_arguments.insert(name.into(),value);
     }
     wrapper.root.children.push(nested);
-    let mut outer=Node::new(Kind::ComponentRef); outer.name="NestedInstance".into(); outer.props.component=wrapper.id;
+    let mut outer=Node::new(Kind::ComponentRef); outer.name="NestedInstance".into(); *outer.props.component_mut()=wrapper.id;
     outer.inspector.component_arguments.insert("title".into(),Input::literal(VarType::String,"Nested component"));
     outer.inspector.component_arguments.insert("cardWidth".into(),Input::literal(VarType::Double,"260"));
     project.components=vec![component,wrapper];
@@ -153,7 +153,7 @@ pub(crate) fn opacity_fixture() -> crate::model::Project {
     let mut sample = Node::new(Kind::Container).with(|p| {
         p.width_mode = SizeMode::Fixed; p.width = 160.0;
         p.height_mode = SizeMode::Fixed; p.height = 100.0;
-        p.fill = ColorRef::Custom([220, 40, 40, 255]);
+        *p.fill_mut() = ColorRef::Custom([220, 40, 40, 255]);
         p.opacity.value.variable = Some(Box::new(Binding::new(Source::AppState, "alpha")));
         p.opacity.set_animated(true);
         p.opacity.animation.as_mut().unwrap().duration.variable = Some(Box::new(Binding::new(Source::AppState, "fadeDuration")));
@@ -163,17 +163,17 @@ pub(crate) fn opacity_fixture() -> crate::model::Project {
     let static_sample = Node::new(Kind::Container).with(|p| {
         p.width_mode = SizeMode::Fixed; p.width = 160.0;
         p.height_mode = SizeMode::Fixed; p.height = 60.0;
-        p.fill = ColorRef::Custom([40, 80, 220, 255]);
+        *p.fill_mut() = ColorRef::Custom([40, 80, 220, 255]);
         p.opacity.value.value = "0.25".into();
     });
     project.pages[0].app_bar = None;
-    project.pages[0].root.children = vec![Node::new(Kind::Text).with(|p| p.text = "Opacity probe".into()), sample, static_sample,
-        Node::new(Kind::Button).with(|p| p.text = "Fade to zero".into()).on_tap(Action::UpdateAppState { variable: "alpha".into(), op: StateOp::Set, value: "0.0".into(), index: String::new() }),
-        Node::new(Kind::Button).with(|p| p.text = "Restore opacity".into()).on_tap(Action::UpdateAppState { variable: "alpha".into(), op: StateOp::Set, value: "1.0".into(), index: String::new() })];
+    project.pages[0].root.children = vec![Node::new(Kind::Text).with(|p| *p.text_mut() = "Opacity probe".into()), sample, static_sample,
+        Node::new(Kind::Button).with(|p| *p.text_mut() = "Fade to zero".into()).on_tap(Action::UpdateAppState { variable: "alpha".into(), op: StateOp::Set, value: "0.0".into(), index: String::new() }),
+        Node::new(Kind::Button).with(|p| *p.text_mut() = "Restore opacity".into()).on_tap(Action::UpdateAppState { variable: "alpha".into(), op: StateOp::Set, value: "1.0".into(), index: String::new() })];
     let mut page = Page::new("PageOpacity");
     page.opacity.value.variable = Some(Box::new(Binding::new(Source::AppState, "alpha")));
     page.opacity.set_animated(true);
-    page.root.children.push(Node::new(Kind::Text).with(|p| p.text = "Page opacity probe".into()));
+    page.root.children.push(Node::new(Kind::Text).with(|p| *p.text_mut() = "Page opacity probe".into()));
     project.pages.push(page);
     project
 }
@@ -641,7 +641,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                 use crate::model::*;
                 let mut root = Node::new(Kind::Column);
                 let mut text = Node::new(Kind::Text);
-                text.props.text = "Actual component content".into();
+                *text.props.text_mut() = "Actual component content".into();
                 root.children.push(text);
                 let component = Component { id: new_id(), name: "DetailsSheet".into(), root };
                 let mut call = crate::actions::new_call(crate::actions::def("bottom_sheet").unwrap());
@@ -721,7 +721,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                 if name.contains("google") { app.project.settings.insert("navbar.style".into(), "Google Nav Bar".into()); }
                 if name.contains("floating") { app.project.settings.insert("navbar.style".into(), "Floating Nav Bar".into()); }
                 if name.starts_with("General-Tours-") && name != "General-Tours-empty" {
-                    let component = crate::model::Component { id: crate::model::new_id(), name: "WelcomeContent".into(), root: crate::model::Node::new(crate::model::Kind::Text).with(|props| { props.text = "Explore your app".into(); props.font_size = 18.0; }) };
+                    let component = crate::model::Component { id: crate::model::new_id(), name: "WelcomeContent".into(), root: crate::model::Node::new(crate::model::Kind::Text).with(|props| { *props.text_mut() = "Explore your app".into(); *props.font_size_mut() = 18.0; }) };
                     let tour = crate::settings_visual::Tour { name: "Welcome Walkthrough".into(), description: "Discover the main features".into(), page: app.project.pages[0].id, steps: vec![crate::settings_visual::TourStep { target: app.project.pages[0].root.children.first().map(|n| n.id).unwrap_or(app.project.pages[0].root.id), content: component.id, ..Default::default() }], ..Default::default() };
                     app.project.components.push(component);
                     if name != "General-Tours-list" {
@@ -872,9 +872,9 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             if name == "Theme-Dark" { app.schema.theme_dark = true; app.canvas_dark = true; }
             if name.starts_with("Parity-") {
                 let mut style = crate::theme_widgets::create(&app.project, crate::model::Kind::Button);
-                style.props.radius = 12.0;
-                style.props.fill = crate::model::ColorRef::theme("Primary");
-                let mut button = crate::model::Node::new(crate::model::Kind::Button).with(|p| p.text = "Continue".into());
+                *style.props.radius_mut() = 12.0;
+                *style.props.fill_mut() = crate::model::ColorRef::theme("Primary");
+                let mut button = crate::model::Node::new(crate::model::Kind::Button).with(|p| *p.text_mut() = "Continue".into());
                 crate::theme_widgets::apply(&style, &mut button);
                 app.selected = Some(button.id);
                 app.project.pages[0].root.children.push(button);
@@ -941,10 +941,10 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                 if name.starts_with("Images-") {
                     use crate::model::*;
                     let fit = if name.ends_with("Contain") { ImageFit::Contain } else if name.ends_with("Fill") { ImageFit::Fill } else { ImageFit::Cover };
-                    let image = Node::new(Kind::Image).with(|p| { p.image_path=svg.clone(); p.image_fit=fit; p.width=300.0; p.height=170.0; p.radius=24.0; });
+                    let image = Node::new(Kind::Image).with(|p| { *p.image_path_mut()=svg.clone(); *p.image_fit_mut()=fit; p.width=300.0; p.height=170.0; *p.radius_mut()=24.0; });
                     app.selected = Some(image.id);
-                    let circle = Node::new(Kind::CircleImage).with(|p| { p.image_path=svg.clone(); p.image_fit=fit; p.width=140.0; p.height=140.0; });
-                    app.project.pages[0].root = Node::new(Kind::Column).with(|p| {p.spacing=24.0;p.padding=[20.0;4];}).kids(vec![image,circle]);
+                    let circle = Node::new(Kind::CircleImage).with(|p| { *p.image_path_mut()=svg.clone(); *p.image_fit_mut()=fit; p.width=140.0; p.height=140.0; });
+                    app.project.pages[0].root = Node::new(Kind::Column).with(|p| {*p.spacing_mut()=24.0;p.padding=[20.0;4];}).kids(vec![image,circle]);
                     app.editing = Editing::Page(app.project.pages[0].id);
                     if name.ends_with("Preview") { app.start_preview(); }
                 }
@@ -1054,12 +1054,12 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
             if name == "Preview-Open-Widgets" {
                 use crate::model::*;
                 let mut project = Project::blank("Open widgets");
-                let field = Node::new(Kind::TextField).with(|p| { p.label = "Email".into(); });
-                let tip = Node::new(Kind::Tooltip).with(|p| { p.text = "Sent to your inbox".into(); p.padding = [8.0; 4]; })
-                    .kids(vec![Node::new(Kind::Text).with(|p| p.text = "What is this?".into())]);
+                let field = Node::new(Kind::TextField).with(|p| { *p.label_mut() = "Email".into(); });
+                let tip = Node::new(Kind::Tooltip).with(|p| { *p.text_mut() = "Sent to your inbox".into(); p.padding = [8.0; 4]; })
+                    .kids(vec![Node::new(Kind::Text).with(|p| *p.text_mut() = "What is this?".into())]);
                 let dd = Node::new(Kind::DropDown).with(|p| {
-                    p.options = vec!["Paris".into(), "Lisbon".into(), "Berlin".into(), "Madrid".into()];
-                    p.hint = "Cities".into();
+                    *p.options_mut() = vec!["Paris".into(), "Lisbon".into(), "Berlin".into(), "Madrid".into()];
+                    *p.hint_mut() = "Cities".into();
                     for (k, v) in [("multi", "true"), ("search", "true"), ("search_hint", "Find a city"), ("focus_border", "#e53935ff"), ("elevation", "8")] { p.spec.insert(k.into(), v.into()); }
                 });
                 let cal = Node::new(Kind::Calendar).with(|p| { for (k, v) in [("selection", "Date Range"), ("initial", "2026-03-01")] { p.spec.insert(k.into(), v.into()); } });
@@ -1084,7 +1084,7 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     Variable::new("buttonWidth", VarType::Double, "280"), Variable::new("buttonColor", VarType::Color, "#FF4B39EF")];
                 project.pages[0].state = vec![Variable::new("pageTitle", VarType::String, "Welcome")];
                 project.pages[0].params = vec![Variable::new("label", VarType::String, "Get started")];
-                let mut button = Node::new(Kind::Button).with(|p| p.text = "Get started".into());
+                let mut button = Node::new(Kind::Button).with(|p| *p.text_mut() = "Get started".into());
                 if name == "Editor-Variables-SampleImage" { button = Node::new(Kind::Image); }
                 button.name = "ContinueButton".into();
                 let id = button.id;
@@ -1096,9 +1096,9 @@ pub fn run(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
                 let mut group = Node::new(Kind::Column).kids(vec![
-                    Node::new(Kind::Text).with(|p| { p.text = "Welcome".into(); p.font_size = 24.0; }), button,
-                    Node::new(Kind::Text).with(|p| p.text = "Build your next idea".into())]);
-                group.name = "Content".into(); group.props.spacing = 20.0;
+                    Node::new(Kind::Text).with(|p| { *p.text_mut() = "Welcome".into(); *p.font_size_mut() = 24.0; }), button,
+                    Node::new(Kind::Text).with(|p| *p.text_mut() = "Build your next idea".into())]);
+                group.name = "Content".into(); *group.props.spacing_mut() = 20.0;
                 project.pages[0].root.children = vec![group];
                 project.pages[0].root.props.padding = [24.0; 4];
                 if name == "Editor-Bound" {
@@ -1275,18 +1275,18 @@ pub(crate) fn object_project() -> crate::model::Project {
     project.api_calls.push(crate::schema::ApiCall{name:"GetProducts".into(),url:"https://example.com/products".into(),variables:vec![crate::schema::ApiVariable{name:"category".into(),default:"Design".into(),..Default::default()}],..Default::default()});
     let mut categories=Variable::new("categories",VarType::String,"[\"Design\",\"Build\",\"Ship\"]");categories.is_list=true;project.app_state.push(categories);
     project.pages[0].state.push(Variable::new("selectedCategory",VarType::String,"Design"));
-    let component=Component{id:new_id(),name:"ProductCard".into(),root:Node::new(Kind::Column).kids(vec![Node::new(Kind::Text).with(|p|p.text="Product details".into())])};
+    let component=Component{id:new_id(),name:"ProductCard".into(),root:Node::new(Kind::Column).kids(vec![Node::new(Kind::Text).with(|p|*p.text_mut()="Product details".into())])};
     project.components.push(component);
     project.components[0].root.inspector.component_parameters.push(Variable::new("title",VarType::String,"Product"));
     project.components[0].root.inspector.component_state.push(Variable::new("expanded",VarType::Boolean,"false"));
-    let mut list=Node::new(Kind::Column).kids(vec![Node::new(Kind::Text).with(|p|p.text="Category".into())]);
-    list.name="CategoryList".into();list.props.spacing=16.0;
+    let mut list=Node::new(Kind::Column).kids(vec![Node::new(Kind::Text).with(|p|*p.text_mut()="Category".into())]);
+    list.name="CategoryList".into();*list.props.spacing_mut()=16.0;
     let mut value=Binding::new(Source::AppState,"categories");value.ty=Some(VarType::String);
     list.inspector.dynamic=Some(DynamicChildren{variable:"category".into(),value:Some(value),max_items:0});
     let mut item=Binding::new(Source::DynamicItem,"category");item.page=Some(list.id);item.ty=Some(VarType::String);
     list.children[0].props.bindings.insert("text".into(),item);
-    project.pages[0].root.children=vec![Node::new(Kind::Text).with(|p|{p.text="Explore your categories".into();p.style="Headline Medium".into();}),list];
-    project.pages[0].root.props.padding=[24.0;4];project.pages[0].root.props.spacing=24.0;
+    project.pages[0].root.children=vec![Node::new(Kind::Text).with(|p|{*p.text_mut()="Explore your categories".into();*p.style_mut()="Headline Medium".into();}),list];
+    project.pages[0].root.props.padding=[24.0;4];*project.pages[0].root.props.spacing_mut()=24.0;
     project
 }
 
@@ -1294,7 +1294,7 @@ pub(crate) fn setup_object_inspector(app:&mut FlowApp,name:&str) {
     use crate::{app::RightTab,model::*,inspector::*};
     app.open_project(object_project(),None);app.left=LeftTab::Pages;app.selected=Some(app.project.pages[0].root.children[0].id);
     let kind=if name.contains("Actions-TextField"){Kind::TextField}else if name.contains("Actions-Checkbox"){Kind::Checkbox}else{Kind::Text};
-    if kind!=Kind::Text {let mut node=Node::new(kind);node.name="Input".into();let id=node.id;node.props.label="Your name".into();app.project.pages[0].root.children.push(node);app.selected=Some(id);}
+    if kind!=Kind::Text {let mut node=Node::new(kind);node.name="Input".into();let id=node.id;*node.props.label_mut()="Your name".into();app.project.pages[0].root.children.push(node);app.selected=Some(id);}
     if name.contains("Actions-"){app.right=RightTab::Actions;return;}
     if name.contains("Dynamic") {
         app.selected=Some(app.project.pages[0].root.children[1].id);app.right=RightTab::DynamicChildren;
@@ -1323,7 +1323,7 @@ pub(crate) fn setup_object_inspector(app:&mut FlowApp,name:&str) {
         app.editing=Editing::Component(app.project.components[0].id);app.selected=None;
         app.right=if name.ends_with("State"){RightTab::LocalState}else{RightTab::Properties};
     } else if name.ends_with("Component-Instance") {
-        let mut node=Node::new(Kind::ComponentRef);node.props.component=app.project.components[0].id;
+        let mut node=Node::new(Kind::ComponentRef);*node.props.component_mut()=app.project.components[0].id;
         let id=node.id;app.project.pages[0].root.children.push(node);app.selected=Some(id);
     } else if name.ends_with("Additional") {
         app.prop_query="Additional Flutter Properties".into();app.selected_node_mut().unwrap().inspector.additional_properties="softWrap: false,".into();
@@ -1460,7 +1460,7 @@ pub(crate) mod ui_test {
         for root in roots {
             root.walk(&mut |n: &crate::model::Node| {
                 let p = &n.props;
-                if p.text == label || p.label == label || p.hint == label {
+                if p.text() == label || p.label() == label || p.hint() == label {
                     ids.push(n.id);
                 }
             });

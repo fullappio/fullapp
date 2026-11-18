@@ -87,8 +87,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let barcode = TWO_D.iter().chain(ONE_D).find(|(l, _)| *l == label).map_or("qrCode", |(_, name)| name);
     // An old project's Data (the stored text) while Barcode Value is neither typed nor set from a variable; not the
     // text every new Barcode stores, which the panel and the canvas don't show.
-    let old_data = !p.spec.contains_key("value") && !p.bindings.contains_key("value") && (p.bindings.contains_key("text") || (!p.text.is_empty() && p.text != NEW_TEXT));
-    let data = if old_data { g.bound_text(p, "text", &p.text) } else { g.spec_text(p, k, "value") };
+    let old_data = !p.spec.contains_key("value") && !p.bindings.contains_key("value") && (p.bindings.contains_key("text") || (!p.text().is_empty() && p.text() != NEW_TEXT));
+    let data = if old_data { g.bound_text(p, "text", p.text()) } else { g.spec_text(p, k, "value") };
     let mut c = Call::new("BarcodeWidget")
         .one_line()
         .arg("barcode", format!("Barcode.{barcode}()"))
@@ -143,8 +143,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let label = if ws::text(p, k, "dims") == "1D Barcode" { ws::text(p, k, "type1") } else { ws::text(p, k, "type") };
     let constructor = TWO_D.iter().chain(ONE_D).find(|(l, _)| *l == label).map_or("qrCode", |(_, name)| name);
     let code = codes::Code::from_constructor(constructor).unwrap_or(codes::Code::Qr);
-    let old_data = !p.spec.contains_key("value") && !p.bindings.contains_key("value") && (p.bindings.contains_key("text") || (!p.text.is_empty() && p.text != NEW_TEXT));
-    let data = cx.rt.resolve(&if old_data { p.text.clone() } else { ws::text(p, k, "value") });
+    let old_data = !p.spec.contains_key("value") && !p.bindings.contains_key("value") && (p.bindings.contains_key("text") || (!p.text().is_empty() && p.text() != NEW_TEXT));
+    let data = cx.rt.resolve(&if old_data { p.text().clone() } else { ws::text(p, k, "value") });
     let color = |c: crate::model::ColorRef, unset: u32| if c == crate::model::ColorRef::None { unset } else { cx.color(&c) };
     let (fg, bg) = (color(ws::color(p, k, "fg"), 0xFF00_0000), color(ws::color(p, k, "bg"), 0));
     let draw_text = ws::on(p, k, "show_text");
@@ -269,7 +269,7 @@ mod tests {
         let mut bound = Node::new(Kind::Barcode);
         bind(&mut bound, "value", "name", "String");
         let mut old = Node::new(Kind::Barcode);
-        old.props.text = "OLD-DATA".into();
+        *old.props.text_mut() = "OLD-DATA".into();
         p.pages[0].root.children = vec![Node::new(Kind::Barcode), bound, old];
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("BarcodeWidget(barcode: Barcode.qrCode(), data: 'https://flutterflow.io/', width: 200.0,"), "{code}");

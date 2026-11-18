@@ -2444,7 +2444,7 @@ mod tests {
         p.pages[0].app_bar.as_mut().unwrap().title = "Welcome".into();
         p.pages[0].root = Node::new(Kind::Column);
         p.pages[0].root.children = vec![
-            Node::new(Kind::Text).with(|p| p.text = "Hello world".into()),
+            Node::new(Kind::Text).with(|p| *p.text_mut() = "Hello world".into()),
             Node::new(Kind::LanguageSelector),
         ];
         set_rows(
@@ -2494,7 +2494,7 @@ mod tests {
         assert!(crate::codegen::main_file(&p).text.contains(&format!("FFLocalizations.of(context).getText('{}'",crate::localization::key("Home"))));
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/project-setup-project.json");
         std::fs::write(path, serde_json::to_string_pretty(&p).unwrap()).unwrap();
-        let mut button = Node::new(Kind::Button).with(|p| p.text = "Request camera".into());
+        let mut button = Node::new(Kind::Button).with(|p| *p.text_mut() = "Request camera".into());
         button.flows.push(ActionFlow {
             trigger: Trigger::OnTap,
             actions: vec![

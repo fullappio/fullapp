@@ -88,25 +88,25 @@ fn named<T: Copy>(prop: &str, table: &[(T, &str)], v: Value) -> Result<T, String
 
 const MAIN_AXIS_ALIGNMENT: PropSpec = PropSpec { name: "mainAxisAlignment", label: "Main Axis Alignment", ty: PropType::Choice(MAIN_AXIS_NAMES), optional: false,
     help: "the children along the main axis", binding: Some("main_axis"), fields: &["main_axis"],
-    get: |p| json!(main_axis_name(p.main_axis)), set: |p, v| { p.main_axis = named("mainAxisAlignment", &MAIN_AXES, v)?; Ok(()) } };
+    get: |p| json!(main_axis_name(p.main_axis())), set: |p, v| { *p.main_axis_mut() = named("mainAxisAlignment", &MAIN_AXES, v)?; Ok(()) } };
 
 const CROSS_AXIS_ALIGNMENT: PropSpec = PropSpec { name: "crossAxisAlignment", label: "Cross Axis Alignment", ty: PropType::Choice(CROSS_AXIS_NAMES), optional: false,
     help: "the children across the main axis", binding: Some("cross_axis"), fields: &["cross_axis"],
-    get: |p| json!(cross_axis_name(p.cross_axis)), set: |p, v| { p.cross_axis = named("crossAxisAlignment", &CROSS_AXES, v)?; Ok(()) } };
+    get: |p| json!(cross_axis_name(p.cross_axis())), set: |p, v| { *p.cross_axis_mut() = named("crossAxisAlignment", &CROSS_AXES, v)?; Ok(()) } };
 
 const SCROLLABLE: PropSpec = PropSpec { name: "scrollable", label: "Scrollable", ty: PropType::Bool, optional: false,
     help: "in a SingleChildScrollView along the main axis; the panel refuses it while a child is Expanded / Flexible or a Spacer", binding: None,
-    fields: &["scroll.scrollable"], get: |p| json!(p.scroll.scrollable), set: |p, v| { p.scroll.scrollable = from("scrollable", v)?; Ok(()) } };
+    fields: &["scroll.scrollable"], get: |p| json!(p.scroll().scrollable), set: |p, v| { p.scroll_mut().scrollable = from("scrollable", v)?; Ok(()) } };
 
 const PRIMARY: PropSpec = PropSpec { name: "primary", label: "Primary", ty: PropType::Bool, optional: false,
     help: "while scrollable, the scroll view is the primary one (false writes primary: false)", binding: None,
-    fields: &["scroll.primary"], get: |p| json!(p.scroll.primary), set: |p, v| { p.scroll.primary = from("primary", v)?; Ok(()) } };
+    fields: &["scroll.primary"], get: |p| json!(p.scroll().primary), set: |p, v| { p.scroll_mut().primary = from("primary", v)?; Ok(()) } };
 
 const PHYSICS: PropSpec = PropSpec { name: "physics", label: "Scroll Physics", ty: PropType::Choice(PHYSICS_NAMES), optional: true,
     help: "while scrollable, the scroll view's physics; null for Flutter's", binding: None, fields: &["scroll.physics"],
-    get: |p| p.scroll.physics.dart().map_or(Value::Null, |name| json!(name)),
+    get: |p| p.scroll().physics.dart().map_or(Value::Null, |name| json!(name)),
     set: |p, v| {
-        p.scroll.physics = match v {
+        p.scroll_mut().physics = match v {
             Value::Null => ScrollPhysics::Unset,
             v => {
                 let s: String = from("physics", v)?;
@@ -118,27 +118,27 @@ const PHYSICS: PropSpec = PropSpec { name: "physics", label: "Scroll Physics", t
 
 pub(super) const SPACING: PropSpec = PropSpec { name: "spacing", label: "Items Spacing", ty: PropType::Number, optional: false,
     help: "the space between two children", binding: Some("spacing"), fields: &["spacing"],
-    get: |p| json!(p.spacing), set: |p, v| { p.spacing = from("spacing", v)?; Ok(()) } };
+    get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) } };
 
 pub(super) const APPLY_TO_START_END: PropSpec = PropSpec { name: "applyToStartEnd", label: "Apply to Start & End", ty: PropType::Bool, optional: false,
     help: "the spacing before the first child and after the last too", binding: None, fields: &["list_view.apply_to_start_end"],
-    get: |p| json!(p.list_view.apply_to_start_end), set: |p, v| { p.list_view.apply_to_start_end = from("applyToStartEnd", v)?; Ok(()) } };
+    get: |p| json!(p.list_view().apply_to_start_end), set: |p, v| { p.list_view_mut().apply_to_start_end = from("applyToStartEnd", v)?; Ok(()) } };
 
 pub(super) const START_SPACING: PropSpec = PropSpec { name: "startSpacing", label: "Start Spacing", ty: PropType::Number, optional: true,
     help: "the space before the first child, while applyToStartEnd is off; null for none", binding: Some("start_spacing"), fields: &["list_view.start_spacing"],
-    get: |p| json!(p.list_view.start_spacing), set: |p, v| { p.list_view.start_spacing = from("startSpacing", v)?; Ok(()) } };
+    get: |p| json!(p.list_view().start_spacing), set: |p, v| { p.list_view_mut().start_spacing = from("startSpacing", v)?; Ok(()) } };
 
 pub(super) const END_SPACING: PropSpec = PropSpec { name: "endSpacing", label: "End Spacing", ty: PropType::Number, optional: true,
     help: "the space after the last child, while applyToStartEnd is off; null for none", binding: Some("end_spacing"), fields: &["list_view.end_spacing"],
-    get: |p| json!(p.list_view.end_spacing), set: |p, v| { p.list_view.end_spacing = from("endSpacing", v)?; Ok(()) } };
+    get: |p| json!(p.list_view().end_spacing), set: |p, v| { p.list_view_mut().end_spacing = from("endSpacing", v)?; Ok(()) } };
 
 const INTRINSIC_HEIGHT: PropSpec = PropSpec { name: "intrinsicHeight", label: "Use Intrinsic Height", ty: PropType::Bool, optional: false,
     help: "in an IntrinsicHeight: every child as tall as the tallest (expensive)", binding: None, fields: &["scroll.intrinsic"],
-    get: |p| json!(p.scroll.intrinsic), set: |p, v| { p.scroll.intrinsic = from("intrinsicHeight", v)?; Ok(()) } };
+    get: |p| json!(p.scroll().intrinsic), set: |p, v| { p.scroll_mut().intrinsic = from("intrinsicHeight", v)?; Ok(()) } };
 
 const INTRINSIC_WIDTH: PropSpec = PropSpec { name: "intrinsicWidth", label: "Use Intrinsic Width", ty: PropType::Bool, optional: false,
     help: "in an IntrinsicWidth: every child as wide as the widest (expensive)", binding: None, fields: &["scroll.intrinsic"],
-    get: |p| json!(p.scroll.intrinsic), set: |p, v| { p.scroll.intrinsic = from("intrinsicWidth", v)?; Ok(()) } };
+    get: |p| json!(p.scroll().intrinsic), set: |p, v| { p.scroll_mut().intrinsic = from("intrinsicWidth", v)?; Ok(()) } };
 
 static ROW_PROPS: [PropSpec; 9] = [MAIN_AXIS_ALIGNMENT, CROSS_AXIS_ALIGNMENT, SCROLLABLE, PHYSICS, SPACING, APPLY_TO_START_END, START_SPACING, END_SPACING, INTRINSIC_HEIGHT];
 
@@ -149,8 +149,8 @@ static COLUMN_PROPS: [PropSpec; 10] = [MAIN_AXIS_ALIGNMENT, CROSS_AXIS_ALIGNMENT
 static FLEX_PROPS: [PropSpec; 9] = [
     PropSpec { name: "direction", label: "Is Horizontal", ty: PropType::Choice(DIRECTION_NAMES), optional: false, help: "the main axis; a variable (⚙) sets it from a condition",
         binding: Some("flex_horizontal"), fields: &["flex_horizontal"],
-        get: |p| json!(DIRECTION_NAMES[usize::from(!p.flex_horizontal)]),
-        set: |p, v| { p.flex_horizontal = named("direction", &[(true, "horizontal"), (false, "vertical")], v)?; Ok(()) } },
+        get: |p| json!(DIRECTION_NAMES[usize::from(!p.flex_horizontal())]),
+        set: |p, v| { *p.flex_horizontal_mut() = named("direction", &[(true, "horizontal"), (false, "vertical")], v)?; Ok(()) } },
     MAIN_AXIS_ALIGNMENT, CROSS_AXIS_ALIGNMENT, SCROLLABLE, PHYSICS, SPACING,
     PropSpec { help: "the spacing before the first child and after the last too; a Flex doesn't export it", ..APPLY_TO_START_END },
     PropSpec { help: "the space before the first child, while applyToStartEnd is off; null for none; a Flex doesn't export it", ..START_SPACING },
@@ -160,7 +160,7 @@ static FLEX_PROPS: [PropSpec; 9] = [
 /// Items Spacing ⚙, Apply to Start & End, then Start | End Spacing ⚙ while it is off.
 const ITEMS_SPACING: Row = Row::Property("Items Spacing", Editor::Number("spacing", "items-spacing"));
 const APPLY_TO_ENDS: Row = Row::Switch("applyToStartEnd", "Apply to Start & End", "");
-pub(super) const ENDS: Row = Row::When(|p| !p.list_view.apply_to_start_end, &[Row::Columns([
+pub(super) const ENDS: Row = Row::When(|p| !p.list_view().apply_to_start_end, &[Row::Columns([
     Cell::bound("Start Spacing", "start_spacing", VarType::Double, Editor::OptionalBox("startSpacing", "start-spacing")),
     Cell::bound("End Spacing", "end_spacing", VarType::Double, Editor::OptionalBox("endSpacing", "end-spacing")),
 ])]);
@@ -199,14 +199,14 @@ static FLEX_PANEL: [Row; 8] = [
 
 /// Whether the panel lays the widget out in a row (its glyphs follow the axis).
 fn horizontal(ctx: &PanelCtx) -> bool {
-    ctx.kind == Kind::Row || (ctx.kind == Kind::Flex && ctx.props.flex_horizontal)
+    ctx.kind == Kind::Row || (ctx.kind == Kind::Flex && ctx.props.flex_horizontal())
 }
 
 /// FFFlexClass.internalPropertyEditors 0xd39f5c: "Is Horizontal ⚙ …… ●", its help in the tooltip.
 fn is_horizontal(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     crate::bindings::row_inline(ui, "Is Horizontal", ctx.id, "flex_horizontal", VarType::Boolean, ctx.bindings, ctx.choices, |ui| {
-        toggle(ui, &mut p.flex_horizontal).on_hover_text("Indicates whether the flex widget is horizontal (true) or vertical (false).");
+        toggle(ui, p.flex_horizontal_mut()).on_hover_text("Indicates whether the flex widget is horizontal (true) or vertical (false).");
     });
 }
 
@@ -233,8 +233,8 @@ fn main_axis_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     crate::bindings::row_keyed(ui, "Main Axis Alignment", id, "main_axis", VarType::String, ctx.bindings, ctx.choices, |ui| {
         let options: Vec<(char, &str)> = main_glyphs.iter().copied().zip(main_tips.iter().copied()).collect();
-        let at = main_values.iter().position(|m| *m == p.main_axis).unwrap_or(0);
-        if let Some(i) = seg_bar(ui, ("main-axis", id), &options, at) { p.main_axis = main_values[i]; }
+        let at = main_values.iter().position(|m| *m == p.main_axis()).unwrap_or(0);
+        if let Some(i) = seg_bar(ui, ("main-axis", id), &options, at) { *p.main_axis_mut() = main_values[i]; }
     });
     ui.add_space(12.0);
 }
@@ -250,8 +250,8 @@ fn cross_axis_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     crate::bindings::row_keyed(ui, "Cross Axis Alignment", id, "cross_axis", VarType::String, ctx.bindings, ctx.choices, |ui| {
         let options: Vec<(char, &str)> = cross_glyphs.iter().copied().zip(cross_tips.iter().copied()).collect();
-        let at = cross_values.iter().position(|c| *c == p.cross_axis).unwrap_or(0);
-        if let Some(i) = seg_bar(ui, ("cross-axis", id), &options, at) { p.cross_axis = cross_values[i]; }
+        let at = cross_values.iter().position(|c| *c == p.cross_axis()).unwrap_or(0);
+        if let Some(i) = seg_bar(ui, ("cross-axis", id), &options, at) { *p.cross_axis_mut() = cross_values[i]; }
     });
     ui.add_space(12.0);
 }
@@ -263,7 +263,7 @@ fn scrolling(ui: &mut Ui, ctx: &mut PanelCtx) {
     let horizontal = horizontal(ctx);
     let what = match k { Kind::Row => "row", Kind::Column => "column", _ => "flex widget" };
     let crashes_when_scrolled = ctx.children.iter().any(|c| c.props.flex > 0 || c.kind == Kind::Spacer);
-    let sc = &mut ctx.props.scroll;
+    let sc = ctx.props.scroll_mut();
     ui.label(RichText::new("Scrollable").color(MUTED).size(12.5));
     if let Some(i) = seg_bar(ui, ("scrollable", id), &[('\u{e175}', "Do not allow scrolling."), (if horizontal { '\u{e1c6}' } else { '\u{e1c7}' }, "Allow scrolling.")], if sc.scrollable { 1 } else { 0 }) {
         if i == 1 && crashes_when_scrolled { ctx.undone = true; } else { sc.scrollable = i == 1; }
@@ -317,15 +317,15 @@ fn bare(g: &mut Gen, n: &Node, ind: usize) -> Call {
         None => panel,
     };
     c = c.arg("mainAxisSize", setting("main_axis_size", "MainAxisSize", if min { "MainAxisSize.min".into() } else { "MainAxisSize.max".into() }))
-        .arg("mainAxisAlignment", setting("main_axis", "MainAxisAlignment", format!("MainAxisAlignment.{}", main_axis_name(p.main_axis))))
-        .arg("crossAxisAlignment", setting("cross_axis", "CrossAxisAlignment", format!("CrossAxisAlignment.{}", cross_axis_name(p.cross_axis))));
-    let sep = (p.spacing > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox({axis}: {:.1})", g.number(p, "spacing", p.spacing)));
+        .arg("mainAxisAlignment", setting("main_axis", "MainAxisAlignment", format!("MainAxisAlignment.{}", main_axis_name(p.main_axis()))))
+        .arg("crossAxisAlignment", setting("cross_axis", "CrossAxisAlignment", format!("CrossAxisAlignment.{}", cross_axis_name(p.cross_axis()))));
+    let sep = (p.spacing() > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox({axis}: {:.1})", g.number(p, "spacing", p.spacing())));
     // Apply to Start & End / Start Spacing / End Spacing, for Flex too (it used to skip them); Start / End Spacing
     // can come from variables (⚙), as doubles like Items Spacing.
     let (lead, trail) = crate::model::list_padding(project, n);
     let mut ends = String::new();
-    let lead_var = crate::bindings::dart_value(project, p, "start_spacing").filter(|_| !p.list_view.apply_to_start_end).map(|v| format!("({v}).toDouble()"));
-    let trail_var = crate::bindings::dart_value(project, p, "end_spacing").filter(|_| !p.list_view.apply_to_start_end).map(|v| format!("({v}).toDouble()"));
+    let lead_var = crate::bindings::dart_value(project, p, "start_spacing").filter(|_| !p.list_view().apply_to_start_end).map(|v| format!("({v}).toDouble()"));
+    let trail_var = crate::bindings::dart_value(project, p, "end_spacing").filter(|_| !p.list_view().apply_to_start_end).map(|v| format!("({v}).toDouble()"));
     if let Some(v) = lead_var { ends.push_str(&format!(".addToStart(SizedBox({axis}: {v}))")); } else if lead > 0.0 { ends.push_str(&format!(".addToStart(SizedBox({axis}: {lead:.1}))")); }
     if let Some(v) = trail_var { ends.push_str(&format!(".addToEnd(SizedBox({axis}: {v}))")); } else if trail > 0.0 { ends.push_str(&format!(".addToEnd(SizedBox({axis}: {trail:.1}))")); }
     let children = if ends.is_empty() || n.inspector.dynamic.is_some() { g.children_block(n, ind, sep) } else { g.children_block_ends(n, ind, sep, &ends) };
@@ -349,8 +349,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let kids = cx.children(n);
     let mut children = Vec::with_capacity(kids.len() * 2 + 2);
     for (i, k) in kids.into_iter().enumerate() {
-        if i > 0 && p.spacing > 0.0 {
-            children.push(gap(cx, p.spacing));
+        if i > 0 && p.spacing() > 0.0 {
+            children.push(gap(cx, p.spacing()));
         }
         children.push(k);
     }
@@ -368,7 +368,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let spec = FlexSpec {
         direction: axis,
         main_axis_size: if min { MainAxisSize::Min } else { MainAxisSize::Max },
-        main_axis_alignment: match p.main_axis {
+        main_axis_alignment: match p.main_axis() {
             MainAxis::Start => MainAxisAlignment::Start,
             MainAxis::Center => MainAxisAlignment::Center,
             MainAxis::End => MainAxisAlignment::End,
@@ -376,7 +376,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             MainAxis::SpaceAround => MainAxisAlignment::SpaceAround,
             MainAxis::SpaceEvenly => MainAxisAlignment::SpaceEvenly,
         },
-        cross_axis_alignment: match p.cross_axis {
+        cross_axis_alignment: match p.cross_axis() {
             CrossAxis::Start => CrossAxisAlignment::Start,
             CrossAxis::Center => CrossAxisAlignment::Center,
             CrossAxis::End => CrossAxisAlignment::End,
@@ -388,7 +388,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     if n.kind == Kind::Flex {
         cx.tree.node_mut(b).origin.flutter = "Flex";
     }
-    let sc = &p.scroll;
+    let sc = p.scroll();
     if sc.intrinsic && n.kind != Kind::Flex {
         b = if n.kind == Kind::Row { compose::intrinsic_height(&mut cx.tree, Some(b)) } else { compose::intrinsic_width(&mut cx.tree, Some(b)) };
     }
@@ -405,7 +405,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 /// its physics; its controller when a Scroll To action moves it). A Flex has no intrinsic size. `ind` is where the
 /// call is written.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
-    let sc = &n.props.scroll;
+    let sc = n.props.scroll();
     let intrinsic = sc.intrinsic && n.kind != Kind::Flex;
     let at = if sc.scrollable { ind + 2 } else { ind };
     let mut c = bare(g, n, at + usize::from(intrinsic));
@@ -511,7 +511,7 @@ mod tests {
             let below = output.shapes.iter().find_map(|s| find(&s.shape)).expect("the Scrollable row");
             // "Allow scrolling.", the right half of the bar under the label.
             crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(1386.0, below.y + 20.0));
-            assert_eq!(app.project.pages[0].root.find(id).unwrap().props.scroll.scrollable, !expanded);
+            assert_eq!(app.project.pages[0].root.find(id).unwrap().props.scroll().scrollable, !expanded);
             assert_eq!(app.toasts.iter().any(|(t, _)| t.starts_with("Change undone")), expanded);
         }
     }
@@ -533,9 +533,9 @@ mod tests {
         set(&mut p, rid, json!({ "mainAxisAlignment": "end", "spacing": 4, "applyToStartEnd": true, "intrinsicHeight": true })).unwrap();
         set(&mut p, fid, json!({ "direction": "horizontal", "crossAxisAlignment": "center", "scrollable": true, "physics": "NeverScrollableScrollPhysics", "spacing": 3 })).unwrap();
         let c = p.pages[0].root.find(cid).unwrap().props.clone();
-        assert_eq!((c.main_axis, c.cross_axis, c.scroll.scrollable, c.scroll.primary, c.scroll.physics, c.scroll.intrinsic), (MainAxis::SpaceBetween, CrossAxis::Stretch, true, false, ScrollPhysics::Bouncing, true));
-        assert_eq!((c.list_view.start_spacing, c.list_view.end_spacing), (Some(10.0), Some(2.5)));
-        assert!(p.pages[0].root.find(fid).unwrap().props.flex_horizontal);
+        assert_eq!((c.main_axis(), c.cross_axis(), c.scroll().scrollable, c.scroll().primary, c.scroll().physics, c.scroll().intrinsic), (MainAxis::SpaceBetween, CrossAxis::Stretch, true, false, ScrollPhysics::Bouncing, true));
+        assert_eq!((c.list_view().start_spacing, c.list_view().end_spacing), (Some(10.0), Some(2.5)));
+        assert!(p.pages[0].root.find(fid).unwrap().props.flex_horizontal());
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let column = "SingleChildScrollView(
               primary: false,
@@ -561,7 +561,7 @@ mod tests {
         // Back to unset physics; a wrong name is refused with the choices.
         set(&mut p, cid, json!({ "physics": null, "startSpacing": null })).unwrap();
         let c = p.pages[0].root.find(cid).unwrap().props.clone();
-        assert_eq!((c.scroll.physics, c.list_view.start_spacing), (ScrollPhysics::Unset, None));
+        assert_eq!((c.scroll().physics, c.list_view().start_spacing), (ScrollPhysics::Unset, None));
         let e = set(&mut p, cid, json!({ "mainAxisAlignment": "middle" })).unwrap_err();
         assert!(e.contains("\"mainAxisAlignment\" is one of start, end, center, spaceBetween, spaceAround, spaceEvenly"), "{e}");
         let e = set(&mut p, cid, json!({ "physics": "Bouncing" })).unwrap_err();
@@ -599,9 +599,9 @@ mod export_bug_tests {
     fn flex_spacing_at_the_ends_is_exported() {
         let mut flex = Node::new(Kind::Flex);
         flex.children.push(Node::new(Kind::Text));
-        flex.props.spacing = 6.0;
-        flex.props.list_view.start_spacing = Some(10.0);
-        flex.props.list_view.end_spacing = Some(2.5);
+        *flex.props.spacing_mut() = 6.0;
+        flex.props.list_view_mut().start_spacing = Some(10.0);
+        flex.props.list_view_mut().end_spacing = Some(2.5);
         let code = crate::codegen::widget_code(&Project::blank("Flex"), &flex);
         assert!(code.contains(".divide(SizedBox(height: 6.0)).addToStart(SizedBox(height: 10.0)).addToEnd(SizedBox(height: 2.5)),"), "{code}");
         let mut row = bound(Kind::Row, &[]);

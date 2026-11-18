@@ -51,7 +51,7 @@ const DIRECTIONS: &[&str] = &["down", "up"];
 static PROPS: [PropSpec; 26] = [
     // Not `text` alone: the message (Flutter's Tooltip `message`), kept in the stored `text`.
     PropSpec { name: "message", label: "Text", ty: PropType::Text, optional: false, help: "the text in the bubble", binding: Some("text"), fields: &["text"],
-        get: |p| json!(p.text), set: |p, v| { p.text = from("message", v)?; Ok(()) } },
+        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("message", v)?; Ok(()) } },
     PropSpec { help: "a theme text style; empty for Body Large", ..THEME_STYLE },
     COLOR,
     FONT_SIZE,
@@ -67,12 +67,12 @@ static PROPS: [PropSpec; 26] = [
     PropSpec { help: "the message's overflow", ..OVERFLOW },
     SHADOWS,
     PropSpec { name: "triggerMode", label: "Trigger Mode", ty: PropType::Choice(&["tap", "longPress", "manual"]), optional: false, help: "what shows the bubble (TooltipTriggerMode); manual: an action", binding: None,
-        fields: &["form.tooltip_trigger"], get: |p| choice_value(TRIGGERS, &p.form.tooltip_trigger), set: |p, v| { p.form.tooltip_trigger = choice_from("triggerMode", TRIGGERS, v)?; Ok(()) } },
+        fields: &["form.tooltip_trigger"], get: |p| choice_value(TRIGGERS, &p.form().tooltip_trigger), set: |p, v| { p.form_mut().tooltip_trigger = choice_from("triggerMode", TRIGGERS, v)?; Ok(()) } },
     PropSpec { name: "preferredDirection", label: "Preferred Direction", ty: PropType::Choice(DIRECTIONS), optional: false, help: "the side the bubble opens on (AxisDirection): down (Below) or up (Above)", binding: None,
-        fields: &["form.prefer_above"], get: |p| json!(DIRECTIONS[usize::from(p.form.prefer_above)]),
+        fields: &["form.prefer_above"], get: |p| json!(DIRECTIONS[usize::from(p.form().prefer_above)]),
         set: |p, v| {
             let s: String = from("preferredDirection", v)?;
-            p.form.prefer_above = match s.as_str() { "down" => false, "up" => true, _ => return Err(format!("\"preferredDirection\" is one of {}", DIRECTIONS.join(", "))) };
+            p.form_mut().prefer_above = match s.as_str() { "down" => false, "up" => true, _ => return Err(format!("\"preferredDirection\" is one of {}", DIRECTIONS.join(", "))) };
             Ok(())
         } },
     spec_prop!("showOnFocus", "Show Tooltip on Focus", PropType::Bool, SpecValue::Bool, "focus", None, "the bubble shows while the child has the focus (FFTooltipOnFocus); null: false"),
@@ -100,10 +100,10 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     dropdown(ui, "Text", |ui| { if ui.selectable_label(true, "Text").clicked() { ui.close(); } });
     ui.label(RichText::new("Message").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
     crate::bindings::row(ui, "Text", k, id, bindings, choices, |ui| {
-        ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).hint_text("Message...").vertical_align(egui::Align::Center));
+        ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(p.text_mut()).hint_text("Message...").vertical_align(egui::Align::Center));
     });
     text_block(ui, k, id, p, theme, bindings, choices, None);
-    let f = &mut *p.form;
+    let f = p.form_mut();
     ui.label(RichText::new("Trigger Mode").color(MUTED).size(12.5));
     let trigger = f.tooltip_trigger.clone();
     dropdown(ui, &trigger, |ui| {
@@ -126,14 +126,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let k = n.kind;
     let on_focus = ws::on(p, k, "focus");
-    let trigger = match p.form.tooltip_trigger.as_str() { "Long Press" => "longPress", "Manual" => "manual", _ => "tap" };
-    let content = format!("Padding(padding: const EdgeInsets.all(4.0), child: Text({}, style: {}{}))", g.bound_text(p, "text", &p.text),
-        g.text_style_code(p, if p.style.is_empty() { "Body Large" } else { &p.style }), super::text::align_overflow_tail(p));
+    let trigger = match p.form().tooltip_trigger.as_str() { "Long Press" => "longPress", "Manual" => "manual", _ => "tap" };
+    let content = format!("Padding(padding: const EdgeInsets.all(4.0), child: Text({}, style: {}{}))", g.bound_text(p, "text", p.text()),
+        g.text_style_code(p, if p.style().is_empty() { "Body Large" } else { p.style() }), super::text::align_overflow_tail(p));
     let c = Call::new("AlignedTooltip")
         .arg_if(on_focus, "controller", || "tooltipController".into())
         .arg("content", content)
         .arg("triggerMode", format!("TooltipTriggerMode.{trigger}"))
-        .arg("preferredDirection", format!("AxisDirection.{}", if p.form.prefer_above { "up" } else { "down" }))
+        .arg("preferredDirection", format!("AxisDirection.{}", if p.form().prefer_above { "up" } else { "down" }))
         .arg("backgroundColor", g.spec_color(p, k, "background").unwrap_or_else(|| "Colors.black87".into()))
         .arg("elevation", format!("{:.1}", g.number(p, "elevation", ws::num(p, k, "elevation"))))
         .arg("borderRadius", format!("BorderRadius.circular({:.1})", g.number(p, "radius", ws::num(p, k, "radius"))))
@@ -150,7 +150,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 }
 
 /// Wait / Show Duration as a `Duration`: the ms written (`default` while empty), or the variable on its ⚙ (not const).
-fn duration(g: &Gen, p: &crate::model::Props, k: Kind, key: &str, default: f32) -> String {
+fn duration(g: &Gen, p: &crate::model::WidgetProps, k: Kind, key: &str, default: f32) -> String {
     use crate::widget_specs as ws;
     match crate::bindings::dart_value(g.project, p, key) {
         Some(v) => format!("Duration(milliseconds: ({v}).toInt())"),
@@ -187,7 +187,7 @@ mod tests {
         let mut p = Project::blank("Tooltip");
         let mut tooltip = Node::new(Kind::Tooltip);
         let mut text = Node::new(Kind::Text);
-        text.props.text = "Hover".into();
+        *text.props.text_mut() = "Hover".into();
         tooltip.children.push(text);
         let id = tooltip.id;
         p.pages[0].root.children.push(tooltip);
@@ -214,7 +214,7 @@ mod tests {
 ";
         assert!(code.contains(expected), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
-        assert_eq!((stored.form.tooltip_trigger.as_str(), stored.form.prefer_above, stored.spec.get("background").map(String::as_str)), ("Long Press", true, Some("#123456ff")));
+        assert_eq!((stored.form().tooltip_trigger.as_str(), stored.form().prefer_above, stored.spec.get("background").map(String::as_str)), ("Long Press", true, Some("#123456ff")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["message"], &view["props"]["triggerMode"], &view["props"]["backgroundColor"]), (&json!("Help"), &json!("longPress"), &json!("#123456")));
         assert!(!view["props"].as_object().unwrap().contains_key("spec") && !view["props"].as_object().unwrap().contains_key("form"), "{view}");

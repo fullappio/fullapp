@@ -826,14 +826,14 @@ pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, 
             else {
                 let n = p.and_then(|p| node(p, id)); let value = rt.vals.get(&id);
                 Some(match n.map(|n| n.kind) {
-                    Some(Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::ToggleIcon) => value.and_then(|v| v.on).unwrap_or_else(|| n.unwrap().props.checked).to_string(),
-                    Some(Kind::Slider | Kind::RatingBar | Kind::CountController) => value.and_then(|v| v.num).unwrap_or_else(|| n.unwrap().props.value).to_string(),
+                    Some(Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::ToggleIcon) => value.and_then(|v| v.on).unwrap_or_else(|| n.unwrap().props.checked()).to_string(),
+                    Some(Kind::Slider | Kind::RatingBar | Kind::CountController) => value.and_then(|v| v.num).unwrap_or_else(|| n.unwrap().props.value()).to_string(),
                     Some(Kind::ChoiceChips) => {
                         let selected: Vec<_> = value.map(|v| if v.multi.is_empty() { v.sel.into_iter().collect() } else { v.multi.clone() }).unwrap_or_default();
-                        serde_json::to_string(&selected.iter().filter_map(|i| n.and_then(|n| n.props.options.get(*i))).collect::<Vec<_>>()).ok()?
+                        serde_json::to_string(&selected.iter().filter_map(|i| n.and_then(|n| n.props.options().get(*i))).collect::<Vec<_>>()).ok()?
                     }
                     Some(Kind::DropDown | Kind::RadioButton) => {
-                        value.and_then(|v| v.sel).and_then(|i| n.and_then(|n| n.props.options.get(i))).cloned().unwrap_or_default()
+                        value.and_then(|v| v.sel).and_then(|i| n.and_then(|n| n.props.options().get(i))).cloned().unwrap_or_default()
                     }
                     _ => value.map(|v| v.text.clone()).unwrap_or_default(),
                 })
@@ -1123,7 +1123,7 @@ mod tests {
         let mut rt = Runtime::from_project(&p);
         let mut responsive = configured_binding(&p, Source::Responsive, "Responsive Value", VarType::Double);
         for (key, value) in [("mobile", "120"), ("tablet", "220"), ("desktop", "320"), ("wide", "420")] { responsive.args.get_mut(key).unwrap().value = value.into(); }
-        let mut props = Props::default(); props.bindings.insert("width".into(), responsive.clone());
+        let mut props = WidgetProps::default(); props.bindings.insert("width".into(), responsive.clone());
         for (width, expected) in [(479.0, 120.0), (480.0, 220.0), (768.0, 320.0), (1024.0, 420.0)] {
             let resolved = crate::bindings::resolve_in(&props, Some(&p), &rt, egui::vec2(width, 900.0), false); assert_eq!(resolved.width, expected);
         }
@@ -1134,7 +1134,7 @@ mod tests {
         rt.app_state.insert("enabled".into(), "false".into()); assert_eq!(evaluate(&conditional, Some(&p), &rt, Vec2::ZERO, false).as_deref(), Some("No"));
         rt.app_state.insert("enabled".into(), "true".into()); assert_eq!(evaluate(&conditional, Some(&p), &rt, Vec2::ZERO, false).as_deref(), Some("Yes"));
         props.bindings.insert("text".into(), conditional);
-        let restored: Props = serde_json::from_str(&serde_json::to_string(&props).unwrap()).unwrap(); assert_eq!(restored.bindings, props.bindings);
+        let restored: WidgetProps = serde_json::from_str(&serde_json::to_string(&props).unwrap()).unwrap(); assert_eq!(restored.bindings, props.bindings);
         assert!(dart(&responsive, &p).contains("width < 480"));
         let old: Binding = serde_json::from_str(r#"{"source":"AppState","name":"enabled"}"#).unwrap(); assert_eq!(old, Binding::new(Source::AppState, "enabled"));
     }
@@ -1215,13 +1215,13 @@ mod tests {
     #[test]
     fn popup_configures_confirms_edits_and_cancels_without_losing_literal() {
         let ctx = egui::Context::default(); let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false); app.screenshot = None;
-        let mut p = Project::blank("Variable UI"); let mut button = Node::new(Kind::Button); button.props.text = "Original".into(); let id = button.id;
+        let mut p = Project::blank("Variable UI"); let mut button = Node::new(Kind::Button); *button.props.text_mut() = "Original".into(); let id = button.id;
         p.pages[0].root.children.push(button); app.open_project(p, None); app.left = LeftTab::Pages; app.selected = Some(id); app.prop_query = "Button Text".into();
         let size = [1600.0, 1000.0]; for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
         let pos = ctx.read_response(crate::bindings::button_id(id, "text")).unwrap().rect.center(); click_at(&ctx, &mut app, size, pos);
         click(&ctx, &mut app, size, "Responsive Value"); click(&ctx, &mut app, size, "Confirm");
         assert_eq!(app.selected_node().unwrap().props.bindings["text"].source, Source::Responsive);
-        assert_eq!(app.selected_node().unwrap().props.text, "Original");
+        assert_eq!(app.selected_node().unwrap().props.text(), "Original");
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
         let pos = ctx.read_response(crate::bindings::button_id(id, "text")).unwrap().rect.center();
         click_at(&ctx, &mut app, size, pos); click(&ctx, &mut app, size, "Edit Variable"); click(&ctx, &mut app, size, "Cancel");
@@ -1611,8 +1611,8 @@ pub fn widget_fields(root: &Node, project: &Project) -> String {
     root.walk(&mut |n| {
         let value = match n.kind {
             Kind::TextField | Kind::PinCode | Kind::DropDown | Kind::RadioButton | Kind::ChoiceChips => Some("''".into()),
-            Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::ToggleIcon => Some(n.props.checked.to_string()),
-            Kind::Slider | Kind::RatingBar | Kind::CountController => Some(n.props.value.to_string()), _ => None,
+            Kind::Checkbox | Kind::CheckboxListTile | Kind::Switch | Kind::SwitchListTile | Kind::ToggleIcon => Some(n.props.checked().to_string()),
+            Kind::Slider | Kind::RatingBar | Kind::CountController => Some(n.props.value().to_string()), _ => None,
         };
         if let Some(value) = value { defaults.push(format!("'{}': {value}", n.id)); }
         if matches!(n.kind, Kind::TextField | Kind::PinCode) { focus.push(format!("'{}': FocusNode()", n.id)); }

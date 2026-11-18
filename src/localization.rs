@@ -66,22 +66,22 @@ pub fn sources(p: &Project) -> Vec<SourceText> {
                     | ChatPage
                     | ChatPreview
             ) {
-                add(&props.text, format!("{location} / text"));
+                add(props.text(), format!("{location} / text"));
             }
             if matches!(
                 node.kind,
                 TextField | CheckboxListTile | SwitchListTile | ListTile | ChatPage | ChatPreview
             ) {
-                add(&props.label, format!("{location} / label"));
+                add(props.label(), format!("{location} / label"));
             }
             if matches!(node.kind, TextField | DropDown) {
-                add(&props.hint, format!("{location} / hint"));
+                add(props.hint(), format!("{location} / hint"));
             }
             if matches!(
                 node.kind,
                 DropDown | ChoiceChips | RadioButton | CheckboxGroup
             ) {
-                for option in &props.options {
+                for option in props.options() {
                     add(option, format!("{location} / option"));
                 }
             }
@@ -531,7 +531,7 @@ mod tests {
         set_translation(&mut p,&source.key,"fr","Bonjour {{ name }}".into());
         assert_eq!(usable_translation(&p,source,"fr"),"Bonjour {{ name }}");
         // Text must be in the inventory to generate localization; repeated tokens use a single binding.
-        p.pages[0].root.children.push(Node::new(Kind::Text).with(|props|props.text="Hello {{name}} {{name}}".into()));
+        p.pages[0].root.children.push(Node::new(Kind::Text).with(|props|*props.text_mut()="Hello {{name}} {{name}}".into()));
         let code = expression(&p,"Hello {{name}} {{name}}");
         assert_eq!(code.matches("'name':").count(),1);
         let unknown = sources.iter().find(|s|s.text.contains("bookingCode")).unwrap();
@@ -539,7 +539,7 @@ mod tests {
         p.pages[0].state.push(Variable::new("bookingCode",VarType::String,"AB12"));
         assert!(undefined_variables(&p,unknown).is_empty());
         p.pages.push(Page::new("OtherPage"));
-        p.pages[1].root = Node::new(Kind::Text).with(|props|props.text=unknown.text.clone());
+        p.pages[1].root = Node::new(Kind::Text).with(|props|*props.text_mut()=unknown.text.clone());
         let both = super::sources(&p).into_iter().find(|s|s.text==unknown.text).unwrap();
         assert_eq!(undefined_variables(&p,&both),["bookingCode"]);
         let files = export_files(&p);

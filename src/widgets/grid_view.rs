@@ -41,17 +41,17 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 /// PinCode's length is that stored field too, the Flutter name says what it is here.
 pub(super) const CROSS_AXIS_COUNT: PropSpec = PropSpec { name: "crossAxisCount", label: "Cross Axis Count", ty: PropType::Integer, optional: false,
     help: "the number of columns (rows on a horizontal grid); the panel keeps it at 1 or more", binding: Some("columns"), fields: &["columns"],
-    get: |p| json!(p.columns), set: |p, v| { p.columns = from("crossAxisCount", v)?; Ok(()) } };
+    get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("crossAxisCount", v)?; Ok(()) } };
 
 /// The space between two columns: `spacing` (not `spacing`, whose meaning is the space between two items of a Row).
 pub(super) const CROSS_AXIS_SPACING: PropSpec = PropSpec { name: "crossAxisSpacing", label: "Cross Axis Spacing", ty: PropType::Number, optional: false,
     help: "the space between two columns (rows on a horizontal grid)", binding: Some("spacing"), fields: &["spacing"],
-    get: |p| json!(p.spacing), set: |p, v| { p.spacing = from("crossAxisSpacing", v)?; Ok(()) } };
+    get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("crossAxisSpacing", v)?; Ok(()) } };
 
 /// The space between two rows: `form.main_spacing`, null while it follows crossAxisSpacing.
 pub(super) const MAIN_AXIS_SPACING: PropSpec = PropSpec { name: "mainAxisSpacing", label: "Main Axis Spacing", ty: PropType::Number, optional: true,
     help: "the space between two rows (columns on a horizontal grid); null: crossAxisSpacing", binding: Some("main_spacing"), fields: &["form.main_spacing"],
-    get: |p| json!(p.form.main_spacing), set: |p, v| { p.form.main_spacing = from("mainAxisSpacing", v)?; Ok(()) } };
+    get: |p| json!(p.form().main_spacing), set: |p, v| { p.form_mut().main_spacing = from("mainAxisSpacing", v)?; Ok(()) } };
 
 static PROPS: [PropSpec; 6] = [
     CROSS_AXIS_COUNT,
@@ -59,7 +59,7 @@ static PROPS: [PropSpec; 6] = [
     MAIN_AXIS_SPACING,
     PropSpec { name: "childAspectRatio", label: "Child Aspect Ratio", ty: PropType::Number, optional: false,
         help: "each child's width over its height (along the cross axis over the main axis)", binding: Some("aspect"), fields: &["aspect"],
-        get: |p| json!(p.aspect), set: |p, v| { p.aspect = from("childAspectRatio", v)?; Ok(()) } },
+        get: |p| json!(p.aspect()), set: |p, v| { *p.aspect_mut() = from("childAspectRatio", v)?; Ok(()) } },
     PropSpec { help: "the grid's padding before its first row (column on a horizontal grid); null for none", ..super::flex::START_SPACING },
     PropSpec { help: "the grid's padding after its last row (column on a horizontal grid); null for none", ..super::flex::END_SPACING },
 ];
@@ -102,12 +102,16 @@ fn count_and_cross_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let (columns, spacing) = (&mut p.columns, &mut p.spacing);
+    // Edited as copies (two of the kind's values at once), written back when changed.
+    let (mut columns_v, mut spacing_v) = (p.columns(), p.spacing());
+    let (columns, spacing) = (&mut columns_v, &mut spacing_v);
     ui.columns(2, |cols| {
         let mut count = *columns as i64;
         crate::bindings::row_keyed(&mut cols[0], "Cross Axis Count", id, "columns", VarType::Integer, b, ch, |ui| { if number_box(ui, ("grid-count", id), &mut count) { *columns = count.max(1) as _; } });
         crate::bindings::row_keyed(&mut cols[1], "Cross Axis Spacing", id, "spacing", VarType::Double, b, ch, |ui| { value_box(ui, ("grid-cross", id), spacing); });
     });
+    if columns_v != p.columns() { *p.columns_mut() = columns_v; }
+    if spacing_v != p.spacing() { *p.spacing_mut() = spacing_v; }
 }
 
 /// Main Axis Spacing ⚙ (the cross one while unset, stored once typed) | Child Aspect Ratio ⚙.
@@ -115,12 +119,15 @@ fn main_spacing_and_ratio(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let (f, spacing, aspect) = (&mut p.form, p.spacing, &mut p.aspect);
+    let (mut main_spacing, mut aspect_v, spacing) = (p.form().main_spacing, p.aspect(), p.spacing());
+    let aspect = &mut aspect_v;
     ui.columns(2, |cols| {
-        let mut main = f.main_spacing.unwrap_or(spacing);
-        crate::bindings::row_keyed(&mut cols[0], "Main Axis Spacing", id, "main_spacing", VarType::Double, b, ch, |ui| { if value_box(ui, ("grid-main", id), &mut main) { f.main_spacing = Some(main); } });
+        let mut main = main_spacing.unwrap_or(spacing);
+        crate::bindings::row_keyed(&mut cols[0], "Main Axis Spacing", id, "main_spacing", VarType::Double, b, ch, |ui| { if value_box(ui, ("grid-main", id), &mut main) { main_spacing = Some(main); } });
         crate::bindings::row_keyed(&mut cols[1], "Child Aspect Ratio", id, "aspect", VarType::Double, b, ch, |ui| { value_box(ui, ("grid-ratio", id), aspect); });
     });
+    if main_spacing != p.form().main_spacing { p.form_mut().main_spacing = main_spacing; }
+    if aspect_v != p.aspect() { *p.aspect_mut() = aspect_v; }
 }
 
 /// Shrink Wrap ⚙ (on unless set) and Primary ⚙: Additional Properties fields, the ⚙ their variable.
@@ -165,7 +172,7 @@ pub fn writes_field(project: &crate::model::Project, n: &Node, key: &str) -> boo
 /// Is Horizontal (or its variable), Shrink Wrap and Primary (or their variables), Scroll Physics, then its children.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let (lead_v, trail_v) = (p.list_view.start_spacing.unwrap_or(0.0), p.list_view.end_spacing.unwrap_or(0.0));
+    let (lead_v, trail_v) = (p.list_view().start_spacing.unwrap_or(0.0), p.list_view().end_spacing.unwrap_or(0.0));
     let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
     // Start / End Spacing or their variables (⚙: right/strips/gridview), a variable as a double (an Integer one too).
     let lead = format!("{:.1}", g.number(p, "start_spacing", lead_v));
@@ -183,7 +190,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         "EdgeInsets.zero".to_string()
     };
     let delegate = format!("SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: {}, crossAxisSpacing: {:.1}, mainAxisSpacing: {:.1}, childAspectRatio: {:.2})",
-        g.number(p, "columns", p.columns), g.number(p, "spacing", p.spacing), g.number(p, "main_spacing", p.form.main_spacing.unwrap_or(p.spacing)), g.number(p, "aspect", p.aspect));
+        g.number(p, "columns", p.columns()), g.number(p, "spacing", p.spacing()), g.number(p, "main_spacing", p.form().main_spacing.unwrap_or(p.spacing())), g.number(p, "aspect", p.aspect()));
     let mut c = Call::new("GridView")
         .arg_if(crate::actions::scroll_targets(g.project).contains(&n.id.to_string()), "controller", || scroll_controller(n.id))
         .arg("padding", padding)
@@ -205,13 +212,13 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let p = &n.props;
     let horizontal = n.inspector.widget_fields.get("scrollDirection").is_some_and(|i| i.value == "horizontal");
     let axis = if horizontal { Axis::Horizontal } else { Axis::Vertical };
-    let (lead, trail) = (p.list_view.start_spacing.unwrap_or(0.0) as f64, p.list_view.end_spacing.unwrap_or(0.0) as f64);
+    let (lead, trail) = (p.list_view().start_spacing.unwrap_or(0.0) as f64, p.list_view().end_spacing.unwrap_or(0.0) as f64);
     let padding = if horizontal { Edges::ltrb(lead, 0.0, trail, 0.0) } else { Edges::ltrb(0.0, lead, 0.0, trail) };
     let sliver = SliverLayout::Grid {
-        count: p.columns.max(1) as usize,
-        main_spacing: p.form.main_spacing.unwrap_or(p.spacing) as f64,
-        cross_spacing: p.spacing as f64,
-        aspect: p.aspect as f64,
+        count: p.columns().max(1) as usize,
+        main_spacing: p.form().main_spacing.unwrap_or(p.spacing()) as f64,
+        cross_spacing: p.spacing() as f64,
+        aspect: p.aspect() as f64,
     };
     let children = cx.children(n);
     let shrink_wrap = crate::layout::scrolling::field_on(n, "shrinkWrap", true);
@@ -261,8 +268,8 @@ mod tests {
         let set = |p: &mut Project, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "crossAxisCount": 3, "crossAxisSpacing": 4.5, "mainAxisSpacing": 6, "childAspectRatio": 1.5, "startSpacing": 16, "endSpacing": 8 })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.columns, n.props.spacing, n.props.form.main_spacing, n.props.aspect), (3, 4.5, Some(6.0), 1.5));
-        assert_eq!((n.props.list_view.start_spacing, n.props.list_view.end_spacing), (Some(16.0), Some(8.0)));
+        assert_eq!((n.props.columns(), n.props.spacing(), n.props.form().main_spacing, n.props.aspect()), (3, 4.5, Some(6.0), 1.5));
+        assert_eq!((n.props.list_view().start_spacing, n.props.list_view().end_spacing), (Some(16.0), Some(8.0)));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("padding: EdgeInsets.fromLTRB(0, 16.0, 0, 8.0),"), "{code}");
         assert!(code.contains("gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 4.5, mainAxisSpacing: 6.0, childAspectRatio: 1.50),"), "{code}");
@@ -274,7 +281,7 @@ mod tests {
         }
         // Null: the main spacing follows the cross one again.
         set(&mut p, json!({ "mainAxisSpacing": null })).unwrap();
-        assert_eq!(p.pages[0].root.find(id).unwrap().props.form.main_spacing, None);
+        assert_eq!(p.pages[0].root.find(id).unwrap().props.form().main_spacing, None);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("crossAxisSpacing: 4.5, mainAxisSpacing: 4.5,"), "{code}");
         // An Additional Properties field set beside the props still goes into the grid.
@@ -291,8 +298,8 @@ mod tests {
         let mut p = Project::blank("Grids");
         p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
         let mut grid = Node::new(Kind::GridView).kids(vec![Node::new(Kind::Text)]);
-        grid.props.list_view.start_spacing = Some(16.0);
-        grid.props.list_view.end_spacing = Some(8.0);
+        grid.props.list_view_mut().start_spacing = Some(16.0);
+        grid.props.list_view_mut().end_spacing = Some(8.0);
         grid.props.bindings.insert("scroll_horizontal".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(grid);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
