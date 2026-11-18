@@ -3,6 +3,7 @@
 
 mod status_rules;
 mod code_expr;
+mod project_yaml_read;
 mod light_editor;
 mod shader_canvas;
 mod audit;
@@ -13,6 +14,7 @@ mod integration_pages;
 mod provider_pages;
 mod actions;
 mod online_actions;
+mod action_exports;
 mod ai_builder;
 mod ai_tool_groups;
 mod home_ai;

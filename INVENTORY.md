@@ -4,7 +4,7 @@ Source : les noms de fonctions du programme original (App.framework, SHA-256 f83
 
 ## Actions (94 dans l'original)
 
-intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 17/11/2026 ; 51 actions intégrées s'exportent encore en commentaire, RESTE_A_FAIRE.md § 2)
+intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 17/11/2026 ; toutes s'exportent en code Flutter, RESTE_A_FAIRE.md § 2)
 
 | Action (original) | Fonction | Dans la reconstruction | Statut | Remarque |
 |---|---|---|---|---|

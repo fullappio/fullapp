@@ -91,6 +91,13 @@ pub fn fa_icons() -> &'static [(String, bool, u32)] {
     })
 }
 
+/// Font Awesome's brand icons (Google, Apple…) of the exported package, font_awesome_flutter 11.0.0: Dart name and code
+/// point (assets/fa-brands.json), drawn with its brands font.
+pub fn fa_brands() -> &'static [(String, u32)] {
+    static ROWS: OnceLock<Vec<(String, u32)>> = OnceLock::new();
+    ROWS.get_or_init(|| serde_json::from_str(include_str!("../assets/fa-brands.json")).expect("valid bundled Font Awesome brands"))
+}
+
 fn fa_lookup(name: &str) -> Option<&'static (String, bool, u32)> {
     fa_icons().iter().find(|row| row.0 == name)
 }
@@ -408,7 +415,9 @@ pub fn button(ui: &mut Ui, id: impl std::hash::Hash, value: &mut String, custom:
                         let mut seen = std::collections::HashSet::new();
                         material_names().iter().filter(|n| n.contains(&query) && seen.insert(n.as_str())).cloned().collect()
                     }
-                    Tab::FontAwesome => fa_icons().iter().map(|row| format!("fa:{}", row.0)).filter(|v| query.is_empty() || label(v).to_lowercase().replace(' ', "_").contains(&query)).collect(),
+                    // Solid and Regular, then the brands (« google », « apple »…).
+                    Tab::FontAwesome => fa_icons().iter().map(|row| format!("fa:{}", row.0)).chain(fa_brands().iter().map(|(name, code)| format!("fab:{name}:{code:x}")))
+                        .filter(|v| query.is_empty() || label(v).to_lowercase().replace(' ', "_").contains(&query)).collect(),
                     Tab::Custom => custom.iter().filter(|v| query.is_empty() || label(v).to_lowercase().replace(' ', "_").contains(&query)).cloned().collect(),
                 };
                 if cells.is_empty() {
@@ -469,6 +478,20 @@ fn empty_custom(ui: &mut Ui) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Font Awesome tab has the brands too (it listed Solid and Regular only): the 550 of the exported package,
+    /// drawn with its brands font and exported by name; a bare Font Awesome 5 name an old import kept is Font Awesome.
+    #[test]
+    fn font_awesome_has_its_brands() {
+        assert_eq!(fa_brands().len(), 550);
+        let google = fa_brands().iter().find(|(n, _)| n == "google").map(|(n, c)| format!("fab:{n}:{c:x}")).unwrap();
+        assert_eq!(google, "fab:google:f1a0");
+        assert_eq!((dart(&google), glyph(&google), label(&google)), ("FontAwesomeIcons.google.data".to_string(), '\u{f1a0}', "Google".to_string()));
+        assert!(known(&google) && is_font_awesome(&google));
+        assert_eq!(dart("redoAlt"), "FontAwesomeIcons.rotateRight.data");
+        assert_eq!(dart("google"), "FontAwesomeIcons.google.data");
+        assert!(!known("crownn") && known("home") && known(""));
+    }
 
     #[test]
     fn brand_and_project_icons_draw_their_own_glyphs() {

@@ -271,7 +271,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     };
     // Initial Value, or its variable (⚙ "value").
     let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(&p.text_field.initial_value));
-    let field = call.arg("initialValue", format!("(_ffValues['{}'] ?? {initial}).toString()", n.id))
+    // A field an action clears, sets or resets: its key follows the value (crate::action_exports).
+    let field = call.arg_if(crate::action_exports::text_field_is_reset(g.project, n.id), "key", || format!("ValueKey('{}-${{_ffValues['{}#'] ?? 0}}')", n.id, n.id))
+        .arg("initialValue", format!("(_ffValues['{}'] ?? {initial}).toString()", n.id))
         .arg("focusNode", format!("_ffFocus['{}']", n.id))
         .arg_callback("onChanged", "(v) async {".into(), changed.lines().map(String::from).collect())
         .arg("obscureText", if eye { format!("!{visible}") } else { p.obscure.to_string() })

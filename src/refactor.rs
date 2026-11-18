@@ -361,8 +361,10 @@ mod tests {
         let back = pattern("name: RenamedPage", true, false, false).unwrap();
         replace_all(&project, &mut drafts, &back, &format!("name: {page}"), false);
         assert!(drafts.is_empty(), "{:?}", drafts.keys().collect::<Vec<_>>());
-        // A file that can't be applied stops the whole commit.
-        drafts.insert("app-state.yaml".into(), "fields: []\n".into());
-        assert!(apply_drafts(&project, &drafts).unwrap_err()[0].starts_with("app-state.yaml: "));
+        // A file that can't be applied stops the whole commit (every file of the archive applies since 18/11: a
+        // widget's file whose type isn't its key's can't).
+        let node = crate::project_yaml::files(&project).into_iter().map(|(p, _)| p).find(|p| p.contains("/node/id-Text_")).unwrap();
+        drafts.insert(node.clone(), "key: x\ntype: Spaceship\n".into());
+        assert!(apply_drafts(&project, &drafts).unwrap_err()[0].starts_with(&format!("{node}: ")));
     }
 }

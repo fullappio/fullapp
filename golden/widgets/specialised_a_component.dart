@@ -18,7 +18,6 @@ class SpecialCardWidget extends StatefulWidget {
 }
 
 class _SpecialCardWidgetState extends State<SpecialCardWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

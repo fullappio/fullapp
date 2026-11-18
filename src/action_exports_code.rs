@@ -1,0 +1,519 @@
+//! The checks and the Dart of crate::action_exports's actions.
+
+use super::*;
+
+/// What an action of this module can't run without, with the original's messages where it has one ("{owner}": the
+/// page or component where the problem is listed).
+pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
+    let mut v: Vec<String> = vec![];
+    let label = crate::actions::def(&c.kind).map(|d| d.label).unwrap_or("Action");
+    let empty = |k: &str| c.get(k).trim().is_empty();
+    let needs_firebase = |v: &mut Vec<String>| if !firebase(p) { v.push(FIREBASE_SETUP.into()) };
+    let needs_supabase = |v: &mut Vec<String>| if !supabase(p) { v.push(format!("{label} needs Supabase: enable it in Settings -> Supabase.")) };
+    match c.kind.as_str() {
+        "create_document" | "update_document" => {
+            needs_firebase(&mut v);
+            let name = c.get("collection");
+            if c.kind == "update_document" && empty("document") {
+                v.push("Document reference in Update Document action is not properly set.".into());
+            }
+            if c.kind == "create_document" || !name.trim().is_empty() {
+                match collection(p, name) {
+                    None => v.push(format!("Non-existent Collection specified in {label} action for {{owner}}.")),
+                    Some(col) => {
+                        if field_lines(c.get("fields")).iter().any(|(f, _)| !col.fields.iter().any(|x| x.name == *f)) {
+                            v.push(format!("{label} action data for {} contains a non-existent field.", col.name));
+                        }
+                    }
+                }
+            }
+            if c.kind == "update_document" && field_lines(c.get("fields")).is_empty() {
+                v.push(format!("{label} action data must contain at least one field."));
+            }
+        }
+        "delete_document" => {
+            needs_firebase(&mut v);
+            if empty("document") {
+                v.push("Document reference in Delete Document action is not properly set.".into());
+            }
+        }
+        "insert_row" | "update_row" | "delete_row" | "query_rows" => {
+            needs_supabase(&mut v);
+            match table(p, c.get("table")) {
+                None => v.push(format!("{label}: the table \"{}\" isn't in the Supabase schema. Run \"Get Schema\" in Settings -> Supabase.", c.get("table"))),
+                Some(t) => {
+                    if c.kind != "delete_row" && c.kind != "query_rows" {
+                        if field_lines(c.get("fields")).is_empty() {
+                            v.push(format!("{label} action data for {} must contain at least one field.", t.name));
+                        } else if field_lines(c.get("fields")).iter().any(|(f, _)| !t.fields.iter().any(|x| x.name == *f)) {
+                            v.push(format!("{label} action data for {} contains a non-existent field.", t.name));
+                        }
+                    }
+                    if matches!(c.kind.as_str(), "update_row" | "delete_row") && filter_dart(c.get("filter"), t, p).is_none() {
+                        v.push(format!("{label} for {} needs its matching rows: a filter \"column = value\" on one of its columns.", t.name));
+                    }
+                    if c.kind == "query_rows" && !empty("filter") && filter_dart(c.get("filter"), t, p).is_none() {
+                        v.push(format!("The filter of {label} for {} isn't \"column = value\" on one of its columns.", t.name));
+                    }
+                }
+            }
+        }
+        "sqlite_query" => {
+            if get(p, "sqlite.database", "").trim().is_empty() {
+                v.push("Upload the SQLite database in Settings before running this query.".into());
+            }
+            if empty("query") {
+                v.push("SQLite Query has no query.".into());
+            }
+        }
+        "refresh_database_request" => {
+            if node(p, c.get("widget")).is_none_or(|n| n.inspector.backend.is_none()) {
+                v.push("Refresh Database Request action for {owner} refers to a widget without a backend query.".into());
+            }
+        }
+        // AlgoliaSearchActionCodeGen's errors (pool 0xd7cb8…0xd7d00).
+        "algolia_search" => {
+            if !on(p, "algolia.enabled") {
+                v.push("Algolia search for {owner} cannot be used if Algolia integration is not enabled.".into());
+            }
+            if empty("index") {
+                v.push("Collection not set in Algolia search for {owner}".into());
+            }
+            if empty("term") {
+                v.push("Algolia search {owner} must specify either a search term or location".into());
+            }
+        }
+        "simple_search" => {
+            if !p.app_state.iter().any(|x| x.name == c.get("list") && x.is_list) {
+                v.push("The list to search in the Simple search action for {owner} is not properly set (an app state list).".into());
+            }
+        }
+        kind if AUTH.contains(&kind) => {
+            if auth_type(p).is_none() {
+                v.push(format!("{label} cannot be used because authentication is not enabled."));
+            } else {
+                let supa = auth_type(p) == Some("Supabase");
+                match kind {
+                    "login" if c.get("provider") == "JWT Token" && supa => v.push("Login with a JWT Token needs Firebase Auth (Supabase signs in with its own providers).".into()),
+                    "login" if matches!(c.get("provider"), "" | "Email") && (empty("email") || empty("password")) => v.push("'Email required!'".trim_matches('\'').into()),
+                    "create_account" if empty("email") => v.push("'Email required!'".trim_matches('\'').into()),
+                    "phone_sign_in" if empty("phone") => v.push("Phone Number is required and has to start with +.".into()),
+                    "verify_sms_code" if empty("code") => v.push("Enter SMS verification code.".into()),
+                    "delete_user" if supa => v.push("Delete User needs Firebase Auth: Supabase deletes a user from a server with its service key, which the app doesn't hold.".into()),
+                    _ => {}
+                }
+            }
+            for k in ["then", "verify_page"] {
+                if !empty(k) && p.page(c.get(k).parse().unwrap_or(0)).is_none() {
+                    v.push(format!("{label} navigates to a page that doesn't exist."));
+                }
+            }
+        }
+        "expand_image" if empty("image") => v.push("Expand Image needs the image's URL.".into()),
+        "tab_bar" if node(p, c.get("widget")).is_none_or(|n| n.kind != Kind::TabBar) => v.push("No TabBar present to control.".into()),
+        "google_map" if node(p, c.get("widget")).is_none_or(|n| n.kind != Kind::GoogleMap) => v.push("No GoogleMap present to control.".into()),
+        "set_form_field" if node(p, c.get("widget")).is_none_or(|n| !crate::actions::form_field_kind(n.kind)) => v.push("Unsupported Set Form Field Widget Type".into()),
+        "clear_text_fields" if !empty("widget") && node(p, c.get("widget")).is_none_or(|n| !TEXT_FIELDS.contains(&n.kind)) => v.push("Clear Text Fields/Pin Codes action for {owner} refers to a field that doesn't exist.".into()),
+        "multiselect" if node(p, c.get("widget")).is_none_or(|n| !matches!(n.kind, Kind::CheckboxGroup | Kind::ChoiceChips)) => v.push("Clear All/Select All action for {owner} refers to a widget that isn't a Checkbox Group or Choice Chips.".into()),
+        "walkthrough" => {
+            let tours = crate::settings_visual::tours(p);
+            if tours.is_empty() || (!empty("tour") && !tours.iter().any(|t| t.name == c.get("tour"))) {
+                v.push("Start Walkthrough action for {owner} refers to a walkthrough that doesn't exist (App Settings › Walkthroughs).".into());
+            }
+        }
+        "download_file" if empty("url") => v.push("File URL must be set.".into()),
+        "download_file" if empty("filename") => v.push("Filename must be set.".into()),
+        "firebase_analytics" => {
+            needs_firebase(&mut v);
+            if empty("event") || c.get("event").len() > 40 {
+                v.push("Event name in Google Analytics action is not properly set.".into());
+            }
+        }
+        "upload_save_media" if !media_to_firebase(p) && !supabase(p) => v.push("Firebase Auth or Supabase must be properly configured in order to upload data.".into()),
+        "trigger_push_notification" => {
+            if !on(p, "push.enabled") || !firebase_auth(p) || get(p, "auth.users_collection", "users").trim().is_empty() {
+                v.push("In order to use push notifications, the project must use Firebase Auth and have a Users Collection configured.".into());
+            }
+            if empty("title") || empty("message") {
+                v.push("Trigger Push Notification needs a title and a message.".into());
+            }
+        }
+        "onesignal" => {
+            if !on(p, "onesignal.enabled") {
+                v.push("OneSignal Add User Action by {owner} cannot be used if OneSignal integration is not enabled.".into());
+            }
+            if !firebase_auth(p) {
+                v.push("OneSignal actions need Firebase Auth: they run in your Firebase project's Cloud Functions, for the signed-in user.".into());
+            }
+        }
+        "stripe_payment" => {
+            needs_firebase(&mut v);
+            if !on(p, "stripe.enabled") {
+                v.push("Stripe Payment action for {owner} cannot be used if Stripe integration is not enabled.".into());
+            }
+            if empty("email") {
+                v.push("Customer Email (Required) of the Stripe Payment action for {owner} is not set.".into());
+            }
+        }
+        "braintree" => {
+            needs_firebase(&mut v);
+            if !on(p, "braintree.enabled") {
+                v.push("Braintree Payment action for {owner} cannot be used if Braintree integration is not enabled.".into());
+            }
+        }
+        "razorpay" => {
+            needs_firebase(&mut v);
+            if !on(p, "razorpay.enabled") {
+                v.push("Razorpay Payment action for {owner} cannot be used if Razorpay integration is not enabled.".into());
+            }
+        }
+        "revenuecat" if !on(p, "revenuecat.enabled") => v.push("RevenueCat action for {owner} cannot be used if RevenueCat integration is not enabled.".into()),
+        "admob" => {
+            if !on(p, "admob.enabled") {
+                v.push("AdMob action for {owner} cannot be used if AdMob integration is not enabled.".into());
+            }
+            if empty("ad_unit") {
+                v.push("Set AdMob App Keys in the Settings in order to use these actions.".into());
+            }
+        }
+        "gemini" => {
+            if !on(p, "gemini.enabled") {
+                v.push("Gemini action for {owner} cannot be used if Gemini integration is not enabled.".into());
+            }
+            v.extend(crate::provider_pages::gemini_errors(p).into_iter().map(String::from));
+        }
+        "ai_agent" | "image_gen" | "video_gen" | "text_to_speech" | "speech_to_text" => {
+            needs_firebase(&mut v);
+            if c.kind == "ai_agent" && !p.ai_agents.iter().any(|a| a.name == c.get("agent")) {
+                v.push(format!("AI agent cloud function not found for agent key: {}", c.get("agent")));
+            }
+            if c.kind == "speech_to_text" && empty("audio") {
+                v.push("STT Agent: no audio input configured for action on agent {owner}".into());
+            }
+        }
+        _ => {}
+    }
+    v
+}
+
+/// The Dart of an action of this module, `out` its output's name; None for the others.
+pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>> {
+    if !KINDS.contains(&c.kind.as_str()) {
+        return None;
+    }
+    let has_out = !c.output.trim().is_empty();
+    let t = |k: &str| text(c, k, p);
+    let block = in_block();
+    let set_state = |body: &str| if block { body.to_string() } else { format!("safeSetState(() {{ {body} }});") };
+    let page_route = |k: &str| p.page(c.get(k).parse().unwrap_or(0)).map(|x| format!("{}Widget.routeName", pascal(&x.name)));
+    Some(match c.kind.as_str() {
+        // The Firestore backend calls (pool 0x6b5b8…0x6b5e8): XRecord.collection.doc(), set(createXRecordData(…)),
+        // getDocumentFromData; update(…) and delete() on the document's reference.
+        "create_document" => {
+            let Some(col) = collection(p, c.get("collection")).filter(|_| firebase(p)) else { return Some(vec![]) };
+            let class = record_class(&col.name);
+            let data = create_data(c, col, p);
+            let reference = format!("{}Reference", camel(out));
+            let mut v = vec![format!("var {reference} = {class}.collection.doc();"), format!("await {reference}.set({data});")];
+            if has_out {
+                v.push(format!("final {out} = {class}.getDocumentFromData({data}, {reference});"));
+            }
+            v
+        }
+        "update_document" => {
+            if !firebase(p) || c.get("document").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let data = match collection(p, c.get("collection")) {
+                Some(col) => create_data(c, col, p),
+                None => format!("{{{}}}", field_lines(c.get("fields")).iter().map(|(k, val)| format!("{}: {}", dart_str(k), field_value(val, VarType::String, false, p))).collect::<Vec<_>>().join(", ")),
+            };
+            vec![format!("await {}.update({data});", reference_dart(c.get("document"), p))]
+        }
+        "delete_document" => {
+            if !firebase(p) || c.get("document").trim().is_empty() {
+                return Some(vec![]);
+            }
+            vec![format!("await {}.delete();", reference_dart(c.get("document"), p))]
+        }
+        // The Supabase row calls (pool 0x6b4a0…0x6b4d0): XTable().insert / update(data:, matchingRows:) /
+        // delete(matchingRows:) / queryRows(queryFn:, limit:).
+        "insert_row" | "update_row" | "delete_row" | "query_rows" => {
+            let Some(tb) = table(p, c.get("table")).filter(|_| supabase(p)) else { return Some(vec![]) };
+            let class = format!("{}Table", pascal(&tb.name));
+            let data = || format!("{{{}}}", field_lines(c.get("fields")).iter().filter_map(|(k, val)| tb.fields.iter().find(|f| f.name == *k).map(|f| format!("{}: {}", dart_str(k), field_value(val, f.ty, f.is_list, p)))).collect::<Vec<_>>().join(", "));
+            let filter = filter_dart(c.get("filter"), tb, p);
+            match c.kind.as_str() {
+                "insert_row" => vec![if has_out { format!("final {out} = await {class}().insert({});", data()) } else { format!("await {class}().insert({});", data()) }],
+                "update_row" => match filter {
+                    Some(f) => vec![format!("await {class}().update(data: {}, matchingRows: (rows) => rows.{f},);", data())],
+                    None => vec![],
+                },
+                "delete_row" => match filter {
+                    Some(f) => vec![format!("await {class}().delete(matchingRows: (rows) => rows.{f},);")],
+                    None => vec![],
+                },
+                _ => {
+                    let limit = c.get("limit").trim().parse::<i64>().ok().filter(|n| *n > 0);
+                    let query = filter.map(|f| format!("(q) => q.{f}")).unwrap_or_else(|| "(q) => q".into());
+                    let limit = limit.map(|n| format!(" limit: {n},")).unwrap_or_default();
+                    vec![format!("final {out} = await {class}().queryRows(queryFn: {query},{limit});")]
+                }
+            }
+        }
+        "sqlite_query" => {
+            if get(p, "sqlite.database", "").trim().is_empty() || c.get("query").trim().is_empty() {
+                return Some(vec![]);
+            }
+            vec![format!("final {out} = await ffSqliteRead({}, []);", dart_str(c.get("query").trim()))]
+        }
+        // The refresh of a widget's request (RefreshRequest, pool 0x6eac8…0x6eb48): its request starts again.
+        "refresh_database_request" => {
+            let Some(n) = node(p, c.get("widget")).filter(|n| n.inspector.backend.is_some()) else { return Some(vec![]) };
+            vec![set_state(&format!("ffRefreshBackendRequest('{}');", n.id))]
+        }
+        "algolia_search" => {
+            if !on(p, "algolia.enabled") || c.get("index").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let max = c.get("max").trim().parse::<i64>().unwrap_or(20).max(1);
+            vec![format!("final {out} = await ffAlgoliaSearch(index: {}, term: {}, maxResults: {max},).onError((_, __) => []);", dart_str(c.get("index").trim()), t("term"))]
+        }
+        // createSimpleSearchCode (pool 0x6a718…0x6a7a8): TextSearch over the list's strings.
+        "simple_search" => {
+            let Some(list) = p.app_state.iter().find(|x| x.name == c.get("list") && x.is_list) else { return Some(vec![]) };
+            let items = if list.ty == VarType::String { format!("FFAppState().{}", camel(&list.name)) } else { format!("FFAppState().{}.map((e) => e.toString())", camel(&list.name)) };
+            vec![format!("final {out} = TextSearch({items}.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search({}).map((r) => r.object).toList();", t("term"))]
+        }
+        // The authentication generator (pool 0x6f178…0x6f3d8): authManager calls, `if (user == null) { return; }`, then
+        // the page to go to.
+        kind if AUTH.contains(&kind) => {
+            if auth_type(p).is_none() {
+                return Some(vec![]);
+            }
+            let supa = auth_type(p) == Some("Supabase");
+            let go = |k: &str| page_route(k).map(|r| format!("context.goNamed({r});"));
+            let mut v: Vec<String> = match kind {
+                "login" => {
+                    let call = match c.get("provider") {
+                        "Google" => "await authManager.signInWithGoogle(context)".to_string(),
+                        "Apple" => "await authManager.signInWithApple(context)".into(),
+                        "Anonymous" => "await authManager.signInAnonymously(context)".into(),
+                        "GitHub" => "await authManager.signInWithGithub(context)".into(),
+                        "JWT Token" if supa => return Some(vec![]),
+                        "JWT Token" => format!("await authManager.signInWithJwtToken(context, {})", t("password")),
+                        _ => format!("await authManager.signInWithEmail(context, {}, {},)", t("email"), t("password")),
+                    };
+                    vec![format!("final user = {call};"), "if (user == null) { return; }".into()]
+                }
+                "logout" => vec!["await authManager.signOut();".into()],
+                "create_account" => vec![
+                    format!("if ({} != {}) {{ showSnackbar(context, 'Passwords don\\'t match!',); return; }}", t("password"), t("confirm")),
+                    format!("final user = await authManager.createAccountWithEmail(context, {}, {},);", t("email"), t("password")),
+                    "if (user == null) { return; }".into(),
+                ],
+                "reset_password" => vec![
+                    format!("if ({}.isEmpty) {{ showSnackbar(context, 'Email required!',); return; }}", t("email")),
+                    format!("await authManager.resetPassword(email: {}, context: context,);", t("email")),
+                ],
+                "phone_sign_in" => {
+                    let next = page_route("verify_page").map(|r| format!(" context.goNamed({r});")).unwrap_or_default();
+                    vec![
+                        format!("final phoneNumberVal = {};", t("phone")),
+                        "if (phoneNumberVal.isEmpty || !phoneNumberVal.startsWith('+')) { showSnackbar(context, 'Phone Number is required and has to start with +.',); return; }".into(),
+                        format!("await authManager.beginPhoneAuth(context: context, phoneNumber: phoneNumberVal, onCodeSent: (context) async {{{next} }},);"),
+                    ]
+                }
+                "verify_sms_code" => vec![
+                    format!("final smsCodeVal = {};", t("code")),
+                    "if (smsCodeVal.isEmpty) { showSnackbar(context, 'Enter SMS verification code.',); return; }".into(),
+                    "final phoneVerifiedUser = await authManager.verifySmsCode(context: context, smsCode: smsCodeVal,);".into(),
+                    "if (phoneVerifiedUser == null) { return; }".into(),
+                ],
+                "update_email" => vec![format!("await authManager.updateEmail(email: {}, context: context,);", t("email"))],
+                "update_password" => vec![format!("await authManager.updatePassword(newPassword: {}, context: context,);", t("password"))],
+                _ if supa => return Some(vec![]),
+                _ => vec!["await authManager.deleteUser(context);".into()],
+            };
+            if !matches!(kind, "phone_sign_in" | "reset_password" | "update_email" | "update_password" | "delete_user") {
+                if let Some(g) = go("then") {
+                    v.push(g);
+                }
+            }
+            if matches!(kind, "update_email") && !block {
+                v.push("safeSetState(() {});".into());
+            }
+            // Its locals (user, phoneNumberVal…) in a block of their own: two sign-in actions can follow each other.
+            if v.iter().any(|l| l.starts_with("final ")) {
+                v.insert(0, "{".into());
+                v.push("}".into());
+            }
+            v
+        }
+        // The Expand Image generator (pool 0x6b1a8…0x6b1e0): FlutterFlowExpandedImageView in a fading route.
+        "expand_image" => {
+            if c.get("image").trim().is_empty() {
+                return Some(vec![]);
+            }
+            let url = t("image");
+            vec![format!("await Navigator.push(context, PageRouteBuilder(pageBuilder: (_, __, ___) => FlutterFlowExpandedImageView(image: Image.network({url}, fit: BoxFit.contain,), allowRotation: false, tag: {url}, useHeroAnimation: true,), transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),),);")]
+        }
+        // The Launch Map generator (pool 0x6ad20…0x6ad78): launchMap(location:, title:).
+        "map_launcher" => vec![format!("await launchMap(location: LatLng({}, {}), title: {},);", number(c, "latitude", p, 0.0), number(c, "longitude", p, 0.0), t("title"))],
+        // The Tab Bar generator (pool 0x6ac60…0x6acc8): the controller animates to the tab.
+        "tab_bar" => {
+            let Some(n) = node(p, c.get("widget")).filter(|n| n.kind == Kind::TabBar) else { return Some(vec![]) };
+            let index = c.get("index").trim().parse::<i64>().unwrap_or(0).max(0);
+            vec![format!("ffAnimateTab('{}', {index});", n.id)]
+        }
+        // Clear Text Fields/Pin Codes, Set Form Field, Reset Form Fields (pool 0x6ba40…0x6baf0, 0x6ef58…0x6f0a0): the
+        // value the page keeps, and the field's key so that it shows it.
+        "clear_text_fields" | "reset_form_fields" | "set_form_field" | "multiselect" => {
+            if block {
+                return Some(vec![]);
+            }
+            let fields: Vec<u64> = match c.kind.as_str() {
+                "clear_text_fields" if c.get("widget").trim().is_empty() => owner_widgets(p, TEXT_FIELDS),
+                "reset_form_fields" => owner_widgets(p, crate::actions::FORM_FIELDS),
+                _ => node(p, c.get("widget")).map(|n| vec![n.id]).unwrap_or_default(),
+            };
+            let mut body = vec![];
+            for id in fields {
+                let Some(n) = crate::app::find_node(p, id) else { continue };
+                let bump = format!("_ffValues['{id}#'] = ((_ffValues['{id}#'] as int?) ?? 0) + 1;");
+                match c.kind.as_str() {
+                    "clear_text_fields" => body.push(format!("_ffValues['{id}'] = ''; {bump}")),
+                    "reset_form_fields" => body.push(if TEXT_FIELDS.contains(&n.kind) { format!("_ffValues.remove('{id}'); {bump}") } else { format!("_ffValues.remove('{id}');") }),
+                    "multiselect" => {
+                        if !matches!(n.kind, Kind::CheckboxGroup | Kind::ChoiceChips) { continue }
+                        let all = if c.get("action") == "Clear All" { "<String>[]".to_string() } else { format!("<String>[{}]", n.props.options.iter().map(|o| dart_str(o)).collect::<Vec<_>>().join(", ")) };
+                        body.push(format!("_ffValues['{id}'] = {all};"));
+                    }
+                    _ => {
+                        let value = c.get("value");
+                        let v = match n.kind {
+                            Kind::Checkbox | Kind::Switch => field_value(value, VarType::Boolean, false, p),
+                            Kind::Slider | Kind::RatingBar => field_value(value, VarType::Double, false, p),
+                            Kind::CountController => field_value(value, VarType::Integer, false, p),
+                            Kind::CheckboxGroup | Kind::ChoiceChips => field_value(value, VarType::String, true, p),
+                            _ => text(c, "value", p),
+                        };
+                        body.push(if TEXT_FIELDS.contains(&n.kind) { format!("_ffValues['{id}'] = {v}; {bump}") } else { format!("_ffValues['{id}'] = {v};") });
+                    }
+                }
+            }
+            if body.is_empty() { vec![] } else { vec![format!("safeSetState(() {{ {} }});", body.join(" "))] }
+        }
+        // The Color Picker generator (pool 0x6b948…0x6b9b8): showFFColorPicker with the theme's colours.
+        "color_picker" => {
+            let initial = crate::custom::value_dart(c.get("initial"), &param("initial", "Color", false), p);
+            vec![format!("final {out} = await showFFColorPicker(context, currentColor: {initial}, showRecentColors: true, allowOpacity: true, textColor: FlutterFlowTheme.of(context).primaryText, secondaryTextColor: FlutterFlowTheme.of(context).secondaryText, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, primaryButtonBackgroundColor: FlutterFlowTheme.of(context).primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);")]
+        }
+        // Start Walkthrough (pool 0x69ce8…0x69d18): createPageWalkthrough, then show; Next and Skip on its controller.
+        "walkthrough" => {
+            let tours = crate::settings_visual::tours(p);
+            let Some(tour) = tours.iter().find(|x| x.name == c.get("tour")).or_else(|| tours.first()) else { return Some(vec![]) };
+            let name = camel(&tour.name);
+            match c.get("action") {
+                "Next" => vec![format!("ffWalkthroughControllers['{name}']?.next();")],
+                "Skip" => vec![format!("ffWalkthroughControllers['{name}']?.skip();")],
+                _ => vec![format!("ffWalkthroughControllers['{name}'] = create{}Walkthrough(context);", pascal(&tour.name)), format!("ffWalkthroughControllers['{name}']?.show(context: context);")],
+            }
+        }
+        // The Google Map generator (pool 0x6e778…0x6e788): the map's controller moves the camera.
+        "google_map" => {
+            let Some(n) = node(p, c.get("widget")).filter(|n| n.kind == Kind::GoogleMap) else { return Some(vec![]) };
+            vec![format!("await ffMoveGoogleMap('{}', LatLng({}, {}), zoom: {},);", n.id, number(c, "latitude", p, 0.0), number(c, "longitude", p, 0.0), number(c, "zoom", p, 12.0))]
+        }
+        // Update Text Scaling Factor (pool 0x6a370): setTextScaleFactorSetting.
+        "update_text_scaling" => vec![format!("setTextScaleFactorSetting(context, {});", number(c, "factor", p, 1.0))],
+        // Update App Badge Count (pool 0x6a390…0x6a3a0): iOS only.
+        "update_app_badge_count" => vec![format!("if (isiOS) {{ FlutterAppBadger.updateBadgeCount({}); }}", crate::custom::value_dart(c.get("count").trim(), &param("count", "int", false), p))],
+        // Download File (pool 0x6af20…0x6af58): downloadFile(filename:, url:).
+        "download_file" => {
+            if c.get("url").trim().is_empty() || c.get("filename").trim().is_empty() {
+                return Some(vec![]);
+            }
+            vec![format!("await downloadFile(filename: {}, url: {},);", t("filename"), t("url"))]
+        }
+        // Google Analytics Event (pool 0x6b170…0x6b180): logFirebaseEvent.
+        "firebase_analytics" => {
+            if !firebase(p) || c.get("event").trim().is_empty() {
+                return Some(vec![]);
+            }
+            vec![format!("logFirebaseEvent({});", dart_str(c.get("event").trim()))]
+        }
+        // The Upload Data generator (pool 0x6a0b0…0x6a360): selectMedia(WithSourceBottomSheet), the upload of each file,
+        // its messages; the uploaded URL kept for Clear Uploaded Data.
+        "upload_save_media" => {
+            if !media_to_firebase(p) && !supabase(p) {
+                return Some(vec![]);
+            }
+            let max = c.get("max_width").trim().parse::<f64>().ok().filter(|w| *w > 0.0).map(|w| format!("maxWidth: {w:.2}, ")).unwrap_or_default();
+            let (photo, video) = match c.get("media") { "Video" => (false, true), "Image or Video" => (true, true), _ => (true, false) };
+            let select = match c.get("source") {
+                "Camera" => format!("selectMedia({max}isVideo: {video}, mediaSource: MediaSource.camera, multiImage: false,)"),
+                "Gallery" => format!("selectMedia({max}isVideo: {}, mediaSource: MediaSource.{}, multiImage: false,)", video && !photo, if video && !photo { "videoGallery" } else { "photoGallery" }),
+                _ => format!("selectMediaWithSourceBottomSheet(context: context, {max}allowPhoto: {photo}, allowVideo: {video},)"),
+            };
+            let upload = if media_to_firebase(p) {
+                "(await Future.wait(selectedMedia.map((m) async => await uploadData(m.storagePath, m.bytes),),)).where((u) => u != null).map((u) => u!).toList()".to_string()
+            } else {
+                format!("await uploadSupabaseStorageFiles(bucketName: {}, selectedFiles: selectedMedia,)", dart_str(&get(p, "supabase.bucket", "")))
+            };
+            let keep = if block { String::new() } else { format!(" safeSetState(() => ffUploadedFileUrls['{out}'] = {out});") };
+            vec![
+                format!("String {out} = '';"),
+                "{".into(),
+                format!("final selectedMedia = await {select};"),
+                "if (selectedMedia != null && selectedMedia.every((m) => validateFileFormat(m.storagePath, context))) {".into(),
+                "  showUploadMessage(context, 'Uploading file...', showLoading: true,);".into(),
+                "  var downloadUrls = <String>[];".into(),
+                format!("  try {{ downloadUrls = {upload}; }} finally {{ ScaffoldMessenger.of(context).hideCurrentSnackBar(); }}"),
+                format!("  if (downloadUrls.length == selectedMedia.length) {{ {out} = downloadUrls.first;{keep} showUploadMessage(context, 'Success!',); }} else {{ showUploadMessage(context, 'Failed to upload data',); return; }}"),
+                "}".into(),
+                "}".into(),
+            ]
+        }
+        // Clear Uploaded Data (pool 0x6ba00…0x6ba18): the uploads kept are forgotten.
+        "clear_uploaded_data" if !media_to_firebase(p) && !supabase(p) => vec![],
+        "clear_uploaded_data" => vec![set_state("ffUploadedFileUrls.clear();")],
+        // Start / Stop Audio Recording (pool 0x6a5c0…0x6a6c8): the recorder, then its file.
+        "start_audio_recording" => vec!["ffAudioRecorder ??= AudioRecorder();".into(), "await startAudioRecording(context, audioRecorder: ffAudioRecorder!,);".into()],
+        "stop_audio_recording" => vec![
+            format!("String? {out};"),
+            format!("await stopAudioRecording(audioRecorder: ffAudioRecorder, audioName: 'recordedFileBytes', onRecordingComplete: (audioFilePath, audioBytes) {{ {out} = audioFilePath; ffRecordedAudio = audioBytes; }},);"),
+        ],
+        // Trigger Push Notification (pool 0x6a3b0…0x6a3e0): triggerPushNotification, the users being every user.
+        "trigger_push_notification" => {
+            if !on(p, "push.enabled") || !firebase_auth(p) {
+                return Some(vec![]);
+            }
+            let page = p.page(c.get("page").parse().unwrap_or(0)).map(|x| pascal(&x.name)).unwrap_or_default();
+            vec![format!("triggerPushNotification(notificationTitle: {}, notificationText: {}, notificationSound: 'default', userRefs: const [], initialPageName: {}, parameterData: {{}},);", t("title"), t("message"), dart_str(&page))]
+        }
+        _ => return integration_lines(c, p, out),
+    })
+}
+
+/// `createXRecordData(field: value, …)` from the Fields setting.
+fn create_data(c: &ActionCall, col: &DataType, p: &Project) -> String {
+    let args: Vec<String> = field_lines(c.get("fields")).iter().filter_map(|(k, val)| col.fields.iter().find(|f| f.name == *k).map(|f| format!("{}: {}", record_field(&f.name), field_value(val, f.ty, f.is_list, p)))).collect();
+    format!("create{}Data({})", record_class(&col.name), if args.is_empty() { String::new() } else { format!("{},", args.join(", ")) })
+}
+
+/// A record field's Dart name (`user_a` → `userA`; one clashing with the record's own members gets `Field`).
+pub fn record_field(name: &str) -> String {
+    let n = camel(name);
+    if matches!(n.as_str(), "reference" | "snapshotData" | "collection" | "hashCode" | "runtimeType") { format!("{n}Field") } else { n }
+}
+
+/// A document reference: a variable (`{{doc.reference}}`), or a path ("users/abc").
+fn reference_dart(value: &str, p: &Project) -> String {
+    let v = value.trim();
+    if v.starts_with("{{") {
+        crate::custom::value_dart(v, &param("document", "dynamic", false), p)
+    } else {
+        format!("FirebaseFirestore.instance.doc({})", dart_str(v))
+    }
+}

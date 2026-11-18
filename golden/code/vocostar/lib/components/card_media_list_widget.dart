@@ -28,7 +28,6 @@ class CardMediaListWidget extends StatefulWidget {
 }
 
 class _CardMediaListWidgetState extends State<CardMediaListWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -151,7 +150,7 @@ class _CardMediaListWidgetState extends State<CardMediaListWidget> {
                                           child:
                                             Icon(Icons.text_snippet_rounded, color: FlutterFlowTheme.of(context).primaryText, size: 16.0),
                                         ),
-                                      ][true ? 0 : 1],
+                                      ][0],
                                       Text(((widget.createdAt ?? DateTime.now())).toString(),
                                         style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0),
                                       ),
@@ -209,7 +208,7 @@ class _CardMediaListWidgetState extends State<CardMediaListWidget> {
                             ],
                           ),
                         ),
-                      ][true ? 0 : 1],
+                      ][0],
                   ),
                 ),
               ],

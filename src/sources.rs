@@ -682,12 +682,29 @@ pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
             )
         })
         .collect::<String>();
+    // The Cloud Functions the actions call (crate::action_exports: payments, push notifications, OneSignal, AI agents),
+    // with their npm packages.
+    let modules = crate::action_exports::function_modules(project);
+    let cloud = cloud + &modules.iter().map(|m| format!("Object.assign(exports, require('./{m}.js'));\n")).collect::<String>();
     if !cloud.is_empty() || project.settings.contains_key(CLOUD_PACKAGE_KEY) {
         files.push(CodeFile {
             path: "functions/index.js".into(),
             text: cloud,
         });
-        files.push(CodeFile { path: "functions/package.json".into(), text: cloud_package(project) });
+        let mut package = cloud_package(project);
+        if let Ok(serde_json::Value::Object(mut json)) = serde_json::from_str::<serde_json::Value>(&package) {
+            let deps = crate::action_exports::function_dependencies(project);
+            if !deps.is_empty() {
+                let entry = json.entry("dependencies").or_insert_with(|| serde_json::json!({}));
+                if let Some(map) = entry.as_object_mut() {
+                    for (name, version) in deps {
+                        map.entry(name.to_string()).or_insert_with(|| version.into());
+                    }
+                }
+                package = serde_json::to_string_pretty(&json).unwrap_or(package) + "\n";
+            }
+        }
+        files.push(CodeFile { path: "functions/package.json".into(), text: package });
     }
     if !project.collections.is_empty() {
         files.push(CodeFile {

@@ -487,8 +487,19 @@ class _FFCalendarState extends State<FFCalendar> {
 pub const GOOGLE_MAP_HELPER: &str = r##"
 /// Google Map (right/googlemap): google_maps_flutter with the panel's settings; the map styles
 /// are the original's (Silver, Retro, Dark, Night, Aubergine).
+/// The controllers of the maps the Google Map action moves, by widget id.
+final Map<String, gm.GoogleMapController> ffGoogleMapControllers = {};
+
+/// Google Map action: the map's camera moves to the place (the original's animateCamera(CameraUpdate.newLatLng…)).
+Future<void> ffMoveGoogleMap(String id, LatLng location, {double? zoom}) async {
+  final target = gm.LatLng(location.latitude, location.longitude);
+  await ffGoogleMapControllers[id]?.animateCamera(zoom == null ? gm.CameraUpdate.newLatLng(target) : gm.CameraUpdate.newLatLngZoom(target, zoom));
+}
+
 class FFGoogleMap extends StatefulWidget {
-  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle});
+  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle, this.mapId});
+  /// Set when the Google Map action moves this map: its controller is kept under this id.
+  final String? mapId;
   final double lat;
   final double lng;
   final double zoom;
@@ -545,7 +556,7 @@ class _FFGoogleMapState extends State<FFGoogleMap> {
         width: widget.width,
         height: widget.height,
         child: gm.GoogleMap(
-          onMapCreated: (controller) => _controller = controller,
+          onMapCreated: (controller) { _controller = controller; if (widget.mapId != null) ffGoogleMapControllers[widget.mapId!] = controller; },
           initialCameraPosition: gm.CameraPosition(target: gm.LatLng(widget.lat, widget.lng), zoom: widget.zoom),
           mapType: widget.mapType,
           style: widget.style == null ? null : kFFMapStyles[widget.style],

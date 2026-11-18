@@ -19,7 +19,6 @@ class ShadedWidget extends StatefulWidget {
 }
 
 class _ShadedWidgetState extends State<ShadedWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

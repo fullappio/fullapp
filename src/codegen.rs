@@ -355,7 +355,19 @@ impl<'a> Gen<'a> {
         self.out.push('\n');
     }
 
+    /// A flow's Dart; its numbered outputs (crate::actions::numbered_outputs) hold while it is written.
     pub(crate) fn actions(&mut self, ind: usize, actions: &[Action]) {
+        let top = crate::actions::OUTPUT_NAMES.with(|m| m.borrow().is_none());
+        if top {
+            crate::actions::OUTPUT_NAMES.with(|m| *m.borrow_mut() = Some(crate::actions::numbered_outputs(actions)));
+        }
+        self.flow_actions(ind, actions);
+        if top {
+            crate::actions::OUTPUT_NAMES.with(|m| *m.borrow_mut() = None);
+        }
+    }
+
+    fn flow_actions(&mut self, ind: usize, actions: &[Action]) {
         for a in actions {
             match a {
                 Action::NavigateTo { page } => {
@@ -505,7 +517,12 @@ impl<'a> Gen<'a> {
         if let Some(query) = &n.inspector.backend {
             let values = crate::inspector_export::query_values(query, self.project);
             let cache_name=if query.cache.enabled&&!query.cache.name.is_empty(){format!("{:?}:{}:{}",query.kind,query.source,query.cache.name)}else{format!("{}:{:?}:{}",n.id,query.kind,query.source)};
-            self.line(ind, &format!("FFBackendQuery(requestKey: ffQueryRequestKey({}, {values}, this, {}),",state_literal(VarType::String,&cache_name),query.cache.scope == "App Level"));
+            // A request the Refresh Database Request action refreshes: its count is part of its key (crate::action_exports).
+            if crate::action_exports::targets(self.project, &["refresh_database_request"]).contains(&n.id) {
+                self.line(ind, &format!("FFBackendQuery(requestKey: '${{ffQueryRequestKey({}, {values}, this, {})}}:${{ffBackendRefreshes['{}'] ?? 0}}',",state_literal(VarType::String,&cache_name),query.cache.scope == "App Level", n.id));
+            } else {
+                self.line(ind, &format!("FFBackendQuery(requestKey: ffQueryRequestKey({}, {values}, this, {}),",state_literal(VarType::String,&cache_name),query.cache.scope == "App Level"));
+            }
             self.line(ind + 1, &format!("stream: (limit) => ffBackendStream('{}', {values}, limit),", n.id));
             self.line(ind + 1, &format!("cache: {}, overrideCache: {} == true, hideIfEmpty: {}, pageSize: {}, maxItems: {},", query.cache.enabled, crate::inspector::input_dart(&query.cache.override_cache, self.project), query.hide_if_empty,
                 if query.infinite_scroll { query.effective_page_size() } else { 0 }, query.limit));
@@ -521,6 +538,11 @@ impl<'a> Gen<'a> {
         for line in n.inspector.documentation.lines() { self.line(ind, &format!("// {line}")); }
         if let Some(open) = crate::opacity::dart_open(&n.props.opacity, self.project) {
             self.line(ind, &open);
+            ind += 1;
+        }
+        // A step of a walkthrough: its key, which the walkthrough points at (crate::action_exports).
+        if crate::action_exports::is_walkthrough_target(self.project, n.id) {
+            self.line(ind, &format!("KeyedSubtree(key: ffWalkthroughKey('{}'), child:", n.id));
             ind += 1;
         }
         if !n.inspector.testing_key.is_empty() {
@@ -1274,6 +1296,28 @@ fn hex(c: [u8; 4]) -> String {
 }
 
 pub fn page_file(project: &Project, page: &Page) -> CodeFile {
+    CURRENT_PAGE.with(|c| c.set(Some(page.id)));
+    let mut file = page_file_inner(project, page);
+    CURRENT_PAGE.with(|c| c.set(None));
+    file.text = drop_unused_values(file.text);
+    file
+}
+
+/// A page or component whose widgets and actions keep no value leaves out `_ffValues` (an unused field), and one whose
+/// actions start no shader animation `_ffShaderAnimRunning`.
+fn drop_unused_values(mut text: String) -> String {
+    for (name, declaration) in [("_ffValues", "  final Map<String, dynamic> _ffValues = {"), ("_ffShaderAnimRunning", "  final Map<String, bool> _ffShaderAnimRunning = {")] {
+        if text.matches(name).count() != 1 {
+            continue;
+        }
+        let Some(start) = text.find(declaration) else { continue };
+        let Some(len) = text[start..].find(";\n") else { continue };
+        text = format!("{}{}", &text[..start], &text[start + len + 2..]);
+    }
+    text
+}
+
+fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
     let mut g = Gen::new(project);
     let class = pascal(&page.name);
     let body_start = g.out.len();
@@ -1288,6 +1332,7 @@ pub fn page_file(project: &Project, page: &Page) -> CodeFile {
     // Every page may hold a Custom Widget (crate::widgets::custom_widget).
     t.push_str(crate::widgets::custom_widget::IMPORT);
     t.push_str("\nimport '/actions/action_blocks.dart' as action_blocks;\n");
+    t.push_str(&crate::action_exports::page_imports(project));
     // requiredImports 0x112d8ec: the files declaring the custom classes the actions use.
     let mut used: Vec<Action> = page.on_load.clone();
     page.root.walk(&mut |n| for f in &n.flows { used.extend(f.actions.iter().cloned()); });
@@ -1489,7 +1534,24 @@ thread_local! {
 /// The component whose code is being generated, if any.
 pub fn current_component() -> Option<u64> { CURRENT_COMPONENT.with(|c| c.get()) }
 
+thread_local! {
+    /// The page being generated (the form actions reach the fields of their page).
+    static CURRENT_PAGE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The root of the page or component whose code is being generated.
+pub fn current_root(project: &Project) -> Option<&Node> {
+    CURRENT_PAGE.with(|c| c.get()).and_then(|id| project.page(id)).map(|p| &p.root)
+        .or_else(|| current_component().and_then(|id| project.component(id)).map(|c| &c.root))
+}
+
 pub fn component_file(project: &Project, c: &Component) -> CodeFile {
+    let mut file = component_file_inner(project, c);
+    file.text = drop_unused_values(file.text);
+    file
+}
+
+fn component_file_inner(project: &Project, c: &Component) -> CodeFile {
     let mut g = Gen::new(project);
     CURRENT_COMPONENT.with(|cell| cell.set(Some(c.id)));
     g.node(&c.root, 2);
@@ -1823,6 +1885,11 @@ pub fn main_file(project: &Project) -> CodeFile {
     let initial = project.page(project.initial_page).or(project.pages.first()).map(|p| pascal(&p.name)).unwrap_or("HomePage".into());
     t.push_str("\nvoid main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  final appState = FFAppState();\n  await appState.initializePersistedState();\n  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));\n}\n\n");
     t = t.replace("  final appState = FFAppState();", "  await FFLocalizations.initialize();\n  await ffVariableServices.initialize();\n  final appState = FFAppState();");
+    // Trigger Push Notification: the device's token is kept for the signed-in user (crate::action_exports).
+    if let Some(users) = crate::action_exports::push_users_collection(project) {
+        t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'backend/push_notifications/push_notifications_util.dart';\n")
+            .replace("  final appState = FFAppState();", &format!("  registerPushNotificationToken({});\n  final appState = FFAppState();", dart_str(&users)));
+    }
     if crate::settings::get(project,"supabase.enabled","false")=="true" {t=t.replace("  await FFLocalizations.initialize();","  await SupaFlow.initialize();\n  await FFLocalizations.initialize();");}
     // An AdBanner starts the Mobile Ads SDK (crate::widgets::embed::admob_initialize).
     if let Some(init) = crate::widgets::embed::admob_initialize(project) {
@@ -1831,6 +1898,11 @@ pub fn main_file(project: &Project) -> CodeFile {
     }
     t.push_str("class MyApp extends StatefulWidget {\n  @override\n  State<MyApp> createState() => _MyAppState();\n}\n\n");
     t.push_str("class _MyAppState extends State<MyApp> {\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: FFLocalizations.localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [ffRouteObserver],\n      supportedLocales: FFLocalizations.supportedLocales,\n      localeResolutionCallback: (device, supported) => FFLocalizations.parseLocale(FFLocalizations.resolveCode(device)),\n      localizationsDelegates: [FFLocalizations.delegate, FFMaterialDelegate(), FFCupertinoDelegate(), FFWidgetsDelegate()],\n");
+    // Update Text Scaling Factor: the factor the action set scales the app's text (crate::action_exports).
+    if crate::action_exports::uses_text_scale(project) {
+        t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'flutter_flow/action_utils.dart';\n");
+        t.push_str("      builder: (context, child) => ValueListenableBuilder<double?>(valueListenable: textScaleFactorNotifier, builder: (context, factor, _) => factor == null ? child! : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(factor)), child: child!)),\n");
+    }
     t.push_str(&format!("      title: '{}',\n", esc(&project.name)));
     t.push_str(&format!("      themeMode: {},\n", if project.theme.dark_mode_supported { "mode" } else { "ThemeMode.light" }));
     match (scrollbar_theme(project, false), scrollbar_theme(project, true)) {
@@ -1998,7 +2070,7 @@ pub fn pubspec(project: &Project) -> CodeFile {
     text.push_str("\nflutter:\n  uses-material-design: true\n");
     text.push_str(&format!("  config:\n    enable-swift-package-manager: {}\n", crate::settings::get(project, "ios.disable_spm", "false") != "true"));
     let assets = crate::media::sources(project);
-    let sqlite = crate::inspector_export::uses_query(project, crate::inspector::QueryKind::Sqlite);
+    let sqlite = crate::inspector_export::uses_sqlite(project);
     if !assets.is_empty() || sqlite {
         text.push_str("  assets:\n");
         // Fragment shaders are declared under `shaders:`, not `assets:`.
@@ -2063,9 +2135,10 @@ const PACKAGES: &[Pkg] = &[
     // The Place Picker calls Google's Places API (New) with it (codegen_helpers::PLACE_PICKER_HELPER).
     Pkg { name: "http", version: "^1.2.2", export: "", kinds: &[Kind::PlacePicker], actions: &["api_call"] },
     Pkg { name: "flutter_barcode_scanner", version: "git https://github.com/FlutterFlow/flutter_barcode_scanner 3b315cdeb48e06d1758c5110b3d2dbc3e922a7ce", export: "export 'package:flutter_barcode_scanner/flutter_barcode_scanner.dart';", kinds: &[], actions: &["scan_barcode"] },
-    Pkg { name: "local_auth", version: "^2.3.0", export: "export 'package:local_auth/local_auth.dart' show LocalAuthentication, AuthenticationOptions;", kinds: &[], actions: &["biometric_verification"] },
-    // StopSoundActionCodeGen::requiredPackages 0x290c4f4: "just_audio" (version estimated).
-    Pkg { name: "just_audio", version: "^0.9.42", export: "export 'package:just_audio/just_audio.dart' show AudioPlayer;", kinds: &[], actions: &["play_sound", "stop_sound"] },
+    Pkg { name: "local_auth", version: "2.3.0", export: "export 'package:local_auth/local_auth.dart' show LocalAuthentication, AuthenticationOptions;", kinds: &[], actions: &["biometric_verification"] },
+    // StopSoundActionCodeGen::requiredPackages 0x290c4f4: "just_audio"; 0.10.4, the original's (snapshot
+    // _Dependency@9ca61, between intl 0.20.3 @9ca63 and local_auth 2.3.0 @9ca5e).
+    Pkg { name: "just_audio", version: "0.10.4", export: "export 'package:just_audio/just_audio.dart' show AudioPlayer;", kinds: &[], actions: &["play_sound", "stop_sound", "text_to_speech"] },
     // The Audio Player widget: FlutterFlow's forks (snapshot _Dependency@9caf7 and @9caf6).
     Pkg { name: "assets_audio_player", version: "git https://github.com/FlutterFlow/Flutter-AssetsAudioPlayer.git 243f9533279b73fa9dae345cc96e5d7d84cac0ac", export: "", kinds: &[Kind::AudioPlayer], actions: &[] },
     Pkg { name: "assets_audio_player_web", version: "git https://github.com/FlutterFlow/Flutter-AssetsAudioPlayerWeb.git cae7ceb6af99f4da1ec27136d312d0ef045c83d9", export: "", kinds: &[Kind::AudioPlayer], actions: &[] },
@@ -2149,6 +2222,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     }
     // What the actions calling online services use (crate::online_actions).
     head.push_str(&crate::online_actions::widget_exports(project));
+    head.push_str(&crate::action_exports::widget_exports(project));
     if http {
         head.push_str("import 'dart:convert';\nimport 'package:http/http.dart' as http;\n");
     }
@@ -2171,7 +2245,12 @@ pub fn widgets_file(project: &Project) -> CodeFile {
         body.push_str(crate::codegen_helpers::YOUTUBE_HELPER);
     }
     if kinds.contains(&Kind::WebView) || kinds.contains(&Kind::GoogleMap) {
-        head.push_str("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n");
+        // kIsWeb: the WebView's proxy only (the map's helper doesn't read it).
+        head.push_str(if kinds.contains(&Kind::WebView) { "import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n" } else { "import 'package:flutter/foundation.dart' show Factory;\nimport 'package:flutter/gestures.dart';\n" });
+    }
+    // The Language Selector's flags (crate::widgets::language_selector).
+    if kinds.contains(&Kind::LanguageSelector) {
+        body.push_str(include_str!("language_flags.dart"));
     }
     if kinds.contains(&Kind::WebView) {
         head.push_str("import 'package:webview_flutter/webview_flutter.dart';\n");
@@ -3254,6 +3333,7 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     // A defined block's actions are written as a page's: they use what pages import (and call other blocks).
     if project.action_blocks.iter().any(|b| !b.actions.is_empty()) {
         b.push_str("import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/actions/action_blocks.dart' as action_blocks;\n");
+        b.push_str(&crate::action_exports::page_imports(project));
     }
     b.push_str("\n// Action blocks: reusable groups of actions.\n");
     // Defined blocks: their parameters as named arguments and their actions as the body.
@@ -3281,6 +3361,7 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     v.extend(crate::inspector_export::files(project));
     v.extend(crate::sources::export_files(project));
     v.extend(crate::online_actions::export_files(project));
+    v.extend(crate::action_exports::export_files(project));
     v.extend(crate::online_actions::edge_files(project));
     v.extend(crate::schema::extra_files(project));
     v.extend(crate::localization::export_files(project));
@@ -3366,7 +3447,7 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     }
     let files = all_files(project);
     let mut images = crate::media::export_files(project)?;
-    if crate::inspector_export::uses_query(project,crate::inspector::QueryKind::Sqlite) {
+    if crate::inspector_export::uses_sqlite(project) {
         images.push(("assets/database.db".into(),std::fs::read(crate::settings::get(project,"sqlite.database",""))?));
     }
     let export_files = crate::file_editor::for_export(project, dir, &files);

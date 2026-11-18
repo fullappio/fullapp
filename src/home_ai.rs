@@ -457,9 +457,13 @@ mod tests {
             ai_builder::send(&mut app, &ctx);
             let deadline = Instant::now() + Duration::from_secs(30);
             while !root.join("export/descendant.pid").exists() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(20)); }
-            *app.ai.activity.lock().unwrap() = Some(Instant::now() - Duration::from_secs(181));
+            // The agent stays silent for three minutes: the last activity is kept 181 s back on every turn, since
+            // the import of its project file may land after the first write on a loaded machine and count as activity.
             let deadline = Instant::now() + Duration::from_secs(30);
-            while *app.ai.running.lock().unwrap() && Instant::now() < deadline { std::thread::sleep(Duration::from_millis(20)); }
+            while *app.ai.running.lock().unwrap() && Instant::now() < deadline {
+                *app.ai.activity.lock().unwrap() = Some(Instant::now() - Duration::from_secs(181));
+                std::thread::sleep(Duration::from_millis(20));
+            }
             assert!(!*app.ai.running.lock().unwrap(), "A silent agent must time out");
             assert!(app.ai.chat.lock().unwrap().iter().any(|l| l.role == ai_builder::Role::Error && l.text.contains("timed out")));
             assert_eq!(app.project.pages, generated.pages, "Timeout must retain generated widgets");

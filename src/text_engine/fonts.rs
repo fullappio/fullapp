@@ -42,7 +42,33 @@ pub struct GoogleFile {
     pub italic: bool,
     pub sha256: &'static str,
     pub len: usize,
+    /// Where a font outside google_fonts' table comes from (a pinned file: [`NOTO_COLOR_EMOJI`]); `None`: google_fonts'
+    /// address ([`url`]).
+    pub source: Option<&'static str>,
 }
+
+/// The emoji font of a host without one (Linux without Noto Color Emoji; macOS always has Apple Color Emoji): Noto
+/// Color Emoji 2.047, the Android app's emoji, in its bitmap form (CBDT, 10.6 MB). google_fonts' Noto Color Emoji is
+/// COLRv1 only, which the canvas's Skia (skia-safe's build) draws as nothing. Fetched once, checked like the Google
+/// fonts, kept in the same cache.
+pub static NOTO_COLOR_EMOJI: GoogleFile = GoogleFile {
+    weight: 400,
+    italic: false,
+    sha256: "39ee3c587e10e89669b9ff32703261d10d5f9c4dd5ad147b6b5a1c5200591817",
+    len: 10_643_852,
+    source: Some("https://github.com/googlefonts/noto-emoji/raw/v2.047/fonts/NotoColorEmoji.ttf"),
+};
+
+/// The T6 bench's emoji font (golden/canvas/run.sh fetches the same file for `flutter test`): Twemoji Mozilla 0.7.0,
+/// COLRv0, which both CoreText (Flutter and the canvas on macOS) and FreeType (on Linux) draw in colour; the CBDT and
+/// COLRv1 Noto fonts are drawn by only one of them.
+pub static TWEMOJI_COLR: GoogleFile = GoogleFile {
+    weight: 400,
+    italic: false,
+    sha256: "6d90152ee0d29e82fe2a87793af5aa4b7ad13e6538360889e141e81ed299ee8e",
+    len: 1_474_284,
+    source: Some("https://github.com/mozilla/twemoji-colr/releases/download/v0.7.0/Twemoji.Mozilla.ttf"),
+};
 
 /// A family of the `google_fonts` package.
 #[derive(Debug)]
@@ -108,7 +134,7 @@ fn parse_table(b: &'static [u8]) -> Option<Vec<GoogleFamily>> {
             let v = r.u8()?;
             let len = u32::from_le_bytes(r.bytes(4)?.try_into().ok()?) as usize;
             let sha: String = r.bytes(32)?.iter().map(|b| format!("{b:02x}")).collect();
-            files.push(GoogleFile { weight: (v & 0x7f) as u16 * 100, italic: v & 0x80 != 0, sha256: leak(&sha), len });
+            files.push(GoogleFile { weight: (v & 0x7f) as u16 * 100, italic: v & 0x80 != 0, sha256: leak(&sha), len, source: None });
         }
         out.push(GoogleFamily { family, api_family, method, files: Box::leak(files.into_boxed_slice()) });
     }
@@ -164,7 +190,7 @@ pub fn google_fonts_families(family: &str, weight: u16, italic: bool) -> Option<
 
 /// Where google_fonts downloads the file from (google_fonts_descriptor.dart).
 pub fn url(file: &GoogleFile) -> String {
-    format!("https://fonts.gstatic.com/s/a/{}.ttf", file.sha256)
+    file.source.map(String::from).unwrap_or_else(|| format!("https://fonts.gstatic.com/s/a/{}.ttf", file.sha256))
 }
 
 /// `_isFileSecure`: the expected length and SHA-256.
@@ -249,7 +275,7 @@ impl FontStore {
         let b = std::fs::read(&tmp).map_err(|e| e.to_string())?;
         if !verify(file, &b) {
             let _ = std::fs::remove_file(&tmp);
-            return Err(format!("{} did not match google_fonts {GOOGLE_FONTS_VERSION}'s length and checksum", url(file)));
+            return Err(format!("{} did not match the expected length and checksum (google_fonts {GOOGLE_FONTS_VERSION}'s, or the pinned file's)", url(file)));
         }
         std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
         Ok(b)

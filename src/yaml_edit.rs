@@ -5,7 +5,7 @@
 //! "YAML Validation Errors", "No YAML errors" in the original's strings).
 
 use crate::app::{FlowApp, ACCENT, BORDER, MUTED, RED, TEXT};
-use crate::model::{ColorRef, Kind, Node, Project, SizeMode};
+use crate::model::Project;
 use egui::RichText;
 use yaml_rust2::{Yaml, YamlLoader};
 
@@ -60,188 +60,28 @@ fn node_key(path: &str) -> Option<String> {
     Some(file.rsplit_once('_')?.1.to_string())
 }
 
-fn find_node<'a>(node: &'a mut Node, key: &str) -> Option<&'a mut Node> {
-    if crate::project_yaml::key(node.id) == key { return Some(node); }
-    node.children.iter_mut().find_map(|c| find_node(c, key))
-}
-
-fn number(y: &Yaml) -> Option<f32> {
-    match y { Yaml::Real(s) => if s == "Infinity" || s == ".inf" { Some(f32::INFINITY) } else { s.parse().ok() }, Yaml::Integer(i) => Some(*i as f32),
-        Yaml::String(s) if s == "Infinity" => Some(f32::INFINITY), Yaml::String(s) => s.parse().ok(), _ => None }
-}
-
-/// "PRIMARY_TEXT" → the theme colour "Primary Text"; a value → its ARGB colour.
-fn color(project: &Project, y: &Yaml) -> Option<ColorRef> {
-    let input = &y["inputValue"];
-    if let Some(role) = input["themeColor"].as_str() {
-        let name = project.theme.colors.iter().map(|c| c.name.clone()).find(|n| crate::project_yaml::style_name(n) == role)
-            .unwrap_or_else(|| role.split('_').map(|w| { let mut c = w.chars(); c.next().map(|f| f.to_string() + &c.as_str().to_lowercase()).unwrap_or_default() }).collect::<Vec<_>>().join(" "));
-        return Some(ColorRef::Theme(name));
-    }
-    let v = input["value"].as_str().map(str::to_string).or_else(|| input["value"].as_i64().map(|i| i.to_string()))?;
-    let n: u32 = v.parse().ok()?;
-    Some(ColorRef::Custom([(n >> 16) as u8, (n >> 8) as u8, n as u8, (n >> 24) as u8]))
-}
-
-fn style(project: &Project, role: &str) -> String {
-    project.theme.styles.iter().map(|s| s.name.clone()).find(|n| crate::project_yaml::style_name(n) == role).unwrap_or_default()
-}
-
-fn dimensions(p: &mut crate::model::Props, y: &Yaml) {
-    if y.is_badvalue() { return; }
-    for (side, mode, value) in [("width", &mut p.width_mode, &mut p.width), ("height", &mut p.height_mode, &mut p.height)] {
-        match number(&y[side]["pixelsValue"]["inputValue"]) {
-            Some(v) if v.is_infinite() => *mode = SizeMode::Fill,
-            Some(v) => { *mode = SizeMode::Fixed; *value = v; }
-            None => *mode = SizeMode::Auto,
-        }
-    }
-}
-
-fn padding(p: &mut [f32; 4], y: &Yaml) {
-    if y.is_badvalue() { *p = [0.0; 4]; return; }
-    if let Some(all) = number(&y["allValue"]["inputValue"]) { *p = [all; 4]; return; }
-    for (i, name) in ["leftValue", "topValue", "rightValue", "bottomValue"].iter().enumerate() {
-        p[i] = number(&y[*name]["inputValue"]).unwrap_or(0.0);
-    }
-}
-
-fn radius(y: &Yaml) -> f32 { number(&y["allValue"]["inputValue"]).unwrap_or(0.0) }
-
-fn text_input(y: &Yaml) -> Option<String> {
-    y["textValue"]["inputValue"].as_str().map(str::to_string)
-        .or_else(|| number(&y["textValue"]["inputValue"]).map(|n| n.to_string()))
-}
-
-/// Applies one node file to its widget: its name and the props the archive writes (the inverse of
-/// project_yaml::props_yaml).
-fn apply_node(project: &mut Project, path: &str, doc: &Yaml) -> Result<String, String> {
-    let key = node_key(path).ok_or("This file isn't a widget's.")?;
-    let snapshot = project.clone();
-    let node = project.pages.iter_mut().map(|p| &mut p.root).chain(project.components.iter_mut().map(|c| &mut c.root))
-        .find_map(|root| find_node(root, &key)).ok_or("No widget has this key any more.")?;
-    if let Some(name) = doc["name"].as_str() { node.name = if name == node.kind.label() { String::new() } else { name.to_string() }; }
-    let props = &doc["props"];
-    let p = &mut node.props;
-    match node.kind {
-        Kind::Text => {
-            let t = &props["text"];
-            if let Some(s) = text_input(t) { p.text = s; }
-            if let Some(role) = t["themeStyle"].as_str() { let s = style(&snapshot, role); if !s.is_empty() { p.style = s; } }
-            p.color = color(&snapshot, &t["colorValue"]).unwrap_or(ColorRef::None);
-            p.font_size = number(&t["fontSizeValue"]["inputValue"]).unwrap_or(0.0);
-            p.bold = t["fontWeightValue"]["inputValue"].as_str().is_some_and(|w| w >= "w600");
-        }
-        Kind::Container => {
-            let c = &props["container"];
-            let d = &c["boxDecoration"];
-            p.radius = radius(&d["borderRadius"]);
-            p.fill = color(&snapshot, &d["colorValue"]).unwrap_or(ColorRef::None);
-            p.border_color = color(&snapshot, &d["border"]["colorValue"]).unwrap_or(ColorRef::None);
-            p.border_width = number(&d["border"]["widthValue"]["inputValue"]).unwrap_or(0.0);
-            dimensions(p, &c["dimensions"]);
-            if let Some(clip) = c["clipContent"].as_bool() { p.container.clip = clip; }
-            padding(&mut p.padding, &props["padding"]);
-        }
-        Kind::Button => {
-            let b = &props["button"];
-            if let Some(s) = text_input(&b["text"]) { p.text = s; }
-            if let Some(c) = color(&snapshot, &b["text"]["colorValue"]) { p.color = c; }
-            p.radius = radius(&b["borderRadius"]);
-            dimensions(p, &b["dimensions"]);
-            if let Some(c) = color(&snapshot, &b["fillColorValue"]) { p.fill = c; }
-            let icon = &b["iconValue"]["inputValue"];
-            if let Some(name) = icon["iconDataValue"]["inputValue"]["name"].as_str() { p.icon = name.to_string(); }
-            if let Some(size) = number(&icon["sizeValue"]["inputValue"]) { p.icon_size = size; }
-        }
-        Kind::Image => {
-            let i = &props["image"];
-            if let Some(path) = i["pathValue"]["inputValue"].as_str() { p.image_path = path.to_string(); }
-            if let Some(fit) = i["fit"].as_str() {
-                use crate::model::ImageFit::*;
-                p.image_fit = match fit { "FF_BOX_FIT_CONTAIN" => Contain, "FF_BOX_FIT_FILL" => Fill, "FF_BOX_FIT_FIT_WIDTH" => FitWidth, "FF_BOX_FIT_FIT_HEIGHT" => FitHeight,
-                    "FF_BOX_FIT_NONE" => None, "FF_BOX_FIT_SCALE_DOWN" => ScaleDown, _ => Cover };
-            }
-            dimensions(p, &i["dimensions"]);
-            p.radius = radius(&i["borderRadius"]);
-        }
-        Kind::Column | Kind::Row => {
-            let c = if node.kind == Kind::Row { &props["row"] } else { &props["column"] };
-            if let Some(scroll) = c["scrollable"].as_bool() { p.scroll.scrollable = scroll; }
-            p.spacing = number(&c["listSpacing"]["spacingValue"]["inputValue"]).unwrap_or(0.0);
-            use crate::model::{CrossAxis, MainAxis};
-            if let Some(m) = c["mainAxisAlignmentValue"]["inputValue"].as_str() {
-                p.main_axis = match m { "main_axis_center" => MainAxis::Center, "main_axis_end" => MainAxis::End, "main_axis_space_between" => MainAxis::SpaceBetween,
-                    "main_axis_space_around" => MainAxis::SpaceAround, "main_axis_space_evenly" => MainAxis::SpaceEvenly, _ => MainAxis::Start };
-            }
-            if let Some(x) = c["crossAxisAlignmentValue"]["inputValue"].as_str() {
-                p.cross_axis = match x { "cross_axis_center" => CrossAxis::Center, "cross_axis_end" => CrossAxis::End, "cross_axis_stretch" => CrossAxis::Stretch, _ => CrossAxis::Start };
-            }
-            padding(&mut p.padding, &props["padding"]);
-        }
-        Kind::Icon => {
-            let i = &props["icon"];
-            if let Some(size) = number(&i["sizeValue"]["inputValue"]) { p.icon_size = size; }
-            if let Some(c) = color(&snapshot, &i["colorValue"]) { p.color = c; }
-            if let Some(name) = i["iconDataValue"]["inputValue"]["name"].as_str() { p.icon = name.to_string(); }
-        }
-        Kind::TextField => {
-            let d = &props["textField"]["inputDecoration"];
-            if let Some(b) = d["inputBorderType"].as_str() { p.text_field.border_type = match b { "underline" => "Underline", "none" => "None", _ => "Outline" }.into(); }
-            p.label = text_input(&d["labelText"]).unwrap_or_default();
-            p.hint = text_input(&d["hintText"]).unwrap_or_default();
-            if let Some(filled) = d["filledValue"]["inputValue"].as_bool() { p.text_field.not_filled = !filled; }
-        }
-        Kind::ListView => {
-            p.spacing = number(&props["listView"]["listSpacing"]["spacingValue"]["inputValue"]).unwrap_or(0.0);
-        }
-        Kind::ChoiceChips => {
-            if let Some(options) = props["choiceChips"]["options"].as_vec() {
-                p.options = options.iter().filter_map(|o| text_input(&o["label"])).collect();
-            }
-        }
-        Kind::Tab => { if let Some(s) = text_input(&props["tab"]["text"]) { p.text = s; } }
-        _ => {}
-    }
-    match props["expanded"]["expandedType"].as_str() {
-        Some(t) => { if p.flex == 0 { p.flex = 1; } p.flexible = t == "FLEXIBLE"; }
-        None => {}
-    }
-    Ok(format!("{} updated", node.display_name()))
-}
-
-/// Applies an edited file to the project; what can't be applied says so.
+/// Applies an edited file to the project: the archive of the project with this file as edited is read back whole
+/// (crate::project_yaml_read), so whatever the file sets is applied — a widget's settings, its variables and actions,
+/// a page's, the theme, the app state, a setting, custom code. Before, only a few props of eight widget types, the
+/// app's name, page and component names and the theme colours were applied; the other files were "shown for
+/// reference". A file that doesn't make a project says why and changes nothing.
 pub fn apply(project: &mut Project, path: &str, text: &str) -> Result<String, String> {
-    let docs = YamlLoader::load_from_str(text).map_err(|e| format!("Fix YAML errors first. ({})", e.info()))?;
-    let doc = docs.first().cloned().unwrap_or(Yaml::Null);
-    if is_node(path) { return apply_node(project, path, &doc); }
-    if path == "app-details.yaml" {
-        if let Some(name) = doc["name"].as_str() { project.name = name.to_string(); }
-        return Ok("App details updated".into());
+    if path.ends_with(".yaml") {
+        YamlLoader::load_from_str(text).map_err(|e| format!("Fix YAML errors first. ({})", e.info()))?;
     }
-    if let Some(rest) = path.strip_prefix("page/id-Scaffold_").and_then(|r| r.strip_suffix(".yaml")) {
-        let page = project.pages.iter_mut().find(|p| crate::project_yaml::key(p.id) == rest).ok_or("No page has this key any more.")?;
-        if let Some(name) = doc["name"].as_str() { page.name = name.to_string(); }
-        return Ok(format!("{} updated", page.name));
-    }
-    if let Some(rest) = path.strip_prefix("component/id-Container_").and_then(|r| r.strip_suffix(".yaml")) {
-        let c = project.components.iter_mut().find(|c| crate::project_yaml::key(c.id) == rest).ok_or("No component has this key any more.")?;
-        if let Some(name) = doc["name"].as_str() { c.name = name.to_string(); }
-        return Ok(format!("{} updated", c.name));
-    }
-    if path == "theme/color-scheme.yaml" {
-        let mut changed = 0;
-        for c in project.theme.colors.iter_mut() {
-            let key = { let mut k = String::new(); for (i, w) in c.name.split_whitespace().enumerate() { let mut ch = w.chars(); if let Some(f) = ch.next() { if i == 0 { k.extend(f.to_lowercase()); } else { k.extend(f.to_uppercase()); } k.push_str(&ch.as_str().to_lowercase()); } } k };
-            let entry = &doc[key.as_str()];
-            let argb = |y: &Yaml| y.as_str().and_then(|s| s.parse::<u32>().ok()).map(|n| [(n >> 16) as u8, (n >> 8) as u8, n as u8, (n >> 24) as u8]);
-            if let Some(v) = argb(&entry["value"]) { if c.light != v { c.light = v; changed += 1; } }
-            if let Some(v) = argb(&entry["darkModeColor"]["value"]) { if c.dark != v { c.dark = v; changed += 1; } }
-        }
-        if let Some(dark) = doc["darkModeEnabled"].as_bool() { project.theme.dark_mode_supported = dark; }
-        return Ok(format!("Theme colours updated ({changed})"));
-    }
-    Err("This file is shown for reference: its changes aren't applied in this version.".into())
+    let mut files: std::collections::BTreeMap<String, String> = crate::project_yaml::files(project).into_iter().collect();
+    if !files.contains_key(path) { return Err("This file isn't one of the project's YAMLs any more.".into()); }
+    if files.get(path).is_some_and(|t| t == text) { return Ok("No change".into()); }
+    files.insert(path.to_string(), text.to_string());
+    let read = crate::project_yaml_read::read(&files)?;
+    let what = if is_node(path) {
+        node_key(path).and_then(|k| crate::project_yaml::id_of_key(&k)).and_then(|id| read.pages.iter().map(|p| &p.root).chain(read.components.iter().map(|c| &c.root)).find_map(|r| r.find(id)))
+            .map(|n| n.display_name()).unwrap_or_else(|| "Widget".into())
+    } else {
+        path.trim_end_matches(".yaml").rsplit('/').next().unwrap_or(path).to_string()
+    };
+    *project = read;
+    Ok(format!("{what} updated"))
 }
 
 /// What the "Project YAMLs" view keeps.
@@ -389,5 +229,34 @@ mod tests {
         }
         assert_eq!(crate::project_yaml::files(&project), before);
         assert!(apply(&mut project, &path, "props: [unclosed").is_err());
+        // Any other file applies too: a page's, a setting's, an action's, the theme's (they were "shown for
+        // reference").
+        let files = crate::project_yaml::files(&project);
+        let page = &project.pages[0];
+        let page_path = format!("page/id-Scaffold_{}.yaml", crate::project_yaml::key(page.id));
+        let text = files.iter().find(|(p, _)| *p == page_path).unwrap().1.clone();
+        apply(&mut project, &page_path, &format!("{text}route: /edited\n")).unwrap();
+        assert_eq!(project.pages[0].route, "/edited");
+        project.settings.insert("navbar.background".into(), "Primary".into());
+        let files = crate::project_yaml::files(&project);
+        let bar = files.iter().find(|(p, _)| p == "nav-bar.yaml").unwrap().1.clone();
+        assert!(bar.contains("navbar.background: Primary"), "{bar}");
+        apply(&mut project, "nav-bar.yaml", &bar.replace("navbar.background: Primary", "navbar.background: Secondary")).unwrap();
+        assert_eq!(project.settings.get("navbar.background").map(String::as_str), Some("Secondary"));
+        let mut button = crate::model::Node::new(crate::model::Kind::Button);
+        button.flows.push(crate::model::ActionFlow { trigger: crate::model::Trigger::OnTap, actions: vec![crate::model::Action::ShowSnackBar { message: "Saved".into(), millis: 4000 }] });
+        let id = button.id;
+        project.pages[0].root.children.push(button);
+        let files = crate::project_yaml::files(&project);
+        let (action_path, action) = files.iter().find(|(p, t)| p.contains(&format!("Button_{}/trigger_actions/id-ON_TAP/action/", crate::project_yaml::key(id))) && t.contains("showSnackBar")).cloned().unwrap();
+        apply(&mut project, &action_path, &action.replace("message: Saved", "message: Booked")).unwrap();
+        assert_eq!(project.pages[0].root.find(id).unwrap().flows[0].actions, vec![crate::model::Action::ShowSnackBar { message: "Booked".into(), millis: 4000 }]);
+        let theme = files.iter().find(|(p, _)| p == "theme.yaml").unwrap().1.clone();
+        let font = project.theme.body_font.clone();
+        apply(&mut project, "theme.yaml", &theme.replacen(&format!("bodyFont: {font}"), "bodyFont: Lato", 1)).unwrap();
+        assert_eq!(project.theme.body_font, "Lato");
+        // A file that doesn't make a project changes nothing.
+        let before = project.clone();
+        assert!(apply(&mut project, &path, "key: x\ntype: Spaceship\n").is_err() || project == before);
     }
 }

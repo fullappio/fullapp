@@ -593,7 +593,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     Call::new("DefaultTabController")
         .arg("length", tabs.len().to_string())
         .arg("initialIndex", initial)
-        .arg_call("child", Call::new("Column").arg_list("children", children))
+        // A TabBar the Tab Bar action moves: its Column's key, under the DefaultTabController (crate::action_exports).
+        .arg_call("child", Call::new("Column").arg_if(crate::action_exports::targets(g.project, &["tab_bar"]).contains(&n.id), "key", || format!("ffTabKey('{}')", n.id)).arg_list("children", children))
 }
 
 /// The bar for a call written at `ind`: `Align(alignment: Alignment(x, 0), child: TabBar(…))`, or a

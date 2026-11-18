@@ -291,6 +291,9 @@ pub fn problems(c: &ActionCall, p: &Project) -> Vec<String> {
             if missing(c.get("users")) {
                 v.push("Users variable in update group chat action is not properly set.".into());
             }
+            if c.get("navigate") == "true" && matches!(ty, "" | "Create Group Chat") && chat_page(p).is_none() {
+                v.push("Navigate to Chat Page in the group chat action for {owner} needs a page holding a ChatPage widget.".into());
+            }
         }
         "generate_current_page_link" => {
             if c.get("short") == "true" {
@@ -370,6 +373,11 @@ fn users_dart(c: &ActionCall, p: &Project) -> String {
     format!("ffDocumentReferences({})", value(c, "users", &any, p))
 }
 
+/// The page holding a ChatPage widget (Navigate to Chat Page opens it).
+pub fn chat_page(p: &Project) -> Option<&Page> {
+    p.pages.iter().find(|page| page.root.any(&|n| n.kind == Kind::ChatPage))
+}
+
 /// Calls an action block with the stream's value as its `data` (the block's actions read it as {{data}}).
 fn block_call(name: &str, data: Option<&str>) -> String {
     match data {
@@ -423,15 +431,18 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             let Some(f) = edge_function(p, c.get("name")) else { return Some(vec![]) };
             let body = arguments_map(c, &f.parameters, p, "  ");
             let invoke = format!("Supabase.instance.client.functions.invoke(\n  '{}',\n  body: {body},\n);", f.name);
+            // The generator (0x115f100) names the response `_<output name>`, else `_<function in camelCase>`, else
+            // `_edgeFunction`.
+            let local = if has_out { out.to_string() } else { Some(crate::codegen::camel(&f.name)).filter(|n| !n.is_empty()).unwrap_or_else(|| "edgeFunction".into()) };
+            let mut lines: Vec<String> = format!("final _{local} = await {invoke}").lines().map(String::from).collect();
             if !has_out {
-                return Some(format!("await {invoke}").lines().map(String::from).collect());
+                return Some(lines);
             }
-            let mut lines: Vec<String> = format!("final {out}Response = await {invoke}").lines().map(String::from).collect();
             lines.push(match data_type(f) {
-                None => format!("final {out} = {out}Response.data;"),
-                Some(t) if f.return_list && t != "dynamic" => format!("final {out} = ({out}Response.data as List?)?.map((item) => item as {}).toList();", crate::custom::ty(&f.return_type, false, false)),
-                Some(t) if t == "dynamic" => format!("final {out} = {out}Response.data;"),
-                Some(t) => format!("final {out} = {out}Response.data as {t};"),
+                None => format!("final {out} = _{out}.data;"),
+                Some(t) if f.return_list && t != "dynamic" => format!("final {out} = (_{out}.data as List?)?.map((item) => item as {}).toList();", crate::custom::ty(&f.return_type, false, false)),
+                Some(t) if t == "dynamic" => format!("final {out} = _{out}.data;"),
+                Some(t) => format!("final {out} = _{out}.data as {t};"),
             });
             lines
         }
@@ -460,10 +471,15 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             if !signature_target(c, p) {
                 return Some(vec![]);
             }
-            let size = crate::app::find_node(p, id.parse().unwrap_or(0)).filter(|_| c.get("crop") == "false").map(|n| (n.props.width, n.props.height));
-            let png = match size {
-                Some((w, h)) if w > 0.0 && h > 0.0 => format!("toPngBytes(height: {}, width: {})", h.round() as i64, w.round() as i64),
-                _ => "toPngBytes()".into(),
+            // Without Crop Exported Image, the PNG has the signature's size (pool 0x69fe0…0x69ff0: `.toPngBytes(` …
+            // `).round()`): a fixed size, else the screen's width and the default height.
+            let png = match crate::app::find_node(p, id.parse().unwrap_or(0)).filter(|_| c.get("crop") != "true") {
+                Some(n) => {
+                    let w = if n.props.width_mode == SizeMode::Fixed && n.props.width > 0.0 { format!("{}", n.props.width.round() as i64) } else { "MediaQuery.sizeOf(context).width.round()".into() };
+                    let h = if n.props.height > 0.0 { format!("{}", n.props.height.round() as i64) } else { "120".into() };
+                    format!("toPngBytes(height: {h}, width: {w})")
+                }
+                None => "toPngBytes()".into(),
             };
             vec![
                 format!("final {out}Image = await _ffSignatures['{id}']?.{png};"),
@@ -556,7 +572,16 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             }
             // Only a new group chat is the output (adding or removing members changes the chat given).
             let creates = !matches!(c.get("type"), "Add Group Members" | "Remove Group Members");
-            vec![if has_out && creates { format!("final {out} = await {call};") } else { format!("await {call};") }]
+            let mut lines = vec![if has_out && creates { format!("final {out} = await {call};") } else { format!("await {call};") }];
+            // Navigate to Chat Page (pool 0x6bba8…0x6bbd8): the new chat becomes the chat page's, which opens.
+            if creates && c.get("navigate") == "true" && !crate::actions::IN_ACTION_BLOCK.with(|b| b.get()) {
+                if let Some(page) = chat_page(p) {
+                    let chat = if has_out { out.to_string() } else { "null".into() };
+                    lines.push(format!("FFChatManager.instance.currentChat = {chat};"));
+                    lines.push(format!("if (FFChatManager.instance.currentChat != null) {{ context.pushNamed({}Widget.routeName); }}", pascal(&page.name)));
+                }
+            }
+            lines
         }
         _ => return None,
     })
@@ -619,6 +644,10 @@ fn needs(p: &Project) -> Needs {
             _ => {}
         }
     }
+    // Upload/Save Media uploads to Firebase Storage with the signature's helpers (crate::action_exports).
+    if crate::action_exports::uses_media(p) && crate::action_exports::media_to_firebase(p) {
+        n.firebase_storage = true;
+    }
     n.supabase_client |= n.supabase_storage;
     n
 }
@@ -639,26 +668,28 @@ pub fn has_streaming_api(p: &Project) -> bool {
 pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> {
     let n = needs(p);
     let mut v = vec![];
+    // The original's versions (its dependency table, snapshot `_Dependency` objects: MECHANICS.md, "Package versions
+    // of the actions").
     if n.cloud_functions || n.firebase_storage || n.chat {
         v.push(("firebase_core", "4.15.2", "Firebase actions"));
     }
     if n.cloud_functions {
-        v.push(("cloud_functions", "any", "Custom Cloud Function Call"));
+        v.push(("cloud_functions", "6.5.1", "Custom Cloud Function Call"));
     }
     if n.firebase_storage {
-        v.push(("firebase_storage", "any", "Delete Data / Upload Signature"));
+        v.push(("firebase_storage", "13.6.1", "Delete Data / Upload Signature"));
     }
     if n.signature_upload || n.chat {
-        v.push(("firebase_auth", "any", "Upload Signature / Group Chat Action"));
+        v.push(("firebase_auth", "6.7.1", "Upload Signature / Group Chat Action"));
     }
     if n.chat {
-        v.push(("cloud_firestore", "any", "Group Chat Action"));
+        v.push(("cloud_firestore", "6.10.2", "Group Chat Action"));
     }
     if n.supabase_client {
         v.push(("supabase_flutter", "^2.0.0", "Supabase Edge Function / RPC / Delete Data"));
     }
     if has_streaming_api(p) {
-        v.push(("fetch_client", "any", "Streaming API responses (web)"));
+        v.push(("fetch_client", "1.1.2", "Streaming API responses (web)"));
     }
     v
 }
@@ -673,7 +704,7 @@ pub fn widget_exports(p: &Project) -> String {
     if n.firebase_storage {
         s.push_str("export 'package:firebase_storage/firebase_storage.dart' show FirebaseStorage;\nexport '/backend/firebase_storage/storage.dart';\n");
     }
-    if n.signature_upload {
+    if n.signature_upload || (crate::action_exports::uses_media(p) && (crate::action_exports::media_to_firebase(p) || supabase(p))) {
         s.push_str("export '/flutter_flow/upload_data.dart';\n");
     }
     if n.supabase_client {
@@ -719,8 +750,21 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     if n.firebase_storage {
         v.push(CodeFile { path: "lib/backend/firebase_storage/storage.dart".into(), text: FIREBASE_STORAGE.into() });
     }
-    if n.signature_upload {
-        v.push(CodeFile { path: "lib/flutter_flow/upload_data.dart".into(), text: UPLOAD_DATA.into() });
+    // upload_data.dart: the signature's upload and Upload/Save Media's (crate::action_exports::MEDIA_UPLOAD), on
+    // Firebase Storage under the user's folder, or Supabase Storage.
+    let media = crate::action_exports::uses_media(p) && (crate::action_exports::media_to_firebase(p) || supabase(p));
+    if n.signature_upload || media {
+        let firebase_media = crate::action_exports::media_to_firebase(p);
+        let mut text = if n.signature_upload || firebase_media { UPLOAD_DATA.to_string() } else {
+            UPLOAD_DATA.replacen("import 'package:firebase_auth/firebase_auth.dart';\n", "import 'package:supabase_flutter/supabase_flutter.dart';\n", 1)
+                .replacen(UPLOAD_SIGNATURE_PATH, "", 1)
+        };
+        if media {
+            text = text.replacen("import 'package:flutter/material.dart';\n", "import 'dart:typed_data';\n\nimport 'package:flutter/material.dart';\nimport 'package:image_picker/image_picker.dart';\n", 1);
+            text.push_str(crate::action_exports::MEDIA_UPLOAD);
+            text.push_str(if n.signature_upload || firebase_media { "\nString ffUploadUserId() => FirebaseAuth.instance.currentUser?.uid ?? '';\n" } else { "\nString ffUploadUserId() => Supabase.instance.client.auth.currentUser?.id ?? '';\n" });
+        }
+        v.push(CodeFile { path: "lib/flutter_flow/upload_data.dart".into(), text });
     }
     if n.supabase_storage {
         v.push(CodeFile { path: "lib/backend/supabase/storage/storage.dart".into(), text: SUPABASE_STORAGE.into() });
@@ -728,7 +772,8 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
     if n.chat {
         let users = get(p, "auth.users_collection", "users");
         v.push(CodeFile { path: "lib/flutter_flow/chat/index.dart".into(), text: "export 'flutter_flow_chat_manager.dart';\n".into() });
-        v.push(CodeFile { path: "lib/flutter_flow/chat/flutter_flow_chat_manager.dart".into(), text: CHAT_MANAGER.replace("USERS_COLLECTION", &dart_str(users.trim())) });
+        let _ = users;
+        v.push(CodeFile { path: "lib/flutter_flow/chat/flutter_flow_chat_manager.dart".into(), text: CHAT_MANAGER.into() });
     }
     if has_streaming_api(p) {
         v.push(CodeFile { path: "lib/backend/api_requests/api_streaming.dart".into(), text: API_STREAMING.into() });
@@ -792,6 +837,17 @@ Future<String?> uploadData(String path, Uint8List data) async {
 
 /// `lib/flutter_flow/upload_data.dart`: where a signature goes (the signed-in user's uploads folder) and the upload
 /// messages, as FlutterFlow's.
+/// The signature's storage path in UPLOAD_DATA (left out of a Supabase-only upload_data.dart).
+const UPLOAD_SIGNATURE_PATH: &str = r#"String _firebasePathPrefix() =>
+    'users/${FirebaseAuth.instance.currentUser?.uid}/uploads';
+
+String getSignatureStoragePath([String? pathPrefix]) {
+  pathPrefix ??= _firebasePathPrefix();
+  final timestamp = DateTime.now().microsecondsSinceEpoch;
+  return '$pathPrefix/signature_$timestamp.png';
+}
+"#;
+
 const UPLOAD_DATA: &str = r#"import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -868,7 +924,9 @@ extension _SupabaseBucketExtensions on SupabaseStorageClient {
 /// document. The original's ChatsRecord comes from its Firestore schema code, which this export doesn't generate: the
 /// fields the group methods use are read here.
 const CHAT_MANAGER: &str = r#"import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+
+import '/auth/auth_util.dart';
+import '/backend/backend.dart';
 
 /// The users of a chat action: one user's reference or a list of them.
 List<DocumentReference> ffDocumentReferences(dynamic value) => value is Iterable
@@ -877,43 +935,14 @@ List<DocumentReference> ffDocumentReferences(dynamic value) => value is Iterable
         ? [value]
         : [];
 
-/// The signed-in user's document in the users collection.
-DocumentReference? get currentUserReference {
-  final uid = FirebaseAuth.instance.currentUser?.uid;
-  return uid == null
-      ? null
-      : FirebaseFirestore.instance.collection(USERS_COLLECTION).doc(uid);
-}
-
-/// A document of the "chats" collection: its users and, for a 1:1 chat, user_a and user_b.
-class ChatsRecord {
-  ChatsRecord._(this.reference, Map<String, dynamic> data)
-      : users = List<DocumentReference>.from(data['users'] ?? const []),
-        userA = data['user_a'] as DocumentReference?,
-        userB = data['user_b'] as DocumentReference?;
-
-  final DocumentReference reference;
-  final List<DocumentReference> users;
-  final DocumentReference? userA;
-  final DocumentReference? userB;
-
-  static CollectionReference get collection =>
-      FirebaseFirestore.instance.collection('chats');
-
-  static ChatsRecord getDocumentFromData(
-          Map<String, dynamic> data, DocumentReference reference) =>
-      ChatsRecord._(reference, data);
-
-  static Stream<ChatsRecord> getDocument(DocumentReference ref) =>
-      ref.snapshots().map((s) =>
-          ChatsRecord._(ref, (s.data() as Map<String, dynamic>?) ?? {}));
-}
-
 class FFChatManager {
   FFChatManager._();
 
   static FFChatManager? _instance;
   static FFChatManager get instance => _instance ??= FFChatManager._();
+
+  /// The chat Navigate to Chat Page opened (the chat page shows it).
+  ChatsRecord? currentChat;
 
   Future<ChatsRecord?> createChat(List<DocumentReference> otherUsers) async {
     final users = {currentUserReference!, ...otherUsers};
@@ -1440,12 +1469,143 @@ pub fn sample_project() -> Project {
             call("share", &[("text", "{{currentPageLink}}")], None),
         ]),
         button(9306, "Chat", vec![
-            call("group_chat", &[("users", "{{selectedUsers}}")], Some("groupChat")),
+            call("group_chat", &[("users", "{{selectedUsers}}"), ("navigate", "true")], Some("groupChat")),
             call("group_chat", &[("type", "Add Group Members"), ("chat", "{{groupChat}}"), ("users", "{{selectedUsers}}")], None),
             call("group_chat", &[("type", "Remove Group Members"), ("chat", "{{groupChat}}"), ("users_mode", "Single User"), ("users", "{{selectedUsers.first}}")], None),
         ]),
     ];
+    let mut chat_room = Page::new("ChatRoom");
+    chat_room.id = 9600;
+    let mut chat_widget = Node::new(Kind::ChatPage);
+    chat_widget.id = 9601;
+    chat_room.root.children = vec![chat_widget];
+    p.pages.push(chat_room);
+    add_all_actions(&mut p);
     p
+}
+
+/// The rest of the catalogue's actions (crate::action_exports), each with the service it needs, on a page of their own.
+#[cfg(test)]
+fn add_all_actions(p: &mut Project) {
+    for (key, value) in [
+        ("algolia.enabled", "true"), ("algolia.app_id", "APPID"), ("algolia.search_key", "search-key"),
+        ("push.enabled", "true"), ("onesignal.enabled", "true"), ("onesignal.app_id", "onesignal-app"), ("onesignal.api_key", "onesignal-key"),
+        ("stripe.enabled", "true"), ("stripe.publishable", "pk_test_123"), ("stripe.secret", "sk_test_123"), ("stripe.merchant", "Online Actions"),
+        ("braintree.enabled", "true"), ("braintree.tokenization_key", "sandbox_key"), ("braintree.merchant_id", "merchant"), ("braintree.public_key", "public"), ("braintree.private_key", "private"),
+        ("razorpay.enabled", "true"), ("razorpay.key_id", "rzp_test_123"),
+        ("revenuecat.enabled", "true"), ("revenuecat.apple", "appl_key"), ("revenuecat.google", "goog_key"),
+        ("admob.enabled", "true"), ("admob.android_app", "ca-app-pub-1~1"), ("admob.ios_app", "ca-app-pub-1~2"), ("admob.test_ads", "true"),
+        ("gemini.enabled", "true"), ("gemini.api_key", "gemini-key"), ("gemini.web_key_restricted", "true"),
+        ("sqlite.enabled", "true"), ("sqlite.database", "golden/sqlite/online_actions.db"),
+    ] {
+        p.settings.insert(key.into(), value.into());
+    }
+    p.app_state.push(Variable { is_list: true, ..Variable::new("tags", VarType::String, "[\"red\",\"green\"]") });
+    p.collections.push(DataType { name: "items".into(), fields: vec![Variable::new("name", VarType::String, ""), Variable::new("count", VarType::Integer, "0"), Variable::new("owner", VarType::DocumentReference, "")], folder: String::new() });
+    p.data_types.push(DataType { name: "notes".into(), fields: vec![Variable::new("id", VarType::Integer, ""), Variable::new("title", VarType::String, "")], folder: "Supabase".into() });
+    p.api_calls.push(crate::schema::ApiCall { name: "GetNotes".into(), url: "https://example.com/notes".into(), ..Default::default() });
+    p.ai_agents.push(crate::schema::AiAgent { name: "helper".into(), provider: "OPENAI".into(), model: "gpt-4o-mini".into(), ..Default::default() });
+    let call = |kind: &str, params: &[(&str, &str)], output: Option<&str>| {
+        let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
+        for (k, v) in params {
+            c.params.insert((*k).into(), (*v).into());
+        }
+        if let Some(o) = output {
+            c.output = o.into();
+        }
+        Action::Do(c)
+    };
+    let with_id = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
+    let button = |id: u64, label: &str, actions: Vec<Action>| {
+        let mut b = Node::new(Kind::Button);
+        b.id = id;
+        b.props.text = label.into();
+        b.flows.push(ActionFlow { trigger: Trigger::OnTap, actions });
+        b
+    };
+    let mut boxes = with_id(Kind::CheckboxGroup, 9402);
+    boxes.props.options = vec!["One".into(), "Two".into()];
+    let mut list = with_id(Kind::ListView, 9405);
+    list.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source: "GetNotes".into(), ..Default::default() });
+    list.children.push(Node::new(Kind::Text));
+    let mut tab_bar = Node::new(Kind::TabBar);
+    tab_bar.id = 9403;
+    let page_id = 9500;
+    let home = p.pages[0].id;
+    let mut page = Page::new("ActionsPage");
+    page.id = page_id;
+    page.root.children = vec![
+        with_id(Kind::TextField, 9401), boxes, tab_bar, with_id(Kind::GoogleMap, 9404), list,
+        button(9501, "Firestore", vec![
+            call("create_document", &[("collection", "items"), ("fields", "name: Apple\ncount: 3\nowner: {{currentOwner}}")], Some("createdItem")),
+            call("update_document", &[("document", "{{createdItem.reference}}"), ("collection", "items"), ("fields", "count: 4")], None),
+            call("delete_document", &[("document", "items/old")], None),
+        ]),
+        button(9502, "Supabase", vec![
+            call("insert_row", &[("table", "notes"), ("fields", "title: Hello")], Some("insertedRow")),
+            call("update_row", &[("table", "notes"), ("filter", "id = 1"), ("fields", "title: Hi")], None),
+            call("delete_row", &[("table", "notes"), ("filter", "id = 2")], None),
+            call("query_rows", &[("table", "notes"), ("filter", "id > 0"), ("limit", "5")], Some("rows")),
+        ]),
+        button(9503, "Search", vec![
+            call("sqlite_query", &[("query", "SELECT * FROM items")], None),
+            call("refresh_database_request", &[("widget", "9405")], None),
+            call("algolia_search", &[("index", "items"), ("term", "apple")], None),
+            call("simple_search", &[("list", "tags"), ("term", "re")], None),
+        ]),
+        button(9504, "Sign in", vec![
+            call("login", &[("email", "ada@example.com"), ("password", "secret"), ("then", &home.to_string())], None),
+            call("create_account", &[("email", "ada@example.com"), ("password", "secret"), ("confirm", "secret")], None),
+            call("reset_password", &[("email", "ada@example.com")], None),
+            call("phone_sign_in", &[("phone", "+33600000000"), ("verify_page", &page_id.to_string())], None),
+            call("verify_sms_code", &[("code", "123456"), ("then", &home.to_string())], None),
+            call("update_email", &[("email", "new@example.com")], None),
+            call("update_password", &[("password", "newsecret")], None),
+            call("delete_user", &[], None),
+            call("logout", &[("then", &home.to_string())], None),
+        ]),
+        button(9505, "Widgets", vec![
+            call("expand_image", &[("image", "https://picsum.photos/400")], None),
+            call("map_launcher", &[("title", "Paris")], None),
+            call("tab_bar", &[("widget", "9403"), ("index", "1")], None),
+            call("clear_text_fields", &[("widget", "9401")], None),
+            call("set_form_field", &[("widget", "9401"), ("value", "Typed")], None),
+            call("reset_form_fields", &[], None),
+            call("multiselect", &[("widget", "9402")], None),
+            call("color_picker", &[], None),
+            call("walkthrough", &[], None),
+            call("google_map", &[("widget", "9404")], None),
+            call("update_text_scaling", &[("factor", "1.2")], None),
+            call("update_app_badge_count", &[("count", "3")], None),
+        ]),
+        button(9506, "Media", vec![
+            call("download_file", &[("url", "https://example.com/file.pdf"), ("filename", "file.pdf")], None),
+            call("firebase_analytics", &[("event", "button_clicked")], None),
+            call("upload_save_media", &[], None),
+            call("clear_uploaded_data", &[], None),
+            call("start_audio_recording", &[], None),
+            call("stop_audio_recording", &[], None),
+            call("trigger_push_notification", &[("title", "Hello"), ("message", "World"), ("page", &home.to_string())], None),
+            call("onesignal", &[("email", "ada@example.com")], None),
+        ]),
+        button(9507, "Integrations", vec![
+            call("stripe_payment", &[("email", "ada@example.com")], None),
+            call("braintree", &[], None),
+            call("razorpay", &[], None),
+            call("revenuecat", &[("package", "monthly")], None),
+            call("admob", &[("ad_unit", "ca-app-pub-1/2")], None),
+            call("gemini", &[("prompt", "Hello")], None),
+            call("ai_agent", &[("agent", "helper"), ("message", "Hello")], None),
+            call("image_gen", &[("prompt", "A cat")], None),
+            call("video_gen", &[("prompt", "A cat")], None),
+            call("text_to_speech", &[("text", "Hello")], None),
+            call("speech_to_text", &[("audio", "https://example.com/audio.m4a")], None),
+        ]),
+    ];
+    page.state.push(Variable::new("currentOwner", VarType::DocumentReference, ""));
+    p.pages.push(page);
+    let tours = vec![crate::settings_visual::Tour { id: 1, name: "Intro".into(), page: page_id, steps: vec![crate::settings_visual::TourStep { id: 2, target: 9501, title: "Firestore".into(), description: "Writes items.".into(), ..Default::default() }], ..Default::default() }];
+    p.settings.insert("walk.tours".into(), serde_json::to_string(&tours).unwrap());
 }
 
 #[cfg(test)]
@@ -1507,8 +1667,16 @@ mod tests {
     fn supabase_edge_function_and_rpc_calls_are_the_originals() {
         let p = sample_project();
         let actions = actions_of(&p, 9301);
-        assert_eq!(lines(&actions[2], &p), "final greetingResponse = await Supabase.instance.client.functions.invoke(\n  'greet',\n  body: {\n    'name': 'Ada',\n  },\n);\nfinal greeting = greetingResponse.data as String?;");
+        assert_eq!(lines(&actions[2], &p), "final _greeting = await Supabase.instance.client.functions.invoke(\n  'greet',\n  body: {\n    'name': 'Ada',\n  },\n);\nfinal greeting = _greeting.data as String?;");
         assert_eq!(lines(&actions[3], &p), "final rpcResult = await SupaFlow.client.rpc(\n  'add_numbers',\n  params: {\n    'a': 3,\n  },\n);");
+        // Without an output name the response is named after the function (in camelCase), else "edgeFunction".
+        let Action::Do(mut edge) = actions[2].clone() else { panic!() };
+        edge.output.clear();
+        assert!(crate::actions::dart_lines(&edge, &p).join("\n").starts_with("final _greet = await Supabase.instance.client.functions.invoke("));
+        let mut q = p.clone();
+        for f in q.custom_code.iter_mut().filter(|f| f.name == "greet") { f.name = "--".into(); }
+        edge.params.insert("name".into(), "--".into());
+        assert!(crate::actions::dart_lines(&edge, &q).join("\n").starts_with("final _edgeFunction = await Supabase.instance.client.functions.invoke("));
         assert_eq!(rpc_functions(&p), vec![RpcFunction { name: "add_numbers".into(), args: vec![
             (Parameter { name: "a".into(), ty: "int".into(), is_list: false, nullable: false }, false),
             (Parameter { name: "b".into(), ty: "int".into(), is_list: false, nullable: true }, true),
@@ -1519,13 +1687,89 @@ mod tests {
     }
 
     #[test]
+    fn a_new_call_is_named_as_the_originals_add_action_closure_names_it() {
+        let shape = |name: &str, base: &str| name.len() == base.len() + 3 && name.starts_with(base) && name[base.len()..].chars().all(|c| crate::actions::RANDOM_CHARS.contains(c));
+        let picked = |kind: &str, params: &[(&str, &str)]| {
+            let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
+            for (k, v) in params { c.params.insert((*k).into(), (*v).into()); }
+            crate::actions::added(Action::Do(c))
+        };
+        let output = |a: &Action| match a { Action::Do(c) => c.output.clone(), _ => panic!("{a:?}") };
+        for (kind, base) in [("cloud_function_call", "cloudFunction"), ("supabase_edge_function_call", "edgeFunction"), ("api_call", "apiResult"), ("supabase_rpc_call", "rpcResult")] {
+            let new = picked(kind, &[("name", "greet")]);
+            assert!(shape(&output(&new[0]), base), "{kind}: {}", output(&new[0]));
+            // After a Cloud Function or API call, a Conditional on its `succeeded`, both branches empty.
+            if matches!(kind, "cloud_function_call" | "api_call") {
+                assert_eq!(new.len(), 2);
+                let Action::Conditional { condition, then, else_ifs, otherwise } = &new[1] else { panic!("{:?}", new[1]) };
+                assert_eq!((condition.left.clone(), condition.op), (format!("{}.succeeded", output(&new[0])), CondOp::IsTrue));
+                assert!(then.is_empty() && else_ifs.is_empty() && otherwise.is_empty());
+            } else {
+                assert_eq!(new.len(), 1);
+            }
+        }
+        assert!(crate::actions::random_alphanumeric(64).chars().all(|c| crate::actions::RANDOM_CHARS.contains(c)));
+        // An RPC with its Postgres function: the function in camelCase and "Result", no suffix.
+        assert_eq!(output(&picked("supabase_rpc_call", &[("function", "get_user_stats")])[0]), "getUserStatsResult");
+        // An output already named stays; other actions are left as they are.
+        let mut named = crate::actions::new_call(crate::actions::def("api_call").unwrap());
+        named.output = "notes".into();
+        assert_eq!(output(&crate::actions::added(Action::Do(named))[0]), "notes");
+        assert_eq!(output(&picked("stripe_payment", &[])[0]), "paymentId");
+        // The catalogue no longer has the estimated names.
+        assert_eq!(crate::actions::def("cloud_function_call").unwrap().output, Some("cloudFunction"));
+        assert_eq!(crate::actions::def("supabase_edge_function_call").unwrap().output, Some("edgeFunction"));
+    }
+
+    #[test]
+    fn payment_and_admob_outputs_are_numbered_within_their_flow() {
+        let mut p = sample_project();
+        let mut flows = vec![];
+        for page in &mut p.pages {
+            page.root.walk_mut(&mut |n| for f in &mut n.flows {
+                if f.actions.iter().any(|a| matches!(a, Action::Do(c) if c.kind == "stripe_payment")) {
+                    let more: Vec<Action> = f.actions.iter().filter(|a| matches!(a, Action::Do(c) if c.kind == "stripe_payment" || c.kind == "admob")).cloned().collect();
+                    // The second ones inside a Conditional: the rank runs over the whole flow.
+                    f.actions.push(Action::Conditional { condition: Condition::default(), then: more, else_ifs: vec![], otherwise: vec![] });
+                    flows.push(n.id);
+                }
+            });
+        }
+        assert_eq!(flows.len(), 1);
+        let code: String = crate::codegen::all_files(&p).into_iter().filter(|f| f.path.ends_with("_widget.dart")).map(|f| f.text).collect();
+        for name in ["paymentId1", "paymentId2", "interstitialAdSuccess1", "interstitialAdSuccess2"] {
+            assert!(code.contains(&format!("{name} ")), "{name}");
+        }
+        assert!(!code.contains("String paymentId = ''") && !code.contains("final interstitialAdSuccess ="));
+        // Alone of their class, Braintree's and Razorpay's keep their names.
+        assert!(code.contains("String transactionId = '';") && code.contains("String razorpayPaymentId = '';"));
+        // Outside an exported flow a call has its own name.
+        let Action::Do(stripe) = find_call(&p, "stripe_payment") else { panic!() };
+        assert!(crate::actions::dart_lines(&stripe, &p).join("\n").starts_with("String paymentId = '';"));
+    }
+
+    fn find_call(p: &Project, kind: &str) -> Action {
+        let mut found = None;
+        for page in &p.pages {
+            page.root.walk(&mut |n| for f in &n.flows {
+                crate::actions::walk(&f.actions, &mut |a| if matches!(a, Action::Do(c) if c.kind == kind) && found.is_none() { found = Some(a.clone()); });
+            });
+        }
+        found.unwrap()
+    }
+
+    #[test]
     fn delete_data_and_upload_signature_use_the_projects_storage() {
         let p = sample_project();
         let files = actions_of(&p, 9302);
         assert_eq!(lines(&files[1], &p), "await FirebaseStorage.instance.refFromURL(fileUrl).delete();");
         assert_eq!(lines(&files[2], &p), "await deleteSupabaseFileFromPublicUrl(fileUrl);");
         let upload = lines(&files[0], &p);
-        assert!(upload.contains("final uploadedSignatureUrlImage = await _ffSignatures['9201']?.toPngBytes();"));
+        // Crop Exported Image off (a new action's): the signature's size.
+        assert!(upload.contains("final uploadedSignatureUrlImage = await _ffSignatures['9201']?.toPngBytes(height: "), "{upload}");
+        let Action::Do(mut cropped) = files[0].clone() else { panic!() };
+        cropped.params.insert("crop".into(), "true".into());
+        assert!(crate::actions::dart_lines(&cropped, &p).join("\n").contains("_ffSignatures['9201']?.toPngBytes();"));
         assert!(upload.contains("final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);"));
         let all = crate::codegen::all_files(&p);
         assert!(all.iter().any(|f| f.path == "lib/backend/firebase_storage/storage.dart"));
@@ -1574,11 +1818,16 @@ mod tests {
     fn group_chat_actions_call_ffchatmanager_with_the_originals_checks() {
         let p = sample_project();
         let chat = actions_of(&p, 9306);
-        assert_eq!(lines(&chat[0], &p), "final groupChat = await FFChatManager.instance.createChat(ffDocumentReferences(selectedUsers));");
+        assert_eq!(lines(&chat[0], &p), "final groupChat = await FFChatManager.instance.createChat(ffDocumentReferences(selectedUsers));\nFFChatManager.instance.currentChat = groupChat;\nif (FFChatManager.instance.currentChat != null) { context.pushNamed(ChatRoomWidget.routeName); }");
+        let mut no_chat_page = p.clone();
+        no_chat_page.pages.retain(|page| page.id != 9600);
+        let Action::Do(create) = chat[0].clone() else { panic!() };
+        assert!(problems(&create, &no_chat_page).iter().any(|m| m.starts_with("Navigate to Chat Page")));
         assert_eq!(lines(&chat[1], &p), "await FFChatManager.instance.addGroupMembers(groupChat, ffDocumentReferences(selectedUsers));");
         assert_eq!(lines(&chat[2], &p), "await FFChatManager.instance.removeGroupMembers(groupChat!, ffDocumentReferences(selectedUsers.first));");
         let files = crate::codegen::all_files(&p);
-        assert!(files.iter().any(|f| f.path == "lib/flutter_flow/chat/flutter_flow_chat_manager.dart" && f.text.contains("collection('users')")));
+        assert!(files.iter().any(|f| f.path == "lib/flutter_flow/chat/flutter_flow_chat_manager.dart" && f.text.contains("import '/backend/backend.dart';")));
+        assert!(files.iter().any(|f| f.path == "lib/auth/auth_util.dart" && f.text.contains("collection('users')")));
         let mut q = p.clone();
         q.collections.retain(|c| c.name != "chats");
         let Action::Do(c) = chat[0].clone() else { panic!() };

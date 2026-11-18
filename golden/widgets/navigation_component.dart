@@ -19,7 +19,6 @@ class PagesCardWidget extends StatefulWidget {
 }
 
 class _PagesCardWidgetState extends State<PagesCardWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

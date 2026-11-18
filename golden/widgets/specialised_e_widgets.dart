@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 export 'dart:ui' show ImageFilter;
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:flutter/foundation.dart' show Factory, kIsWeb;
+import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 export 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;
@@ -963,11 +963,408 @@ class _FFCalendarState extends State<FFCalendar> {
         for (var m = 0; m < widget.monthsShown; m++) _month(DateTime(focused.year, focused.month + m, 1), m == 0),
       ]);
 }
+/// The language names and flags of FlutterFlow's language selector (flutterflow_ui 0.3.1, lib/src/widgets/flutter_flow_language_selector.dart),
+/// under its licence:
+/*
+ * Copyright (c) 2019 gomgom. https://www.gomgom.net
+ *
+ * Source code has been modified by FlutterFlow, Inc. and the below license 
+ * applies only to this file. Adapted from "language_picker" pub.dev package.
+ * 
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+const Map<String, Object> ffLanguageFlags = {
+  "aa": "dj",
+  "af": "za",
+  "ak": "gh",
+  "sq": "al",
+  "am": "et",
+  "ar": {
+    "proposed_iso_3166": "aa",
+    "flag":
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Flag_of_the_Arab_League.svg/400px-Flag_of_the_Arab_League.svg.png",
+    "name": "Arab League"
+  },
+  "hy": "am",
+  "ay": {
+    "proposed_iso_3166": "wh",
+    "flag":
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Banner_of_the_Qulla_Suyu.svg/1920px-Banner_of_the_Qulla_Suyu.svg.png",
+    "name": "Wiphala"
+  },
+  "az": "az",
+  "bm": "ml",
+  "be": "by",
+  "bn": "bd",
+  "bi": "vu",
+  "bs": "ba",
+  "bg": "bg",
+  "my": "mm",
+  "ca": "ad",
+  "zh": "cn",
+  "hr": "hr",
+  "cs": "cz",
+  "da": "dk",
+  "dv": "mv",
+  "nl": "nl",
+  "dz": "bt",
+  "en": "gb",
+  "et": "ee",
+  "ee": {
+    "proposed_iso_3166": "ew",
+    "flag":
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Flag_of_the_Ewe_people.svg/2880px-Flag_of_the_Ewe_people.svg.png",
+    "name": "Ewe"
+  },
+  "fj": "fj",
+  "fil": "ph",
+  "fi": "fi",
+  "fr": "fr",
+  "gaa": "gh",
+  "ka": "ge",
+  "kl": "gl",
+  "de": "de",
+  "el": "gr",
+  "gu": "in",
+  "ht": "ht",
+  "he": "il",
+  "hi": "in",
+  "ho": "pg",
+  "hu": "hu",
+  "is": "is",
+  "ig": "ng",
+  "id": "id",
+  "ga": "ie",
+  "it": "it",
+  "ja": "jp",
+  "kr": "ne",
+  "kk": "kz",
+  "km": "kh",
+  "kmb": "ao",
+  "rw": "rw",
+  "kg": "cg",
+  "ko": "kr",
+  "kj": "ao",
+  "ku": "iq",
+  "ky": "kg",
+  "lo": "la",
+  "la": "va",
+  "lv": "lv",
+  "ln": "cg",
+  "lt": "lt",
+  "lu": "cd",
+  "lb": "lu",
+  "mk": "mk",
+  "mg": "mg",
+  "ms": "my",
+  "mt": "mt",
+  "mi": "nz",
+  "mh": "mh",
+  "mn": "mn",
+  "mos": "bf",
+  "ne": "np",
+  "nd": "zw",
+  "nso": "za",
+  "no": "no",
+  "nb": "no",
+  "nn": "no",
+  "ny": "mw",
+  "pap": "aw",
+  "ps": "af",
+  "fa": "ir",
+  "pl": "pl",
+  "pt": "pt",
+  "pa": "in",
+  "qu": "wh",
+  "ro": "ro",
+  "rm": "ch",
+  "rn": "bi",
+  "ru": "ru",
+  "sg": "cf",
+  "sr": "rs",
+  "srr": "sn",
+  "sn": "zw",
+  "si": "lk",
+  "sk": "sk",
+  "sl": "si",
+  "so": "so",
+  "snk": "sn",
+  "nr": "za",
+  "st": "ls",
+  "es": "es",
+  "sw": {
+    "proposed_iso_3166": "sw",
+    "flag":
+        "https://upload.wikimedia.org/wikipedia/commons/d/de/Flag_of_Swahili.gif",
+    "name": "Swahili"
+  },
+  "ss": "sz",
+  "sv": "se",
+  "tl": "ph",
+  "tg": "tj",
+  "ta": "lk",
+  "te": "in",
+  "tet": "tl",
+  "th": "th",
+  "ti": "er",
+  "tpi": "pg",
+  "ts": "za",
+  "tn": "bw",
+  "tr": "tr",
+  "tk": "tm",
+  "uk": "ua",
+  "umb": "ao",
+  "ur": "pk",
+  "uz": "uz",
+  "ve": "za",
+  "vi": "vn",
+  "cy": "gb",
+  "wo": "sn",
+  "xh": "za",
+  "yo": {
+    "proposed_iso_3166": "yo",
+    "flag":
+        "https://upload.wikimedia.org/wikipedia/commons/0/04/Flag_of_the_Yoruba_people.svg",
+    "name": "Yoruba"
+  },
+  "zu": "za",
+  // Custom
+  "zh_Hans": "cn",
+  "zh_Hant": "cn",
+  "fo": "fo",
+  "bo": "bo",
+  "to": "to",
+};
+
+/// The flag of a language, as FlutterFlow's language selector shows it (flutterflow_ui's languageToCountryInfo: a
+/// language's country, whose flag emoji emoji_flag_converter makes, or a picture for a language without one); the
+/// locale's own country when the table has none.
+Widget? ffLanguageFlag(Locale locale, double size) {
+  final info = ffLanguageFlags[locale.toString()] ?? ffLanguageFlags[locale.languageCode] ?? locale.countryCode?.toLowerCase();
+  if (info is String && info.length == 2) {
+    final region = info.toUpperCase();
+    return Text(String.fromCharCodes(region.codeUnits.map((c) => c + 127397)), style: TextStyle(fontSize: size));
+  }
+  if (info is Map) return Image.network(info['flag'] as String, width: size, height: size * 20 / 24);
+  return null;
+}
+
+const Map<String, String> ffLanguageNames = {
+  "aa": "Afaraf",
+  "af": "Afrikaans",
+  "ak": "Akan",
+  "am": "አማርኛ",
+  "ar": "العربية",
+  "as": "অসমীয়া",
+  "ay": "aymar",
+  "az": "azərbaycan",
+  "ba": "башҡорт теле",
+  "be": "беларуская мова",
+  "bg": "български език",
+  "bh": "भोजपुरी",
+  "bi": "Bislama",
+  "bm": "bamanankan",
+  "bn": "বাংলা",
+  "bo": "བོད་ཡིག",
+  "br": "brezhoneg",
+  "bs": "bosanski jezik",
+  "ca": "català",
+  "ce": "нохчийн мотт",
+  "ch": "Chamoru",
+  "cr": "ᓀᐦᐃᔭᐍᐏᐣ",
+  "cs": "čeština",
+  "cv": "чӑваш чӗлхи",
+  "cy": "Cymraeg",
+  "da": "dansk",
+  "de": "Deutsch",
+  "dv": "ދިވެހި",
+  "dz": "རྫོང་ཁ",
+  "ee": "Eʋegbe",
+  "el": "ελληνικά",
+  "en": "English",
+  "eo": "Esperanto",
+  "es": "Español",
+  "et": "eesti",
+  "eu": "euskara, euskera",
+  "fa": "فارسی",
+  "ff": "Fulfulde",
+  "fi": "suomi",
+  "fj": "vosa Vakaviti",
+  "fo": "føroyskt",
+  "fr": "français",
+  "fy": "Frysk",
+  "ga": "Gaeilge",
+  "gd": "Gàidhlig",
+  "gl": "galego",
+  "gn": "Avañe'ẽ",
+  "gu": "ગુજરાતી",
+  "gv": "Gaelg, Gailck",
+  "ha": "هَوُسَ",
+  "he": "עברית",
+  "hi": "हिन्दी, हिंदी",
+  "ho": "Hiri Motu",
+  "hr": "hrvatski jezik",
+  "ht": "Kreyòl ayisyen",
+  "hu": "magyar",
+  "hy": "Հայերեն",
+  "hz": "Otjiherero",
+  "ia": "Interlingua",
+  "id": "Bahasa Indonesia",
+  "ie": "Interlingue",
+  "ig": "Asụsụ Igbo",
+  "ii": "ꆈꌠ꒿ Nuosuhxop",
+  "ik": "Iñupiaq",
+  "io": "Ido",
+  "is": "Íslenska",
+  "it": "Italiano",
+  "iu": "ᐃᓄᒃᑎᑐᑦ",
+  "ja": "日本語 (にほんご)",
+  "jv": "ꦧꦱꦗꦮ",
+  "ka": "ქართული",
+  "kg": "Kikongo",
+  "ki": "Gĩkũyũ",
+  "kj": "Kuanyama",
+  "kk": "қазақ тілі",
+  "kl": "kalaallisut",
+  "km": "ភាសាខ្មែរ",
+  "kn": "ಕನ್ನಡ",
+  "ko": "한국어",
+  "kr": "Kanuri",
+  "ks": "कश्मीरी",
+  "ku": "Kurdî",
+  "kv": "коми кыв",
+  "ky": "Кыргызча",
+  "la": "latine",
+  "lb": "Lëtzebuergesch",
+  "lg": "Luganda",
+  "li": "Limburgs",
+  "ln": "Lingála",
+  "lo": "ພາສາລາວ",
+  "lt": "lietuvių kalba",
+  "lu": "Tshiluba",
+  "lv": "latviešu valoda",
+  "mg": "fiteny malagasy",
+  "mh": "Kajin M̧ajeļ",
+  "mi": "te reo Māori",
+  "mk": "македонски јазик",
+  "ml": "മലയാളം",
+  "mn": "Монгол хэл",
+  "mr": "मराठी",
+  "ms": "bahasa Melayu",
+  "mt": "Malti",
+  "my": "ဗမာစာ",
+  "na": "Dorerin Naoero",
+  "nb": "Norsk bokmål",
+  "nd": "Ndebele (Southern)",
+  "ne": "नेपाली",
+  "ng": "Owambo",
+  "nl": "Nederlands",
+  "nn": "Norsk nynorsk",
+  "no": "Norsk",
+  "nr": "Ndebele (Northern)",
+  "nv": "Diné bizaad",
+  "ny": "chiCheŵa",
+  "oc": "occitan",
+  "oj": "ᐊᓂᔑᓈᐯᒧᐎᓐ",
+  "om": "Afaan Oromoo",
+  "or": "ଓଡ଼ିଆ",
+  "os": "ирон æвзаг",
+  "pa": "ਪੰਜਾਬੀ",
+  "pi": "पाऴि",
+  "pl": "Polski",
+  "ps": "پښتو",
+  "pt": "Português",
+  "qu": "Runa Simi, Kichwa",
+  "rm": "rumantsch grischun",
+  "rn": "Ikirundi",
+  "ro": "Română",
+  "ru": "Русский",
+  "rw": "Ikinyarwanda",
+  "sa": "संस्कृतम्",
+  "sc": "sardu",
+  "sd": "सिन्धी",
+  "se": "Davvisámegiella",
+  "sg": "yângâ tî sängö",
+  "si": "සිංහල",
+  "sk": "slovenský jazyk",
+  "sl": "slovenščina",
+  "sm": "gagana fa'a Samoa",
+  "sn": "chiShona",
+  "so": "Soomaaliga",
+  "sq": "Shqip",
+  "sr": "српски језик",
+  "ss": "SiSwati",
+  "st": "Sesotho",
+  "su": "Basa Sunda",
+  "sv": "svenska",
+  "sw": "Kiswahili",
+  "ta": "தமிழ்",
+  "te": "తెలుగు",
+  "tg": "тоҷикӣ",
+  "th": "ไทย",
+  "ti": "ትግርኛ",
+  "tk": "Түркмен",
+  "tl": "Tagalog",
+  "tn": "Setswana",
+  "to": "faka Tonga",
+  "tr": "Türkçe",
+  "ts": "Xitsonga",
+  "tt": "татар теле",
+  "tw": "Twi",
+  "ty": "Reo Tahiti",
+  "ug": "ئۇيغۇرچە",
+  "uk": "Українська",
+  "ur": "اردو",
+  "uz": "Oʻzbek",
+  "ve": "Tshivenḓa",
+  "vi": "Tiếng Việt",
+  "vo": "Volapük",
+  "wa": "walon",
+  "wo": "Wollof",
+  "xh": "Xhosa",
+  "yi": "ייִדיש",
+  "yo": "Yorùbá",
+  "za": "Saɯ cueŋƅ",
+  "zh_Hans": "中文 (简体)",
+  "zh_Hant": "中文 (繁體)",
+  "zu": "Zulu",
+};
+
+/// A language's name as FlutterFlow's language selector shows it (flutterflow_ui's language list: « français »), its
+/// code when the list has none.
+String ffLanguageName(Locale locale) => ffLanguageNames[locale.toString()] ?? ffLanguageNames[locale.languageCode] ?? locale.toString();
 
 /// Google Map (right/googlemap): google_maps_flutter with the panel's settings; the map styles
 /// are the original's (Silver, Retro, Dark, Night, Aubergine).
+/// The controllers of the maps the Google Map action moves, by widget id.
+final Map<String, gm.GoogleMapController> ffGoogleMapControllers = {};
+
+/// Google Map action: the map's camera moves to the place (the original's animateCamera(CameraUpdate.newLatLng…)).
+Future<void> ffMoveGoogleMap(String id, LatLng location, {double? zoom}) async {
+  final target = gm.LatLng(location.latitude, location.longitude);
+  await ffGoogleMapControllers[id]?.animateCamera(zoom == null ? gm.CameraUpdate.newLatLng(target) : gm.CameraUpdate.newLatLngZoom(target, zoom));
+}
+
 class FFGoogleMap extends StatefulWidget {
-  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle});
+  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle, this.mapId});
+  /// Set when the Google Map action moves this map: its controller is kept under this id.
+  final String? mapId;
   final double lat;
   final double lng;
   final double zoom;
@@ -1024,7 +1421,7 @@ class _FFGoogleMapState extends State<FFGoogleMap> {
         width: widget.width,
         height: widget.height,
         child: gm.GoogleMap(
-          onMapCreated: (controller) => _controller = controller,
+          onMapCreated: (controller) { _controller = controller; if (widget.mapId != null) ffGoogleMapControllers[widget.mapId!] = controller; },
           initialCameraPosition: gm.CameraPosition(target: gm.LatLng(widget.lat, widget.lng), zoom: widget.zoom),
           mapType: widget.mapType,
           style: widget.style == null ? null : kFFMapStyles[widget.style],

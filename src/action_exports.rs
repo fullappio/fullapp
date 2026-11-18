@@ -1,0 +1,405 @@
+//! The Flutter export of the catalogue's actions that wrote only a comment before (RESTE_A_FAIRE.md § 2): Firestore
+//! and Supabase writes and reads, SQLite, searches, authentication, form and widget controls, media, analytics,
+//! notifications and the integrations. Each one's Dart is the original's generator's, read in its object pool
+//! (evidence/page-overview-deep20261111/snapshot/text/pp.txt, the generators at pp+0x69990…0x6f2a8, in the order they
+//! load their pieces), calling the helper files the original writes (their templates are in the same pool); a helper
+//! the original takes from FlutterFlow's own services is written here on the project's own (MECHANICS.md, "The rest of
+//! the actions exported"). An action whose service the project doesn't have gets a clear error, as the original gives.
+
+use crate::codegen::{camel, dart_str, pascal, CodeFile};
+use crate::custom::Parameter;
+use crate::model::*;
+use crate::online_actions::{firebase, firebase_auth, supabase, FIREBASE_SETUP};
+use std::collections::BTreeSet;
+
+fn get(p: &Project, key: &str, default: &str) -> String {
+    crate::settings::get(p, key, default)
+}
+fn on(p: &Project, key: &str) -> bool {
+    get(p, key, "false") == "true"
+}
+
+/// The kinds of this module.
+pub const KINDS: &[&str] = &[
+    "create_document", "update_document", "delete_document", "insert_row", "update_row", "delete_row", "query_rows", "sqlite_query",
+    "refresh_database_request", "algolia_search", "simple_search", "login", "logout", "create_account", "reset_password", "phone_sign_in",
+    "verify_sms_code", "update_email", "update_password", "delete_user", "expand_image", "map_launcher", "tab_bar", "clear_text_fields",
+    "set_form_field", "reset_form_fields", "multiselect", "color_picker", "walkthrough", "google_map", "update_text_scaling",
+    "update_app_badge_count", "download_file", "firebase_analytics", "upload_save_media", "clear_uploaded_data", "start_audio_recording",
+    "stop_audio_recording", "trigger_push_notification", "onesignal", "stripe_payment", "braintree", "razorpay", "revenuecat", "admob",
+    "gemini", "ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text",
+];
+
+const AUTH: &[&str] = &["login", "logout", "create_account", "reset_password", "phone_sign_in", "verify_sms_code", "update_email", "update_password", "delete_user"];
+
+/// The text form fields (cleared and set through their key and the page's `_ffValues`).
+const TEXT_FIELDS: &[Kind] = &[Kind::TextField, Kind::PinCode];
+
+/// Whether the actions are written in lib/actions/action_blocks.dart (no page state there).
+fn in_block() -> bool {
+    crate::actions::IN_ACTION_BLOCK.with(|b| b.get())
+}
+
+// ---------------------------------------------------------------- values
+
+fn param(name: &str, ty: &str, list: bool) -> Parameter {
+    Parameter { name: name.into(), ty: ty.into(), is_list: list, nullable: false }
+}
+
+/// The Dart type name custom code arguments use for a field type.
+fn field_ty(ty: VarType) -> &'static str {
+    match ty {
+        VarType::Integer => "int",
+        VarType::Double => "double",
+        VarType::Boolean => "bool",
+        VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath | VarType::Enum => "String",
+        VarType::DateTime => "DateTime",
+        VarType::Color => "Color",
+        _ => "dynamic",
+    }
+}
+
+/// A value of a field: `{{name}}` is the variable, else the literal of the field's type.
+fn field_value(value: &str, ty: VarType, list: bool, p: &Project) -> String {
+    let v = value.trim();
+    if v.starts_with("{{") && v.ends_with("}}") || crate::custom::decode(v).is_some() {
+        return crate::custom::value_dart(v, &param("v", "dynamic", false), p);
+    }
+    if ty == VarType::DocumentReference && !list {
+        return format!("FirebaseFirestore.instance.doc({})", dart_str(v));
+    }
+    crate::custom::value_dart(v, &param("v", field_ty(ty), list), p)
+}
+
+/// A text value: a variable itself, else the text (translated when it is one of the app's).
+fn text(c: &ActionCall, key: &str, p: &Project) -> String {
+    let v = c.get(key).trim();
+    if v.starts_with("{{") && v.ends_with("}}") && v.matches("{{").count() == 1 {
+        crate::custom::value_dart(v, &param(key, "String", false), p)
+    } else {
+        crate::localization::expression(p, c.get(key))
+    }
+}
+
+/// A number value (a variable, or the number typed).
+fn number(c: &ActionCall, key: &str, p: &Project, default: f64) -> String {
+    let v = c.get(key).trim();
+    if v.starts_with("{{") {
+        return crate::custom::value_dart(v, &param(key, "double", false), p);
+    }
+    let n = v.parse::<f64>().ok().filter(|n| n.is_finite()).unwrap_or(default);
+    if n.fract() == 0.0 { format!("{n:.1}") } else { n.to_string() }
+}
+
+/// The "name: value" lines of a Fields setting.
+pub fn field_lines(text: &str) -> Vec<(String, String)> {
+    text.lines().filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_string(), v.trim().to_string())).filter(|(k, _)| !k.is_empty()).collect()
+}
+
+// ---------------------------------------------------------------- the project's backends
+
+/// A Firestore collection of the project.
+pub fn collection<'a>(p: &'a Project, name: &str) -> Option<&'a DataType> {
+    p.collections.iter().find(|c| c.name == name.trim() && !name.trim().is_empty())
+}
+
+/// The record class of a collection (`UsersRecord`).
+pub fn record_class(name: &str) -> String {
+    format!("{}Record", pascal(name))
+}
+
+/// A Supabase table of the project (Settings › Supabase › Get Schema).
+pub fn table<'a>(p: &'a Project, name: &str) -> Option<&'a DataType> {
+    p.data_types.iter().find(|t| t.folder == "Supabase" && t.name == name.trim() && !name.trim().is_empty())
+}
+
+/// A filter "column op value" (=, !=, <, <=, >, >=) as the original's matching-rows function.
+fn filter_dart(filter: &str, t: &DataType, p: &Project) -> Option<String> {
+    let f = filter.trim();
+    for (op, method) in [("!=", "neqOrNull"), (">=", "gteOrNull"), ("<=", "lteOrNull"), ("==", "eqOrNull"), ("=", "eqOrNull"), (">", "gtOrNull"), ("<", "ltOrNull")] {
+        if let Some((col, value)) = f.split_once(op) {
+            let col = col.trim();
+            let field = t.fields.iter().find(|x| x.name == col)?;
+            return Some(format!("{method}({}, {})", dart_str(col), field_value(value, field.ty, false, p)));
+        }
+    }
+    None
+}
+
+fn auth_type(p: &Project) -> Option<&'static str> {
+    if !on(p, "auth.enabled") {
+        return None;
+    }
+    match get(p, "auth.type", "Firebase Auth").as_str() {
+        "Supabase" if supabase(p) => Some("Supabase"),
+        "Firebase Auth" if firebase(p) => Some("Firebase"),
+        _ => None,
+    }
+}
+
+/// The widgets of the page or component being written whose kinds are `kinds`.
+fn owner_widgets(p: &Project, kinds: &[Kind]) -> Vec<u64> {
+    let mut v = vec![];
+    if let Some(root) = crate::codegen::current_root(p) {
+        root.walk(&mut |n| if kinds.contains(&n.kind) { v.push(n.id) });
+    }
+    v
+}
+
+fn node<'a>(p: &'a Project, id: &str) -> Option<&'a Node> {
+    id.trim().parse::<u64>().ok().and_then(|id| crate::app::find_node(p, id))
+}
+
+// ---------------------------------------------------------------- what the actions need
+
+/// The calls of the project's actions (pages, components, action blocks), disabled ones left out.
+pub fn calls(p: &Project) -> Vec<ActionCall> {
+    let mut v = vec![];
+    let mut visit = |list: &[Action]| crate::actions::walk(list, &mut |a| if let Action::Do(c) = a { if !c.disabled { v.push(c.clone()); } });
+    for page in &p.pages {
+        visit(&page.on_load);
+        page.root.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
+    }
+    for component in &p.components {
+        component.root.walk(&mut |n| n.flows.iter().for_each(|f| visit(&f.actions)));
+    }
+    for block in &p.action_blocks {
+        visit(&block.actions);
+    }
+    v
+}
+
+/// Whether an action of these kinds writes code (an action missing its service or settings writes none, and needs
+/// neither files nor packages).
+fn uses(p: &Project, kinds: &[&str]) -> bool {
+    calls(p).iter().any(|c| kinds.contains(&c.kind.as_str()) && writes_code(c, p))
+}
+
+fn writes_code(c: &ActionCall, p: &Project) -> bool {
+    // The form actions write for the fields of their page, known only while it is written.
+    if !KINDS.contains(&c.kind.as_str()) || matches!(c.kind.as_str(), "clear_text_fields" | "set_form_field" | "reset_form_fields" | "multiselect") {
+        return true;
+    }
+    dart_lines(c, p, "output").is_none_or(|lines| !lines.is_empty())
+}
+
+/// Whether the project's Firestore records are written (lib/backend/backend.dart).
+pub fn uses_records(p: &Project) -> bool {
+    firebase(p) && (uses(p, &["create_document", "update_document", "delete_document"]) || uses(p, &["group_chat"]))
+}
+/// Whether lib/auth/auth_util.dart is written.
+pub fn uses_auth(p: &Project) -> bool {
+    auth_type(p).is_some() && (uses(p, AUTH) || uses(p, &["group_chat", "onesignal"]))
+}
+/// Whether Upload/Save Media is used (upload_data.dart gets its media helpers).
+pub fn uses_media(p: &Project) -> bool {
+    uses(p, &["upload_save_media", "clear_uploaded_data"])
+}
+/// Whether the media go to Firebase Storage (rather than Supabase Storage).
+pub fn media_to_firebase(p: &Project) -> bool {
+    firebase_auth(p) && firebase(p)
+}
+/// Whether the SQLite helpers are needed by an action.
+pub fn uses_sqlite(p: &Project) -> bool {
+    !get(p, "sqlite.database", "").trim().is_empty() && uses(p, &["sqlite_query"])
+}
+/// Whether lib/backend/cloud_functions/cloud_functions.dart (makeCloudCall) is written.
+pub fn uses_cloud_calls(p: &Project) -> bool {
+    firebase(p) && uses(p, &["stripe_payment", "braintree", "razorpay", "onesignal", "ai_agent", "image_gen", "video_gen", "text_to_speech", "speech_to_text"])
+}
+/// Whether the text scale factor is set by an action (main.dart then applies it).
+pub fn uses_text_scale(p: &Project) -> bool {
+    uses(p, &["update_text_scaling"])
+}
+
+/// The widgets an action targets, by kind of action (their export gives the action a way to reach them).
+pub fn targets(p: &Project, kinds: &[&str]) -> BTreeSet<u64> {
+    let mut v = BTreeSet::new();
+    for c in calls(p).into_iter().filter(|c| kinds.contains(&c.kind.as_str())) {
+        if let Ok(id) = c.get("widget").trim().parse::<u64>() {
+            v.insert(id);
+        }
+        // Clear Text Fields without a field and Reset Form Fields reach every field of their page or component.
+        if (c.kind == "clear_text_fields" && c.get("widget").trim().is_empty()) || c.kind == "reset_form_fields" {
+            v.insert(0);
+        }
+    }
+    v
+}
+
+/// Whether a text field's key follows its value (an action clears, sets or resets it).
+pub fn text_field_is_reset(p: &Project, id: u64) -> bool {
+    let t = targets(p, &["clear_text_fields", "set_form_field", "reset_form_fields"]);
+    t.contains(&id) || t.contains(&0)
+}
+
+#[path = "action_exports_dart.rs"]
+mod dart;
+pub use dart::*;
+
+#[path = "action_exports_code.rs"]
+mod code;
+pub use code::*;
+
+#[path = "action_exports_files.rs"]
+mod files;
+pub use files::*;
+
+/// Whether an action writes or reads this Supabase table (its class is then the original's SupabaseTable).
+pub fn uses_table(p: &Project, name: &str) -> bool {
+    supabase(p) && calls(p).iter().any(|c| matches!(c.kind.as_str(), "insert_row" | "update_row" | "delete_row" | "query_rows") && c.get("table").trim() == name)
+}
+
+/// The original's SupabaseTable (lib/backend/supabase/database/table.dart), with the null-safe filters of its row
+/// functions, added to supabase.dart when an action uses a table.
+pub const SUPABASE_TABLE: &str = r#"
+abstract class SupabaseTable {
+  SupabaseTable(this.tableName);
+  final String tableName;
+
+  Future<Map<String, dynamic>> insert(Map<String, dynamic> data) async =>
+      Map<String, dynamic>.from(await SupaFlow.client.from(tableName).insert(data).select().single());
+
+  Future<List<Map<String, dynamic>>> update({
+    required Map<String, dynamic> data,
+    required PostgrestFilterBuilder Function(PostgrestFilterBuilder) matchingRows,
+    bool returnRows = false,
+  }) async {
+    final update = matchingRows(SupaFlow.client.from(tableName).update(data));
+    if (!returnRows) {
+      await update;
+      return [];
+    }
+    return List<Map<String, dynamic>>.from(await update.select());
+  }
+
+  Future<List<Map<String, dynamic>>> delete({
+    required PostgrestFilterBuilder Function(PostgrestFilterBuilder) matchingRows,
+    bool returnRows = false,
+  }) async {
+    final delete = matchingRows(SupaFlow.client.from(tableName).delete());
+    if (!returnRows) {
+      await delete;
+      return [];
+    }
+    return List<Map<String, dynamic>>.from(await delete.select());
+  }
+
+  Future<List<Map<String, dynamic>>> queryRows({
+    required PostgrestFilterBuilder Function(PostgrestFilterBuilder) queryFn,
+    int? limit,
+  }) async {
+    final query = queryFn(SupaFlow.client.from(tableName).select());
+    return List<Map<String, dynamic>>.from(await (limit != null ? query.limit(limit) : query));
+  }
+}
+
+extension NullSafePostgrestFilters on PostgrestFilterBuilder {
+  PostgrestFilterBuilder eqOrNull(String column, dynamic value) => value != null ? eq(column, value) : this;
+  PostgrestFilterBuilder neqOrNull(String column, dynamic value) => value != null ? neq(column, value) : this;
+  PostgrestFilterBuilder ltOrNull(String column, dynamic value) => value != null ? lt(column, value) : this;
+  PostgrestFilterBuilder lteOrNull(String column, dynamic value) => value != null ? lte(column, value) : this;
+  PostgrestFilterBuilder gtOrNull(String column, dynamic value) => value != null ? gt(column, value) : this;
+  PostgrestFilterBuilder gteOrNull(String column, dynamic value) => value != null ? gte(column, value) : this;
+}
+"#;
+
+/// The users collection whose devices Trigger Push Notification reaches, when the app keeps their tokens.
+pub fn push_users_collection(p: &Project) -> Option<String> {
+    (uses(p, &["trigger_push_notification"]) && firebase(p) && on(p, "push.enabled") && firebase_auth(p)).then(|| get(p, "auth.users_collection", "users").trim().to_string())
+}
+
+/// Whether a widget is a step of a walkthrough (its export is keyed for it).
+pub fn is_walkthrough_target(p: &Project, id: u64) -> bool {
+    uses(p, &["walkthrough"]) && crate::settings_visual::tours(p).iter().any(|t| t.steps.iter().any(|s| s.target == id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> Project {
+        crate::online_actions::sample_project()
+    }
+
+    fn page_calls(p: &Project) -> Vec<(ActionCall, u64)> {
+        let mut v = vec![];
+        for page in &p.pages {
+            page.root.walk(&mut |n| for f in &n.flows {
+                crate::actions::walk(&f.actions, &mut |a| if let Action::Do(c) = a { v.push((c.clone(), page.id)); });
+            });
+        }
+        v
+    }
+
+    fn lines_on(p: &Project, c: &ActionCall, page: u64) -> String {
+        // The code is written while its page is (the form actions reach the fields of their page).
+        let file = crate::codegen::page_file(p, p.page(page).unwrap()).text;
+        let _ = file;
+        crate::actions::dart_lines(c, p).join("\n")
+    }
+
+    /// No action of the catalogue exports a comment any more: every one of the sample project (which uses each, with
+    /// its services) writes code, none of its lines a comment, and the catalogue's fallback writes nothing.
+    #[test]
+    fn every_catalogue_action_exports_code() {
+        let p = sample();
+        let calls = page_calls(&p);
+        for kind in KINDS.iter().chain(crate::online_actions::KINDS) {
+            let (c, page) = calls.iter().find(|(c, _)| c.kind == *kind).unwrap_or_else(|| panic!("{kind} isn't in the sample"));
+            let code = crate::actions::dart_lines(c, &p).join("\n");
+            let page_code = crate::codegen::page_file(&p, p.page(*page).unwrap()).text;
+            assert!(!code.trim().is_empty() || page_code.contains("ffFormValues") || matches!(*kind, "clear_text_fields" | "set_form_field" | "reset_form_fields" | "multiselect"), "{kind} writes nothing");
+            assert!(!code.lines().any(|l| l.trim_start().starts_with("//") && !l.contains("Add the subscription") && !l.contains("in API Manager")), "{kind}: {code}");
+        }
+        let source = include_str!("actions.rs");
+        assert!(!source.contains("needs its online service set up"), "the comment fallback is back");
+        // Every page's code holds the form actions' writes.
+        let actions_page = crate::codegen::page_file(&p, p.page(9500).unwrap()).text;
+        for expected in ["_ffValues['9401'] = ''; _ffValues['9401#']", "_ffValues['9402'] = <String>['One', 'Two'];", "ValueKey('9401-${_ffValues['9401#'] ?? 0}')", "ffAnimateTab('9403', 1);", "key: ffTabKey('9403')", "mapId: '9404'", "KeyedSubtree(key: ffWalkthroughKey('9501'), child:", ":${ffBackendRefreshes['9405'] ?? 0}'"] {
+            assert!(actions_page.contains(expected), "{expected} missing");
+        }
+    }
+
+    #[test]
+    fn backend_actions_are_the_originals_calls() {
+        let p = sample();
+        let calls = page_calls(&p);
+        let code = |kind: &str| { let (c, page) = calls.iter().find(|(c, _)| c.kind == kind).unwrap(); lines_on(&p, c, *page) };
+        assert_eq!(code("create_document"), "var createdItemReference = ItemsRecord.collection.doc();\nawait createdItemReference.set(createItemsRecordData(name: 'Apple', count: 3, owner: currentOwner,));\nfinal createdItem = ItemsRecord.getDocumentFromData(createItemsRecordData(name: 'Apple', count: 3, owner: currentOwner,), createdItemReference);");
+        assert_eq!(code("delete_document"), "await FirebaseFirestore.instance.doc('items/old').delete();");
+        assert_eq!(code("insert_row"), "final insertedRow = await NotesTable().insert({'title': 'Hello'});");
+        assert_eq!(code("update_row"), "await NotesTable().update(data: {'title': 'Hi'}, matchingRows: (rows) => rows.eqOrNull('id', 1),);");
+        assert_eq!(code("query_rows"), "final rows = await NotesTable().queryRows(queryFn: (q) => q.gtOrNull('id', 0), limit: 5,);");
+        assert!(code("simple_search").starts_with("final searchResults = TextSearch(FFAppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re')"));
+        assert_eq!(code("login"), "{\nfinal user = await authManager.signInWithEmail(context, 'ada@example.com', 'secret',);\nif (user == null) { return; }\ncontext.goNamed(HomePageWidget.routeName);\n}");
+        let files = crate::codegen::all_files(&p);
+        let backend = files.iter().find(|f| f.path == "lib/backend/backend.dart").unwrap();
+        assert!(backend.text.contains("class ItemsRecord {") && backend.text.contains("Map<String, dynamic> createItemsRecordData({"));
+        let supabase = files.iter().find(|f| f.path == "lib/backend/supabase/supabase.dart").unwrap();
+        assert!(supabase.text.contains("class NotesTable extends SupabaseTable {") && supabase.text.contains("abstract class SupabaseTable {"));
+        assert!(files.iter().any(|f| f.path == "functions/index.js" && f.text.contains("require('./stripe.js')")));
+        let package = files.iter().find(|f| f.path == "functions/package.json").unwrap();
+        assert!(package.text.contains("\"stripe\"") && package.text.contains("\"braintree\""));
+        let deps = crate::project_settings::detected_dependencies(&p);
+        for (name, version) in [("cloud_firestore", "6.10.2"), ("text_search", "1.0.1"), ("purchases_flutter", "10.2.3"), ("image_picker", "1.1.2")] {
+            assert!(deps.iter().any(|d| d.name == name && d.version == version), "{name} {version}");
+        }
+    }
+
+    /// Without the service it needs, each action says so and writes nothing.
+    #[test]
+    fn without_their_service_the_actions_say_so() {
+        let mut p = sample();
+        for key in ["firebase.project_id", "supabase.enabled", "auth.enabled", "algolia.enabled", "stripe.enabled", "onesignal.enabled", "revenuecat.enabled", "admob.enabled", "gemini.enabled", "push.enabled", "sqlite.database", "braintree.enabled", "razorpay.enabled"] {
+            p.settings.remove(key);
+        }
+        let calls = page_calls(&p);
+        for (c, _) in calls.iter().filter(|(c, _)| ["create_document", "insert_row", "login", "algolia_search", "stripe_payment", "onesignal", "revenuecat", "admob", "gemini", "trigger_push_notification", "sqlite_query", "braintree", "razorpay", "ai_agent", "upload_save_media", "firebase_analytics"].contains(&c.kind.as_str())) {
+            assert!(!problems(c, &p).is_empty(), "{} has no error", c.kind);
+            assert!(crate::actions::dart_lines(c, &p).is_empty(), "{} writes code", c.kind);
+        }
+        let login = calls.iter().find(|(c, _)| c.kind == "login").unwrap();
+        assert_eq!(problems(&login.0, &p), vec!["Login cannot be used because authentication is not enabled.".to_string()]);
+    }
+}

@@ -74,7 +74,6 @@ class UserRecordAudioWidget extends StatefulWidget {
 class _UserRecordAudioWidgetState extends State<UserRecordAudioWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -204,7 +203,7 @@ class _UserRecordAudioWidgetState extends State<UserRecordAudioWidget> {
                                         borderRadius: BorderRadius.circular(10.0),
                                       ),
                                     ),
-                                  ][true ? 0 : 1],
+                                  ][0],
                                 ],
                               ),
                               Row(
@@ -247,7 +246,7 @@ class _UserRecordAudioWidgetState extends State<UserRecordAudioWidget> {
                                   ),
                                 ],
                               ),
-                            ][true ? 0 : 1],
+                            ][0],
                         ),
                       ],
                     ),

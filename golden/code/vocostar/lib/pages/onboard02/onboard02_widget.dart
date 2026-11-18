@@ -67,7 +67,6 @@ class Onboard02Widget extends StatefulWidget {
 class _Onboard02WidgetState extends State<Onboard02Widget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -233,7 +232,7 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
                                           borderRadius: BorderRadius.circular(10.0),
                                         ),
                                       ),
-                                    ][true ? 0 : 1],
+                                    ][0],
                                   ],
                                 ),
                               ),

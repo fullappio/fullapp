@@ -66,7 +66,6 @@ class UserLinkAccountWidget extends StatefulWidget {
 class _UserLinkAccountWidgetState extends State<UserLinkAccountWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

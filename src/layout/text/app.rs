@@ -25,6 +25,10 @@ pub struct AppTextEngine {
     /// `FlutterTest` is registered (`set_test_fonts`).
     #[cfg_attr(not(test), allow(dead_code))]
     test_font_registered: Cell<bool>,
+    /// The `fonts::generation` the emoji family was settled at (`settle_emoji`); `u64::MAX`: not yet.
+    emoji_generation: Cell<u64>,
+    /// The T6 bench's emoji family (`fonts::TWEMOJI_COLR`, registered on the first emoji: `set_test_fonts`).
+    test_emoji: RefCell<Option<String>>,
 }
 
 thread_local! {
@@ -34,8 +38,13 @@ thread_local! {
         families: RefCell::new(HashMap::new()),
         generation: Cell::new(0),
         test_font_registered: Cell::new(false),
+        emoji_generation: Cell::new(u64::MAX),
+        test_emoji: RefCell::new(None),
     });
 }
+
+/// The family the pinned emoji fonts are registered under (`fonts::NOTO_COLOR_EMOJI`, `fonts::TWEMOJI_COLR`).
+const PINNED_EMOJI_FAMILY: &str = "FlowCraft Emoji";
 
 /// The engine of this thread (it caches shaped paragraphs and fonts; SkParagraph objects stay on their thread).
 pub fn engine() -> Rc<AppTextEngine> {
@@ -61,6 +70,44 @@ impl AppTextEngine {
         self.families.borrow_mut().insert(key, v.clone());
         v
     }
+
+    /// The emoji family, settled when the first paragraph with emoji comes (and again when a download lands): the
+    /// platform's (`EngineConfig::emoji`: Apple Color Emoji on macOS, Noto Color Emoji elsewhere) when the system has
+    /// it, else Noto Color Emoji 2.047 (`fonts::NOTO_COLOR_EMOJI`), downloaded once and checked against its length and
+    /// SHA-256 like the app's Google fonts (in the background: the system fallback draws meanwhile). Nothing when it
+    /// can't be had: the system fallback stays.
+    fn settle_emoji(&self) {
+        let generation = fonts::generation();
+        if self.emoji_generation.get() == generation {
+            return;
+        }
+        self.emoji_generation.set(generation);
+        let Some(platform) = self.skia.config().emoji.clone().filter(|_| self.skia.config().fallback) else { return };
+        if self.skia.has_family(&platform) {
+            self.skia.set_emoji_family(Some(platform));
+            return;
+        }
+        if let GoogleFont::Ready(family, _) = self.skia.pinned_font(&self.store, PINNED_EMOJI_FAMILY, &fonts::NOTO_COLOR_EMOJI, fonts::blocking()) {
+            self.skia.set_emoji_family(Some(family));
+        }
+    }
+
+    /// The T6 bench's emoji family, registered on first use (`set_test_fonts`).
+    #[cfg(test)]
+    fn test_emoji(&self) -> Option<String> {
+        if self.test_emoji.borrow().is_none() {
+            match self.skia.pinned_font(&self.store, PINNED_EMOJI_FAMILY, &fonts::TWEMOJI_COLR, true) {
+                GoogleFont::Ready(family, _) => *self.test_emoji.borrow_mut() = Some(family),
+                other => panic!("the T6 bench's emoji font (fonts::TWEMOJI_COLR): {other:?}"),
+            }
+        }
+        self.test_emoji.borrow().clone()
+    }
+
+    #[cfg(not(test))]
+    fn test_emoji(&self) -> Option<String> {
+        None
+    }
 }
 
 thread_local! {
@@ -75,6 +122,11 @@ const TEST_FAMILIES: [&str; 2] = ["Inter", "Inter Tight"];
 /// platform font) is `FlutterTest`, the test font every unknown family resolves to (`txt::TestFontManager`), embedded
 /// in the engine (`runtime/test_font_data.cc`, copied to `golden/canvas/FlutterTest.ttf`); no system fallback
 /// (`FontCollection::DisableFontFallback`). The app keeps its fonts.
+///
+/// Emoji: `flutter test` has no fallback, so the bench's test (golden/canvas/test/canvas_test.dart) loads one emoji font
+/// (`fonts::TWEMOJI_COLR`: COLRv0, drawn in colour by CoreText and FreeType alike) under the test families' fallback
+/// names (`Inter`, `InterTight`: the `fontFamilyFallback` of `GoogleFonts.inter()`); the canvas names the same file
+/// after those families, for a text with emoji, instead of the platform's emoji font.
 #[cfg(test)]
 pub fn set_test_fonts(on: bool) {
     TEST_FONTS.with(|t| t.set(on));
@@ -91,6 +143,13 @@ impl TextEngine for AppTextEngine {
     fn shape(&self, spec: &ParagraphSpec) -> Arc<dyn ShapedText> {
         let mut spec = spec.clone();
         let test_fonts = TEST_FONTS.with(|t| t.get());
+        if test_fonts {
+            // The platform's emoji font stays out of the bench (`set_test_fonts`), settled again after it.
+            self.skia.set_emoji_family(None);
+            self.emoji_generation.set(u64::MAX);
+        } else if spec.spans.iter().any(|s| crate::text_engine::skia::has_emoji(&s.text)) {
+            self.settle_emoji();
+        }
         for span in spec.spans.iter_mut().chain(spec.root.iter_mut()) {
             if test_fonts && !TEST_FAMILIES.contains(&span.font_family.as_str()) {
                 span.font_family = "FlutterTest".into();
@@ -101,6 +160,9 @@ impl TextEngine for AppTextEngine {
             if let Some((family, fallback)) = self.family(&span.font_family, span.font_weight, italic) {
                 span.font_family = family;
                 span.font_family_fallback = fallback;
+            }
+            if test_fonts && crate::text_engine::skia::has_emoji(&span.text) {
+                span.font_family_fallback.extend(self.test_emoji());
             }
         }
         // A strut's family resolves like a span's (EditableText's strut is its style's: SelectableText, Markdown).

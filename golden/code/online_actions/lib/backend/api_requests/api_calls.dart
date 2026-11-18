@@ -135,3 +135,16 @@ class ChatStreamCall {
     );
   }
 }
+
+class GetNotesCall {
+  static Future<ApiCallResponse> call() async {
+    return ApiManager.makeApiCall(
+      method: 'GET',
+      url: 'https://example.com/notes',
+      headers: {
+      },
+      decodeJson: true,
+      cache: false,
+    );
+  }
+}

@@ -18,7 +18,6 @@ class ChartsWidget extends StatefulWidget {
 }
 
 class _ChartsWidgetState extends State<ChartsWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

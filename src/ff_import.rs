@@ -6,7 +6,8 @@
 //! theme styles, colours, sizes, paddings, radii, layout and the main settings of each widget are
 //! read; values bound to page state, generated lists or functions show as "[name]", component
 //! parameters stay bound to their parameter, and widget types the rebuild doesn't draw are kept
-//! as a labelled box. Actions aren't read.
+//! as a labelled box. Actions aren't read. An archive this build wrote (`flowcraftFormat` in app-details.yaml) is read
+//! whole by `project_yaml_read` instead.
 
 use crate::bindings::{Binding, Input, Source};
 use crate::model::*;
@@ -1159,6 +1160,14 @@ pub fn project_from_at(files: &BTreeMap<String, String>, archive: Option<&Path>)
     let prefix = files.keys().find(|k| k.ends_with("app-details.yaml")).map(|k| k.trim_end_matches("app-details.yaml").to_string())
         .ok_or("This archive has no app-details.yaml: it isn't a FlutterFlow \"Download Project YAMLs\" archive.")?;
     let files: BTreeMap<String, String> = files.iter().filter_map(|(k, v)| k.strip_prefix(&prefix).map(|k| (k.to_string(), v.clone()))).collect();
+    // An archive this build wrote: read back whole, ids and every setting (crate::project_yaml_read).
+    if crate::project_yaml_read::is_flowcraft(&files) {
+        let project = crate::project_yaml_read::read(&files)?;
+        let mut widgets = 0;
+        for root in project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)) { root.walk(&mut |_| widgets += 1); }
+        let report = Report { app_name: project.name.clone(), pages: project.pages.len(), components: project.components.len(), widgets, ..Default::default() };
+        return Ok((project, report));
+    }
     let details = yaml(&files, "app-details.yaml").unwrap_or(Value::Null);
     let name = text_of(&details, "name").unwrap_or_else(|| "Imported app".into());
     let mut project = project_from_template("Blank", &name);

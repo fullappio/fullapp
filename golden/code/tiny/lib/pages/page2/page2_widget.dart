@@ -27,7 +27,6 @@ class Page2Widget extends StatefulWidget {
 class _Page2WidgetState extends State<Page2Widget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

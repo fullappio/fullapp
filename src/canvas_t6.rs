@@ -1069,9 +1069,24 @@ mod tests {
         ]
     }
 
+    /// Colour emoji, block 1100: the Language Selector's flag (the project's language, English: 🇬🇧) and a Text with
+    /// emoji, drawn with the bench's emoji font on both sides (Twemoji, COLRv0: `layout::text::app::set_test_fonts`).
+    fn emoji_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [240.0, 160.0];
+        let mut selector = Node::new(Kind::LanguageSelector);
+        selector.children.clear();
+        selector.props.spec.insert("hide_flags".into(), "false".into());
+        vec![
+            c("language_selector", "flag", s, layout(Kind::Column, vec![selector], |_| {})),
+            c("text", "emoji", s, layout(Kind::Column, vec![text("Bonjour \u{1F44B} \u{1F1EB}\u{1F1F7} \u{1F389}", "Body Large")], |_| {})),
+        ]
+    }
+
     /// The sets of cases with the block of ids each starts at.
     fn case_sets() -> Vec<(u64, Vec<Case>)> {
-        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases()), (800, markdown_cases()), (900, table_cases())]
+        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases()), (800, markdown_cases()), (900, table_cases()),
+            (1100, emoji_cases())]
     }
 
     /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from
@@ -1205,6 +1220,7 @@ mod tests {
         let device = device(size);
         let mut rt = crate::canvas::editor_runtime(project);
         rt.text_scale = Some(1.0);
+        rt.exact_canvas |= exact;
         let mut textures: HashMap<egui::TextureId, egui::ColorImage> = HashMap::new();
         let mut last = None;
         // Fonts set in one pass apply from the next.
@@ -1534,6 +1550,45 @@ mod tests {
     /// The widgets of step 6 (forms and tiles), gated together whatever their text.
     const FORMS: [&str; 16] = ["list_tile", "checkbox_list_tile", "switch_list_tile", "slidable_list_tile", "checkbox", "switch", "radio_button",
         "slider", "rating_bar", "count_controller", "choice_chips", "checkbox_group", "text_field", "drop_down", "credit_card_form", "signature"];
+
+    /// The canvas draws emoji in colour with the platform's emoji font (the system's, else google_fonts' Noto Color
+    /// Emoji), as the app does: the Language Selector's flag (it was a grey mark with the country's letters) in both
+    /// renderers, and a Text's emoji in the exact one (the old one draws texts with egui).
+    #[test]
+    fn emoji_and_flags_are_drawn_in_colour() {
+        // The pixels of a saturated red, blue and yellow (the Union Jack's red and blue, the emoji's yellow).
+        let count = |image: &RgbaImage| {
+            let mut n = [0usize; 3];
+            for p in image.pixels() {
+                let [r, g, b] = [p[0] as i32, p[1] as i32, p[2] as i32];
+                n[0] += (r > 150 && g < 70 && b < 90) as usize;
+                n[1] += (b > 80 && r < 40 && g < 70) as usize;
+                n[2] += (r > 200 && g > 150 && b < 90) as usize;
+            }
+            n
+        };
+        let draw = |root: Node, exact: bool| {
+            let mut project = Project::blank("Emoji");
+            project.pages[0].app_bar = None;
+            project.pages[0].safe_area = false;
+            project.pages[0].root = layout(Kind::Column, vec![root], |_| {});
+            count(&render_with(&project, &project.pages[0], [240.0, 120.0], exact).0)
+        };
+        let selector = |hide: &str| {
+            let mut n = Node::new(Kind::LanguageSelector);
+            n.children.clear();
+            n.props.spec.insert("hide_flags".into(), hide.into());
+            n
+        };
+        for exact in [false, true] {
+            let [red, blue, _] = draw(selector("false"), exact);
+            assert!(red > 40 && blue > 40, "exact {exact}: the flag's red {red} and blue {blue}");
+            assert_eq!(draw(selector("true"), exact)[..2], [0, 0], "exact {exact}: no flag");
+        }
+        let [_, _, yellow] = draw(text("Party \u{1F389}\u{1F600}", "Title Large"), true);
+        assert!(yellow > 40, "the emoji's yellow {yellow}");
+        assert_eq!(draw(text("Party", "Title Large"), true)[2], 0);
+    }
 
     #[test]
     fn boxes_parse_both_rect_forms_and_compare_outer_boxes() {

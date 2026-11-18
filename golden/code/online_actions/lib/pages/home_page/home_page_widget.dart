@@ -6,6 +6,10 @@ import '/custom_code/actions/index.dart' as actions;
 import '/custom_code/functions/index.dart' as functions;
 import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/actions/action_blocks.dart' as action_blocks;
+import '/flutter_flow/revenue_cat_util.dart' as revenue_cat;
+import '/flutter_flow/admob_util.dart' as admob;
+import '/pages/chat_room/chat_room_widget.dart';
+import '/pages/actions_page/actions_page_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -26,7 +30,6 @@ class HomePageWidget extends StatefulWidget {
 class _HomePageWidgetState extends State<HomePageWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -106,13 +109,13 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   );
                 }
                 debugPrint('Sum: ${sum.data}');
-                final greetingResponse = await Supabase.instance.client.functions.invoke(
+                final _greeting = await Supabase.instance.client.functions.invoke(
                   'greet',
                   body: {
                     'name': 'Ada',
                   },
                 );
-                final greeting = greetingResponse.data as String?;
+                final greeting = _greeting.data as String?;
                 final rpcResult = await SupaFlow.client.rpc(
                   'add_numbers',
                   params: {
@@ -133,7 +136,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             ),
             FFButtonWidget(
               onPressed: () async {
-                final uploadedSignatureUrlImage = await _ffSignatures['9201']?.toPngBytes();
+                final uploadedSignatureUrlImage = await _ffSignatures['9201']?.toPngBytes(height: 120, width: MediaQuery.sizeOf(context).width.round());
                 if (uploadedSignatureUrlImage == null) { showUploadMessage(context, 'Signature is empty.'); return; }
                 showUploadMessage(context, 'Uploading signature...', showLoading: true);
                 final uploadedSignatureUrl = await uploadData(getSignatureStoragePath(), uploadedSignatureUrlImage);
@@ -225,6 +228,8 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             FFButtonWidget(
               onPressed: () async {
                 final groupChat = await FFChatManager.instance.createChat(ffDocumentReferences(selectedUsers));
+                FFChatManager.instance.currentChat = groupChat;
+                if (FFChatManager.instance.currentChat != null) { context.pushNamed(ChatRoomWidget.routeName); }
                 await FFChatManager.instance.addGroupMembers(groupChat, ffDocumentReferences(selectedUsers));
                 await FFChatManager.instance.removeGroupMembers(groupChat!, ffDocumentReferences(selectedUsers.first));
               },
