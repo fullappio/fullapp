@@ -67,6 +67,32 @@ static PROPS: [PropSpec; 22] = [
     PropSpec { help: "the languages' overflow", ..OVERFLOW },
 ];
 
+/// FlutterFlow's language names and flags (flutterflow_ui 0.3.1: `_defaultLanguagesList`, `languageToCountryInfo`;
+/// assets/language-flags.json, the same tables as the export's language_flags.dart).
+fn languages_table() -> &'static serde_json::Value {
+    static TABLE: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| serde_json::from_str(include_str!("../../assets/language-flags.json")).expect("valid bundled language table"))
+}
+
+/// A language's name as the selector shows it (« français »), its code when the table has none.
+pub fn language_name(code: &str) -> String {
+    let names = &languages_table()["names"];
+    let base = code.split(['_', '-']).next().unwrap_or(code);
+    names.get(code).or_else(|| names.get(base)).and_then(serde_json::Value::as_str).unwrap_or(code).to_string()
+}
+
+/// A language's flag: Some(country) for an emoji flag ("fr"), Some("") for a picture (a language without a country),
+/// None for none.
+pub fn language_flag(code: &str) -> Option<String> {
+    let flags = &languages_table()["flags"];
+    let base = code.split(['_', '-']).next().unwrap_or(code);
+    match flags.get(code).or_else(|| flags.get(base)) {
+        Some(serde_json::Value::String(country)) => Some(country.clone()),
+        Some(_) => Some(String::new()),
+        None => code.split_once(['_', '-']).map(|(_, country)| country.to_lowercase()).filter(|c| c.len() == 2),
+    }
+}
+
 /// The Language Selector section: its rows.
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
@@ -82,7 +108,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let border = g.spec_color(p, k, "border").unwrap_or_else(|| "Colors.transparent".into());
     let text_style = g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style });
     // The language's Text with the text block's Text Align and Text Overflow Replacement.
-    let mut language = Call::new("Text").inline("locale.toString()");
+    // Its name as FlutterFlow's selector shows it (ffLanguageName: « français », not « fr »).
+    let mut language = Call::new("Text").inline("ffLanguageName(locale)");
     if p.text_align != TextAlignment::Start {
         language = language.arg("textAlign", format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
     }
@@ -174,7 +201,7 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("decoration: BoxDecoration(color: FlutterFlowTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(8.0), border: \
             Border.all(color: Color(0x00000000))), child: DropdownButtonHideUnderline(child: DropdownButton<String>(isExpanded: true, style:"), "{code}");
-        assert!(code.contains("child: Text(locale.toString()))).toList()))),"), "{code}");
+        assert!(code.contains("child: Text(ffLanguageName(locale)))).toList()))),"), "{code}");
         let e = set(&mut p, json!({ "hideFlags": "maybe" })).unwrap_err();
         assert!(e.contains("\"hideFlags\" can't be \"maybe\""), "{e}");
     }
@@ -196,6 +223,20 @@ mod tests {
         p.pages[0].root.children.push(selector);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("final flag = ffLanguageFlag(locale, (FFAppState().value).toDouble());") && code.contains("children: [if (!(FFAppState().flag) && flag != null) ...[flag, \
-            SizedBox(width: (FFAppState().value).toDouble())], Text(locale.toString(), textAlign: TextAlign.end, overflow: TextOverflow.fade)]));"), "{code}");
+            SizedBox(width: (FFAppState().value).toDouble())], Text(ffLanguageName(locale), textAlign: TextAlign.end, overflow: TextOverflow.fade)]));"), "{code}");
+    }
+
+    /// The selector names and flags languages as FlutterFlow's does (flutterflow_ui's tables): « français » with the
+    /// French flag for « fr » (it showed « fr » and no flag), a picture for Arabic, the locale's own country otherwise.
+    #[test]
+    fn languages_are_named_and_flagged_as_the_original() {
+        assert_eq!((super::language_name("fr"), super::language_name("en"), super::language_name("xx")), ("français".to_string(), "English".to_string(), "xx".to_string()));
+        assert_eq!(super::language_flag("fr").as_deref(), Some("fr"));
+        assert_eq!(super::language_flag("en").as_deref(), Some("gb"));
+        assert_eq!(super::language_flag("ar").as_deref(), Some(""));
+        assert_eq!(super::language_flag("xx_CA").as_deref(), Some("ca"));
+        assert_eq!(super::language_flag("xx"), None);
+        let widgets = crate::codegen::widgets_file(&{ let mut p = Project::blank("L"); p.pages[0].root.children.push(Node::new(Kind::LanguageSelector)); p }).text;
+        assert!(widgets.contains("  \"fr\": \"français\",\n") && widgets.contains("String ffLanguageName(Locale locale) =>"), "{widgets}");
     }
 }
