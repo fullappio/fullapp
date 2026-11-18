@@ -109,13 +109,13 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   );
                 }
                 debugPrint('Sum: ${sum.data}');
-                final greetingResponse = await Supabase.instance.client.functions.invoke(
+                final _greeting = await Supabase.instance.client.functions.invoke(
                   'greet',
                   body: {
                     'name': 'Ada',
                   },
                 );
-                final greeting = greetingResponse.data as String?;
+                final greeting = _greeting.data as String?;
                 final rpcResult = await SupaFlow.client.rpc(
                   'add_numbers',
                   params: {

@@ -41,7 +41,7 @@ export '/backend/gemini/gemini.dart';
 export '/backend/ai_agents/ai_agent.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:flutter/foundation.dart' show Factory, kIsWeb;
+import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 export 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;

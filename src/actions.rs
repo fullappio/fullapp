@@ -353,10 +353,11 @@ pub const CATALOG: &[ActionDef] = &[
     a("refresh_database_request", "Refresh Database Request", "Backend/Database", "⟳", &[p("widget", "Widget with the request", P::Widget(LISTS), "")], None),
     // CustomCloudFunctionCallActionClass 0x244c9a4, SupabaseEdgeFunctionCallActionClass 0x2454ddc,
     // SupabaseRpcCallActionClass 0x24551c4 (crate::online_actions): the function, its arguments as `arg:<name>`. Their
-    // labels are the original's action summaries ("Cloud Function", "Edge Function", "Supabase RPC"), its RPC output
-    // "rpcResult"; the two other output names are estimated.
-    a("cloud_function_call", "Cloud Function", "Backend/Database", "☁", &[p("name", "Cloud Function Name", P::Text, "")], Some("cloudFunctionResult")),
-    a("supabase_edge_function_call", "Edge Function", "Backend/Database", "ϟ", &[p("name", "Edge Function", P::Text, "")], Some("edgeFunctionResult")),
+    // labels are the original's action summaries ("Cloud Function", "Edge Function", "Supabase RPC"). The outputs are
+    // the bases the original's Add Action closure names a new action with (new_output_name); a call left without one
+    // is exported under this name.
+    a("cloud_function_call", "Cloud Function", "Backend/Database", "☁", &[p("name", "Cloud Function Name", P::Text, "")], Some("cloudFunction")),
+    a("supabase_edge_function_call", "Edge Function", "Backend/Database", "ϟ", &[p("name", "Edge Function", P::Text, "")], Some("edgeFunction")),
     a("supabase_rpc_call", "Supabase RPC", "Backend/Database", "▤", &[p("function", "Postgres Function", P::Text, "")], Some("rpcResult")),
     // CancelStreamingResponseSubscriptionActionClass 0x244ad50 ("Stream Subscription Key").
     a("cancel_streaming_response", "Cancel Streaming Response Subscription", "Backend/Database", "⨯", &[p("key", "Stream Subscription Key", P::Text, "")], None),
@@ -556,6 +557,92 @@ pub const CATALOG: &[ActionDef] = &[
 
 pub fn def(id: &str) -> Option<&'static ActionDef> {
     CATALOG.iter().find(|d| d.id == id)
+}
+
+/// generateRandomAlphaNumericString's characters (pool 0x79b8).
+pub const RANDOM_CHARS: &str = "abcdefghijklmnopqrstuvwxyz1234567890";
+
+/// generateRandomAlphaNumericString(length:): `length` characters drawn from RANDOM_CHARS.
+pub fn random_alphanumeric(length: usize) -> String {
+    use std::hash::{BuildHasher, Hasher};
+    static DRAWS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let chars = RANDOM_CHARS.as_bytes();
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u64(DRAWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+    let mut x = h.finish();
+    (0..length).map(|_| { let c = chars[(x % chars.len() as u64) as usize] as char; x /= chars.len() as u64; c }).collect()
+}
+
+/// The output name the original's Add Action closure gives a new Custom Cloud Function Call, Supabase Edge Function
+/// Call, API Call or Supabase Rpc Call whose output name is empty: "cloudFunction", "edgeFunction" or "apiResult" and 3
+/// random characters (the chosen function isn't part of it); for an RPC, the Postgres function's name in camelCase and
+/// "Result" (`get_user_stats` → `getUserStatsResult`), "rpcResult" and 3 random characters without a function.
+pub fn new_output_name(c: &ActionCall) -> Option<String> {
+    let base = match c.kind.as_str() {
+        "cloud_function_call" => "cloudFunction",
+        "supabase_edge_function_call" => "edgeFunction",
+        "api_call" => "apiResult",
+        "supabase_rpc_call" => {
+            let f = crate::codegen::camel(c.get("function").trim());
+            if !f.is_empty() { return Some(format!("{f}Result")); }
+            "rpcResult"
+        }
+        _ => return None,
+    };
+    Some(format!("{base}{}", random_alphanumeric(3)))
+}
+
+/// The original's Add Action closure on an action just picked: a new call's output is named (new_output_name), and a
+/// Cloud Function or API call is followed by a Conditional on its response's `succeeded`, its two branches empty.
+pub fn added(a: Action) -> Vec<Action> {
+    let Action::Do(mut c) = a else { return vec![a] };
+    // A picked call's output is the catalogue's base (new_call), the original's empty name.
+    if c.output.is_empty() || def(&c.kind).and_then(|d| d.output) == Some(c.output.as_str()) {
+        if let Some(name) = new_output_name(&c) { c.output = name; }
+    }
+    let check = (matches!(c.kind.as_str(), "cloud_function_call" | "api_call") && !c.output.is_empty()).then(|| Action::Conditional {
+        condition: Condition { left: format!("{}.succeeded", c.output), op: CondOp::IsTrue, ..Default::default() },
+        then: vec![],
+        else_ifs: vec![],
+        otherwise: vec![],
+    });
+    std::iter::once(Action::Do(c)).chain(check).collect()
+}
+
+/// The actions whose output getActionOutputVariableName (0x11dd390) numbers, and the name of AdMob's (it has no
+/// output setting here).
+const NUMBERED_OUTPUTS: &[&str] = &["stripe_payment", "braintree", "razorpay", "admob"];
+
+fn output_base(c: &ActionCall) -> String {
+    if !c.output.is_empty() { return c.output.clone(); }
+    if c.kind == "admob" { return "interstitialAdSuccess".into(); }
+    def(&c.kind).and_then(|d| d.output).filter(|o| !o.is_empty()).unwrap_or("result").to_string()
+}
+
+/// getActionOutputVariableName (0x11dd390) over a flow: a Stripe, Braintree, Razorpay or AdMob action alone of its
+/// class keeps its output name; with others, each is `"$base${rank + 1}"` (trimmed), its rank among them in the flow.
+/// Keyed by the call's address while the flow is exported (OUTPUT_NAMES).
+pub fn numbered_outputs(list: &[Action]) -> std::collections::HashMap<usize, String> {
+    let mut by_kind: std::collections::BTreeMap<&str, Vec<&ActionCall>> = Default::default();
+    walk(list, &mut |a| {
+        if let Action::Do(c) = a {
+            if NUMBERED_OUTPUTS.contains(&c.kind.as_str()) { by_kind.entry(NUMBERED_OUTPUTS.iter().find(|k| **k == c.kind).unwrap()).or_default().push(c); }
+        }
+    });
+    let mut names = std::collections::HashMap::new();
+    for calls in by_kind.values().filter(|v| v.len() > 1) {
+        for (rank, c) in calls.iter().enumerate() {
+            names.insert(*c as *const ActionCall as usize, ident(format!("{}{}", output_base(c), rank + 1).trim()));
+        }
+    }
+    names
+}
+
+/// The Dart name of a call's output: its number in the flow being exported (numbered_outputs), else its name, else
+/// the catalogue's.
+pub fn output_name(c: &ActionCall) -> String {
+    OUTPUT_NAMES.with(|m| m.borrow().as_ref().and_then(|m| m.get(&(c as *const ActionCall as usize)).cloned())).unwrap_or_else(|| ident(&output_base(c)))
 }
 
 pub fn new_call(d: &ActionDef) -> ActionCall {
@@ -1126,7 +1213,7 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
         "upload_signature" => out = Some("https://example.com/signature.png".into()),
         // The online services aren't reached from the editor: the exported app calls them (crate::online_actions).
         "cloud_function_call" => {
-            let name = if c.output.is_empty() { "cloudFunctionResult".to_string() } else { c.output.clone() };
+            let name = if c.output.is_empty() { "cloudFunction".to_string() } else { c.output.clone() };
             pv.rt.app_state.insert(format!("{name}.succeeded"), "true".into());
             out = Some(r#"{"succeeded":true}"#.into());
             note = format!("cloud function \"{}\" (simulated, offline)", c.get("name"));
@@ -1296,7 +1383,7 @@ fn cond_dart_one(c: &Condition, project: &Project) -> String {
 /// Flutter lines for one catalogue action (the older ones go through codegen's own path).
 pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
     let label = def(&c.kind).map(|d| d.label).unwrap_or("Action");
-    let out = ident(if c.output.is_empty() { def(&c.kind).and_then(|d| d.output).unwrap_or("result") } else { &c.output });
+    let out = output_name(c);
     let comp = |k: &str| project.component(c.get(k).parse().unwrap_or(0)).map(|x| crate::codegen::pascal(&x.name));
     let page = |k: &str| project.page(c.get(k).parse().unwrap_or(0)).map(|x| crate::codegen::pascal(&x.name));
     let q = |s: &str| crate::localization::expression(project,s);
@@ -1725,6 +1812,8 @@ pub fn controller_fields(project: &Project, root: &Node) -> String {
 thread_local! {
     /// Set while the app's action blocks are written (lib/actions/action_blocks.dart): no widget state there.
     pub static IN_ACTION_BLOCK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The numbered outputs of the flow being exported (numbered_outputs), None outside one.
+    pub static OUTPUT_NAMES: std::cell::RefCell<Option<std::collections::HashMap<usize, String>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Whether `id` is a widget of `kind` in the project.
@@ -2697,7 +2786,8 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
     }
     let ed = FlowEditor::new(target, trigger);
     if let Some(action) = chosen {
-        if st.pending && list.is_empty() { list.push(action); } else if list.is_empty() { list.push(action); } else { list[0] = action; }
+        let mut new = added(action);
+        if list.is_empty() { list.append(&mut new); } else { list[0] = new.remove(0); for (i, a) in new.into_iter().enumerate() { list.insert(1 + i, a); } }
         st.pending = false; st.picker = false;
         store(app, &ed, list.clone());
     }
@@ -2969,11 +3059,16 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                         } else if let Some(new) = picker(ui, &mut ed, &info.sources) {
                             let (at, replace) = ed.picking.take().unwrap();
                             if let Some(l) = list_mut(&mut list, &at.path) {
-                                if replace && at.idx < l.len() {
-                                    l[at.idx] = new;
+                                let mut new = added(new).into_iter();
+                                let first = new.next().unwrap();
+                                let at_idx = if replace && at.idx < l.len() {
+                                    l[at.idx] = first;
+                                    at.idx
                                 } else {
-                                    l.insert(at.idx.min(l.len()), new);
-                                }
+                                    l.insert(at.idx.min(l.len()), first);
+                                    at.idx.min(l.len() - 1)
+                                };
+                                for (i, a) in new.enumerate() { l.insert(at_idx + 1 + i, a); }
                                 ed.sel = Some(at);
                             }
                         }

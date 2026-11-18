@@ -355,7 +355,19 @@ impl<'a> Gen<'a> {
         self.out.push('\n');
     }
 
+    /// A flow's Dart; its numbered outputs (crate::actions::numbered_outputs) hold while it is written.
     pub(crate) fn actions(&mut self, ind: usize, actions: &[Action]) {
+        let top = crate::actions::OUTPUT_NAMES.with(|m| m.borrow().is_none());
+        if top {
+            crate::actions::OUTPUT_NAMES.with(|m| *m.borrow_mut() = Some(crate::actions::numbered_outputs(actions)));
+        }
+        self.flow_actions(ind, actions);
+        if top {
+            crate::actions::OUTPUT_NAMES.with(|m| *m.borrow_mut() = None);
+        }
+    }
+
+    fn flow_actions(&mut self, ind: usize, actions: &[Action]) {
         for a in actions {
             match a {
                 Action::NavigateTo { page } => {
@@ -2233,7 +2245,8 @@ pub fn widgets_file(project: &Project) -> CodeFile {
         body.push_str(crate::codegen_helpers::YOUTUBE_HELPER);
     }
     if kinds.contains(&Kind::WebView) || kinds.contains(&Kind::GoogleMap) {
-        head.push_str("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n");
+        // kIsWeb: the WebView's proxy only (the map's helper doesn't read it).
+        head.push_str(if kinds.contains(&Kind::WebView) { "import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n" } else { "import 'package:flutter/foundation.dart' show Factory;\nimport 'package:flutter/gestures.dart';\n" });
     }
     // The Language Selector's flags (crate::widgets::language_selector).
     if kinds.contains(&Kind::LanguageSelector) {

@@ -431,15 +431,18 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
             let Some(f) = edge_function(p, c.get("name")) else { return Some(vec![]) };
             let body = arguments_map(c, &f.parameters, p, "  ");
             let invoke = format!("Supabase.instance.client.functions.invoke(\n  '{}',\n  body: {body},\n);", f.name);
+            // The generator (0x115f100) names the response `_<output name>`, else `_<function in camelCase>`, else
+            // `_edgeFunction`.
+            let local = if has_out { out.to_string() } else { Some(crate::codegen::camel(&f.name)).filter(|n| !n.is_empty()).unwrap_or_else(|| "edgeFunction".into()) };
+            let mut lines: Vec<String> = format!("final _{local} = await {invoke}").lines().map(String::from).collect();
             if !has_out {
-                return Some(format!("await {invoke}").lines().map(String::from).collect());
+                return Some(lines);
             }
-            let mut lines: Vec<String> = format!("final {out}Response = await {invoke}").lines().map(String::from).collect();
             lines.push(match data_type(f) {
-                None => format!("final {out} = {out}Response.data;"),
-                Some(t) if f.return_list && t != "dynamic" => format!("final {out} = ({out}Response.data as List?)?.map((item) => item as {}).toList();", crate::custom::ty(&f.return_type, false, false)),
-                Some(t) if t == "dynamic" => format!("final {out} = {out}Response.data;"),
-                Some(t) => format!("final {out} = {out}Response.data as {t};"),
+                None => format!("final {out} = _{out}.data;"),
+                Some(t) if f.return_list && t != "dynamic" => format!("final {out} = (_{out}.data as List?)?.map((item) => item as {}).toList();", crate::custom::ty(&f.return_type, false, false)),
+                Some(t) if t == "dynamic" => format!("final {out} = _{out}.data;"),
+                Some(t) => format!("final {out} = _{out}.data as {t};"),
             });
             lines
         }
@@ -1664,8 +1667,16 @@ mod tests {
     fn supabase_edge_function_and_rpc_calls_are_the_originals() {
         let p = sample_project();
         let actions = actions_of(&p, 9301);
-        assert_eq!(lines(&actions[2], &p), "final greetingResponse = await Supabase.instance.client.functions.invoke(\n  'greet',\n  body: {\n    'name': 'Ada',\n  },\n);\nfinal greeting = greetingResponse.data as String?;");
+        assert_eq!(lines(&actions[2], &p), "final _greeting = await Supabase.instance.client.functions.invoke(\n  'greet',\n  body: {\n    'name': 'Ada',\n  },\n);\nfinal greeting = _greeting.data as String?;");
         assert_eq!(lines(&actions[3], &p), "final rpcResult = await SupaFlow.client.rpc(\n  'add_numbers',\n  params: {\n    'a': 3,\n  },\n);");
+        // Without an output name the response is named after the function (in camelCase), else "edgeFunction".
+        let Action::Do(mut edge) = actions[2].clone() else { panic!() };
+        edge.output.clear();
+        assert!(crate::actions::dart_lines(&edge, &p).join("\n").starts_with("final _greet = await Supabase.instance.client.functions.invoke("));
+        let mut q = p.clone();
+        for f in q.custom_code.iter_mut().filter(|f| f.name == "greet") { f.name = "--".into(); }
+        edge.params.insert("name".into(), "--".into());
+        assert!(crate::actions::dart_lines(&edge, &q).join("\n").starts_with("final _edgeFunction = await Supabase.instance.client.functions.invoke("));
         assert_eq!(rpc_functions(&p), vec![RpcFunction { name: "add_numbers".into(), args: vec![
             (Parameter { name: "a".into(), ty: "int".into(), is_list: false, nullable: false }, false),
             (Parameter { name: "b".into(), ty: "int".into(), is_list: false, nullable: true }, true),
@@ -1673,6 +1684,78 @@ mod tests {
         let files = crate::codegen::all_files(&p);
         assert!(files.iter().any(|f| f.path == "supabase/functions/greet/index.ts" && f.text.contains("const { name } = await req.json()")));
         assert!(files.iter().any(|f| f.path == "supabase/config.toml" && f.text.contains("[functions.greet]\nverify_jwt = true")));
+    }
+
+    #[test]
+    fn a_new_call_is_named_as_the_originals_add_action_closure_names_it() {
+        let shape = |name: &str, base: &str| name.len() == base.len() + 3 && name.starts_with(base) && name[base.len()..].chars().all(|c| crate::actions::RANDOM_CHARS.contains(c));
+        let picked = |kind: &str, params: &[(&str, &str)]| {
+            let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
+            for (k, v) in params { c.params.insert((*k).into(), (*v).into()); }
+            crate::actions::added(Action::Do(c))
+        };
+        let output = |a: &Action| match a { Action::Do(c) => c.output.clone(), _ => panic!("{a:?}") };
+        for (kind, base) in [("cloud_function_call", "cloudFunction"), ("supabase_edge_function_call", "edgeFunction"), ("api_call", "apiResult"), ("supabase_rpc_call", "rpcResult")] {
+            let new = picked(kind, &[("name", "greet")]);
+            assert!(shape(&output(&new[0]), base), "{kind}: {}", output(&new[0]));
+            // After a Cloud Function or API call, a Conditional on its `succeeded`, both branches empty.
+            if matches!(kind, "cloud_function_call" | "api_call") {
+                assert_eq!(new.len(), 2);
+                let Action::Conditional { condition, then, else_ifs, otherwise } = &new[1] else { panic!("{:?}", new[1]) };
+                assert_eq!((condition.left.clone(), condition.op), (format!("{}.succeeded", output(&new[0])), CondOp::IsTrue));
+                assert!(then.is_empty() && else_ifs.is_empty() && otherwise.is_empty());
+            } else {
+                assert_eq!(new.len(), 1);
+            }
+        }
+        assert!(crate::actions::random_alphanumeric(64).chars().all(|c| crate::actions::RANDOM_CHARS.contains(c)));
+        // An RPC with its Postgres function: the function in camelCase and "Result", no suffix.
+        assert_eq!(output(&picked("supabase_rpc_call", &[("function", "get_user_stats")])[0]), "getUserStatsResult");
+        // An output already named stays; other actions are left as they are.
+        let mut named = crate::actions::new_call(crate::actions::def("api_call").unwrap());
+        named.output = "notes".into();
+        assert_eq!(output(&crate::actions::added(Action::Do(named))[0]), "notes");
+        assert_eq!(output(&picked("stripe_payment", &[])[0]), "paymentId");
+        // The catalogue no longer has the estimated names.
+        assert_eq!(crate::actions::def("cloud_function_call").unwrap().output, Some("cloudFunction"));
+        assert_eq!(crate::actions::def("supabase_edge_function_call").unwrap().output, Some("edgeFunction"));
+    }
+
+    #[test]
+    fn payment_and_admob_outputs_are_numbered_within_their_flow() {
+        let mut p = sample_project();
+        let mut flows = vec![];
+        for page in &mut p.pages {
+            page.root.walk_mut(&mut |n| for f in &mut n.flows {
+                if f.actions.iter().any(|a| matches!(a, Action::Do(c) if c.kind == "stripe_payment")) {
+                    let more: Vec<Action> = f.actions.iter().filter(|a| matches!(a, Action::Do(c) if c.kind == "stripe_payment" || c.kind == "admob")).cloned().collect();
+                    // The second ones inside a Conditional: the rank runs over the whole flow.
+                    f.actions.push(Action::Conditional { condition: Condition::default(), then: more, else_ifs: vec![], otherwise: vec![] });
+                    flows.push(n.id);
+                }
+            });
+        }
+        assert_eq!(flows.len(), 1);
+        let code: String = crate::codegen::all_files(&p).into_iter().filter(|f| f.path.ends_with("_widget.dart")).map(|f| f.text).collect();
+        for name in ["paymentId1", "paymentId2", "interstitialAdSuccess1", "interstitialAdSuccess2"] {
+            assert!(code.contains(&format!("{name} ")), "{name}");
+        }
+        assert!(!code.contains("String paymentId = ''") && !code.contains("final interstitialAdSuccess ="));
+        // Alone of their class, Braintree's and Razorpay's keep their names.
+        assert!(code.contains("String transactionId = '';") && code.contains("String razorpayPaymentId = '';"));
+        // Outside an exported flow a call has its own name.
+        let Action::Do(stripe) = find_call(&p, "stripe_payment") else { panic!() };
+        assert!(crate::actions::dart_lines(&stripe, &p).join("\n").starts_with("String paymentId = '';"));
+    }
+
+    fn find_call(p: &Project, kind: &str) -> Action {
+        let mut found = None;
+        for page in &p.pages {
+            page.root.walk(&mut |n| for f in &n.flows {
+                crate::actions::walk(&f.actions, &mut |a| if matches!(a, Action::Do(c) if c.kind == kind) && found.is_none() { found = Some(a.clone()); });
+            });
+        }
+        found.unwrap()
     }
 
     #[test]
