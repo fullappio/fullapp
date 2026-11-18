@@ -353,7 +353,7 @@ pub fn review_project() -> Project {
     p.pages[0].root = Node::new(Kind::Column);
     p.app_state.push(Variable::new("name", VarType::String, "Camille"));
     for text in ["Welcome {{name}}", "Your booking {{bookingCode}}", "Continue", "Hello {{name}}"] {
-        p.pages[0].root.children.push(Node::new(Kind::Text).with(|props| props.text = text.into()));
+        p.pages[0].root.children.push(Node::new(Kind::Text).with(|props| *props.text_mut() = text.into()));
     }
     set_rows(&mut p, "lang.list", &[vec!["en".into(), "English".into()], vec!["fr".into(), "French".into()], vec!["de".into(), "German".into()]]);
     p.settings.insert("lang.default".into(), "en".into());

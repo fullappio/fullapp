@@ -206,9 +206,9 @@ fn expanded_yaml(out: &mut String, p: &crate::model::Props) {
 
 fn axis_names(p: &crate::model::Props) -> (&'static str, &'static str) {
     use crate::model::{CrossAxis, MainAxis};
-    let main = match p.main_axis { MainAxis::Start => "main_axis_start", MainAxis::Center => "main_axis_center", MainAxis::End => "main_axis_end",
+    let main = match p.main_axis() { MainAxis::Start => "main_axis_start", MainAxis::Center => "main_axis_center", MainAxis::End => "main_axis_end",
         MainAxis::SpaceBetween => "main_axis_space_between", MainAxis::SpaceAround => "main_axis_space_around", MainAxis::SpaceEvenly => "main_axis_space_evenly" };
-    let cross = match p.cross_axis { CrossAxis::Start => "cross_axis_start", CrossAxis::Center => "cross_axis_center", CrossAxis::End => "cross_axis_end", CrossAxis::Stretch => "cross_axis_stretch" };
+    let cross = match p.cross_axis() { CrossAxis::Start => "cross_axis_start", CrossAxis::Center => "cross_axis_center", CrossAxis::End => "cross_axis_end", CrossAxis::Stretch => "cross_axis_stretch" };
     (main, cross)
 }
 
@@ -219,76 +219,76 @@ fn props_yaml(n: &Node) -> String {
     let mut out = String::new();
     match n.kind {
         Kind::Text => {
-            let _ = write!(out, "props:\n  text:\n    themeStyle: {}\n    textValue:\n      inputValue: {}\n", style_name(&p.style), quote(&p.text));
+            let _ = write!(out, "props:\n  text:\n    themeStyle: {}\n    textValue:\n      inputValue: {}\n", style_name(p.style()), quote(p.text()));
             // The Text's own colour, size and weight over its theme style.
-            color_yaml(&mut out, "    ", "colorValue", &p.color);
-            if p.font_size > 0.0 { let _ = write!(out, "    fontSizeValue:\n      inputValue: {}\n", number(p.font_size)); }
-            if p.bold { out.push_str("    fontWeightValue:\n      inputValue: w600\n"); }
+            color_yaml(&mut out, "    ", "colorValue", p.color());
+            if p.font_size() > 0.0 { let _ = write!(out, "    fontSizeValue:\n      inputValue: {}\n", number(p.font_size())); }
+            if p.bold() { out.push_str("    fontWeightValue:\n      inputValue: w600\n"); }
         }
         Kind::Container => {
             out.push_str("props:\n  container:\n");
             let mut decoration = String::new();
-            radius_yaml(&mut decoration, "      ", p.radius);
-            color_yaml(&mut decoration, "      ", "colorValue", &p.fill);
-            if p.border_width > 0.0 && p.border_color != crate::model::ColorRef::None {
+            radius_yaml(&mut decoration, "      ", p.radius());
+            color_yaml(&mut decoration, "      ", "colorValue", p.fill());
+            if p.border_width() > 0.0 && *p.border_color() != crate::model::ColorRef::None {
                 decoration.push_str("      border:\n");
-                color_yaml(&mut decoration, "        ", "colorValue", &p.border_color);
-                let _ = write!(decoration, "        widthValue:\n          inputValue: {}\n", number(p.border_width));
+                color_yaml(&mut decoration, "        ", "colorValue", p.border_color());
+                let _ = write!(decoration, "        widthValue:\n          inputValue: {}\n", number(p.border_width()));
             }
             if !decoration.is_empty() { out.push_str("    boxDecoration:\n"); out.push_str(&decoration); }
             dimensions_yaml(&mut out, "    ", p);
-            let _ = writeln!(out, "    clipContent: {}", p.container.clip);
+            let _ = writeln!(out, "    clipContent: {}", p.container().clip);
             padding_yaml(&mut out, &p.padding);
         }
         Kind::Button => {
-            let _ = write!(out, "props:\n  button:\n    text:\n      textValue:\n        inputValue: {}\n", quote(&p.text));
-            color_yaml(&mut out, "      ", "colorValue", &p.color);
-            radius_yaml(&mut out, "    ", p.radius);
+            let _ = write!(out, "props:\n  button:\n    text:\n      textValue:\n        inputValue: {}\n", quote(p.text()));
+            color_yaml(&mut out, "      ", "colorValue", p.color());
+            radius_yaml(&mut out, "    ", p.radius());
             dimensions_yaml(&mut out, "    ", p);
-            color_yaml(&mut out, "    ", "fillColorValue", &p.fill);
-            if !p.icon.is_empty() {
-                let _ = write!(out, "    iconValue:\n      inputValue:\n        sizeValue:\n          inputValue: {}\n        iconDataValue:\n          inputValue:\n            family: MaterialIcons\n            name: {}\n", number(p.icon_size), p.icon);
+            color_yaml(&mut out, "    ", "fillColorValue", p.fill());
+            if !p.icon().is_empty() {
+                let _ = write!(out, "    iconValue:\n      inputValue:\n        sizeValue:\n          inputValue: {}\n        iconDataValue:\n          inputValue:\n            family: MaterialIcons\n            name: {}\n", number(p.icon_size()), p.icon());
             }
         }
         Kind::Image => {
-            let fit = format!("FF_BOX_FIT_{}", format!("{:?}", p.image_fit).chars().fold(String::new(), |mut s, c| { if c.is_uppercase() && !s.is_empty() { s.push('_'); } s.extend(c.to_uppercase()); s }));
-            let source = if p.image_path.starts_with("http") { "FF_IMAGE_TYPE_NETWORK" } else { "FF_IMAGE_TYPE_ASSET" };
+            let fit = format!("FF_BOX_FIT_{}", format!("{:?}", p.image_fit()).chars().fold(String::new(), |mut s, c| { if c.is_uppercase() && !s.is_empty() { s.push('_'); } s.extend(c.to_uppercase()); s }));
+            let source = if p.image_path().starts_with("http") { "FF_IMAGE_TYPE_NETWORK" } else { "FF_IMAGE_TYPE_ASSET" };
             let _ = write!(out, "props:\n  image:\n    type: {source}\n    fit: {fit}\n");
             dimensions_yaml(&mut out, "    ", p);
-            radius_yaml(&mut out, "    ", p.radius);
-            if !p.image_path.is_empty() { let _ = write!(out, "    pathValue:\n      inputValue: {}\n", quote(&p.image_path)); }
+            radius_yaml(&mut out, "    ", p.radius());
+            if !p.image_path().is_empty() { let _ = write!(out, "    pathValue:\n      inputValue: {}\n", quote(p.image_path())); }
         }
         Kind::Column | Kind::Row => {
             let (main, cross) = axis_names(p);
-            let _ = write!(out, "props:\n  {}:\n    scrollable: {}\n", if n.kind == Kind::Row { "row" } else { "column" }, p.scroll.scrollable);
-            if p.spacing > 0.0 { let _ = write!(out, "    listSpacing:\n      spacingValue:\n        inputValue: {}\n", number(p.spacing)); }
+            let _ = write!(out, "props:\n  {}:\n    scrollable: {}\n", if n.kind == Kind::Row { "row" } else { "column" }, p.scroll().scrollable);
+            if p.spacing() > 0.0 { let _ = write!(out, "    listSpacing:\n      spacingValue:\n        inputValue: {}\n", number(p.spacing())); }
             let _ = write!(out, "    mainAxisAlignmentValue:\n      inputValue: {main}\n    crossAxisAlignmentValue:\n      inputValue: {cross}\n");
             padding_yaml(&mut out, &p.padding);
         }
         Kind::Icon => {
-            let _ = write!(out, "props:\n  icon:\n    sizeValue:\n      inputValue: {}\n", number(p.icon_size));
-            color_yaml(&mut out, "    ", "colorValue", &p.color);
-            let _ = write!(out, "    iconDataValue:\n      inputValue:\n        family: MaterialIcons\n        name: {}\n", p.icon);
+            let _ = write!(out, "props:\n  icon:\n    sizeValue:\n      inputValue: {}\n", number(p.icon_size()));
+            color_yaml(&mut out, "    ", "colorValue", p.color());
+            let _ = write!(out, "    iconDataValue:\n      inputValue:\n        family: MaterialIcons\n        name: {}\n", p.icon());
         }
         Kind::TextField => {
-            let border = match p.text_field.border_type.as_str() { "Underline" => "underline", "None" => "none", _ => "outline" };
+            let border = match p.text_field().border_type.as_str() { "Underline" => "underline", "None" => "none", _ => "outline" };
             let _ = write!(out, "props:\n  textField:\n    inputDecoration:\n      inputBorderType: {border}\n");
-            if !p.label.is_empty() { let _ = write!(out, "      labelText:\n        textValue:\n          inputValue: {}\n", quote(&p.label)); }
-            if !p.hint.is_empty() { let _ = write!(out, "      hintText:\n        textValue:\n          inputValue: {}\n", quote(&p.hint)); }
-            let _ = write!(out, "      filledValue:\n        inputValue: {}\n", !p.text_field.not_filled);
+            if !p.label().is_empty() { let _ = write!(out, "      labelText:\n        textValue:\n          inputValue: {}\n", quote(p.label())); }
+            if !p.hint().is_empty() { let _ = write!(out, "      hintText:\n        textValue:\n          inputValue: {}\n", quote(p.hint())); }
+            let _ = write!(out, "      filledValue:\n        inputValue: {}\n", !p.text_field().not_filled);
         }
         Kind::ListView => {
             let axis = if crate::model::lays_out_horizontally(n) { "FF_AXIS_HORIZONTAL" } else { "FF_AXIS_VERTICAL" };
             let _ = write!(out, "props:\n  listView:\n    axis: {axis}\n");
-            if p.spacing > 0.0 { let _ = write!(out, "    listSpacing:\n      spacingValue:\n        inputValue: {}\n", number(p.spacing)); }
+            if p.spacing() > 0.0 { let _ = write!(out, "    listSpacing:\n      spacingValue:\n        inputValue: {}\n", number(p.spacing())); }
             let shrink = p.height_mode == crate::model::SizeMode::Auto && p.flex == 0;
             let _ = write!(out, "    shrinkWrapValue:\n      inputValue: {shrink}\n    scrollPhysics: FF_SCROLL_PHYSICS_DEFAULT\n");
         }
         Kind::ChoiceChips => {
             out.push_str("props:\n  choiceChips:\n    options:\n");
-            for option in &p.options { let _ = write!(out, "      - label:\n          textValue:\n            inputValue: {}\n", quote(option)); }
+            for option in p.options() { let _ = write!(out, "      - label:\n          textValue:\n            inputValue: {}\n", quote(option)); }
         }
-        Kind::Tab => { let _ = write!(out, "props:\n  tab:\n    text:\n      textValue:\n        inputValue: {}\n", quote(&p.text)); }
+        Kind::Tab => { let _ = write!(out, "props:\n  tab:\n    text:\n      textValue:\n        inputValue: {}\n", quote(p.text())); }
         _ => {}
     }
     if !out.is_empty() || p.flex > 0 {
@@ -303,7 +303,7 @@ fn known_node_file(n: &Node) -> String {
     out.push_str(&props_yaml(n));
     let _ = writeln!(out, "name: {}", quote(&n.display_name()));
     if n.kind == crate::model::Kind::ComponentRef {
-        let _ = write!(out, "componentClassKeyRef:\n  key: Container_{}\n", key(n.props.component));
+        let _ = write!(out, "componentClassKeyRef:\n  key: Container_{}\n", key(n.props.component()));
     }
     out
 }
@@ -902,15 +902,15 @@ mod tests {
         assert!(languages.contains("languages:\n  - language: ") && languages.contains("primaryLanguage:\n  language: "), "{languages}");
         // Widget properties in the original's shape.
         let mut boxed = crate::model::Node::new(crate::model::Kind::Container);
-        boxed.props.radius = 12.0;
-        boxed.props.fill = crate::model::ColorRef::theme("Secondary Background");
+        *boxed.props.radius_mut() = 12.0;
+        *boxed.props.fill_mut() = crate::model::ColorRef::theme("Secondary Background");
         let text = yaml_doc(&node_json(&boxed));
         assert!(text.contains("    boxDecoration:\n      borderRadius:\n        allValue:\n          inputValue: 12\n        type: FF_BORDER_RADIUS_ALL\n      colorValue:\n        inputValue:\n          themeColor: SECONDARY_BACKGROUND\n"), "{text}");
         let mut row = crate::model::Node::new(crate::model::Kind::Row);
-        row.props.main_axis = crate::model::MainAxis::SpaceAround;
+        *row.props.main_axis_mut() = crate::model::MainAxis::SpaceAround;
         assert!(yaml_doc(&node_json(&row)).contains("    mainAxisAlignmentValue:\n      inputValue: main_axis_space_around\n"), "{}", yaml_doc(&node_json(&row)));
         let mut field = crate::model::Node::new(crate::model::Kind::TextField);
-        field.props.label = "Nom complet".into();
+        *field.props.label_mut() = "Nom complet".into();
         field.props.flex = 1;
         field.props.padding = [12.0, 8.0, 12.0, 8.0];
         let text = yaml_doc(&node_json(&field));
@@ -926,7 +926,7 @@ mod tests {
         assert!(bodies.iter().any(|t| t.contains(&format!("navigate:\n  allowBack: true\n  isNavigateBack: false\n  pageNodeKeyRef:\n    key: Scaffold_{}\n", key(42))) && t.contains("navigateTo:\n  page: 42\n")), "{bodies:?}");
         assert!(bodies.iter().any(|t| t.contains("snackBar:\n  durationMillis: 4000\n  textMessage:\n    inputValue:\n      serializedValue: Rendez-vous confirmé\n")), "{bodies:?}");
         let mut chips = crate::model::Node::new(crate::model::Kind::ChoiceChips);
-        chips.props.options = vec!["Coupe".into()];
+        *chips.props.options_mut() = vec!["Coupe".into()];
         let text = yaml_doc(&node_json(&chips));
         assert!(text.contains("    options:\n      - label:\n          textValue:\n            inputValue: Coupe\n"), "{text}");
         let mut with_component = project.clone();

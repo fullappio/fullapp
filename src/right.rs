@@ -755,8 +755,11 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
     if let Some(h) = heading {
         if !sub_section(ui, "", h) { return; }
     }
-    crate::bindings::row(ui, "Theme Text Style", k, id, bindings, choices, |ui| style_combo(ui, ("tb-style", id), &mut p.style, theme));
-    let b = &mut *p.button;
+    crate::bindings::row(ui, "Theme Text Style", k, id, bindings, choices, |ui| style_combo(ui, ("tb-style", id), p.style_mut(), theme));
+    // Italic, Underline and Bold are edited as copies next to the Button group's settings, then written back.
+    let style_bold = theme.styles.iter().find(|s| s.name == *p.style()).is_some_and(|s| s.bold);
+    let (bold, mut italic, mut underline) = (p.bold(), p.italic(), p.underline());
+    let b = p.button_mut();
     ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
     let family = if b.font_family.is_empty() { "Primary Family".to_string() } else { b.font_family.clone() };
     dropdown(ui, &family, |ui| {
@@ -767,8 +770,7 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
     // read "600 - Semi Bold" with Title Small); these widgets show no Styling and a full-width
     // weight (right/strips: AudioPlayer, Badge, CheckboxGroup, CountController, CreditCardForm,
     // LanguageSelector, PlacePicker, RadioButton).
-    let style_bold = theme.styles.iter().find(|s| s.name == p.style).is_some_and(|s| s.bold);
-    let shown = if p.bold { 600 } else if b.font_weight == 0 { if style_bold { 600 } else { 400 } } else { b.font_weight };
+    let shown = if bold { 600 } else if b.font_weight == 0 { if style_bold { 600 } else { 400 } } else { b.font_weight };
     let no_styling = matches!(k, Kind::AudioPlayer | Kind::Badge | Kind::CheckboxGroup | Kind::CountController | Kind::CreditCardForm | Kind::LanguageSelector | Kind::PlacePicker | Kind::RadioButton);
     let mut weight = shown;
     let weight_menu = |ui: &mut Ui, weight: &mut u16| {
@@ -786,7 +788,7 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
             egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(&mut cols[1], |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 ui.horizontal(|ui| {
-                    for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut p.italic), ('\u{e19a}', "Underline", &mut p.underline), ('\u{e177}', "Strikethrough", &mut b.strikethrough)] {
+                    for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut italic), ('\u{e19a}', "Underline", &mut underline), ('\u{e177}', "Strikethrough", &mut b.strikethrough)] {
                         let on = *value;
                         let (r, resp) = ui.allocate_exact_size(vec2(32.0, 26.0), Sense::click());
                         if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
@@ -797,13 +799,18 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
             });
         });
     }
-    if weight != shown { p.bold = false; b.font_weight = weight; }
+    let unbold = weight != shown;
+    if unbold { b.font_weight = weight; }
+    if unbold && bold { *p.bold_mut() = false; }
+    if italic != p.italic() { *p.italic_mut() = italic; }
+    if underline != p.underline() { *p.underline_mut() = underline; }
     // Font Size, Line Height and Letter Spacing carry ⚙ (right/strips/audioplayer, placepicker).
     // An unset size shows the theme style's (right/strips/audioplayer "20.0", placepicker "16.0").
-    let style_size = theme.styles.iter().find(|s| s.name == p.style).map(|s| s.size).unwrap_or(14.0);
+    let style_size = theme.styles.iter().find(|s| s.name == *p.style()).map(|s| s.size).unwrap_or(14.0);
     // A ProgressBar's `color` is its Progress Color: its text's colour is its own (spec "text_color", ⚙ "text_color").
     let mut text_color = (k == Kind::ProgressBar).then(|| crate::widget_specs::decode_color(p.spec.get("text_color").map(String::as_str).unwrap_or("")));
-    let (font_size, color) = (&mut p.font_size, &mut p.color);
+    let (mut font_size_v, mut color_v) = (p.font_size(), p.color().clone());
+    let (font_size, color) = (&mut font_size_v, &mut color_v);
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Font Size", id, "font_size", VarType::Double, bindings, choices, |ui| {
             let mut shown = if *font_size > 0.0 { *font_size } else { style_size };
@@ -814,13 +821,15 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
             None => crate::bindings::row(&mut cols[1], "Text Color", k, id, bindings, choices, |ui| color_chip(ui, ("tb-color", id), color, theme, ColorRef::None)),
         }
     });
+    if font_size_v != p.font_size() { *p.font_size_mut() = font_size_v; }
+    if color_v != *p.color() { *p.color_mut() = color_v; }
     if let Some(c) = text_color {
         let stored = crate::widget_specs::encode_color(&c);
         if p.spec.get("text_color").map(String::as_str).unwrap_or("") != stored {
             if stored.is_empty() { p.spec.remove("text_color"); } else { p.spec.insert("text_color".into(), stored); }
         }
     }
-    let b = &mut *p.button;
+    let b = p.button_mut();
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Line Height", id, "line_height", VarType::Double, bindings, choices, |ui| { number_box(ui, ("tb-line", id), &mut b.line_height); });
         crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("tb-spacing", id), &mut b.letter_spacing); });
@@ -836,9 +845,10 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
     };
     if k == Kind::PlacePicker {
         // Text Align | Max Lines ⚙ on one line (right/strips/placepicker).
-        let (align, spec) = (&mut p.text_align, &mut p.spec);
+        let mut align = p.text_align();
+        let spec = &mut p.spec;
         ui.columns(2, |cols| {
-            align_ui(&mut cols[0], align);
+            align_ui(&mut cols[0], &mut align);
             crate::bindings::row_keyed(&mut cols[1], "Max Lines", id, "max_lines", VarType::Integer, bindings, choices, |ui| {
                 let mut v = spec.get("max_lines").and_then(|v| v.trim().parse::<f32>().ok());
                 let before = v;
@@ -846,12 +856,13 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
                 if v != before { spec.insert("max_lines".into(), v.map(|v| (v.max(0.0).round() as i64).to_string()).unwrap_or_default()); }
             });
         });
+        if align != p.text_align() { *p.text_align_mut() = align; }
     } else {
-        align_ui(ui, &mut p.text_align);
+        align_ui(ui, p.text_align_mut());
     }
     ui.add_space(8.0);
     ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-    let b = &mut *p.button;
+    let b = p.button_mut();
     let mut remove = None;
     for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
         ui.horizontal(|ui| {
@@ -866,10 +877,10 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
     if crate::settings_ui::add_animated(ui, "Add Shadow", true).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
     ui.add_space(8.0);
     ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
-    let shown = p.text_overflow.map(|m| m.label()).unwrap_or("Unspecified");
+    let shown = p.text_overflow().map(|m| m.label()).unwrap_or("Unspecified");
     dropdown(ui, shown, |ui| {
-        if ui.selectable_label(p.text_overflow.is_none(), "Unspecified").clicked() { p.text_overflow = None; ui.close(); }
-        for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); } }
+        if ui.selectable_label(p.text_overflow().is_none(), "Unspecified").clicked() { *p.text_overflow_mut() = None; ui.close(); }
+        for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow() == Some(mode), mode.label()).clicked() { *p.text_overflow_mut() = Some(mode); ui.close(); } }
     });
 }
 
@@ -1202,14 +1213,14 @@ pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Th
             let top = ui.cursor().min;
             let width = ui.available_width();
             ui.label(RichText::new(row.label).color(MUTED).size(12.5));
-            ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).vertical_align(egui::Align::Center).id_salt(salt));
+            ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(p.text_mut()).vertical_align(egui::Align::Center).id_salt(salt));
             let r = egui::Rect::from_min_size(egui::pos2(top.x + width - 22.0, top.y), vec2(22.0, 21.0));
             ui.painter().text(r.center(), Align2::CENTER_CENTER, '\u{e67b}'.to_string(), FontId::new(15.0, egui::FontFamily::Name("material".into())), MUTED);
             ui.interact(r, ui.make_persistent_id(("translate", id, "text")), Sense::hover()).on_hover_text("Translate");
         }
         F::MainText => {
             crate::bindings::row(ui, row.label, k, id, bindings, choices, |ui| {
-                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).vertical_align(egui::Align::Center));
+                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(p.text_mut()).vertical_align(egui::Align::Center));
             });
         }
     }
@@ -1413,8 +1424,8 @@ pub(crate) fn look_keys(text_key: &str) -> [&'static str; 4] {
 /// colour and spacing carry ⚙ (right/strips/listtile, switchlisttile).
 pub(crate) fn list_tile_text(ui: &mut Ui, id: u64, text_key: &'static str, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
     let title = text_key == "text";
-    text_with_translate(ui, id, text_key, bindings, choices, if title { &mut p.text } else { &mut p.label });
-    let look = if title { &mut p.list_tile.title } else { &mut p.list_tile.subtitle };
+    text_with_translate(ui, id, text_key, bindings, choices, if title { p.text_mut() } else { p.label_mut() });
+    let look = if title { &mut p.list_tile_mut().title } else { &mut p.list_tile_mut().subtitle };
     text_look_block_bound(ui, ("lt-look", id, text_key), look, theme, Some((bindings, choices)));
 }
 
@@ -1529,14 +1540,14 @@ pub(crate) fn radius_rows(ui: &mut Ui, salt: (&str, u64), id: u64, p: &mut Props
         let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
     });
-    let mut radius = corners.or_else(|| (p.radius > 0.0).then_some([p.radius; 4]));
+    let mut radius = corners.or_else(|| (p.radius() > 0.0).then_some([p.radius(); 4]));
     let before = radius;
     corner_radius_editor_bound(ui, salt, &mut radius, Some((id, bindings, choices)));
     if radius != before {
         match radius {
-            Some(r) if r.iter().all(|v| *v == r[0]) => { p.radius = r[0]; p.spec.remove("radii"); }
-            Some(r) => { p.radius = r.iter().copied().fold(0.0, f32::max); p.spec.insert("radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3])); }
-            None => { p.radius = 0.0; p.spec.remove("radii"); }
+            Some(r) if r.iter().all(|v| *v == r[0]) => { *p.radius_mut() = r[0]; p.spec.remove("radii"); }
+            Some(r) => { *p.radius_mut() = r.iter().copied().fold(0.0, f32::max); p.spec.insert("radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3])); }
+            None => { *p.radius_mut() = 0.0; p.spec.remove("radii"); }
         }
     }
 }
@@ -1724,12 +1735,12 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     // The Text's priority field, above Visibility (right/text/t-top.png).
     if k == Kind::Text && matches_query(&q, "Text Properties text") {
         property_row!(ui, "Text", |ui| {
-            if crate::custom::decode(&p.text).is_none() {
-                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).vertical_align(egui::Align::Center));
+            if crate::custom::decode(p.text()).is_none() {
+                ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(p.text_mut()).vertical_align(egui::Align::Center));
             }
         });
         let var_names: Vec<_> = vars.iter().map(|(n, _)| n.clone()).collect();
-        if let Some(idx) = crate::custom::function_value_ui(ui, &mut p.text, &sources, &var_names) { open_custom = Some(idx); }
+        if let Some(idx) = crate::custom::function_value_ui(ui, p.text_mut(), &sources, &var_names) { open_custom = Some(idx); }
         ui.separator();
     }
 
@@ -1778,7 +1789,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if matches!(k, Kind::Switch | Kind::SwitchListTile | Kind::Slider) {
         section(ui, &q, "Platform", "platform type adaptive android", |ui| {
             ui.label(RichText::new("Platform Type").color(MUTED).size(12.5));
-            let f = &mut *p.form;
+            let f = p.form_mut();
             dropdown(ui, if f.platform_android { "Android" } else { "Adaptive" }, |ui| {
                 for (android, label) in [(false, "Adaptive"), (true, "Android")] {
                     if ui.selectable_label(f.platform_android == android, label).clicked() { f.platform_android = android; ui.close(); }

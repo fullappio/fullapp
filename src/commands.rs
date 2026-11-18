@@ -231,7 +231,7 @@ mod tests {
     fn page_with_text() -> (Project, u64) {
         let mut p = Project::blank("Commands");
         let mut text = Node::new(crate::model::Kind::Text);
-        text.props.text = "Hello".into();
+        *text.props.text_mut() = "Hello".into();
         let id = text.id;
         p.pages[0].root.children.push(text);
         (p, id)
@@ -242,7 +242,7 @@ mod tests {
         let (mut p, id) = page_with_text();
         apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "font_size": 28.0, "bold": true }) }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.text.as_str(), n.props.font_size, n.props.bold), ("Hello", 28.0, true));
+        assert_eq!((n.props.text().as_str(), n.props.font_size(), n.props.bold()), ("Hello", 28.0, true));
     }
 
     #[test]
@@ -280,8 +280,8 @@ mod registry_tests {
         p.pages[0].root.children.push(text);
         apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "fontSize": 28, "textAlign": "center", "color": "#FF5722", "maxLines": 2 }) }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.font_size, n.props.text_align, n.props.max_lines), (28.0, crate::model::TextAlignment::Center, 2));
-        assert_eq!(n.props.color, crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]));
+        assert_eq!((n.props.font_size(), n.props.text_align(), n.props.max_lines()), (28.0, crate::model::TextAlignment::Center, 2));
+        assert_eq!(*n.props.color(), crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]));
         let e = apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "fontSze": 12 }) }).unwrap_err();
         assert!(e.contains("did you mean \"fontSize\"?"), "{e}");
         let e = apply(&mut p, Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "textAlign": "middle" }) }).unwrap_err();

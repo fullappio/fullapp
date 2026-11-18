@@ -89,16 +89,16 @@ fn small_project() -> Project {
     let page = &mut p.pages[0];
     page.id = 12;
     page.root.id = 34;
-    page.root.props.main_axis = crate::model::MainAxis::SpaceBetween;
+    *page.root.props.main_axis_mut() = crate::model::MainAxis::SpaceBetween;
     let mut text = Node::new(Kind::Text);
     text.id = 56;
-    text.props.text = "Hello".into();
-    text.props.font_size = 24.0;
-    text.props.color = crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 255]);
+    *text.props.text_mut() = "Hello".into();
+    *text.props.font_size_mut() = 24.0;
+    *text.props.color_mut() = crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 255]);
     page.root.children.push(text);
     let mut button = Node::new(Kind::Button);
     button.id = 57;
-    button.props.text = "Go".into();
+    *button.props.text_mut() = "Go".into();
     page.root.children.push(button);
     p
 }
@@ -153,7 +153,7 @@ fn natural_dart_variations_read_the_same() {
     let bare = "Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, mainAxisAlignment: 'spaceBetween', width_mode: 'Fill', height_mode: 'Fill', child: Text(id: 56, text: 'Hello', fontSize: 24.0, color: '#FF5722')));";
     let (page, _) = page_from_dart(bare, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
     assert_eq!(page.root.children.len(), 1);
-    assert_eq!(page.root.children[0].props.font_size, 24.0);
+    assert_eq!(page.root.children[0].props.font_size(), 24.0);
     // New widgets: id 0 or no id; a new page takes the id of the one it replaces.
     let new = "Page(name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [Text(text: 'A'), Text(id: 0, text: 'B')]))";
     let (page, warnings) = page_from_dart(new, &p, Some(12)).unwrap();
@@ -161,12 +161,12 @@ fn natural_dart_variations_read_the_same() {
     assert!(warnings.is_empty());
     let ids: Vec<u64> = page.root.children.iter().map(|c| c.id).collect();
     assert!(ids[0] != 0 && ids[1] != 0 && ids[0] != ids[1], "{ids:?}");
-    assert_eq!(page.root.children[1].props.text, "B");
+    assert_eq!(page.root.children[1].props.text(), "B");
     // Escapes, '$' escaped, a string over several lines.
     let escaped = "Page(id: 12, name: 'HomePage', route: '/homePage', root: Column(id: 34, children: [Text(id: 56, text: 'It\\'s \\$5\\n\\u{1F600} \\x41'), Text(id: 57, text: '''two\nlines''')]))";
     let (page, _) = page_from_dart(escaped, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
-    assert_eq!(page.root.children[0].props.text, "It's $5\n\u{1F600} A");
-    assert_eq!(page.root.children[1].props.text, "two\nlines");
+    assert_eq!(page.root.children[0].props.text(), "It's $5\n\u{1F600} A");
+    assert_eq!(page.root.children[1].props.text(), "two\nlines");
 }
 
 #[test]
@@ -179,10 +179,10 @@ fn strings_and_numbers_read_back_exactly() {
     }
     let mut p = small_project();
     for x in [0.1f32, 1.0 / 3.0, 1e-7, 123456.79, -2.5, 16777216.0, f32::MAX, f32::MIN_POSITIVE] {
-        p.pages[0].root.children[0].props.font_size = x;
+        *p.pages[0].root.children[0].props.font_size_mut() = x;
         let text = page_to_dart(&p, &p.pages[0]);
         let back = page_from_dart(&text, &p, Some(12)).unwrap().0;
-        assert_eq!(back.root.children[0].props.font_size.to_bits(), x.to_bits(), "{x}: {text}");
+        assert_eq!(back.root.children[0].props.font_size().to_bits(), x.to_bits(), "{x}: {text}");
     }
 }
 
@@ -424,7 +424,7 @@ fn component_parameters_and_instance_arguments() {
     let page = "Page(id: 12, name: 'HomePage', root: Column(id: 34, children: [ComponentRef(id: 60, component: 'DestinationCard', arguments: {'title': 'Alpine lodge', 'nights': 5, 'image': {'source': 'AppState', 'name': 'cover'}, 'popular': {'ty': 'String', 'value': 'true'}})]))";
     let (read, _) = page_from_dart(page, &p, Some(12)).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
     let instance = &read.root.children[0];
-    assert_eq!(instance.props.component, card.id);
+    assert_eq!(instance.props.component(), card.id);
     let args = &instance.inspector.component_arguments;
     assert_eq!(args["title"], Input::literal(VarType::String, "Alpine lodge"));
     assert_eq!(args["nights"], Input::literal(VarType::Integer, "5"));
@@ -458,7 +458,7 @@ fn a_new_component_and_its_instance_are_put_in_together() {
     assert!(put.dart_errors.is_empty() && put.ok, "{:?} {}", put.dart_errors, put.report);
     let badge = put.project.components.iter().find(|c| c.name == "Badge").unwrap();
     let page = put.project.pages.iter().find(|pg| pg.name == "Badges").unwrap();
-    assert_eq!(page.root.children[0].props.component, badge.id);
+    assert_eq!(page.root.children[0].props.component(), badge.id);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -617,7 +617,7 @@ fn one_widget_goes_back_and_forth_alone() {
     let edited = text.replacen("children: [", "children: [\n    Text(text: 'Added alone'),", 1);
     let (root, _) = widget_from_dart(&edited, &p, page.id, &page.root, target.id, true).unwrap_or_else(|e| panic!("{}\n{edited}", errors_text(&e)));
     let new = root.find(target.id).unwrap();
-    assert_eq!(new.children[0].props.text, "Added alone");
+    assert_eq!(new.children[0].props.text(), "Added alone");
     let mut all = HashSet::new();
     p.pages.iter().map(|x| &x.root).chain(p.components.iter().map(|c| &c.root)).for_each(|r| r.walk(&mut |n| { all.insert(n.id); }));
     assert!(!all.contains(&new.children[0].id));

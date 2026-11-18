@@ -155,7 +155,7 @@ pub fn references(project: &Project, source: &str) -> usize {
         .chain(project.components.iter().map(|c| &c.root))
     {
         root.walk(&mut |n| {
-            if n.props.image_path == source {
+            if n.props.image_path() == source {
                 count += 1;
             }
         });
@@ -176,17 +176,17 @@ pub fn sources(project: &Project) -> BTreeSet<String> {
     {
         root.walk(&mut |n| {
             if matches!(n.kind, Kind::Image | Kind::CircleImage)
-                && !n.props.image_path.trim().is_empty()
+                && !n.props.image_path().trim().is_empty()
             {
-                sources.insert(n.props.image_path.trim().into());
+                sources.insert(n.props.image_path().trim().into());
             }
             // A Google Map's Marker Image (Marker Icon "Asset").
             if n.kind == Kind::GoogleMap {
                 if let Some(image) = crate::widgets::google_map::marker_image_source(&n.props) { sources.insert(image); }
             }
             // A custom shader's .frag file ("Shader Asset").
-            if matches!(n.kind, Kind::ShaderWrapper | Kind::ShaderFill) && n.props.shader.custom && !n.props.shader.asset.trim().is_empty() {
-                sources.insert(n.props.shader.asset.trim().into());
+            if matches!(n.kind, Kind::ShaderWrapper | Kind::ShaderFill) && n.props.shader().custom && !n.props.shader().asset.trim().is_empty() {
+                sources.insert(n.props.shader().asset.trim().into());
             }
         });
     }
@@ -600,9 +600,9 @@ pub fn use_image(app: &mut FlowApp, source: String) {
         .selected_node_mut()
         .filter(|n| matches!(n.kind, Kind::Image | Kind::CircleImage))
     {
-        node.props.image_path = source;
+        *node.props.image_path_mut() = source;
     } else {
-        app.insert_node(Node::new(Kind::Image).with(|p| p.image_path = source), None);
+        app.insert_node(Node::new(Kind::Image).with(|p| *p.image_path_mut() = source), None);
     }
     app.left = LeftTab::Pages;
 }
@@ -939,19 +939,19 @@ mod tests {
             .root
             .children
             .push(Node::new(Kind::Image).with(|props| {
-                props.image_path = first.clone();
-                props.image_fit = ImageFit::Contain;
+                *props.image_path_mut() = first.clone();
+                *props.image_fit_mut() = ImageFit::Contain;
             }));
         p.pages[0].root.children.push(
             Node::new(Kind::Image)
-                .with(|props| props.image_path = "https://example.com/a.jpg?x=1&y=2".into()),
+                .with(|props| *props.image_path_mut() = "https://example.com/a.jpg?x=1&y=2".into()),
         );
         p.components.push(Component {
             id: new_id(),
             name: "Avatar".into(),
             root: Node::new(Kind::CircleImage).with(|props| {
-                props.image_path = second.clone();
-                props.image_fit = ImageFit::Fill;
+                *props.image_path_mut() = second.clone();
+                *props.image_fit_mut() = ImageFit::Fill;
             }),
         });
         let json = serde_json::to_string(&p).unwrap();
@@ -983,7 +983,7 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), b"user-edited-image");
         // Put back a real image after checking edit protection.
         std::fs::copy(&first, &path).unwrap();
-        p.pages[0].root.children[0].props.image_path =
+        *p.pages[0].root.children[0].props.image_path_mut() =
             dir.join("missing.png").to_string_lossy().into_owned();
         let missing = dir.join("missing-export");
         let _ = std::fs::remove_dir_all(&missing);
@@ -1118,16 +1118,16 @@ mod tests {
         let count = app.root().unwrap().children.len();
         use_image(&mut app, "first.png".into());
         assert_eq!(app.root().unwrap().children.len(), count + 1);
-        assert_eq!(app.selected_node().unwrap().props.image_path, "first.png");
+        assert_eq!(app.selected_node().unwrap().props.image_path(), "first.png");
         use_image(&mut app, "second.png".into());
         assert_eq!(app.root().unwrap().children.len(), count + 1);
-        assert_eq!(app.selected_node().unwrap().props.image_path, "second.png");
+        assert_eq!(app.selected_node().unwrap().props.image_path(), "second.png");
         let mut old = serde_json::to_value(Props::default()).unwrap();
         old.as_object_mut().unwrap().remove("image_path");
         old.as_object_mut().unwrap().remove("image_fit");
         let restored: Props = serde_json::from_value(old).unwrap();
-        assert_eq!(restored.image_fit, ImageFit::Cover);
-        assert!(restored.image_path.is_empty());
+        assert_eq!(restored.image_fit(), ImageFit::Cover);
+        assert!(restored.image_path().is_empty());
     }
 
     #[test]
@@ -1198,7 +1198,7 @@ mod tests {
         assert_eq!(app.left, LeftTab::Pages);
         assert_eq!(app.selected_node().unwrap().kind, Kind::Image);
         assert_eq!(
-            app.selected_node().unwrap().props.image_path,
+            *app.selected_node().unwrap().props.image_path(),
             app.project.assets[0]
         );
     }

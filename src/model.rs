@@ -911,7 +911,7 @@ pub fn list_horizontal(n: &Node) -> bool {
 /// _isSeparatorComponentSetAndValid (0x45e4e8): a list that isn't reorderable, set to a
 /// component separator whose component exists.
 pub fn list_separator_component<'a>(project: &'a Project, n: &Node) -> Option<&'a Component> {
-    let lv = &n.props.list_view;
+    let lv = n.props.list_view();
     if n.kind != Kind::ListView || lv.reorderable || lv.separator != SeparatorType::Component {
         return None;
     }
@@ -922,9 +922,9 @@ pub fn list_separator_component<'a>(project: &'a Project, n: &Node) -> Option<&'
 /// spacing on both ends with Apply to Start & End (unless a component separates the items),
 /// else Start Spacing and End Spacing.
 pub fn list_padding(project: &Project, n: &Node) -> (f32, f32) {
-    let lv = &n.props.list_view;
+    let lv = n.props.list_view();
     if lv.apply_to_start_end && list_separator_component(project, n).is_none() {
-        (n.props.spacing, n.props.spacing)
+        (n.props.spacing(), n.props.spacing())
     } else {
         (lv.start_spacing.unwrap_or(0.0), lv.end_spacing.unwrap_or(0.0))
     }
@@ -1217,7 +1217,7 @@ pub fn data_table_parts(n: &Node) -> (Vec<&Node>, Vec<&Node>) {
 /// areDataTableColumnsDynamic (0x3f7c00): the columns are generated when "Number of Columns" is
 /// set from a variable (numColumnsValue.hasVariable, 0x185434).
 pub fn data_table_columns_dynamic(n: &Node) -> bool {
-    n.kind == Kind::PaginatedDataTable && (n.props.bindings.contains_key("num_columns") || n.props.data_table.columns_dynamic)
+    n.kind == Kind::PaginatedDataTable && (n.props.bindings.contains_key("num_columns") || n.props.data_table().columns_dynamic)
 }
 
 /// The builder's count of generated columns (0xb6b608): "UI Builder Number of Columns" when set,
@@ -1430,10 +1430,10 @@ pub const TEXT_GRADIENT_RADIUS: f32 = 1.0;
 /// removes the gradient.
 pub fn set_text_gradient(p: &mut Props, on: bool) {
     if on {
-        p.auto_size = false;
-        p.text_gradient = Some(TextGradient::default());
+        *p.auto_size_mut() = false;
+        *p.text_gradient_mut() = Some(TextGradient::default());
     } else {
-        p.text_gradient = None;
+        *p.text_gradient_mut() = None;
     }
 }
 
@@ -1607,12 +1607,12 @@ fn white_color() -> ColorRef {
 
 /// Whether a node lays its children out in a row (Row, or a horizontal Flex).
 pub fn lays_out_horizontally(n: &Node) -> bool {
-    n.kind == Kind::Row || (n.kind == Kind::Flex && n.props.flex_horizontal)
+    n.kind == Kind::Row || (n.kind == Kind::Flex && n.props.flex_horizontal())
 }
 
 /// Pen width a signature draws with: its own value, or 2.0 when unset (0xb8ca74).
 pub fn signature_pen_width(p: &Props) -> f32 {
-    if p.pen_stroke_width > 0.0 { p.pen_stroke_width } else { 2.0 }
+    if p.pen_stroke_width() > 0.0 { p.pen_stroke_width() } else { 2.0 }
 }
 
 fn one() -> f32 {
@@ -2024,31 +2024,31 @@ impl Node {
                 p.width = 100.0;
                 p.height_mode = SizeMode::Fixed;
                 p.height = 100.0;
-                p.fill = ColorRef::theme("Secondary Background");
+                *p.fill_mut() = ColorRef::theme("Secondary Background");
             }
             // round19/code/Card.dart: elevation 0.0, radius 8.0, no padding.
             Kind::Card => {
-                p.fill = ColorRef::theme("Secondary Background");
-                p.elevation = 0.0;
-                p.radius = 8.0;
+                *p.fill_mut() = ColorRef::theme("Secondary Background");
+                *p.elevation_mut() = 0.0;
+                *p.radius_mut() = 8.0;
                 p.padding = [0.0; 4];
             }
             Kind::Row => {
-                p.cross_axis = CrossAxis::Center;
+                *p.cross_axis_mut() = CrossAxis::Center;
             }
             Kind::Column | Kind::Flex => {
-                p.cross_axis = CrossAxis::Start;
+                *p.cross_axis_mut() = CrossAxis::Start;
             }
-            Kind::Stack => p.align = Align9::TOP_LEFT,
+            Kind::Stack => *p.align_mut() = Align9::TOP_LEFT,
             Kind::ListView => {
-                p.spacing = 8.0;
+                *p.spacing_mut() = 8.0;
             }
             Kind::GridView => {
-                p.columns = 2;
-                p.spacing = 10.0;
-                p.aspect = 1.0;
+                *p.columns_mut() = 2;
+                *p.spacing_mut() = 10.0;
+                *p.aspect_mut() = 1.0;
             }
-            Kind::Wrap => p.spacing = 8.0,
+            Kind::Wrap => *p.spacing_mut() = 8.0,
             Kind::Spacer => p.flex = 1,
             // round14/pageview: Width inf, Height 500.
             Kind::PageView => {
@@ -2058,20 +2058,20 @@ impl Node {
             }
             // FFTabBarClass.defaultProto (0xeee874).
             Kind::TabBar => {
-                p.color = ColorRef::theme("Primary Text");
-                p.style = "Title Medium".into();
+                *p.color_mut() = ColorRef::theme("Primary Text");
+                *p.style_mut() = "Title Medium".into();
             }
             // FFTabClass.defaultProto (0xeee7bc).
             Kind::Tab => {
-                p.text = "Example Tab".into();
-                p.icon = String::new();
+                *p.text_mut() = "Example Tab".into();
+                *p.icon_mut() = String::new();
             }
             Kind::Expandable => {
-                p.text = "Expandable header".into();
+                *p.text_mut() = "Expandable header".into();
             }
             Kind::Text => {
-                p.text = "Hello World".into();
-                p.color = ColorRef::theme("Primary Text");
+                *p.text_mut() = "Hello World".into();
+                *p.color_mut() = ColorRef::theme("Primary Text");
             }
             // The original drops a 200 x 200 photo from picsum.photos (its new-image template
             // "https://picsum.photos/seed/${_random.nextInt(1000)}/600"; WidgetsTest captures).
@@ -2080,207 +2080,207 @@ impl Node {
                 p.width = 200.0;
                 p.height_mode = SizeMode::Fixed;
                 p.height = 200.0;
-                p.radius = 8.0;
-                p.image_path = default_photo();
+                *p.radius_mut() = 8.0;
+                *p.image_path_mut() = default_photo();
             }
             Kind::CircleImage => {
                 p.width = 200.0;
                 p.height = 200.0;
                 p.width_mode = SizeMode::Fixed;
                 p.height_mode = SizeMode::Fixed;
-                p.image_path = default_photo();
+                *p.image_path_mut() = default_photo();
             }
             // WidgetsTest capture: a black arrow pointing back, 24.
             Kind::Icon => {
-                p.icon = "arrow_back".into();
-                p.color = ColorRef::theme("Primary Text");
+                *p.icon_mut() = "arrow_back".into();
+                *p.color_mut() = ColorRef::theme("Primary Text");
             }
             Kind::Button => {
-                p.text = "Button".into();
-                p.fill = ColorRef::theme("Primary");
-                p.color = ColorRef::Custom([255, 255, 255, 255]);
-                p.radius = 8.0;
+                *p.text_mut() = "Button".into();
+                *p.fill_mut() = ColorRef::theme("Primary");
+                *p.color_mut() = ColorRef::Custom([255, 255, 255, 255]);
+                *p.radius_mut() = 8.0;
                 p.width_mode = SizeMode::Auto;
                 p.height_mode = SizeMode::Fixed;
                 p.height = 40.0;
                 p.padding = [16.0, 0.0, 16.0, 0.0];
-                p.style = "Title Small".into();
-                p.elevation = 0.0;
-                p.icon = String::new();
+                *p.style_mut() = "Title Small".into();
+                *p.elevation_mut() = 0.0;
+                *p.icon_mut() = String::new();
             }
             Kind::IconButton => {
                 // right/iconbutton: Arrow Back, Primary fill, Info icon, radius 8, size 40.
-                p.icon = "arrow_back".into();
-                p.fill = ColorRef::theme("Primary");
-                p.color = ColorRef::theme("Info");
-                p.radius = 8.0;
+                *p.icon_mut() = "arrow_back".into();
+                *p.fill_mut() = ColorRef::theme("Primary");
+                *p.color_mut() = ColorRef::theme("Info");
+                *p.radius_mut() = 8.0;
                 p.width = 40.0;
-                p.icon_size = 24.0;
+                *p.icon_size_mut() = 24.0;
             }
             Kind::Divider => {
                 p.height = 2.0;
-                p.border_width = 2.0;
-                p.color = ColorRef::theme("Alternate");
+                *p.border_width_mut() = 2.0;
+                *p.color_mut() = ColorRef::theme("Alternate");
             }
             Kind::VerticalDivider => {
                 // right/verticaldivider: thickness 2, height 100.
                 p.width = 2.0;
-                p.border_width = 2.0;
-                p.color = ColorRef::theme("Alternate");
+                *p.border_width_mut() = 2.0;
+                *p.color_mut() = ColorRef::theme("Alternate");
                 p.height_mode = SizeMode::Fixed;
                 p.height = 100.0;
             }
             Kind::ProgressBar => {
                 // right/progressbar: circular, 120 across, 12 thick, "50%" in Headline Small.
-                p.circular = true;
-                p.text = "50%".into();
-                p.style = "Headline Small".into();
+                *p.circular_mut() = true;
+                *p.text_mut() = "50%".into();
+                *p.style_mut() = "Headline Small".into();
                 // The weight follows the style ("600 - Semi Bold": right/strips/progressbar).
-                p.button.font_weight = 0;
-                p.value = 0.5;
-                p.fill = ColorRef::theme("Accent 4");
-                p.color = ColorRef::theme("Primary");
+                p.button_mut().font_weight = 0;
+                *p.value_mut() = 0.5;
+                *p.fill_mut() = ColorRef::theme("Accent 4");
+                *p.color_mut() = ColorRef::theme("Primary");
                 p.width_mode = SizeMode::Fill;
                 p.height = 12.0;
             }
             Kind::Badge => {
-                p.style = "Title Small".into();
-                p.elevation = 4.0;
-                p.text = "1".into();
-                p.fill = ColorRef::theme("Primary");
-                p.color = ColorRef::Custom([255, 255, 255, 255]);
+                *p.style_mut() = "Title Small".into();
+                *p.elevation_mut() = 4.0;
+                *p.text_mut() = "1".into();
+                *p.fill_mut() = ColorRef::theme("Primary");
+                *p.color_mut() = ColorRef::Custom([255, 255, 255, 255]);
             }
             Kind::TextField => {
-                p.label = "Label here...".into();
-                p.hint = "".into();
+                *p.label_mut() = "Label here...".into();
+                *p.hint_mut() = "".into();
                 p.width_mode = SizeMode::Fill;
-                p.radius = 8.0;
-                p.border_color = ColorRef::theme("Alternate");
-                p.border_width = 2.0;
-                p.fill = ColorRef::theme("Secondary Background");
-                p.color = ColorRef::theme("Primary Text");
+                *p.radius_mut() = 8.0;
+                *p.border_color_mut() = ColorRef::theme("Alternate");
+                *p.border_width_mut() = 2.0;
+                *p.fill_mut() = ColorRef::theme("Secondary Background");
+                *p.color_mut() = ColorRef::theme("Primary Text");
             }
             Kind::Checkbox => {
-                p.color = ColorRef::theme("Primary");
-                p.checked = true;
+                *p.color_mut() = ColorRef::theme("Primary");
+                *p.checked_mut() = true;
             }
             Kind::CheckboxListTile | Kind::SwitchListTile => {
-                p.text = "Title".into();
-                p.label = "Subtitle".into();
+                *p.text_mut() = "Title".into();
+                *p.label_mut() = "Subtitle".into();
                 p.width_mode = SizeMode::Fill;
                 // Initial value ticked on both captures.
-                p.checked = true;
+                *p.checked_mut() = true;
                 // Tile Color: Secondary Background on both captures.
-                p.fill = ColorRef::theme("Secondary Background");
+                *p.fill_mut() = ColorRef::theme("Secondary Background");
                 if kind == Kind::SwitchListTile {
                     // round13/swlt: Active Thumb Color Alternate, Track Color Primary, the
                     // inactive colours Unset, Content Padding and Border Radius empty.
-                    p.color = ColorRef::theme("Alternate");
-                    p.form.inactive_thumb_color = ColorRef::None;
-                    p.form.inactive_track_color = ColorRef::None;
+                    *p.color_mut() = ColorRef::theme("Alternate");
+                    p.form_mut().inactive_thumb_color = ColorRef::None;
+                    p.form_mut().inactive_track_color = ColorRef::None;
                 } else {
                     // right/checkboxlisttile: Checked Color Primary, Content Padding 12 start
                     // and end, Border Radius 8.
-                    p.color = ColorRef::theme("Primary");
-                    p.list_tile.content_padding = Some([12.0, 0.0, 12.0, 0.0]);
-                    p.list_tile.radius = Some([8.0; 4]);
+                    *p.color_mut() = ColorRef::theme("Primary");
+                    p.list_tile_mut().content_padding = Some([12.0, 0.0, 12.0, 0.0]);
+                    p.list_tile_mut().radius = Some([8.0; 4]);
                 }
             }
             Kind::Switch => {
-                p.color = ColorRef::theme("Primary");
-                p.checked = true;
+                *p.color_mut() = ColorRef::theme("Primary");
+                *p.checked_mut() = true;
             }
             Kind::Slider => {
-                p.min = 0.0;
-                p.max = 10.0;
-                p.value = 5.0;
-                p.color = ColorRef::theme("Primary");
+                *p.min_mut() = 0.0;
+                *p.max_mut() = 10.0;
+                *p.value_mut() = 5.0;
+                *p.color_mut() = ColorRef::theme("Primary");
                 p.width_mode = SizeMode::Fill;
             }
             Kind::DropDown => {
-                p.options = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+                *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
                 // right/strips/dropdown: "Select...".
-                p.hint = "Select...".into();
+                *p.hint_mut() = "Select...".into();
                 p.width = 200.0;
                 p.width_mode = SizeMode::Fixed;
-                p.radius = 8.0;
-                p.border_color = ColorRef::theme("Alternate");
-                p.border_width = 2.0;
-                p.fill = ColorRef::theme("Secondary Background");
-                p.color = ColorRef::theme("Primary Text");
+                *p.radius_mut() = 8.0;
+                *p.border_color_mut() = ColorRef::theme("Alternate");
+                *p.border_width_mut() = 2.0;
+                *p.fill_mut() = ColorRef::theme("Secondary Background");
+                *p.color_mut() = ColorRef::theme("Primary Text");
             }
             Kind::RadioButton => {
-                p.options = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+                *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
                 // WidgetsTest capture: a new one shows Option 1 chosen.
-                p.form.initial_option = "Option 1".into();
-                p.color = ColorRef::theme("Primary");
+                p.form_mut().initial_option = "Option 1".into();
+                *p.color_mut() = ColorRef::theme("Primary");
             }
             Kind::ChoiceChips => {
-                p.options = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+                *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
                 // WidgetsTest capture: a new one shows Option 1 chosen.
-                p.chips.initial_option = "Option 1".into();
-                p.fill = ColorRef::theme("Primary");
-                p.color = ColorRef::theme("Primary Text");
-                p.spacing = 8.0;
+                p.chips_mut().initial_option = "Option 1".into();
+                *p.fill_mut() = ColorRef::theme("Primary");
+                *p.color_mut() = ColorRef::theme("Primary Text");
+                *p.spacing_mut() = 8.0;
             }
             Kind::RatingBar => {
                 // round19/code/RatingBar.dart: star_rounded in Primary, 5 of them, 24.0.
-                p.value = 3.0;
-                p.max = 5.0;
-                p.color = ColorRef::theme("Primary");
-                p.icon = "star_rounded".into();
-                p.icon_size = 24.0;
+                *p.value_mut() = 3.0;
+                *p.max_mut() = 5.0;
+                *p.color_mut() = ColorRef::theme("Primary");
+                *p.icon_mut() = "star_rounded".into();
+                *p.icon_size_mut() = 24.0;
             }
             Kind::CountController => {
-                p.style = "Title Large".into();
-                p.button.font_weight = 600;
-                p.value = 0.0;
-                p.step = 1.0;
-                p.min = 0.0;
-                p.max = 10.0;
-                p.fill = ColorRef::theme("Secondary Background");
-                p.color = ColorRef::theme("Primary");
-                p.radius = 8.0;
-                p.border_color = ColorRef::theme("Alternate");
-                p.border_width = 2.0;
+                *p.style_mut() = "Title Large".into();
+                p.button_mut().font_weight = 600;
+                *p.value_mut() = 0.0;
+                *p.step_mut() = 1.0;
+                *p.min_mut() = 0.0;
+                *p.max_mut() = 10.0;
+                *p.fill_mut() = ColorRef::theme("Secondary Background");
+                *p.color_mut() = ColorRef::theme("Primary");
+                *p.radius_mut() = 8.0;
+                *p.border_color_mut() = ColorRef::theme("Alternate");
+                *p.border_width_mut() = 2.0;
             }
             Kind::PinCode => {
                 // right/pincode: Pin Length 6.
-                p.columns = 6;
-                p.border_color = ColorRef::theme("Alternate");
-                p.color = ColorRef::theme("Primary Text");
-                p.border_width = 2.0;
-                p.radius = 12.0;
+                *p.columns_mut() = 6;
+                *p.border_color_mut() = ColorRef::theme("Alternate");
+                *p.color_mut() = ColorRef::theme("Primary Text");
+                *p.border_width_mut() = 2.0;
+                *p.radius_mut() = 12.0;
             }
             // round19/code/Tooltip.dart: "Message..." in Body Large.
             Kind::Tooltip => {
-                p.text = "Message...".into();
-                p.style = "Body Large".into();
+                *p.text_mut() = "Message...".into();
+                *p.style_mut() = "Body Large".into();
             }
             Kind::Timer => {
-                p.value = 60.0;
-                p.style = "Headline Small".into();
-                p.color = ColorRef::theme("Primary Text");
+                *p.value_mut() = 60.0;
+                *p.style_mut() = "Headline Small".into();
+                *p.color_mut() = ColorRef::theme("Primary Text");
             }
             Kind::ToggleIcon => {
                 // right/strips/toggleicon: Check Box in Primary, Check Box Outline Blank in
                 // Secondary Text, 24.0.
-                p.icon = "check_box".into();
-                p.color = ColorRef::theme("Primary");
-                p.icon_size = 24.0;
-                p.form.off_icon = "check_box_outline_blank".into();
-                p.form.off_icon_color = ColorRef::theme("Secondary Text");
-                p.checked = false;
+                *p.icon_mut() = "check_box".into();
+                *p.color_mut() = ColorRef::theme("Primary");
+                *p.icon_size_mut() = 24.0;
+                p.form_mut().off_icon = "check_box_outline_blank".into();
+                p.form_mut().off_icon_color = ColorRef::theme("Secondary Text");
+                *p.checked_mut() = false;
             }
             // round19/code/ListTile.dart.
             Kind::ListTile => {
-                p.text = "Title".into();
-                p.label = "Subtitle".into();
-                p.icon = "arrow_forward_ios_rounded".into();
-                p.icon_size = 24.0;
-                p.radius = 8.0;
-                p.fill = ColorRef::theme("Secondary Background");
-                p.color = ColorRef::theme("Secondary Text");
+                *p.text_mut() = "Title".into();
+                *p.label_mut() = "Subtitle".into();
+                *p.icon_mut() = "arrow_forward_ios_rounded".into();
+                *p.icon_size_mut() = 24.0;
+                *p.radius_mut() = 8.0;
+                *p.fill_mut() = ColorRef::theme("Secondary Background");
+                *p.color_mut() = ColorRef::theme("Secondary Text");
                 p.width_mode = SizeMode::Fill;
             }
             Kind::ComponentRef => {}
@@ -2291,7 +2291,7 @@ impl Node {
         if matches!(kind, Kind::GridView | Kind::Markdown | Kind::GoogleMap | Kind::PageView | Kind::StaggeredView | Kind::SwipeableStack | Kind::Expandable | Kind::TabBar | Kind::PaginatedDataTable) {
             p.flex = 1;
         }
-        if kind == Kind::Slider { p.form.platform_android = true; }
+        if kind == Kind::Slider { p.form_mut().platform_android = true; }
         let children = crate::extra::default_children(kind);
         Node { id: new_id(), kind, name: String::new(), props: p, children, flows: vec![], animations: vec![], inspector: Default::default() }
     }
@@ -3160,9 +3160,9 @@ pub const PAGE_TEMPLATES: &[&str] = &["Blank", "Sign In", "Profile", "List", "Se
 
 fn txt(t: &str, style: &str) -> Node {
     Node::new(Kind::Text).with(|p| {
-        p.text = t.into();
-        p.style = style.into();
-        p.color = ColorRef::theme(Theme::style_default_color(style));
+        *p.text_mut() = t.into();
+        *p.style_mut() = style.into();
+        *p.color_mut() = ColorRef::theme(Theme::style_default_color(style));
     })
 }
 
@@ -3173,9 +3173,9 @@ fn pad(n: Node, l: f32, t: f32, r: f32, b: f32) -> Node {
 fn col(spacing: f32, kids: Vec<Node>) -> Node {
     Node::new(Kind::Column)
         .with(|p| {
-            p.spacing = spacing;
+            *p.spacing_mut() = spacing;
             p.width_mode = SizeMode::Fill;
-            p.cross_axis = CrossAxis::Stretch;
+            *p.cross_axis_mut() = CrossAxis::Stretch;
         })
         .kids(kids)
 }
@@ -3186,19 +3186,19 @@ fn row(kids: Vec<Node>) -> Node {
 
 fn button(t: &str) -> Node {
     Node::new(Kind::Button).with(|p| {
-        p.text = t.into();
+        *p.text_mut() = t.into();
         p.width_mode = SizeMode::Fill;
         p.height = 48.0;
-        p.radius = 12.0;
+        *p.radius_mut() = 12.0;
     })
 }
 
 fn tile(title: &str, sub: &str, icon: &str) -> Node {
     Node::new(Kind::ListTile).with(|p| {
-        p.text = title.into();
-        p.label = sub.into();
-        p.icon = icon.into();
-        p.radius = 12.0;
+        *p.text_mut() = title.into();
+        *p.label_mut() = sub.into();
+        *p.icon_mut() = icon.into();
+        *p.radius_mut() = 12.0;
     })
 }
 
@@ -3215,13 +3215,13 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                     vec![
                         txt("Welcome back", "Headline Medium"),
                         txt("Sign in to continue.", "Label Medium"),
-                        Node::new(Kind::TextField).with(|p| p.label = "Email".into()),
+                        Node::new(Kind::TextField).with(|p| *p.label_mut() = "Email".into()),
                         Node::new(Kind::TextField).with(|p| {
-                            p.label = "Password".into();
-                            p.obscure = true;
+                            *p.label_mut() = "Password".into();
+                            *p.obscure_mut() = true;
                         }),
                         button("Sign In").on_tap(Action::ShowSnackBar { message: "Signed in".into(), millis: 3000 }),
-                        txt("Forgot password?", "Label Medium").with(|p| p.text_align = TextAlignment::Center),
+                        txt("Forgot password?", "Label Medium").with(|p| *p.text_align_mut() = TextAlignment::Center),
                     ],
                 ),
                 24.0,
@@ -3237,7 +3237,7 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                     Node::new(Kind::CircleImage).with(|p| {
                         p.width = 96.0;
                         p.height = 96.0;
-                        p.image_seed = 5;
+                        *p.image_seed_mut() = 5;
                     }),
                     txt("Alex Doe", "Headline Small"),
                     txt("alex@example.com", "Label Medium"),
@@ -3247,7 +3247,7 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                     tile("Log out", "", "logout"),
                 ],
             )
-            .with(|p| p.cross_axis = CrossAxis::Center),
+            .with(|p| *p.cross_axis_mut() = CrossAxis::Center),
             16.0,
             24.0,
             16.0,
@@ -3256,7 +3256,7 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
         "List" => pad(
             Node::new(Kind::ListView)
                 .with(|p| {
-                    p.spacing = 12.0;
+                    *p.spacing_mut() = 12.0;
                     p.width_mode = SizeMode::Fill;
                 })
                 .kids(
@@ -3265,19 +3265,19 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                             Node::new(Kind::Card)
                                 .with(|p| {
                                     p.width_mode = SizeMode::Fill;
-                                    p.radius = 12.0;
+                                    *p.radius_mut() = 12.0;
                                 })
                                 .kids(vec![row(vec![
                                     Node::new(Kind::Image).with(|p| {
                                         p.width = 64.0;
                                         p.height = 64.0;
-                                        p.image_seed = i;
+                                        *p.image_seed_mut() = i;
                                     }),
                                     pad(
                                         Node::new(Kind::Column)
                                             .with(|p| {
                                                 p.flex = 1;
-                                                p.spacing = 4.0;
+                                                *p.spacing_mut() = 4.0;
                                             })
                                             .kids(vec![
                                                 txt(&format!("Item {i}"), "Title Medium"),
@@ -3288,7 +3288,7 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                                         0.0,
                                         0.0,
                                     ),
-                                    Node::new(Kind::Icon).with(|p| p.icon = "chevron_right".into()),
+                                    Node::new(Kind::Icon).with(|p| *p.icon_mut() = "chevron_right".into()),
                                 ])])
                         })
                         .collect(),
@@ -3304,18 +3304,18 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                 vec![
                     txt("Preferences", "Title Medium"),
                     Node::new(Kind::SwitchListTile).with(|p| {
-                        p.text = "Dark mode".into();
-                        p.label = "Use the dark theme".into();
-                        p.checked = false;
+                        *p.text_mut() = "Dark mode".into();
+                        *p.label_mut() = "Use the dark theme".into();
+                        *p.checked_mut() = false;
                     }),
                     Node::new(Kind::SwitchListTile).with(|p| {
-                        p.text = "Notifications".into();
-                        p.label = "Get updates".into();
-                        p.checked = true;
+                        *p.text_mut() = "Notifications".into();
+                        *p.label_mut() = "Get updates".into();
+                        *p.checked_mut() = true;
                     }),
                     Node::new(Kind::CheckboxListTile).with(|p| {
-                        p.text = "Newsletter".into();
-                        p.label = "Once a month".into();
+                        *p.text_mut() = "Newsletter".into();
+                        *p.label_mut() = "Once a month".into();
                     }),
                     Node::new(Kind::Slider),
                 ],
@@ -3331,15 +3331,15 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                 Node::new(Kind::Image).with(|p| {
                     p.width_mode = SizeMode::Fill;
                     p.height = 260.0;
-                    p.radius = 0.0;
-                    p.image_seed = 3;
+                    *p.radius_mut() = 0.0;
+                    *p.image_seed_mut() = 3;
                 }),
                 pad(
                     col(
                         8.0,
                         vec![
                             txt("Lakeside cabin", "Headline Medium"),
-                            Node::new(Kind::RatingBar).with(|p| p.value = 4.0),
+                            Node::new(Kind::RatingBar).with(|p| *p.value_mut() = 4.0),
                             txt("A quiet place by the water with room for four.", "Body Medium"),
                             button("Book now"),
                         ],
@@ -3358,9 +3358,9 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                     txt("Overview", "Headline Small"),
                     Node::new(Kind::GridView)
                         .with(|p| {
-                            p.columns = 2;
-                            p.spacing = 12.0;
-                            p.aspect = 1.4;
+                            *p.columns_mut() = 2;
+                            *p.spacing_mut() = 12.0;
+                            *p.aspect_mut() = 1.4;
                             p.width_mode = SizeMode::Fill;
                         })
                         .kids(
@@ -3372,9 +3372,9 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                                         .with(|p| {
                                             p.width_mode = SizeMode::Fill;
                                             p.height_mode = SizeMode::Fill;
-                                            p.radius = 12.0;
+                                            *p.radius_mut() = 12.0;
                                             p.padding = [12.0; 4];
-                                            p.align = Align9::TOP_LEFT;
+                                            *p.align_mut() = Align9::TOP_LEFT;
                                         })
                                         .kids(vec![col(
                                             4.0,
@@ -3386,7 +3386,7 @@ pub fn page_from_template(template: &str, name: &str) -> Page {
                                 })
                                 .collect(),
                         ),
-                    Node::new(Kind::ProgressBar).with(|p| p.value = 0.7),
+                    Node::new(Kind::ProgressBar).with(|p| *p.value_mut() = 0.7),
                 ],
             ),
             16.0,
@@ -3442,15 +3442,15 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                     vec![
                         txt("Hi {{userName}}, where to next?", "Title Large"),
                         Node::new(Kind::TextField).with(|p| {
-                            p.label = "Search destinations".into();
-                            p.icon = "search".into();
+                            *p.label_mut() = "Search destinations".into();
+                            *p.icon_mut() = "search".into();
                         }),
                         Node::new(Kind::ChoiceChips).with(|p| {
-                            p.options = vec!["Beaches".into(), "Cities".into(), "Mountains".into()];
+                            *p.options_mut() = vec!["Beaches".into(), "Cities".into(), "Mountains".into()];
                         }),
                         Node::new(Kind::ListView)
                             .with(|p| {
-                                p.spacing = 12.0;
+                                *p.spacing_mut() = 12.0;
                                 p.width_mode = SizeMode::Fill;
                             })
                             .kids(
@@ -3460,21 +3460,21 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                                         Node::new(Kind::Card)
                                             .with(|p| {
                                                 p.width_mode = SizeMode::Fill;
-                                                p.radius = 16.0;
+                                                *p.radius_mut() = 16.0;
                                                 p.padding = [10.0; 4];
                                             })
                                             .kids(vec![row(vec![
                                                 Node::new(Kind::Image).with(|p| {
                                                     p.width = 72.0;
                                                     p.height = 72.0;
-                                                    p.radius = 12.0;
-                                                    p.image_seed = *seed;
+                                                    *p.radius_mut() = 12.0;
+                                                    *p.image_seed_mut() = *seed;
                                                 }),
                                                 pad(
                                                     Node::new(Kind::Column)
                                                         .with(|p| {
                                                             p.flex = 1;
-                                                            p.spacing = 4.0;
+                                                            *p.spacing_mut() = 4.0;
                                                         })
                                                         .kids(vec![txt(t, "Title Medium"), txt(s, "Label Medium")]),
                                                     12.0,
@@ -3482,7 +3482,7 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                                                     0.0,
                                                     0.0,
                                                 ),
-                                                Node::new(Kind::Icon).with(|p| p.icon = "chevron_right".into()),
+                                                Node::new(Kind::Icon).with(|p| *p.icon_mut() = "chevron_right".into()),
                                             ])])
                                             .on_tap(Action::NavigateTo { page: detail_id })
                                     })
@@ -3501,7 +3501,7 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                 .with(|p| {
                     p.width_mode = SizeMode::Fill;
                     p.height_mode = SizeMode::Fill;
-                    p.cross_axis = CrossAxis::Stretch;
+                    *p.cross_axis_mut() = CrossAxis::Stretch;
                 })
                 .kids(vec![
                     Node::new(Kind::Stack)
@@ -3512,22 +3512,22 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                             Node::new(Kind::Image).with(|p| {
                                 p.width_mode = SizeMode::Fill;
                                 p.height = 340.0;
-                                p.radius = 0.0;
-                                p.image_seed = 4;
+                                *p.radius_mut() = 0.0;
+                                *p.image_seed_mut() = 4;
                             }),
                             pad(
                                 row(vec![
                                     Node::new(Kind::IconButton)
                                         .with(|p| {
-                                            p.icon = "arrow_back".into();
-                                            p.fill = ColorRef::Custom([0, 0, 0, 80]);
+                                            *p.icon_mut() = "arrow_back".into();
+                                            *p.fill_mut() = ColorRef::Custom([0, 0, 0, 80]);
                                         })
                                         .on_tap(Action::NavigateBack),
                                     Node::new(Kind::Spacer),
                                     Node::new(Kind::IconButton)
                                         .with(|p| {
-                                            p.icon = "favorite_border".into();
-                                            p.fill = ColorRef::Custom([0, 0, 0, 80]);
+                                            *p.icon_mut() = "favorite_border".into();
+                                            *p.fill_mut() = ColorRef::Custom([0, 0, 0, 80]);
                                         })
                                         .on_tap(Action::UpdateAppState {
                                             variable: "favoriteCount".into(),
@@ -3548,10 +3548,10 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                             vec![
                                 row(vec![
                                     txt("Alpine lodge", "Headline Medium").with(|p| p.flex = 1),
-                                    Node::new(Kind::Badge).with(|p| p.text = "$220".into()),
+                                    Node::new(Kind::Badge).with(|p| *p.text_mut() = "$220".into()),
                                 ]),
                                 txt("5 night stay", "Title Medium"),
-                                Node::new(Kind::RatingBar).with(|p| p.value = 4.0),
+                                Node::new(Kind::RatingBar).with(|p| *p.value_mut() = 4.0),
                                 txt("Description", "Label Medium"),
                                 txt(
                                     "Wake up to quiet hills, walk the trails and come back to a warm fire. Saved {{favoriteCount}} times.",
@@ -3572,7 +3572,7 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                     ),
                 ]);
             detail.root.walk_mut(&mut |n| {
-                if n.kind == Kind::Button && n.props.text == "Reserve" {
+                if n.kind == Kind::Button && n.props.text() == "Reserve" {
                     n.flows[0].actions.push(Action::ShowSnackBar { message: "Booked!".into(), millis: 3000 });
                 }
             });
@@ -3590,7 +3590,7 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                     .with(|p| {
                         p.width_mode = SizeMode::Auto;
                         p.height_mode = SizeMode::Auto;
-                        p.radius = 8.0;
+                        *p.radius_mut() = 8.0;
                         p.padding = [10.0, 6.0, 10.0, 6.0];
                     })
                     .kids(vec![txt("$99", "Label Large")]),
@@ -3606,16 +3606,16 @@ pub fn project_from_template(template: &str, name: &str) -> Project {
                     vec![
                         txt("{{doneCount}} done today", "Title Medium"),
                         Node::new(Kind::CheckboxListTile).with(|p| {
-                            p.text = "Buy groceries".into();
-                            p.label = "Today".into();
+                            *p.text_mut() = "Buy groceries".into();
+                            *p.label_mut() = "Today".into();
                         }),
                         Node::new(Kind::CheckboxListTile).with(|p| {
-                            p.text = "Call the plumber".into();
-                            p.label = "Tomorrow".into();
+                            *p.text_mut() = "Call the plumber".into();
+                            *p.label_mut() = "Tomorrow".into();
                         }),
                         Node::new(Kind::CheckboxListTile).with(|p| {
-                            p.text = "Plan weekend".into();
-                            p.label = "Friday".into();
+                            *p.text_mut() = "Plan weekend".into();
+                            *p.label_mut() = "Friday".into();
                         }),
                         button("Mark one done").on_tap(Action::UpdateAppState {
                             variable: "doneCount".into(),
@@ -3676,9 +3676,9 @@ mod infinity_tests {
     fn an_infinite_table_size_survives_saving() {
         let mut p = Project::blank("Table");
         let mut t = Node::new(Kind::PaginatedDataTable);
-        t.props.data_table.table_width = Some(f32::INFINITY);
-        t.props.data_table.min_width = Some(f32::INFINITY);
-        t.props.data_table.table_height = Some(300.0);
+        t.props.data_table_mut().table_width = Some(f32::INFINITY);
+        t.props.data_table_mut().min_width = Some(f32::INFINITY);
+        t.props.data_table_mut().table_height = Some(300.0);
         p.pages[0].root.children.push(t);
         let saved = serde_json::to_string(&p).unwrap();
         assert!(saved.contains("\"table_width\":\"infinity\""), "{saved}");
@@ -3690,8 +3690,8 @@ mod infinity_tests {
     fn an_infinite_container_size_saves_and_opens_again() {
         let mut p = Project::blank("Infinity");
         let mut c = Node::new(Kind::Container);
-        c.props.container.max_width = f32::INFINITY;
-        c.props.container.min_height = 40.0;
+        c.props.container_mut().max_width = f32::INFINITY;
+        c.props.container_mut().min_height = 40.0;
         p.pages[0].root.children.push(c);
         let saved = serde_json::to_string(&p).unwrap();
         assert!(saved.contains("\"max_width\":\"infinity\""), "{saved}");

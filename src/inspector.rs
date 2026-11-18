@@ -90,7 +90,7 @@ pub fn allow_focus_border(n: &Node) -> bool {
 /// isPasswordIconKeyboardFocusConfigAvailable (0x480ca4): a password field whose eye icon is shown
 /// and can be reached with the keyboard.
 pub fn password_icon_focusable(n: &Node) -> bool {
-    n.kind == Kind::TextField && n.props.obscure && n.props.password_toggle && n.props.password_icon_traversal
+    n.kind == Kind::TextField && n.props.obscure() && n.props.password_toggle() && n.props.password_icon_traversal()
 }
 
 /// Whether the node draws a focus border when it has keyboard focus.
@@ -289,7 +289,7 @@ pub fn triggers(node: &Node) -> Vec<Trigger> {
         // On Scroll Direction Changed, and On Reorder on a reorderable list.
         Kind::ListView => {
             let mut list = vec![OnTap, OnDoubleTap, OnLongPress];
-            if node.props.list_view.reorderable {
+            if node.props.list_view().reorderable {
                 list.push(OnReorder);
             }
             list.extend([OnScrolledToEnd, OnScrolledToStart, OnScrollDirectionChanged]);
@@ -2205,8 +2205,8 @@ mod tests {
         let runtime=crate::render::Runtime::from_project(&project);
         let mut limited=original.clone();limited.inspector.dynamic.as_mut().unwrap().max_items=2;
         let expanded=expand_dynamic(&limited,&project,&runtime).unwrap();assert_eq!(expanded.children.len(),2);
-        assert_eq!(crate::bindings::resolve_in(&expanded.children[0].props,Some(&project),&runtime,egui::Vec2::ZERO,false).text,"Design");
-        assert_eq!(crate::bindings::resolve_in(&expanded.children[1].props,Some(&project),&runtime,egui::Vec2::ZERO,false).text,"Build");
+        assert_eq!(crate::bindings::resolve_in(&expanded.children[0].props,Some(&project),&runtime,egui::Vec2::ZERO,false).text(),"Design");
+        assert_eq!(crate::bindings::resolve_in(&expanded.children[1].props,Some(&project),&runtime,egui::Vec2::ZERO,false).text(),"Build");
         let duplicate=original.cloned_fresh();assert_ne!(duplicate.id,original.id);
         assert_eq!(duplicate.children[0].props.bindings["text"].page,Some(duplicate.id));
         let mut runtime=runtime;runtime.app_state.insert("categories".into(),"[]".into());
@@ -2235,7 +2235,7 @@ mod tests {
         products.inspector.dynamic=Some(DynamicChildren{variable:"product".into(),value:Some(value),max_items:2});
         let mut item=Binding::new(Source::DynamicItem,"product.name");item.page=Some(products.id);item.ty=Some(VarType::String);
         products.children[0].props.bindings.insert("text".into(),item);project.pages[0].root.children.push(products);
-        let mut input=Node::new(Kind::TextField);input.props.label="Your name".into();
+        let mut input=Node::new(Kind::TextField);*input.props.label_mut()="Your name".into();
         input.inspector.widget_fields.insert("keyboardType".into(),Input::literal(VarType::String,"emailAddress"));
         input.inspector.widget_fields.insert("autofocus".into(),Input::literal(VarType::Boolean,"false"));
         input.inspector.widget_fields.insert("maxLength".into(),Input::literal(VarType::Integer,"120"));
@@ -2243,7 +2243,7 @@ mod tests {
         project.pages[0].root.children.push(input);
         let mut component_binding=Binding::new(Source::ComponentParameter,"title");component_binding.page=Some(project.components[0].id);component_binding.ty=Some(VarType::String);
         project.components[0].root.children[0].props.bindings.insert("text".into(),component_binding);
-        let mut instance=Node::new(Kind::ComponentRef);instance.props.component=project.components[0].id;
+        let mut instance=Node::new(Kind::ComponentRef);*instance.props.component_mut()=project.components[0].id;
         instance.inspector.component_arguments.insert("title".into(),Input::literal(VarType::String,"Reusable product card"));project.pages[0].root.children.push(instance);
         let code=crate::codegen::page_file(&project,&project.pages[0]).text;
         for expected in ["FFBackendQuery(","FFAnimatedWidget(","List<Widget>.generate","categoryIndex","ValueKey('categoryTitle')","Semantics(label:","softWrap: false,","onFieldSubmitted:","keyboardType: TextInputType.emailAddress","maxLength: 120","ProductCardWidget(title: 'Reusable product card')"] {assert!(code.contains(expected),"Missing {expected}");}
@@ -2259,7 +2259,7 @@ mod tests {
             page.root.inspector.backend=Some(BackendQuery{kind,source:if matches!(kind,QueryKind::Api|QueryKind::Sqlite){"GetProducts".into()}else{"products".into()},..Default::default()});
             page.root.children=vec![Node::new(Kind::Text)];complete.pages.push(page);
         }
-        for effect in Effect::ALL {let mut node=Node::new(Kind::Text);node.props.text=effect.label().into();node.animations.push(new_animation(effect,AnimTrigger::OnPageLoad));complete.pages.last_mut().unwrap().root.children.push(node);}
+        for effect in Effect::ALL {let mut node=Node::new(Kind::Text);*node.props.text_mut()=effect.label().into();node.animations.push(new_animation(effect,AnimTrigger::OnPageLoad));complete.pages.last_mut().unwrap().root.children.push(node);}
         let directory=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/inspector-all-branches-check");
         std::fs::create_dir_all(&directory).unwrap();
         crate::codegen::write_generated(&directory,&crate::codegen::all_files(&complete)).unwrap();

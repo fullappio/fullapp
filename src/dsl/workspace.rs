@@ -574,7 +574,7 @@ mod tests {
     }
 
     fn first_text(n: &Node) -> Option<&Node> {
-        if n.kind == Kind::Text && !n.props.text.is_empty() {
+        if n.kind == Kind::Text && !n.props.text().is_empty() {
             return Some(n);
         }
         n.children.iter().find_map(first_text)
@@ -595,7 +595,7 @@ mod tests {
         let original = std::fs::read_to_string(&file).unwrap();
         let page = p.pages.iter().find(|pg| pg.name == "TasksPage").unwrap();
         let old = first_text(&page.root).expect("a Text on TasksPage");
-        let old_arg = format!("text: {}", super::super::string(&old.props.text));
+        let old_arg = format!("text: {}", super::super::string(old.props.text()));
         assert_eq!(original.matches(&old_arg).count(), 1, "{old_arg}");
         let changed = original.replacen(&old_arg, "text: 'Changed by the agent'", 1);
         // A widget added at the top of the page's children, misspelt.
@@ -621,9 +621,9 @@ mod tests {
         // What the watcher hands to apply_pending: the agent's project, merged with the person's change.
         let incoming = crate::ai_builder::load_agent_project(&text, &p).unwrap();
         let tasks = incoming.pages.iter().find(|pg| pg.id == page.id).unwrap();
-        assert_eq!(tasks.root.find(old.id).unwrap().props.text, "Changed by the agent");
+        assert_eq!(tasks.root.find(old.id).unwrap().props.text(), "Changed by the agent");
         let added = &tasks.root.children[0];
-        assert!(added.kind == Kind::Text && added.props.text == "Added by the agent" && added.id != 0);
+        assert!(added.kind == Kind::Text && added.props.text() == "Added by the agent" && added.id != 0);
         assert!(incoming.pages.iter().filter(|pg| pg.id != page.id).eq(p.pages.iter().filter(|pg| pg.id != page.id)), "another page changed");
         // The file applied is now as FlowCraft writes it, with the new widget's id.
         assert_eq!(std::fs::read_to_string(&file).unwrap(), page_to_dart(&incoming, tasks));
@@ -653,7 +653,7 @@ mod tests {
         assert!(ok, "{report}");
         let q = crate::ai_builder::load_agent_project(&std::fs::read_to_string(dir.join(crate::ai_builder::PROJECT_FILE)).unwrap(), &p).unwrap();
         let login = q.pages.iter().find(|pg| pg.name == "LoginPage").expect("the page is added");
-        assert_eq!(login.root.children[0].props.text, "Sign in");
+        assert_eq!(login.root.children[0].props.text(), "Sign in");
         assert!(!dsl.join("pages/login.dart").exists() && dsl.join("pages/login_page.dart").exists(), "{report}");
         assert!(report.contains("login.dart is now ") && report.contains("login_page.dart"), "{report}");
         std::fs::copy(dsl.join("pages/login_page.dart"), dsl.join("pages/copy.dart")).unwrap();

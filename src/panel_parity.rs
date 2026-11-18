@@ -115,7 +115,7 @@ fn prop_setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
     let mut container = Node::new(Kind::Container);
     container.props.width_mode = crate::model::SizeMode::Auto;
     container.props.height_mode = crate::model::SizeMode::Auto;
-    container.props.radius = 12.0;
+    *container.props.radius_mut() = 12.0;
     // The original's card opens its page on tap: one action (its tree shows the action mark).
     if name.contains("docs") { container.flows.push(crate::model::ActionFlow { trigger: crate::model::Trigger::OnTap, actions: vec![crate::model::Action::NavigateBack] }); }
     let id = container.id;
@@ -311,17 +311,17 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
                 let spec = &mut node.props.spec;
                 let mut set = |k: &str, v: &str| { spec.insert(k.into(), v.into()); };
                 match kind {
-                    "radiobutton" => { set("axis", "Horizontal"); set("selected_color", "#e53935ff"); set("unselected_color", "#1e88e5ff"); set("spacing", "16"); node.props.form.initial_option = node.props.options.first().cloned().unwrap_or_default(); }
+                    "radiobutton" => { set("axis", "Horizontal"); set("selected_color", "#e53935ff"); set("unselected_color", "#1e88e5ff"); set("spacing", "16"); node.props.form_mut().initial_option = node.props.options().first().cloned().unwrap_or_default(); }
                     "pincode" => { set("shape", "Circle"); set("field_w", "56"); set("field_h", "56"); set("inactive", "#e53935ff"); set("selected", "#43a047ff"); set("background", "#fff3e0ff"); set("hint_char", "*"); }
                     "dropdown" => { set("fill", "#fff3e0ff"); set("border_w", "2"); set("icon", "search"); set("icon_color", "#e53935ff"); set("icon_size", "30"); }
                     "checkboxgroup" => { set("border", "#e53935ff"); set("radius", "10"); set("unchecked.color", "#1e88e5ff"); set("unchecked.size", "18"); }
-                    "switch" => { node.props.form.inactive_track_color = crate::model::ColorRef::Custom([0xe5, 0x39, 0x35, 255]); node.props.form.inactive_thumb_color = crate::model::ColorRef::Custom([0x1e, 0x88, 0xe5, 255]); }
+                    "switch" => { node.props.form_mut().inactive_track_color = crate::model::ColorRef::Custom([0xe5, 0x39, 0x35, 255]); node.props.form_mut().inactive_thumb_color = crate::model::ColorRef::Custom([0x1e, 0x88, 0xe5, 255]); }
                     "barcode" => { set("dims", "1D Barcode"); set("fg", "#e53935ff"); set("bg", "#fff3e0ff"); set("w", "260"); set("h", "90"); set("value", "FLOWCRAFT-42"); }
                     "calendar" => { set("color", "#e53935ff"); set("cell_radius", "4"); set("monday", "true"); set("row_h", "34"); set("icon_color", "#1e88e5ff"); }
                     "placepicker" => { set("fill", "#43a047ff"); set("radius", "20"); set("border_w", "2"); set("border", "#1e88e5ff"); set("icon", "search"); set("icon_size", "22"); set("h", "52"); }
                     "expandable" => { set("background", "#fff3e0ff"); set("header_align", "Start"); set("collapsed_icon", "add"); set("expanded_icon", "remove"); set("icon_color", "#e53935ff"); }
                     "chart" => { set("x_title", "Month"); set("y_title", "Sales"); set("x_labels", "true"); set("y_labels", "true"); set("x_interval", "1"); set("y_interval", "2"); set("grid", "true"); set("border", "true"); set("dots", "true"); set("dashed", "true"); set("legend_on", "true"); set("legend", "2026"); set("color", "#e53935ff"); set("thickness", "3"); set("background", "#fff3e0ff"); set("y_title_color", "#1e88e5ff"); }
-                    "transform" => { set("type", "Rotate"); set("rotate", "-12"); let mut t = crate::model::Node::new(crate::model::Kind::Container); t.props.fill = crate::model::ColorRef::Custom([0xe5, 0x39, 0x35, 255]); node.children.push(t); }
+                    "transform" => { set("type", "Rotate"); set("rotate", "-12"); let mut t = crate::model::Node::new(crate::model::Kind::Container); *t.props.fill_mut() = crate::model::ColorRef::Custom([0xe5, 0x39, 0x35, 255]); node.children.push(t); }
                     "googlemap" => { set("map_style", "Night"); set("markers", "Single"); set("marker_color", "Green"); set("traffic", "true"); set("user_location", "true"); set("zoom", "16"); }
                     "staticmap" => { set("style", "Dark"); set("rotation", "30"); set("tilt", "40"); set("marker_color", "#e53935ff"); set("radius", "16"); }
                     "videoplayer" => { set("aspect", "1.6"); set("speed", "true"); }
@@ -331,7 +331,7 @@ pub fn setup(name: &str, app: &mut FlowApp, ctx: &egui::Context) {
                     "pdfviewer" => { set("horizontal", "true"); }
                     "audioplayer" => { set("elevation", "6"); set("duration.color", "#e53935ff"); set("duration.size", "14"); }
                     "youtubeplayer" => { set("mute", "true"); }
-                    "textfield" => { node.props.label = "Email".into(); node.props.hint = "you@example.com".into(); set("label.custom", "true"); set("label.color", "#e53935ff"); set("label.size", "16"); set("hint.custom", "true"); set("hint.color", "#1e88e5ff"); }
+                    "textfield" => { set("label.custom", "true"); set("label.color", "#e53935ff"); set("label.size", "16"); set("hint.custom", "true"); set("hint.color", "#1e88e5ff"); *node.props.label_mut() = "Email".into(); *node.props.hint_mut() = "you@example.com".into(); }
                     _ => {}
                 }
             }
