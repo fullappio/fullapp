@@ -1,0 +1,20 @@
+{
+  "project": "tasks",
+  "device": "Pixel 9",
+  "page": "Page2",
+  "route": "Page2",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 135, "kind": "Column", "rect": [0.0, 54.0, 411.0, 845.0]},
+    {"id": 129, "kind": "Text", "rect": [24.0, 134.0, 363.0, 40.0]},
+    {"id": 130, "kind": "Text", "rect": [24.0, 190.0, 363.0, 20.0]},
+    {"id": 131, "kind": "TextField", "rect": [24.0, 226.0, 363.0, 53.0]},
+    {"id": 132, "kind": "TextField", "rect": [24.0, 295.0, 363.0, 53.0]},
+    {"id": 133, "kind": "Button", "rect": [24.0, 364.0, 363.0, 48.0]},
+    {"id": 134, "kind": "Text", "rect": [24.0, 428.0, 363.0, 20.0]}
+  ]
+}

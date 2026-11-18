@@ -1,0 +1,15 @@
+{
+  "project": "online_actions",
+  "device": "Pixel 9",
+  "page": "ChatRoom",
+  "route": "ChatRoom",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 11, "kind": "Column", "rect": [0.0, 54.0, 411.0, 845.0]},
+    {"id": 9601, "kind": "ChatPage", "rect": [0.0, 54.0, 411.0, 420.0]}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "project": "rendez_vous",
+  "device": "iPhone 18 Pro",
+  "page": "ConfirmationPage",
+  "route": "ConfirmationPage",
+  "missing_pictures": [],
+  "errors": ["'package:flutter/src/rendering/object.dart': Failed assertion: line 2709 pos 12: '!_debugDoingThisLayout': is not true.","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: _RenderLayoutBuilder relayoutBoundary=up5 NEEDS-PAINT","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderConstrainedBox relayoutBoundary=up4 NEEDS-PAINT","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderClipRRect relayoutBoundary=up3 NEEDS-PAINT","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderFlex relayoutBoundary=up2 NEEDS-PAINT","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderPadding relayoutBoundary=up1 NEEDS-PAINT"],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 114, "kind": "Column", "rect": [0.0, 110.0, 402.0, 744.0]},
+    {"id": 158, "kind": "Icon", "rect": [153.0, 202.0, 96.0, 96.0]},
+    {"id": 160, "kind": "Text", "rect": [47.9755859375, 314.0, 306.048828125, 40.0]},
+    {"id": 162, "kind": "Text", "rect": [24.0, 370.0, 354.0, 40.0]},
+    {"id": 349, "kind": "Tooltip", "rect": [201.0, 426.0, 0.0, 0.0]},
+    {"id": 164, "kind": "Button", "rect": [24.0, 442.0, 354.0, 52.0]},
+    {"id": 353, "kind": "SwitchListTile", "rect": [24.0, 510.0, 354.0, 72.0]},
+    {"id": 354, "kind": "Switch", "rect": [171.0, 598.0, 60.0, 48.0]},
+    {"id": 1534, "kind": "Container", "rect": [91.0, 662.0, 220.0, 100.0]}
+  ]
+}

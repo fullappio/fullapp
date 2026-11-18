@@ -63,6 +63,7 @@ mod animations_ui;
 mod custom_editor;
 mod render_check;
 mod canvas_t6;
+mod pages_bench;
 mod yaml_edit;
 mod refactor;
 mod inspector_export;

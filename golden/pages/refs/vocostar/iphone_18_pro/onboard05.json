@@ -1,0 +1,22 @@
+{
+  "project": "vocostar",
+  "device": "iPhone 18 Pro",
+  "page": "onboard05",
+  "route": "Onboard05",
+  "missing_pictures": ["assets/images/logo_vocostar_e471449b8758a5ff.png"],
+  "errors": [],
+  "overflows": [],
+  "absent": [1738,1743,1746],
+  "repeated": [],
+  "boxes": [
+    {"id": 1735, "kind": "Column", "rect": [0.0, 110.0, 402.0, 744.0]},
+    {"id": 1736, "kind": "ConditionalBuilder", "rect": [0.0, 110.0, 200.0, 200.0]},
+    {"id": 1737, "kind": "LottieAnimation", "rect": [0.0, 110.0, 200.0, 200.0]},
+    {"id": 1739, "kind": "ConditionalBuilder", "rect": [0.0, 310.0, 130.1071014404297, 26.0]},
+    {"id": 1740, "kind": "Text", "rect": [0.0, 310.0, 130.1071014404297, 26.0]},
+    {"id": 1744, "kind": "ConditionalBuilder", "rect": [0.0, 336.0, 200.0, 200.0]},
+    {"id": 1745, "kind": "LottieAnimation", "rect": [0.0, 336.0, 200.0, 200.0]},
+    {"id": 1747, "kind": "Column", "rect": [0.0, 536.0, 402.0, 318.0]},
+    {"id": 1748, "kind": "Button", "rect": [15.0, 779.0, 372.0, 60.0]}
+  ]
+}

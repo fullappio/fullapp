@@ -1,0 +1,14 @@
+{
+  "project": "tiny",
+  "device": "Pixel 9",
+  "page": "Page2",
+  "route": "Page2",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [120],
+  "boxes": [
+
+  ]
+}

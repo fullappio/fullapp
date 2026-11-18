@@ -1,0 +1,24 @@
+{
+  "project": "rendez_vous",
+  "device": "iPhone 18 Pro",
+  "page": "MesRendezVousPage",
+  "route": "MesRendezVousPage",
+  "missing_pictures": [],
+  "errors": ["'package:flutter/src/rendering/object.dart': Failed assertion: line 2709 pos 12: '!_debugDoingThisLayout': is not true.","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: _RenderLayoutBuilder relayoutBoundary=up5 NEEDS-PAINT","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderConstrainedBox relayoutBoundary=up4 NEEDS-PAINT","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderClipRRect relayoutBoundary=up3 NEEDS-PAINT","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderFlex relayoutBoundary=up2 NEEDS-PAINT","'package:flutter/src/rendering/box.dart': Failed assertion: line 2251 pos 12: 'hasSize': RenderBox was not laid out: RenderPadding relayoutBoundary=up1 NEEDS-PAINT"],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 173, "kind": "Column", "rect": [0.0, 110.0, 402.0, 744.0]},
+    {"id": 175, "kind": "ListView", "rect": [0.0, 110.0, 402.0, 522.0]},
+    {"id": 177, "kind": "Text", "rect": [16.0, 126.0, 370.0, 29.0]},
+    {"id": 179, "kind": "Card", "rect": [16.0, 167.0, 370.0, 128.0]},
+    {"id": 181, "kind": "ListTile", "rect": [32.0, 183.0, 338.0, 96.0]},
+    {"id": 183, "kind": "Card", "rect": [16.0, 307.0, 370.0, 128.0]},
+    {"id": 185, "kind": "ListTile", "rect": [32.0, 323.0, 338.0, 96.0]},
+    {"id": 187, "kind": "Text", "rect": [16.0, 447.0, 370.0, 29.0]},
+    {"id": 189, "kind": "Card", "rect": [16.0, 488.0, 370.0, 128.0]},
+    {"id": 191, "kind": "ListTile", "rect": [32.0, 504.0, 338.0, 96.0]},
+    {"id": 302, "kind": "Button", "rect": [0.0, 632.0, 80.8421859741211, 40.0]}
+  ]
+}

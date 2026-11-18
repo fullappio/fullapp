@@ -10,7 +10,7 @@
 //! golden/canvas/README.md has the baseline and how to read the scores.
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use crate::model::{Align9, ColorRef, CrossAxis, Kind, MainAxis, Node, Project, SizeMode, TextAlignment, TextOverflowMode};
     use egui::{pos2, vec2, Rect};
     use image::{Rgba, RgbaImage};
@@ -365,7 +365,7 @@ mod tests {
 
     /// The nodes Flutter doesn't build (no box to measure): the pages of a PageView or a TabBar other than the one
     /// shown at first (`PageView` lays out no page past its viewport: no cache extent), with their content.
-    fn unbuilt(root: &Node) -> std::collections::HashSet<u64> {
+    pub(crate) fn unbuilt(root: &Node) -> std::collections::HashSet<u64> {
         let mut out = std::collections::HashSet::new();
         let mut all = vec![];
         walk(root, &mut all);
@@ -1239,11 +1239,17 @@ mod tests {
     /// the safe area off), on a screen of the case's logical size, rasterized at [`DPR`]. As the preview draws it
     /// (Exact mode, like its boxes): the running app, its animations at rest.
     fn render(project: &Project, page: &crate::model::Page, size: [f32; 2]) -> RgbaImage {
+        render_on(project, page, &device(size), size, false, DPR)
+    }
+
+    /// A page drawn by the canvas on `device` (a screen of `size` dp) as the preview draws it, without the frame and
+    /// the status bar, with the safe area when `safe_area`, rasterized at `dpr` (the page bench, golden/pages/, draws
+    /// its pages on phones with their safe area).
+    pub(crate) fn render_on(project: &Project, page: &crate::model::Page, device: &crate::screen::Device, size: [f32; 2], safe_area: bool, dpr: f32) -> RgbaImage {
         use crate::screen::{ScreenArgs, ScreenChrome};
         let ctx = egui::Context::default();
         crate::setup_style(&ctx);
         let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(size[0], size[1]));
-        let device = device(size);
         let mut rt = crate::canvas::editor_runtime(project);
         rt.text_scale = Some(1.0);
         let mut textures: HashMap<egui::TextureId, egui::ColorImage> = HashMap::new();
@@ -1251,13 +1257,13 @@ mod tests {
         // Fonts set in one pass apply from the next.
         for _ in 0..3 {
             let mut input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
-            input.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(DPR);
+            input.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(dpr);
             let out = ctx.run(input, |ctx| {
                 let painter = ctx.layer_painter(egui::LayerId::background());
                 crate::screen::draw_screen(&painter, screen, &ScreenArgs {
-                    chrome: Some(ScreenChrome { frame: false, status_bar: false, safe_area: false }),
+                    chrome: Some(ScreenChrome { frame: false, status_bar: false, safe_area }),
                     project, root: &page.root, page: Some(page), rt: &rt, dark: false, preview: true, time: 0.0, anim_t0: 0.0,
-                    s: 1.0, viewport: vec2(size[0], size[1]), scroll: 0.0, can_go_back: false, device: &device,
+                    s: 1.0, viewport: vec2(size[0], size[1]), scroll: 0.0, can_go_back: false, device,
                 });
             });
             for (id, delta) in &out.textures_delta.set {
@@ -1276,16 +1282,16 @@ mod tests {
             last = Some(out);
         }
         let out = last.unwrap();
-        assert_eq!(out.pixels_per_point, DPR);
+        assert_eq!(out.pixels_per_point, dpr);
         let mut jobs = ctx.tessellate(out.shapes, out.pixels_per_point);
         // Meshes come in points; the rasterizer works in pixels.
         for job in &mut jobs {
-            job.clip_rect = Rect::from_min_max(job.clip_rect.min * DPR, job.clip_rect.max * DPR);
+            job.clip_rect = Rect::from_min_max(job.clip_rect.min * dpr, job.clip_rect.max * dpr);
             if let egui::epaint::Primitive::Mesh(mesh) = &mut job.primitive {
-                for v in &mut mesh.vertices { v.pos = pos2(v.pos.x * DPR, v.pos.y * DPR); }
+                for v in &mut mesh.vertices { v.pos = pos2(v.pos.x * dpr, v.pos.y * dpr); }
             }
         }
-        crate::audit::rasterize(&jobs, &textures, (size[0] * DPR).round() as u32, (size[1] * DPR).round() as u32).expect("rasterize")
+        crate::audit::rasterize(&jobs, &textures, (size[0] * dpr).round() as u32, (size[1] * dpr).round() as u32).expect("rasterize")
     }
 
     // ------------------------------------------------------------------ comparison
@@ -1356,17 +1362,17 @@ mod tests {
         (hit, total)
     }
 
-    struct Score {
+    pub(crate) struct Score {
         /// Pixels within [`TOLERANCE`], over the whole image.
-        pixels: f64,
+        pub(crate) pixels: f64,
         /// The same over the pixels that are content in either image.
-        content: f64,
+        pub(crate) content: f64,
         /// Regions of each colour (bounding boxes, IoU), both ways.
-        layout: f64,
+        pub(crate) layout: f64,
         boxes: Vec<(Bounds, bool)>,
     }
 
-    fn compare(reference: &RgbaImage, canvas: &RgbaImage, background: [u8; 3]) -> Score {
+    pub(crate) fn compare(reference: &RgbaImage, canvas: &RgbaImage, background: [u8; 3]) -> Score {
         let (w, h) = (reference.width() as i32, reference.height() as i32);
         let at = |img: &RgbaImage, x: i32, y: i32| if x < img.width() as i32 && y < img.height() as i32 { *img.get_pixel(x as u32, y as u32) } else { Rgba([255, 0, 255, 255]) };
         let (mut same, mut content, mut content_same) = (0u64, 0u64, 0u64);
@@ -1517,7 +1523,7 @@ mod tests {
     }
 
     impl BoxScore {
-        fn percent(&self) -> f64 {
+        pub(crate) fn percent(&self) -> f64 {
             if self.total > 0 { 100.0 * self.matched as f64 / self.total as f64 } else { 100.0 }
         }
     }
@@ -1540,13 +1546,13 @@ mod tests {
         score
     }
 
-    fn rect_text(r: &[f64; 4]) -> String {
+    pub(crate) fn rect_text(r: &[f64; 4]) -> String {
         let n = |v: f64| { let s = format!("{v:.2}"); s.trim_end_matches('0').trim_end_matches('.').to_string() };
         format!("{},{} {}×{}", n(r[0]), n(r[1]), n(r[2]), n(r[3]))
     }
 
     /// The worst offenders of a case, at most `count`: `id Kind expected → got`.
-    fn offenders_text(score: &BoxScore, count: usize) -> String {
+    pub(crate) fn offenders_text(score: &BoxScore, count: usize) -> String {
         score.offenders.iter().take(count).map(|o| format!("{} {} {} → {}", o.id, o.kind, rect_text(&o.expected),
             o.got.as_ref().map_or("absent".to_string(), rect_text))).collect::<Vec<_>>().join(" ; ")
     }
@@ -1637,7 +1643,7 @@ mod tests {
     /// The reference, the canvas and their differences side by side: in the third, the reference faded, the pixels
     /// past the tolerance in red (darker for a larger difference), the reference's regions in green and the
     /// canvas's in magenta.
-    fn heatmap(reference: &RgbaImage, canvas: &RgbaImage, score: &Score) -> RgbaImage {
+    pub(crate) fn heatmap(reference: &RgbaImage, canvas: &RgbaImage, score: &Score) -> RgbaImage {
         let (w, h) = (reference.width(), reference.height());
         let gap = 8;
         let mut out = RgbaImage::from_pixel(w * 3 + gap * 2, h, Rgba([40, 40, 40, 255]));
