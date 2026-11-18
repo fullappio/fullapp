@@ -63,14 +63,20 @@ pub(crate) mod tests {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/projects");
         let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
         files.sort();
+        // The built-in projects first: their widgets take new ids, from a counter that reading a project file moves
+        // past that file's ids. Made after the files, their ids (the reference boxes' keys) changed with any test
+        // project (replacing vocostar.json shifted every box of sample and custom_sample).
+        let built_in = [
+            ("sample".to_string(), crate::model::project_from_template("Travel App", "My App")),
+            ("kitchen_sink".to_string(), crate::codegen::kitchen_sink()),
+            ("custom_sample".to_string(), crate::custom::sample_project()),
+        ];
         let mut out: Vec<(String, Project)> = files.iter().map(|f| {
             let text = std::fs::read_to_string(f).unwrap();
             let project = crate::model::project_from_json(&text).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
             (f.file_stem().unwrap().to_string_lossy().to_string(), project)
         }).collect();
-        out.push(("sample".into(), crate::model::project_from_template("Travel App", "My App")));
-        out.push(("kitchen_sink".into(), crate::codegen::kitchen_sink()));
-        out.push(("custom_sample".into(), crate::custom::sample_project()));
+        out.extend(built_in);
         // `PAGES_ONLY=medica,travel_app`: those projects only (while working on them).
         if let Some(only) = std::env::var("PAGES_ONLY").ok().filter(|v| !v.trim().is_empty()) {
             let only: Vec<&str> = only.split(',').map(str::trim).collect();
