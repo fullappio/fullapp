@@ -64,6 +64,11 @@ const CALLBACK_KEYS: &[u16] = &[
     395, 401,
 ];
 
+/// Whether a property is a double or a colour (`RiveCoreContext.coreType`).
+pub fn is_double_or_color(key: u64) -> bool {
+    u16::try_from(key).is_ok_and(|k| DOUBLE_KEYS.binary_search(&k).is_ok() || COLOR_KEYS.binary_search(&k).is_ok())
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Field { Uint, Str, Double, Color, Bool, Callback }
 

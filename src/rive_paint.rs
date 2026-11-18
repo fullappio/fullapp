@@ -35,6 +35,8 @@
 
 mod constraints;
 mod images;
+mod machine;
+mod nested;
 
 use crate::rive_file::Prop;
 use constraints::{st, stm};
@@ -138,6 +140,24 @@ const DRAWABLES: &[u64] = &[SHAPE, NESTED_ARTBOARD, IMAGE, TEXT];
 const VERTICES: &[u64] = &[STRAIGHT_VERTEX, CUBIC_DETACHED, CUBIC_ASYMMETRIC, CUBIC_MIRRORED];
 const KEYFRAMES: &[u64] = &[KEYFRAME_DOUBLE, KEYFRAME_COLOR, KEYFRAME_ID, KEYFRAME_BOOL, KEYFRAME_STRING, KEYFRAME_CALLBACK, KEYFRAME_UINT];
 
+/// The colour fields (`RiveCoreContext.colorType`).
+const COLOR_DEFAULT_KEYS: &[u64] = &[37, 38, 88, 555, 638, 651];
+
+/// The initial value of a double field (`*InitialValue` of the generated bases; 0 for the others).
+fn default_double(key: u64) -> f64 {
+    match key {
+        16 | 17 | 18 | 46 | 47 | 58 | 66 | 96 | 99 | 104 | 107 | 172 | 199 | 292 | 318 | 324 | 330 | 331 | 334 | 336 | 340 | 406 | 407 | 522
+        | 523 | 530 => 1.0,
+        63 | 337 => 0.42,
+        65 | 339 => 0.58,
+        123 | 124 | 127 | 307 | 308 | 380 | 381 => 0.5,
+        177 | 297 | 305 | 306 => 100.0,
+        274 => 12.0,
+        370 => -1.0,
+        _ => 0.0,
+    }
+}
+
 /// `circleConstant` (rive_common math).
 const CIRCLE_CONSTANT: f64 = 0.552284749831;
 
@@ -154,6 +174,8 @@ pub struct Board {
     animations: Vec<Animation>,
     /// The file's assets.
     assets: Arc<images::Assets>,
+    /// Each animation's object id to its index in `animations`.
+    anim_ids: HashMap<usize, usize>,
 }
 
 #[derive(Clone)]
@@ -164,7 +186,7 @@ struct Obj {
 
 enum Animation {
     Linear(Linear),
-    Machine(String),
+    Machine(Box<machine::Machine>),
 }
 
 struct Linear {
@@ -243,6 +265,8 @@ pub fn import(objects: Vec<crate::rive_file::Object>) -> Riv {
     let mut boards: Vec<Board> = vec![];
     // The latest importers of their kinds (the import stack keeps one per type).
     let (mut linear, mut keyed, mut keyed_prop): (Option<usize>, bool, bool) = (None, false, false);
+    // The state machine being imported (its index in the artboard's animations).
+    let mut machine: Option<usize> = None;
     let mut assets = images::Assets::default();
     // The latest FileAssetImporter's asset (None for an asset already listed).
     let mut asset: Option<Option<usize>> = None;
@@ -263,8 +287,8 @@ pub fn import(objects: Vec<crate::rive_file::Object>) -> Riv {
             _ => {}
         }
         if kind == ARTBOARD {
-            boards.push(Board { name: String::new(), objects: vec![], animations: vec![], assets: Arc::default() });
-            (linear, keyed, keyed_prop) = (None, false, false);
+            boards.push(Board { name: String::new(), objects: vec![], animations: vec![], assets: Arc::default(), anim_ids: HashMap::new() });
+            (linear, keyed, keyed_prop, machine) = (None, false, false, None);
         }
         let Some(board) = boards.last_mut() else { continue };
         if !MADE.contains(&kind) {
@@ -280,6 +304,8 @@ pub fn import(objects: Vec<crate::rive_file::Object>) -> Riv {
             }
             LINEAR_ANIMATION => {
                 let name = match props.get(&55) { Some(Prop::Str(s)) => s.clone(), _ => String::new() };
+                board.anim_ids.insert(board.objects.len() - 1, board.animations.len());
+                machine = None;
                 board.animations.push(Animation::Linear(Linear {
                     name,
                     fps: uint_of(&props, 56, 60) as f64,
@@ -297,7 +323,10 @@ pub fn import(objects: Vec<crate::rive_file::Object>) -> Riv {
             }
             STATE_MACHINE => {
                 let name = match props.get(&55) { Some(Prop::Str(s)) => s.clone(), _ => String::new() };
-                board.animations.push(Animation::Machine(name));
+                board.anim_ids.insert(board.objects.len() - 1, board.animations.len());
+                machine = Some(board.animations.len());
+                (linear, keyed, keyed_prop) = (None, false, false);
+                board.animations.push(Animation::Machine(Box::new(machine::Machine::new(name))));
             }
             KEYED_OBJECT => {
                 if let Some(Animation::Linear(l)) = linear.and_then(|i| board.animations.get_mut(i)) {
@@ -340,12 +369,23 @@ pub fn import(objects: Vec<crate::rive_file::Object>) -> Riv {
                     }
                 }
             }
-            _ => {}
+            k => {
+                if let Some(Animation::Machine(m)) = machine.and_then(|i| board.animations.get_mut(i)) {
+                    m.add(k, &props);
+                }
+            }
         }
     }
     let assets = Arc::new(assets);
     for b in &mut boards {
         b.assets = assets.clone();
+        // A state or a blend animation names a linear animation.
+        let linear: Vec<bool> = b.animations.iter().map(|a| matches!(a, Animation::Linear(_))).collect();
+        for a in &mut b.animations {
+            if let Animation::Machine(m) = a {
+                m.resolve(&linear);
+            }
+        }
         for a in &mut b.animations {
             if let Animation::Linear(l) = a {
                 for k in &mut l.keyed {
@@ -391,7 +431,7 @@ fn setup<'a>(riv: &'a Riv, spec: &Spec) -> Option<(&'a Board, Vec<Controller>)> 
     }
     let names: Vec<&str> = spec.animations.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
     let (names, one_shot, autoplay) = if names.is_empty() {
-        let first = match &board.animations[0] { Animation::Linear(l) => l.name.as_str(), Animation::Machine(n) => n.as_str() };
+        let first = match &board.animations[0] { Animation::Linear(l) => l.name.as_str(), Animation::Machine(m) => m.name.as_str() };
         (vec![first], false, true)
     } else {
         (names, spec.once, spec.autoplay)
@@ -572,16 +612,44 @@ impl<'a> Pose<'a> {
 
     /// `LinearAnimation.apply(time, mix: 1)`: each keyed property of each keyed object that resolves.
     fn apply(&mut self, l: &Linear, time: f64) {
+        self.apply_mix(l, time, 1.0);
+    }
+
+    /// `LinearAnimation.apply(time, mix)`: a double or a colour moves from its current value towards the keyed one by
+    /// `mix` (`value × (1 - mix) + keyed × mix`, `Color.lerp`), anything else takes the keyed value.
+    fn apply_mix(&mut self, l: &Linear, time: f64, mix: f64) {
         let time = if l.quantize { (time * l.fps).floor() / l.fps } else { time };
         for k in &l.keyed {
             if self.board.objects.get(k.object).is_none_or(|o| o.is_none()) {
                 continue;
             }
             for p in &k.props {
-                if let Some(v) = self.keyed_value(p, time) {
-                    self.vals[k.object].insert(p.key, v);
-                }
+                let Some(v) = self.keyed_value(p, time) else { continue };
+                let v = if mix == 1.0 {
+                    v
+                } else {
+                    match (v, self.current(k.object, p.key)) {
+                        (Prop::Double(to), Prop::Double(from)) => Prop::Double((from as f64 * (1.0 - mix) + to as f64 * mix) as f32),
+                        (Prop::Color(to), Prop::Color(from)) => Prop::Color(lerp_color(from, to, mix)),
+                        (v, _) => v,
+                    }
+                };
+                self.vals[k.object].insert(p.key, v);
             }
+        }
+    }
+
+    /// A property's current value: the value set, else the default of its field (`*InitialValue`).
+    fn current(&self, id: usize, key: u64) -> Prop {
+        if let Some(v) = self.vals.get(id).and_then(|p| p.get(&key)) {
+            return v.clone();
+        }
+        match key {
+            37 => Prop::Color(0xFF747474),
+            38 => Prop::Color(0xFFFFFFFF),
+            555 | 638 => Prop::Color(0xFF1D1D1D),
+            k if COLOR_DEFAULT_KEYS.contains(&k) => Prop::Color(0),
+            _ => Prop::Double(default_double(key) as f32),
         }
     }
 
@@ -851,6 +919,8 @@ struct Scene<'a> {
     follow_paths: HashMap<usize, Path>,
     /// Each layout component's bounds placed by Yoga (left, top, width, height in its parent's space).
     layout: HashMap<usize, (f64, f64, f64, f64)>,
+    /// Each nested artboard's mounted artboard, as it is drawn.
+    nested: HashMap<usize, Box<Scene<'a>>>,
     opacity: Vec<f64>,
     /// Each path's own geometry (in its space) when it builds.
     path_geometry: HashMap<usize, Path>,
@@ -887,6 +957,7 @@ impl<'a> Scene<'a> {
             world: vec![IDENTITY; n],
             follow_paths: HashMap::new(),
             layout: HashMap::new(),
+            nested: HashMap::new(),
             opacity: vec![1.0; n],
             path_geometry: HashMap::new(),
             shape_paths: HashMap::new(),
@@ -1481,6 +1552,7 @@ impl<'a> Scene<'a> {
             match self.pose.kind(d) {
                 Some(SHAPE) => self.draw_shape(canvas, d),
                 Some(IMAGE) => self.draw_image(canvas, d),
+                Some(NESTED_ARTBOARD) => self.draw_nested(canvas, d),
                 _ => {}
             }
         }
@@ -1729,25 +1801,52 @@ fn alignment(fit: &str, frame: (f64, f64), content: (f64, f64)) -> Mat {
     [sx, 0.0, 0.0, sy, fw / 2.0 - cw / 2.0 * sx, fh / 2.0 - ch / 2.0 * sy]
 }
 
-/// The pose of the board after `elapsed` seconds (None: the first frame), and whether an animation is still playing.
-fn posed<'a>(board: &'a Board, controllers: &[Controller], elapsed: Option<f64>) -> (Scene<'a>, bool) {
+/// The frames the app draws until `elapsed` seconds of play: the first advances by 0 (a nested state machine has only
+/// left its entry state when it shows: measured against `flutter test`), then a frame each 1/60 s; the last one shows
+/// the time `elapsed` (the controllers apply before they advance) and advances its nested artboards one frame
+/// further.
+pub fn frames(elapsed: Option<f64>) -> Vec<f64> {
+    let mut out = vec![0.0];
+    let Some(e) = elapsed.filter(|e| *e > 0.0) else { return out };
+    const STEP: f64 = 1.0 / 60.0;
+    let n = (e / STEP).floor() as usize;
+    out.extend(std::iter::repeat_n(STEP, n));
+    let rest = e - n as f64 * STEP;
+    if rest > 1e-9 {
+        out.push(rest);
+    }
+    out.push(STEP);
+    out
+}
+
+/// The controllers' animations at `shown` seconds over the file's values, then the joysticks: the values the update
+/// of that frame starts from, and whether an animation is still playing.
+fn pose_at<'a>(board: &'a Board, controllers: &[Controller], shown: f64) -> (Pose<'a>, bool) {
     let mut pose = Pose::new(board);
     let mut playing = false;
     for c in controllers {
         let Animation::Linear(l) = &board.animations[c.animation] else { continue };
-        let (time, going) = local_time(l, elapsed.unwrap_or(0.0), c.one_shot);
+        let (time, going) = local_time(l, shown, c.one_shot);
         playing |= going;
         pose.apply(l, time);
     }
-    // Artboard.advanceInternal: the joysticks after the controllers, before the update when none has a handle
-    // (`canPreApplyJoysticks`), else after it, each one with a handle after another update.
+    (apply_joysticks(pose), playing)
+}
+
+/// Artboard.advanceInternal: the joysticks after the controllers, before the update when none has a handle
+/// (`canPreApplyJoysticks`), else after it, each one with a handle after another update.
+fn apply_joysticks(mut pose: Pose) -> Pose {
+    let board = pose.board;
     let joysticks: Vec<usize> = (0..board.objects.len()).filter(|j| pose.kind(*j) == Some(JOYSTICK)).collect();
+    if joysticks.is_empty() {
+        return pose;
+    }
     let handle = |pose: &Pose, j: usize| usize::try_from(pose.uint(j, 313, -1)).ok().filter(|h| pose.kind(*h).is_some_and(|k| TRANSFORMS.contains(&k)));
     if joysticks.iter().all(|j| handle(&pose, *j).is_none()) {
         for &j in &joysticks {
             joystick(&mut pose, j);
         }
-        return (Scene::build(pose), playing);
+        return pose;
     }
     let mut scene = Scene::build(pose);
     for &j in &joysticks {
@@ -1759,7 +1858,33 @@ fn posed<'a>(board: &'a Board, controllers: &[Controller], elapsed: Option<f64>)
         }
         joystick(&mut scene.pose, j);
     }
-    (Scene::build(scene.pose), playing)
+    scene.pose
+}
+
+/// The scene the last of `frames` draws (see `frames`), with its nested artboards played frame by frame, and
+/// whether an animation is still playing.
+fn posed<'a>(riv: &'a Riv, board: &'a Board, controllers: &[Controller], frames: &[f64]) -> (Scene<'a>, bool) {
+    let shown: f64 = frames[..frames.len().saturating_sub(1)].iter().sum();
+    let (pose, playing) = pose_at(board, controllers, shown);
+    let ids = nested::nested_artboards(&pose);
+    if ids.is_empty() {
+        return (Scene::build(pose), playing);
+    }
+    let mut mounted: Vec<(usize, nested::Mounted)> = ids.iter().filter_map(|&id| nested::Mounted::mount(riv, &pose, id, 0).map(|m| (id, m))).collect();
+    let mut t = 0.0;
+    for &dt in frames {
+        let (frame, _) = pose_at(board, controllers, t);
+        for (id, m) in &mut mounted {
+            m.advance(&frame, *id, dt);
+        }
+        t += dt;
+    }
+    let mut scene = Scene::build(pose);
+    for (id, m) in &mounted {
+        let inner = m.scene(&scene, *id);
+        scene.nested.insert(*id, Box::new(inner));
+    }
+    (scene, playing || !mounted.is_empty())
 }
 
 /// A joystick's animations (`Joystick.onAdded`: indices into `artboard.animations`, linear ones).
@@ -1807,8 +1932,13 @@ fn render(canvas: &skia_safe::Canvas, scene: &Scene, size: (f64, f64), fit: &str
 /// The artboard drawn into `px` × `py` pixels (premultiplied RGBA), the box of logical `size` at pixel `off` scaled
 /// by `k`; None when the app shows nothing (see `setup`). Also whether an animation is still playing.
 pub fn raster(riv: &Riv, spec: &Spec, elapsed: Option<f64>, size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
+    raster_frames(riv, spec, &frames(elapsed), size, k, off, px)
+}
+
+/// `raster` after the frames given (each one's time advanced).
+pub fn raster_frames(riv: &Riv, spec: &Spec, frames: &[f64], size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
     let (board, controllers) = setup(riv, spec)?;
-    let (scene, playing) = posed(board, &controllers, elapsed);
+    let (scene, playing) = posed(riv, board, &controllers, frames);
     // An sRGB surface, as the engine's: an image with another colour profile is converted as it is sampled.
     let info = ImageInfo::new((px.0 as i32, px.1 as i32), ColorType::RGBA8888, AlphaType::Premul, Some(skia_safe::ColorSpace::new_srgb()));
     let mut surface = skia_safe::surfaces::raster(&info, None, None)?;
@@ -1925,7 +2055,7 @@ mod tests {
         assert_eq!(board.name, "New Artboard");
         // No animation named: the artboard's first ("idle"), a SimpleAnimation.
         assert_eq!(controllers.len(), 1);
-        let (scene, _) = posed(board, &controllers, None);
+        let (scene, _) = posed(&riv, board, &controllers, &frames(None));
         // The 12 shapes of the file, drawn (the DrawRules moves one before its target).
         assert_eq!(scene.shapes().len(), 12);
         // The artboard's white fill, the first shape's SolidColor.
@@ -2004,9 +2134,9 @@ mod tests {
         assert_eq!(shapes, vec![0, 1]);
     }
 
-    fn compare(riv: &Riv, spec: &Spec, elapsed: Option<f64>, reference: &image::RgbaImage) -> (Vec<u8>, f64, f64) {
+    fn compare(riv: &Riv, spec: &Spec, frames: &[f64], reference: &image::RgbaImage) -> (Vec<u8>, f64, f64) {
         let (w, h) = (reference.width() as usize, reference.height() as usize);
-        let (ours, _) = raster(riv, spec, elapsed, (w as f64, h as f64), 1.0, (0.0, 0.0), (w, h)).unwrap();
+        let (ours, _) = raster_frames(riv, spec, frames, (w as f64, h as f64), 1.0, (0.0, 0.0), (w, h)).unwrap();
         let mut diff = 0u64;
         let mut off = 0usize;
         for (a, b) in ours.chunks(4).zip(reference.as_raw().chunks(4)) {
@@ -2031,7 +2161,7 @@ mod tests {
         let riv = file("rocket.riv");
         for (name, fit) in [("rocket_contain.png", "contain"), ("rocket_cover_wide.png", "cover")] {
             let reference = image::open(dir.join(name)).unwrap().to_rgba8();
-            let (_, mean, off) = compare(&riv, &spec(fit), None, &reference);
+            let (_, mean, off) = compare(&riv, &spec(fit), &frames(None), &reference);
             // Anti-aliased edges differ a little (Skia here, the engine of flutter_tester there).
             assert!(mean < 0.5 && off < 0.01, "{name}: mean channel difference {mean:.3}, {:.2} % of pixels off by more than 16", off * 100.0);
         }
@@ -2052,8 +2182,19 @@ mod tests {
             let animations = if f[2] == "-" { "" } else { f[2] };
             let spec = Spec { artboard: f[1], animations, once: f[3] == "once", autoplay: f[4] == "true", fit: f[5] };
             let reference = image::open(dir.join(format!("{}.png", f[8]))).unwrap().to_rgba8();
-            let elapsed = f.get(9).and_then(|t| t.parse::<f64>().ok());
-            let (ours, mean, off) = compare(&riv, &spec, elapsed, &reference);
+            // `|shown|total|step`: the bench pumped frames of `step` ms until `total` seconds after the first.
+            let total = f.get(10).and_then(|t| t.parse::<f64>().ok());
+            let step = f.get(11).and_then(|t| t.parse::<f64>().ok()).unwrap_or(16.0) / 1000.0;
+            let mut frames = vec![0.0];
+            if let Some(total) = total {
+                let mut done = 0.0;
+                while total - done > 1e-9 {
+                    let d = step.min(total - done);
+                    frames.push(d);
+                    done += d;
+                }
+            }
+            let (ours, mean, off) = compare(&riv, &spec, &frames, &reference);
             // Side by side on grey: the reference, ours, their difference × 4.
             let (w, h) = (reference.width(), reference.height());
             let mut sbs = image::RgbaImage::new(w * 3, h);
