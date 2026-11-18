@@ -62,7 +62,8 @@ PAGES_BASELINE=update golden/pages/run.sh --compare   # réécrit baseline.tsv (
 d'ici) ; dans chaque app `flutter pub get --offline` et `flutter test --update-goldens` (écrit
 `refs/<projet>/<appareil>/<page>.png` et `.json`) ; `cargo test pages_bench::tests::pages_bench -- --ignored
 --nocapture` (le canevas et les tableaux). Sorties dans `target/pages/out/` : `canvas/`, `diff/` (app | canevas |
-différences, comme T6), `boxes/`, `pages.md`.
+différences, comme T6), `boxes/`, `pages.md`. Les apps de `target/pages/` (≈ 1,2 Go avec leurs `.dart_tool`) sont
+supprimées par `scripts/menage.sh` ; `run.sh` les refait (`pub get --offline`).
 
 ## Les références
 
