@@ -92,7 +92,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let style_id = match ws::text(p, k, "style").as_str() { "Dark" => "dark-v11", "Streets" => "streets-v12", "Outdoors" => "outdoors-v12", "Satellite" => "satellite-v9", _ => "light-v11" };
     // A coordinate emptied is the row's default.
     let coordinate = |key: &str| var(key).unwrap_or_else(|| Some(ws::text(p, k, key).trim().to_string()).filter(|s| !s.is_empty())
-        .unwrap_or_else(|| ws::raw(&crate::model::Props::default(), k, key)));
+        .unwrap_or_else(|| ws::raw(&crate::model::WidgetProps::default(), k, key)));
     let (lat, lng) = (coordinate("lat"), coordinate("lng"));
     let marker_url = ws::text(p, k, "marker_url");
     let marker = if let Some(url) = crate::bindings::dart_value(g.project, p, "marker_url") {

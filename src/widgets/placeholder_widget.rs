@@ -30,7 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 static PROPS: [PropSpec; 1] = [
     PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "the colour of the empty box on the canvas; not exported; null: none", binding: Some("color"),
-        fields: &["color"], get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("color", v)?; Ok(()) } },
+        fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) } },
 ];
 
 /// The Placeholder Properties section: Color ⚙.
@@ -39,7 +39,7 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme) = (ctx.kind, ctx.id, ctx.theme);
     let p = &mut *ctx.props;
-    crate::bindings::row(ui, "Color", k, id, ctx.bindings, ctx.choices, |ui| color_field(ui, ("ph", id), &mut p.color, theme, false));
+    crate::bindings::row(ui, "Color", k, id, ctx.bindings, ctx.choices, |ui| color_field(ui, ("ph", id), p.color_mut(), theme, false));
 }
 
 /// The child's code, or `Container(),` when empty.
@@ -80,13 +80,13 @@ mod tests {
         p.pages[0].root.children.push(slot);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "color": "#123456" })).unwrap();
-        assert_eq!(p.pages[0].root.find(id).unwrap().props.color, ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]));
+        assert_eq!(*p.pages[0].root.find(id).unwrap().props.color(), ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("          children: <Widget>[\n            Container(),\n          ],"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!(&view["props"]["color"], &json!("#123456"));
         set(&mut p, json!({ "color": null })).unwrap();
-        assert_eq!(p.pages[0].root.find(id).unwrap().props.color, ColorRef::None);
+        assert_eq!(*p.pages[0].root.find(id).unwrap().props.color(), ColorRef::None);
         assert!(set(&mut p, json!({ "color": 3 })).is_err());
     }
 }

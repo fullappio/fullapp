@@ -30,7 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 static PROPS: [PropSpec; 1] = [
     PropSpec { name: "spacing", label: "Spacing", ty: PropType::Number, optional: false, help: "the space between its children (a SizedBox between them); 0: none",
-        binding: Some("spacing"), fields: &["spacing"], get: |p| json!(p.spacing), set: |p, v| { p.spacing = from("spacing", v)?; Ok(()) } },
+        binding: Some("spacing"), fields: &["spacing"], get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("spacing", v)?; Ok(()) } },
 ];
 
 /// The Form Validation Properties section: Spacing ⚙ as a slider.
@@ -40,7 +40,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, choices) = (ctx.kind, ctx.id, ctx.choices);
     let p = &mut *ctx.props;
     crate::bindings::row(ui, "Spacing", k, id, ctx.bindings, choices, |ui| {
-        ui.add(egui::Slider::new(&mut p.spacing, 0.0..=40.0));
+        ui.add(egui::Slider::new(p.spacing_mut(), 0.0..=40.0));
     });
 }
 
@@ -49,7 +49,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// call written at `ind`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let sep = (p.spacing > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox(height: {:.1})", g.number(p, "spacing", p.spacing)));
+    let sep = (p.spacing() > 0.0 || p.bindings.contains_key("spacing")).then(|| format!("SizedBox(height: {:.1})", g.number(p, "spacing", p.spacing())));
     let column = Call::new("Column").inline("mainAxisSize: MainAxisSize.min").inline("crossAxisAlignment: CrossAxisAlignment.stretch").children(g.children_block(n, ind + 1, sep));
     Call::new("Form").arg("key", format!("_ffFormKeys['{}'] ??= GlobalKey<FormState>()", n.id)).arg("autovalidateMode", "AutovalidateMode.disabled").arg_call("child", column)
 }
@@ -64,8 +64,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let kids = cx.children(n);
     let mut children = Vec::with_capacity(kids.len() * 2);
     for (i, k) in kids.into_iter().enumerate() {
-        if i > 0 && p.spacing > 0.0 {
-            children.push(compose::sized_box(&mut cx.tree, None, Some(p.spacing as f64), None));
+        if i > 0 && p.spacing() > 0.0 {
+            children.push(compose::sized_box(&mut cx.tree, None, Some(p.spacing() as f64), None));
         }
         children.push(k);
     }

@@ -21,7 +21,7 @@ use super::panel::{Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{camel, dart_str, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Project, Props, VarType};
+use crate::model::{Kind, Node, Project, WidgetProps, VarType};
 use egui::{RichText, Ui};
 use crate::widget_specs::{h, r, F, R};
 
@@ -227,7 +227,7 @@ fn marker_image(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 /// The markers' picture with Marker Icon "Asset" (none while it has no image): a project asset.
-pub fn marker_image_source(p: &Props) -> Option<String> {
+pub fn marker_image_source(p: &WidgetProps) -> Option<String> {
     use crate::widget_specs::text;
     let image = text(p, Kind::GoogleMap, "marker_image").trim().to_string();
     (text(p, Kind::GoogleMap, "marker_icon") == "Asset" && !image.is_empty()).then_some(image)
@@ -235,7 +235,7 @@ pub fn marker_image_source(p: &Props) -> Option<String> {
 
 /// The LatLng markers typed in the marker source (widget_specs.rs before the registry) ("lat, lng" a line, in range), by Num Markers and Marker Type: the
 /// first one only for a single marker.
-pub fn map_markers(p: &Props) -> Vec<(f64, f64)> {
+pub fn map_markers(p: &WidgetProps) -> Vec<(f64, f64)> {
     use crate::widget_specs::text;
     let k = Kind::GoogleMap;
     if text(p, k, "marker_type") != "LatLng" { return vec![]; }
@@ -279,7 +279,7 @@ pub(crate) fn document_source(project: &Project, b: &crate::bindings::Binding) -
 /// Document markers (Marker Type Document, Num Markers not None): the List<LatLng> expression of the bound documents,
 /// read through the first LatLng field of their collection (a Firestore GeoPoint, `ffLatLngOf`); Err(the widget's error)
 /// when unset or unreadable; None for markers of another type or none.
-pub fn document_markers(project: &Project, p: &Props) -> Option<Result<String, String>> {
+pub fn document_markers(project: &Project, p: &WidgetProps) -> Option<Result<String, String>> {
     use crate::widget_specs as ws;
     let k = Kind::GoogleMap;
     let multiple = match ws::text(p, k, "markers").as_str() { "Single" => false, "Multiple" => true, _ => return None };
@@ -318,7 +318,7 @@ fn rules(project: &Project, n: &Node) -> Vec<(u8, String)> {
 
 /// The markers as a List<LatLng> expression: typed coordinates, an app state LatLng variable, an app state data type
 /// variable's first LatLng field, or Firestore documents (`document_markers`).
-fn markers_code(project: &Project, p: &Props) -> String {
+fn markers_code(project: &Project, p: &WidgetProps) -> String {
     use crate::widget_specs as ws;
     let k = Kind::GoogleMap;
     let literal = || format!("[{}]", map_markers(p).iter().map(|(lat, lng)| format!("LatLng({lat:?}, {lng:?})")).collect::<Vec<_>>().join(", "));

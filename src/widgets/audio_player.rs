@@ -103,13 +103,15 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     // No Styling row in the panel (right/strips/audioplayer): the title is never italic, underlined or struck through.
     let mut title = p.clone();
-    (title.italic, title.underline, title.button.strikethrough) = (false, false, false);
+    *title.italic_mut() = false;
+    *title.underline_mut() = false;
+    title.button_mut().strikethrough = false;
     let mut c = Call::new("FFAudioPlayer")
         .one_line()
         .arg("url", g.spec_text(p, k, "path"))
         .arg("isAsset", (ws::text(p, k, "source") == "Asset").to_string())
         .arg("title", g.spec_text(p, k, "title"))
-        .arg("titleStyle", g.text_style_code(&title, if p.style.is_empty() { "Title Large" } else { &p.style }))
+        .arg("titleStyle", g.text_style_code(&title, if p.style().is_empty() { "Title Large" } else { p.style() }))
         .arg("elevation", format!("{:.1}", g.number(p, "elevation", ws::num(p, k, "elevation"))))
         .arg("durationTextStyle", g.spec_style(p, k, "duration"));
     for (key, arg) in [("fill", "fillColor"), ("button", "playbackButtonColor"), ("active", "activeTrackColor"), ("inactive", "inactiveTrackColor")] {
@@ -150,9 +152,11 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let title = cx.rt.resolve(&ws::text(p, k, "title"));
     if !title.is_empty() {
         let mut props = p.clone();
-        (props.italic, props.underline, props.button.strikethrough) = (false, false, false);
-        if props.style.is_empty() {
-            props.style = "Title Large".into();
+        *props.italic_mut() = false;
+        *props.underline_mut() = false;
+        props.button_mut().strikethrough = false;
+        if props.style().is_empty() {
+            *props.style_mut() = "Title Large".into();
         }
         kids.push(reserved::text(cx, &props, title));
     }
@@ -170,9 +174,11 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let mut slider = Node::new(crate::model::Kind::Slider);
     slider.id = n.id;
     slider.children.clear();
-    (slider.props.min, slider.props.max, slider.props.value) = (0.0, 1.0, 0.0);
-    slider.props.color = color("active").unwrap_or(crate::model::ColorRef::Custom([0x67, 0x50, 0xA4, 0xFF]));
-    slider.props.form.inactive_color = color("inactive").unwrap_or(crate::model::ColorRef::Custom([0xE8, 0xDE, 0xF8, 0xFF]));
+    *slider.props.min_mut() = 0.0;
+    *slider.props.max_mut() = 1.0;
+    *slider.props.value_mut() = 0.0;
+    *slider.props.color_mut() = color("active").unwrap_or(crate::model::ColorRef::Custom([0x67, 0x50, 0xA4, 0xFF]));
+    slider.props.form_mut().inactive_color = color("inactive").unwrap_or(crate::model::ColorRef::Custom([0xE8, 0xDE, 0xF8, 0xFF]));
     let slider = super::slider::build(cx, &slider);
     let slider = compose::expanded(&mut cx.tree, 1, slider);
     let span = style::dart_span(cx, call.get("durationTextStyle").unwrap_or(""), "00:00 / 00:00".into(), style::BODY_MEDIUM);
@@ -249,10 +255,10 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
         let mut audio = Node::new(Kind::AudioPlayer);
         audio.props.spec.insert("background".into(), "Enabled".into());
-        audio.props.text_align = crate::model::TextAlignment::Center;
-        audio.props.text_overflow = Some(crate::model::TextOverflowMode::Clip);
-        audio.props.italic = true;
-        audio.props.underline = true;
+        *audio.props.text_align_mut() = crate::model::TextAlignment::Center;
+        *audio.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Clip);
+        *audio.props.italic_mut() = true;
+        *audio.props.underline_mut() = true;
         audio.props.bindings.insert("pause_nav".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(audio);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;

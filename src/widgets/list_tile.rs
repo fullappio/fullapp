@@ -49,52 +49,52 @@ pub(super) static PROPS: [PropSpec; 13] = [
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false,
         help: "every corner (BorderRadius.circular), unless cornerRadii differ or one of them comes from a variable; while cornerRadii are set, it sets each of them too",
         binding: Some("radius"), fields: &["radius"],
-        get: |p| json!(p.radius), set: |p, v| {
-            p.radius = from("borderRadius", v)?;
-            if p.list_tile.radius.is_some() { p.list_tile.radius = Some([p.radius; 4]); }
+        get: |p| json!(p.radius()), set: |p, v| {
+            *p.radius_mut() = from("borderRadius", v)?;
+            if p.list_tile().radius.is_some() { p.list_tile_mut().radius = Some([p.radius(); 4]); }
             Ok(())
         } },
     PropSpec { name: "cornerRadii", label: "Border Radius", ty: PropType::Object, optional: true,
         help: "the corners the panel edits: null until set (the panel shows borderRadius in each until one is changed), every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …}; different corners, or one from a variable (bindings \"radius_tl\", \"radius_tr\", \"radius_bl\", \"radius_br\"), write BorderRadius.only of them",
         binding: None, fields: &["list_tile.radius"],
-        get: |p| corners_value(&p.list_tile.radius), set: |p, v| { p.list_tile.radius = set_corners("cornerRadii", v)?; Ok(()) } },
+        get: |p| corners_value(&p.list_tile().radius), set: |p, v| { p.list_tile_mut().radius = set_corners("cornerRadii", v)?; Ok(()) } },
     PropSpec { binding: Some("dense"), ..DENSE },
     spec_prop!("leadingIcon", "Leading Icon Properties › Icon", PropType::Text, SpecValue::Text, "leading_icon", Some("leading_icon"),
         "the leading icon's name; null for none; a String variable on it keeps this icon (a String isn't IconData)"),
     PropSpec { name: "trailingIcon", label: "Trailing Icon Properties › Icon", ty: PropType::Text, optional: false, help: "the trailing icon's name; empty for none; a String variable on it keeps this icon (a String isn't IconData)",
-        binding: Some("trailing_icon"), fields: &["icon"], get: |p| json!(p.icon), set: |p, v| { p.icon = from("trailingIcon", v)?; Ok(()) } },
+        binding: Some("trailing_icon"), fields: &["icon"], get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("trailingIcon", v)?; Ok(()) } },
     PropSpec { name: "trailingIconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "the trailing icon's size; 0 for 24", binding: None, fields: &["icon_size"],
-        get: |p| json!(p.icon_size), set: |p, v| { p.icon_size = from("trailingIconSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("trailingIconSize", v)?; Ok(()) } },
     PropSpec { name: "trailingIconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the trailing icon's colour; null writes Secondary Text",
-        binding: Some("color"), fields: &["color"], get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("trailingIconColor", v)?; Ok(()) } },
+        binding: Some("color"), fields: &["color"], get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("trailingIconColor", v)?; Ok(()) } },
 ];
 
 pub(super) const TITLE: PropSpec = PropSpec { name: "title", label: "Title › Text", ty: PropType::Text, optional: false, help: "the title's text", binding: Some("text"), fields: &["text"],
-    get: |p| json!(p.text), set: |p, v| { p.text = from("title", v)?; Ok(()) } };
+    get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) } };
 pub(super) const SUBTITLE: PropSpec = PropSpec { name: "subtitle", label: "Subtitle › Text", ty: PropType::Text, optional: false, help: "the subtitle's text; empty for none", binding: Some("label"), fields: &["label"],
-    get: |p| json!(p.label), set: |p, v| { p.label = from("subtitle", v)?; Ok(()) } };
+    get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("subtitle", v)?; Ok(()) } };
 pub(super) const TITLE_STYLE: PropSpec = PropSpec { name: "titleStyle", label: "Title", ty: PropType::Object, optional: false, help: LOOK_HELP, binding: None, fields: &["list_tile.title"],
-    get: |p| look_value(&p.list_tile.title), set: |p, v| set_look(&mut p.list_tile.title, "titleStyle", v) };
+    get: |p| look_value(&p.list_tile().title), set: |p, v| set_look(&mut p.list_tile_mut().title, "titleStyle", v) };
 pub(super) const SUBTITLE_STYLE: PropSpec = PropSpec { name: "subtitleStyle", label: "Subtitle", ty: PropType::Object, optional: false, help: LOOK_HELP, binding: None, fields: &["list_tile.subtitle"],
-    get: |p| look_value(&p.list_tile.subtitle), set: |p, v| set_look(&mut p.list_tile.subtitle, "subtitleStyle", v) };
+    get: |p| look_value(&p.list_tile().subtitle), set: |p, v| set_look(&mut p.list_tile_mut().subtitle, "subtitleStyle", v) };
 pub(super) const TILE_COLOR: PropSpec = PropSpec { name: "tileColor", label: "Tile Color", ty: PropType::Color, optional: true, help: "", binding: Some("fill"), fields: &["fill"],
-    get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("tileColor", v)?; Ok(()) } };
+    get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("tileColor", v)?; Ok(()) } };
 pub(super) const CONTENT_PADDING: PropSpec = PropSpec { name: "contentPadding", label: "Content Padding", ty: PropType::Object, optional: true, help: "[start, top, end, bottom], or null for ListTile's own",
     binding: None, fields: &["list_tile.content_padding"],
-    get: |p| json!(p.list_tile.content_padding), set: |p, v| { p.list_tile.content_padding = from("contentPadding", v)?; Ok(()) } };
+    get: |p| json!(p.list_tile().content_padding), set: |p, v| { p.list_tile_mut().content_padding = from("contentPadding", v)?; Ok(()) } };
 pub(super) const BORDER_RADIUS: PropSpec = PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: true,
     help: "the tile's corners (Flutter's shape): every corner, {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …} for each one, or null for none; a corner can come from a variable (bindings \"radius_tl\", \"radius_tr\", \"radius_bl\", \"radius_br\")",
     binding: None, fields: &["list_tile.radius"],
-    get: |p| corners_value(&p.list_tile.radius),
-    set: |p, v| { p.list_tile.radius = set_corners("borderRadius", v)?; Ok(()) } };
+    get: |p| corners_value(&p.list_tile().radius),
+    set: |p, v| { p.list_tile_mut().radius = set_corners("borderRadius", v)?; Ok(()) } };
 pub(super) const DENSE: PropSpec = PropSpec { name: "dense", label: "Dense", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["list_tile.dense"],
-    get: |p| json!(p.list_tile.dense), set: |p, v| { p.list_tile.dense = from("dense", v)?; Ok(()) } };
+    get: |p| json!(p.list_tile().dense), set: |p, v| { p.list_tile_mut().dense = from("dense", v)?; Ok(()) } };
 pub(super) const CONTROL_AFFINITY: PropSpec = PropSpec { name: "controlAffinity", label: "Leading", ty: PropType::Choice(&["trailing", "leading"]), optional: false,
     help: "where the control sits: leading (the panel's Leading switch) or trailing", binding: None, fields: &["list_tile.leading"],
-    get: |p| json!(if p.list_tile.leading { "leading" } else { "trailing" }),
+    get: |p| json!(if p.list_tile().leading { "leading" } else { "trailing" }),
     set: |p, v| {
         let s: String = from("controlAffinity", v)?;
-        p.list_tile.leading = match s.as_str() { "leading" => true, "trailing" => false, _ => return Err("\"controlAffinity\" is one of trailing, leading".into()) };
+        p.list_tile_mut().leading = match s.as_str() { "leading" => true, "trailing" => false, _ => return Err("\"controlAffinity\" is one of trailing, leading".into()) };
         Ok(())
     } };
 
@@ -205,12 +205,12 @@ pub(super) static LIST_TILE_SECTIONS: [Section; 4] = [
 fn tile_color(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
     let p = &mut *ctx.props;
-    crate::bindings::row_keyed(ui, "Color", id, "fill", VarType::Color, ctx.bindings, ctx.choices, |ui| crate::right::color_chip(ui, ("ltc", id), &mut p.fill, theme, ColorRef::None));
+    crate::bindings::row_keyed(ui, "Color", id, "fill", VarType::Color, ctx.bindings, ctx.choices, |ui| crate::right::color_chip(ui, ("ltc", id), p.fill_mut(), theme, ColorRef::None));
 }
 
 /// Content Padding, 12 / 0 / 12 / 0 while unset; set once changed.
 fn tile_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let lt = &mut *ctx.props.list_tile;
+    let lt = ctx.props.list_tile_mut();
     let mut pad = lt.content_padding.unwrap_or(DEFAULT_PADDING);
     crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, ctx.spacing_tokens);
     if pad != lt.content_padding.unwrap_or(DEFAULT_PADDING) { lt.content_padding = Some(pad); }
@@ -221,12 +221,12 @@ fn tile_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn tile_radius(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let p = &mut *ctx.props;
-    let shown = Some(p.list_tile.radius.unwrap_or([p.radius; 4]));
+    let shown = Some(p.list_tile().radius.unwrap_or([p.radius(); 4]));
     let mut corners = shown;
     crate::right::corner_radius_editor_bound(ui, ("lt-radius", id), &mut corners, Some((id, &mut *ctx.bindings, ctx.choices)));
     if corners != shown {
-        p.list_tile.radius = corners;
-        if let Some(r) = corners { p.radius = r[0]; }
+        p.list_tile_mut().radius = corners;
+        if let Some(r) = corners { *p.radius_mut() = r[0]; }
     }
 }
 
@@ -261,20 +261,20 @@ fn trailing_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     crate::right::section(ui, ctx.query, "Trailing Icon Properties", "trailing icon color size", |ui| {
         ui.label(RichText::new("Icon").color(MUTED).size(12.5));
-        crate::icon_picker::button_clearable(ui, ("lt-icon", id), &mut p.icon, custom_icons);
+        crate::icon_picker::button_clearable(ui, ("lt-icon", id), p.icon_mut(), custom_icons);
         ui.columns(2, |cols| {
             crate::bindings::row(&mut cols[0], "Icon Size", kind, id, bindings, choices, |ui| {
-                let mut size = if p.icon_size > 0.0 { p.icon_size } else { 24.0 };
-                if crate::right::value_box(ui, ("lt-icon-size", id), &mut size) { p.icon_size = size; }
+                let mut size = if p.icon_size() > 0.0 { p.icon_size() } else { 24.0 };
+                if crate::right::value_box(ui, ("lt-icon-size", id), &mut size) { *p.icon_size_mut() = size; }
             });
-            crate::bindings::row(&mut cols[1], "Icon Color", kind, id, bindings, choices, |ui| crate::right::color_chip(ui, ("lt-icon-color", id), &mut p.color, theme, ColorRef::None));
+            crate::bindings::row(&mut cols[1], "Icon Color", kind, id, bindings, choices, |ui| crate::right::color_chip(ui, ("lt-icon-color", id), p.color_mut(), theme, ColorRef::None));
         });
     });
     crate::bindings::variable_button_at(ui, at, "Trailing Icon", id, "trailing_icon", VarType::String, bindings, choices);
 }
 
 fn content_padding(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let lt = &mut *ctx.props.list_tile;
+    let lt = ctx.props.list_tile_mut();
     let mut pad = lt.content_padding.unwrap_or([0.0; 4]);
     crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, ctx.spacing_tokens);
     if pad != lt.content_padding.unwrap_or([0.0; 4]) { lt.content_padding = Some(pad); }
@@ -282,11 +282,11 @@ fn content_padding(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
 
 fn radius(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
-    crate::right::corner_radius_editor_bound(ui, ("lt-radius", id), &mut ctx.props.list_tile.radius, Some((id, &mut *ctx.bindings, ctx.choices)));
+    crate::right::corner_radius_editor_bound(ui, ("lt-radius", id), &mut ctx.props.list_tile_mut().radius, Some((id, &mut *ctx.bindings, ctx.choices)));
 }
 
 fn leading(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    crate::right::switch_line(ui, "Leading", false, &mut ctx.props.list_tile.leading);
+    crate::right::switch_line(ui, "Leading", false, &mut ctx.props.list_tile_mut().leading);
 }
 
 fn title(ui: &mut Ui, ctx: &mut PanelCtx) {
@@ -302,14 +302,14 @@ fn subtitle(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// (`control`), Dense, Leading, Content Padding and the corners (each one or its variable).
 pub(super) fn code(g: &Gen, n: &Node, name: &str, control: impl FnOnce(Call) -> Call) -> Call {
     let p = &n.props;
-    let lt = &p.list_tile;
+    let lt = p.list_tile();
     let (head, body) = toggle::on_changed(g, n);
     let tile = Call::new(name)
         .arg("value", toggle::value(g, n))
         .arg_callback("onChanged", head, body)
-        .arg("title", g.bound_look(p, &g.bound_text(p, "text", &p.text), &lt.title, "text"))
-        .arg_if(!p.label.is_empty() || p.bindings.contains_key("label"), "subtitle", || g.bound_look(p, &g.bound_text(p, "label", &p.label), &lt.subtitle, "label"))
-        .arg_if(p.fill != ColorRef::None || p.bindings.contains_key("fill"), "tileColor", || g.bound_color(p, "fill", &p.fill));
+        .arg("title", g.bound_look(p, &g.bound_text(p, "text", p.text()), &lt.title, "text"))
+        .arg_if(!p.label().is_empty() || p.bindings.contains_key("label"), "subtitle", || g.bound_look(p, &g.bound_text(p, "label", p.label()), &lt.subtitle, "label"))
+        .arg_if(*p.fill() != ColorRef::None || p.bindings.contains_key("fill"), "tileColor", || g.bound_color(p, "fill", p.fill()));
     let k = crate::right::RADIUS_KEYS;
     let corner_bound = k.iter().any(|key| p.bindings.contains_key(*key));
     let tile = control(tile)
@@ -319,7 +319,7 @@ pub(super) fn code(g: &Gen, n: &Node, name: &str, control: impl FnOnce(Call) -> 
         .arg_if(lt.radius.is_some() || corner_bound || p.bindings.contains_key("radius"), "shape", || {
             // "All corners" with its ⚙ ("radius") and no corner of its own from a variable.
             if p.bindings.contains_key("radius") && !corner_bound {
-                return format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", g.number(p, "radius", lt.radius.map(|r| r[0]).unwrap_or(p.radius)));
+                return format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", g.number(p, "radius", lt.radius.map(|r| r[0]).unwrap_or(p.radius())));
             }
             let r = lt.radius.unwrap_or([0.0; 4]);
             format!("RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1})))",
@@ -339,10 +339,10 @@ pub fn list_tile_code(g: &Gen, n: &Node) -> Call {
 /// differ or one comes from a variable, else Border Radius or its variable.
 pub(super) fn tile_call(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let lt = &p.list_tile;
+    let lt = p.list_tile();
     let mut tile = Call::new("ListTile")
-        .arg("title", g.bound_look(p, &g.bound_text(p, "text", &p.text), &lt.title, "text"))
-        .arg_if(!p.label.is_empty() || p.bindings.contains_key("label"), "subtitle", || g.bound_look(p, &g.bound_text(p, "label", &p.label), &lt.subtitle, "label"));
+        .arg("title", g.bound_look(p, &g.bound_text(p, "text", p.text()), &lt.title, "text"))
+        .arg_if(!p.label().is_empty() || p.bindings.contains_key("label"), "subtitle", || g.bound_look(p, &g.bound_text(p, "label", p.label()), &lt.subtitle, "label"));
     // A String variable can't be IconData: the icon set stays (Gen::bound_icon), none without one.
     let chosen = p.spec.get("leading_icon").filter(|i| !i.is_empty());
     let from_string = p.bindings.get("leading_icon").is_some_and(|b| b.ty == Some(VarType::String));
@@ -354,15 +354,15 @@ pub(super) fn tile_call(g: &Gen, n: &Node) -> Call {
     // The trailing icon or its variable (as the leading one: a String variable keeps the icon set), its colour or the
     // colour's variable (Secondary Text while neither is set).
     let trailing_bound = p.bindings.get("trailing_icon").is_some_and(|b| b.ty != Some(VarType::String));
-    if !p.icon.is_empty() || trailing_bound {
-        let size = if p.icon_size > 0.0 { p.icon_size } else { 24.0 };
-        let colour = if p.color == ColorRef::None && !p.bindings.contains_key("color") { color(&ColorRef::theme("Secondary Text")) } else { g.bound_color(p, "color", &p.color) };
-        tile = tile.arg("trailing", format!("Icon({}, color: {colour}, size: {size:.1})", g.bound_icon(p, "trailing_icon", &p.icon)));
+    if !p.icon().is_empty() || trailing_bound {
+        let size = if p.icon_size() > 0.0 { p.icon_size() } else { 24.0 };
+        let colour = if *p.color() == ColorRef::None && !p.bindings.contains_key("color") { color(&ColorRef::theme("Secondary Text")) } else { g.bound_color(p, "color", p.color()) };
+        tile = tile.arg("trailing", format!("Icon({}, color: {colour}, size: {size:.1})", g.bound_icon(p, "trailing_icon", p.icon())));
     }
     let k = crate::right::RADIUS_KEYS;
     let corner_bound = k.iter().any(|key| p.bindings.contains_key(*key));
     // Corners never set are Border Radius in each, as the panel shows them.
-    let r = lt.radius.unwrap_or([p.radius; 4]);
+    let r = lt.radius.unwrap_or([p.radius(); 4]);
     let shape = if r.iter().any(|v| *v != r[0]) || corner_bound {
         format!(
             "RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular({:.1}), topRight: Radius.circular({:.1}), bottomLeft: Radius.circular({:.1}), bottomRight: Radius.circular({:.1})))",
@@ -371,7 +371,7 @@ pub(super) fn tile_call(g: &Gen, n: &Node) -> Call {
         format!("RoundedRectangleBorder(borderRadius: BorderRadius.circular({:.1}))", g.number(p, "radius", r[0]))
     };
     tile
-        .arg("tileColor", g.bound_color(p, "fill", &p.fill))
+        .arg("tileColor", g.bound_color(p, "fill", p.fill()))
         .arg("dense", crate::bindings::dart_value(g.project, p, "dense").unwrap_or_else(|| lt.dense.to_string()))
         .arg("contentPadding", edge(&lt.content_padding.unwrap_or(DEFAULT_PADDING)))
         .arg("shape", shape)
@@ -412,11 +412,11 @@ pub(super) fn tile_build(cx: &mut crate::layout::BuildCx, n: &Node, call: &crate
         };
         Some(f::text(cx, span, align, None, true, overflow))
     };
-    let title = match text(cx, "title", &p.text, BODY_LARGE) {
+    let title = match text(cx, "title", p.text(), BODY_LARGE) {
         Some(b) => b,
         None => crate::layout::compose::sized_box_shrink(&mut cx.tree, None),
     };
-    let subtitle = text(cx, "subtitle", &p.label, BODY_MEDIUM);
+    let subtitle = text(cx, "subtitle", p.label(), BODY_MEDIUM);
     // An Icon is `SizedBox(size, size)` (24 from the IconTheme when not set).
     let icon = |cx: &mut crate::layout::BuildCx, arg: &str, part: u8| {
         let i = Dart::parse(d.get(arg)?)?;
@@ -450,7 +450,7 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) 
     let p = &n.props;
     let (name, color) = match part {
         1 => (p.spec.get("leading_icon").cloned().unwrap_or_default(), egui::Color32::from_rgb(0x49, 0x45, 0x4F)),
-        _ => (p.icon.clone(), if p.color == ColorRef::None { r.tc("Secondary Text") } else { r.color(&p.color) }),
+        _ => (p.icon().clone(), if *p.color() == ColorRef::None { r.tc("Secondary Text") } else { r.color(p.color()) }),
     };
     paint_icon(r, &name, rect, color);
 }
@@ -500,7 +500,7 @@ mod tests {
             "dense": true, "leadingIcon": "home", "trailingIcon": "star", "trailingIconSize": 20, "trailingIconColor": "Primary" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.radius, n.props.list_tile.radius, n.props.spec.get("leading_icon").map(String::as_str)), (6.0, None, Some("home")));
+        assert_eq!((n.props.radius(), n.props.list_tile().radius, n.props.spec.get("leading_icon").map(String::as_str)), (6.0, None, Some("home")));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = "            Material(color: Colors.transparent, child: ListTile(\n              title: Text('Inbox', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0)),\n              leading: Icon(Icons.home),\n              trailing: Icon(Icons.star, color: FlutterFlowTheme.of(context).primary, size: 20.0),\n              tileColor: Colors.transparent,\n              dense: true,\n              contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)),\n            )),\n";
         assert!(code.contains(expected), "{code}");
@@ -518,7 +518,7 @@ mod tests {
         }
     }
 
-    fn bind(p: &mut crate::model::Props, key: &str, name: &str, ty: &str) {
+    fn bind(p: &mut crate::model::WidgetProps, key: &str, name: &str, ty: &str) {
         p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
     }
 
@@ -532,14 +532,14 @@ mod tests {
         p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
         p.app_state.push(Variable::new("value", VarType::Double, "4"));
         let mut tile = Node::new(Kind::ListTile);
-        tile.props.color = ColorRef::None;
-        tile.props.list_tile.radius = None;
-        tile.props.radius = 12.0;
+        *tile.props.color_mut() = ColorRef::None;
+        tile.props.list_tile_mut().radius = None;
+        *tile.props.radius_mut() = 12.0;
         bind(&mut tile.props, "color", "tint", "Color");
         bind(&mut tile.props, "dense", "flag", "Boolean");
         bind(&mut tile.props, "radius_tl", "value", "Double");
         let mut no_icon = Node::new(Kind::ListTile);
-        no_icon.props.icon.clear();
+        no_icon.props.icon_mut().clear();
         // An icon that isn't a String (an imported icon parameter).
         bind(&mut no_icon.props, "trailing_icon", "glyph", "Json");
         p.pages[0].root.children = vec![tile, no_icon];
@@ -562,8 +562,8 @@ mod tests {
         app.screenshot = None;
         let mut project = Project::blank("Panels");
         let mut tile = Node::new(Kind::ListTile);
-        tile.props.list_tile.radius = None;
-        tile.props.radius = 12.0;
+        tile.props.list_tile_mut().radius = None;
+        *tile.props.radius_mut() = 12.0;
         let id = tile.id;
         project.pages[0].root.children.push(tile);
         app.open_project(project, None);

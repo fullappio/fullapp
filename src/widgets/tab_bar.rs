@@ -19,7 +19,7 @@ use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::app::{FlowApp, LUCIDE_ROTATE_CW, LUCIDE_SCAN, LUCIDE_SQUARE, MUTED, PANEL2, TEXT};
 use crate::codegen::{color, edge, icon, style, Gen};
 use crate::dart::Call;
-use crate::model::{Action, ColorRef, Kind, Node, Props, TabBarStyle, TextAlignment, TextOverflowMode, Theme, Trigger, VarType};
+use crate::model::{Action, ColorRef, Kind, Node, WidgetProps, TabBarStyle, TextAlignment, TextOverflowMode, Theme, Trigger, VarType};
 use crate::right::{color_chip, color_field, dropdown, font_weight_label, lucide_text, number_box, optional_box, padding_editor, padding_editor_labeled, row, seg_bar, style_combo, sub_section, switch_line, toggle, value_box};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 use serde_json::{json, Value};
@@ -94,7 +94,7 @@ fn overflow_from(name: &str, v: Value) -> Result<Option<TextOverflowMode>, Strin
 macro_rules! bar_color {
     ($name:literal, $label:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: $binding, fields: &[concat!("tab_bar.", stringify!($field))],
-            get: |p| color_value(&p.tab_bar.$field), set: |p, v| { p.tab_bar.$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.tab_bar().$field), set: |p, v| { p.tab_bar_mut().$field = color_from($name, v)?; Ok(()) } }
     };
 }
 
@@ -102,15 +102,19 @@ macro_rules! bar_color {
 macro_rules! bar_value {
     ($name:literal, $label:literal, $ty:expr, $optional:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: $optional, help: $help, binding: $binding, fields: &[concat!("tab_bar.", stringify!($field))],
-            get: |p| json!(p.tab_bar.$field), set: |p, v| { p.tab_bar.$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.tab_bar().$field), set: |p, v| { p.tab_bar_mut().$field = from($name, v)?; Ok(()) } }
     };
 }
 
-/// A setting of the label style, kept in the fields a Text uses (`$($path).+`: `font_size`, `button.line_height`…).
+/// A setting of the label style, kept in the fields a Text uses (`font_size/font_size_mut`, `button/button_mut.line_height`…: the accessors of `WidgetProps`).
 macro_rules! label_value {
-    ($name:literal, $label:literal, $ty:expr, $field:literal, $binding:expr, $help:literal, $($path:ident).+) => {
+    ($name:literal, $label:literal, $ty:expr, $field:literal, $binding:expr, $help:literal, $top:ident / $top_mut:ident) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[$field],
-            get: |p| json!(p.$($path).+), set: |p, v| { p.$($path).+ = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.$top()), set: |p, v| { *p.$top_mut() = from($name, v)?; Ok(()) } }
+    };
+    ($name:literal, $label:literal, $ty:expr, $field:literal, $binding:expr, $help:literal, $top:ident / $top_mut:ident . $sub:ident) => {
+        PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[$field],
+            get: |p| json!(p.$top().$sub), set: |p, v| { p.$top_mut().$sub = from($name, v)?; Ok(()) } }
     };
 }
 
@@ -122,32 +126,32 @@ static PROPS: [PropSpec; 44] = [
     PropSpec { name: "tabBarStyle", label: "Tab Bar Style", ty: PropType::Choice(&["indicator", "button", "toggleButton"]), optional: false,
         help: "indicator: Flutter's TabBar with an indicator line; button / toggleButton: FlutterFlowButtonTabBar (useToggleButtonStyle for toggleButton)", binding: None,
         fields: &["tab_bar.style"],
-        get: |p| json!(STYLES.iter().find(|(s, _)| *s == p.tab_bar.style).map_or("indicator", |(_, n)| *n)),
+        get: |p| json!(STYLES.iter().find(|(s, _)| *s == p.tab_bar().style).map_or("indicator", |(_, n)| *n)),
         set: |p, v| {
             let name: String = from("tabBarStyle", v)?;
-            p.tab_bar.style = STYLES.iter().find(|(_, n)| *n == name).map(|(s, _)| *s).ok_or("\"tabBarStyle\" is one of indicator, button, toggleButton")?;
+            p.tab_bar_mut().style = STYLES.iter().find(|(_, n)| *n == name).map(|(s, _)| *s).ok_or("\"tabBarStyle\" is one of indicator, button, toggleButton")?;
             Ok(())
         } },
     // The selected label's colour and style are the widget's text fields (`color`, `style`…), as on a Text.
     PropSpec { name: "labelColor", label: "Selected Color", ty: PropType::Color, optional: true, help: "the selected tab's label colour", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("labelColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("labelColor", v)?; Ok(()) } },
     bar_color!("unselectedLabelColor", "Unselected Color", unselected_label_color, Some("unselected_color"), "the other tabs' label colour"),
     bar_value!("labelPadding", "Label Padding", PropType::Object, true, label_padding, None, "[start, top, end, bottom] around each label; null leaves Flutter's default"),
-    label_value!("labelThemeStyle", "Theme Text Style", PropType::Text, "style", None, "the selected label's theme text style: Title Medium, Body Large, Label Small…", style),
-    label_value!("labelFontFamily", "Font Family", PropType::Text, "button.font_family", None, "empty keeps the theme's family", button.font_family),
-    label_value!("labelFontWeight", "Font Weight", PropType::Integer, "button.font_weight", None, "100 to 900; 400 (or 0) keeps the theme style's weight", button.font_weight),
-    label_value!("labelBold", "Bold", PropType::Bool, "bold", None, "the same as labelFontWeight 600 (kept from imported projects)", bold),
-    label_value!("labelFontSize", "Font Size", PropType::Number, "font_size", Some("font_size"), "0 keeps the theme style's size", font_size),
-    label_value!("labelLineHeight", "Line Height", PropType::Number, "button.line_height", Some("line_height"), "a multiple of the font size; 0 keeps the theme's", button.line_height),
-    label_value!("labelLetterSpacing", "Letter Spacing", PropType::Number, "button.letter_spacing", Some("letter_spacing"), "", button.letter_spacing),
+    label_value!("labelThemeStyle", "Theme Text Style", PropType::Text, "style", None, "the selected label's theme text style: Title Medium, Body Large, Label Small…", style/style_mut),
+    label_value!("labelFontFamily", "Font Family", PropType::Text, "button.font_family", None, "empty keeps the theme's family", button/button_mut.font_family),
+    label_value!("labelFontWeight", "Font Weight", PropType::Integer, "button.font_weight", None, "100 to 900; 400 (or 0) keeps the theme style's weight", button/button_mut.font_weight),
+    label_value!("labelBold", "Bold", PropType::Bool, "bold", None, "the same as labelFontWeight 600 (kept from imported projects)", bold/bold_mut),
+    label_value!("labelFontSize", "Font Size", PropType::Number, "font_size", Some("font_size"), "0 keeps the theme style's size", font_size/font_size_mut),
+    label_value!("labelLineHeight", "Line Height", PropType::Number, "button.line_height", Some("line_height"), "a multiple of the font size; 0 keeps the theme's", button/button_mut.line_height),
+    label_value!("labelLetterSpacing", "Letter Spacing", PropType::Number, "button.letter_spacing", Some("letter_spacing"), "", button/button_mut.letter_spacing),
     PropSpec { name: "labelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: NOT_EXPORTED_AS_ORIGINAL, binding: None, fields: &["text_align"],
-        get: |p| align_value(p.text_align), set: |p, v| { p.text_align = align_from("labelTextAlign", v)?; Ok(()) } },
-    label_value!("labelShadows", "Shadows", PropType::Object, "button.text_shadows", None, "a list of [x, y, blur]", button.text_shadows),
+        get: |p| align_value(p.text_align()), set: |p, v| { *p.text_align_mut() = align_from("labelTextAlign", v)?; Ok(()) } },
+    label_value!("labelShadows", "Shadows", PropType::Object, "button.text_shadows", None, "a list of [x, y, blur]", button/button_mut.text_shadows),
     PropSpec { name: "labelOverflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
-        fields: &["text_overflow"], get: |p| overflow_value(p.text_overflow), set: |p, v| { p.text_overflow = overflow_from("labelOverflow", v)?; Ok(()) } },
-    label_value!("labelItalic", "Italic", PropType::Bool, "italic", None, "no row in the panel; exported in labelStyle", italic),
-    label_value!("labelUnderline", "Underline", PropType::Bool, "underline", None, "no row in the panel; exported in labelStyle", underline),
-    label_value!("labelLineThrough", "Strikethrough", PropType::Bool, "button.strikethrough", None, "no row in the panel; exported in labelStyle", button.strikethrough),
+        fields: &["text_overflow"], get: |p| overflow_value(p.text_overflow()), set: |p, v| { *p.text_overflow_mut() = overflow_from("labelOverflow", v)?; Ok(()) } },
+    label_value!("labelItalic", "Italic", PropType::Bool, "italic", None, "no row in the panel; exported in labelStyle", italic/italic_mut),
+    label_value!("labelUnderline", "Underline", PropType::Bool, "underline", None, "no row in the panel; exported in labelStyle", underline/underline_mut),
+    label_value!("labelLineThrough", "Strikethrough", PropType::Bool, "button.strikethrough", None, "no row in the panel; exported in labelStyle", button/button_mut.strikethrough),
     bar_value!("customUnselectedLabelStyle", "Custom Unselected Label Style", PropType::Bool, false, custom_unselected_style, None, "the unselected labels have their own style (the unselectedLabel… props); off, they take the selected label's"),
     bar_value!("unselectedLabelThemeStyle", "Theme Text Style", PropType::Text, false, unselected_style, None, "the unselected labels' theme text style"),
     bar_value!("unselectedLabelFontFamily", "Font Family", PropType::Text, false, unselected_family, None, "empty keeps the theme's family"),
@@ -156,12 +160,12 @@ static PROPS: [PropSpec; 44] = [
     bar_value!("unselectedLabelLineHeight", "Line Height", PropType::Number, false, unselected_line_height, Some("unselected_line_height"), "0 keeps the theme's"),
     bar_value!("unselectedLabelLetterSpacing", "Letter Spacing", PropType::Number, false, unselected_letter_spacing, Some("unselected_letter_spacing"), ""),
     PropSpec { name: "unselectedLabelTextAlign", label: "Text Align", ty: PropType::Choice(ALIGNS), optional: false, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
-        fields: &["tab_bar.unselected_align"], get: |p| align_value(p.tab_bar.unselected_align),
-        set: |p, v| { p.tab_bar.unselected_align = align_from("unselectedLabelTextAlign", v)?; Ok(()) } },
+        fields: &["tab_bar.unselected_align"], get: |p| align_value(p.tab_bar().unselected_align),
+        set: |p, v| { p.tab_bar_mut().unselected_align = align_from("unselectedLabelTextAlign", v)?; Ok(()) } },
     bar_value!("unselectedLabelShadows", "Shadows", PropType::Object, false, unselected_shadows, None, "a list of [x, y, blur]"),
     PropSpec { name: "unselectedLabelOverflow", label: "Text Overflow Replacement", ty: PropType::Choice(OVERFLOWS), optional: true, help: NOT_EXPORTED_AS_ORIGINAL, binding: None,
-        fields: &["tab_bar.unselected_overflow"], get: |p| overflow_value(p.tab_bar.unselected_overflow),
-        set: |p, v| { p.tab_bar.unselected_overflow = overflow_from("unselectedLabelOverflow", v)?; Ok(()) } },
+        fields: &["tab_bar.unselected_overflow"], get: |p| overflow_value(p.tab_bar().unselected_overflow),
+        set: |p, v| { p.tab_bar_mut().unselected_overflow = overflow_from("unselectedLabelOverflow", v)?; Ok(()) } },
     bar_color!("indicatorColor", "Color", indicator_color, Some("indicator_color"), "the indicator's colour (indicator style)"),
     bar_value!("indicatorWeight", "Weight", PropType::Number, false, indicator_weight, Some("indicator_weight"), "the indicator's thickness (indicator style); 0 leaves Flutter's 2.0"),
     bar_color!("backgroundColor", "Fill Color", fill_color, None, "the selected tab's fill (button styles)"),
@@ -175,10 +179,10 @@ static PROPS: [PropSpec; 44] = [
     bar_value!("tabBarMargin", "Tab Bar Margin", PropType::Object, false, padding, None, "the bar's padding, [start, top, end, bottom]; written when not all 0"),
     bar_value!("initialIndex", "Initial Tab Index", PropType::Integer, false, initial_index, Some("initial_tab_index"), "the tab shown first (DefaultTabController's initialIndex), at most the last tab"),
     PropSpec { name: "tabBarPosition", label: "Tab Bar Position", ty: PropType::Choice(&["top", "bottom"]), optional: false, help: "the bar above or below the pages", binding: None,
-        fields: &["tab_bar.at_bottom"], get: |p| json!(if p.tab_bar.at_bottom { "bottom" } else { "top" }),
+        fields: &["tab_bar.at_bottom"], get: |p| json!(if p.tab_bar().at_bottom { "bottom" } else { "top" }),
         set: |p, v| {
             let s: String = from("tabBarPosition", v)?;
-            p.tab_bar.at_bottom = match s.as_str() { "top" => false, "bottom" => true, _ => return Err("\"tabBarPosition\" is one of top, bottom".into()) };
+            p.tab_bar_mut().at_bottom = match s.as_str() { "top" => false, "bottom" => true, _ => return Err("\"tabBarPosition\" is one of top, bottom".into()) };
             Ok(())
         } },
     bar_value!("isScrollable", "Tab Bar Scrollable", PropType::Bool, false, scrollable, None, "the tabs scroll horizontally instead of sharing the width"),
@@ -189,16 +193,16 @@ static PROPS: [PropSpec; 44] = [
 
 static TAB_PROPS: [PropSpec; 6] = [
     PropSpec { name: "text", label: "Text", ty: PropType::Text, optional: false, help: "the tab's label; from a variable with the binding \"text\"", binding: Some("text"),
-        fields: &["text"], get: |p| json!(p.text), set: |p, v| { p.text = from("text", v)?; Ok(()) } },
+        fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("text", v)?; Ok(()) } },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "a Material icon's name (\"home\"); empty for none", binding: None, fields: &["icon"],
-        get: |p| json!(p.icon), set: |p, v| { p.icon = from("icon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "the icon's size", binding: None, fields: &["icon_size"],
-        get: |p| json!(p.icon_size), set: |p, v| { p.icon_size = from("iconSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("iconSize", v)?; Ok(()) } },
     // Not `color`: the stored field `color` is a text's colour (here the icon's).
     PropSpec { name: "iconColor", label: "Icon Color", ty: PropType::Color, optional: true, help: "the icon's colour; null takes the label's", binding: None, fields: &["color"],
-        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("iconColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("iconColor", v)?; Ok(()) } },
     PropSpec { name: "alignHorizontally", label: "Align Horizontally", ty: PropType::Bool, optional: false, help: "the icon left of the label (a centred Row) instead of above it",
-        binding: None, fields: &["icon_inline"], get: |p| json!(p.icon_inline), set: |p, v| { p.icon_inline = from("alignHorizontally", v)?; Ok(()) } },
+        binding: None, fields: &["icon_inline"], get: |p| json!(p.icon_inline()), set: |p, v| { *p.icon_inline_mut() = from("alignHorizontally", v)?; Ok(()) } },
     // Not `padding`: the stored `padding` is the margin around the icon here (Tab's iconMargin).
     PropSpec { name: "iconMargin", label: "Icon Margin", ty: PropType::Object, optional: false, help: "[start, top, end, bottom] around the icon; written when not all 0", binding: None,
         fields: &["padding"], get: |p| json!(p.padding), set: |p, v| { p.padding = from("iconMargin", v)?; Ok(()) } },
@@ -221,8 +225,8 @@ static TAB_SECTIONS: [Section; 2] = [
 /// and "+ Add Tab" (a default tab and page, 0x1fe9b3c).
 pub fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
     let Some(n) = app.selected_node() else { return };
-    let labels: Vec<String> = crate::model::tab_bar_parts(n).0.iter().map(|t| t.props.text.clone()).collect();
-    let mut active = n.props.tab_bar.active.min(labels.len().saturating_sub(1));
+    let labels: Vec<String> = crate::model::tab_bar_parts(n).0.iter().map(|t| t.props.text().clone()).collect();
+    let mut active = n.props.tab_bar().active.min(labels.len().saturating_sub(1));
     let mut add = false;
     ui.label(RichText::new("Active Tab").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT)).on_hover_text("Choose which tab is currently active in the editor.");
     let shown = labels.get(active).cloned().unwrap_or_else(|| "Unset".into());
@@ -239,7 +243,7 @@ pub fn active_tab(app: &mut FlowApp, ui: &mut Ui) {
             n.children.push(crate::extra::default_tab_page());
             active = count;
         }
-        n.props.tab_bar.active = active;
+        n.props.tab_bar_mut().active = active;
     }
     ui.add_space(6.0);
 }
@@ -251,29 +255,38 @@ fn label_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
     // "Label\nPadding" beside its mode switch (right/strips/tabbar).
-    let mut pad = p.tab_bar.label_padding.unwrap_or([0.0; 4]);
+    let mut pad = p.tab_bar().label_padding.unwrap_or([0.0; 4]);
     padding_editor_labeled(ui, Some("Label\nPadding"), &mut pad, &[]);
-    if pad != p.tab_bar.label_padding.unwrap_or([0.0; 4]) { p.tab_bar.label_padding = Some(pad); }
+    if pad != p.tab_bar().label_padding.unwrap_or([0.0; 4]) { p.tab_bar_mut().label_padding = Some(pad); }
     // Selected | Unselected Color with ⚙ (right/strips/tabbar).
-    let (selected, unselected) = (&mut p.color, &mut p.tab_bar.unselected_label_color);
+    // Edited as copies (two of the kind's values at once), written back when changed.
+    let (mut selected, mut unselected) = (p.color().clone(), p.tab_bar().unselected_label_color.clone());
     ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Selected Color", id, "color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("tb-sel", id), selected, theme, ColorRef::None));
-        crate::bindings::row_keyed(&mut cols[1], "Unselected Color", id, "unselected_color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("tb-unsel", id), unselected, theme, ColorRef::None));
+        crate::bindings::row_keyed(&mut cols[0], "Selected Color", id, "color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("tb-sel", id), &mut selected, theme, ColorRef::None));
+        crate::bindings::row_keyed(&mut cols[1], "Unselected Color", id, "unselected_color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("tb-unsel", id), &mut unselected, theme, ColorRef::None));
     });
+    if selected != *p.color() { *p.color_mut() = selected; }
+    if unselected != p.tab_bar().unselected_label_color { p.tab_bar_mut().unselected_label_color = unselected; }
     // "Label Style ⌄" and "Unselected Label Style ⌄" fold; Font Size, Line Height and
     // Letter Spacing carry ⚙ (right/strips/tabbar).
     if sub_section(ui, "", "Label Style") {
-        let b = &mut *p.button;
-        let mut weight = if p.bold { 600 } else if b.font_weight == 400 { theme_weight(theme, &p.style) } else { b.font_weight };
+        // Edited as copies (several of the kind's values at once), written back when changed.
+        let (mut style, mut font_size, mut align, mut overflow, mut b) = (p.style().clone(), p.font_size(), p.text_align(), p.text_overflow(), p.button().clone());
+        let mut weight = if p.bold() { 600 } else if b.font_weight == 400 { theme_weight(theme, &style) } else { b.font_weight };
         let before = weight;
-        label_style(ui, ("tb-label", id), theme, &mut p.style, &mut b.font_family, &mut weight, &mut p.font_size,
-            &mut b.line_height, &mut b.letter_spacing, &mut p.text_align, &mut b.text_shadows, &mut p.text_overflow,
+        label_style(ui, ("tb-label", id), theme, &mut style, &mut b.font_family, &mut weight, &mut font_size,
+            &mut b.line_height, &mut b.letter_spacing, &mut align, &mut b.text_shadows, &mut overflow,
             Some((id, &mut *bindings, choices, ["font_size", "line_height", "letter_spacing"])));
-        if weight != before { p.bold = false; b.font_weight = weight; }
+        if weight != before { *p.bold_mut() = false; b.font_weight = weight; }
+        if style != *p.style() { *p.style_mut() = style; }
+        if font_size != p.font_size() { *p.font_size_mut() = font_size; }
+        if align != p.text_align() { *p.text_align_mut() = align; }
+        if overflow != p.text_overflow() { *p.text_overflow_mut() = overflow; }
+        if b != *p.button() { *p.button_mut() = b; }
     }
-    switch_line(ui, "Custom Unselected Label Style", false, &mut p.tab_bar.custom_unselected_style);
-    if p.tab_bar.custom_unselected_style && sub_section(ui, "", "Unselected Label Style") {
-        let t = &mut *p.tab_bar;
+    switch_line(ui, "Custom Unselected Label Style", false, &mut p.tab_bar_mut().custom_unselected_style);
+    if p.tab_bar().custom_unselected_style && sub_section(ui, "", "Unselected Label Style") {
+        let t = p.tab_bar_mut();
         let mut weight = if t.unselected_weight == 0 { theme_weight(theme, &t.unselected_style) } else { t.unselected_weight };
         let before = weight;
         label_style(ui, ("tb-unlabel", id), theme, &mut t.unselected_style, &mut t.unselected_family, &mut weight, &mut t.unselected_size,
@@ -288,7 +301,7 @@ fn label_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn tab_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
-    let t = &mut *ctx.props.tab_bar;
+    let t = ctx.props.tab_bar_mut();
     ui.label(RichText::new("Tab Bar Style").color(MUTED).size(12.5))
         .on_hover_text("Appearance properties for the tabs that tells the user which tab is selected/unselected.");
     dropdown(ui, t.style.label(), |ui| {
@@ -327,7 +340,7 @@ fn tab_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn general_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, choices) = (ctx.id, ctx.choices);
     let bindings = &mut *ctx.bindings;
-    let t = &mut *ctx.props.tab_bar;
+    let t = ctx.props.tab_bar_mut();
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
         crate::bindings::row_keyed(ui, "Initial Tab Index", id, "initial_tab_index", VarType::Integer, bindings, choices, |ui| {
             let mut index = (t.initial_index > 0).then_some(t.initial_index as f32);
@@ -472,7 +485,7 @@ fn uniform_margin(ui: &mut Ui, salt: (&str, u64), label: &str, p: &mut [f32; 4])
 /// TabBar (`PanelCtx::select_parent`).
 fn tab_label(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    crate::bindings::row_keyed(ui, "Text", ctx.id, "text", VarType::String, ctx.bindings, ctx.choices, |ui| { ui.text_edit_singleline(&mut p.text); });
+    crate::bindings::row_keyed(ui, "Text", ctx.id, "text", VarType::String, ctx.bindings, ctx.choices, |ui| { ui.text_edit_singleline(p.text_mut()); });
     if ui.button("Edit Label Style").on_hover_text("You can edit the label style from the TabBar properties. Click here to do so.").clicked() {
         ctx.select_parent = true;
     }
@@ -484,18 +497,18 @@ fn tab_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     ui.label(RichText::new("Tab icon type, size, and color.").color(MUTED).size(12.0));
     row(ui, "Icon", |ui| {
-        let mut has = !p.icon.is_empty();
+        let mut has = !p.icon().is_empty();
         if ui.checkbox(&mut has, "").changed() {
-            p.icon = if has { "add".into() } else { String::new() };
+            *p.icon_mut() = if has { "add".into() } else { String::new() };
         }
         if has {
-            crate::left::icon_combo(ui, &format!("tab-icon{id}"), &mut p.icon);
+            crate::left::icon_combo(ui, &format!("tab-icon{id}"), p.icon_mut());
         }
     });
-    if !p.icon.is_empty() {
-        row(ui, "Icon Size", |ui| { ui.add(egui::DragValue::new(&mut p.icon_size).range(4.0..=96.0)); });
-        row(ui, "Icon Color", |ui| color_field(ui, ("tab-icon-color", id), &mut p.color, theme, true));
-        row(ui, "Align Horizontally", |ui| { toggle(ui, &mut p.icon_inline).on_hover_text("By default the icon is rendered above the label. Check this button to align it to the left instead."); });
+    if !p.icon().is_empty() {
+        row(ui, "Icon Size", |ui| { ui.add(egui::DragValue::new(p.icon_size_mut()).range(4.0..=96.0)); });
+        row(ui, "Icon Color", |ui| color_field(ui, ("tab-icon-color", id), p.color_mut(), theme, true));
+        row(ui, "Align Horizontally", |ui| { toggle(ui, p.icon_inline_mut()).on_hover_text("By default the icon is rendered above the label. Check this button to align it to the left instead."); });
         ui.label(RichText::new("Icon Margin").color(MUTED).size(12.0));
         padding_editor(ui, &mut p.padding, &[]);
     }
@@ -551,7 +564,7 @@ pub const BUTTON_TAB_BAR_IMPORT: &str = "/flutter_flow/flutter_flow_button_tabba
 
 /// Whether a tree holds a TabBar drawn as buttons, which needs flutter_flow_button_tabbar.dart.
 pub fn uses_button_tab_bar(root: &Node) -> bool {
-    root.any(&|n| n.kind == Kind::TabBar && n.props.tab_bar.style != TabBarStyle::Indicator)
+    root.any(&|n| n.kind == Kind::TabBar && n.props.tab_bar().style != TabBarStyle::Indicator)
 }
 
 /// `DefaultTabController(length, initialIndex, child: Column(children: [bar, Expanded(child: TabBarView(…))]))` for a
@@ -561,7 +574,7 @@ pub fn uses_button_tab_bar(root: &Node) -> bool {
 /// (shouldWrapInKeepAliveWidget 0x18d9e8, wrapInKeepAliveWidget 0x18d980).
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let t = &p.tab_bar;
+    let t = p.tab_bar();
     let (tabs, pages) = crate::model::tab_bar_parts(n);
     let initial = match crate::bindings::dart_value(g.project, p, "initial_tab_index") {
         Some(v) => format!("({v}).toInt().clamp(0, {})", tabs.len().saturating_sub(1)),
@@ -613,7 +626,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 /// when set, the tabs, then onTap with one closure per tab (its On Tap actions), even when they're empty.
 fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let t = &p.tab_bar;
+    let t = p.tab_bar();
     let (tabs, _) = crate::model::tab_bar_parts(n);
     let button = t.style != TabBarStyle::Indicator;
     let mut c = Call::new(if button { "FlutterFlowButtonTabBar" } else { "TabBar" })
@@ -621,16 +634,16 @@ fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
         // round18/tabbar-code.dart, round19/code/TabBar-button.dart: isScrollable only when on.
         .arg_if(t.scrollable, "isScrollable", || "true".into())
         .arg_if(t.scrollable && !button, "tabAlignment", || format!("TabAlignment.{}", if t.alignment <= -1.0 { "start" } else { "center" }))
-        .arg("labelColor", g.bound_color(p, "color", &p.color))
+        .arg("labelColor", g.bound_color(p, "color", p.color()))
         .arg("unselectedLabelColor", g.bound_color(p, "unselected_color", &t.unselected_label_color));
     if let Some(pad) = &t.label_padding {
         c = c.arg("labelPadding", edge(pad));
     }
     // The colours come from labelColor / unselectedLabelColor; the styles keep their overrides.
     let mut label = p.clone();
-    label.color = ColorRef::None;
+    *label.color_mut() = ColorRef::None;
     label.bindings.remove("color");
-    let label_style = g.text_style_code(&label, &p.style);
+    let label_style = g.text_style_code(&label, p.style());
     c = c.arg("labelStyle", label_style.clone());
     let unselected = if t.custom_unselected_style { unselected_style(g, p) } else { label_style };
     c = c.arg("unselectedLabelStyle", unselected);
@@ -673,8 +686,8 @@ fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
 
 /// The custom Unselected Label Style: its theme style with what it changes (family, weight, size, letter spacing, line
 /// height, each of the last three possibly a variable, and shadows).
-fn unselected_style(g: &Gen, p: &Props) -> String {
-    let t = &p.tab_bar;
+fn unselected_style(g: &Gen, p: &WidgetProps) -> String {
+    let t = p.tab_bar();
     let mut extra = String::new();
     if !t.unselected_family.is_empty() { extra.push_str(&format!("fontFamily: '{}', ", t.unselected_family.replace('\'', ""))); }
     if t.unselected_weight != 0 { extra.push_str(&format!("fontWeight: FontWeight.w{}, ", t.unselected_weight)); }
@@ -693,13 +706,13 @@ fn unselected_style(g: &Gen, p: &Props) -> String {
 /// Row of the icon (in Padding when it has a margin) and a text-only Tab, each on one line.
 fn tab_code(g: &Gen, tab: &Node) -> Call {
     let p = &tab.props;
-    let text = g.bound_text(p, "text", &p.text);
-    let icon = (!p.icon.is_empty()).then(|| {
-        Call::new("Icon").inline(icon(&p.icon)).arg_if(p.color != ColorRef::None, "color", || color(&p.color)).arg("size", format!("{:.1}", p.icon_size)).one_line()
+    let text = g.bound_text(p, "text", p.text());
+    let icon = (!p.icon().is_empty()).then(|| {
+        Call::new("Icon").inline(icon(p.icon())).arg_if(*p.color() != ColorRef::None, "color", || color(p.color())).arg("size", format!("{:.1}", p.icon_size())).one_line()
     });
     let margin = (p.padding != [0.0; 4]).then(|| edge(&p.padding));
     match icon {
-        Some(icon) if p.icon_inline => {
+        Some(icon) if p.icon_inline() => {
             let icon = match margin {
                 Some(m) => Call::new("Padding").arg("padding", m).arg_call("child", icon).one_line(),
                 None => icon,
@@ -738,18 +751,18 @@ fn tab_box(cx: &mut crate::layout::BuildCx, bar: &Node, tab: &Node, selected: bo
     use crate::layout::text::ParagraphSpec;
     use crate::layout::tree::{Decoration, Paint, Positioned};
     let p = &bar.props;
-    let t = &p.tab_bar;
+    let t = p.tab_bar();
     // `_TabStyle`: the label style replaces the DefaultTextStyle (no Material bodyMedium below it).
     let mut style = p.clone();
     if !selected && t.custom_unselected_style {
-        style.style = t.unselected_style.clone();
+        *style.style_mut() = t.unselected_style.clone();
     }
-    style.color = if selected {
-        if p.color == ColorRef::None { ColorRef::theme("Primary") } else { p.color.clone() }
+    *style.color_mut() = if selected {
+        if *p.color() == ColorRef::None { ColorRef::theme("Primary") } else { p.color().clone() }
     } else {
         t.unselected_label_color.clone()
     };
-    let text = crate::render::resolve_text(cx.project, cx.rt, &tab.props.text);
+    let text = crate::render::resolve_text(cx.project, cx.rt, tab.props.text());
     let mut span = crate::layout::style::span(cx, &style, text);
     span.letter_spacing = None;
     span.height = None;
@@ -761,11 +774,11 @@ fn tab_box(cx: &mut crate::layout::BuildCx, bar: &Node, tab: &Node, selected: bo
     let text_box = compose::paragraph(&mut cx.tree, paragraph);
     cx.tree.node_mut(text_box).origin.flutter = "Text";
     let tp = &tab.props;
-    let icon = (!tp.icon.is_empty()).then(|| compose::leaf(&mut cx.tree, LeafRule::Fixed(Size::square(tp.icon_size as f64))));
+    let icon = (!tp.icon().is_empty()).then(|| compose::leaf(&mut cx.tree, LeafRule::Fixed(Size::square(tp.icon_size() as f64))));
     let margin = Edges::ltrb(tp.padding[0] as f64, tp.padding[1] as f64, tp.padding[2] as f64, tp.padding[3] as f64);
     let (own, own_height) = match icon {
         // `Row(mainAxisAlignment: center, children: [Padding(iconMargin, Icon), Tab(text)])`.
-        Some(icon) if tp.icon_inline => {
+        Some(icon) if tp.icon_inline() => {
             let icon = compose::padding(&mut cx.tree, margin, Some(icon));
             let centered = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), None, Some(text_box));
             let tab = compose::sized_box(&mut cx.tree, None, Some(46.0), Some(centered));
@@ -830,13 +843,13 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::{FlexSpec, MainAxisSize, ScrollOffset, SliverLayout, StackSpec, ViewportSpec};
     use crate::layout::tree::{Decoration, Paint, Positioned};
     let p = &n.props;
-    let t = &p.tab_bar;
+    let t = p.tab_bar();
     let (tabs, pages) = crate::model::tab_bar_parts(n);
     let count = tabs.len().max(1);
     // The running tab in the preview, the editor's Active Tab otherwise (`Renderer::tab_index`).
     let shown = if cx.preview() { cx.rt.vals.get(&n.id).and_then(|v| v.sel).unwrap_or(t.initial_index as usize) } else { t.active }.min(count - 1);
     let weight = if t.indicator_weight > 0.0 { t.indicator_weight as f64 } else { 2.0 };
-    let text_and_icon = tabs.iter().any(|tab| !tab.props.icon.is_empty() && !tab.props.icon_inline);
+    let text_and_icon = tabs.iter().any(|tab| !tab.props.icon().is_empty() && !tab.props.icon_inline());
     cx.depth += 1;
     let mut tab_boxes = Vec::with_capacity(tabs.len());
     for (i, tab) in tabs.iter().enumerate() {
@@ -952,10 +965,10 @@ mod tests {
             "borderWidth": 3, "borderRadius": 12, "buttonElevation": 2, "buttonMargin": [1, 2, 3, 4], "tabBarMargin": [8, 0, 8, 4], "initialIndex": 2,
             "tabBarPosition": "bottom", "isScrollable": true, "tabBarAlignment": 1, "preventSwipe": true, "keepAlive": true })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        let t = &n.props.tab_bar;
+        let t = n.props.tab_bar();
         assert_eq!((t.style, t.at_bottom, t.scrollable, t.alignment, t.initial_index), (TabBarStyle::ToggleButton, true, true, 1.0, 2));
         assert_eq!((t.unselected_label_color.clone(), t.border_color.clone()), (ColorRef::None, ColorRef::None));
-        assert_eq!((n.props.text_align, n.props.text_overflow, t.unselected_align, t.unselected_overflow),
+        assert_eq!((n.props.text_align(), n.props.text_overflow(), t.unselected_align, t.unselected_overflow),
             (TextAlignment::Center, Some(TextOverflowMode::Ellipsis), TextAlignment::End, Some(TextOverflowMode::Fade)));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         for line in ["initialIndex: 2,", "child: FlutterFlowButtonTabBar(", "useToggleButtonStyle: true,", "isScrollable: true,", "labelColor: Color(0xFF123456),",
@@ -1018,9 +1031,9 @@ mod tests {
         let mut p = Project::blank("Tabs");
         p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "9"));
         let mut bar = Node::new(Kind::TabBar);
-        bar.props.button.letter_spacing = 0.25;
-        bar.props.tab_bar.custom_unselected_style = true;
-        bar.props.tab_bar.unselected_letter_spacing = 0.75;
+        bar.props.button_mut().letter_spacing = 0.25;
+        bar.props.tab_bar_mut().custom_unselected_style = true;
+        bar.props.tab_bar_mut().unselected_letter_spacing = 0.75;
         bar.props.bindings.insert("initial_tab_index".into(), serde_json::from_value(json!({ "source": "AppState", "name": "count", "ty": "Integer" })).unwrap());
         let tabs = crate::model::tab_bar_parts(&bar).0.len();
         p.pages[0].root.children.push(bar);

@@ -593,30 +593,30 @@ mod tests {
                     0 => n.props.width += d,
                     1 => n.props.height += d,
                     2 => n.props.padding[rng.below(4)] += d,
-                    3 => n.props.font_size += d,
-                    4 => n.props.radius += d,
-                    5 => n.props.spacing += d,
-                    _ => n.props.border_width += d,
+                    3 => *n.props.font_size_mut() += d,
+                    4 => *n.props.radius_mut() += d,
+                    5 => *n.props.spacing_mut() += d,
+                    _ => *n.props.border_width_mut() += d,
                 }
                 format!("size of a {:?}", n.kind)
             }
             1 => {
                 let c = ColorRef::theme(["Primary", "Error", "Secondary", "Alternate"][rng.below(4)]);
-                match rng.below(3) { 0 => n.props.fill = c, 1 => n.props.color = c, _ => n.props.border_color = c }
+                match rng.below(3) { 0 => *n.props.fill_mut() = c, 1 => *n.props.color_mut() = c, _ => *n.props.border_color_mut() = c }
                 format!("colour of a {:?}", n.kind)
             }
             2 => {
-                n.props.text.push_str(" edited");
+                n.props.text_mut().push_str(" edited");
                 format!("text of a {:?}", n.kind)
             }
             3 => {
                 if n.can_take_child() {
                     let mut text = Node::new(Kind::Text);
-                    text.props.text = "Added".into();
+                    *text.props.text_mut() = "Added".into();
                     n.children.push(text);
                     format!("Text added to a {:?}", n.kind)
                 } else {
-                    n.props.bold = !n.props.bold;
+                    *n.props.bold_mut() = !n.props.bold();
                     "bold".into()
                 }
             }
@@ -629,7 +629,7 @@ mod tests {
                 }
             }
             5 => {
-                n.props.icon = if rng.below(2) == 0 { "fa:star".into() } else { "favorite".into() };
+                *n.props.icon_mut() = if rng.below(2) == 0 { "fa:star".into() } else { "favorite".into() };
                 format!("icon of a {:?}", n.kind)
             }
             6 => {
@@ -658,13 +658,13 @@ mod tests {
                 format!("spec of a {:?}", n.kind)
             }
             9 => {
-                n.props.auto_size = !n.props.auto_size;
-                n.props.selectable = !n.props.selectable;
+                *n.props.auto_size_mut() = !n.props.auto_size();
+                *n.props.selectable_mut() = !n.props.selectable();
                 format!("text settings of a {:?}", n.kind)
             }
             _ => {
-                n.props.image_path = "https://example.com/a.png".into();
-                n.props.form.cached = true;
+                *n.props.image_path_mut() = "https://example.com/a.png".into();
+                n.props.form_mut().cached = true;
                 format!("image of a {:?}", n.kind)
             }
         }
@@ -725,7 +725,7 @@ mod tests {
     fn an_appearance_edit_regenerates_one_file() {
         let mut p = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/vocostar.json").unwrap()).unwrap();
         crate::codegen::all_files(&p);
-        p.pages[3].root.props.fill = ColorRef::theme("Error");
+        *p.pages[3].root.props.fill_mut() = ColorRef::theme("Error");
         let cached = crate::codegen::all_files(&p);
         assert_eq!(super::last_made(), 1);
         same("vocostar", "a colour", &cached, &super::without(|| crate::codegen::all_files(&p)));

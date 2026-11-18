@@ -419,7 +419,7 @@ mod tests {
         let project = Project::blank("Live generation");
         std::fs::write(&path, serde_json::to_string(&project).unwrap()).unwrap();
         let mut generated = project.clone();
-        generated.pages[0].root.children.push(Node::new(Kind::Text).with(|p| p.text = "Visible during generation".into()));
+        generated.pages[0].root.children.push(Node::new(Kind::Text).with(|p| *p.text_mut() = "Visible during generation".into()));
         std::fs::write(root.join("generated.json"), serde_json::to_string(&generated).unwrap()).unwrap();
         let agent = root.join("fixture-agent");
         // A child inheriting both pipes reproduces an agent waiting on a long-running command.
@@ -490,7 +490,7 @@ mod tests {
         let project = project_from_template("Travel App", "Existing travel app");
         std::fs::write(&path, serde_json::to_string(&project).unwrap()).unwrap();
         let mut generated = project.clone();
-        generated.pages[0].root.children.push(Node::new(Kind::Text).with(|p| p.text = "Bienvenue dans votre prochaine aventure".into()));
+        generated.pages[0].root.children.push(Node::new(Kind::Text).with(|p| *p.text_mut() = "Bienvenue dans votre prochaine aventure".into()));
         std::fs::write(root.join("generated.json"), serde_json::to_string(&generated).unwrap()).unwrap();
         // A local transport fixture, not a real AI call. It records the request and edits the builder project.
         let agent = root.join("fixture-agent");

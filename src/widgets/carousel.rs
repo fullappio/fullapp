@@ -42,7 +42,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 macro_rules! carousel_value {
     ($name:literal, $label:literal, $ty:expr, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[concat!("carousel.", stringify!($field))],
-            get: |p| json!(p.carousel.$field), set: |p, v| { p.carousel.$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.carousel().$field), set: |p, v| { p.carousel_mut().$field = from($name, v)?; Ok(()) } }
     };
 }
 
@@ -50,14 +50,14 @@ macro_rules! carousel_value {
 macro_rules! carousel_not {
     ($name:literal, $label:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Bool, optional: false, help: $help, binding: $binding, fields: &[concat!("carousel.", stringify!($field))],
-            get: |p| json!(!p.carousel.$field), set: |p, v| { p.carousel.$field = !from::<bool>($name, v)?; Ok(()) } }
+            get: |p| json!(!p.carousel().$field), set: |p, v| { p.carousel_mut().$field = !from::<bool>($name, v)?; Ok(()) } }
     };
 }
 
 static PROPS: [PropSpec; 11] = [
     PropSpec { name: "scrollDirection", label: "Axis", ty: PropType::Choice(&["horizontal", "vertical"]), optional: false, help: "the items' axis", binding: None,
-        fields: &["carousel.vertical"], get: |p| super::page_view::axis_value(p.carousel.vertical),
-        set: |p, v| { p.carousel.vertical = super::page_view::axis_from("scrollDirection", v)?; Ok(()) } },
+        fields: &["carousel.vertical"], get: |p| super::page_view::axis_value(p.carousel().vertical),
+        set: |p, v| { p.carousel_mut().vertical = super::page_view::axis_from("scrollDirection", v)?; Ok(()) } },
     carousel_value!("initialPage", "Initial index", PropType::Integer, initial_index, None, "the item shown first, at most the last page"),
     carousel_value!("enableInfiniteScroll", "Loop carousel contents", PropType::Bool, loop_items, None, "the items loop continuously"),
     carousel_not!("disableCenter", "Wrap items in Center widget", center_items, Some("center_items"),
@@ -84,7 +84,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
     size_pair(ui, k, id, p, bindings, choices);
-    let c = &mut p.carousel;
+    let c = p.carousel_mut();
     ui.label(RichText::new("Axis").color(MUTED).size(12.5));
     dropdown(ui, if c.vertical { "Vertical" } else { "Horizontal" }, |ui| {
         for (v, t) in [(false, "Horizontal"), (true, "Vertical")] { if ui.selectable_label(c.vertical == v, t).clicked() { c.vertical = v; ui.close(); } }
@@ -134,7 +134,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// switch written negated (0x422c80: `^ 16` on the boolean). Each setting with a ⚙ may be its variable.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let c = &p.carousel;
+    let c = p.carousel();
     let count = n.children.len().max(1);
     // The slider's arguments are written at ind + 2.
     let items = g.block(ind + 2, |g, at| {
@@ -197,7 +197,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::{ScrollOffset, SliverLayout, ViewportSpec};
     use crate::layout::tree::Paint;
     let p = &n.props;
-    let c = &p.carousel;
+    let c = p.carousel();
     let items: Vec<&Node> = n.children.iter().collect();
     let count = items.len();
     let shown = super::page_view::shown_page(cx, n, c.initial_index as usize, count.max(1));
@@ -271,7 +271,7 @@ mod tests {
         set(&mut p, id, json!({ "scrollDirection": "vertical", "initialPage": 9, "enableInfiniteScroll": false, "disableCenter": false, "viewportFraction": 0.8, "enlargeFactor": 0,
             "autoPlay": true, "autoPlayAnimationDuration": 1200, "autoPlayDelay": 3000, "pauseAutoPlayInFiniteScroll": false, "activePage": 2 })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        let c = &n.props.carousel;
+        let c = n.props.carousel();
         assert!(c.vertical && !c.loop_items && c.center_items && c.auto_play && c.replay);
         assert_eq!((c.initial_index, c.viewport_fraction, c.shrink_factor, c.auto_play_duration_ms, c.auto_play_delay_ms), (9, 0.8, 0.0, 1200, 3000));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
@@ -330,8 +330,8 @@ mod tests {
         app.left = LeftTab::Pages;
         app.selected = Some(id);
         app.right = RightTab::Properties;
-        assert!(!app.project.pages[0].root.find(id).unwrap().props.carousel.replay);
+        assert!(!app.project.pages[0].root.find(id).unwrap().props.carousel().replay);
         crate::audit::ui_test::click(&ctx, &mut app, size, "Replay after last item");
-        assert!(app.project.pages[0].root.find(id).unwrap().props.carousel.replay);
+        assert!(app.project.pages[0].root.find(id).unwrap().props.carousel().replay);
     }
 }

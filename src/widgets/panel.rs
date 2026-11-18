@@ -6,14 +6,14 @@
 
 use crate::app::{MUTED, PANEL2, TEXT};
 use crate::bindings::{Bindings, Choice};
-use crate::model::{ColorRef, Kind, Props, TextAlignment, TextOverflowMode, Theme, VarType};
+use crate::model::{ColorRef, Kind, WidgetProps, TextAlignment, TextOverflowMode, Theme, VarType};
 use crate::right::{align_grid_keyed, color_chip, dropdown, font_weight_label, number_box, optional_box, radius_rows, size_pair, style_combo, switch_line, toggle, value_box};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 
 pub struct PanelCtx<'a> {
     pub kind: Kind,
     pub id: u64,
-    pub props: &'a mut Props,
+    pub props: &'a mut WidgetProps,
     pub theme: &'a Theme,
     pub bindings: &'a mut Bindings,
     pub choices: &'a [Choice],
@@ -84,7 +84,7 @@ pub enum Row {
     /// The ⚙ beside the title of the section being drawn ("Icon Properties ⚙"): its label, key and type.
     TitleBinding(&'static str, &'static str, VarType),
     /// Rows shown only while the test holds.
-    When(fn(&Props) -> bool, &'static [Row]),
+    When(fn(&WidgetProps) -> bool, &'static [Row]),
     /// An editor drawing its own rows (shadows, a gradient…).
     Editor(Editor),
     Note(&'static str),
@@ -101,7 +101,7 @@ pub enum Section {
     /// Rows drawn whatever the search (Button's Disable Options and Hover Style rows, under their switches).
     Always(&'static [Row]),
     /// Sections drawn only while the test holds (a PaginatedDataTable's checkbox colours while rows are selectable).
-    When(fn(&Props) -> bool, &'static [Section]),
+    When(fn(&WidgetProps) -> bool, &'static [Section]),
 }
 
 pub struct Cell {
@@ -111,7 +111,7 @@ pub struct Cell {
     /// Drawn as a property row (bindings::row): the label above the editor, and the ⚙ its label names, if any.
     pub property: bool,
     /// The cell stays empty unless this holds.
-    pub when: Option<fn(&Props) -> bool>,
+    pub when: Option<fn(&WidgetProps) -> bool>,
     pub editor: Editor,
 }
 
@@ -134,7 +134,7 @@ impl Cell {
         Cell { label: "", binding: None, property: false, when: Some(|_| false), editor: Editor::Custom(|_, _| {}) }
     }
 
-    pub const fn when(mut self, test: fn(&Props) -> bool) -> Cell {
+    pub const fn when(mut self, test: fn(&WidgetProps) -> bool) -> Cell {
         self.when = Some(test);
         self
     }
@@ -313,7 +313,7 @@ pub fn draw_sections(ui: &mut Ui, q: &str, sections: &[Section], ctx: &mut Panel
 
 /// What an editor inside a binding row may touch (the bindings are the row's).
 struct PanelRest<'a> {
-    props: &'a mut Props,
+    props: &'a mut WidgetProps,
     theme: &'a Theme,
 }
 
@@ -337,12 +337,12 @@ fn edit_ctx(ui: &mut Ui, editor: &Editor, ctx: &mut PanelCtx) {
 }
 
 /// A prop's value through the widget's spec (crate::widgets).
-fn get(kind: Kind, p: &Props, prop: &str) -> serde_json::Value {
+fn get(kind: Kind, p: &WidgetProps, prop: &str) -> serde_json::Value {
     super::spec(kind).and_then(|s| s.props.iter().find(|x| x.name == prop)).map(|x| (x.get)(p)).unwrap_or_default()
 }
 
 /// Set a prop through the spec, only when the value changed (setters may do more than store it).
-fn set_if_changed(kind: Kind, p: &mut Props, prop: &str, value: serde_json::Value) {
+fn set_if_changed(kind: Kind, p: &mut WidgetProps, prop: &str, value: serde_json::Value) {
     if get(kind, p, prop) == value {
         return;
     }
@@ -355,9 +355,9 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
     let p = &mut *rest.props;
     let theme = rest.theme;
     match editor {
-        Editor::ThemeStyle => style_combo(ui, ("st", id), &mut p.style, theme),
+        Editor::ThemeStyle => style_combo(ui, ("st", id), p.style_mut(), theme),
         Editor::FontFamily => {
-            let b = &mut *p.button;
+            let b = p.button_mut();
             let family = if b.font_family.is_empty() { "Primary Family".to_string() } else { b.font_family.clone() };
             dropdown(ui, &family, |ui| {
                 if ui.selectable_label(b.font_family.is_empty(), "Primary Family").clicked() { b.font_family.clear(); ui.close(); }
@@ -365,34 +365,42 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             });
         }
         Editor::FontWeight => {
-            let style_def = theme.styles.iter().find(|s| s.name == p.style);
+            let style_def = theme.styles.iter().find(|s| s.name == *p.style());
             let theme_weight = if style_def.is_some_and(|s| s.bold) { 600 } else { 400 };
-            let b = &mut *p.button;
-            let shown = if p.bold { 600 } else if matches!(b.font_weight, 0 | 400) { theme_weight } else { b.font_weight };
+            let font_weight = p.button().font_weight;
+            let shown = if p.bold() { 600 } else if matches!(font_weight, 0 | 400) { theme_weight } else { font_weight };
             let mut weight = shown;
             dropdown(ui, &font_weight_label(shown), |ui| {
                 for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_value(&mut weight, w, font_weight_label(w)).clicked() { ui.close(); } }
             });
-            if weight != shown { p.bold = false; b.font_weight = weight; }
+            if weight != shown {
+                if p.bold() { *p.bold_mut() = false; }
+                p.button_mut().font_weight = weight;
+            }
         }
         Editor::Styling => {
             egui::Frame::new().fill(PANEL2).corner_radius(7).inner_margin(egui::Margin::same(2)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 ui.horizontal(|ui| {
-                    for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut p.italic), ('\u{e19a}', "Underline", &mut p.underline), ('\u{e177}', "Strikethrough", &mut p.button.strikethrough)] {
+                    // Edited as copies (three of the kind's values at once), written back when changed.
+                    let (mut italic, mut underline, mut strikethrough) = (p.italic(), p.underline(), p.button().strikethrough);
+                    for (glyph, tip, value) in [('\u{e0fb}', "Italic", &mut italic), ('\u{e19a}', "Underline", &mut underline), ('\u{e177}', "Strikethrough", &mut strikethrough)] {
                         let on = *value;
                         let (r, resp) = ui.allocate_exact_size(vec2(32.0, 26.0), Sense::click());
                         if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x14, 0x15, 0x18)); }
                         ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(14.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
                         if resp.on_hover_text(tip).clicked() { *value = !on; }
                     }
+                    if italic != p.italic() { *p.italic_mut() = italic; }
+                    if underline != p.underline() { *p.underline_mut() = underline; }
+                    if strikethrough != p.button().strikethrough { p.button_mut().strikethrough = strikethrough; }
                 });
             });
         }
         Editor::FontSize => {
-            let style_size = theme.styles.iter().find(|s| s.name == p.style).map(|s| s.size).unwrap_or(14.0);
-            let mut shown = if p.font_size > 0.0 { p.font_size } else { style_size };
-            if number_box(ui, ("font-size", id), &mut shown) && shown != style_size { p.font_size = shown; }
+            let style_size = theme.styles.iter().find(|s| s.name == *p.style()).map(|s| s.size).unwrap_or(14.0);
+            let mut shown = if p.font_size() > 0.0 { p.font_size() } else { style_size };
+            if number_box(ui, ("font-size", id), &mut shown) && shown != style_size { *p.font_size_mut() = shown; }
         }
         Editor::Number(prop, salt) => {
             let mut value = get(kind, p, prop).as_f64().unwrap_or_default() as f32;
@@ -413,17 +421,17 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     for (a, glyph, tip) in [(TextAlignment::Start, '\u{e185}', "Left"), (TextAlignment::Center, '\u{e182}', "Center"), (TextAlignment::End, '\u{e183}', "Right"), (TextAlignment::Justify, '\u{e184}', "Justify")] {
-                        let on = p.text_align == a;
+                        let on = p.text_align() == a;
                         let (r, resp) = ui.allocate_exact_size(vec2(28.0, 24.0), Sense::click());
                         if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x2C, 0x2E, 0x34)); }
                         ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                        if resp.on_hover_text(tip).clicked() { p.text_align = a; }
+                        if resp.on_hover_text(tip).clicked() { *p.text_align_mut() = a; }
                     }
                 });
             });
         }
         Editor::Shadows => {
-            let b = &mut *p.button;
+            let b = p.button_mut();
             ui.label(RichText::new("Shadows").strong().size(13.0));
             let mut remove = None;
             for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
@@ -450,11 +458,11 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             ui.data_mut(|d| d.insert_temp(key, text));
         }
         Editor::Overflow => {
-            let shown = p.text_overflow.map(|m| m.label()).unwrap_or("Unspecified");
+            let shown = p.text_overflow().map(|m| m.label()).unwrap_or("Unspecified");
             dropdown(ui, shown, |ui| {
-                if ui.selectable_label(p.text_overflow.is_none(), "Unspecified").clicked() { p.text_overflow = None; ui.close(); }
+                if ui.selectable_label(p.text_overflow().is_none(), "Unspecified").clicked() { *p.text_overflow_mut() = None; ui.close(); }
                 for mode in TextOverflowMode::ALL {
-                    if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); }
+                    if ui.selectable_label(p.text_overflow() == Some(mode), mode.label()).clicked() { *p.text_overflow_mut() = Some(mode); ui.close(); }
                 }
             });
         }
@@ -476,7 +484,7 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             });
             if let Some(value) = picked { set_if_changed(kind, p, prop, serde_json::json!(value)); }
         }
-        Editor::AlignGrid => align_grid_keyed(ui, "child-align-dot", &mut p.align),
+        Editor::AlignGrid => align_grid_keyed(ui, "child-align-dot", p.align_mut()),
         Editor::TextLine(prop) => {
             let mut text = get(kind, p, prop).as_str().unwrap_or_default().to_string();
             if ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center)).changed() {
@@ -487,7 +495,7 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
     }
 }
 
-/// A widget's spec rows (widget_specs.rs, `Props.spec`), all of them, as right::spec_ui draws them: the section of
+/// A widget's spec rows (widget_specs.rs, `WidgetProps::spec`), all of them, as right::spec_ui draws them: the section of
 /// the widgets whose settings are only rows (MouseRegion, Draggable, SwipeableStack, FlippableCard).
 pub fn spec_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     crate::right::spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);

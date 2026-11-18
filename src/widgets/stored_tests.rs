@@ -122,7 +122,7 @@ fn a_kind_reads_only_its_own_fields() {
                         Some(key) => { changed["spec"][key] = value.clone(); }
                         None => { changed[field] = value.clone(); }
                     }
-                    let Ok(changed) = serde_json::from_value::<Props>(changed) else { continue };
+                    let Ok(changed) = serde_json::from_value::<WidgetProps>(changed) else { continue };
                     let mut m = n.clone();
                     m.props = changed;
                     // A file loaded in the background (a Lottie's) changes the widget between two calls: compared again
@@ -177,7 +177,7 @@ fn painted_parts_read_their_kinds_fields() {
 #[test]
 #[ignore = "audit for docs/phase4/props_par_type.md (--nocapture)"]
 fn module_reads() {
-    let fields: Vec<String> = serde_json::to_value(Props::default()).unwrap().as_object().unwrap().keys().cloned().collect();
+    let fields: Vec<String> = serde_json::to_value(WidgetProps::default()).unwrap().as_object().unwrap().keys().cloned().collect();
     for entry in std::fs::read_dir("src/widgets").unwrap().flatten() {
         let path = entry.path();
         let text = std::fs::read_to_string(&path).unwrap();
@@ -203,18 +203,18 @@ fn old_fields_read_when_opening_survive_the_format_step() {
     let mut p = Project::blank("Old");
     let mut bar = Node::new(Kind::TabBar);
     bar.children.clear();
-    bar.props.options = vec!["News".into(), "Sport".into()];
+    *bar.props.options_mut() = vec!["News".into(), "Sport".into()];
     let mut rich = Node::new(Kind::RichText);
     rich.children.clear();
-    rich.props.options = vec!["Hello ".into(), "world".into()];
-    rich.props.color = ColorRef::theme("Secondary");
+    *rich.props.options_mut() = vec!["Hello ".into(), "world".into()];
+    *rich.props.color_mut() = ColorRef::theme("Secondary");
     let mut table = Node::new(Kind::PaginatedDataTable);
     table.children.clear();
-    table.props.options = vec!["Name".into(), "Age".into(), "City".into()];
+    *table.props.options_mut() = vec!["Name".into(), "Age".into(), "City".into()];
     let mut tile = Node::new(Kind::SlidableListTile);
     tile.children.clear();
-    tile.props.icon = "delete".into();
-    tile.props.color = ColorRef::theme("Error");
+    *tile.props.icon_mut() = "delete".into();
+    *tile.props.color_mut() = ColorRef::theme("Error");
     p.pages[0].root.children = vec![bar, rich, table, tile];
     // A format-1 file: every widget whole, no format number.
     let mut v = serde_json::to_value(&p).unwrap();
@@ -225,17 +225,17 @@ fn old_fields_read_when_opening_survive_the_format_step() {
     crate::extra::upgrade_data_tables(&mut read);
     crate::extra::upgrade_slidable_tiles(&mut read);
     let kids = &read.pages[0].root.children;
-    let tabs: Vec<&str> = kids[0].children.iter().filter(|c| c.kind == Kind::Tab).map(|c| c.props.text.as_str()).collect();
+    let tabs: Vec<&str> = kids[0].children.iter().filter(|c| c.kind == Kind::Tab).map(|c| c.props.text().as_str()).collect();
     assert_eq!(tabs, ["News", "Sport"]);
-    assert_eq!(kids[1].children.iter().map(|c| c.props.text.as_str()).collect::<Vec<_>>(), ["Hello ", "world"]);
-    assert_eq!(kids[1].children[1].props.color, ColorRef::theme("Secondary"));
-    let headers: Vec<&str> = kids[2].children.iter().filter(|c| c.kind == Kind::DataTableHeader).map(|c| c.children[0].props.text.as_str()).collect();
+    assert_eq!(kids[1].children.iter().map(|c| c.props.text().as_str()).collect::<Vec<_>>(), ["Hello ", "world"]);
+    assert_eq!(*kids[1].children[1].props.color(), ColorRef::theme("Secondary"));
+    let headers: Vec<&str> = kids[2].children.iter().filter(|c| c.kind == Kind::DataTableHeader).map(|c| c.children[0].props.text().as_str()).collect();
     assert_eq!(headers, ["Name", "Age", "City"]);
-    assert_eq!((kids[3].children[0].props.icon.as_str(), &kids[3].children[0].props.color), ("delete", &ColorRef::theme("Error")));
+    assert_eq!((kids[3].children[0].props.icon().as_str(), kids[3].children[0].props.color()), ("delete", &ColorRef::theme("Error")));
 }
 
 /// After reading any test file, a widget holds no field of another kind (`own_fields`) that differs from a new widget
-/// of its kind, and none of the groups (`Own`) it doesn't own is allocated.
+/// of its kind, and it stores no value of another kind (`WidgetProps::stored_names`).
 #[test]
 fn widgets_read_hold_only_their_kinds_fields() {
     for f in golden_files() {
@@ -251,12 +251,8 @@ fn widgets_read_hold_only_their_kinds_fields() {
                 for (k, _) in props["spec"].as_object().into_iter().flatten() {
                     assert!(own.has_spec(k), "{f:?}: {:?} #{} holds spec {k} of another kind", n.kind, n.id);
                 }
-                let groups = [("form", n.props.form.is_set()), ("chips", n.props.chips.is_set()), ("data_table", n.props.data_table.is_set()),
-                    ("tab_bar", n.props.tab_bar.is_set()), ("list_tile", n.props.list_tile.is_set()), ("shader", n.props.shader.is_set()),
-                    ("button", n.props.button.is_set()), ("text_field", n.props.text_field.is_set()), ("list_view", n.props.list_view.is_set()),
-                    ("page_view", n.props.page_view.is_set()), ("container", n.props.container.is_set())];
-                for (g, set) in groups {
-                    assert!(!set || own.has(g), "{f:?}: {:?} #{} has the group {g} allocated", n.kind, n.id);
+                for g in n.props.stored_names() {
+                    assert!(own.has(g), "{f:?}: {:?} #{} stores {g}, of another kind", n.kind, n.id);
                 }
                 n.children.iter().for_each(|c| check(c, f));
             }

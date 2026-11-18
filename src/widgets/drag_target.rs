@@ -32,9 +32,9 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "the outline of the box shown without a child; null: transparent",
-        binding: Some("border_color"), fields: &["border_color"], get: |p| color_value(&p.border_color), set: |p, v| { p.border_color = color_from("borderColor", v)?; Ok(()) } },
+        binding: Some("border_color"), fields: &["border_color"], get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "the corners of the box shown without a child; no row in the panel",
-        binding: Some("radius"), fields: &["radius"], get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
+        binding: Some("radius"), fields: &["radius"], get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) } },
 ];
 
 /// The DragTarget Properties section: Border Color ⚙.
@@ -43,7 +43,7 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
     let p = &mut *ctx.props;
-    crate::bindings::row(ui, "Border Color", k, id, ctx.bindings, choices, |ui| color_field(ui, ("dt", id), &mut p.border_color, theme, false));
+    crate::bindings::row(ui, "Border Color", k, id, ctx.bindings, choices, |ui| color_field(ui, ("dt", id), p.border_color_mut(), theme, false));
 }
 
 /// `DragTarget<Object>(`, `onAcceptWithDetails` running the On Accept actions, then `builder: (context, candidates,
@@ -51,7 +51,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let fallback = format!("Container(height: {:.1}, decoration: BoxDecoration(border: Border.all(color: {}), borderRadius: BorderRadius.circular({:.1})))",
-        g.number(p, "height", p.height), g.bound_color(p, "border_color", &p.border_color), g.number(p, "radius", p.radius));
+        g.number(p, "height", p.height), g.bound_color(p, "border_color", p.border_color()), g.number(p, "radius", p.radius()));
     let builder = g.block(ind + 1, |g, at| {
         g.line(at, "builder: (context, candidates, rejected) =>");
         g.one(n.children.first(), at + 1, &fallback);
@@ -72,7 +72,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let child = match n.children.first() {
         Some(c) => cx.child(c),
         None => {
-            let decoration = Decoration { border: Some(Border::all(1.0, cx.color(&p.border_color))), border_radius: Some([p.radius as f64; 4]), ..Decoration::default() };
+            let decoration = Decoration { border: Some(Border::all(1.0, cx.color(p.border_color()))), border_radius: Some([p.radius() as f64; 4]), ..Decoration::default() };
             compose::container(&mut cx.tree, compose::ContainerSpec { height: Some(p.height as f64), decoration: Some(decoration), ..Default::default() })
         }
     };

@@ -43,29 +43,29 @@ static PROPS: [PropSpec; 12] = [
         get: |p| spec_lines(p, "option_icons"), set: |p, v| set_spec_lines(p, "option_icons", "optionIcons", v) },
     PropSpec { name: "initialOption", label: "Initial Option", ty: PropType::Text, optional: false, help: "Flutter's initiallySelected: [it]; empty for none", binding: Some("initial_option"),
         fields: &["chips.initial_option"],
-        get: |p| json!(p.chips.initial_option), set: |p, v| { p.chips.initial_option = from("initialOption", v)?; Ok(()) } },
+        get: |p| json!(p.chips().initial_option), set: |p, v| { p.chips_mut().initial_option = from("initialOption", v)?; Ok(()) } },
     PropSpec { name: "multiselect", label: "Allow Multiselect", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["chips.multiselect"],
-        get: |p| json!(p.chips.multiselect), set: |p, v| { p.chips.multiselect = from("multiselect", v)?; Ok(()) } },
+        get: |p| json!(p.chips().multiselect), set: |p, v| { p.chips_mut().multiselect = from("multiselect", v)?; Ok(()) } },
     PropSpec { name: "requireSelection", label: "Require Selection", ty: PropType::Bool, optional: false, help: "", binding: Some("require_selection"), fields: &["chips.require_selection"],
-        get: |p| json!(p.chips.require_selection), set: |p, v| { p.chips.require_selection = from("requireSelection", v)?; Ok(()) } },
+        get: |p| json!(p.chips().require_selection), set: |p, v| { p.chips_mut().require_selection = from("requireSelection", v)?; Ok(()) } },
     // Flutter's chipSpacing, kept in the stored `spacing`.
     PropSpec { name: "chipSpacing", label: "Chip Spacing", ty: PropType::Number, optional: false, help: "", binding: Some("spacing"), fields: &["spacing"],
-        get: |p| json!(p.spacing), set: |p, v| { p.spacing = from("chipSpacing", v)?; Ok(()) } },
+        get: |p| json!(p.spacing()), set: |p, v| { *p.spacing_mut() = from("chipSpacing", v)?; Ok(()) } },
     PropSpec { name: "rowSpacing", label: "Row Spacing", ty: PropType::Number, optional: true, help: "null: chipSpacing's value", binding: Some("row_spacing"), fields: &["chips.row_spacing"],
-        get: |p| json!(p.chips.row_spacing), set: |p, v| { p.chips.row_spacing = from("rowSpacing", v)?; Ok(()) } },
+        get: |p| json!(p.chips().row_spacing), set: |p, v| { p.chips_mut().row_spacing = from("rowSpacing", v)?; Ok(()) } },
     PropSpec { name: "alignment", label: "Alignment", ty: PropType::Choice(&["start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly"]), optional: false,
         help: "WrapAlignment of the chips", binding: None, fields: &["chips.alignment"],
-        get: |p| choice_value(ALIGNMENTS, &p.chips.alignment), set: |p, v| { p.chips.alignment = choice_from("alignment", ALIGNMENTS, v)?; Ok(()) } },
+        get: |p| choice_value(ALIGNMENTS, &p.chips().alignment), set: |p, v| { p.chips_mut().alignment = choice_from("alignment", ALIGNMENTS, v)?; Ok(()) } },
     PropSpec { name: "disabled", label: "Disable", ty: PropType::Bool, optional: false, help: "onChanged null", binding: None, fields: &["chips.disabled"],
-        get: |p| json!(p.chips.disabled), set: |p, v| { p.chips.disabled = from("disabled", v)?; Ok(()) } },
+        get: |p| json!(p.chips().disabled), set: |p, v| { p.chips_mut().disabled = from("disabled", v)?; Ok(()) } },
     // The selected chips' background, kept in the stored `fill`.
     PropSpec { name: "selectedChipColor", label: "Selected Chip Style › Color", ty: PropType::Color, optional: true, help: "the selected chips' background (selectedChipStyle's backgroundColor)",
         binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("selectedChipColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("selectedChipColor", v)?; Ok(()) } },
     PropSpec { name: "selectedChipStyle", label: "Selected Chip Style", ty: PropType::Object, optional: false, help: CHIP_HELP, binding: None, fields: &["chips.selected"],
-        get: |p| chip_value(&p.chips.selected), set: |p, v| set_chip(&mut p.chips.selected, "selectedChipStyle", v) },
+        get: |p| chip_value(&p.chips().selected), set: |p, v| set_chip(&mut p.chips_mut().selected, "selectedChipStyle", v) },
     PropSpec { name: "unselectedChipStyle", label: "Unselected Chip Style", ty: PropType::Object, optional: false, help: CHIP_HELP, binding: None, fields: &["chips.unselected"],
-        get: |p| chip_value(&p.chips.unselected), set: |p, v| set_chip(&mut p.chips.unselected, "unselectedChipStyle", v) },
+        get: |p| chip_value(&p.chips().unselected), set: |p, v| set_chip(&mut p.chips_mut().unselected, "unselectedChipStyle", v) },
 ];
 
 const CHIP_HELP: &str = "{\"backgroundColor\": colour or null (the unselected chips' background, Secondary Background when null; unused on the selected style, whose background is selectedChipColor), \"iconColor\": colour or null, \"iconSize\": number or null, \"elevation\": number, \"borderColor\": colour or null, \"borderWidth\": number or null, \"borderRadius\": number, \"labelPadding\": [start, top, end, bottom], \"textStyle\": the label's look (as a list tile's titleStyle)}; keys left out stay as they are. Bindings: \"fill\", \"chip_icon\", \"chip_icon_size\", \"chip_elevation\", \"chip_border\", \"chip_border_width\" (selected), \"chip_unselected\", \"chip_unsel_icon\", \"chip_unsel_icon_size\", \"chip_unsel_elevation\", \"chip_unsel_border\", \"chip_unsel_border_width\" (unselected)";
@@ -123,7 +123,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let before = icons.clone();
     if !options::options_from_variable(ui, ctx) {
         let mut remove = None;
-        for i in 0..ctx.props.options.len() {
+        for i in 0..ctx.props.options().len() {
             if options::option_field(ui, ctx, i) { remove = Some(i); }
             while icons.len() <= i { icons.push(String::new()); }
             ui.add_space(4.0);
@@ -131,14 +131,14 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             ui.add_space(4.0);
         }
         let p = &mut *ctx.props;
-        if let Some(i) = remove { p.options.remove(i); if i < icons.len() { icons.remove(i); } }
+        if let Some(i) = remove { p.options_mut().remove(i); if i < icons.len() { icons.remove(i); } }
         if options::add_option_clicked(ui) { options::add_option(p); }
     }
     let p = &mut *ctx.props;
-    icons.truncate(p.options.len());
+    icons.truncate(p.options().len());
     if icons != before { p.spec.insert("option_icons".into(), icons.join("\n")); }
     ui.separator();
-    let c = &mut *p.chips;
+    let c = p.chips_mut();
     options::text_with_translate_labeled(ui, id, "Initial Option", "initial_option", ctx.bindings, ctx.choices, &mut c.initial_option);
     switch_line(ui, "Allow Multiselect", false, &mut c.multiselect);
     // Require Selection carries ⚙ (right/strips/choicechips).
@@ -152,17 +152,21 @@ fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
     ui.label(RichText::new("Layout Type").color(MUTED).size(12.5));
     dropdown(ui, "Wrap", |ui| { if ui.selectable_label(true, "Wrap").clicked() { ui.close(); } });
     // Both with ⚙ (right/strips/choicechips).
-    let (spacing, row_spacing) = (&mut p.spacing, &mut p.chips.row_spacing);
+    // Edited as copies (two of the kind's values at once), written back when changed.
+    let (mut spacing_v, mut row_spacing_v) = (p.spacing(), p.chips().row_spacing);
+    let (spacing, row_spacing) = (&mut spacing_v, &mut row_spacing_v);
     let (bindings, choices) = (&mut *ctx.bindings, ctx.choices);
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Chip Spacing", id, "spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("chip-spacing", id), spacing); });
         crate::bindings::row_keyed(&mut cols[1], "Row Spacing", id, "row_spacing", VarType::Double, bindings, choices, |ui| { optional_box(ui, ("row-spacing", id), row_spacing); });
     });
+    if spacing_v != p.spacing() { *p.spacing_mut() = spacing_v; }
+    if row_spacing_v != p.chips().row_spacing { p.chips_mut().row_spacing = row_spacing_v; }
     ui.label(RichText::new("Alignment").color(MUTED).size(12.5));
-    let current = p.chips.alignment.clone();
+    let current = p.chips().alignment.clone();
     dropdown(ui, &current, |ui| {
         for a in ["Start", "Center", "End", "Space Between", "Space Around", "Space Evenly"] {
-            if ui.selectable_label(current == a, a).clicked() { p.chips.alignment = a.into(); ui.close(); }
+            if ui.selectable_label(current == a, a).clicked() { p.chips_mut().alignment = a.into(); ui.close(); }
         }
     });
 }
@@ -170,7 +174,7 @@ fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// "Disable" in bold between two lines.
 fn disable(ui: &mut Ui, ctx: &mut PanelCtx) {
     ui.add_space(6.0);
-    switch_line(ui, "Disable", true, &mut ctx.props.chips.disabled);
+    switch_line(ui, "Disable", true, &mut ctx.props.chips_mut().disabled);
     ui.add_space(6.0);
     ui.separator();
 }
@@ -180,8 +184,10 @@ fn disable(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn chip_style(ui: &mut Ui, ctx: &mut PanelCtx, selected: bool) {
     let (id, theme) = (ctx.id, ctx.theme);
     let p = &mut *ctx.props;
-    let fill = &mut p.fill;
-    let look = if selected { &mut p.chips.selected } else { &mut p.chips.unselected };
+    // Edited as copies (the fill and the chips' group at once), written back when changed.
+    let (mut fill_v, mut chips_v) = (p.fill().clone(), p.chips().clone());
+    let fill = &mut fill_v;
+    let look = if selected { &mut chips_v.selected } else { &mut chips_v.unselected };
     let [kc, ki, ks, ke, kb, kw] = chip_keys(selected);
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     ui.columns(2, |cols| {
@@ -207,6 +213,9 @@ fn chip_style(ui: &mut Ui, ctx: &mut PanelCtx, selected: bool) {
     if sub_section(ui, "", if selected { "Selected Text Style" } else { "Unselected Text Style" }) {
         text_look_block(ui, ("chip-text", id, if selected { "sel" } else { "unsel" }), &mut look.text, theme);
     }
+    let p = &mut *ctx.props;
+    if fill_v != *p.fill() { *p.fill_mut() = fill_v; }
+    if chips_v != *p.chips() { *p.chips_mut() = chips_v; }
 }
 
 /// FlutterFlowChoiceChips on one line (right/strips/choicechips): the chips (each option's text or its variable and
@@ -216,11 +225,11 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     // Each option's text (or its variable) and icon (right/strips/choicechips).
     let icons: Vec<String> = p.spec.get("option_icons").map(|s| s.split('\n').map(str::to_string).collect()).unwrap_or_default();
-    let opts: Vec<String> = p.options.iter().enumerate().map(|(i, o)| {
+    let opts: Vec<String> = p.options().iter().enumerate().map(|(i, o)| {
         let label = crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| g.text(o));
         match icons.get(i).filter(|name| !name.is_empty()) { Some(name) => format!("ChipData({label}, {})", icon(name)), None => format!("ChipData({label})") }
     }).collect();
-    let c = &p.chips;
+    let c = p.chips();
     let look = |l: &ChipLook, bg: String, selected: bool| {
         let [_, ki, ks, ke, kb, kw] = chip_keys(selected);
         let bound = |key: &str| crate::bindings::dart_value(g.project, p, key);
@@ -236,7 +245,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         parts.push(format!("textStyle: {}", text_look_style(&l.text)));
         format!("ChipStyle({})", parts.join(", "))
     };
-    let selected = look(&c.selected, g.bound_color(p, "fill", &p.fill), true);
+    let selected = look(&c.selected, g.bound_color(p, "fill", p.fill()), true);
     let unselected_color = if c.unselected.color == ColorRef::None { "FlutterFlowTheme.of(context).secondaryBackground".to_string() } else { g.bound_color(p, "chip_unselected", &c.unselected.color) };
     let unselected = look(&c.unselected, unselected_color, false);
     let alignment = match c.alignment.as_str() { "Center" => "center", "End" => "end", "Space Between" => "spaceBetween", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "start" };
@@ -255,8 +264,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         call.arg_callback("onChanged", head, body)
     };
     // Row Spacing, or its variable; unset, Chip Spacing's (its variable included).
-    let row_spacing = if c.row_spacing.is_some() || p.bindings.contains_key("row_spacing") { g.number(p, "row_spacing", c.row_spacing.unwrap_or(p.spacing)) } else { g.number(p, "spacing", p.spacing) };
-    call.arg("chipSpacing", format!("{:.1}", g.number(p, "spacing", p.spacing)))
+    let row_spacing = if c.row_spacing.is_some() || p.bindings.contains_key("row_spacing") { g.number(p, "row_spacing", c.row_spacing.unwrap_or(p.spacing())) } else { g.number(p, "spacing", p.spacing()) };
+    call.arg("chipSpacing", format!("{:.1}", g.number(p, "spacing", p.spacing())))
         .arg("rowSpacing", format!("{row_spacing:.1}"))
         .arg("multiselect", c.multiselect.to_string())
         .arg("requireSelection", crate::bindings::dart_value(g.project, p, "require_selection").unwrap_or_else(|| c.require_selection.to_string()))
@@ -295,7 +304,7 @@ mod tests {
             "unselectedChipStyle": { "backgroundColor": null, "borderWidth": null, "labelPadding": [8, 4, 8, 4] } });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.chips.alignment.as_str(), n.props.chips.row_spacing, n.props.spec.get("option_icons").map(String::as_str)), ("Space Between", None, Some("today\n")));
+        assert_eq!((n.props.chips().alignment.as_str(), n.props.chips().row_spacing, n.props.spec.get("option_icons").map(String::as_str)), ("Space Between", None, Some("today\n")));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("            FlutterFlowChoiceChips(options: [ChipData('Day', Icons.today), ChipData('Week')], onChanged: (val) async {{\nsafeSetState(() {{ _ffValues['{id}'] = val; }});\n}}, chipSpacing: 4.0, rowSpacing: 4.0, multiselect: true, requireSelection: true, initiallySelected: null, alignment: WrapAlignment.spaceBetween, selectedChipStyle: ChipStyle(backgroundColor: Color(0xFFFF5722), elevation: 2.0, borderRadius: BorderRadius.circular(16.0), labelPadding: EdgeInsetsDirectional.fromSTEB(12.0, 8.0, 12.0, 8.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).info, fontWeight: FontWeight.w600)), unselectedChipStyle: ChipStyle(backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, elevation: 0.0, borderColor: FlutterFlowTheme.of(context).alternate, borderRadius: BorderRadius.circular(8.0), labelPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).secondaryText))),\n");
         assert!(code.contains(&expected), "{code}");
@@ -310,7 +319,7 @@ mod tests {
         let mut p = Project::blank("Bugs");
         p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
         let mut chips = Node::new(Kind::ChoiceChips);
-        chips.props.chips.row_spacing = None;
+        chips.props.chips_mut().row_spacing = None;
         chips.props.bindings.insert("spacing".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
         p.pages[0].root.children.push(chips);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
@@ -330,7 +339,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::{forms::ChipSpec, Prim, TextOverflow};
     use crate::layout::tree::{Border, BorderSide, Decoration, DecorationPosition, Paint};
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options.clone());
+    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options().clone());
     let rt = f::rt_val(cx, n);
     let picked: Vec<usize> = match rt {
         Some(v) if v.sel.is_some() => v.sel.into_iter().collect(),

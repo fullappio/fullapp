@@ -131,9 +131,9 @@ pub fn sample_project() -> Project {
     p.theme.body_font = "Roboto".into();
     p.pages[0].app_bar = None;
     p.pages[0].root.props.padding = [24.0; 4];
-    p.pages[0].root.props.cross_axis = CrossAxis::Start;
-    p.pages[0].root.props.spacing = 16.0;
-    let text = |label: &str| Node::new(Kind::Text).with(|v| { v.text = label.into(); v.font_size = 22.0; });
+    *p.pages[0].root.props.cross_axis_mut() = CrossAxis::Start;
+    *p.pages[0].root.props.spacing_mut() = 16.0;
+    let text = |label: &str| Node::new(Kind::Text).with(|v| { *v.text_mut() = label.into(); *v.font_size_mut() = 22.0; });
     p.pages[0].root.children.push(text("Responsive visibility"));
     for (i, label) in LABELS.iter().enumerate() {
         let mut node = text(&format!("{label} content"));
@@ -310,7 +310,7 @@ class OriginalResponsiveCard extends StatelessWidget {
         assert!(crate::sources::source_error(&source, std::slice::from_ref(&source)).is_none());
         fixture.custom_code.push(source);
         fixture.pages[0].root.children.push(Node::new(Kind::CustomWidget).with(|props| {
-            props.custom_name = "OriginalResponsiveCard".into();
+            *props.custom_name_mut() = "OriginalResponsiveCard".into();
             props.width_mode = SizeMode::Fixed;
             props.width = 320.0;
             props.height_mode = SizeMode::Fixed;

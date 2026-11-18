@@ -1543,7 +1543,9 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
 - ☑ Les fichiers générés ne se modifient plus : une modification à la main est signalée comme une erreur
   (le code personnalisé va dans `lib/custom_code/`) (fusion 66642d6).
 - ☐ Suppression des anciens outils MCP JSON et de la conversion de format la plus ancienne si plus utilisée.
-- ◐ Mise à jour de MECHANICS.md, INVENTORY.md, RESTE_A_FAIRE.md (chantier I, en cours).
+- ☑ Mise à jour de MECHANICS.md (section « The rebuild as it stands… 18 November 2026 »), INVENTORY.md,
+  RESTE_A_FAIRE.md (ne garde que l'impossible hors ligne et ce qui reste au canevas, traité par le chantier K) et
+  mechanics.json (chantier I, fusion 98f1c37).
 
 ---
 

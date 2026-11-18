@@ -99,8 +99,8 @@ fn unknown_icon_errors(p: &Project) -> Vec<Diagnostic> {
     let owners = p.pages.iter().map(|pg| (pg.id, &pg.root)).chain(p.components.iter().map(|c| (c.id, &c.root)));
     for (owner, root) in owners {
         root.walk(&mut |n| {
-            if !crate::icon_picker::known(&n.props.icon) {
-                let message = format!("the icon « {} » doesn't exist: choose it again", n.props.icon);
+            if !crate::icon_picker::known(n.props.icon()) {
+                let message = format!("the icon « {} » doesn't exist: choose it again", n.props.icon());
                 v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, n.id)), blocks_export: true });
             }
         });
@@ -238,12 +238,12 @@ mod tests {
         gone.props.bindings.insert("text".into(), missing);
         card.root.children = vec![date, gone];
         let mut instance = Node::new(Kind::ComponentRef);
-        instance.props.component = card.id;
+        *instance.props.component_mut() = card.id;
         instance.inspector.component_arguments.insert("clean".into(), Input::literal(VarType::String, "true"));
         instance.inspector.component_arguments.insert("amount".into(), Input::literal(VarType::String, "500000"));
         let mut board = Node::new(Kind::Text);
         board.props.bindings.insert("text".into(), Binding { ty: Some(VarType::String), ..Binding::new(Source::AppState, "appBoard") });
-        let mut icons: Vec<Node> = ["redoAlt", "google", "solidBell", "crownn", "home"].iter().map(|i| Node::new(Kind::Icon).with(|p| p.icon = i.to_string())).collect();
+        let mut icons: Vec<Node> = ["redoAlt", "google", "solidBell", "crownn", "home"].iter().map(|i| Node::new(Kind::Icon).with(|p| *p.icon_mut() = i.to_string())).collect();
         let crownn = icons[3].id;
         let board_id = board.id;
         p.pages[0].root.children = vec![instance, board];

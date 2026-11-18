@@ -17,7 +17,7 @@ use super::panel::{Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{camel, list_literal, pascal, snake, state_literal, Gen};
 use crate::dart::Call;
-use crate::model::{Component, Kind, Node, Project, Props, VarType};
+use crate::model::{Component, Kind, Node, Project, WidgetProps, VarType};
 use egui::{RichText, Ui};
 use serde_json::{json, Value};
 
@@ -38,21 +38,21 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 /// A custom code widget's or a component instance's parameter values (stored `custom_args`), as the agent reads them:
 /// the text of each value by parameter name.
-pub fn parameters_value(p: &Props) -> Value {
-    json!(p.custom_args)
+pub fn parameters_value(p: &WidgetProps) -> Value {
+    json!(p.custom_args())
 }
 
 /// Parameter values from the agent: an object changes the parameters it names (a text as it is, another value as its
 /// JSON text: `4`, `true`, `["a","b"]`; null takes the value out), null takes them all out.
-pub fn set_parameters(p: &mut Props, name: &str, v: Value) -> Result<(), String> {
+pub fn set_parameters(p: &mut WidgetProps, name: &str, v: Value) -> Result<(), String> {
     match v {
-        Value::Null => p.custom_args.clear(),
+        Value::Null => p.custom_args_mut().clear(),
         Value::Object(values) => {
             for (key, value) in values {
                 match value {
-                    Value::Null => { p.custom_args.remove(&key); }
-                    Value::String(s) => { p.custom_args.insert(key, s); }
-                    other => { p.custom_args.insert(key, other.to_string()); }
+                    Value::Null => { p.custom_args_mut().remove(&key); }
+                    Value::String(s) => { p.custom_args_mut().insert(key, s); }
+                    other => { p.custom_args_mut().insert(key, other.to_string()); }
                 }
             }
         }
@@ -63,7 +63,7 @@ pub fn set_parameters(p: &mut Props, name: &str, v: Value) -> Result<(), String>
 
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "component", label: "Component", ty: PropType::Integer, optional: false, help: "the id of the component placed (0 or a deleted one: an empty placeholder)", binding: None,
-        fields: &["component"], get: |p| json!(p.component), set: |p, v| { p.component = from("component", v)?; Ok(()) } },
+        fields: &["component"], get: |p| json!(p.component()), set: |p, v| { *p.component_mut() = from("component", v)?; Ok(()) } },
     PropSpec { name: "parameters", label: "Parameters", ty: PropType::Object, optional: true,
         help: "values of the component's parameters as an import leaves them, by parameter name, each the text of its value (\"12\", \"true\", \"[\\\"a\\\"]\", \"{{variable}}\"); the panel's inputs (inspector.component_arguments) win over them; an object changes the values it names (null takes one out), null takes them all out",
         binding: None, fields: &["custom_args"], get: parameters_value, set: |p, v| set_parameters(p, "parameters", v) },
@@ -76,26 +76,26 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, comps) = (ctx.kind, ctx.id, ctx.components);
     let p = &mut *ctx.props;
     crate::bindings::row(ui, "Component", k, id, ctx.bindings, ctx.choices, |ui| {
-        let cur = comps.iter().find(|c| c.0 == p.component).map(|c| c.1.clone()).unwrap_or("Missing".into());
+        let cur = comps.iter().find(|c| c.0 == p.component()).map(|c| c.1.clone()).unwrap_or("Missing".into());
         egui::ComboBox::from_id_salt(("cr", id)).selected_text(cur).show_ui(ui, |ui| {
             for (cid, name) in comps {
-                ui.selectable_value(&mut p.component, *cid, name);
+                ui.selectable_value(p.component_mut(), *cid, name);
             }
         });
     });
-    if let Some(component) = comps.iter().find(|(id, _)| *id == p.component) {
+    if let Some(component) = comps.iter().find(|(id, _)| *id == p.component()) {
         ui.label(RichText::new(format!("{} Parameters", component.1)).strong());
     }
-    if let Some(component) = ctx.component_definitions.iter().find(|component| component.id == p.component) {
+    if let Some(component) = ctx.component_definitions.iter().find(|component| component.id == p.component()) {
         for variable in component.root.inspector.component_parameters.iter().filter(|v| v.ty != VarType::ChildWidget) {
             // An Action parameter is connected to a trigger whose action flow becomes the callback (as a custom
             // widget's); one set from a variable keeps its editor.
             if variable.ty == VarType::Action && ctx.component_arguments.get(&variable.name).is_none_or(|input| input.variable.is_none()) {
-                action_parameter_ui(ui, id, variable, ctx.component_arguments, p.custom_args.get(&variable.name).map(String::as_str));
+                action_parameter_ui(ui, id, variable, ctx.component_arguments, p.custom_args().get(&variable.name).map(String::as_str));
                 continue;
             }
             // The value an import left (custom_args) is the one exported until the panel gives one: it's shown.
-            crate::inspector::component_parameter_ui(ui, variable, ctx.component_arguments, ctx.choices, p.custom_args.get(&variable.name).map(String::as_str));
+            crate::inspector::component_parameter_ui(ui, variable, ctx.component_arguments, ctx.choices, p.custom_args().get(&variable.name).map(String::as_str));
         }
     }
 }
@@ -124,7 +124,7 @@ fn action_trigger(n: &Node, v: &crate::model::Variable) -> Option<crate::model::
     let value = match n.inspector.component_arguments.get(&v.name) {
         Some(input) if input.variable.is_some() => return None,
         Some(input) => input.value.clone(),
-        None => n.props.custom_args.get(&v.name).cloned()?,
+        None => n.props.custom_args().get(&v.name).cloned()?,
     };
     crate::model::Trigger::ALL.iter().copied().find(|t| t.label() == value)
 }
@@ -132,7 +132,7 @@ fn action_trigger(n: &Node, v: &crate::model::Variable) -> Option<crate::model::
 /// The triggers the instance's Action parameters are connected to: their flows are the callbacks, not gestures around it
 /// (crate::widgets::custom_widget::callback_triggers).
 pub fn callback_triggers(project: &Project, n: &Node) -> Vec<crate::model::Trigger> {
-    let Some(component) = project.component(n.props.component) else { return vec![] };
+    let Some(component) = project.component(n.props.component()) else { return vec![] };
     component.root.inspector.component_parameters.iter().filter(|v| v.ty == VarType::Action).filter_map(|v| action_trigger(n, v)).collect()
 }
 
@@ -143,7 +143,7 @@ pub fn callback_triggers(project: &Project, n: &Node) -> Vec<crate::model::Trigg
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
     let p = &n.props;
     // A deleted component: `missing` instead.
-    let name = g.project.component(p.component)?.name.clone();
+    let name = g.project.component(p.component())?.name.clone();
     let mut filled = std::collections::HashMap::new();
     for slot in n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget) {
         if let Some(content) = slot.children.first() {
@@ -154,7 +154,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         }
     }
     let project = g.project;
-    let parameters = project.component(p.component).map(|c| c.root.inspector.component_parameters.clone()).unwrap_or_default();
+    let parameters = project.component(p.component()).map(|c| c.root.inspector.component_parameters.clone()).unwrap_or_default();
     let callbacks = parameters.iter().any(|v| v.ty == VarType::Action && action_trigger(n, v).is_some());
     let mut call = Call::new(&format!("{}Widget", pascal(&name)));
     if !callbacks { call = call.one_line(); }
@@ -182,7 +182,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
                 None => state_literal(v.ty, &input.value),
             }
         } else {
-            let input = p.custom_args.get(&v.name).map(String::as_str).unwrap_or(&v.default);
+            let input = p.custom_args().get(&v.name).map(String::as_str).unwrap_or(&v.default);
             if v.is_list { list_literal(v.ty, input) } else { state_literal(v.ty, input) }
         };
         call = call.arg(&camel(&v.name), value);
@@ -194,7 +194,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
 /// `const SizedBox.shrink()` and a comment naming the component (its id, all that is left of it), as a missing custom
 /// widget (custom_widget::MISSING); a block comment, so that it stays one expression in a slot of another instance.
 pub fn missing(n: &Node) -> String {
-    format!("const SizedBox.shrink() /* Missing component {} */,", n.props.component)
+    format!("const SizedBox.shrink() /* Missing component {} */,", n.props.component())
 }
 
 /// A component's arguments from its parameters' defaults (empty Child Widget slots get `const SizedBox.shrink()`), for
@@ -216,7 +216,7 @@ pub fn import(component: &Component) -> String {
 /// A component instance whose component was deleted. `project_issues` checks it at its place (after the missing
 /// action, before the Visibility variable), so it stays there rather than in the kind's rules.
 pub fn missing_component(p: &Project, n: &Node) -> Option<(u8, String)> {
-    (n.kind == Kind::ComponentRef && p.component(n.props.component).is_none()).then(|| (2, "A component instance points to a deleted component".into()))
+    (n.kind == Kind::ComponentRef && p.component(n.props.component()).is_none()).then(|| (2, "A component instance points to a deleted component".into()))
 }
 
 /// _orphanedChildSlotErrors (0x13f546c): the instance's slots whose Child Widget parameter is gone (severity, message,
@@ -224,7 +224,7 @@ pub fn missing_component(p: &Project, n: &Node) -> Option<(u8, String)> {
 pub fn orphaned_slots(p: &Project, n: &Node, page: &str) -> Vec<(u8, String, u64)> {
     let mut v = vec![];
     if n.kind == Kind::ComponentRef {
-        if let Some(component) = p.component(n.props.component) {
+        if let Some(component) = p.component(n.props.component()) {
             let names = crate::extra::child_slot_names(component);
             for slot in n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget && !names.contains(&c.name)) {
                 v.push((2, format!("Component \"{}\" on {} references child widget slot \"{}\" that no longer exists.", component.name, page, slot.name), slot.id));
@@ -242,7 +242,7 @@ pub fn orphaned_slots(p: &Project, n: &Node, page: &str) -> Vec<(u8, String, u64
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::build::{BuildCx, ComponentScope};
     use crate::layout::{compose, prim::LeafRule, reserved, Size};
-    let id = n.props.component;
+    let id = n.props.component();
     let project = cx.project;
     let component = project.component(id).filter(|_| !cx.components.iter().any(|s| s.component == id));
     let Some(component) = component else {
@@ -345,13 +345,13 @@ mod tests {
         root.inspector.component_parameters = vec![on_buy, Variable::new("content", VarType::ChildWidget, "")];
         p.components.push(Component { id: 77, name: "Product Card".into(), root });
         let mut i = Node::new(Kind::ComponentRef);
-        i.props.component = 77;
+        *i.props.component_mut() = 77;
         i.inspector.component_arguments.insert("onBuy".into(), crate::bindings::Input::literal(VarType::Action, "On Long Press"));
         i.flows.push(ActionFlow { trigger: Trigger::OnLongPress, actions: vec![Action::ShowSnackBar { message: "Bought".into(), millis: 4000 }] });
         let mut slot = Node::new(Kind::PlaceholderWidget);
         slot.name = "content".into();
         let mut inside = Node::new(Kind::Text);
-        inside.props.text = "Inside".into();
+        *inside.props.text_mut() = "Inside".into();
         slot.children.push(inside);
         i.children.push(slot);
         p.pages[0].root.children.push(i);
@@ -377,7 +377,7 @@ mod tests {
         root.children.push(web);
         p.components.push(Component { id: 78, name: "Site".into(), root });
         let mut i = Node::new(Kind::ComponentRef);
-        i.props.component = 78;
+        *i.props.component_mut() = 78;
         i.inspector.component_arguments.insert("site".into(), crate::bindings::Input::literal(VarType::String, "https://instance.test"));
         p.pages[0].root.children.push(i);
         let rt = crate::canvas::editor_runtime(&p);
@@ -388,7 +388,7 @@ mod tests {
         let top = crate::layout::wrap::node(&mut cx, &page_root, false).unwrap();
         crate::layout::layout_root(&mut cx.tree, top, Constraints::loose(Size::new(300.0, 800.0)));
         let painted: Vec<String> = cx.special.values().filter_map(|s| match s {
-            Special::Paint(n, _) if n.kind == Kind::WebView => Some(n.props.label.clone()),
+            Special::Paint(n, _) if n.kind == Kind::WebView => Some(n.props.label().clone()),
             _ => None,
         }).collect();
         assert_eq!(painted, ["https://instance.test"]);
