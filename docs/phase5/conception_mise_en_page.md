@@ -1153,6 +1153,19 @@ gardées dans `layout/hint.rs`), `render.rs` 637 → 595.
   `PaginatedDataTable2`) ; StaticMap : plus le repère dessiné par l'ancien canevas (l'image Mapbox, non chargée au
   banc) ; Chart, ProgressBar, SwipeableStack, DataTableHeader : le nombre de formes vides des calques capturés.
   Ces écarts ne dépendent pas de la plate-forme : appliqués aussi aux références de macOS (à confirmer sur le Mac).
+- **PaginatedDataTable sans hauteur** (après la fusion) : l'original l'ajoute en `Expanded` (round20/code/DataTable.dart,
+  `Expanded(child: FlutterFlowDataTable<dynamic>(…))` ; panneau de l'original : Expansion sur Expanded) ; le modèle
+  d'une nouvelle table a donc `flex` 1, comme GridView, Markdown, GoogleMap… Son `PaginatedDataTable2` reçoit la
+  hauteur bornée de la page, plus d'erreur. Le modèle faisant partie du format des fichiers compacts, **format 4** :
+  une table d'un fichier de format 2 ou 3 qui omettait son `flex` garde l'ancien défaut, 0
+  (`data_table::upgrade_to_format_4`). Sans Expanded ni hauteur, c'est toujours l'erreur de l'app.
+- **Image qui ne charge pas** (Image, CircleImage, Media Display, Static Map, image d'un drapeau) : dans l'aperçu et
+  T6 (l'app en debug), `_debugBuildErrorWidget` d'`Image` (`reserved::image_error` : Placeholder rouge sombre,
+  `FittedBox` › texte de `NetworkImageLoadException` avec le statut HTTP de la réponse, `media::error_text`) ou
+  l'`errorBuilder` d'une Image (icône `broken_image_outlined`) ; nouvelle primitive `Prim::FittedBox`
+  (`RenderFittedBox`, `BoxFit.contain` centré). Pendant le chargement, rien (comme l'app) ; dans l'éditeur, inchangé.
+  T6 bloc 1200 (4 cas). Au banc des panneaux, le Static Map ne charge pas son image (pas de réseau) : rien, comme
+  l'app pendant le chargement.
 - **Bugs de la fusion trouvés et corrigés** : l'heure d'une variable DateTime d'un ChatPreview n'était plus formatée
   comme `ffChatTime` ; la ligne de saisie d'un chat dans l'aperçu se posait d'après la boîte réservée (supprimée),
   l'indice restait sous le texte tapé et le message envoyé n'apparaissait plus ; le PlacePicker touché ne montrait

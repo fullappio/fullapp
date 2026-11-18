@@ -569,3 +569,12 @@ Après la fusion avec le contenu réservé (« Étape 7, suite ») : plus aucun 
 (964/964) sur 298 cas** (Linux, `--compare`), pixels 99,5, contenu 93,5, mise en page 94,7 ; famille 7 : 68 cas, 169/169,
 pixels 99,2. Aucune référence changée ; les PNG des 42 nouveaux cas (blocs 700, 800, 900) restent à refaire sur le Mac.
 
+## Image qui ne charge pas (`image_error_cases()`, bloc 1200)
+
+Une image réseau en erreur est, dans l'app en debug (l'aperçu, ce banc), le `_debugBuildErrorWidget` d'`Image` :
+`Stack(center)` de `Positioned.fill(Placeholder(color: 0xCF8D021F))` et `Padding(4) › FittedBox › Text('$error')`
+(`HTTP request failed, statusCode: 404, <url>`), qui n'a pas la taille de l'image ; avec un `errorBuilder` (Show Error
+Image on Failure d'une Image), l'icône `broken_image_outlined` centrée. Le réseau factice répond 404 aux fichiers qu'il
+ne sert pas. `canvas_test.dart` laisse passer cette erreur (`NetworkImageLoadException`, que l'app écrit dans la
+console sans s'arrêter) et elle seule. Cas : `image/network_404`, `image/network_404_icon`, `static_map/not_served`
+(l'adresse Mapbox, non servie), `media/network_404`. Boîtes 100 % ; PNG faits sous Linux, à refaire sur le Mac.

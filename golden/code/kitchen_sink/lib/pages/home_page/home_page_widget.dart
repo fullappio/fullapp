@@ -553,69 +553,71 @@ safeSetState(() { _ffValues['60'] = v; });
                     ],
                   ),
                 ),
-                FlutterFlowDataTable<dynamic>(
-                  controller: _ffDataTableControllers['109'] ??= FlutterFlowDataTableController<dynamic>(),
-                  data: List.generate(4, (index) => index),
-                  columnsBuilder: (onSortChanged) => [
-                    DataColumn2(
-                      label: DefaultTextStyle.merge(
-                        softWrap: true,
-                        child:
-                          Text('Edit Header 1',
-                            style: FlutterFlowTheme.of(context).labelLarge,
-                          ),
+                Expanded(flex: 1, child:
+                  FlutterFlowDataTable<dynamic>(
+                    controller: _ffDataTableControllers['109'] ??= FlutterFlowDataTableController<dynamic>(),
+                    data: List.generate(4, (index) => index),
+                    columnsBuilder: (onSortChanged) => [
+                      DataColumn2(
+                        label: DefaultTextStyle.merge(
+                          softWrap: true,
+                          child:
+                            Text('Edit Header 1',
+                              style: FlutterFlowTheme.of(context).labelLarge,
+                            ),
+                        ),
                       ),
+                      DataColumn2(
+                        label: DefaultTextStyle.merge(
+                          softWrap: true,
+                          child:
+                            Text('Edit Header 2',
+                              style: FlutterFlowTheme.of(context).labelLarge,
+                            ),
+                        ),
+                      ),
+                      DataColumn2(
+                        label: DefaultTextStyle.merge(
+                          softWrap: true,
+                          child:
+                            Text('Edit Header 3',
+                              style: FlutterFlowTheme.of(context).labelLarge,
+                            ),
+                        ),
+                      ),
+                    ],
+                    dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(
+                      color: MaterialStateProperty.all(index % 2 == 0 ? FlutterFlowTheme.of(context).secondaryBackground : FlutterFlowTheme.of(context).primaryBackground,),
+                      selected: selected,
+                      onSelectChanged: onSelectChanged,
+                      cells: [
+                        Text('Edit Column 1',
+                          style: FlutterFlowTheme.of(context).bodyMedium,
+                        ),
+                        Text('Edit Column 2',
+                          style: FlutterFlowTheme.of(context).bodyMedium,
+                        ),
+                        Text('Edit Column 3',
+                          style: FlutterFlowTheme.of(context).bodyMedium,
+                        ),
+                      ].map((c) => DataCell(c)).toList(),
                     ),
-                    DataColumn2(
-                      label: DefaultTextStyle.merge(
-                        softWrap: true,
-                        child:
-                          Text('Edit Header 2',
-                            style: FlutterFlowTheme.of(context).labelLarge,
-                          ),
-                      ),
-                    ),
-                    DataColumn2(
-                      label: DefaultTextStyle.merge(
-                        softWrap: true,
-                        child:
-                          Text('Edit Header 3',
-                            style: FlutterFlowTheme.of(context).labelLarge,
-                          ),
-                      ),
-                    ),
-                  ],
-                  dataRowBuilder: (item, index, selected, onSelectChanged) => DataRow(
-                    color: MaterialStateProperty.all(index % 2 == 0 ? FlutterFlowTheme.of(context).secondaryBackground : FlutterFlowTheme.of(context).primaryBackground,),
-                    selected: selected,
-                    onSelectChanged: onSelectChanged,
-                    cells: [
-                      Text('Edit Column 1',
-                        style: FlutterFlowTheme.of(context).bodyMedium,
-                      ),
-                      Text('Edit Column 2',
-                        style: FlutterFlowTheme.of(context).bodyMedium,
-                      ),
-                      Text('Edit Column 3',
-                        style: FlutterFlowTheme.of(context).bodyMedium,
-                      ),
-                    ].map((c) => DataCell(c)).toList(),
+                    paginated: true,
+                    selectable: false,
+                    hidePaginator: false,
+                    showFirstLastButtons: false,
+                    headingRowHeight: 56.0,
+                    dataRowHeight: 48.0,
+                    columnSpacing: 20.0,
+                    headingRowColor: FlutterFlowTheme.of(context).primary,
+                    borderRadius: BorderRadius.circular(8.0),
+                    addHorizontalDivider: true,
+                    addTopAndBottomDivider: false,
+                    hideDefaultHorizontalDivider: true,
+                    horizontalDividerColor: FlutterFlowTheme.of(context).secondaryBackground,
+                    horizontalDividerThickness: 1.0,
+                    addVerticalDivider: false,
                   ),
-                  paginated: true,
-                  selectable: false,
-                  hidePaginator: false,
-                  showFirstLastButtons: false,
-                  headingRowHeight: 56.0,
-                  dataRowHeight: 48.0,
-                  columnSpacing: 20.0,
-                  headingRowColor: FlutterFlowTheme.of(context).primary,
-                  borderRadius: BorderRadius.circular(8.0),
-                  addHorizontalDivider: true,
-                  addTopAndBottomDivider: false,
-                  hideDefaultHorizontalDivider: true,
-                  horizontalDividerColor: FlutterFlowTheme.of(context).secondaryBackground,
-                  horizontalDividerThickness: 1.0,
-                  addVerticalDivider: false,
                 ),
                 Flex(
                   direction: Axis.vertical,

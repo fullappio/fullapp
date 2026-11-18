@@ -880,6 +880,8 @@ mod tests {
         let paginated = |height: f32, f: &dyn Fn(&mut Node)| {
             let mut n = Node::new(Kind::PaginatedDataTable);
             n.props.data_table.table_height = Some(height);
+            // Its own height, not Expanded as a new table is (these references were made so).
+            n.props.flex = 0;
             f(&mut n);
             n
         };

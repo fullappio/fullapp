@@ -1,0 +1,94 @@
+rect 1458 8.5 32 30 fill 4b39efff stroke 0 00000000
+text 1466 15.5 b4b4b4ff "\u{e06d}"
+rect 1457 8.5 1 30 fill 4b39efff stroke 0 00000000
+rect 1457 15.5 1 16 fill 46464646 stroke 0 00000000
+rect 1421 8.5 36 30 fill 4b39efff stroke 0 00000000
+text 1429.5 14 b4b4b4ff "\u{e0ee}"
+rect 1394 11.5 19 24 fill 00000000 stroke 0 00000000
+text 1394 14 5a5a5a80 "\u{e0ba}"
+rect 1364 11.5 18 24 fill 00000000 stroke 0 00000000
+text 1364 14.5 b4b4b4ff "\u{e999}"
+rect 1334 11.5 18 24 fill 00000000 stroke 0 00000000
+text 1334 14.5 b4b4b4ff "\u{e093}"
+rect 1447.4 8974 44.6 24 fill 00000000 stroke 0 00000000
+text 1447.4 8979 b4b4b4ff "\u{e0f1}"
+text 1465.4 8978.5 b4b4b4ff "Help"
+rect 1381.7 8974 55.7 24 fill 00000000 stroke 0 00000000
+text 1381.7 8979 b4b4b4ff "\u{e077}"
+text 1399.7 8978.5 b4b4b4ff "1 Error"
+rect 1299.2 8974 72.5 24 fill 00000000 stroke 0 00000000
+text 1299.2 8979 b4b4b4ff "\u{e193}"
+text 1317.2 8978.5 b4b4b4ff "Warnings"
+rect 1198.7 8974 90.5 24 fill 00000000 stroke 0 00000000
+text 1198.7 8979 b4b4b4ff "\u{e1c2}"
+text 1216.7 8978.5 b4b4b4ff "Suggestions"
+rect 1107.1 8974 81.5 24 fill 00000000 stroke 0 00000000
+text 1107.1 8979 b4b4b4ff "\u{e117}"
+text 1125.1 8978.5 b4b4b4ff "Comments"
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
+rect 1136 45 354 8921 fill 17181cff stroke 1 2a2c31ff
+text 1149 58 e6e7eaff "\u{e047}  DataTableHeader"
+rect 1149 82 252 32 fill 111215ff stroke 1 262c32ff
+shape inf inf -inf -inf
+text 1163 90 e6e7eaff "DataTableHeader"
+text 1418 90 969aa1ff "\u{e242}"
+text 1456 90 969aa1ff "\u{e207}"
+rect 1149 125 328 32 fill 1c2026ff stroke 1 262c32ff
+rect 1152 128 59.6 26 fill 111215ff stroke 1 22272dff
+text 1172.8 132 ffffffff "\u{e924}"
+text 1238.4 132 969aa1ff "\u{e906}"
+text 1304 132 969aa1ff "\u{e902}"
+text 1370.6 133 969aa1ff "\u{e13c}"
+text 1435.2 132 969aa1ff "\u{e961}"
+rect 1149 165 328 34 fill 17181cff stroke 1 2a2c31ff
+text 1160 174 e6e7eaff "\u{f34b}"
+shape inf inf -inf -inf
+text 1188 174 8a8b8c99 "Search properties..."
+text 1188 174 e6e7eaff ""
+text 1149 221 e6e7eaff "Data Table Header Properties"
+text 1461.5 221.5 969aa1ff "\u{e06d}"
+text 1149 247 e6e7eaff "Width"
+rect 1149 268 24 24 fill 00000000 stroke 0 00000000
+text 1170 272 b4b4b4ff ""
+rect 1152 273 14 14 fill 1e2024ff stroke 1 333c43ff
+text 1149 298 e6e7eaff "Sortable"
+rect 1149 321 34 20 fill 3a3c42ff stroke 0 00000000
+circle 1159 331 7 ffffffff
+line 1149 354 1477 354 1 2a2c31ff
+line 1130 45 1130 8972 0 00000000
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+circle 1112 3898.3 15 17181cff
+text 1103.5 3889.8 969aa1ff "\u{e6de}"
+circle 1112 5128.7 15 17181cff
+text 1103.5 5120.2 969aa1ff "\u{e12e}"
