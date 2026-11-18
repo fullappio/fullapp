@@ -491,6 +491,15 @@ impl FlowApp {
                 .unwrap_or_else(|| if args.iter().any(|a| a == "--custom-sample") { crate::custom::sample_project() } else { project_from_template("Travel App", "My App") });
             app.open_project(p, None);
             app.left = LeftTab::Pages;
+            // Review aids: the page (or component) shown by name, the canvas's device, its rotation and its dark theme.
+            let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+            if let Some(name) = arg("--page") {
+                if let Some(page) = app.project.pages.iter().find(|p| p.name == name) { app.editing = Editing::Page(page.id); }
+                else if let Some(c) = app.project.components.iter().find(|c| c.name == name) { app.editing = Editing::Component(c.id); }
+            }
+            if let Some(index) = arg("--canvas-device").and_then(|name| crate::screen::device_index(&name)) { app.device = index; }
+            if args.iter().any(|a| a == "--landscape") { app.landscape = true; }
+            if args.iter().any(|a| a == "--canvas-dark") { app.canvas_dark = true; }
             if start_preview {
                 app.start_preview();
             }
@@ -1507,7 +1516,11 @@ impl FlowApp {
                 }
             }
         }
-        while time >= pv.wait_until {
+        // A page's On Page Load runs after its first frame (FlutterFlow's `addPostFrameCallback`): after a navigation
+        // the rest of the queue waits for the next frame. A page whose On Page Load navigates to itself (golden
+        // tiny.json, Page2) ran its actions forever in one frame: the builder froze, then the system killed it.
+        let mut navigated = false;
+        while time >= pv.wait_until && !navigated {
             // dialogs, sheets and confirmations are awaited before the next action
             if pv.dialog.is_some() || pv.confirm.is_some() || pv.sheet.is_some() {
                 break;
@@ -1530,6 +1543,7 @@ impl FlowApp {
                         pv.t0 = time;
                         pv.queue.extend(pg.on_load.iter().cloned());
                         pv.rt.page_state = page_state_defaults(pg);
+                        navigated = true;
                     }
                 }
                 Action::NavigateBack => {
@@ -1550,6 +1564,7 @@ impl FlowApp {
                         }
                     }
                     pv.t0 = time;
+                    navigated = true;
                 }
                 Action::ShowSnackBar { message, millis } => {
                     let msg = pv.rt.resolve(&message);

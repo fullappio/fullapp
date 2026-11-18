@@ -1,0 +1,80 @@
+//! L'aperçu (mode Preview) comme l'app : les gestes vont au widget le plus profond qui les prend, les actions
+//! s'exécutent, l'état suit.
+
+use crate::app::*;
+use crate::audit::ui_test::{click_at, frame};
+use crate::canvas_sweep::{app_with, placed, SIZE};
+use crate::model::*;
+
+fn preview(ctx: &egui::Context, app: &mut FlowApp) {
+    app.start_preview();
+    for _ in 0..4 { frame(ctx, app, SIZE, vec![]); }
+}
+
+fn center_of(ctx: &egui::Context, id: u64) -> egui::Pos2 {
+    placed(ctx).iter().filter(|p| p.id == id && p.rect.is_positive()).max_by_key(|p| p.depth).unwrap_or_else(|| panic!("{id} absent")).rect.center()
+}
+
+fn snack(app: &FlowApp) -> Option<String> {
+    app.preview.as_ref().and_then(|p| p.snack.as_ref()).map(|s| s.0.clone())
+}
+
+/// Un bouton dans une PageView, un Carousel, un Container cliquable : le tap est le sien (Flutter : le plus profond
+/// gagne l'arène des gestes), pas celui du parent.
+#[test]
+fn a_tap_goes_to_the_deepest_widget_that_takes_it() {
+    for parent_kind in [Kind::Container, Kind::PageView, Kind::Carousel, Kind::Expandable, Kind::FlippableCard] {
+        let ctx = egui::Context::default();
+        let mut button = Node::new(Kind::Button).on_tap(Action::ShowSnackBar { message: "inner".into(), millis: 4000 });
+        *button.props.text_mut() = "Tap me".into();
+        let id = button.id;
+        let mut parent = Node::new(parent_kind);
+        match parent_kind {
+            Kind::Container => { parent.children = vec![button]; parent = parent.on_tap(Action::ShowSnackBar { message: "outer".into(), millis: 4000 }); }
+            Kind::PageView | Kind::Carousel => { parent.children[0].children = vec![button]; }
+            Kind::FlippableCard => { parent.children[0].children = vec![button]; }
+            _ => { parent.children = vec![button]; }
+        }
+        let pid = parent.id;
+        let mut app = app_with(&ctx, vec![parent]);
+        preview(&ctx, &mut app);
+        let at = center_of(&ctx, id);
+        click_at(&ctx, &mut app, SIZE, at);
+        for _ in 0..2 { frame(&ctx, &mut app, SIZE, vec![]); }
+        assert_eq!(snack(&app).as_deref(), Some("inner"), "{parent_kind:?} : le tap du bouton");
+        let v = app.preview.as_ref().unwrap().rt.vals.get(&pid).cloned().unwrap_or_default();
+        assert!(v.sel.unwrap_or(0) == 0 && v.on.is_none(), "{parent_kind:?} a pris le tap du bouton : {v:?}");
+    }
+}
+
+/// Une page dont On Page Load navigue vers elle-même (golden/projects/tiny.json, Page2) : l'aperçu exécutait la file
+/// d'actions dans une seule image, sans fin, jusqu'à ce que le système tue l'éditeur. Comme dans l'app, les actions
+/// de la page chargée attendent l'image suivante : chaque image avance d'une navigation et rend la main.
+#[test]
+fn a_page_that_navigates_to_itself_on_load_does_not_freeze_the_preview() {
+    let ctx = egui::Context::default();
+    let mut app = app_with(&ctx, vec![]);
+    let page = app.project.pages[0].id;
+    app.project.pages[0].on_load = vec![Action::NavigateTo { page }, Action::ShowSnackBar { message: "loaded".into(), millis: 4000 }];
+    app.start_preview();
+    for _ in 0..5 { frame(&ctx, &mut app, SIZE, vec![]); }
+    let pv = app.preview.as_ref().unwrap();
+    assert!(pv.stack.len() <= 8, "{} pages empilées en 5 images", pv.stack.len());
+    assert!(pv.queue.len() <= 4, "{} actions en attente", pv.queue.len());
+}
+
+/// Les actions qui suivent une navigation s'exécutent toujours, à l'image suivante.
+#[test]
+fn actions_after_a_navigation_still_run() {
+    let ctx = egui::Context::default();
+    let mut app = app_with(&ctx, vec![]);
+    let mut second = Page::new("Second");
+    second.on_load = vec![Action::ShowSnackBar { message: "second loaded".into(), millis: 4000 }];
+    let second_id = second.id;
+    app.project.pages.push(second);
+    app.project.pages[0].on_load = vec![Action::NavigateTo { page: second_id }];
+    app.start_preview();
+    for _ in 0..4 { frame(&ctx, &mut app, SIZE, vec![]); }
+    assert_eq!(app.preview.as_ref().unwrap().stack.last(), Some(&second_id));
+    assert_eq!(snack(&app).as_deref(), Some("second loaded"));
+}

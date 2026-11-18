@@ -1584,7 +1584,12 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             Some((p.id, items, zones))
         })
         .collect();
-    for pl in &out.placed {
+    // The engine places a node's children before it; egui gives a click to the region registered last. Registered
+    // from the outermost in, the deepest widget is on top and wins the tap, as in Flutter's gesture arena (a Button in
+    // a Container with On Tap, in a Page View or a Carousel ran the parent's tap instead of its own).
+    let mut order: Vec<&crate::render::Placed> = out.placed.iter().collect();
+    order.sort_by_key(|p| p.depth);
+    for pl in order {
         let Some(node) = crate::app::find_node(&app.project, pl.id) else { continue };
         let r = pl.rect.intersect(out.body);
         if !r.is_positive() {
