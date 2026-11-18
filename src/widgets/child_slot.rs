@@ -67,8 +67,10 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
 /// the class has no such field.
 pub fn code(project: &crate::model::Project, n: &Node) -> String {
     let fallback = "const SizedBox.shrink()";
+    // Outside a component (on a page: the agent's tools or a file can put one there) there is no `widget.<parameter>`:
+    // it was written `widget. ?? …`, which didn't compile.
     let owner = project.components.iter().find(|c| c.root.find(n.id).is_some());
-    if owner.is_some_and(|c| !crate::extra::child_slot_names(c).contains(n.props.label())) {
+    if owner.is_none_or(|c| !crate::extra::child_slot_names(c).contains(n.props.label())) {
         return fallback.into();
     }
     format!("widget.{} ?? {fallback}", camel(n.props.label()))
@@ -105,6 +107,15 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 mod tests {
     use crate::model::{Component, Kind, Node, Project, VarType, Variable};
     use serde_json::{json, Value};
+
+    /// A ChildSlot on a page (no component's parameter to show) was written `widget. ?? const SizedBox.shrink()`.
+    #[test]
+    fn a_child_slot_outside_a_component_compiles() {
+        let mut p = Project::blank("Slot");
+        let slot = Node::new(Kind::ChildSlot);
+        p.pages[0].root.children.push(slot.clone());
+        assert_eq!(super::code(&p, &slot), "const SizedBox.shrink()");
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

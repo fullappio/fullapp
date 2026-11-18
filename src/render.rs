@@ -133,6 +133,8 @@ pub struct Renderer<'a> {
     pub anim_t0: f64,
     /// Logical app viewport, independent of widget width and editor zoom.
     pub viewport: Vec2,
+    /// What is painted behind the root (the page's background): where a backdrop filter starts from.
+    pub backdrop: Option<Color32>,
 }
 
 /// A text as the canvas shows it: a custom function's label, the preview language, {{variable}} replaced with its
@@ -319,7 +321,7 @@ pub fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
 
 impl<'a> Renderer<'a> {
     pub fn new(project: &'a Project, rt: &'a Runtime, painter: Painter, dark: bool, s: f32, preview: bool, time: f64) -> Self {
-        Renderer { project, rt, painter, dark, s, preview, time, out: vec![], anim_t0: 0.0, viewport: vec2(402.0, 874.0) }
+        Renderer { project, rt, painter, dark, s, preview, time, out: vec![], anim_t0: 0.0, viewport: vec2(402.0, 874.0), backdrop: None }
     }
 
     pub fn color(&self, c: &ColorRef) -> Color32 {

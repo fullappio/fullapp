@@ -271,36 +271,6 @@ rect 1443 2105 34 20 fill 3a3c42ff stroke 0 00000000
 circle 1453 2115 7 ffffffff
 line 1149 2143 1477 2143 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
-shape inf inf -inf -inf
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"
 circle 1112 5128.7 15 17181cff

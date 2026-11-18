@@ -1040,13 +1040,18 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     pill(ui, bb);
     let mut bx = bb.left() + 8.0;
     let lucide = |glyph: char| (glyph.to_string(), FontId::new(18.0, egui::FontFamily::Name("lucide-light".into())));
-    let bottom_btn = |ui: &mut Ui, bx: &mut f32, key: &str, (glyph, font): (String, FontId), on: bool, tip: &str| -> bool {
+    // `toggle`: the preference a button switches (`None`: a plain button, the screenshot's, which opens a dialog).
+    let bottom_btn = |ui: &mut Ui, bx: &mut f32, key: &str, (glyph, font): (String, FontId), toggle: Option<bool>, tip: &str| -> bool {
+        let on = toggle == Some(true);
         let r = Rect::from_min_size(pos2(*bx, bb.top() + 4.0), vec2(30.0, 28.0));
         *bx += 32.0;
         let resp = ui.interact(r, egui::Id::new(("canvas_preview_control", key)), Sense::click());
         if on { ui.painter().rect_filled(r, 6, PANEL2); }
         ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, font, if on { Color32::WHITE } else { MUTED });
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, tip));
+        resp.widget_info(|| match toggle {
+            Some(on) => egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, tip),
+            None => egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip),
+        });
         resp.on_hover_text(tip).clicked()
     };
     // BuilderCapsuleDivider between the groups.
@@ -1055,30 +1060,30 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         ui.painter().line_segment([pos2(x, bb.top() + 10.0), pos2(x, bb.bottom() - 10.0)], Stroke::new(1.0, BORDER));
         *bx += 9.0;
     };
-    if bottom_btn(ui, &mut bx, "frame", lucide('\u{e163}'), app.canvas_frame,
+    if bottom_btn(ui, &mut bx, "frame", lucide('\u{e163}'), Some(app.canvas_frame),
         if app.canvas_frame { "Hide device frame" } else { "Show device frame" }) {
         app.canvas_frame = !app.canvas_frame;
     }
-    if app.canvas_frame && bottom_btn(ui, &mut bx, "status", lucide('\u{e435}'), app.canvas_status_bar,
+    if app.canvas_frame && bottom_btn(ui, &mut bx, "status", lucide('\u{e435}'), Some(app.canvas_status_bar),
         if app.canvas_status_bar { "Hide system UI" } else { "Show system UI" }) {
         app.canvas_status_bar = !app.canvas_status_bar;
     }
-    if bottom_btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), app.canvas_safe_area,
+    if bottom_btn(ui, &mut bx, "safe_area", lucide('\u{e1cb}'), Some(app.canvas_safe_area),
         if app.canvas_safe_area { "Disable safe area" } else { "Enable safe area" }) {
         app.canvas_safe_area = !app.canvas_safe_area;
     }
     divider(ui, &mut bx);
-    if bottom_btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), app.canvas_keyboard,
+    if bottom_btn(ui, &mut bx, "keyboard", lucide('\u{e284}'), Some(app.canvas_keyboard),
         if app.canvas_keyboard { "Hide keyboard" } else { "Show keyboard" }) {
         app.canvas_keyboard = !app.canvas_keyboard;
     }
     divider(ui, &mut bx);
-    if bottom_btn(ui, &mut bx, "dark", lucide(if app.canvas_dark { '\u{e178}' } else { '\u{e11e}' }), app.canvas_dark,
+    if bottom_btn(ui, &mut bx, "dark", lucide(if app.canvas_dark { '\u{e178}' } else { '\u{e11e}' }), Some(app.canvas_dark),
         if app.canvas_dark { "Switch to light mode" } else { "Switch to dark mode" }) {
         app.canvas_dark = !app.canvas_dark;
     }
     divider(ui, &mut bx);
-    if bottom_btn(ui, &mut bx, "screenshot", (crate::nav_icons::glyph("photo_camera").to_string(), crate::nav_icons::font(18.0)), false, "Download screenshot") {
+    if bottom_btn(ui, &mut bx, "screenshot", (crate::nav_icons::glyph("photo_camera").to_string(), crate::nav_icons::font(18.0)), None, "Download screenshot") {
         if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.png", app.editing_name()))
             .add_filter("PNG image", &["png"]).save_file() {
             app.canvas_capture = Some((path, screen_rect, ui.ctx().pixels_per_point()));

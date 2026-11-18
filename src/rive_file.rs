@@ -64,6 +64,11 @@ const CALLBACK_KEYS: &[u16] = &[
     395, 401,
 ];
 
+/// Whether a property is a double or a colour (`RiveCoreContext.coreType`).
+pub fn is_double_or_color(key: u64) -> bool {
+    u16::try_from(key).is_ok_and(|k| DOUBLE_KEYS.binary_search(&k).is_ok() || COLOR_KEYS.binary_search(&k).is_ok())
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Field { Uint, Str, Double, Color, Bool, Callback }
 
@@ -104,7 +109,8 @@ impl Reader<'_> {
 }
 
 /// One property of an object as the file stores it (`CoreFieldType.deserialize`: a varuint, a UTF-8 string, a float32,
-/// an ARGB uint32, a byte for a bool; a callback key carries no value; an embedded asset's bytes aren't kept).
+/// an ARGB uint32, a byte for a bool; a callback key carries no value; a list of bytes — an embedded asset, a mesh's
+/// triangles, a CDN uuid — is kept as bytes).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Prop {
     Uint(u64),
@@ -113,11 +119,12 @@ pub enum Prop {
     Color(u32),
     Bool(bool),
     Callback,
-    Bytes,
+    Bytes(Arc<Vec<u8>>),
 }
 
-/// FileAssetContentsBase.bytes: an embedded image, font or sound.
-const ASSET_BYTES: u64 = 212;
+/// The byte lists (`List<int>` / `Uint8List` fields): FileAssetContents.bytes (an embedded image, font or sound),
+/// Mesh.triangleIndexBytes, FileAsset.cdnUuid, NestedArtboard.dataBindPathIds, DataBind.sourcePathIds.
+const BYTE_KEYS: &[u64] = &[212, 223, 359, 582, 588];
 
 /// An object of the file: its type key and its properties in file order (`_readRuntimeObject`).
 #[derive(Clone, Debug, PartialEq)]
@@ -159,7 +166,7 @@ pub fn objects(b: &[u8]) -> Result<Vec<Object>, String> {
                 Field::Str => {
                     let n = usize::try_from(r.var()?).map_err(|e| e.to_string())?;
                     let v = r.bytes(n)?;
-                    if key == ASSET_BYTES { Prop::Bytes } else { Prop::Str(String::from_utf8_lossy(v).into_owned()) }
+                    if BYTE_KEYS.contains(&key) { Prop::Bytes(Arc::new(v.to_vec())) } else { Prop::Str(String::from_utf8_lossy(v).into_owned()) }
                 }
                 Field::Double => Prop::Double(f32::from_bits(r.u32()?)),
                 Field::Color => Prop::Color(r.u32()?),

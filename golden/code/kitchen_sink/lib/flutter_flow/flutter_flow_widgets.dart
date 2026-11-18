@@ -51,7 +51,6 @@ import 'package:pdfx/pdfx.dart';
 import 'package:internet_file/internet_file.dart';
 import 'flutter_flow_theme.dart';
 import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 

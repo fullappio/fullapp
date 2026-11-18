@@ -470,6 +470,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     }
     let mut r = Renderer::new(a.project, &runtime, body_painter, a.dark, s, a.preview, a.time);
     r.viewport = a.viewport;
+    r.backdrop = Some(bg);
     r.anim_t0 = a.anim_t0;
     {
         // The exact engine (docs/phase5/conception_mise_en_page.md § 3.8): a page's body gets the Scaffold's loose

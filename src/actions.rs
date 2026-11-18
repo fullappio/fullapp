@@ -1353,14 +1353,19 @@ pub fn cond_dart(c: &Condition, project: &Project) -> String {
 }
 
 fn cond_dart_one(c: &Condition, project: &Project) -> String {
+    // A check with no value yet (the diagnostics warn about it): what the editor's preview gives for it, as a constant
+    // the analyzer takes without a warning. `null > 1` didn't compile, and `null == true` was an
+    // unnecessary_null_comparison warning (a literal `false` would be dead_code).
+    if c.left.trim().is_empty() {
+        let holds = eval_one(c, &crate::render::Runtime::default());
+        return format!("(null as bool?) {} true /* check with no value */", if holds { "!=" } else { "==" });
+    }
     let left = if let Some(id) = crate::variable_sources::widget_ref(&c.left) {
         crate::variable_sources::widget_value_dart(id, project)
     } else if let Some((base, field)) = c.left.split_once('.') {
         format!("{}.{}", ident(base), field)
     } else if project.app_state.iter().chain(project.constants.iter()).any(|v| v.name == c.left) {
         format!("FFAppState().{}", ident(&c.left))
-    } else if c.left.is_empty() {
-        "null".into()
     } else {
         ident(&c.left)
     };
@@ -3446,6 +3451,24 @@ pub fn _unused(_: Color32) {}
 mod tests {
     use super::*;
 
+    /// A Conditional whose check has no value yet (a warning in the diagnostics, the export goes on) was written
+    /// `null > 3`, which doesn't compile, or `null == true`, an analyzer warning (golden/projects/tiny.json). It is now
+    /// what the preview gives for it, as a constant the analyzer takes.
+    #[test]
+    fn a_check_with_no_value_exports_the_previews_result_as_dart_that_compiles() {
+        let p = Project::blank("Unset");
+        let cond = |op: CondOp, right: &str| Condition { left: String::new(), op, right: right.into(), ..Default::default() };
+        assert_eq!(cond_dart(&cond(CondOp::IsTrue, ""), &p), "(null as bool?) == true /* check with no value */");
+        assert_eq!(cond_dart(&cond(CondOp::Greater, "3"), &p), "(null as bool?) == true /* check with no value */");
+        assert_eq!(cond_dart(&cond(CondOp::IsFalse, ""), &p), "(null as bool?) != true /* check with no value */");
+        assert_eq!(cond_dart(&cond(CondOp::IsEmpty, ""), &p), "(null as bool?) != true /* check with no value */");
+        let rt = crate::render::Runtime::default();
+        for op in [CondOp::Equal, CondOp::Greater, CondOp::Less, CondOp::IsTrue, CondOp::IsFalse, CondOp::IsSet, CondOp::IsEmpty, CondOp::Contains] {
+            let c = cond(op, "3");
+            assert_eq!(cond_dart(&c, &p).contains("!= true"), eval(&c, &rt), "{op:?}");
+        }
+    }
+
     /// The project of the list operations' tests, also exported for T2 (`list_operations_t2_project`): app state lists
     /// of strings (persisted) and integers, a page with one button per operation, each in the short form and as a
     /// catalogue call, and a reorderable list whose On Reorder moves an item.
@@ -3569,7 +3592,7 @@ mod tests {
     /// T2 for the list operations: `FLOWCRAFT_T2_OUT=<file.json> cargo test list_operations_t2_project -- --ignored`
     /// writes their project, to export and analyze with Flutter.
     #[test]
-    #[ignore]
+    #[ignore = "writes a project for flutter analyze (FLOWCRAFT_T2_OUT)"]
     fn list_operations_t2_project() {
         let out = std::env::var("FLOWCRAFT_T2_OUT").expect("FLOWCRAFT_T2_OUT=<file.json>");
         std::fs::write(out, crate::model::project_to_json(&list_operations_project())).unwrap();

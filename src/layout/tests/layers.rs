@@ -210,3 +210,45 @@ fn perspective_layer_draws_with_depth() {
     let p = crate::layout::tree::apply3(m, Offset::new(20.0, 20.0));
     assert!((tl.x - p.x).abs() < 1e-9 && (tl.y - p.y).abs() < 1e-9, "{tl:?} {p:?}");
 }
+
+/// A blurred layer holding an icon's glyph and a decoded picture is Skia's (`ImageFiltered`'s exact Gaussian), no
+/// longer the egui backend's stand-in (16 faint copies); while the picture isn't decoded, it stays egui's.
+#[test]
+fn blurred_icon_and_picture_are_drawn_by_skia() {
+    use crate::layout::paint_skia::{drawable, layer, raster_with, Pictures, Textures};
+    let source = "t6-blur-test.png";
+    let picture = image::RgbaImage::from_pixel(4, 4, image::Rgba([0, 0, 255, 255]));
+    let ops = vec![
+        Op::BlurPush { sigma_x: 2.0, sigma_y: 2.0 },
+        Op::Glyph { rect: Rect::new(4.0, 4.0, 24.0, 24.0), icon: "home".into(), size: 24.0, color: 0xFFFF_0000 },
+        Op::Image { rect: Rect::new(40.0, 4.0, 24.0, 24.0), source: source.into(), fit: crate::model::ImageFit::Cover, radius: 4.0 },
+        Op::FilterPop,
+    ];
+    let mut pictures = Pictures::new();
+    assert!(!drawable(&ops, &pictures, &Textures::new()));
+    pictures.insert(source.into(), (std::sync::Arc::new(picture.clone()), [4, 4]));
+    assert!(drawable(&ops, &pictures, &Textures::new()));
+    // Both painted, blurred: the glyph red and soft, the picture blue, spread past its box.
+    let r = raster_with(&ops, &[], &pictures, &Textures::new(), 1.0, (0.0, 0.0), 72, 32).unwrap();
+    let sharp = raster_with(&ops[1..3], &[], &pictures, &Textures::new(), 1.0, (0.0, 0.0), 72, 32).unwrap();
+    let soft = |r: &crate::layout::paint_skia::LayerRaster| (0..32).flat_map(|y| (0..34).map(move |x| (x, y))).filter(|&(x, y)| (1..255).contains(&pixel(r, x, y)[3])).count();
+    assert!((0..32).any(|y| (0..34).any(|x| pixel(&sharp, x, y)[3] == 255 && pixel(&sharp, x, y)[0] == 255)), "no glyph");
+    assert!(soft(&r) > 2 * soft(&sharp), "the glyph isn't blurred: {} soft pixels, {} sharp", soft(&r), soft(&sharp));
+    let middle = pixel(&r, 52, 16);
+    assert!(middle[2] > 200 && middle[0] == 0 && middle[3] > 200, "{middle:?}");
+    let spread = pixel(&r, 38, 16)[3];
+    assert!(spread > 0 && spread < 128, "{spread}");
+    // In the app: `layer` draws it once the picture is decoded, and leaves it to egui while it loads.
+    let ctx = egui::Context::default();
+    let drawn = |ctx: &egui::Context| {
+        let mut drawn = false;
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            drawn = layer(&ops, &[], &painter, egui::pos2(0.0, 0.0), 1.0);
+        });
+        drawn
+    };
+    assert!(!drawn(&ctx));
+    crate::media::preset_pixels(&ctx, source, picture);
+    assert!(drawn(&ctx));
+}

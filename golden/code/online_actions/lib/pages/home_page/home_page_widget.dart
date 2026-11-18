@@ -115,7 +115,9 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                     'name': 'Ada',
                   },
                 );
+                // ignore: unused_local_variable
                 final greeting = _greeting.data as String?;
+                // ignore: unused_local_variable
                 final rpcResult = await SupaFlow.client.rpc(
                   'add_numbers',
                   params: {

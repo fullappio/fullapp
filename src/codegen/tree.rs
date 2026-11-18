@@ -418,13 +418,25 @@ impl<'a> Gen<'a> {
         self.line(ind, &format!("{prefix}(() {{"));
         self.line(ind + 1, &format!("final items{} = {list};", n.id));
         self.line(ind + 1, &format!("return List<Widget>.generate(items{}.length, ({variable}Index) {{", n.id));
+        let item = self.out.len();
         self.line(ind + 2, &format!("final {variable} = items{}[{variable}Index];", n.id));
         self.line(ind + 2, "return [");
         self.collection_node(template, ind + 3);
+        self.allow_unused_item(item, ind + 2, &variable);
         self.line(ind + 2, "].first;");
         self.line(ind + 1, "});");
         self.line(ind, &format!("}})(){},", sep.map(|s| format!(".divide({s})")).unwrap_or_default()));
         true
+    }
+
+    /// A generated child's item (`final name = items12[nameIndex];`, written at `at`) that its template doesn't use was
+    /// an unused_local_variable warning in the app: it gets an ignore comment, as an action's unread output does.
+    pub(crate) fn allow_unused_item(&mut self, at: usize, ind: usize, variable: &str) {
+        let used = regex::Regex::new(&format!(r"(?:^|[^.\w$]){}\b", regex::escape(variable))).unwrap();
+        let rest = self.out[at..].split_once('\n').map(|(_, rest)| rest).unwrap_or("");
+        if !used.is_match(rest) {
+            self.out.insert_str(at, &format!("{}// ignore: unused_local_variable\n", "  ".repeat(ind)));
+        }
     }
 
     /// The widget itself, without the wrappers of `node_inner`: its registry entry's code (crate::widgets).

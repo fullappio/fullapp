@@ -36,11 +36,15 @@ data_table_2, la carte glissée de la Swipeable Stack dans l'aperçu, le dessin 
 portage du dessin du runtime Dart de rive 0.13.20), google_mobile_ads 8.0.0 pour l'action AdMob comme pour l'AdBanner,
 « Apply Initial State » respecté par l'export, `scripts/inventory.py`.
 
-- **Rive, ce que le portage ne dessine pas encore** : les images d'un fichier, le texte (l'app le met en forme avec
-  HarfBuzz dans `rive_common`), les artboards imbriqués, les maillages, les contraintes (IK, distance, transformation,
-  suivi de chemin…) et les composants de mise en page (Yoga). Un fichier qui s'en sert est dessiné sans eux ; mesuré
-  contre le runtime Dart sur les 13 fichiers d'exemple du paquet, seul `skins_demo` (IK) s'écarte (0,3 à 0,5 % des
-  pixels). Les machines à états n'ont pas à l'être : l'export ne passe que des `SimpleAnimation` / `OneShotAnimation`.
+Fait le 18/11 (branche `rive-complet`) : le dessin Rive est complet (`src/rive_paint/`) — images et maillages,
+texte (HarfBuzz comme rive_common, modificateurs), artboards imbriqués avec leurs animations et machines à états,
+contraintes (IK, distance, transformation, translation, échelle, rotation, suivi de chemin), mise en page (le Yoga de
+rive_common) ; mesuré contre le runtime Dart sur 286 cas (MECHANICS.md, « Rive »). Le flou est exact quel que soit le
+contenu de l'effet (icônes, images, dessin propre des widgets, graphiques : tout est dessiné par Skia dans le calque),
+le widget Blur floute son enfant et, en mode Backdrop, ce qui est derrière lui ; les images décodées ne sont plus
+gardées en double.
+
+Plus rien dans cette section.
 
 ## 3. À vérifier dans l'original (valeurs estimées)
 

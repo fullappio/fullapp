@@ -897,9 +897,23 @@ pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     issues
 }
 
+/// Each problem said with its page or component and widget ("HomePage › Column #116: Select an existing data
+/// source."): the widget's name alone ("Column: …") didn't say which of a project's Columns it was.
 pub fn project_errors(project: &Project) -> Vec<String> {
     let mut errors = vec![];
-    for node in crate::inspector_export::nodes(project) {
+    let owners = project.pages.iter().map(|pg| (&pg.name, &pg.root)).chain(project.components.iter().map(|c| (&c.name, &c.root)));
+    for (owner, root) in owners {
+        let mut found = vec![];
+        root.walk(&mut |node| found.extend(node_errors(project, node).into_iter().map(|e| format!("{owner} › {} #{}{}", node.display_name(), node.id, e.strip_prefix(&node.display_name()).unwrap_or(&e)))));
+        errors.extend(found);
+    }
+    errors
+}
+
+/// A widget's problems, each "<its display name>: <problem>".
+fn node_errors(project: &Project, node: &Node) -> Vec<String> {
+    let mut errors = vec![];
+    {
         for (key,input) in &node.inspector.widget_fields {
             let mut binding=Binding::new(Source::Sample,"Property");binding.args.insert(key.clone(),input.clone());
             if let Some(error)=crate::variable_sources::validate(&binding){errors.push(format!("{}: {error}",node.display_name()));}

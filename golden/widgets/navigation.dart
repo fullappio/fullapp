@@ -541,6 +541,7 @@ safeSetState(() { _ffValues['7004'] = value; });
                           (() {
                             final items7009 = ((FFAppState().items) as List? ?? const []);
                             return List<Widget>.generate(items7009.length, (itemIndex) {
+                              // ignore: unused_local_variable
                               final item = items7009[itemIndex];
                               return [
                                 Column(
@@ -767,6 +768,7 @@ disableGesture: true,
                   (() {
                     final items7106 = ((FFAppState().items) as List? ?? const []);
                     return List<Widget>.generate(items7106.length, (itemIndex) {
+                      // ignore: unused_local_variable
                       final item = items7106[itemIndex];
                       return [
                         ClipRRect(borderRadius: BorderRadius.circular(8.0), child: Image.network('https://picsum.photos/seed/61/600',
