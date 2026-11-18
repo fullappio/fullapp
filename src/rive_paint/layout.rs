@@ -181,31 +181,45 @@ struct LayoutState {
     elapsed: f64,
 }
 
-/// The layout passes of the frames (each reading the values `values(k)` gives for frame k) with the layouts'
-/// animations: the bounds and the values set as the last frame leaves them.
-pub(super) fn simulate<'a>(frames: &[f64], values: &dyn Fn(usize, &[(usize, u64, f64)]) -> Pose<'a>, nested_sizes: &dyn Fn(&Pose) -> HashMap<usize, (f64, f64)>) -> Placed {
-    let mut states: HashMap<usize, LayoutState> = HashMap::new();
-    let mut writes: Vec<(usize, u64, f64)> = vec![];
-    let mut text_sizes: HashMap<usize, (f64, f64)> = HashMap::new();
-    let animated = {
-        let p = values(0, &[]);
-        let scene = Scene::build(p);
-        (0..scene.parent.len()).any(|l| scene.pose.kind(l) == Some(LAYOUT_COMPONENT) && animation_of(&scene.pose, &scene, l).interpolation != 0)
-    };
-    // Without animations, the last frame's pass alone (it reads the frame before).
-    let first = if animated { 0 } else { frames.len().saturating_sub(1) };
-    for k in first..frames.len() {
-        let pose = values(k, &writes);
-        let sizes = nested_sizes(&pose);
+/// The layout passes of the frames played so far with the layouts' animations (`LayoutComponent` state across
+/// frames): what `place` leaves after the last.
+#[derive(Clone, Default)]
+pub(super) struct LayoutSim {
+    animated: bool,
+    states: HashMap<usize, LayoutState>,
+    writes: Vec<(usize, u64, f64)>,
+    text_sizes: HashMap<usize, (f64, f64)>,
+}
+
+impl LayoutSim {
+    /// `animated`: some layout of the artboard (whose file values `pose` has) animates; else only the last frame's
+    /// pass counts.
+    pub(super) fn new(pose: Pose) -> Self {
         let scene = Scene::build(pose);
-        let pass = place(&scene, &sizes, k >= 1);
+        let animated = (0..scene.parent.len()).any(|l| scene.pose.kind(l) == Some(LAYOUT_COMPONENT) && animation_of(&scene.pose, &scene, l).interpolation != 0);
+        LayoutSim { animated, ..Default::default() }
+    }
+
+    /// The values the layout set so far (`controlSize`).
+    pub(super) fn writes(&self) -> &[(usize, u64, f64)] {
+        &self.writes
+    }
+
+    /// The pass of frame `k` (of `frames`; `last` the index of the frame drawn), reading `pose`, then the animations
+    /// advance by the frame's time.
+    pub(super) fn step(&mut self, k: usize, frames: &[f64], last: usize, pose: Pose, nested_sizes: &HashMap<usize, (f64, f64)>) {
+        if !self.animated && k != last {
+            return;
+        }
+        let scene = Scene::build(pose);
+        let pass = place(&scene, nested_sizes, k >= 1);
         let p = &scene.pose;
         for l in (1..scene.parent.len()).filter(|l| p.kind(*l) == Some(LAYOUT_COMPONENT)) {
             let new = pass.bounds.get(&l).copied().unwrap_or_default();
             let a = animation_of(p, &scene, l);
             let positioned_relative = layout_style(p, l).is_some_and(|st| p.uint(st, 597, 1) == 1);
             let animates = positioned_relative && a.interpolation != 0 && a.time > 0.0;
-            let s = states.entry(l).or_default();
+            let s = self.states.entry(l).or_default();
             // updateLayoutBounds.
             let mut propagate = None;
             if animates {
@@ -220,12 +234,12 @@ pub(super) fn simulate<'a>(frames: &[f64], values: &dyn Fn(usize, &[(usize, u64,
             }
             if let Some(size) = propagate {
                 let mut one = Placed::default();
-                scene.propagate_size(l, size, &sizes, &mut one);
+                scene.propagate_size(l, size, nested_sizes, &mut one);
                 for w in one.writes {
-                    writes.retain(|x| !(x.0 == w.0 && x.1 == w.1));
-                    writes.push(w);
+                    self.writes.retain(|x| !(x.0 == w.0 && x.1 == w.1));
+                    self.writes.push(w);
                 }
-                text_sizes.extend(one.text_sizes);
+                self.text_sizes.extend(one.text_sizes);
             }
             // advance: `_applyInterpolation`.
             if animates && s.to != s.bounds {
@@ -234,6 +248,7 @@ pub(super) fn simulate<'a>(frames: &[f64], values: &dyn Fn(usize, &[(usize, u64,
                     s.elapsed = 0.0;
                 } else {
                     let f = s.elapsed / a.time;
+                    let eased = a.interpolation == 1 || a.interpolator.is_some();
                     let lerp = |from: f64, to: f64| -> f64 {
                         if a.interpolation == 1 {
                             from + f * (to - from)
@@ -244,22 +259,23 @@ pub(super) fn simulate<'a>(frames: &[f64], values: &dyn Fn(usize, &[(usize, u64,
                             }
                         }
                     };
-                    if s.to.0 != s.bounds.0 || s.to.1 != s.bounds.1 {
-                        let (x, y) = if a.interpolation == 1 || a.interpolator.is_some() { (lerp(s.from.0, s.to.0), lerp(s.from.1, s.to.1)) } else { (s.bounds.0, s.bounds.1) };
-                        s.bounds.0 = x;
-                        s.bounds.1 = y;
+                    if eased && (s.to.0 != s.bounds.0 || s.to.1 != s.bounds.1) {
+                        s.bounds.0 = lerp(s.from.0, s.to.0);
+                        s.bounds.1 = lerp(s.from.1, s.to.1);
                     }
-                    if s.to.2 != s.bounds.2 || s.to.3 != s.bounds.3 {
-                        let (w, h) = if a.interpolation == 1 || a.interpolator.is_some() { (lerp(s.from.2, s.to.2), lerp(s.from.3, s.to.3)) } else { (s.bounds.2, s.bounds.3) };
-                        s.bounds.2 = w;
-                        s.bounds.3 = h;
+                    if eased && (s.to.2 != s.bounds.2 || s.to.3 != s.bounds.3) {
+                        s.bounds.2 = lerp(s.from.2, s.to.2);
+                        s.bounds.3 = lerp(s.from.3, s.to.3);
                     }
                     s.elapsed += frames[k];
                 }
             }
         }
     }
-    Placed { bounds: states.into_iter().map(|(l, s)| (l, s.bounds)).collect(), text_sizes, writes }
+
+    pub(super) fn placed(&self) -> Placed {
+        Placed { bounds: self.states.iter().map(|(l, s)| (*l, s.bounds)).collect(), text_sizes: self.text_sizes.clone(), writes: self.writes.clone() }
+    }
 }
 
 impl Scene<'_> {

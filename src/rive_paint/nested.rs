@@ -22,6 +22,7 @@ const NESTED_STATE_MACHINE: u64 = 95;
 const NESTED_BOOL: u64 = 123;
 const NESTED_NUMBER: u64 = 124;
 
+#[derive(Clone)]
 enum NestedAnim {
     Simple(usize, Option<Instance>),
     Remap(usize, Option<Instance>),
@@ -29,6 +30,7 @@ enum NestedAnim {
 }
 
 /// A mounted artboard: its instance's values and its nested animations.
+#[derive(Clone)]
 pub(super) struct Mounted<'a> {
     pub(super) pose: Pose<'a>,
     anims: Vec<NestedAnim>,

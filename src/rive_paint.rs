@@ -12,26 +12,27 @@
 //!   `autoplay:` Auto Animate) and no `animations:`; without controllers, `_init` adds `SimpleAnimation` of
 //!   `artboard.animations.first.name` (autoplay true). `SimpleAnimation.init` finds the *linear* animation of that name
 //!   (`animationByName`), else the controller isn't added; an inactive one (autoplay false) is never applied.
-//! - `RiveRenderBox.paint` advances before drawing: the first frame applies each active controller's animation at its
-//!   start time (`LinearAnimationInstance` starts at `animation.startTime`), mix 1, over the setup pose (the values
-//!   of the file), then `updateComponents` and `draw`.
+//! - `RiveRenderBox.paint` advances before drawing: the first frame (one advance by 0) applies each active controller's
+//!   animation at its start time (`LinearAnimationInstance` starts at `animation.startTime`), mix 1, over the setup pose
+//!   (the values of the file), then `updateComponents` and `draw`; each later frame shows the time before it advances.
 //! - `computeAlignment`: the artboard's (0, 0, width, height) fitted into the box by the BoxFit, `Alignment.center`;
 //!   `RiveRenderObject.beforeDraw` clips to the box and `Artboard.draw` to the artboard when `clip` (default true);
 //!   then the artboard's own fills, then its drawables from `firstDrawable` along `prev`.
 //!
-//! Ported: the hierarchy (`parentId`), Node / Shape / path transforms (x, y, rotation, scaleX, scaleY) and opacity,
-//! bones (a bone's x is its parent bone's length) and skins (a skinned path's vertices moved by its tendons' bones),
-//! Solo, PointsPath with StraightVertex (corner radius), CubicMirrored / CubicAsymmetric / CubicDetached vertices,
-//! Rectangle (linked or separate radii), Ellipse, Triangle, Polygon, Star, Fill (fill rule) and Stroke (thickness,
-//! cap, join, transformAffectsStroke, TrimPath) with SolidColor, LinearGradient, RadialGradient and their stops, the
-//! paints' blend mode, the draw order with DrawRules / DrawTarget, ClippingShape, the artboard's clip and fills, and
-//! the keyframes (hold, linear, cubic ease, cubic value, elastic) of the animations played, at the start or at a time,
-//! and the joysticks' animations.
-//! Not drawn (no runtime for them here): images (their bytes are decoded by the app's asset loader), text (shaped by
-//! rive_common's native HarfBuzz), nested artboards, meshes; not applied: constraints (IK, distance, transform,
-//! translation, scale, rotation, follow path), layout components (Yoga, native), state machines (only the linear
-//! animations the controllers name are applied), data binding, events and audio. A blend mode other than
-//! srcOver blends with what is inside the texture, not with the page under it.
+//! Ported: the hierarchy (`parentId`), Node / Shape / path transforms (x, y, rotation, scaleX, scaleY) and opacity
+//! (matrices kept in f32 as `Mat2D`), bones (a bone's x is its parent bone's length) and skins, Solo, PointsPath with
+//! StraightVertex (corner radius), CubicMirrored / CubicAsymmetric / CubicDetached vertices, Rectangle (linked or
+//! separate radii), Ellipse, Triangle, Polygon, Star, Fill (fill rule) and Stroke (thickness, cap, join,
+//! transformAffectsStroke, TrimPath) with SolidColor, LinearGradient, RadialGradient and their stops, the paints' blend
+//! mode, the draw order with DrawRules / DrawTarget, ClippingShape, the artboard's clip and fills, the keyframes (hold,
+//! linear, cubic ease, cubic value, elastic) of the animations played, at the start or at a time, mixed (`mix`), and
+//! the joysticks' animations; the update in the order of the dependencies with the constraints (`constraints`: IK,
+//! distance, transform, translation, scale, rotation, follow path); images and meshes (`images`); nested artboards
+//! with their simple, remap animations and state machines (`nested`, `machine`); text, its styles and modifier groups
+//! (`text`, HarfBuzz as rive_common shapes with it); layout components (`layout`, rive_common's Yoga).
+//! Not run, having nothing to show on the canvas: the top artboard's state machines (the export only plays linear
+//! animations), pointer listeners, events, audio, data binding. A blend mode other than srcOver blends with what is
+//! inside the texture, not with the page under it.
 
 mod constraints;
 mod images;
@@ -579,6 +580,7 @@ fn elastic(easing: i64, amplitude: f64, period: f64, value: f64) -> f64 {
 }
 
 /// The pose being computed: every object's properties, the file's values with the animations applied over them.
+#[derive(Clone)]
 struct Pose<'a> {
     board: &'a Board,
     vals: Vec<HashMap<u64, Prop>>,
@@ -1917,55 +1919,127 @@ fn apply_joysticks(mut pose: Pose) -> Pose {
 
 /// The scene the last of `frames` draws (see `frames`), with its nested artboards played frame by frame, and
 /// whether an animation is still playing.
-fn posed<'a>(riv: &'a Riv, board: &'a Board, controllers: &[Controller], frames: &[f64]) -> (Scene<'a>, bool) {
-    let shown: f64 = frames[..frames.len().saturating_sub(1)].iter().sum();
-    let (pose, playing) = pose_at(board, controllers, shown);
-    // The layout pass of the last frame reads the values of the frame before (the file's at the first frame); the
-    // scales it gives images and nested artboards are set before the controllers apply.
-    let placed = layout::has_layout(&pose).then(|| {
-        // The values the pass of frame k reads: the file's at the first frame, else the frame before's.
-        let values = |k: usize, writes: &[(usize, u64, f64)]| -> Pose {
-            if k == 0 {
-                let mut p = Pose::new(board);
-                for &(id, key, v) in writes {
-                    if let Some(vals) = p.vals.get_mut(id) {
-                        vals.insert(key, Prop::Double(v as f32));
+/// What playing frame by frame leaves (the nested artboards' instances, the layouts) after `n` frames.
+#[derive(Clone)]
+struct Sim<'a> {
+    n: usize,
+    t: f64,
+    nested: Vec<(usize, nested::Mounted<'a>)>,
+    layout: Option<layout::LayoutSim>,
+}
+
+impl<'a> Sim<'a> {
+    /// The artboard's instance as it is made (its nested artboards mounted from the file's values).
+    fn new(riv: &'a Riv, board: &'a Board) -> Self {
+        let pose = Pose::new(board);
+        let nested = nested::nested_artboards(&pose).into_iter().filter_map(|id| nested::Mounted::mount(riv, &pose, id, 0).map(|m| (id, m))).collect();
+        let layout = layout::has_layout(&pose).then(|| layout::LayoutSim::new(Pose::new(board)));
+        Sim { n: 0, t: 0.0, nested, layout }
+    }
+
+    /// Plays `frames` from the `n` already played up to `upto` (excluded); `last` is the frame drawn.
+    fn play(&mut self, riv: &'a Riv, board: &'a Board, controllers: &[Controller], frames: &[f64], upto: usize, last: usize) {
+        while self.n < upto {
+            let k = self.n;
+            let dt = frames[k];
+            // advanceInternal: the layout pass first (the values of the frame before: the file's at the first frame),
+            // then the controllers, the update, the nested artboards.
+            if let Some(l) = self.layout.as_mut() {
+                let before = if k == 0 {
+                    let mut p = Pose::new(board);
+                    for &(id, key, v) in l.writes() {
+                        if let Some(vals) = p.vals.get_mut(id) {
+                            vals.insert(key, Prop::Double(v as f32));
+                        }
                     }
-                }
-                p
-            } else {
-                pose_at_scaled(board, controllers, frames[..k - 1].iter().sum(), writes).0
+                    p
+                } else {
+                    pose_at_scaled(board, controllers, self.t - frames[k - 1], l.writes()).0
+                };
+                let sizes = nested_sizes(riv, &before);
+                l.step(k, frames, last, before, &sizes);
             }
+            if !self.nested.is_empty() {
+                let (frame, _) = pose_at(board, controllers, self.t);
+                for (id, m) in &mut self.nested {
+                    m.advance(&frame, *id, dt);
+                }
+            }
+            self.t += dt;
+            self.n += 1;
+        }
+    }
+}
+
+thread_local! {
+    /// The play state of the artboards the canvas animates, kept at the frame before the last two (the next frame
+    /// played starts from there): its file, the frames played, the state.
+    static SIMS: RefCell<HashMap<u64, (Arc<Riv>, Vec<f64>, Sim<'static>)>> = RefCell::new(HashMap::new());
+}
+
+/// The scene the last of `frames` draws (see `frames`), with its nested artboards and layouts played frame by frame,
+/// and whether an animation is still playing. With the file's `Arc` (the canvas), the play state is kept between
+/// calls: a later time continues from it.
+fn posed<'a>(riv: &'a Riv, shared: Option<&Arc<Riv>>, board: &'a Board, controllers: &[Controller], frames: &[f64]) -> (Scene<'a>, bool) {
+    let shown: f64 = frames[..frames.len().saturating_sub(1)].iter().sum();
+    let last = frames.len().saturating_sub(1);
+    let fresh = Pose::new(board);
+    let stateful = layout::has_layout(&fresh) || !nested::nested_artboards(&fresh).is_empty();
+    let sim = if !stateful {
+        None
+    } else {
+        let key = {
+            let mut h = DefaultHasher::new();
+            (riv as *const Riv as usize, board as *const Board as usize).hash(&mut h);
+            for c in controllers {
+                (c.animation, c.one_shot).hash(&mut h);
+            }
+            h.finish()
         };
-        layout::simulate(frames, &values, &|p| nested_sizes(riv, p))
-    });
+        let keep = frames.len().saturating_sub(2);
+        let cached: Option<Sim<'a>> = shared.and_then(|arc| {
+            SIMS.with(|s| {
+                let s = s.borrow();
+                let (owner, played, sim) = s.get(&key)?;
+                (Arc::ptr_eq(owner, arc) && played.len() <= keep && frames.starts_with(played)).then(|| {
+                    // The state borrows the file the entry holds (`owner`, the same as `riv`).
+                    let sim: Sim<'static> = sim.clone();
+                    unsafe { std::mem::transmute::<Sim<'static>, Sim<'a>>(sim) }
+                })
+            })
+        });
+        let mut sim = cached.unwrap_or_else(|| Sim::new(riv, board));
+        sim.play(riv, board, controllers, frames, keep, last);
+        if let Some(arc) = shared {
+            let kept: Sim<'static> = unsafe { std::mem::transmute::<Sim<'a>, Sim<'static>>(sim.clone()) };
+            SIMS.with(|s| {
+                let mut s = s.borrow_mut();
+                if s.len() > 16 {
+                    s.clear();
+                }
+                s.insert(key, (arc.clone(), frames[..keep].to_vec(), kept));
+            });
+        }
+        sim.play(riv, board, controllers, frames, frames.len(), last);
+        Some(sim)
+    };
+    let placed = sim.as_ref().and_then(|s| s.layout.as_ref()).map(|l| l.placed());
     let (pose, playing) = match &placed {
         Some(placed) if !placed.writes.is_empty() => pose_at_scaled(board, controllers, shown, &placed.writes),
-        _ => (pose, playing),
+        _ => pose_at(board, controllers, shown),
     };
     let first_opacity = if shown == 0.0 { pose.num(0, 18, 1.0) } else { pose_at(board, controllers, 0.0).0.num(0, 18, 1.0) };
-    let ids = nested::nested_artboards(&pose);
-    if ids.is_empty() {
-        let mut scene = Scene::build_placed(pose, placed.as_ref());
-        scene.fill_opacity = Some(first_opacity);
-        return (scene, playing);
-    }
-    let mut mounted: Vec<(usize, nested::Mounted)> = ids.iter().filter_map(|&id| nested::Mounted::mount(riv, &pose, id, 0).map(|m| (id, m))).collect();
-    let mut t = 0.0;
-    for &dt in frames {
-        let (frame, _) = pose_at(board, controllers, t);
-        for (id, m) in &mut mounted {
-            m.advance(&frame, *id, dt);
-        }
-        t += dt;
-    }
     let mut scene = Scene::build_placed(pose, placed.as_ref());
     scene.fill_opacity = Some(first_opacity);
-    for (id, m) in &mounted {
-        let inner = m.scene(&scene, *id);
-        scene.nested.insert(*id, Box::new(inner));
+    let mut nested_playing = false;
+    if let Some(sim) = &sim {
+        for (id, m) in &sim.nested {
+            let inner = m.scene(&scene, *id);
+            scene.nested.insert(*id, Box::new(inner));
+            nested_playing = true;
+        }
     }
-    (scene, playing || !mounted.is_empty())
+    (scene, playing || nested_playing)
 }
 
 /// A joystick's animations (`Joystick.onAdded`: indices into `artboard.animations`, linear ones).
@@ -2012,20 +2086,29 @@ fn render(canvas: &skia_safe::Canvas, scene: &Scene, size: (f64, f64), fit: &str
 
 /// The artboard drawn into `px` × `py` pixels (premultiplied RGBA), the box of logical `size` at pixel `off` scaled
 /// by `k`; None when the app shows nothing (see `setup`). Also whether an animation is still playing.
+#[cfg(test)]
 pub fn raster(riv: &Riv, spec: &Spec, elapsed: Option<f64>, size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
     raster_frames(riv, spec, &frames(elapsed), size, k, off, px)
 }
 
 /// `raster` after the frames given (each one's time advanced).
+#[cfg(test)]
 pub fn raster_frames(riv: &Riv, spec: &Spec, frames: &[f64], size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
     let (board, controllers) = setup(riv, spec)?;
-    raster_board(riv, board, &controllers, spec.fit, frames, size, k, off, px)
+    raster_board(riv, None, board, &controllers, spec.fit, frames, size, k, off, px)
+}
+
+/// `raster` of the canvas's file (its play state kept between frames).
+#[allow(clippy::too_many_arguments)]
+fn raster_shared(riv: &Arc<Riv>, spec: &Spec, elapsed: Option<f64>, size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
+    let (board, controllers) = setup(riv, spec)?;
+    raster_board(riv, Some(riv), board, &controllers, spec.fit, &frames(elapsed), size, k, off, px)
 }
 
 /// `raster_frames` of an artboard with these controllers.
 #[allow(clippy::too_many_arguments)]
-fn raster_board(riv: &Riv, board: &Board, controllers: &[Controller], fit: &str, frames: &[f64], size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
-    let (scene, playing) = posed(riv, board, controllers, frames);
+fn raster_board(riv: &Riv, shared: Option<&Arc<Riv>>, board: &Board, controllers: &[Controller], fit: &str, frames: &[f64], size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
+    let (scene, playing) = posed(riv, shared, board, controllers, frames);
     // An sRGB surface, as the engine's: an image with another colour profile is converted as it is sampled.
     let info = ImageInfo::new((px.0 as i32, px.1 as i32), ColorType::RGBA8888, AlphaType::Premul, Some(skia_safe::ColorSpace::new_srgb()));
     let mut surface = skia_safe::surfaces::raster(&info, None, None)?;
@@ -2108,7 +2191,7 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, zoom: f32, source: &str,
             return Some(c.texture.clone());
         }
         t.retain(|_, c| c.used + if c.frame { 2 } else { 120 } >= pass);
-        let (rgba, going) = raster(&riv, spec, elapsed, size, k, off, (w as usize, h as usize))?;
+        let (rgba, going) = raster_shared(&riv, spec, elapsed, size, k, off, (w as usize, h as usize))?;
         playing = going && elapsed.is_some();
         let image = egui::ColorImage::from_rgba_premultiplied([w as usize, h as usize], &rgba);
         let texture = ctx.load_texture(format!("rive-{key}"), image, egui::TextureOptions::LINEAR);
@@ -2126,7 +2209,10 @@ mod tests {
     use super::*;
 
     fn file(name: &str) -> Riv {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/rive").join(name);
+        file_at(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/rive").join(name))
+    }
+
+    fn file_at(path: &std::path::Path) -> Riv {
         import(crate::rive_file::objects(&std::fs::read(path).unwrap()).unwrap())
     }
 
@@ -2142,7 +2228,7 @@ mod tests {
         assert_eq!(board.name, "New Artboard");
         // No animation named: the artboard's first ("idle"), a SimpleAnimation.
         assert_eq!(controllers.len(), 1);
-        let (scene, _) = posed(&riv, board, &controllers, &frames(None));
+        let (scene, _) = posed(&riv, None, board, &controllers, &frames(None));
         // The 12 shapes of the file, drawn (the DrawRules moves one before its target).
         assert_eq!(scene.shapes().len(), 12);
         // The artboard's white fill, the first shape's SolidColor.
@@ -2227,7 +2313,7 @@ mod tests {
         let (ours, _) = if spec.animations == "!" {
             let name = spec.artboard.trim();
             let board = if name.is_empty() { riv.boards.first() } else { riv.boards.iter().find(|b| b.name == name) }.unwrap();
-            raster_board(riv, board, &[], spec.fit, frames, (w as f64, h as f64), 1.0, (0.0, 0.0), (w, h)).unwrap()
+            raster_board(riv, None, board, &[], spec.fit, frames, (w as f64, h as f64), 1.0, (0.0, 0.0), (w, h)).unwrap()
         } else {
             raster_frames(riv, spec, frames, (w as f64, h as f64), 1.0, (0.0, 0.0), (w, h)).unwrap()
         };
@@ -2258,6 +2344,64 @@ mod tests {
             let (_, mean, off) = compare(&riv, &spec(fit), &frames(None), &reference);
             // Anti-aliased edges differ a little (Skia here, the engine of flutter_tester there).
             assert!(mean < 0.5 && off < 0.01, "{name}: mean channel difference {mean:.3}, {:.2} % of pixels off by more than 16", off * 100.0);
+        }
+    }
+
+    /// The frames the bench pumped: the first, then `step` ms frames until `total` seconds.
+    fn bench_frames(total: Option<f64>, step: f64) -> Vec<f64> {
+        let mut frames = vec![0.0];
+        if let Some(total) = total {
+            let mut done = 0.0;
+            while total - done > 1e-9 {
+                let d = step.min(total - done);
+                frames.push(d);
+                done += d;
+            }
+        }
+        frames
+    }
+
+    /// Every part of the port against the images the Dart runtime drew of golden/rive's files (`flutter test` with rive
+    /// 0.13.20, frames of 16 ms): IK and the other constraints (skins_demo), follow path, a nested artboard with its
+    /// state machine and nested inputs, a skinned image mesh, layouts (Yoga) with a layout animation, text with a
+    /// modifier group.
+    #[test]
+    fn rive_features_match_the_dart_runtime() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/rive");
+        let cases: [(&str, &str, &str, Option<f64>, &str); 7] = [
+            ("ik.riv", "Run", "contain", Some(0.32), "ik_run"),
+            ("follow_path.riv", "", "contain", Some(0.4), "follow_path"),
+            ("nested.riv", "", "contain", Some(0.5), "nested"),
+            ("mesh.riv", "A", "contain", Some(0.5), "mesh"),
+            ("layout.riv", "", "contain", None, "layout"),
+            ("layout.riv", "", "contain", Some(0.15), "layout_anim"),
+            ("text.riv", "", "contain", None, "text"),
+        ];
+        for (file, animations, fit, total, name) in cases {
+            let riv = file_at(&dir.join(file));
+            let reference = image::open(dir.join(format!("{name}.png"))).unwrap().to_rgba8();
+            let spec = Spec { artboard: "", animations, once: false, autoplay: true, fit };
+            let (_, mean, off) = compare(&riv, &spec, &bench_frames(total, 0.016), &reference);
+            assert!(mean < 0.1 && off < 0.001, "{name}: mean channel difference {mean:.3}, {:.2} % of pixels off by more than 16", off * 100.0);
+        }
+    }
+
+    /// The canvas keeps the play state of nested artboards and layouts between frames: a later time continues from it
+    /// and draws what playing from the start draws.
+    #[test]
+    fn rive_play_state_continues_between_frames() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/rive/nested.riv");
+        let riv = Arc::new(file_at(&path));
+        let spec = Spec { artboard: "", animations: "", once: false, autoplay: true, fit: "contain" };
+        let draw = |elapsed: f64, shared: bool| {
+            if shared {
+                raster_shared(&riv, &spec, Some(elapsed), (100.0, 100.0), 1.0, (0.0, 0.0), (100, 100)).unwrap().0
+            } else {
+                raster(&riv, &spec, Some(elapsed), (100.0, 100.0), 1.0, (0.0, 0.0), (100, 100)).unwrap().0
+            }
+        };
+        for t in [0.2, 0.45, 0.9, 1.3] {
+            assert!(draw(t, true) == draw(t, false), "at {t} s");
         }
     }
 
@@ -2293,16 +2437,12 @@ mod tests {
             // `|shown|total|step`: the bench pumped frames of `step` ms until `total` seconds after the first.
             let total = f.get(10).and_then(|t| t.parse::<f64>().ok());
             let step = f.get(11).and_then(|t| t.parse::<f64>().ok()).unwrap_or(16.0) / 1000.0;
-            let mut frames = vec![0.0];
-            if let Some(total) = total {
-                let mut done = 0.0;
-                while total - done > 1e-9 {
-                    let d = step.min(total - done);
-                    frames.push(d);
-                    done += d;
-                }
-            }
+            let frames = bench_frames(total, step);
+            let started = std::time::Instant::now();
             let (ours, mean, off) = compare(&riv, &spec, &frames, &reference);
+            if std::env::var_os("RIVE_TIMING").is_some() {
+                println!("{:<24} {} frames, {:.1} ms", f[8], frames.len(), started.elapsed().as_secs_f64() * 1000.0);
+            }
             // Side by side on grey: the reference, ours, their difference × 4.
             let (w, h) = (reference.width(), reference.height());
             let mut sbs = image::RgbaImage::new(w * 3, h);
