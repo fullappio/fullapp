@@ -849,13 +849,18 @@ fn hatch(painter: &egui::Painter, rc: egui::Rect, s: f32) {
 /// (what is scrolled out of view can't be hovered or picked), and its own scroll view's extent and axis.
 pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Vec<Placed> {
     let to_screen = |r: Rect| egui::Rect::from_min_size(origin + vec2(r.x as f32 * s, r.y as f32 * s), vec2(r.w as f32 * s, r.h as f32 * s));
+    let finite = |r: &egui::Rect| r.min.x.is_finite() && r.min.y.is_finite() && r.max.x.is_finite() && r.max.y.is_finite();
     cx.nodes
         .iter()
-        .map(|n| {
+        // A box its parent placed with an infinite extent (« BoxConstraints forces an infinite height », reported:
+        // centred at ∞ / 2, from the end at ∞ − ∞ = NaN) is not painted (`paint_egui` culls it); it isn't placed
+        // either: the editor hit, outlined and handled pages of a filled PageView at y = NaN.
+        .filter_map(|n| {
             let rect = screen_rect(cx, n.placed, &to_screen);
-            let parts = n.parts.iter().map(|b| screen_rect(cx, *b, &to_screen)).collect();
+            if !finite(&rect) { return None; }
+            let parts = n.parts.iter().map(|b| screen_rect(cx, *b, &to_screen)).map(|r| if finite(&r) { r } else { egui::Rect::from_min_size(rect.min, egui::Vec2::ZERO) }).collect();
             let (extent, horizontal) = scroll_of(cx, n.id, n.own);
-            Placed {
+            Some(Placed {
                 id: n.id,
                 kind: n.kind,
                 rect,
@@ -864,7 +869,7 @@ pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Ve
                 scroll_extent: extent as f32,
                 scroll_horizontal: horizontal,
                 parts,
-            }
+            })
         })
         .collect()
 }

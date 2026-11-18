@@ -503,6 +503,8 @@ impl FlowApp {
             if let Some(index) = arg("--canvas-device").and_then(|name| crate::screen::device_index(&name)) { app.device = index; }
             if args.iter().any(|a| a == "--landscape") { app.landscape = true; }
             if args.iter().any(|a| a == "--canvas-dark") { app.canvas_dark = true; }
+            if args.iter().any(|a| a == "--no-frame") { app.canvas_frame = false; }
+            if args.iter().any(|a| a == "--no-safe-area") { app.canvas_safe_area = false; }
             if start_preview {
                 app.start_preview();
             }

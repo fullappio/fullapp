@@ -458,14 +458,5 @@ pub(crate) fn min_baseline(a: Option<f64>, b: Option<f64>) -> Option<f64> {
 /// size; the Scaffold body gives loose ones, conception § 3.8). The root is at offset zero.
 pub fn layout_root(t: &mut BoxTree, root: BoxId, c: Constraints) -> Size {
     t.nodes[root.index()].offset = super::geom::Offset::ZERO;
-    let size = layout(t, root, c, false);
-    // A box made as big as an unbounded parent (« BoxConstraints forces an infinite height », already reported) gets
-    // the smallest size the constraints allow (`finish`), but its parent may still have placed its children with the
-    // infinite extent (centred: ∞ / 2; laid out from the end: ∞ − ∞ = NaN). Flutter stops there; the editor keeps
-    // every box at a finite place, at its parent's origin, so that hit tests, outlines and painting stay sane.
-    for n in &mut t.nodes {
-        if !n.offset.x.is_finite() { n.offset.x = 0.0; }
-        if !n.offset.y.is_finite() { n.offset.y = 0.0; }
-    }
-    size
+    layout(t, root, c, false)
 }

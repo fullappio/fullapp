@@ -314,6 +314,10 @@ fn extreme_common_settings_of_every_widget_draw_without_panicking() {
         ("lignes max 0 et 1", |p| *p.max_lines_mut() = 1),
         ("flex 1000", |p| p.flex = 1000),
         ("caché", |p| p.visible = false),
+        ("max 100000", |p| { *p.max_mut() = 100000.0; *p.value_mut() = 100000.0; }),
+        ("lignes du tableau 100000", |p| p.data_table_mut().builder_rows = 100000),
+        ("carrousel : fraction 0, index 100000", |p| { p.carousel_mut().viewport_fraction = 0.0; p.carousel_mut().initial_index = 100000; }),
+        ("séparateurs 100000", |p| { p.list_view_mut().separator_height = Some(100000.0); p.list_view_mut().separator_width = Some(100000.0); }),
     ];
     each(palette_kinds(), |&kind| {
         for (label, edit) in edits {
@@ -332,8 +336,9 @@ fn extreme_common_settings_of_every_widget_draw_without_panicking() {
 }
 
 /// Une PageView (ou une FlippableCard) en hauteur « remplie » dans une Column sans hauteur bornée : Flutter signale
-/// « BoxConstraints forces an infinite height » ; le moteur plaçait ses pages à y = NaN (∞ − ∞), et le canevas les
-/// dessinait, les touchait et les entourait là. Les boîtes restent à une place finie (`prim::layout_root`).
+/// « BoxConstraints forces an infinite height » ; le moteur plaçait ses pages à y = NaN (∞ − ∞) : elles n'étaient pas
+/// peintes, mais le canevas les touchait, les entourait et y mettait ses poignées. Elles ne sont plus placées
+/// (`layout::paint::placed`), la peinture reste celle de Flutter.
 #[test]
 fn a_filled_page_view_in_an_unbounded_column_keeps_finite_boxes() {
     for kind in [Kind::PageView, Kind::FlippableCard, Kind::Carousel, Kind::TabBar] {
@@ -548,4 +553,20 @@ fn a_component_never_contains_itself_through_another() {
     settle(&ctx, &mut app, 3, "instance sélectionnée");
     assert!(crate::model::reaches_component(&app.project, &app.project.component(aid).unwrap().root, bid));
     assert!(!crate::model::reaches_component(&app.project, &app.project.component(other_id).unwrap().root, bid));
+}
+
+/// Un Calendar dont « Months Shown » vaut 100000 construisait 100000 mois de cases (20 Go demandés d'un coup) : le
+/// système tuait l'éditeur. Le canevas et l'aperçu en dessinent au plus trois ans ; l'export garde la valeur.
+#[test]
+fn a_huge_months_shown_draws_a_bounded_calendar() {
+    let ctx = egui::Context::default();
+    let mut node = Node::new(Kind::Calendar);
+    node.props.spec.insert("months".into(), "100000".into());
+    let mut app = app_with(&ctx, vec![node]);
+    settle(&ctx, &mut app, 2, "calendrier");
+    assert!(placed(&ctx).len() < 20_000, "{} boîtes", placed(&ctx).len());
+    app.start_preview();
+    settle(&ctx, &mut app, 2, "aperçu du calendrier");
+    let code = crate::codegen::all_files(&app.project).into_iter().map(|f| f.text).collect::<String>();
+    assert!(code.contains("monthsShown: 100000"), "l'export garde la valeur");
 }

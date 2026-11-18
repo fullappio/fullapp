@@ -300,6 +300,21 @@ fn main() -> eframe::Result<()> {
         for (k, v) in project.settings.iter().filter(|(k, _)| k.starts_with("theme.") || k.starts_with("navbar.")) { println!("setting {k} = {v}"); }
         return Ok(());
     }
+    // --flutterflow-to-project <archive> <project.json>: the archive imported as an editor project file (what opening it
+    // in the builder gives), to keep a test project (golden/projects) in step with the importer.
+    if let Some(i) = args.iter().position(|a| a == "--flutterflow-to-project") {
+        let (Some(archive), Some(out)) = (args.get(i + 1), args.get(i + 2)) else { eprintln!("--flutterflow-to-project <archive> <project.json>"); std::process::exit(2) };
+        let archive = std::path::Path::new(archive);
+        match ff_import::read_archive(archive).and_then(|f| ff_import::project_from_at(&f, Some(archive))) {
+            Ok((project, r)) => {
+                if let Err(e) = std::fs::write(out, model::project_to_json(&project)) { eprintln!("{out}: {e}"); std::process::exit(1); }
+                println!("{out}: {} — {} pages, {} components, {} widgets, {} actions ({} left out)", r.app_name, r.pages, r.components, r.widgets, r.actions, r.actions_skipped);
+                if !r.unknown.is_empty() { println!("  kept as labelled boxes: {:?}", r.unknown); }
+            }
+            Err(e) => { eprintln!("{}: {e}", archive.display()); std::process::exit(1); }
+        }
+        return Ok(());
+    }
     // --read-flutterflow <archive>: what a FlutterFlow "Download Project YAMLs" archive holds;
     // --import-flutterflow <archive>...: adds each to the local template marketplace.
     for (flag, save) in [("--read-flutterflow", false), ("--import-flutterflow", true)] {
