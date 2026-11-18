@@ -352,7 +352,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             crate::model::GradientDirection::Btt => (Alignment::TOP_CENTER, Alignment::BOTTOM_CENTER),
         };
         let kind = if g.radial { GradientKind::Radial { center: Alignment::CENTER, radius: g.radius as f64 } } else { GradientKind::Linear { begin, end } };
-        ShaderGradient { kind, colors: span.gradient.take().unwrap_or_default(), stops: None }
+        ShaderGradient { kind, colors: span.gradient.take().unwrap_or_default(), stops: None, transform: None }
     });
     if gradient.is_some() {
         span.color = Some(0xFFFF_FFFF);
@@ -382,7 +382,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let name = if p.text_gradient.is_some() { "Text" } else if p.auto_size { "AutoSizeText" } else { "Text" };
     cx.tree.node_mut(b).origin.flutter = name;
     if let Some(g) = gradient {
-        b = compose::proxy(&mut cx.tree, Paint::ShaderMask(g), Some(b), "GradientText");
+        b = compose::proxy(&mut cx.tree, Paint::ShaderMask(g, crate::layout::tree::MaskBlend::Modulate), Some(b), "GradientText");
     }
     if p.text_animation.is_some() && p.text_gradient.is_none() && !p.auto_size {
         b = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(b), "AnimatedDefaultTextStyle");
