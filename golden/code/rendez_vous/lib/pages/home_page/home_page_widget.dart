@@ -124,6 +124,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                           children: (() {
                             final items273 = ((FFAppState().rendezVous) as List? ?? const []);
                             return List<Widget>.generate(items273.length, (erwIndex) {
+                              // ignore: unused_local_variable
                               final erw = items273[erwIndex];
                               return [
                                 Icon(Icons.event_available, color: Color(0xFFFFFFFF), size: 48.0),

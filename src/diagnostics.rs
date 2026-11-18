@@ -89,6 +89,70 @@ pub fn reference_errors(p: &Project) -> Vec<Diagnostic> {
     let mut v = code_expression_errors(p);
     v.extend(missing_variable_errors(p));
     v.extend(unknown_icon_errors(p));
+    v.extend(variable_name_errors(p));
+    v
+}
+
+/// Dart's reserved words: no field, getter or parameter may take one of them.
+const DART_RESERVED: &[&str] = &["assert", "break", "case", "catch", "class", "const", "continue", "default", "do", "else", "enum",
+    "extends", "false", "final", "finally", "for", "if", "in", "is", "new", "null", "rethrow", "return", "super", "switch", "this",
+    "throw", "true", "try", "var", "void", "while", "with"];
+
+/// What is wrong with a variable's name for the generated code, after where it is (" « x »: … ", ": …"); None when it
+/// can be used.
+pub fn variable_name_problem(name: &str) -> Option<String> {
+    let dart = crate::codegen::camel(name);
+    if dart.is_empty() {
+        Some(": a variable has no name: name it (letters, digits, _)".into())
+    } else if dart.starts_with(|c: char| c.is_ascii_digit()) {
+        Some(format!(" « {name} »: a name can't start with a digit: rename it"))
+    } else if DART_RESERVED.contains(&dart.as_str()) {
+        Some(format!(" « {name} »: « {dart} » is a word Dart keeps for itself: rename it"))
+    } else {
+        None
+    }
+}
+
+/// The variables of the project whose generated names can't compile: no name (app state's `String get  => _;`), a
+/// word Dart keeps for itself (`FFAppState().class`), or two of one list with the same Dart name (a data type with
+/// two fields `a`). The editor's panels refuse such names, but the agent's tools, an import or a file edited
+/// elsewhere could still give them, and the export wrote an app that didn't compile.
+fn variable_name_errors(p: &Project) -> Vec<Diagnostic> {
+    use crate::model::Variable;
+    let mut v = vec![];
+    let check = |v: &mut Vec<Diagnostic>, what: &str, list: &[Variable], at: Option<(u64, u64)>| {
+        let mut seen = std::collections::HashSet::new();
+        for var in list {
+            let dart = crate::codegen::camel(&var.name);
+            let message = if let Some(problem) = variable_name_problem(&var.name) {
+                format!("{what}{problem}")
+            } else if !seen.insert(dart.clone()) {
+                format!("{what} « {} »: another one has the same name in the code (« {dart} »): rename one of them", var.name)
+            } else {
+                continue;
+            };
+            v.push(Diagnostic { severity: Severity::Error, message, at, blocks_export: true });
+        }
+    };
+    check(&mut v, "App State", &p.app_state, None);
+    check(&mut v, "Constants", &p.constants, None);
+    for pg in &p.pages {
+        check(&mut v, "Page Parameters", &pg.params, Some((pg.id, 0)));
+        check(&mut v, "Page State", &pg.state, Some((pg.id, 0)));
+    }
+    for c in &p.components {
+        check(&mut v, "Component Parameters", &c.root.inspector.component_parameters, Some((c.id, 0)));
+        check(&mut v, "Component State", &c.root.inspector.component_state, Some((c.id, 0)));
+    }
+    let mut types = std::collections::HashSet::new();
+    for d in &p.data_types {
+        let dart = crate::codegen::pascal(&d.name);
+        if d.name.trim().is_empty() || !types.insert(dart.clone()) {
+            let message = if d.name.trim().is_empty() { "Data Types: a data type has no name: name it".to_string() } else { format!("Data Types « {} »: another one has the same name in the code (« {dart} »): rename one of them", d.name) };
+            v.push(Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true });
+        }
+        check(&mut v, &format!("Data type {} › field", d.name), &d.fields, None);
+    }
     v
 }
 

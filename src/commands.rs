@@ -30,6 +30,10 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
             if name.trim().is_empty() {
                 return Err("a page needs a name".into());
             }
+            // Two pages of one name are two classes of one name in the code (an export error).
+            if let Some(error) = crate::document_names::name_error(p, &name, None) {
+                return Err(format!("Nothing was changed: {name}: {error}"));
+            }
             let mut pg = Page::new(&name);
             pg.id = crate::model::new_id();
             if let Some(route) = route.filter(|r| !r.is_empty()) {
@@ -109,6 +113,9 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
             Ok(format!("Set {} on widget #{widget_id}", keys.join(", ")))
         }
         Command::SetAppState(v) => {
+            if let Some(problem) = crate::diagnostics::variable_name_problem(&v.name) {
+                return Err(format!("Nothing was changed: App State{problem}"));
+            }
             let name = v.name.clone();
             match p.app_state.iter_mut().find(|x| x.name == name) {
                 Some(x) => *x = v,
@@ -156,6 +163,18 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
             }
         }
         Command::SetDataType(d) => {
+            if d.name.trim().is_empty() {
+                return Err("Nothing was changed: a data type needs a name".into());
+            }
+            let mut fields = std::collections::HashSet::new();
+            for f in &d.fields {
+                if let Some(problem) = crate::diagnostics::variable_name_problem(&f.name) {
+                    return Err(format!("Nothing was changed: field{problem}"));
+                }
+                if !fields.insert(crate::codegen::camel(&f.name)) {
+                    return Err(format!("Nothing was changed: two fields are named « {} »", f.name));
+                }
+            }
             let name = d.name.clone();
             match p.data_types.iter_mut().find(|x| x.name == name) {
                 Some(x) => *x = d,

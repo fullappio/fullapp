@@ -50,7 +50,7 @@ class _Page2WidgetState extends State<Page2Widget> {
     for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       context.pushNamed(Page2Widget.routeName);
-      context.pushNamed(HomePageWidget.routeName);
+      // Navigate To: no page selected
     });
   }
 
@@ -79,7 +79,7 @@ class _Page2WidgetState extends State<Page2Widget> {
           child:
         InkWell(
           onTap: () async {
-            context.pushNamed(HomePageWidget.routeName);
+            // Navigate To: no page selected
           },
           child:
           Column(

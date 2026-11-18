@@ -211,6 +211,8 @@ fn mistakes_are_said_where_they_are() {
     assert_eq!(read_errors("      Text(id: 56, text: 'a', text: 'b'),"), ["8:31: Text #56: text is given twice (first at 8:20)"]);
     assert_eq!(read_errors("      Text(id: 56, padding: EdgeInsets.all(8)),"), ["8:29: EdgeInsets.all(…) is a Dart call, not part of the format: widgets are written Kind(…) with named arguments, other values as literals"]);
     assert_eq!(read_errors("      Text(id: 56, maxLines: 2.5),"), ["8:30: Text #56: maxLines can't be 2.5: expected a whole number"]);
+    // Past an f32 it was "Text (new): invalid type: null, expected f32", without the number nor where it is.
+    assert_eq!(read_errors("      Text(id: 56, fontSize: 1e40),"), ["8:30: Text #56: 1e40 is too big: numbers go up to 3.4e38"]);
     // Several mistakes at once are all said, in order.
     let many = read_errors("      Txt(id: 1),\n      Text(id: 2, fontsize: 1),\n      Row(id: 3, mainAxisAlignment: 'middle'),");
     assert_eq!(many.len(), 3, "{many:?}");

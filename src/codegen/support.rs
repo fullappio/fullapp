@@ -50,6 +50,10 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     }
     // Helpers of the widgets the project uses, with their imports.
     crate::widgets::support::helpers(project, &kinds, &mut head, &mut body);
+    // Several helpers import the same thing (kIsWeb for the PDF viewer and the ad banner): written twice, it was a
+    // duplicate_import warning.
+    let mut seen = std::collections::HashSet::new();
+    let head: String = head.lines().filter(|l| !l.starts_with("import ") || seen.insert(*l)).map(|l| format!("{l}\n")).collect();
     CodeFile { path: "lib/flutter_flow/flutter_flow_widgets.dart".into(), text: head + &body }
 }
 

@@ -736,9 +736,11 @@ fn positioned_list(g: &mut Gen, n: &Node, ind: usize, list: &str, variable: &str
         g.line(at, &format!("final items{} = {list};", n.id));
         let item_builder = g.block(at + 1, |g, a| {
             g.line(a, &format!("itemBuilder: (context, {variable}Index) {{"));
+            let item = g.out.len();
             g.line(a + 1, &format!("final {variable} = items{}[{variable}Index];", n.id));
             g.line(a + 1, "return [");
             g.collection_node(&n.children[0], a + 2);
+            g.allow_unused_item(item, a + 1, variable);
             g.line(a + 1, "].first;");
             g.line(a, "},");
         });

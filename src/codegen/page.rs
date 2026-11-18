@@ -66,7 +66,7 @@ pub(super) fn page_file_inner(project: &Project, page: &Page) -> CodeFile {
     let parameter_args = page.params.iter().map(|v| format!(", this.{}", camel(&v.name))).collect::<String>();
     let parameter_fields = page.params.iter().map(|v| {
         let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() };
-        format!("  final {ty}? {};\n", camel(&v.name))
+        format!("  final {} {};\n", nullable(&ty), camel(&v.name))
     }).collect::<String>();
     t.push_str(&format!("class {class}Widget extends StatefulWidget {{\n  const {class}Widget({{super.key{parameter_args}}});\n{parameter_fields}\n\n  static String routeName = '{class}';\n  static String routePath = '{}';\n\n  @override\n  State<{class}Widget> createState() => _{class}WidgetState();\n}}\n\n", page.route));
     t.push_str(&format!("class _{class}WidgetState extends State<{class}Widget> {{\n  final scaffoldKey = GlobalKey<ScaffoldState>();\n\n"));
@@ -222,7 +222,7 @@ pub(super) fn component_file_inner(project: &Project, c: &Component) -> CodeFile
     // "Required" parameters are required named arguments (their fields stay nullable).
     let args = parameters.iter().map(|v| format!(", {}this.{}", if v.required { "required " } else { "" }, camel(&v.name))).collect::<String>();
     text = text.replace("({super.key})", &format!("({{super.key{args}}})"));
-    let fields = parameters.iter().map(|v| format!("  final {}? {};\n", if v.ty == VarType::Action { v.action_dart() } else if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }, camel(&v.name))).collect::<String>();
+    let fields = parameters.iter().map(|v| format!("  final {} {};\n", nullable(&if v.ty == VarType::Action { v.action_dart() } else if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }), camel(&v.name))).collect::<String>();
     text = text.replace("  @override\n  State<", &format!("{fields}\n  @override\n  State<"));
     let state = c.root.inspector.component_state.iter().map(|v| format!("  {} {} = {};\n", if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().into() }, camel(&v.name), if v.is_list { list_literal(v.ty, &v.default) } else { state_literal(v.ty, &v.default) })).collect::<String>();
     text = text.replace(&marker, &format!("{marker}{state}"));
@@ -231,4 +231,10 @@ pub(super) fn component_file_inner(project: &Project, c: &Component) -> CodeFile
         .map(crate::widgets::component_ref::import).collect::<String>();
     text.insert_str(0,&imports);
     CodeFile { path: format!("lib/components/{}_widget.dart", snake(&c.name)), text }
+}
+
+/// A parameter's nullable type: `dynamic` already is (`dynamic?` was an unnecessary_question_mark warning, VocoStar's
+/// data-type parameter `output`).
+pub(crate) fn nullable(ty: &str) -> String {
+    if ty == "dynamic" { ty.to_string() } else { format!("{ty}?") }
 }

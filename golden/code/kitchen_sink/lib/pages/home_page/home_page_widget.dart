@@ -1007,6 +1007,7 @@ safeSetState(() { _ffValues['184'] = val; });
                 Container(width: 370.0, height: 230.0, color: null, child: Stack(children: [BarChart(BarChartData(barTouchData: BarTouchData(enabled: false), backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, gridData: FlGridData(show: false), borderData: FlBorderData(show: false), titlesData: const FlTitlesData(show: false), barGroups: [BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 4.00, color: FlutterFlowTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 7.00, color: FlutterFlowTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 3.00, color: FlutterFlowTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 8.00, color: FlutterFlowTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 6.00, color: FlutterFlowTheme.of(context).primary, width: 12.0)]), BarChartGroupData(x: 5, barRods: [BarChartRodData(toY: 9.00, color: FlutterFlowTheme.of(context).primary, width: 12.0)])])), Align(alignment: const AlignmentDirectional(1.0, -1.0), child: Container(padding: const EdgeInsets.all(5.0), decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 1.0)), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 10.0, height: 10.0, color: FlutterFlowTheme.of(context).primary), Padding(padding: const EdgeInsetsDirectional.fromSTEB(5.0, 0.0, 0.0, 0.0), child: Text('Bars'))])])))])),
                 FFButtonWidget(
                   onPressed: () async {
+                    // ignore: unused_local_variable
                     final apiResult = await FFApi.call('GET', 'https://', body: '');
                     context.pushNamed(HomePageWidget.routeName, transition: TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
                     context.safePop();
@@ -1030,6 +1031,7 @@ safeSetState(() { _ffValues['184'] = val; });
                         actions: [TextButton(onPressed: () => Navigator.pop(alertDialogContext), child: Text('Ok'))],
                       ),
                     );
+                    // ignore: unused_local_variable
                     var confirmDialogResponse = await showDialog<bool>(
                       context: context,
                       builder: (alertDialogContext) => AlertDialog(
@@ -1052,8 +1054,10 @@ safeSetState(() { _ffValues['184'] = val; });
                     // Toggle Expandable: no expandable selected
                     safeSetState(() { _ffValues['59'] = ''; _ffValues['59#'] = ((_ffValues['59#'] as int?) ?? 0) + 1; _ffValues['60'] = ''; _ffValues['60#'] = ((_ffValues['60#'] as int?) ?? 0) + 1; _ffValues['167'] = ''; _ffValues['167#'] = ((_ffValues['167#'] as int?) ?? 0) + 1; _ffValues['174'] = ''; _ffValues['174#'] = ((_ffValues['174#'] as int?) ?? 0) + 1; });
                     safeSetState(() { _ffValues.remove('59'); _ffValues['59#'] = ((_ffValues['59#'] as int?) ?? 0) + 1; _ffValues.remove('60'); _ffValues['60#'] = ((_ffValues['60#'] as int?) ?? 0) + 1; _ffValues.remove('167'); _ffValues['167#'] = ((_ffValues['167#'] as int?) ?? 0) + 1; _ffValues.remove('168'); _ffValues.remove('169'); _ffValues.remove('171'); _ffValues.remove('173'); _ffValues.remove('174'); _ffValues['174#'] = ((_ffValues['174#'] as int?) ?? 0) + 1; _ffValues.remove('175'); _ffValues.remove('176'); _ffValues.remove('178'); _ffValues.remove('179'); _ffValues.remove('181'); _ffValues.remove('183'); _ffValues.remove('184'); });
+                    // ignore: unused_local_variable
                     final formValid = false;
                     FocusScope.of(context).unfocus();
+                    // ignore: unused_local_variable
                     final colorPicked = await showFFColorPicker(context, currentColor: Color(0xFF4B39EF), showRecentColors: true, allowOpacity: true, textColor: FlutterFlowTheme.of(context).primaryText, secondaryTextColor: FlutterFlowTheme.of(context).secondaryText, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, primaryButtonBackgroundColor: FlutterFlowTheme.of(context).primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);
                     FFAppState().count = FFAppState().count + 0;
                     safeSetState(() {});
@@ -1077,11 +1081,14 @@ safeSetState(() { _ffValues['184'] = val; });
                     await launchUrl(Uri(scheme: 'mailto', path: '', query: {'subject': '', 'body': '',}.entries.map((MapEntry<String, String> e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}').join('&'),));
                     if (isiOS) { await launchUrl(Uri.parse("sms:${''}&body=${Uri.encodeComponent('')}")); }
                     else { await launchUrl(Uri(scheme: 'sms', path: '', queryParameters: <String, String>{'body': '',},)); }
+                    // ignore: unused_local_variable
                     final datePicked = await showDatePicker(context: context, initialDate: getCurrentTimestamp, firstDate: DateTime(1900), lastDate: DateTime(2050));
                     ffPeriodicTimers['periodicAction']?.cancel();
                     ffPeriodicTimers['periodicAction'] = InstantTimer.periodic(duration: Duration(milliseconds: 1000), callback: (timer) async { }, startImmediately: true,);
                     ffPeriodicTimers['periodicAction']?.cancel();
+                    // ignore: unused_local_variable
                     final scannedCode = await FlutterBarcodeScanner.scanBarcode('#C62828', 'Cancel', true, ScanMode.QR,);
+                    // ignore: unused_local_variable
                     bool biometricVerified = false;
                     final _localAuth = LocalAuthentication();
                     bool _isBiometricSupported = await _localAuth.isDeviceSupported();
@@ -1098,9 +1105,11 @@ safeSetState(() { _ffValues['184'] = val; });
                     safeSetState(() { _ffSignatures['']?.clear(); });
                     ffAudioRecorder ??= AudioRecorder();
                     await startAudioRecording(context, audioRecorder: ffAudioRecorder!,);
+                    // ignore: unused_local_variable
                     String? recordedAudio;
                     await stopAudioRecording(audioRecorder: ffAudioRecorder, audioName: 'recordedFileBytes', onRecordingComplete: (audioFilePath, audioBytes) { recordedAudio = audioFilePath; ffRecordedAudio = audioBytes; },);
                     await Share.share('');
+                    // ignore: unused_local_variable
                     final currentPageLink = (() {
                       final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');
                       return '' + uri.path +

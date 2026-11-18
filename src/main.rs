@@ -106,6 +106,8 @@ mod theme_presets;
 mod text_engine;
 mod theme_widgets;
 mod test_pilot;
+#[cfg(test)]
+mod fuzz_tests;
 mod versions;
 mod sources;
 mod custom;

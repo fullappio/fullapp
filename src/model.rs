@@ -2838,7 +2838,32 @@ pub fn project_from_value(mut v: serde_json::Value) -> Result<Project, String> {
 /// A project from JSON already in memory's layout: written by `serde_json::to_value` of a `Project` (a merge of such
 /// values), or a saved file once `upgrade` has run on it. Never a saved file as it is: use `project_from_value`.
 pub fn project_from_full_value(v: serde_json::Value) -> Result<Project, String> {
-    serde_json::from_value(v).map_err(|e| e.to_string())
+    match serde_json::from_value::<Project>(v.clone()) {
+        Ok(p) => Ok(p),
+        Err(e) if e.to_string().starts_with("invalid type: null, expected f") => numbers_written_as_null(&v).ok_or(e.to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// A project whose decimal numbers include `null`: a value that wasn't finite (a size typed `inf` or `1e99`, read
+/// into an f32 as infinity) is written `null` by serde_json, and the file the builder had just saved could no longer
+/// be opened ("invalid type: null, expected f32"). Each such `null` is read as 0, found from where the reading stops
+/// in the text (serde_json says the line and column of a text, not of a value); an Option's `null` stays.
+fn numbers_written_as_null(v: &serde_json::Value) -> Option<Project> {
+    let mut text = serde_json::to_string_pretty(v).ok()?;
+    for _ in 0..text.matches("null").count() {
+        let e = match serde_json::from_str::<Project>(&text) {
+            Ok(p) => return Some(p),
+            Err(e) if e.to_string().starts_with("invalid type: null, expected f") => e,
+            Err(_) => return None,
+        };
+        // The line and column of the last character read: the `l` ending the `null`.
+        let start: usize = text.split_inclusive('\n').take(e.line().saturating_sub(1)).map(str::len).sum();
+        let end = start + e.column();
+        let at = end.checked_sub(4).filter(|at| text.get(*at..end) == Some("null"))?;
+        text.replace_range(at..end, "0.0");
+    }
+    None
 }
 
 /// `project_from_full_value`, also listing the fields that don't exist in the format and were dropped (a misspelt prop
@@ -3608,5 +3633,20 @@ mod infinity_tests {
         // A project saved by an earlier build (null) opens with ∞.
         let old = saved.replace("\"max_width\":\"infinity\"", "\"max_width\":null");
         assert_eq!(project_from_json(&old).unwrap(), p);
+    }
+
+    /// Any other decimal that isn't finite (a padding read from `1e300`, a size typed `inf` or `NaN`) was saved as
+    /// null, and the file the builder had just saved no longer opened ("invalid type: null, expected f32", found by
+    /// the fuzz of fuzz_tests.rs). It opens, that number at 0; the Options' nulls stay None.
+    #[test]
+    fn a_project_saved_with_a_number_that_isn_t_finite_opens_again() {
+        let mut p = Project::blank("Huge");
+        let mut t = Node::new(Kind::Text);
+        t.props.padding = [f32::INFINITY, 4.0, f32::NAN, 2.0];
+        p.pages[0].root.children.push(t);
+        let saved = project_to_json(&p);
+        let opened = project_from_json(&saved).expect("the saved project opens");
+        assert_eq!(opened.pages[0].root.children[0].props.padding, [0.0, 4.0, 0.0, 2.0]);
+        assert_eq!(opened.pages[0].app_bar, p.pages[0].app_bar);
     }
 }

@@ -209,9 +209,11 @@ safeSetState(() { _ffValues['9401'] = v; });
             ),
             FFButtonWidget(
               onPressed: () async {
+                // ignore: unused_local_variable
                 final insertedRow = await NotesTable().insert({'title': 'Hello'});
                 await NotesTable().update(data: {'title': 'Hi'}, matchingRows: (rows) => rows.eqOrNull('id', 1),);
                 await NotesTable().delete(matchingRows: (rows) => rows.eqOrNull('id', 2),);
+                // ignore: unused_local_variable
                 final rows = await NotesTable().queryRows(queryFn: (q) => q.gtOrNull('id', 0), limit: 5,);
               },
               text: 'Supabase',
@@ -227,9 +229,12 @@ safeSetState(() { _ffValues['9401'] = v; });
             ),
             FFButtonWidget(
               onPressed: () async {
+                // ignore: unused_local_variable
                 final sqliteResult = await ffSqliteRead('SELECT * FROM items', []);
                 safeSetState(() { ffRefreshBackendRequest('9405'); });
+                // ignore: unused_local_variable
                 final algoliaResults = await ffAlgoliaSearch(index: 'items', term: 'apple', maxResults: 20,).onError((_, __) => []);
+                // ignore: unused_local_variable
                 final searchResults = TextSearch(FFAppState().tags.map((str) => TextSearchItem.fromTerms(str, [str])).toList(),).search('re').map((r) => r.object).toList();
               },
               text: 'Search',
@@ -296,6 +301,7 @@ safeSetState(() { _ffValues['9401'] = v; });
                 safeSetState(() { _ffValues['9401'] = 'Typed'; _ffValues['9401#'] = ((_ffValues['9401#'] as int?) ?? 0) + 1; });
                 safeSetState(() { _ffValues.remove('9401'); _ffValues['9401#'] = ((_ffValues['9401#'] as int?) ?? 0) + 1; _ffValues.remove('9402'); });
                 safeSetState(() { _ffValues['9402'] = <String>['One', 'Two']; });
+                // ignore: unused_local_variable
                 final colorPicked = await showFFColorPicker(context, currentColor: Color(0xFF4B39EF), showRecentColors: true, allowOpacity: true, textColor: FlutterFlowTheme.of(context).primaryText, secondaryTextColor: FlutterFlowTheme.of(context).secondaryText, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, primaryButtonBackgroundColor: FlutterFlowTheme.of(context).primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);
                 ffWalkthroughControllers['intro'] = createIntroWalkthrough(context);
                 ffWalkthroughControllers['intro']?.show(context: context);
@@ -331,6 +337,7 @@ safeSetState(() { _ffValues['9401'] = v; });
                 safeSetState(() { ffUploadedFileUrls.clear(); });
                 ffAudioRecorder ??= AudioRecorder();
                 await startAudioRecording(context, audioRecorder: ffAudioRecorder!,);
+                // ignore: unused_local_variable
                 String? recordedAudio;
                 await stopAudioRecording(audioRecorder: ffAudioRecorder, audioName: 'recordedFileBytes', onRecordingComplete: (audioFilePath, audioBytes) { recordedAudio = audioFilePath; ffRecordedAudio = audioBytes; },);
                 triggerPushNotification(notificationTitle: 'Hello', notificationText: 'World', notificationSound: 'default', userRefs: const [], initialPageName: 'HomePage', parameterData: {},);
@@ -355,6 +362,7 @@ safeSetState(() { _ffValues['9401'] = v; });
                 if (paymentResponse.paymentId == null && paymentResponse.errorMessage != null) { showSnackbar(context, 'Error: ${paymentResponse.errorMessage}',); }
                 paymentId = paymentResponse.paymentId ?? '';
                 }
+                // ignore: unused_local_variable
                 String transactionId = '';
                 {
                 if (kIsWeb) { showSnackbar(context, 'Payments not yet supported on web.'); return; }
@@ -368,18 +376,25 @@ safeSetState(() { _ffValues['9401'] = v; });
                 showSnackbar(context, 'Success!');
                 transactionId = paymentResponse.transactionId!;
                 }
+                // ignore: unused_local_variable
                 String razorpayPaymentId = '';
                 await processRazorpayPayment(context, amount: 1000.0, currency: 'INR', onReceivedResponse: (paymentId) => razorpayPaymentId = paymentId,);
+                // ignore: unused_local_variable
                 final didPurchase = await revenue_cat.purchasePackage('monthly');
                 admob.loadInterstitialAd('ca-app-pub-1/2', 'ca-app-pub-1/2', true,);
                 final interstitialAdSuccess = await admob.showInterstitialAd();
                 if (!interstitialAdSuccess) { debugPrint('The interstitial ad could not be shown.'); }
+                // ignore: unused_local_variable
                 final geminiResponse = await geminiGenerateText(context, 'Hello',);
+                // ignore: unused_local_variable
                 final agentResponse = await callAiAgent(context: context, prompt: 'Hello', threadId: 'default', agentCloudFunctionName: 'aiAgentHelper', provider: 'OPENAI', responseType: 'TEXT',);
+                // ignore: unused_local_variable
                 final generatedImage = await callImageGenAgent(context: context, prompt: 'A cat',) ?? '';
+                // ignore: unused_local_variable
                 final generatedVideo = await callVideoGenAgent(context: context, prompt: 'A cat',) ?? '';
                 final result = await callTtsAgent(context: context, text: 'Hello',) ?? '';
                 if (result.isNotEmpty) { final ttsPlayer = AudioPlayer(); await ttsPlayer.setUrl(result); await ttsPlayer.play(); }
+                // ignore: unused_local_variable
                 final transcript = await callSttAgent(context: context, audioUrl: 'https://example.com/audio.m4a',) ?? '';
               },
               text: 'Integrations',
