@@ -30,23 +30,24 @@ d'une Google Map (service en ligne avec clé) (`src/widgets/platform_paint.rs`).
 
 ## 2. Reste à faire (possible, pas encore fait)
 
-- **Rive** : rien n'est dessiné dans le canevas (pas de runtime Rive dans l'éditeur ; le paquet de l'app charge une
-  bibliothèque native). La boîte est exacte.
-- **Animations** : les effets Blur, Saturate, Shimmer et Tint ne sont pas dessinés par le canevas, et la perspective des
-  retournements et de l'inclinaison est dessinée sans sa profondeur (`src/layout/anim.rs`).
-- **PaginatedDataTable** : la ligne « indicateur de progression » de data_table_2 n'est pas dessinée.
-- **Swipeable Stack dans l'aperçu** (bug trouvé le 18/11 en relisant le code) : la carte glissée ne suit plus le
-  pointeur. `canvas.rs` met à jour le déplacement (`num`, `drag_y`), mais `widgets::swipeable_stack::build` ne le lit
-  pas ; l'ancien canevas, supprimé, faisait suivre le pointeur à la carte et la soulevait. Le passage à la carte
-  suivante au lâcher marche.
+Fait le 18/11 (branche `reste-canevas`) : les effets Blur, Saturate, Shimmer et Tint et la perspective des
+retournements et de l'inclinaison avec sa profondeur (`src/layout/anim.rs`), la ligne « indicateur de progression » de
+data_table_2, la carte glissée de la Swipeable Stack dans l'aperçu, le dessin d'un fichier Rive (`src/rive_paint.rs`,
+portage du dessin du runtime Dart de rive 0.13.20), google_mobile_ads 8.0.0 pour l'action AdMob comme pour l'AdBanner,
+« Apply Initial State » respecté par l'export, `scripts/inventory.py`.
+
+- **Rive, ce que le portage ne dessine pas encore** : les images d'un fichier, le texte (l'app le met en forme avec
+  HarfBuzz dans `rive_common`), les artboards imbriqués, les maillages, les contraintes (IK, distance, transformation,
+  suivi de chemin…) et les composants de mise en page (Yoga). Un fichier qui s'en sert est dessiné sans eux ; mesuré
+  contre le runtime Dart sur les 13 fichiers d'exemple du paquet, seul `skins_demo` (IK) s'écarte (0,3 à 0,5 % des
+  pixels). Les machines à états n'ont pas à l'être : l'export ne passe que des `SimpleAnimation` / `OneShotAnimation`.
 
 ## 3. À vérifier dans l'original (valeurs estimées)
 
 - **Versions de paquets** absentes de la table des dépendances de l'original : la surcharge de http (^1.2.2),
   material_palette (^1.5.0), scrollable_positioned_list (^0.3.8), simple_gradient_text (^1.3.0), flutter_slidable
   (^3.1.1), geolocator (^14.1.2), share_plus (^10.0.2), permission_handler (^12.0.1), supabase_flutter (^2.0.0),
-  smooth_page_indicator (1.1.0), flutter_app_badger (1.5.0) et google_mobile_ads (6.0.0 pour l'action AdMob, 8.0.0
-  pour l'AdBanner ; un projet qui a les deux reçoit 8.0.0, la première version ajoutée).
+  smooth_page_indicator (1.1.0), flutter_app_badger (1.5.0).
 - **Thème** : l'octet d'opacité des accents 2 et 3 (affichés « 30 % »).
 - **Lecteur PDF** : la façon dont l'original choisit la région de son proxy (l'app exportée la déduit du fuseau horaire
   de l'appareil).

@@ -60,11 +60,17 @@ were deleted.
   counter buttons, sliders, rating stars, chips, expandable headers, a slidable tile's actions, calendar days, a
   paginated table's buttons, tabs, text fields' input lines; Scroll To and Scroll To Index scroll the targeted view.
 - **Measured.** Gate T6 (golden/canvas/: the same pages rendered by `flutter test` and by the canvas): boxes 100 %
-  (964 / 964) on 298 cases, pixels 99.5. Not on the bench because `flutter test` can't draw them as the app does:
+  (1002 / 1002) on 312 cases (18/11). Not on the bench because `flutter test` can't draw them as the app does:
   video, YouTube, WebView, Google Map, PDF, Rive, shaders (their boxes are unit-tested).
-- **Not drawn yet.** Rive animations (no Rive runtime in the editor); the Blur, Saturate, Shimmer and Tint animation
-  effects (`layout/anim.rs`: they only paint) and the depth of the flips' and tilt's perspective; data_table_2's
-  progress-indicator row.
+- **Drawn since 18/11.** The Blur, Saturate, Shimmer and Tint animation effects and the flips' and tilt's
+  perspective with its depth (`layout/anim.rs`, painted by Skia: `ImageFiltered`, `ColorFiltered`, a `srcATop`
+  `ShaderMask` over Shimmer's `Padding(0.5)`, a 3 × 3 matrix), at rest and while the preview plays them;
+  data_table_2's progress-indicator row (Number of Rows past the list; at rest the arc of the app after
+  `pumpAndSettle`); a Rive file's artboard as rive 0.13.20 first shows it (`src/rive_paint.rs`, a port of the Dart
+  runtime's drawing, nothing while the file loads); the Swipeable Stack's dragged card in the preview (moved and
+  turned as `FFSwipeableStack` does).
+- **Rive, not ported yet** (`src/rive_paint.rs`): images, text, nested artboards, meshes, constraints (IK, distance,
+  transform, follow path…) and layout components; a file using them is drawn without them (RESTE_A_FAIRE.md § 2).
 
 ## The export: the registry and `src/codegen/`
 
@@ -2246,8 +2252,9 @@ firebase_auth 6.7.1, firebase_storage 13.6.1, firebase_messaging 16.7.1, firebas
 file_saver 0.2.14, image_picker 1.1.2, path_provider 2.1.4, record 6.0.0, razorpay_flutter 1.4.0, purchases_flutter
 10.2.3, flutter_stripe 11.5.0, google_generative_ai 0.4.7, text_search 1.0.1, tutorial_coach_mark 1.2.11, local_auth
 2.3.0, just_audio 0.10.4, flutterflow_colorpicker (Git v0.0.1+1), flutter_braintree (Git fork e7a5434…). Every one
-resolves with `flutter pub get`. google_mobile_ads 6.0.0 and flutter_app_badger 1.5.0 aren't in a slot that anchors
-them (pub's versions).
+resolves with `flutter pub get`. flutter_app_badger 1.5.0 isn't in a slot that anchors it (pub's version).
+google_mobile_ads is slot @9ca78, « 8.0.0 », between the google_maps_flutter family (…_web 0.5.12 @9ca79) and
+google_nav_bar 5.0.5 (@9ca77): the AdMob action and the AdBanner both pin it (18/11; it was 6.0.0 for the action).
 
 **Output names (read in the original's binary, 18 November 2026).** getActionOutputVariableName (0x11dd390) only
 names the outputs of Braintree, Razorpay, Stripe and AdMob: an action alone of its class in the flow keeps its name,
@@ -4470,7 +4477,8 @@ Single Time Query setting. End-to-end service-account access remains untested.
 - Cache, arbitrary widget properties, local/component state and every original
   inspector interaction were not all decompiled by this focused pass. Native
   Tilt/Flip/Rotate/Blur/Tint/Shimmer painting and Shake rotation still have
-  approximation limits.
+  approximation limits. *(18/11: the canvas draws them as flutter_animate applies them, perspective included; see
+  the first section.)*
 
 Validation for this pass: **204 Rust tests pass, one existing test remains
 ignored**, and the actual exported runtime passes **724 headless Flutter
