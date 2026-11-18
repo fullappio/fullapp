@@ -47,6 +47,15 @@ pub fn pubspec(project: &Project) -> CodeFile {
         }
         if sqlite { text.push_str("    - assets/database.db\n"); }
     }
+    // The project's icon fonts (an import's custom icons: IconData(0xe801, fontFamily: 'MyFlutterApp')): without them
+    // the app drew an empty box for each.
+    let icon_fonts = crate::media::icon_fonts(project);
+    if !icon_fonts.is_empty() {
+        text.push_str("  fonts:\n");
+        for (family, file) in icon_fonts {
+            text.push_str(&format!("    - family: {}\n      fonts:\n        - asset: {}\n", serde_json::to_string(&family).unwrap(), crate::media::export_path(&file)));
+        }
+    }
     CodeFile { path: "pubspec.yaml".into(), text }
 }
 

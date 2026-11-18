@@ -617,10 +617,12 @@ impl Reader<'_> {
             if let Some(head) = slot("header") {
                 if let Some(t) = first_text_node(&head) {
                     *n.props.text_mut() = t.props.text().clone();
-                    *n.props.style_mut() = t.props.style().clone();
-                    *n.props.font_size_mut() = t.props.font_size();
-                    *n.props.bold_mut() = t.props.bold();
-                    *n.props.color_mut() = t.props.color().clone();
+                    // Kept as the Expandable's own header settings (an Expandable has no style of its own: these
+                    // were dropped on saving, and the header was exported in Title Medium).
+                    n.props.spec.insert("header_style".into(), t.props.style().clone());
+                    if t.props.font_size() > 0.0 { n.props.spec.insert("header_size".into(), t.props.font_size().to_string()); }
+                    if t.props.bold() { n.props.spec.insert("header_bold".into(), "true".into()); }
+                    if *t.props.color() != ColorRef::None { n.props.spec.insert("header_color".into(), crate::widget_specs::encode_color(t.props.color())); }
                     if t.props.spec.contains_key("weight_regular") { n.props.spec.insert("weight_regular".into(), "1".into()); }
                     n.props.spec.insert("header_padding".into(), t.props.padding.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","));
                 }
@@ -761,7 +763,9 @@ impl Reader<'_> {
         }
         match text_of(v, "expanded.expandedType").as_deref() {
             Some("EXPANDED") => p.flex = 1,
-            Some("FLEXIBLE") => p.flexible = true,
+            // Flexible(flex: 1): the flag alone left flex 0, which neither the canvas nor the export applies (VocoStar
+            // onboard01's bottom Column: « non-zero flex but incoming height constraints are unbounded » in the app).
+            Some("FLEXIBLE") => { p.flex = 1; p.flexible = true; }
             Some("UNEXPANDED") => p.flex = 0,
             _ => {}
         }
@@ -1734,6 +1738,18 @@ mod tests {
         // A Font Awesome 5 name keeps its code point (62000 = f230), which the 6 font draws.
         assert_eq!(page.root.children[1].props.icon(), "fas:redoAlt:f230");
         assert_eq!(page.root.children[2].props.icon(), "custom:MyFlutterApp:e801:crownn");
+    }
+
+    /// « expandedType: FLEXIBLE » is Flexible(flex: 1): the flag alone left flex 0 (VocoStar onboard01's bottom Column).
+    #[test]
+    fn a_flexible_widget_gets_its_flex() {
+        let mut p = WidgetProps::default();
+        let v: Value = serde_json::from_str(r#"{"expanded": {"expandedType": "FLEXIBLE"}}"#).unwrap();
+        let files = BTreeMap::new();
+        let mut reader = Reader { files: &files, components: HashMap::new(), parameters: HashMap::new(), parameter_keys: HashMap::new(), kinds: kinds(), style_colours: HashMap::new(),
+            assets: HashMap::new(), fetched: HashMap::new(), page_ids: HashMap::new(), state_keys: HashMap::new(), report: Report::default() };
+        reader.common(&mut p, &v);
+        assert_eq!((p.flex, p.flexible), (1, true));
     }
 
     #[test]

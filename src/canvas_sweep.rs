@@ -642,4 +642,41 @@ fn the_real_vocostar_exports_dart_that_compiles() {
     assert!(file("settings_user_widget.dart").contains("textRight: (FFAppState().userCredits).toString()"));
     assert!(file("card_clone_list_widget.dart").contains("if ((widget.job ?? false))"));
     assert!(file("pubspec.yaml").contains("google_sign_in: ^6.2.1"));
+    // Icons passed to a component by name: a table of those the project passes (a gear on every row before).
+    let rows = file("button_settings_widget.dart");
+    assert!(rows.contains("'fas:language:f1ab': FontAwesomeIcons.language") && rows.contains("[(widget.firstIcon ?? '')] ?? Icons.settings_sharp"), "{rows}");
+    // The project's icon font declared, its Lottie files read at their exported path.
+    let pubspec = file("pubspec.yaml");
+    assert!(pubspec.contains("  fonts:\n    - family: \"MyFlutterApp\"\n      fonts:\n        - asset: assets/files/my_flutter_app_"), "{pubspec}");
+    assert!(file("onboard05_widget.dart").contains("Lottie.asset('assets/files/"));
+    assert!(!files.iter().any(|f| f.text.contains("Lottie.asset('vocostar.media/")));
+    // Expanded only in a Row / Column / Flex, and outside an animation (« Incorrect use of ParentDataWidget »).
+    let support = file("settings_support_widget.dart");
+    let onboard = file("onboard05_widget.dart");
+    let animated_inside = |code: &str| code.lines().collect::<Vec<_>>().windows(2).any(|w| w[0].contains("FFAnimatedWidget(") && w[1].trim_start().starts_with("Expanded("));
+    assert!(!animated_inside(&onboard), "{onboard}");
+    // The FAQ headers in their own style: Display Small, 16, Secondary Text, w400, 10 above and below.
+    assert!(support.contains("Padding(padding: EdgeInsetsDirectional.fromSTEB(0.0, 10.0, 0.0, 10.0), child: Text('How do I cancel my subscription ?', style: FlutterFlowTheme.of(context).displaySmall.override("), "{support}");
+    assert!(support.contains("fontSize: 16.0") && support.contains("fontWeight: FontWeight.w400"));
+}
+
+/// Un « Expanded » importé sous une ListView n'est plus écrit (Flutter : « Incorrect use of ParentDataWidget ») ; dans
+/// une Column il l'est, en premier, autour de l'animation.
+#[test]
+fn expanded_is_written_only_in_a_flex_and_outermost() {
+    let mut project = Project::blank("Flex");
+    let mut in_list = Node::new(Kind::Text).with(|p| *p.text_mut() = "in list".into());
+    in_list.props.flex = 1;
+    let mut in_column = Node::new(Kind::Text).with(|p| *p.text_mut() = "in column".into());
+    in_column.props.flex = 1;
+    in_column.animations.push(Animation { trigger: AnimTrigger::OnPageLoad, effect: Effect::Fade, delay_ms: 0, duration_ms: 600, settings: Default::default() });
+    project.pages[0].root.children = vec![Node::new(Kind::ListView).kids(vec![in_list]), in_column];
+    let code = crate::codegen::page_file(&project, &project.pages[0]).text;
+    let lines: Vec<&str> = code.lines().collect();
+    let text_at = |t: &str| lines.iter().position(|l| l.contains(t)).unwrap();
+    let before = |i: usize, n: usize| lines[i.saturating_sub(n)..i].join("\n");
+    assert!(!before(text_at("'in list'"), 3).contains("Expanded("), "{code}");
+    let column = before(text_at("'in column'"), 6);
+    let (expanded, animated) = (column.find("Expanded(").expect("Expanded"), column.find("FFAnimatedWidget(").expect("animation"));
+    assert!(expanded < animated, "{column}");
 }

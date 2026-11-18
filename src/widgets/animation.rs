@@ -173,9 +173,19 @@ fn path(p: &WidgetProps, kind: Kind) -> String {
     if !p.spec.contains_key("path") && !p.label().is_empty() { p.label().clone() } else { crate::widget_specs::text(p, kind, "path") }
 }
 
-/// The path as Dart: the variable on the Path's ⚙, else the path written.
+/// The path as Dart: the variable on the Path's ⚙, else the path written; a file of the app's assets at the path the
+/// export gives it (`media::export_path`, as an image).
 fn path_code(g: &Gen, p: &WidgetProps, kind: Kind) -> String {
-    crate::bindings::dart_value(g.project, p, "path").unwrap_or_else(|| dart_str(&path(p, kind)))
+    crate::bindings::dart_value(g.project, p, "path").unwrap_or_else(|| match asset_path(p, kind) {
+        Some(file) => dart_str(&crate::media::export_path(&file)),
+        None => dart_str(&path(p, kind)),
+    })
+}
+
+/// The file an animation reads from the app's assets (Animation Source « Asset », a path on this disk), if any.
+pub(crate) fn asset_path(p: &WidgetProps, kind: Kind) -> Option<String> {
+    let file = path(p, kind).trim().to_string();
+    (constructor(p, kind) == "asset" && !file.is_empty() && !crate::media::is_remote(&file)).then_some(file)
 }
 
 /// `network` or `asset`, the constructor of the source.

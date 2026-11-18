@@ -85,6 +85,9 @@ pub fn span_in(cx: &BuildCx, p: &WidgetProps, style: &str, text: String, inherit
         600
     } else if b.font_weight != 400 && b.font_weight != 0 {
         b.font_weight
+    } else if p.spec.contains_key("weight_regular") {
+        // Written lighter than a bold theme style (an import's w400 on Display Small: VocoStar's FAQ).
+        400
     } else if st.bold {
         600
     } else {

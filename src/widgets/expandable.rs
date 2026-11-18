@@ -13,9 +13,9 @@
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
-use crate::codegen::{icon, style, Gen};
+use crate::codegen::{icon, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node};
+use crate::model::{Kind, Node, WidgetProps};
 use crate::right::spec_ui;
 use crate::widget_specs::{h, head, r, F, R};
 use egui::Ui;
@@ -27,7 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Expandable Properties"),
     packages: &["expandable"],
-    stored: &[],
+    stored: &["spec.header_style", "spec.header_size", "spec.header_bold", "spec.header_color"],
     description: "A header that shows or hides its body when tapped (the expandable package's ExpandablePanel, as the original): the header's text and its children as the expanded body. The Toggle Expandable action opens or closes it.",
     props: &PROPS,
     rules: super::no_rules,
@@ -95,6 +95,21 @@ pub fn controller(id: impl std::fmt::Display) -> String {
     format!("_ffExpandableControllers['{id}']")
 }
 
+/// The header's text settings: Title Medium as a new Expandable's, else an import's (spec "header_style", "header_size",
+/// "header_bold", "header_color", "weight_regular": VocoStar SettingsSupport's 16 regular grey questions in Display
+/// Small); its padding (spec "header_padding").
+fn header(p: &WidgetProps) -> (WidgetProps, [f32; 4]) {
+    let spec = |k: &str| p.spec.get(k).map(|v| v.trim()).filter(|v| !v.is_empty());
+    let mut h = crate::layout::reserved::style_props(spec("header_style").unwrap_or("Title Medium"));
+    *h.text_mut() = p.text().clone();
+    if let Some(size) = spec("header_size").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite() && *v > 0.0) { *h.font_size_mut() = size; }
+    if spec("header_bold") == Some("true") { *h.bold_mut() = true; }
+    if let Some(c) = spec("header_color") { *h.color_mut() = crate::widget_specs::decode_color(c); }
+    if p.spec.contains_key("weight_regular") { h.spec.insert("weight_regular".into(), "1".into()); }
+    let pad: Vec<f32> = spec("header_padding").map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect()).unwrap_or_default();
+    (h, if pad.len() == 4 { [pad[0], pad[1], pad[2], pad[3]] } else { [0.0; 4] })
+}
+
 /// ExpandableCodeGen as round19/code/Expandable.dart shows it, for a call written at `ind`: `Container(width, height,
 /// color, child: ExpandableNotifier(controller, child: ExpandablePanel(header, collapsed, expanded, theme)))`. The
 /// controller starts expanded with Initially Expanded; the header is its text (or its variable) in Title Medium; the
@@ -123,7 +138,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     // The Container at `ind`, the notifier at + 1, the panel at + 2, the Column at + 3.
     let expanded = Call::new("Column").arg("mainAxisSize", "MainAxisSize.min").children(g.children_block(n, ind + 3, None));
     let panel = Call::new("ExpandablePanel")
-        .arg("header", format!("Text({}, style: {})", g.bound_text(p, "text", p.text()), style("Title Medium")))
+        .arg("header", {
+            let (props, pad) = header(p);
+            let mut text_node = n.clone();
+            text_node.kind = Kind::Text;
+            text_node.props = props;
+            let text = format!("Text({}, style: {})", g.bound_text(p, "text", p.text()), crate::widgets::text::text_style(g, &text_node));
+            if pad == [0.0; 4] { text } else { format!("Padding(padding: {}, child: {text})", crate::codegen::edge(&pad)) }
+        })
         .arg("collapsed", "Container()")
         .arg_call("expanded", expanded)
         .arg_call("theme", theme);
@@ -152,10 +174,12 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let p = &n.props;
     let k = n.kind;
     // The header: the panel's text in Title Medium, as `Text(…, style: titleMedium)` writes it.
-    let mut header_props = reserved::style_props("Title Medium");
-    *header_props.text_mut() = p.text().clone();
+    let (header_props, pad) = header(p);
     let text = crate::render::resolve_text(cx.project, cx.rt, p.text());
     let header = reserved::text(cx, &header_props, text);
+    let header = if pad == [0.0; 4] { header } else {
+        compose::padding(&mut cx.tree, Edges::ltrb(pad[0] as f64, pad[1] as f64, pad[2] as f64, pad[3] as f64), Some(header))
+    };
     let mut row = vec![compose::expanded(&mut cx.tree, 1, header)];
     // Open or not: the header's icon shows it, and the body below.
     let open = cx.rt.vals.get(&n.id).and_then(|v| v.on).filter(|_| cx.preview()).unwrap_or_else(|| ws::on(p, k, "initial"));

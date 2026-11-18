@@ -69,8 +69,37 @@ impl Gen<'_> {
     /// The IconData of the icon `name` or of the variable on `key`, as `icon_code` (an icon from a String variable
     /// keeps `name`).
     pub(crate) fn bound_icon(&self, p: &WidgetProps, key: &str, name: &str) -> String {
-        if p.bindings.get(key).is_some_and(|b| b.ty == Some(VarType::String)) { return icon(name); }
+        if let Some(b) = p.bindings.get(key).filter(|b| b.ty == Some(VarType::String)) {
+            return self.passed_icon(p, key, b, name).unwrap_or_else(|| icon(name));
+        }
         crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| icon(name))
+    }
+
+    /// An icon a component's String parameter names (an imported widget-property parameter): the icons the project's
+    /// instances pass to it, in a table by name, the widget's own icon for any other. The app drew the widget's own
+    /// icon for all of them (VocoStar's ButtonSettings rows: a gear for Create Account, Language, Terms of use…),
+    /// where the canvas and FlutterFlow show each row's.
+    fn passed_icon(&self, p: &WidgetProps, key: &str, b: &crate::bindings::Binding, name: &str) -> Option<String> {
+        if b.source != crate::bindings::Source::ComponentParameter { return None; }
+        let mut names: Vec<String> = vec![];
+        let roots = self.project.pages.iter().map(|pg| &pg.root).chain(self.project.components.iter().map(|c| &c.root));
+        for root in roots {
+            root.walk(&mut |n| {
+                if n.kind != Kind::ComponentRef || b.page.is_some_and(|c| n.props.component() != c) { return; }
+                let value = match n.inspector.component_arguments.get(&b.name) {
+                    Some(input) if input.variable.is_none() => Some(input.value.clone()),
+                    Some(_) => None,
+                    None => n.props.custom_args().get(&b.name).cloned(),
+                };
+                if let Some(v) = value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty() && crate::icon_picker::known(v)) {
+                    if !names.contains(&v) { names.push(v); }
+                }
+            });
+        }
+        if names.is_empty() { return None; }
+        let entries: Vec<String> = names.iter().map(|n| format!("{}: {}", state_literal(VarType::String, n), icon(n))).collect();
+        let value = crate::bindings::dart_value(self.project, p, key)?;
+        Some(format!("(<String, IconData>{{{}}}[{value}] ?? {})", entries.join(", "), icon(name)))
     }
 
     /// A widget's Border Radius: each corner (spec "radii", or a corner set from a variable) as

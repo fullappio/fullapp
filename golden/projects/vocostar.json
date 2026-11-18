@@ -4823,6 +4823,7 @@
                                         }
                                       },
                                       "bold": true,
+                                      "flex": 1,
                                       "flexible": true,
                                       "font_size": 15.0,
                                       "spec": {
@@ -4840,6 +4841,7 @@
                                       "color": {
                                         "Theme": "Secondary Text"
                                       },
+                                      "flex": 1,
                                       "flexible": true,
                                       "font_size": 13.0,
                                       "style": "Label Medium",
@@ -5577,6 +5579,7 @@
                 "name": "audiio",
                 "props": {
                   "component": 4,
+                  "flex": 1,
                   "flexible": true
                 }
               },
@@ -5606,6 +5609,7 @@
                 "name": "audiio",
                 "props": {
                   "component": 4,
+                  "flex": 1,
                   "flexible": true
                 }
               },
@@ -5635,6 +5639,7 @@
                 "name": "videoorg",
                 "props": {
                   "component": 4,
+                  "flex": 1,
                   "flexible": true
                 }
               },
@@ -5664,6 +5669,7 @@
                 "name": "videoHD",
                 "props": {
                   "component": 4,
+                  "flex": 1,
                   "flexible": true
                 }
               },
@@ -5693,6 +5699,7 @@
                 "name": "videoSD",
                 "props": {
                   "component": 4,
+                  "flex": 1,
                   "flexible": true
                 }
               },
@@ -5781,6 +5788,7 @@
                     "y": -1
                   },
                   "fill": "None",
+                  "flex": 1,
                   "flexible": true,
                   "spec": {
                     "fill_child": "1",
@@ -9280,6 +9288,7 @@
             "kind": "Column",
             "props": {
               "cross_axis": "Center",
+              "flex": 1,
               "flexible": true,
               "padding": [
                 15.0,
@@ -9428,6 +9437,7 @@
                             "y": -1
                           },
                           "fill": "None",
+                          "flex": 1,
                           "flexible": true,
                           "height": 40.0,
                           "spec": {
@@ -11017,6 +11027,7 @@
                                 "kind": "ConditionalBuilder",
                                 "name": "IsRecording",
                                 "props": {
+                                  "flex": 1,
                                   "flexible": true
                                 }
                               }
@@ -11126,6 +11137,7 @@
                         "y": -1
                       },
                       "fill": "None",
+                      "flex": 1,
                       "flexible": true,
                       "spec": {
                         "fill_child": "1"
@@ -12147,6 +12159,7 @@
                                     "kind": "ConditionalBuilder",
                                     "name": "IsRecording",
                                     "props": {
+                                      "flex": 1,
                                       "flexible": true,
                                       "spec": {
                                         "cb_show": "1"
@@ -12306,6 +12319,7 @@
                         "y": -1
                       },
                       "fill": "None",
+                      "flex": 1,
                       "flexible": true,
                       "height_mode": "Auto",
                       "spec": {
@@ -13546,7 +13560,10 @@
                         "props": {
                           "spec": {
                             "header_align": "Start",
+                            "header_color": "Secondary Text",
                             "header_padding": "0,10,0,10",
+                            "header_size": "16",
+                            "header_style": "Display Small",
                             "initial": "false",
                             "view": "Collapsed",
                             "weight_regular": "1"
@@ -13583,7 +13600,10 @@
                         "props": {
                           "spec": {
                             "header_align": "Start",
+                            "header_color": "Secondary Text",
                             "header_padding": "0,10,0,10",
+                            "header_size": "16",
+                            "header_style": "Display Small",
                             "initial": "false",
                             "view": "Collapsed",
                             "weight_regular": "1"
@@ -13621,7 +13641,10 @@
                         "props": {
                           "spec": {
                             "header_align": "Start",
+                            "header_color": "Secondary Text",
                             "header_padding": "0,10,0,10",
+                            "header_size": "16",
+                            "header_style": "Display Small",
                             "initial": "false",
                             "view": "Collapsed",
                             "weight_regular": "1"
@@ -13659,7 +13682,10 @@
                         "props": {
                           "spec": {
                             "header_align": "Start",
+                            "header_color": "Secondary Text",
                             "header_padding": "0,10,0,10",
+                            "header_size": "16",
+                            "header_style": "Display Small",
                             "initial": "false",
                             "view": "Collapsed",
                             "weight_regular": "1"
@@ -14694,6 +14720,7 @@
                 "y": -1
               },
               "fill": "None",
+              "flex": 1,
               "flexible": true,
               "height_mode": "Auto",
               "padding": [

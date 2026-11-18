@@ -423,8 +423,19 @@ pub(crate) mod tests {
             write(&dir.join("test_fonts/TwemojiMozilla.ttf"), store.bytes(&crate::text_engine::fonts::TWEMOJI_COLR).expect("Twemoji Mozilla"));
             // Every variant of the theme's families (a style's own weight is `GoogleFonts.getFont(…, fontWeight:)`):
             // google_fonts finds them among the assets by file name (`Inter-Medium.ttf`), the files the canvas uses.
-            for family in ["Inter", "Inter Tight"] {
-                let fam = crate::text_engine::fonts::google_family(family).unwrap();
+            // Inter and Inter Tight (the default theme's), then every family the exported code asks google_fonts for
+            // (`GoogleFonts.rubik(…)`, `GoogleFonts.getFont('Rubik', …)`): without its files, google_fonts (no network
+            // in the bench) never ended `pendingFonts()` and every VocoStar page (Rubik) waited until its test's
+            // 10 minutes ran out.
+            let mut wanted: Vec<&'static crate::text_engine::fonts::GoogleFamily> = ["Inter", "Inter Tight"].iter().filter_map(|f| crate::text_engine::fonts::google_family(f)).collect();
+            for fam in crate::text_engine::fonts::families() {
+                let called = keyed_code.contains(&format!("GoogleFonts.{}(", fam.method))
+                    || keyed_code.contains(&format!("GoogleFonts.getFont('{}'", fam.family))
+                    || keyed_code.contains(&format!("GoogleFonts.getFont(\"{}\"", fam.family));
+                if called && !wanted.iter().any(|w| w.family == fam.family) { wanted.push(fam); }
+            }
+            for fam in wanted {
+                let family = fam.family;
                 for file in fam.files {
                     let bytes = store.bytes(file).unwrap_or_else(|e| panic!("{family} {}: {e}", file.weight));
                     write(&dir.join("test_fonts").join(format!("{}-{}.ttf", fam.api_family, asset_variant(file.weight, file.italic))), bytes);
