@@ -260,10 +260,26 @@ pub fn matching_pop(ops: &[Op], i: usize) -> usize {
 thread_local! {
     /// The paragraphs painted in the current pass of each context: (context, pass) → (text, rectangle on the screen).
     static PAINTED: std::cell::RefCell<(u64, u64, Vec<(String, egui::Rect)>)> = const { std::cell::RefCell::new((0, 0, Vec::new())) };
+    /// Painting what tests don't look for (`unrecorded`).
+    static UNRECORDED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Paints with `f` without recording its paragraphs for the tests (`painted_texts`): the page a preview transition
+/// leaves, drawn under the page it shows.
+pub fn unrecorded<R>(f: impl FnOnce() -> R) -> R {
+    #[cfg(test)]
+    UNRECORDED.with(|u| u.set(true));
+    let r = f();
+    #[cfg(test)]
+    UNRECORDED.with(|u| u.set(false));
+    r
 }
 
 #[cfg(test)]
 fn record_texts(list: &DisplayList, ctx: &egui::Context, to_screen: &dyn Fn(Rect) -> egui::Rect) {
+    if UNRECORDED.with(|u| u.get()) {
+        return;
+    }
     let key = (super::text::app::context_token(ctx), ctx.cumulative_pass_nr());
     PAINTED.with(|p| {
         let mut p = p.borrow_mut();

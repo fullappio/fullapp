@@ -181,6 +181,9 @@ pub struct Preview {
     pub loop_guard: u32,
     /// Transition of the page change in progress (type, milliseconds).
     pub transition: (String, f32),
+    /// The page that transition leaves, drawn under the new one while it comes in (Flutter keeps the previous route
+    /// painted under a fade or a slide: without it the preview faded in from a black screen).
+    pub from: Option<u64>,
     /// Set by a Navigate To action for the navigation it queues: (type, ms, allow back).
     pub next_nav: Option<(String, f32, bool)>,
     /// An item of a Reorderable ListView being dragged: (list, item index, pointer y at the start).
@@ -1490,6 +1493,7 @@ impl FlowApp {
             sheet: None,
             loop_guard: 0,
             transition: ("None".into(), 0.0),
+            from: None,
             next_nav: None,
             reorder: None,
         };
@@ -1535,6 +1539,7 @@ impl FlowApp {
                         let (kind, ms, allow_back) = pv.next_nav.take().unwrap_or((crate::actions::TRANSITION_DEFAULT.into(), crate::actions::TRANSITION_DEFAULT_MS, true));
                         pv.transition = (kind, ms);
                         let is_nav = self.project.show_nav_bar && pg.nav_item.is_some();
+                        pv.from = pv.stack.last().copied();
                         if is_nav || !allow_back {
                             pv.stack = vec![page];
                         } else {
@@ -1548,6 +1553,7 @@ impl FlowApp {
                 }
                 Action::NavigateBack => {
                     // safePop (generator template at 0x3f65bb8): pop if possible, else go('/')
+                    pv.from = pv.stack.last().copied();
                     if pv.stack.len() > 1 {
                         pv.stack.pop();
                     } else {

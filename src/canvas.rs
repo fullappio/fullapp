@@ -1489,6 +1489,11 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         }
         ui.ctx().request_repaint();
     }
+    // The page the transition leaves stays under the one coming in.
+    if let Some(from) = pv.from.filter(|_| tt < 1.0 && tkind != "None").and_then(|id| app.project.page(id)).cloned() {
+        let under = ScreenArgs { root: &from.root, page: Some(&from), anim_t0: pv.t0 - 10.0, can_go_back: pv.stack.len() > 2, ..args };
+        crate::layout::paint::unrecorded(|| draw_screen(&painter.with_clip_rect(screen_rect), screen_rect, &under));
+    }
     let out = draw_screen(&screen_painter, shown, &args);
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
     // The wheel over a scrollable moves it (its deepest one), not the page.

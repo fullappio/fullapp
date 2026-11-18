@@ -78,3 +78,40 @@ fn actions_after_a_navigation_still_run() {
     assert_eq!(app.preview.as_ref().unwrap().stack.last(), Some(&second_id));
     assert_eq!(snack(&app).as_deref(), Some("second loaded"));
 }
+
+/// Une navigation montre la page quittée sous la nouvelle pendant la transition, comme Flutter garde la route
+/// précédente peinte sous un fondu : l'aperçu partait d'un écran noir, et une page qui navigue vers elle-même au
+/// chargement (tiny.json › Page2) restait noire, sa transition recommençant à chaque image.
+#[test]
+fn the_page_left_stays_under_the_transition() {
+    fn fills(out: &egui::FullOutput, color: egui::Color32) -> usize {
+        fn walk(s: &egui::Shape, color: egui::Color32, n: &mut usize) {
+            match s {
+                egui::Shape::Rect(r) if r.fill == color && r.rect.width() > 300.0 => *n += 1,
+                egui::Shape::Vec(v) => for s in v { walk(s, color, n) },
+                _ => {}
+            }
+        }
+        let mut n = 0;
+        for s in &out.shapes { walk(&s.shape, color, &mut n); }
+        n
+    }
+    let ctx = egui::Context::default();
+    let mut app = app_with(&ctx, vec![]);
+    let red = egui::Color32::from_rgb(200, 30, 30);
+    let mut second = Page::new("Second");
+    second.background = ColorRef::Custom([30, 30, 200, 255]);
+    let second_id = second.id;
+    app.project.pages.push(second);
+    app.project.pages[0].background = ColorRef::Custom([200, 30, 30, 255]);
+    app.project.pages[0].on_load = vec![Action::NavigateTo { page: second_id }];
+    app.start_preview();
+    frame(&ctx, &mut app, SIZE, vec![]);
+    let out = frame(&ctx, &mut app, SIZE, vec![]);
+    assert_eq!(app.preview.as_ref().unwrap().stack.last(), Some(&second_id));
+    assert!(fills(&out, red) > 0, "la page quittée n'est pas sous la transition");
+    // La transition finie, seule la nouvelle page reste.
+    for _ in 0..40 { frame(&ctx, &mut app, SIZE, vec![]); }
+    let out = frame(&ctx, &mut app, SIZE, vec![]);
+    assert_eq!(fills(&out, red), 0);
+}
