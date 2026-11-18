@@ -124,12 +124,12 @@ mod tests {
         for kind in kinds {
             let mut base = Node::new(kind);
             // Content the looks apply to: a label and hint, a chosen option, flags shown.
-            if kind == Kind::TextField { base.props.label = "Label".into(); base.props.hint = "Hint".into(); }
-            if kind == Kind::RadioButton { base.props.form.initial_option = base.props.options.first().cloned().unwrap_or_default(); }
-            if kind == Kind::CheckboxGroup { let first = base.props.options.first().cloned().unwrap_or_default(); base.props.spec.insert("initial".into(), first); }
+            if kind == Kind::TextField { *base.props.label_mut() = "Label".into(); *base.props.hint_mut() = "Hint".into(); }
+            if kind == Kind::RadioButton { base.props.form_mut().initial_option = base.props.options().first().cloned().unwrap_or_default(); }
+            if kind == Kind::CheckboxGroup { let first = base.props.options().first().cloned().unwrap_or_default(); base.props.spec.insert("initial".into(), first); }
             if kind == Kind::LanguageSelector { base.props.spec.insert("hide_flags".into(), "false".into()); }
             // A wrapper's look needs something to wrap.
-            if matches!(kind, Kind::Transform) && base.children.is_empty() { let mut t = Node::new(Kind::Text); t.props.text = "Wrapped".into(); base.children.push(t); }
+            if matches!(kind, Kind::Transform) && base.children.is_empty() { let mut t = Node::new(Kind::Text); *t.props.text_mut() = "Wrapped".into(); base.children.push(t); }
             if kind == Kind::Chart {
                 for (key, v) in [("x_title", "Month"), ("y_title", "Sales"), ("x_labels", "true"), ("y_labels", "true"), ("legend", "2026")] { base.props.spec.insert(key.into(), v.into()); }
             }
@@ -155,12 +155,12 @@ mod tests {
             let before = drawn(&project, &base);
             // The style fields most panels share.
             let edits: Vec<(&str, Box<dyn Fn(&mut crate::model::Props)>)> = vec![
-                ("Fill Color", Box::new(|p| p.fill = ColorRef::Custom([255, 0, 0, 255]))),
-                ("Color", Box::new(|p| p.color = ColorRef::Custom([255, 0, 0, 255]))),
-                ("Border Color", Box::new(|p| { p.border_color = ColorRef::Custom([255, 0, 0, 255]); p.border_width = 3.0; })),
-                ("Border Radius", Box::new(|p| p.radius = 19.0)),
-                ("Text", Box::new(|p| p.text = "Zq changed".into())),
-                ("Font Size", Box::new(|p| p.font_size = 31.0)),
+                ("Fill Color", Box::new(|p| *p.fill_mut() = ColorRef::Custom([255, 0, 0, 255]))),
+                ("Color", Box::new(|p| *p.color_mut() = ColorRef::Custom([255, 0, 0, 255]))),
+                ("Border Color", Box::new(|p| { *p.border_color_mut() = ColorRef::Custom([255, 0, 0, 255]); *p.border_width_mut() = 3.0; })),
+                ("Border Radius", Box::new(|p| *p.radius_mut() = 19.0)),
+                ("Text", Box::new(|p| *p.text_mut() = "Zq changed".into())),
+                ("Font Size", Box::new(|p| *p.font_size_mut() = 31.0)),
                 ("Padding", Box::new(|p| p.padding = [13.0; 4])),
             ];
             for (label, edit) in edits {

@@ -32,11 +32,11 @@ fn flex_exports_its_direction_like_the_original_generator() {
     let mut project = Project::blank("Flex");
     let mut flex = Node::new(Kind::Flex);
     flex.children.push(Node::new(Kind::Text));
-    flex.props.spacing = 4.0;
+    *flex.props.spacing_mut() = 4.0;
     project.pages[0].root.children.push(flex.clone());
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("Flex(\n") && source.contains("direction: Axis.vertical,") && source.contains("SizedBox(height: 4.0)"));
-    flex.props.flex_horizontal = true;
+    *flex.props.flex_horizontal_mut() = true;
     project.pages[0].root.children = vec![flex];
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("direction: Axis.horizontal,") && source.contains("SizedBox(width: 4.0)"));
@@ -49,13 +49,13 @@ fn flex_exports_its_direction_like_the_original_generator() {
 fn rich_text_is_made_of_spans_like_the_original() {
     // Default proto 0xee9eb4: seven RichTextSpan children made by _createFFText 0xeea46c.
     let rich = Node::new(Kind::RichText);
-    assert_eq!(rich.props.style, "Body Medium");
-    let texts: Vec<&str> = rich.children.iter().map(|c| c.props.text.as_str()).collect();
+    assert_eq!(rich.props.style(), "Body Medium");
+    let texts: Vec<&str> = rich.children.iter().map(|c| c.props.text().as_str()).collect();
     assert_eq!(texts.concat(), "RichText allows for various styles and features to be customized within one set of text, such as bold, italics, and underline, unlike plain text.");
-    assert!(rich.children.iter().all(|c| c.kind == Kind::RichTextSpan && c.props.style == "Body Medium"));
-    assert!(rich.children[1].props.bold && rich.children[3].props.italic && rich.children[5].props.underline);
-    assert_eq!(rich.children.iter().filter(|c| c.props.bold || c.props.italic || c.props.underline).count(), 3);
-    assert_eq!(Node::new(Kind::RichTextSpan).props.text, "Hello World ");
+    assert!(rich.children.iter().all(|c| c.kind == Kind::RichTextSpan && c.props.style() == "Body Medium"));
+    assert!(rich.children[1].props.bold() && rich.children[3].props.italic() && rich.children[5].props.underline());
+    assert_eq!(rich.children.iter().filter(|c| c.props.bold() || c.props.italic() || c.props.underline()).count(), 3);
+    assert_eq!(Node::new(Kind::RichTextSpan).props.text(), "Hello World ");
     assert_eq!(Kind::RichTextSpan.label(), "RichTextSpan");
     assert!(!crate::model::PALETTE.iter().any(|c| c.kinds.contains(&Kind::RichTextSpan)));
     // shouldAddChildInternal 0xb9e500, shouldBeAdded 0xc8d4ac and allowedParents 0x121c778.
@@ -70,8 +70,8 @@ fn rich_text_is_made_of_spans_like_the_original() {
 fn rich_text_exports_like_the_original_generator() {
     let mut project = Project::blank("Rich");
     let mut rich = Node::new(Kind::RichText);
-    rich.props.text_align = TextAlignment::Center;
-    rich.props.max_lines = 2;
+    *rich.props.text_align_mut() = TextAlignment::Center;
+    *rich.props.max_lines_mut() = 2;
     rich.children[1] = rich.children[1].clone().on_tap(Action::NavigateBack);
     project.pages[0].root.children.push(rich);
     let source = page_file(&project, &project.pages[0]).text;
@@ -95,17 +95,17 @@ fn tab_bar_is_made_of_tabs_and_pages_like_the_original() {
     let bar = Node::new(Kind::TabBar);
     assert_eq!(bar.children.len(), 6);
     let (tabs, pages) = crate::model::tab_bar_parts(&bar);
-    assert_eq!(tabs.iter().map(|t| t.props.text.as_str()).collect::<Vec<_>>(), ["Tab 1", "Tab 2", "Tab 3"]);
+    assert_eq!(tabs.iter().map(|t| t.props.text().as_str()).collect::<Vec<_>>(), ["Tab 1", "Tab 2", "Tab 3"]);
     assert!(tabs.iter().all(|t| t.kind == Kind::Tab));
     assert!(pages.iter().all(|p| p.kind == Kind::PlaceholderWidget && p.children.len() == 1 && p.children[0].kind == Kind::Column));
-    let t = &bar.props.tab_bar;
-    assert_eq!((bar.props.color.clone(), bar.props.style.as_str()), (ColorRef::theme("Primary Text"), "Title Medium"));
+    let t = bar.props.tab_bar();
+    assert_eq!((bar.props.color().clone(), bar.props.style().as_str()), (ColorRef::theme("Primary Text"), "Title Medium"));
     assert_eq!((t.unselected_label_color.clone(), t.indicator_color.clone()), (ColorRef::theme("Secondary Text"), ColorRef::theme("Primary")));
     assert_eq!((t.fill_color.clone(), t.idle_fill_color.clone()), (ColorRef::theme("Accent 1"), ColorRef::theme("Alternate")));
     assert_eq!((t.border_color.clone(), t.idle_border_color.clone()), (ColorRef::theme("Primary"), ColorRef::theme("Alternate")));
     assert_eq!((t.style, t.border_width, t.border_radius), (crate::model::TabBarStyle::Indicator, 2.0, 8.0));
-    assert_eq!(Node::new(Kind::Tab).props.text, "Example Tab");
-    assert!(Node::new(Kind::Tab).props.icon.is_empty());
+    assert_eq!(Node::new(Kind::Tab).props.text(), "Example Tab");
+    assert!(Node::new(Kind::Tab).props.icon().is_empty());
     assert!(!crate::model::PALETTE.iter().any(|c| c.kinds.contains(&Kind::Tab)));
     // shouldAddChildInternal 0xb9eb1c and shouldBeAdded 0xc8d5b0.
     assert_eq!(bar.refusal(Kind::Text).as_deref(), Some("Add a tab in the \"Active Tab\" selector"));
@@ -121,9 +121,9 @@ fn tab_bar_is_made_of_tabs_and_pages_like_the_original() {
 fn tab_bar_exports_like_the_original_generator() {
     let mut project = Project::blank("Tabs");
     let mut bar = Node::new(Kind::TabBar);
-    bar.children[0].props.icon = "home".into();
-    bar.children[2].props.icon = "star".into();
-    bar.children[2].props.icon_inline = true;
+    *bar.children[0].props.icon_mut() = "home".into();
+    *bar.children[2].props.icon_mut() = "star".into();
+    *bar.children[2].props.icon_inline_mut() = true;
     bar.children[2].props.padding = [0.0, 0.0, 8.0, 0.0];
     bar.children[4] = bar.children[4].clone().on_tap(Action::NavigateBack);
     bar.children[1].children[0].children.push(Node::new(Kind::Text));
@@ -143,10 +143,10 @@ fn tab_bar_exports_like_the_original_generator() {
     assert!(!source.contains("NeverScrollableScrollPhysics") && !source.contains("flutter_flow_button_tabbar.dart"));
     assert!(source.find("child: TabBar(").unwrap() < source.find("child: TabBarView(").unwrap());
     assert!(balanced(&source));
-    bar.props.tab_bar.style = crate::model::TabBarStyle::ToggleButton;
-    bar.props.tab_bar.at_bottom = true;
-    bar.props.tab_bar.prevent_swipe = true;
-    bar.props.tab_bar.initial_index = 7;
+    bar.props.tab_bar_mut().style = crate::model::TabBarStyle::ToggleButton;
+    bar.props.tab_bar_mut().at_bottom = true;
+    bar.props.tab_bar_mut().prevent_swipe = true;
+    bar.props.tab_bar_mut().initial_index = 7;
     project.pages[0].root.children = vec![bar];
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("import '/flutter_flow/flutter_flow_button_tabbar.dart';") && source.contains("child: FlutterFlowButtonTabBar(") && source.contains("useToggleButtonStyle: true,"));
@@ -162,7 +162,7 @@ fn tab_bar_exports_like_the_original_generator() {
 fn tab_bar_rules_follow_the_original() {
     let mut project = Project::blank("Tab rules");
     let mut bar = Node::new(Kind::TabBar);
-    bar.props.tab_bar.keep_alive = true;
+    bar.props.tab_bar_mut().keep_alive = true;
     let bar_id = bar.id;
     let (second_tab, first_page) = (bar.children[2].id, bar.children[1].id);
     project.pages[0].root.children.push(bar);
@@ -182,7 +182,7 @@ fn tab_bar_rules_follow_the_original() {
     app.delete_selected();
     let bar = app.root().unwrap().find(bar_id).unwrap();
     assert_eq!(bar.children.len(), 4);
-    assert_eq!(crate::model::tab_bar_parts(bar).0.iter().map(|t| t.props.text.as_str()).collect::<Vec<_>>(), ["Tab 1", "Tab 3"]);
+    assert_eq!(crate::model::tab_bar_parts(bar).0.iter().map(|t| t.props.text().as_str()).collect::<Vec<_>>(), ["Tab 1", "Tab 3"]);
     let last = bar.children[2].id;
     app.selected = Some(last);
     app.delete_selected();
@@ -203,11 +203,11 @@ fn data_table_is_made_of_headers_and_cells_like_the_original() {
     // createDefaultChildren 0xee8d70, _createDefaultHeader 0xd06f70, _createDefaultDataRowCell 0xd06dbc.
     let mut table = Node::new(Kind::PaginatedDataTable);
     let (headers, cells) = crate::model::data_table_parts(&table);
-    assert!(headers.iter().all(|h| h.kind == Kind::DataTableHeader && h.children.len() == 1 && h.children[0].props.style == "Label Large"));
-    assert_eq!(headers.iter().map(|h| h.children[0].props.text.as_str()).collect::<Vec<_>>(), ["Edit Header 1", "Edit Header 2", "Edit Header 3"]);
-    assert_eq!(cells.iter().map(|c| (c.props.text.as_str(), c.props.style.as_str())).collect::<Vec<_>>(), [("Edit Column 1", "Body Medium"), ("Edit Column 2", "Body Medium"), ("Edit Column 3", "Body Medium")]);
+    assert!(headers.iter().all(|h| h.kind == Kind::DataTableHeader && h.children.len() == 1 && h.children[0].props.style() == "Label Large"));
+    assert_eq!(headers.iter().map(|h| h.children[0].props.text().as_str()).collect::<Vec<_>>(), ["Edit Header 1", "Edit Header 2", "Edit Header 3"]);
+    assert_eq!(cells.iter().map(|c| (c.props.text().as_str(), c.props.style().as_str())).collect::<Vec<_>>(), [("Edit Column 1", "Body Medium"), ("Edit Column 2", "Body Medium"), ("Edit Column 3", "Body Medium")]);
     // defaultProto 0xee8874.
-    let t = &table.props.data_table;
+    let t = table.props.data_table();
     assert_eq!((t.heading_row_color.clone(), t.row_color.clone(), t.alternate_row_color.clone(), t.sort_icon_color.clone()),
         (ColorRef::theme("Primary"), ColorRef::theme("Secondary Background"), ColorRef::theme("Primary Background"), ColorRef::theme("Primary")));
     assert!(t.add_horizontal_dividers && !t.add_bottom_divider && t.hide_default_dividers && !t.add_vertical_dividers);
@@ -218,7 +218,7 @@ fn data_table_is_made_of_headers_and_cells_like_the_original() {
     crate::extra::resize_table_columns(&mut table, 4);
     let (headers, cells) = crate::model::data_table_parts(&table);
     assert_eq!((headers.len(), cells.len()), (4, 4));
-    assert_eq!(headers[3].children[0].props.text, "Edit Header 4");
+    assert_eq!(headers[3].children[0].props.text(), "Edit Header 4");
     crate::extra::resize_table_columns(&mut table, 2);
     assert_eq!(table.children.len(), 4);
 }
@@ -227,10 +227,10 @@ fn data_table_is_made_of_headers_and_cells_like_the_original() {
 fn data_table_exports_its_headers_and_cells() {
     let mut project = Project::blank("Table");
     let mut table = Node::new(Kind::PaginatedDataTable);
-    table.children[0].props.sortable = true;
+    *table.children[0].props.sortable_mut() = true;
     table.children[1].props.width_mode = SizeMode::Fixed;
     table.children[1].props.width = 120.0;
-    table.props.data_table.selectable = true;
+    table.props.data_table_mut().selectable = true;
     let header = table.children[2].id;
     project.pages[0].root.children.push(table);
     let source = page_file(&project, &project.pages[0]).text;
@@ -304,7 +304,7 @@ fn data_table_columns_can_follow_a_variable_like_the_original() {
     assert_eq!(crate::model::builder_column_count(&t), 2);
     let table = app.root().unwrap().find(table_id).unwrap().clone();
     let resolved = crate::bindings::resolve(&table.props, &crate::render::Runtime::default());
-    assert!(resolved.data_table.columns_dynamic && resolved.bindings.is_empty());
+    assert!(resolved.data_table().columns_dynamic && resolved.bindings.is_empty());
     // Each repeated header carries its column's index.
     let second = crate::inspector::bind_column(&table.children[0], table_id, 1);
     let b = &second.children[0].props.bindings["text"];
@@ -322,17 +322,17 @@ fn shader_widgets_export_like_the_original() {
     let mut project = Project::blank("Shaders");
     let mut wrapper = Node::new(Kind::ShaderWrapper);
     assert!(Kind::ShaderWrapper.is_single_child() && wrapper.children.is_empty());
-    assert_eq!(wrapper.props.shader.preset, "RIPPLE");
+    assert_eq!(wrapper.props.shader().preset, "RIPPLE");
     let mut text = Node::new(Kind::Text);
-    text.props.text = "Shaded".into();
+    *text.props.text_mut() = "Shaded".into();
     wrapper.children.push(text);
     let fill = Node::new(Kind::ShaderFill);
-    assert_eq!((fill.props.width, fill.props.height, fill.props.shader.preset.as_str(), fill.props.shader.cache), (200.0, 200.0, "GRITTY_GRADIENT", Some(true)));
+    assert_eq!((fill.props.width, fill.props.height, fill.props.shader().preset.as_str(), fill.props.shader().cache), (200.0, 200.0, "GRITTY_GRADIENT", Some(true)));
     let mut tappable = Node::new(Kind::ShaderWrapper);
-    tappable.props.shader.preset = "TAPPABLE_BURN".into();
-    tappable.props.shader.interactive = Some(false);
-    tappable.props.shader.animation_mode = crate::shaders::AnimationMode::Implicit;
-    tappable.props.shader.time = 0.5;
+    tappable.props.shader_mut().preset = "TAPPABLE_BURN".into();
+    tappable.props.shader_mut().interactive = Some(false);
+    tappable.props.shader_mut().animation_mode = crate::shaders::AnimationMode::Implicit;
+    tappable.props.shader_mut().time = 0.5;
     project.pages[0].root.children = vec![wrapper, fill, tappable];
     let source = page_file(&project, &project.pages[0]).text;
     // 0x47421c / 0x47175c / 0x471434 and the property helpers.
@@ -371,23 +371,23 @@ fn gradient_and_auto_size_text_follow_the_original() {
     // textCodeBuild 0x41c35c, kTextLinearGradientTemplates 0xe2a4e0, packages 0x40c4a0.
     let mut project = Project::blank("Gradient");
     let mut gradient = Node::new(Kind::Text);
-    gradient.props.text_gradient = Some(crate::model::TextGradient::default());
-    gradient.props.max_lines = 2;
+    *gradient.props.text_gradient_mut() = Some(crate::model::TextGradient::default());
+    *gradient.props.max_lines_mut() = 2;
     let mut radial = Node::new(Kind::Text);
-    radial.props.text_gradient = Some(crate::model::TextGradient { radial: true, radius: 0.5, ..Default::default() });
+    *radial.props.text_gradient_mut() = Some(crate::model::TextGradient { radial: true, radius: 0.5, ..Default::default() });
     let mut auto = Node::new(Kind::Text);
-    auto.props.auto_size = true;
-    auto.props.min_font_size = Some(10.0);
-    auto.props.text_animation = Some(crate::model::TextAnimation::default());
+    *auto.props.auto_size_mut() = true;
+    *auto.props.min_font_size_mut() = Some(10.0);
+    *auto.props.text_animation_mut() = Some(crate::model::TextAnimation::default());
     // 0xe2a0f0: switching the gradient on turns Auto Size off and sets the radius to 1.0.
     let mut switched = Props::default();
-    switched.auto_size = true;
+    *switched.auto_size_mut() = true;
     crate::model::set_text_gradient(&mut switched, true);
-    assert!(!switched.auto_size && switched.text_gradient.as_ref().is_some_and(|g| g.radius == 1.0 && g.direction == crate::model::GradientDirection::Ltr && !g.radial));
+    assert!(!switched.auto_size() && switched.text_gradient().as_ref().is_some_and(|g| g.radius == 1.0 && g.direction == crate::model::GradientDirection::Ltr && !g.radial));
     crate::model::set_text_gradient(&mut switched, false);
-    assert!(switched.text_gradient.is_none());
+    assert!(switched.text_gradient().is_none());
     let mut radius = Node::new(Kind::Text);
-    radius.props.text_gradient = Some(crate::model::TextGradient { radial: true, radius: 1.25, ..Default::default() });
+    *radius.props.text_gradient_mut() = Some(crate::model::TextGradient { radial: true, radius: 1.25, ..Default::default() });
     project.pages[0].root.children = vec![gradient, radial, auto, radius];
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("GradientText('") && source.contains("colors: [FlutterFlowTheme.of(context).primary,FlutterFlowTheme.of(context).secondary],"), "{source}");
@@ -405,13 +405,13 @@ fn text_overflow_follows_the_original() {
     // _maybeOverflowReplacementCode 0x41d310: nothing when Unset, else overflow: TextOverflow.<x>,
     let mut project = Project::blank("Overflow");
     let mut plain = Node::new(Kind::Text);
-    plain.props.text = "Plain".into();
+    *plain.props.text_mut() = "Plain".into();
     project.pages[0].root.children = vec![plain.clone()];
     assert!(!page_file(&project, &project.pages[0]).text.contains("overflow: TextOverflow"));
     for (mode, dart) in [(crate::model::TextOverflowMode::Clip, "TextOverflow.clip"), (crate::model::TextOverflowMode::Ellipsis, "TextOverflow.ellipsis"),
         (crate::model::TextOverflowMode::Fade, "TextOverflow.fade"), (crate::model::TextOverflowMode::Visible, "TextOverflow.visible")] {
         let mut text = plain.clone();
-        text.props.text_overflow = Some(mode);
+        *text.props.text_overflow_mut() = Some(mode);
         project.pages[0].root.children = vec![text];
         let source = page_file(&project, &project.pages[0]).text;
         assert!(source.contains(&format!("overflow: {dart},")), "{source}");
@@ -425,14 +425,14 @@ fn animated_text_follows_the_original() {
     assert_eq!(crate::model::TextAnimation::default().duration_ms, 600.0);
     let mut project = Project::blank("Animate");
     let mut text = Node::new(Kind::Text);
-    text.props.text = "Moving".into();
-    text.props.text_animation = Some(crate::model::TextAnimation::default());
+    *text.props.text_mut() = "Moving".into();
+    *text.props.text_animation_mut() = Some(crate::model::TextAnimation::default());
     project.pages[0].root.children.push(text.clone());
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("AnimatedDefaultTextStyle(\n") && source.contains("duration: Duration(milliseconds: 600),") && !source.contains("curve: Curves."), "{source}");
     assert!(balanced(&source));
-    text.props.text_animation.as_mut().unwrap().curve = Some("Ease In Out".into());
-    text.props.selectable = true;
+    text.props.text_animation_mut().as_mut().unwrap().curve = Some("Ease In Out".into());
+    *text.props.selectable_mut() = true;
     project.pages[0].root.children = vec![text];
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("curve: Curves.easeInOut,") && source.contains("SelectionArea(child:"));
@@ -465,9 +465,9 @@ fn password_icon_follows_the_original() {
     // decorationFromProp 0x47f494 and the focus indicator at 0x4805f8.
     let mut project = Project::blank("Password");
     let mut field = Node::new(Kind::TextField);
-    field.props.obscure = true;
-    field.props.password_toggle = true;
-    field.props.password_icon_traversal = false;
+    *field.props.obscure_mut() = true;
+    *field.props.password_toggle_mut() = true;
+    *field.props.password_icon_traversal_mut() = false;
     let id = field.id;
     project.pages[0].root.children = vec![field.clone()];
     let source = page_file(&project, &project.pages[0]).text;
@@ -476,7 +476,7 @@ fn password_icon_follows_the_original() {
     assert!(source.contains("? Icons.visibility_outlined : Icons.visibility_off_outlined,"));
     assert!(!crate::inspector::allow_focus_border(&field));
     // With keyboard traversal the icon may take a focus border.
-    field.props.password_icon_traversal = true;
+    *field.props.password_icon_traversal_mut() = true;
     assert!(crate::inspector::allow_focus_border(&field));
     let mut focus = crate::inspector::FocusBorder::default();
     focus.show = true;
@@ -509,8 +509,8 @@ fn selectable_text_follows_the_original() {
     // textCodeBuild 0x41c35c / projectErrorsInternal 0x4e4800 / _wrapPageInSelectionAreaCode 0xf81834.
     let mut project = Project::blank("Select");
     let mut text = Node::new(Kind::Text);
-    text.props.text = "Copy me".into();
-    text.props.selectable = true;
+    *text.props.text_mut() = "Copy me".into();
+    *text.props.selectable_mut() = true;
     project.pages[0].root.children.push(text.clone());
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("SelectionArea(child:\n") && source.contains("'Copy me'"), "{source}");
@@ -533,13 +533,13 @@ fn custom_shaders_export_like_the_original() {
     // _generateCustomCode 0x473f74 / 0x46ffd8, generateCustomUniformsCode 0x47034c.
     let mut project = Project::blank("Custom shaders");
     let mut wrap = Node::new(Kind::ShaderWrapper);
-    wrap.props.shader.custom = true;
-    wrap.props.shader.asset = "/tmp/glow.frag".into();
-    wrap.props.shader.uniforms = vec![0.5, 2.0];
+    wrap.props.shader_mut().custom = true;
+    wrap.props.shader_mut().asset = "/tmp/glow.frag".into();
+    wrap.props.shader_mut().uniforms = vec![0.5, 2.0];
     let mut fill = Node::new(Kind::ShaderFill);
-    fill.props.shader.custom = true;
-    fill.props.shader.asset = "/tmp/glow.frag".into();
-    fill.props.shader.uniforms = vec![1.5];
+    fill.props.shader_mut().custom = true;
+    fill.props.shader_mut().asset = "/tmp/glow.frag".into();
+    fill.props.shader_mut().uniforms = vec![1.5];
     project.pages[0].root.children = vec![wrap, fill];
     let source = page_file(&project, &project.pages[0]).text;
     let path = crate::media::export_path("/tmp/glow.frag");
@@ -558,12 +558,12 @@ fn saved_data_tables_become_headers_and_cells() {
     let mut project = Project::blank("Old table");
     let mut table = Node::new(Kind::PaginatedDataTable);
     table.children.clear();
-    table.props.options = vec!["Name".into(), "Role".into()];
+    *table.props.options_mut() = vec!["Name".into(), "Role".into()];
     project.pages[0].root.children.push(table);
     crate::extra::upgrade_data_tables(&mut project);
     let table = &project.pages[0].root.children[0];
     let (headers, cells) = crate::model::data_table_parts(table);
-    assert_eq!(headers.iter().map(|h| h.children[0].props.text.as_str()).collect::<Vec<_>>(), ["Name", "Role"]);
+    assert_eq!(headers.iter().map(|h| h.children[0].props.text().as_str()).collect::<Vec<_>>(), ["Name", "Role"]);
     assert_eq!(cells.len(), 2);
 }
 
@@ -572,13 +572,13 @@ fn slidable_list_tile_follows_the_original() {
     // FFSlidableListTileClass.defaultProto 0xee7280, FFSlidableActionWidgetClass.defaultProto 0xeeaea8.
     let tile = Node::new(Kind::SlidableListTile);
     // A ListTile with Slidable on: its props are the ListTile's.
-    assert_eq!((tile.props.text.as_str(), tile.props.list_tile.title.style.as_str()), ("Title", "Title Large"));
-    assert_eq!((tile.props.label.as_str(), tile.props.list_tile.subtitle.style.as_str()), ("Subtitle", "Label Medium"));
-    assert_eq!(tile.props.fill, ColorRef::theme("Secondary Background"));
+    assert_eq!((tile.props.text().as_str(), tile.props.list_tile().title.style.as_str()), ("Title", "Title Large"));
+    assert_eq!((tile.props.label().as_str(), tile.props.list_tile().subtitle.style.as_str()), ("Subtitle", "Label Medium"));
+    assert_eq!(*tile.props.fill(), ColorRef::theme("Secondary Background"));
     assert_eq!(tile.children.len(), 1);
     let action = &tile.children[0];
-    assert_eq!((action.kind, action.props.text.as_str(), action.props.icon.as_str()), (Kind::SlidableActionWidget, "Delete", "delete_outline_rounded"));
-    assert_eq!(action.props.color, ColorRef::theme("Error"));
+    assert_eq!((action.kind, action.props.text().as_str(), action.props.icon().as_str()), (Kind::SlidableActionWidget, "Delete", "delete_outline_rounded"));
+    assert_eq!(*action.props.color(), ColorRef::theme("Error"));
     assert_eq!(tile.refusal(Kind::Text).as_deref(), Some("Add a SlidableActionWidget in the ListTile \"Slidable Properties\""));
     assert!(!Node::new(Kind::Column).can_take(Kind::SlidableActionWidget));
     // ListTileCodeGen 0x45ab84 and SlidableActionWidgetCodeGen 0x474864.
@@ -626,14 +626,14 @@ fn slidable_list_tile_rules_follow_the_original() {
     let mut old = Project::blank("Old slide");
     let mut legacy = Node::new(Kind::SlidableListTile);
     legacy.children.clear();
-    legacy.props.icon = "archive".into();
-    legacy.props.color = ColorRef::theme("Primary");
+    *legacy.props.icon_mut() = "archive".into();
+    *legacy.props.color_mut() = ColorRef::theme("Primary");
     old.pages[0].root.children.push(legacy);
     crate::extra::upgrade_slidable_tiles(&mut old);
     let upgraded = &old.pages[0].root.children[0];
     assert_eq!(upgraded.children.len(), 1);
-    assert_eq!((upgraded.children[0].props.icon.as_str(), upgraded.children[0].props.color.clone()), ("archive", ColorRef::theme("Primary")));
-    assert!(upgraded.props.icon.is_empty());
+    assert_eq!((upgraded.children[0].props.icon().as_str(), upgraded.children[0].props.color().clone()), ("archive", ColorRef::theme("Primary")));
+    assert!(upgraded.props.icon().is_empty());
 }
 
 #[test]
@@ -644,7 +644,7 @@ fn child_widget_parameters_follow_the_original() {
     let mut card = Component { id: crate::model::new_id(), name: "Card Shell".into(), root: Node::new(Kind::Column) };
     card.root.inspector.component_parameters.push(Variable::new("content", VarType::ChildWidget, ""));
     let mut slot = Node::new(Kind::ChildSlot);
-    slot.props.label = "content".into();
+    *slot.props.label_mut() = "content".into();
     card.root.children.push(slot);
     let card_id = card.id;
     project.components.push(card);
@@ -664,7 +664,7 @@ fn child_widget_parameters_follow_the_original() {
     assert!(page.contains("CardShellWidget(content: const SizedBox.shrink())"));
     // _generateChildSlotParamsCode 0x188e10: a filled slot passes its widget.
     let slot_id = instance.children[0].id;
-    app.root_mut().unwrap().find_mut(slot_id).unwrap().children.push(Node::new(Kind::Text).with(|p| p.text = "Inside".into()));
+    app.root_mut().unwrap().find_mut(slot_id).unwrap().children.push(Node::new(Kind::Text).with(|p| *p.text_mut() = "Inside".into()));
     let page = page_file(&app.project, &app.project.pages[0]).text;
     assert!(page.contains("CardShellWidget(content: Text('Inside'"));
     assert!(balanced(&page));
@@ -684,13 +684,13 @@ fn child_widget_parameters_follow_the_original() {
 fn page_view_exports_like_the_original_generator() {
     // PageViewCodeGen.internalGenerateCode 0x463644; colours from defaultProto 0xee8484.
     let mut view = Node::new(Kind::PageView);
-    assert_eq!((view.props.page_view.active_color.clone(), view.props.page_view.inactive_color.clone()), (ColorRef::theme("Primary"), ColorRef::theme("Accent 1")));
+    assert_eq!((view.props.page_view().active_color.clone(), view.props.page_view().inactive_color.clone()), (ColorRef::theme("Primary"), ColorRef::theme("Accent 1")));
     // A new PageView has Update Page on Swipe off (round14/pageview); on, pages rebuild.
-    assert!(!view.props.page_view.update_on_swipe);
-    view.props.page_view.update_on_swipe = true;
+    assert!(!view.props.page_view().update_on_swipe);
+    view.props.page_view_mut().update_on_swipe = true;
     // Expansion Factor 1.0 on a new PageView (SlideEffect); above 1, ExpandingDotsEffect.
-    assert_eq!(view.props.page_view.expansion_factor, 1.0);
-    view.props.page_view.expansion_factor = 3.0;
+    assert_eq!(view.props.page_view().expansion_factor, 1.0);
+    view.props.page_view_mut().expansion_factor = 3.0;
     let mut project = Project::blank("Pager");
     project.pages[0].root.children.push(view.clone());
     let source = page_file(&project, &project.pages[0]).text;
@@ -702,9 +702,9 @@ fn page_view_exports_like_the_original_generator() {
     assert!(source.contains("dotColor: FlutterFlowTheme.of(context).accent1,") && source.contains("activeDotColor: FlutterFlowTheme.of(context).primary,") && source.contains("paintStyle: PaintingStyle.fill,"));
     assert!(balanced(&source));
     let mut swiping = view.clone();
-    swiping.props.page_view.allow_swipe = false;
-    swiping.props.page_view.show_indicator = false;
-    swiping.props.page_view.keep_alive = true;
+    swiping.props.page_view_mut().allow_swipe = false;
+    swiping.props.page_view_mut().show_indicator = false;
+    swiping.props.page_view_mut().keep_alive = true;
     swiping.flows.push(crate::model::ActionFlow { trigger: Trigger::OnPageSwipe, actions: vec![Action::NavigateBack] });
     project.pages[0].root.children = vec![swiping];
     let source = page_file(&project, &project.pages[0]).text;
@@ -712,7 +712,7 @@ fn page_view_exports_like_the_original_generator() {
     assert_eq!(source.matches("onPageChanged:").count(), 1);
     assert_eq!(source.matches("KeepAliveWidgetWrapper(").count(), 3);
     let mut sliding = view.clone();
-    sliding.props.page_view.expansion_factor = 1.0;
+    sliding.props.page_view_mut().expansion_factor = 1.0;
     project.pages[0].root.children = vec![sliding];
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("smooth_page_indicator.SlideEffect(") && !source.contains("expansionFactor"));
@@ -721,20 +721,20 @@ fn page_view_exports_like_the_original_generator() {
 
 #[test]
 fn scrollable_flex_widgets_export_like_the_original() {
-    assert!(Node::new(Kind::Column).props.scroll.primary && !Node::new(Kind::Column).props.scroll.scrollable);
+    assert!(Node::new(Kind::Column).props.scroll().primary && !Node::new(Kind::Column).props.scroll().scrollable);
     let mut project = Project::blank("Scroll");
     let mut column = Node::new(Kind::Column);
-    column.props.scroll.scrollable = true;
-    column.props.scroll.primary = false;
-    column.props.scroll.physics = crate::model::ScrollPhysics::Bouncing;
-    column.props.scroll.intrinsic = true;
+    column.props.scroll_mut().scrollable = true;
+    column.props.scroll_mut().primary = false;
+    column.props.scroll_mut().physics = crate::model::ScrollPhysics::Bouncing;
+    column.props.scroll_mut().intrinsic = true;
     column.children.push(Node::new(Kind::Text));
     let mut row = Node::new(Kind::Row);
-    row.props.scroll.scrollable = true;
+    row.props.scroll_mut().scrollable = true;
     row.children.push(Node::new(Kind::Text));
     let mut flex = Node::new(Kind::Flex);
-    flex.props.scroll.scrollable = true;
-    flex.props.scroll.physics = crate::model::ScrollPhysics::Never;
+    flex.props.scroll_mut().scrollable = true;
+    flex.props.scroll_mut().physics = crate::model::ScrollPhysics::Never;
     project.pages[0].root.children = vec![column, row, flex];
     let source = page_file(&project, &project.pages[0]).text;
     // generateInternalCodeFlex 0x4449f8.
@@ -744,9 +744,9 @@ fn scrollable_flex_widgets_export_like_the_original() {
     assert!(balanced(&source));
     // hasPrimaryScroll / hasPrimaryScrollDescendant (0x4ad9fc / 0x4ad5e0).
     let mut outer = Node::new(Kind::Column);
-    outer.props.scroll.scrollable = true;
+    outer.props.scroll_mut().scrollable = true;
     let mut inner = Node::new(Kind::Column);
-    inner.props.scroll.scrollable = true;
+    inner.props.scroll_mut().scrollable = true;
     outer.children.push(inner);
     let mut nested = Project::blank("Nested scroll");
     nested.pages[0].root.children.push(outer);
@@ -804,7 +804,7 @@ fn scroll_to_index_exports_like_the_original_generator() {
     project.app_state.push(items);
     let mut list = Node::new(Kind::ListView);
     list.children.push(Node::new(Kind::Text));
-    list.props.spacing = 8.0;
+    *list.props.spacing_mut() = 8.0;
     let mut value = Binding::new(Source::AppState, "items");
     value.ty = Some(VarType::String);
     list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
@@ -862,7 +862,7 @@ fn reorderable_lists_export_like_the_original_generator() {
         let mut value = Binding::new(Source::AppState, "items");
         value.ty = Some(VarType::String);
         list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
-        *list.props.list_view = crate::model::ListViewSettings { reorderable: true, drag_handle: handle, drag_component: grip_id, start_at_end, ..Default::default() };
+        *list.props.list_view_mut() = crate::model::ListViewSettings { reorderable: true, drag_handle: handle, drag_component: grip_id, start_at_end, ..Default::default() };
         list.flows.push(ActionFlow { trigger: Trigger::OnReorder, actions: vec![Action::NavigateBack] });
         list
     };
@@ -896,14 +896,14 @@ fn reorderable_lists_export_like_the_original_generator() {
     let reorderable = project.pages[0].root.children[0].clone();
     assert!(!crate::actions::supports_item_branch(&reorderable) && !crate::actions::can_scroll_to_index(&project, &reorderable));
     let mut free = reorderable.clone();
-    free.props.list_view.reorderable = false;
+    free.props.list_view_mut().reorderable = false;
     assert!(crate::actions::can_scroll_to_index(&project, &free));
-    free.props.list_view.start_at_end = true;
+    free.props.list_view_mut().start_at_end = true;
     assert!(!crate::actions::can_scroll_to_index(&project, &free));
     // A plain list that starts at its end gets a controller and the same jump.
     let mut log = Node::new(Kind::ListView);
     log.children.push(Node::new(Kind::Text));
-    log.props.list_view.start_at_end = true;
+    log.props.list_view_mut().start_at_end = true;
     let log_id = log.id;
     project.pages[0].root.children = vec![log];
     let source = page_file(&project, &project.pages[0]).text;
@@ -916,7 +916,7 @@ fn blur_hash_images_export_an_octo_image_placeholder() {
     // right/strips/image "Use Blur Hash" and the App's placeholder template.
     let mut project = Project::blank("Blur");
     let mut image = Node::new(Kind::Image);
-    image.props.image_path = "https://example.com/a.png".into();
+    *image.props.image_path_mut() = "https://example.com/a.png".into();
     image.props.spec.insert("blur_hash".into(), "true".into());
     image.props.spec.insert("blur_hash_string".into(), "LEHV6nWB2yk8".into());
     project.pages[0].root.children = vec![image];
@@ -936,8 +936,8 @@ fn list_separators_and_padding_follow_the_original_generator() {
     let list = |configure: &dyn Fn(&mut crate::model::ListViewSettings)| {
         let mut list = Node::new(Kind::ListView);
         list.children = vec![Node::new(Kind::Text), Node::new(Kind::Text)];
-        list.props.spacing = 8.0;
-        configure(&mut list.props.list_view);
+        *list.props.spacing_mut() = 8.0;
+        configure(list.props.list_view_mut());
         list
     };
     let source = |project: &Project, list: Node| {
@@ -968,10 +968,10 @@ fn list_separators_and_padding_follow_the_original_generator() {
     errors.pages[0].root.children = vec![list(&|lv| lv.separator = SeparatorType::Component)];
     app.open_project(errors.clone(), None);
     assert!(app.issues().iter().any(|i| i.0 == 2 && i.1 == "List View separator requires a component to be selected."));
-    errors.pages[0].root.children[0].props.list_view.separator_component = 7;
+    errors.pages[0].root.children[0].props.list_view_mut().separator_component = 7;
     app.open_project(errors.clone(), None);
     assert!(app.issues().iter().any(|i| i.1 == "ListView's separator is set to a non-existent component."));
-    errors.pages[0].root.children[0].props.list_view.reorderable = true;
+    errors.pages[0].root.children[0].props.list_view_mut().reorderable = true;
     app.open_project(errors, None);
     assert!(!app.issues().iter().any(|i| i.1.contains("separator")));
 }
@@ -981,7 +981,7 @@ fn list_scroll_triggers_export_like_the_original_generator() {
     let mut project = Project::blank("Scroll triggers");
     let mut list = Node::new(Kind::ListView);
     list.children.push(Node::new(Kind::Text));
-    list.props.list_view.start_at_end = true;
+    list.props.list_view_mut().start_at_end = true;
     let end = Action::ShowSnackBar { message: "end".into(), millis: 4000 };
     list.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: vec![end.clone()] });
     list.flows.push(ActionFlow { trigger: Trigger::OnScrolledToStart, actions: vec![end.clone()] });
@@ -1015,7 +1015,7 @@ fn list_action_inputs_follow_the_original() {
     let mut value = Binding::new(Source::AppState, "items");
     value.ty = Some(VarType::String);
     list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
-    list.props.list_view.reorderable = true;
+    list.props.list_view_mut().reorderable = true;
     // hierarchyItems 0x11ef2a0 / displayName 0x111d8dc / generateBaseVariableCode 0x110a230.
     assert_eq!(crate::actions::action_inputs(&list, Trigger::OnReorder), vec![("Reorderable ListView", "Old Index", "reorderableOldIndex"), ("Reorderable ListView", "New Index", "reorderableNewIndex")]);
     assert_eq!(crate::actions::action_inputs(&list, Trigger::OnScrolledToEnd).len(), 2);
@@ -1043,7 +1043,7 @@ fn list_action_inputs_follow_the_original() {
     let mut wrong = list.clone();
     wrong.flows[1].actions = wrong.flows[0].actions.clone();
     assert_eq!(crate::actions::action_input_errors(&wrong), vec!["Action input not valid for the current trigger type"]);
-    wrong.props.list_view.reorderable = false;
+    wrong.props.list_view_mut().reorderable = false;
     assert!(crate::actions::action_input_errors(&wrong).contains(&"ListView must be reorderable to use this action input"));
     let mut tap = Node::new(Kind::Button);
     tap.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "{{scrollMaxExtent}}".into(), millis: 4000 }] });
@@ -1227,7 +1227,7 @@ fn list_view_settings_report_the_original_errors() {
     let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
     let mut project = Project::blank("List errors");
     let mut list = Node::new(Kind::ListView).kids(vec![Node::new(Kind::Text)]);
-    *list.props.list_view = crate::model::ListViewSettings { reorderable: true, drag_handle: DragHandle::Custom, drag_component: 0, start_at_end: true, ..Default::default() };
+    *list.props.list_view_mut() = crate::model::ListViewSettings { reorderable: true, drag_handle: DragHandle::Custom, drag_component: 0, start_at_end: true, ..Default::default() };
     list.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
     project.pages[0].root.children = vec![list.clone()];
     app.open_project(project.clone(), None);
@@ -1235,7 +1235,7 @@ fn list_view_settings_report_the_original_errors() {
     for expected in ["Reorderable List View cannot use Infinite Scrolling.", "Start at End isn't supported on infinite-scrolling lists.", "Reorderable List View must have dynamic children.", "Custom drag handle requires a component to be selected."] {
         assert!(issues.iter().any(|i| i == expected), "missing {expected}");
     }
-    project.pages[0].root.children[0].props.list_view.drag_component = 42;
+    project.pages[0].root.children[0].props.list_view_mut().drag_component = 42;
     app.open_project(project.clone(), None);
     assert!(app.issues().iter().any(|i| i.1 == "ListView's drag handle is set to a non-existent component."));
     // The ListView gets "On Reorder" once it is reorderable.
@@ -1248,7 +1248,7 @@ fn list_view_settings_report_the_original_errors() {
     plain.pages[0].root.children[0].inspector.backend = None;
     plain.pages[0].root.children[0].inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(crate::bindings::Binding::new(crate::bindings::Source::AppState, "items")), max_items: 0 });
     assert_eq!(crate::actions::scroll_to_index_error(&call, &plain, &plain.pages[0].root), Some("Scroll To Index isn't supported on reorderable lists."));
-    plain.pages[0].root.children[0].props.list_view.reorderable = false;
+    plain.pages[0].root.children[0].props.list_view_mut().reorderable = false;
     assert_eq!(crate::actions::scroll_to_index_error(&call, &plain, &plain.pages[0].root), Some("A list can't use both Start at End and Scroll To Index."));
     plain.pages[0].root.children.push(Node::new(Kind::Button).on_tap(Action::Do(call)));
     assert_eq!(crate::actions::index_scroll_host(&plain, list.id).as_deref(), Some(plain.pages[0].root.children[1].display_name().as_str()));
@@ -1281,7 +1281,7 @@ fn scroll_to_index_reports_the_original_errors() {
 fn carousel_exports_like_the_original_generator() {
     // FFCarouselClass.defaultProto 0xee1010 and CarouselCodeGen.internalGenerateCode 0x422410.
     let carousel = Node::new(Kind::Carousel);
-    let c = &carousel.props.carousel;
+    let c = carousel.props.carousel();
     assert_eq!((c.initial_index, c.loop_items, c.center_items, c.auto_play, c.replay), (1, true, false, false, false));
     assert_eq!((c.auto_play_duration_ms, c.auto_play_delay_ms, c.vertical), (800, 4000, false));
     let mut project = Project::blank("Slides");
@@ -1293,8 +1293,8 @@ fn carousel_exports_like_the_original_generator() {
     assert!(source.contains("enableInfiniteScroll: true,") && source.contains("scrollDirection: Axis.horizontal,") && source.contains("autoPlay: false,"));
     assert!(!source.contains("autoPlayInterval") && balanced(&source));
     let mut auto = carousel.clone();
-    auto.props.carousel.auto_play = true;
-    auto.props.carousel.shrink_factor = 0.0;
+    auto.props.carousel_mut().auto_play = true;
+    auto.props.carousel_mut().shrink_factor = 0.0;
     project.pages[0].root.children = vec![auto];
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("autoPlayAnimationDuration: Duration(milliseconds: 800), autoPlayInterval: Duration(milliseconds: (800 + 4000)), autoPlayCurve: Curves.linear, pauseAutoPlayInFiniteScroll: true,"));
@@ -1338,14 +1338,14 @@ fn saved_tab_bars_become_tabs_and_pages() {
     let mut project = Project::blank("Old tabs");
     let mut bar = Node::new(Kind::TabBar);
     bar.children = vec![Node::new(Kind::Text), Node::new(Kind::Image)];
-    bar.props.options = vec!["First".into(), "Second".into(), "Third".into()];
+    *bar.props.options_mut() = vec!["First".into(), "Second".into(), "Third".into()];
     project.pages[0].root.children.push(bar);
     crate::extra::upgrade_tab_bars(&mut project);
     let bar = &project.pages[0].root.children[0];
     let (tabs, pages) = crate::model::tab_bar_parts(bar);
-    assert_eq!(tabs.iter().map(|t| t.props.text.as_str()).collect::<Vec<_>>(), ["First", "Second", "Third"]);
+    assert_eq!(tabs.iter().map(|t| t.props.text().as_str()).collect::<Vec<_>>(), ["First", "Second", "Third"]);
     assert_eq!(pages.iter().map(|p| p.children[0].kind).collect::<Vec<_>>(), [Kind::Text, Kind::Image, Kind::Column]);
-    assert!(bar.props.options.is_empty());
+    assert!(bar.props.options().is_empty());
 }
 
 #[test]
@@ -1353,21 +1353,21 @@ fn saved_rich_text_spans_become_span_widgets() {
     let mut project = Project::blank("Old");
     let mut rich = Node::new(Kind::RichText);
     rich.children.clear();
-    rich.props.options = vec!["Hello ".into(), "World".into()];
-    rich.props.color = ColorRef::theme("Primary");
+    *rich.props.options_mut() = vec!["Hello ".into(), "World".into()];
+    *rich.props.color_mut() = ColorRef::theme("Primary");
     project.pages[0].root.children.push(rich);
     crate::extra::upgrade_rich_text_spans(&mut project);
     let rich = &project.pages[0].root.children[0];
-    assert!(rich.props.options.is_empty() && rich.props.color == ColorRef::None);
+    assert!(rich.props.options().is_empty() && *rich.props.color() == ColorRef::None);
     assert_eq!(rich.children.len(), 2);
-    assert!(!rich.children[0].props.bold && rich.children[1].props.bold);
-    assert_eq!(rich.children[1].props.color, ColorRef::theme("Primary"));
+    assert!(!rich.children[0].props.bold() && rich.children[1].props.bold());
+    assert_eq!(*rich.children[1].props.color(), ColorRef::theme("Primary"));
 }
 
 #[test]
 fn empty_spaced_layout_exports_a_typed_widget_list() {
     let mut project = Project::blank("Empty");
-    project.pages[0].root.props.spacing = 8.0;
+    *project.pages[0].root.props.spacing_mut() = 8.0;
     let source = page_file(&project, &project.pages[0]).text;
     assert!(source.contains("children: <Widget>["));
     assert!(source.contains("].divide(SizedBox(height: 8.0))"));

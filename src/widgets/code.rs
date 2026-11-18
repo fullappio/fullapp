@@ -63,7 +63,7 @@ impl Gen<'_> {
     /// component by name (an imported widget-property parameter, typed String) can't become
     /// IconData in Dart, so the generated widget keeps the icon set on it.
     pub(crate) fn icon_code(&self, p: &Props) -> String {
-        self.bound_icon(p, "icon", &p.icon)
+        self.bound_icon(p, "icon", p.icon())
     }
 
     /// The IconData of the icon `name` or of the variable on `key`, as `icon_code` (an icon from a String variable
@@ -79,12 +79,12 @@ impl Gen<'_> {
         let corners: Option<Vec<f32>> = p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4);
         let corner_bound = crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
         if corners.is_some() || corner_bound {
-            let v = corners.unwrap_or_else(|| vec![p.radius; 4]);
+            let v = corners.unwrap_or_else(|| vec![p.radius(); 4]);
             let names = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
             let parts: Vec<String> = (0..4).map(|i| format!("{}: Radius.circular({:.1})", names[i], self.number(p, crate::right::RADIUS_KEYS[i], v[i]))).collect();
             format!("BorderRadius.only({})", parts.join(", "))
         } else {
-            format!("BorderRadius.circular({:.1})", self.number(p, "radius", p.radius))
+            format!("BorderRadius.circular({:.1})", self.number(p, "radius", p.radius()))
         }
     }
 
@@ -150,13 +150,13 @@ impl Gen<'_> {
     /// spacing, line height, shadows) over a theme style, as the Text arm writes it.
     pub(crate) fn text_style_code(&self, p: &Props, base: &str) -> String {
         let mut extra = String::new();
-        if p.color != ColorRef::None || p.bindings.contains_key("color") { extra.push_str(&format!("color: {}, ", self.bound_color(p, "color", &p.color))); }
-        if p.font_size > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!("fontSize: {:.1}, ", self.number(p, "font_size", p.font_size))); }
-        let b = &p.button;
-        if p.bold { extra.push_str("fontWeight: FontWeight.w600, "); } else if b.font_weight != 400 && b.font_weight != 0 { extra.push_str(&format!("fontWeight: FontWeight.w{}, ", b.font_weight)); }
+        if *p.color() != ColorRef::None || p.bindings.contains_key("color") { extra.push_str(&format!("color: {}, ", self.bound_color(p, "color", p.color()))); }
+        if p.font_size() > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!("fontSize: {:.1}, ", self.number(p, "font_size", p.font_size()))); }
+        let b = p.button();
+        if p.bold() { extra.push_str("fontWeight: FontWeight.w600, "); } else if b.font_weight != 400 && b.font_weight != 0 { extra.push_str(&format!("fontWeight: FontWeight.w{}, ", b.font_weight)); }
         if !b.font_family.is_empty() { extra.push_str(&format!("fontFamily: '{}', ", b.font_family.replace('\'', ""))); }
-        if p.italic { extra.push_str("fontStyle: FontStyle.italic, "); }
-        match (p.underline, b.strikethrough) {
+        if p.italic() { extra.push_str("fontStyle: FontStyle.italic, "); }
+        match (p.underline(), b.strikethrough) {
             (true, true) => extra.push_str("decoration: TextDecoration.combine([TextDecoration.underline, TextDecoration.lineThrough]), "),
             (true, false) => extra.push_str("decoration: TextDecoration.underline, "),
             (false, true) => extra.push_str("decoration: TextDecoration.lineThrough, "),

@@ -42,7 +42,7 @@ mod tests {
         Node::new(Kind::Container).with(|p| {
             p.width = w;
             p.height = h;
-            p.fill = ColorRef::theme(color);
+            *p.fill_mut() = ColorRef::theme(color);
         })
     }
 
@@ -52,8 +52,8 @@ mod tests {
 
     fn text(t: &str, style: &str) -> Node {
         Node::new(Kind::Text).with(|p| {
-            p.text = t.into();
-            p.style = style.into();
+            *p.text_mut() = t.into();
+            *p.style_mut() = style.into();
         })
     }
 
@@ -72,11 +72,11 @@ mod tests {
     }
 
     fn row(main: MainAxis, cross: CrossAxis, children: Vec<Node>) -> Node {
-        layout(Kind::Row, children, |p| { p.main_axis = main; p.cross_axis = cross; })
+        layout(Kind::Row, children, |p| { *p.main_axis_mut() = main; *p.cross_axis_mut() = cross; })
     }
 
     fn column(main: MainAxis, cross: CrossAxis, children: Vec<Node>) -> Node {
-        layout(Kind::Column, children, |p| { p.main_axis = main; p.cross_axis = cross; })
+        layout(Kind::Column, children, |p| { *p.main_axis_mut() = main; *p.cross_axis_mut() = cross; })
     }
 
     fn flexed(mut n: Node, flex: u32) -> Node {
@@ -133,7 +133,7 @@ mod tests {
     }
 
     fn scrolling(mut n: Node) -> Node {
-        n.props.scroll.scrollable = true;
+        n.props.scroll_mut().scrollable = true;
         n
     }
 
@@ -156,15 +156,15 @@ mod tests {
             c("flex_row", "main_space_around", s, row(MainAxis::SpaceAround, CrossAxis::Center, three())),
             c("flex_row", "cross_center", s, row(MainAxis::Start, CrossAxis::Center, uneven())),
             c("flex_row", "cross_stretch", s, row(MainAxis::Start, CrossAxis::Stretch, vec![b(40.0, 30.0, "Primary"), auto("Secondary").with(|p| { p.width = 40.0; p.width_mode = SizeMode::Fixed; }), b(40.0, 45.0, "Tertiary")])),
-            c("flex_row", "min_size", s, column(MainAxis::Center, CrossAxis::Center, vec![min_size(row(MainAxis::Start, CrossAxis::Center, three()).with(|p| p.spacing = 6.0))])),
+            c("flex_row", "min_size", s, column(MainAxis::Center, CrossAxis::Center, vec![min_size(row(MainAxis::Start, CrossAxis::Center, three()).with(|p| *p.spacing_mut() = 6.0))])),
             c("flex_row", "flexible", s, row(MainAxis::Start, CrossAxis::Start, vec![b(40.0, 40.0, "Primary"), flexible(b(50.0, 40.0, "Secondary"), 1), flexible(b(300.0, 40.0, "Tertiary"), 1)])),
             c("flex_row", "flex_mix", s, row(MainAxis::Start, CrossAxis::End,
                 vec![flexed(b(10.0, 30.0, "Primary"), 1), b(30.0, 50.0, "Secondary"), flexible(b(20.0, 40.0, "Tertiary"), 2), flexed(b(10.0, 20.0, "Alternate"), 3)])),
-            c("flex_row", "spacing_between", s, row(MainAxis::SpaceBetween, CrossAxis::Start, three()).with(|p| p.spacing = 20.0)),
+            c("flex_row", "spacing_between", s, row(MainAxis::SpaceBetween, CrossAxis::Start, three()).with(|p| *p.spacing_mut() = 20.0)),
             c("flex_row", "align_self", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), aligned(b(40.0, 40.0, "Secondary"), "0,1"), b(40.0, 40.0, "Tertiary")])),
             c("flex_row", "intrinsic_stretch", s, {
                 let mut r = row(MainAxis::Start, CrossAxis::Stretch, vec![b(40.0, 30.0, "Primary"), b(40.0, 60.0, "Secondary"), auto("Tertiary").with(|p| { p.width = 40.0; p.width_mode = SizeMode::Fixed; })]);
-                r.props.scroll.intrinsic = true;
+                r.props.scroll_mut().intrinsic = true;
                 r
             }),
             c("flex_row", "nested", s, column(MainAxis::Start, CrossAxis::Stretch, vec![
@@ -183,44 +183,44 @@ mod tests {
                 vec![flexed(b(40.0, 10.0, "Primary"), 1), b(60.0, 30.0, "Secondary"), flexible(b(80.0, 20.0, "Tertiary"), 2), flexed(b(100.0, 10.0, "Alternate"), 1)])),
             c("flex_column", "fill_width", s, column(MainAxis::Start, CrossAxis::Center, vec![
                 b(0.0, 40.0, "Primary").with(|p| p.width_mode = SizeMode::Fill), b(60.0, 40.0, "Secondary")])),
-            c("flex_column", "spacing_between", s, column(MainAxis::SpaceBetween, CrossAxis::End, three()).with(|p| p.spacing = 10.0)),
+            c("flex_column", "spacing_between", s, column(MainAxis::SpaceBetween, CrossAxis::End, three()).with(|p| *p.spacing_mut() = 10.0)),
             c("flex_column", "nested", s, row(MainAxis::Start, CrossAxis::Stretch, vec![
                 column(MainAxis::End, CrossAxis::Center, uneven()),
                 column(MainAxis::Center, CrossAxis::End, three()),
                 column(MainAxis::SpaceAround, CrossAxis::Start, uneven()),
             ])),
             // Flex (a Row or a Column chosen by Is Horizontal)
-            c("flex", "horizontal", s, layout(Kind::Flex, three(), |p| { p.flex_horizontal = true; p.main_axis = MainAxis::SpaceBetween; p.cross_axis = CrossAxis::Center; })),
-            c("flex", "vertical", s, layout(Kind::Flex, three(), |p| { p.main_axis = MainAxis::Center; p.cross_axis = CrossAxis::End; })),
+            c("flex", "horizontal", s, layout(Kind::Flex, three(), |p| { *p.flex_horizontal_mut() = true; *p.main_axis_mut() = MainAxis::SpaceBetween; *p.cross_axis_mut() = CrossAxis::Center; })),
+            c("flex", "vertical", s, layout(Kind::Flex, three(), |p| { *p.main_axis_mut() = MainAxis::Center; *p.cross_axis_mut() = CrossAxis::End; })),
             // Stack: children placed by their own Align (the export has no Positioned), a sized Stack, a filling child.
             c("stack_align", "aligned_children", s, layout(Kind::Stack, vec![
                 b(160.0, 100.0, "Alternate"), aligned(b(40.0, 30.0, "Primary"), "1,1"), aligned(b(40.0, 30.0, "Secondary"), "-1,1"),
-            ], |p| p.align = Align9::TOP_LEFT)),
+            ], |p| *p.align_mut() = Align9::TOP_LEFT)),
             c("stack_align", "sized", s, layout(Kind::Stack, vec![b(60.0, 40.0, "Primary"), aligned(b(30.0, 30.0, "Secondary"), "1,-1")], |p| {
-                p.align = Align9::CENTER;
+                *p.align_mut() = Align9::CENTER;
                 p.width_mode = SizeMode::Fixed;
                 p.width = 200.0;
                 p.height_mode = SizeMode::Fixed;
                 p.height = 120.0;
             })),
-            c("stack_align", "fill_child", s, layout(Kind::Stack, vec![fill("Alternate"), b(60.0, 40.0, "Primary")], |p| p.align = Align9 { x: 1, y: 1 })),
+            c("stack_align", "fill_child", s, layout(Kind::Stack, vec![fill("Alternate"), b(60.0, 40.0, "Primary")], |p| *p.align_mut() = Align9 { x: 1, y: 1 })),
             // Wrap
             c("wrap", "start", s, wrap(six(false), |_| {})),
-            c("wrap", "center", s, wrap(six(false), |p| p.form.wrap_alignment = "Center".into())),
-            c("wrap", "end", s, wrap(six(false), |p| p.form.wrap_alignment = "End".into())),
-            c("wrap", "space_between", s, wrap(six(false), |p| p.form.wrap_alignment = "Space Between".into())),
-            c("wrap", "space_evenly", s, wrap(six(false), |p| p.form.wrap_alignment = "Space Evenly".into())),
-            c("wrap", "cross_center", s, wrap(six(true), |p| { p.form.wrap_cross = "Center".into(); p.form.run_spacing = 12.0; })),
-            c("wrap", "cross_end", s, wrap(six(true), |p| { p.form.wrap_cross = "End".into(); p.spacing = 4.0; })),
-            c("wrap", "vertical", s, wrap(six(false), |p| { p.form.wrap_vertical = true; p.form.run_spacing = 10.0; })),
+            c("wrap", "center", s, wrap(six(false), |p| p.form_mut().wrap_alignment = "Center".into())),
+            c("wrap", "end", s, wrap(six(false), |p| p.form_mut().wrap_alignment = "End".into())),
+            c("wrap", "space_between", s, wrap(six(false), |p| p.form_mut().wrap_alignment = "Space Between".into())),
+            c("wrap", "space_evenly", s, wrap(six(false), |p| p.form_mut().wrap_alignment = "Space Evenly".into())),
+            c("wrap", "cross_center", s, wrap(six(true), |p| { p.form_mut().wrap_cross = "Center".into(); p.form_mut().run_spacing = 12.0; })),
+            c("wrap", "cross_end", s, wrap(six(true), |p| { p.form_mut().wrap_cross = "End".into(); *p.spacing_mut() = 4.0; })),
+            c("wrap", "vertical", s, wrap(six(false), |p| { p.form_mut().wrap_vertical = true; p.form_mut().run_spacing = 10.0; })),
             // Container: constraints, padding, alignment, border
-            c("box", "max_constraints", s, auto("Primary").with(|p| { p.container.max_width = 120.0; p.container.max_height = 80.0; })),
+            c("box", "max_constraints", s, auto("Primary").with(|p| { p.container_mut().max_width = 120.0; p.container_mut().max_height = 80.0; })),
             c("box", "min_constraints", s, row(MainAxis::Start, CrossAxis::Start, vec![
-                with_child(auto("Alternate").with(|p| { p.container.min_width = 100.0; p.container.min_height = 60.0; }), b(40.0, 20.0, "Primary"))])),
-            c("box", "padding_align", s, with_child(b(180.0, 120.0, "Alternate").with(|p| { p.padding = [10.0, 20.0, 30.0, 5.0]; p.align = Align9 { x: 1, y: 1 }; }), b(40.0, 30.0, "Primary"))),
+                with_child(auto("Alternate").with(|p| { p.container_mut().min_width = 100.0; p.container_mut().min_height = 60.0; }), b(40.0, 20.0, "Primary"))])),
+            c("box", "padding_align", s, with_child(b(180.0, 120.0, "Alternate").with(|p| { p.padding = [10.0, 20.0, 30.0, 5.0]; *p.align_mut() = Align9 { x: 1, y: 1 }; }), b(40.0, 30.0, "Primary"))),
             c("box", "border_padding", s, with_child(b(160.0, 100.0, "Secondary Background").with(|p| {
-                p.border_width = 6.0;
-                p.border_color = ColorRef::theme("Primary Text");
+                *p.border_width_mut() = 6.0;
+                *p.border_color_mut() = ColorRef::theme("Primary Text");
                 p.padding = [10.0; 4];
             }), fill("Primary"))),
             c("box", "fill_width", s, column(MainAxis::Start, CrossAxis::Start, vec![b(0.0, 50.0, "Primary").with(|p| p.width_mode = SizeMode::Fill), b(60.0, 40.0, "Secondary")])),
@@ -231,15 +231,15 @@ mod tests {
             c("divider", "in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(80.0, 30.0, "Primary"), divider(|_| {}), b(80.0, 30.0, "Secondary")])),
             c("divider", "in_column_indent", s, column(MainAxis::Start, CrossAxis::Start, vec![b(80.0, 30.0, "Primary"), divider(|p| {
                 p.height = 30.0;
-                p.border_width = 4.0;
-                p.form.indent = Some(20.0);
-                p.form.end_indent = Some(40.0);
+                *p.border_width_mut() = 4.0;
+                p.form_mut().indent = Some(20.0);
+                p.form_mut().end_indent = Some(40.0);
             }), b(80.0, 30.0, "Secondary")])),
             c("divider", "in_row", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), divider(|_| {}), b(40.0, 40.0, "Secondary")])),
-            c("divider", "in_row_line_width", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), divider(|p| p.form.line_width = Some(60.0)), b(40.0, 40.0, "Secondary")])),
+            c("divider", "in_row_line_width", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), divider(|p| p.form_mut().line_width = Some(60.0)), b(40.0, 40.0, "Secondary")])),
             c("divider", "vertical_in_row", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), Node::new(Kind::VerticalDivider), b(40.0, 40.0, "Secondary")])),
             c("divider", "vertical_in_column", s, column(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 30.0, "Primary"),
-                Node::new(Kind::VerticalDivider).with(|p| { p.height = 50.0; p.border_width = 6.0; p.form.line_width = Some(30.0); }), b(40.0, 30.0, "Secondary")])),
+                Node::new(Kind::VerticalDivider).with(|p| { p.height = 50.0; *p.border_width_mut() = 6.0; p.form_mut().line_width = Some(30.0); }), b(40.0, 30.0, "Secondary")])),
             // Spacer
             c("spacer", "in_row", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), spacer(1), b(40.0, 40.0, "Secondary")])),
             c("spacer", "row_flex", s, row(MainAxis::Start, CrossAxis::Center, vec![b(40.0, 40.0, "Primary"), spacer(1), b(40.0, 40.0, "Secondary"), spacer(2), b(40.0, 40.0, "Tertiary")])),
@@ -250,10 +250,10 @@ mod tests {
             c("scroll", "row", s, scrolling(row(MainAxis::Start, CrossAxis::Center, (0..5).map(|i| b(70.0, 40.0, ["Primary", "Secondary", "Tertiary"][i % 3])).collect()))),
             c("scroll", "nested", s, scrolling(column(MainAxis::Start, CrossAxis::Start, vec![
                 b(200.0, 40.0, "Alternate"),
-                scrolling(row(MainAxis::Start, CrossAxis::Center, (0..4).map(|i| b(80.0, 50.0, ["Primary", "Secondary", "Tertiary"][i % 3])).collect()).with(|p| p.spacing = 8.0)),
+                scrolling(row(MainAxis::Start, CrossAxis::Center, (0..4).map(|i| b(80.0, 50.0, ["Primary", "Secondary", "Tertiary"][i % 3])).collect()).with(|p| *p.spacing_mut() = 8.0)),
                 b(200.0, 60.0, "Alternate"),
                 b(200.0, 60.0, "Tertiary"),
-            ]).with(|p| p.spacing = 10.0))),
+            ]).with(|p| *p.spacing_mut() = 10.0))),
         ]
     }
 
@@ -268,16 +268,16 @@ mod tests {
         vec![
             // Container
             c("container", "size", s, boxed(120.0, 80.0, "Primary")),
-            c("container", "fill_custom", s, boxed(100.0, 60.0, "Primary").with(|p| p.fill = custom(0x2E7D32))),
-            c("container", "radius", s, boxed(140.0, 90.0, "Primary").with(|p| p.radius = 16.0)),
+            c("container", "fill_custom", s, boxed(100.0, 60.0, "Primary").with(|p| *p.fill_mut() = custom(0x2E7D32))),
+            c("container", "radius", s, boxed(140.0, 90.0, "Primary").with(|p| *p.radius_mut() = 16.0)),
             c("container", "border", s, boxed(140.0, 90.0, "Secondary Background").with(|p| {
-                p.border_width = 4.0;
-                p.border_color = ColorRef::theme("Primary Text");
+                *p.border_width_mut() = 4.0;
+                *p.border_color_mut() = ColorRef::theme("Primary Text");
             })),
             c("container", "border_radius", s, boxed(140.0, 90.0, "Secondary").with(|p| {
-                p.border_width = 3.0;
-                p.border_color = ColorRef::theme("Primary");
-                p.radius = 20.0;
+                *p.border_width_mut() = 3.0;
+                *p.border_color_mut() = ColorRef::theme("Primary");
+                *p.radius_mut() = 20.0;
             })),
             c("container", "padding_child", s, {
                 let mut n = boxed(160.0, 100.0, "Tertiary").with(|p| p.padding = [24.0, 16.0, 8.0, 32.0]);
@@ -285,12 +285,12 @@ mod tests {
                 n
             }),
             c("container", "align_child", s, {
-                let mut n = boxed(180.0, 120.0, "Alternate").with(|p| p.align = Align9 { x: 1, y: 1 });
+                let mut n = boxed(180.0, 120.0, "Alternate").with(|p| *p.align_mut() = Align9 { x: 1, y: 1 });
                 n.children.push(boxed(40.0, 40.0, "Primary"));
                 n
             }),
-            c("container", "shadow", s, around(boxed(120.0, 80.0, "Secondary Background").with(|p| { p.radius = 12.0; p.elevation = 4.0; }))),
-            c("container", "circle", s, boxed(100.0, 100.0, "Secondary").with(|p| p.circular = true)),
+            c("container", "shadow", s, around(boxed(120.0, 80.0, "Secondary Background").with(|p| { *p.radius_mut() = 12.0; *p.elevation_mut() = 4.0; }))),
+            c("container", "circle", s, boxed(100.0, 100.0, "Secondary").with(|p| *p.circular_mut() = true)),
             // Padding and Align (the common props: the Padding and Align around a widget)
             c("common", "padding_text", s, layout(Kind::Column, vec![text("Padded text", "Body Medium").with(|p| p.padding = [20.0, 12.0, 0.0, 0.0])], |_| {})),
             c("common", "padding_row", s, row(MainAxis::Start, CrossAxis::Center, three()).with(|p| p.padding = [16.0, 24.0, 16.0, 0.0])),
@@ -303,7 +303,7 @@ mod tests {
             c("row", "main_space_evenly", s, row(MainAxis::SpaceEvenly, CrossAxis::Center, three())),
             c("row", "cross_start", s, row(MainAxis::Start, CrossAxis::Start, uneven())),
             c("row", "cross_end", s, row(MainAxis::Start, CrossAxis::End, uneven())),
-            c("row", "spacing", s, row(MainAxis::Start, CrossAxis::Center, three()).with(|p| p.spacing = 12.0)),
+            c("row", "spacing", s, row(MainAxis::Start, CrossAxis::Center, three()).with(|p| *p.spacing_mut() = 12.0)),
             c("row", "expanded", s, row(MainAxis::Start, CrossAxis::Center,
                 vec![boxed(40.0, 40.0, "Primary"), flexed(boxed(100.0, 40.0, "Secondary"), 1), flexed(boxed(100.0, 40.0, "Tertiary"), 2)])),
             // Column
@@ -312,39 +312,39 @@ mod tests {
             c("column", "main_space_around", s, column(MainAxis::SpaceAround, CrossAxis::Start, three())),
             c("column", "cross_center", s, column(MainAxis::Start, CrossAxis::Center, uneven())),
             c("column", "cross_end", s, column(MainAxis::Start, CrossAxis::End, uneven())),
-            c("column", "spacing", s, column(MainAxis::Start, CrossAxis::Start, three()).with(|p| p.spacing = 10.0)),
+            c("column", "spacing", s, column(MainAxis::Start, CrossAxis::Start, three()).with(|p| *p.spacing_mut() = 10.0)),
             c("column", "expanded", s, column(MainAxis::Start, CrossAxis::Start,
                 vec![boxed(80.0, 30.0, "Primary"), flexed(boxed(80.0, 100.0, "Secondary"), 1), flexed(boxed(80.0, 100.0, "Tertiary"), 2)])),
             // Stack
-            c("stack", "top_left", s, layout(Kind::Stack, vec![boxed(160.0, 100.0, "Alternate"), boxed(60.0, 40.0, "Primary")], |p| p.align = Align9::TOP_LEFT)),
-            c("stack", "center", s, layout(Kind::Stack, vec![boxed(160.0, 100.0, "Alternate"), boxed(60.0, 40.0, "Primary")], |p| p.align = Align9::CENTER)),
-            c("stack", "bottom_end", s, layout(Kind::Stack, vec![boxed(160.0, 100.0, "Alternate"), boxed(60.0, 40.0, "Primary")], |p| p.align = Align9 { x: 1, y: 1 })),
+            c("stack", "top_left", s, layout(Kind::Stack, vec![boxed(160.0, 100.0, "Alternate"), boxed(60.0, 40.0, "Primary")], |p| *p.align_mut() = Align9::TOP_LEFT)),
+            c("stack", "center", s, layout(Kind::Stack, vec![boxed(160.0, 100.0, "Alternate"), boxed(60.0, 40.0, "Primary")], |p| *p.align_mut() = Align9::CENTER)),
+            c("stack", "bottom_end", s, layout(Kind::Stack, vec![boxed(160.0, 100.0, "Alternate"), boxed(60.0, 40.0, "Primary")], |p| *p.align_mut() = Align9 { x: 1, y: 1 })),
             // Text
             c("text", "body_medium", s, text("Hello World", "Body Medium")),
             c("text", "label_small", s, text("Label small, muted", "Label Small")),
             c("text", "title_large", s, text("Title Large", "Title Large")),
             c("text", "headline_medium", wide, text("Headline Medium", "Headline Medium")),
             c("text", "sizes", s, layout(Kind::Column, vec![
-                text("Size 10", "Body Medium").with(|p| p.font_size = 10.0),
-                text("Size 18", "Body Medium").with(|p| p.font_size = 18.0),
-                text("Size 28", "Body Medium").with(|p| p.font_size = 28.0),
+                text("Size 10", "Body Medium").with(|p| *p.font_size_mut() = 10.0),
+                text("Size 18", "Body Medium").with(|p| *p.font_size_mut() = 18.0),
+                text("Size 28", "Body Medium").with(|p| *p.font_size_mut() = 28.0),
             ], |_| {})),
             c("text", "weights", s, layout(Kind::Column, vec![
                 text("Regular 400", "Body Large"),
-                text("SemiBold 600", "Body Large").with(|p| p.button.font_weight = 600),
-                text("Bold 700", "Body Large").with(|p| p.button.font_weight = 700),
-                text("Bold switch", "Body Large").with(|p| p.bold = true),
+                text("SemiBold 600", "Body Large").with(|p| p.button_mut().font_weight = 600),
+                text("Bold 700", "Body Large").with(|p| p.button_mut().font_weight = 700),
+                text("Bold switch", "Body Large").with(|p| *p.bold_mut() = true),
             ], |_| {})),
-            c("text", "align_center", s, column(MainAxis::Start, CrossAxis::Stretch, vec![text(LONG, "Body Medium").with(|p| p.text_align = TextAlignment::Center)])),
-            c("text", "align_end", s, column(MainAxis::Start, CrossAxis::Stretch, vec![text(LONG, "Body Medium").with(|p| p.text_align = TextAlignment::End)])),
+            c("text", "align_center", s, column(MainAxis::Start, CrossAxis::Stretch, vec![text(LONG, "Body Medium").with(|p| *p.text_align_mut() = TextAlignment::Center)])),
+            c("text", "align_end", s, column(MainAxis::Start, CrossAxis::Stretch, vec![text(LONG, "Body Medium").with(|p| *p.text_align_mut() = TextAlignment::End)])),
             c("text", "wrap", s, {
-                let mut n = boxed(180.0, 140.0, "Secondary Background").with(|p| p.align = Align9::TOP_LEFT);
+                let mut n = boxed(180.0, 140.0, "Secondary Background").with(|p| *p.align_mut() = Align9::TOP_LEFT);
                 n.children.push(text(LONG, "Body Medium"));
                 n
             }),
             c("text", "max_lines_ellipsis", s, {
-                let mut n = boxed(180.0, 140.0, "Secondary Background").with(|p| p.align = Align9::TOP_LEFT);
-                n.children.push(text(LONG, "Body Medium").with(|p| { p.max_lines = 2; p.text_overflow = Some(TextOverflowMode::Ellipsis); }));
+                let mut n = boxed(180.0, 140.0, "Secondary Background").with(|p| *p.align_mut() = Align9::TOP_LEFT);
+                n.children.push(text(LONG, "Body Medium").with(|p| { *p.max_lines_mut() = 2; *p.text_overflow_mut() = Some(TextOverflowMode::Ellipsis); }));
                 n
             }),
         ].into_iter().chain(layout_cases()).collect()
@@ -372,17 +372,17 @@ mod tests {
         for n in all {
             let hidden: Vec<&Node> = match n.kind {
                 Kind::PageView => {
-                    let shown = (n.props.page_view.initial_index as usize).min(n.children.len().saturating_sub(1));
+                    let shown = (n.props.page_view().initial_index as usize).min(n.children.len().saturating_sub(1));
                     n.children.iter().enumerate().filter(|(i, _)| *i != shown).map(|(_, c)| c).collect()
                 }
                 Kind::TabBar => {
                     let (_, pages) = crate::model::tab_bar_parts(n);
-                    let shown = (n.props.tab_bar.initial_index as usize).min(pages.len().saturating_sub(1));
+                    let shown = (n.props.tab_bar().initial_index as usize).min(pages.len().saturating_sub(1));
                     pages.into_iter().enumerate().filter(|(i, _)| *i != shown).map(|(_, c)| c).collect()
                 }
                 // `PageView(viewportFraction:)` builds the pages that meet the view, the shown one centred (no cache).
                 Kind::Carousel => {
-                    let c = &n.props.carousel;
+                    let c = n.props.carousel();
                     let count = n.children.len();
                     let shown = (c.initial_index as usize).min(count.saturating_sub(1));
                     let f = c.viewport_fraction as f64;
@@ -435,91 +435,91 @@ mod tests {
         let s = [240.0, 160.0];
         let b = |w, h, color| boxed(w, h, color);
         let top = |children| column(MainAxis::Start, CrossAxis::Start, children);
-        let icon = |size: f32| Node::new(Kind::Icon).with(|p| p.icon_size = size);
+        let icon = |size: f32| Node::new(Kind::Icon).with(|p| *p.icon_size_mut() = size);
         let icon_button = |f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::IconButton).with(f);
         let toggle = |f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::ToggleIcon).with(f);
         let button = |f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::Button).with(f);
         let card = |child: Node, f: &dyn Fn(&mut crate::model::Props)| with_child(Node::new(Kind::Card).with(f), child);
-        let span = |t: &str, style: &str, f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::RichTextSpan).with(|p| { p.text = t.into(); p.style = style.into(); f(p); });
+        let span = |t: &str, style: &str, f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::RichTextSpan).with(|p| { *p.text_mut() = t.into(); *p.style_mut() = style.into(); f(p); });
         let rich = |spans: Vec<Node>, f: &dyn Fn(&mut crate::model::Props)| layout(Kind::RichText, spans, f);
         let badge = |child: Option<Node>, f: &dyn Fn(&mut crate::model::Props)| { let mut n = Node::new(Kind::Badge).with(f); n.children = child.into_iter().collect(); n };
-        let image = |path: &str, f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::Image).with(|p| { p.image_path = path.into(); f(p); });
+        let image = |path: &str, f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::Image).with(|p| { *p.image_path_mut() = path.into(); f(p); });
         let auto_size = |p: &mut crate::model::Props| { p.width_mode = SizeMode::Auto; p.height_mode = SizeMode::Auto; };
         let wrapper = |kind: Kind, child: Option<Node>, f: &dyn Fn(&mut crate::model::Props)| { let mut n = Node::new(kind).with(f); n.children = child.into_iter().collect(); n };
         vec![
             // Icon: SizedBox(size) › Center › glyph.
             c("icon", "sizes", s, top(vec![icon(24.0), icon(40.0).with(|p| p.padding = [8.0; 4]), icon(16.0)])),
-            c("icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![icon(16.0), icon(32.0), icon(48.0).with(|p| p.color = ColorRef::theme("Primary"))])),
-            c("icon", "centered", s, column(MainAxis::Center, CrossAxis::Center, vec![icon(36.0).with(|p| p.icon = "favorite".into())])),
+            c("icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![icon(16.0), icon(32.0), icon(48.0).with(|p| *p.color_mut() = ColorRef::theme("Primary"))])),
+            c("icon", "centered", s, column(MainAxis::Center, CrossAxis::Center, vec![icon(36.0).with(|p| *p.icon_mut() = "favorite".into())])),
             // IconButton (FlutterFlowIconButton): Material › InkWell › SizedBox(buttonSize) › Center › Icon.
             c("icon_button", "default", s, top(vec![icon_button(&|_| {})])),
-            c("icon_button", "large_border", s, top(vec![icon_button(&|p| { p.width = 64.0; p.icon_size = 32.0; p.radius = 32.0; p.border_color = ColorRef::theme("Primary Text"); p.border_width = 2.0; })])),
+            c("icon_button", "large_border", s, top(vec![icon_button(&|p| { p.width = 64.0; *p.icon_size_mut() = 32.0; *p.radius_mut() = 32.0; *p.border_color_mut() = ColorRef::theme("Primary Text"); *p.border_width_mut() = 2.0; })])),
             c("icon_button", "percent", s, top(vec![icon_button(&|p| { p.width = 25.0; p.spec.insert("width_unit".into(), "%".into()); })])),
-            c("icon_button", "row", s, row(MainAxis::SpaceEvenly, CrossAxis::Center, vec![icon_button(&|_| {}), icon_button(&|p| { p.width = 30.0; p.icon_size = 20.0; }), icon_button(&|p| p.width = 50.0)])),
+            c("icon_button", "row", s, row(MainAxis::SpaceEvenly, CrossAxis::Center, vec![icon_button(&|_| {}), icon_button(&|p| { p.width = 30.0; *p.icon_size_mut() = 20.0; }), icon_button(&|p| p.width = 50.0)])),
             // ToggleIcon (Material's IconButton, M3): InputPadding(48) › ConstrainedBox(min 40) › Padding(8) › Icon.
-            c("toggle_icon", "on", s, top(vec![toggle(&|p| p.checked = true)])),
-            c("toggle_icon", "off_small", s, top(vec![toggle(&|p| p.form.off_icon_size = Some(18.0))])),
-            c("toggle_icon", "large", s, top(vec![toggle(&|p| { p.checked = true; p.icon_size = 40.0; })])),
-            c("toggle_icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![toggle(&|_| {}), toggle(&|p| p.checked = true), b(40.0, 30.0, "Primary")])),
+            c("toggle_icon", "on", s, top(vec![toggle(&|p| *p.checked_mut() = true)])),
+            c("toggle_icon", "off_small", s, top(vec![toggle(&|p| p.form_mut().off_icon_size = Some(18.0))])),
+            c("toggle_icon", "large", s, top(vec![toggle(&|p| { *p.checked_mut() = true; *p.icon_size_mut() = 40.0; })])),
+            c("toggle_icon", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![toggle(&|_| {}), toggle(&|p| *p.checked_mut() = true), b(40.0, 30.0, "Primary")])),
             // Button (FFButtonWidget → ElevatedButton): SizedBox › InputPadding(48) › ConstrainedBox(min 64 × 40) ›
             // Material › Padding › Align(1, 1) › label.
             c("button", "default", s, top(vec![button(&|_| {})])),
             c("button", "fixed", s, top(vec![button(&|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; p.height = 50.0; })])),
-            c("button", "short", s, top(vec![button(&|p| p.text = "OK".into())])),
+            c("button", "short", s, top(vec![button(&|p| *p.text_mut() = "OK".into())])),
             c("button", "fill", s, top(vec![button(&|p| p.width_mode = SizeMode::Fill)])),
-            c("button", "icon", s, top(vec![button(&|p| { p.icon = "add".into(); p.icon_size = 18.0; })])),
-            c("button", "icon_trailing", s, top(vec![button(&|p| { p.icon = "arrow_forward".into(); p.icon_size = 20.0; p.button.icon_trailing = true; p.button.icon_padding = [4.0, 0.0, 0.0, 0.0]; })])),
+            c("button", "icon", s, top(vec![button(&|p| { *p.icon_mut() = "add".into(); *p.icon_size_mut() = 18.0; })])),
+            c("button", "icon_trailing", s, top(vec![button(&|p| { *p.icon_mut() = "arrow_forward".into(); *p.icon_size_mut() = 20.0; p.button_mut().icon_trailing = true; p.button_mut().icon_padding = [4.0, 0.0, 0.0, 0.0]; })])),
             c("button", "low", s, top(vec![button(&|p| p.height = 30.0)])),
             c("button", "padding", s, top(vec![button(&|p| { p.padding = [24.0, 8.0, 24.0, 8.0]; p.spec.insert("outer_padding".into(), "8,12,8,4".into()); })])),
-            c("button", "elevation_border", s, column(MainAxis::Start, CrossAxis::Start, vec![button(&|p| { p.elevation = 3.0; p.border_width = 2.0; p.border_color = ColorRef::theme("Primary Text"); p.radius = 20.0; })]).with(|p| p.padding = [16.0; 4])),
-            c("button", "in_row", s, row(MainAxis::SpaceBetween, CrossAxis::Center, vec![button(&|p| p.text = "Cancel".into()), button(&|p| p.text = "Save".into())])),
-            c("button", "long_text", s, top(vec![button(&|p| { p.width_mode = SizeMode::Fixed; p.width = 140.0; p.text = "Continue with a longer label".into(); p.style = "Body Medium".into(); })])),
+            c("button", "elevation_border", s, column(MainAxis::Start, CrossAxis::Start, vec![button(&|p| { *p.elevation_mut() = 3.0; *p.border_width_mut() = 2.0; *p.border_color_mut() = ColorRef::theme("Primary Text"); *p.radius_mut() = 20.0; })]).with(|p| p.padding = [16.0; 4])),
+            c("button", "in_row", s, row(MainAxis::SpaceBetween, CrossAxis::Center, vec![button(&|p| *p.text_mut() = "Cancel".into()), button(&|p| *p.text_mut() = "Save".into())])),
+            c("button", "long_text", s, top(vec![button(&|p| { p.width_mode = SizeMode::Fixed; p.width = 140.0; *p.text_mut() = "Continue with a longer label".into(); *p.style_mut() = "Body Medium".into(); })])),
             // Card: Padding(4) › Material › [Padding] › child.
             c("card", "child", s, top(vec![card(b(120.0, 60.0, "Primary"), &|_| {})])),
-            c("card", "padding", s, top(vec![card(b(100.0, 50.0, "Secondary"), &|p| { p.padding = [12.0; 4]; p.radius = 16.0; p.elevation = 2.0; })])),
+            c("card", "padding", s, top(vec![card(b(100.0, 50.0, "Secondary"), &|p| { p.padding = [12.0; 4]; *p.radius_mut() = 16.0; *p.elevation_mut() = 2.0; })])),
             c("card", "stretch", s, column(MainAxis::Start, CrossAxis::Stretch, vec![card(b(60.0, 40.0, "Primary"), &|_| {}), card(b(60.0, 30.0, "Tertiary"), &|p| p.padding = [8.0, 4.0, 8.0, 4.0])])),
-            c("card", "in_row", s, row(MainAxis::Center, CrossAxis::Center, vec![card(b(50.0, 50.0, "Primary"), &|_| {}), card(b(70.0, 40.0, "Secondary"), &|p| p.elevation = 4.0)])),
+            c("card", "in_row", s, row(MainAxis::Center, CrossAxis::Center, vec![card(b(50.0, 50.0, "Primary"), &|_| {}), card(b(70.0, 40.0, "Secondary"), &|p| *p.elevation_mut() = 4.0)])),
             // RichText: spans over the RichText's style, no Material 3 inheritance.
-            c("rich_text", "spans", s, top(vec![rich(vec![span("Hello ", "Body Medium", &|_| {}), span("World", "Body Medium", &|p| p.color = ColorRef::theme("Primary"))], &|_| {})])),
+            c("rich_text", "spans", s, top(vec![rich(vec![span("Hello ", "Body Medium", &|_| {}), span("World", "Body Medium", &|p| *p.color_mut() = ColorRef::theme("Primary"))], &|_| {})])),
             c("rich_text", "styled", s, top(vec![rich(vec![
-                span("Big ", "Title Large", &|p| p.bold = true),
-                span("small italic ", "Body Small", &|p| { p.italic = true; p.underline = true; }),
-                span("sized", "Body Medium", &|p| p.font_size = 20.0),
+                span("Big ", "Title Large", &|p| *p.bold_mut() = true),
+                span("small italic ", "Body Small", &|p| { *p.italic_mut() = true; *p.underline_mut() = true; }),
+                span("sized", "Body Medium", &|p| *p.font_size_mut() = 20.0),
             ], &|_| {})])),
-            c("rich_text", "wrap_center", s, column(MainAxis::Start, CrossAxis::Stretch, vec![rich(vec![span(LONG, "Body Medium", &|_| {}), span(" The end.", "Label Large", &|p| p.bold = true)], &|p| p.text_align = TextAlignment::Center)])),
-            c("rich_text", "max_lines_spacing", s, with_child(b(180.0, 140.0, "Secondary Background").with(|p| p.align = Align9::TOP_LEFT),
-                rich(vec![span(LONG, "Body Medium", &|_| {})], &|p| { p.max_lines = 2; p.button.letter_spacing = 1.0; p.button.line_height = 1.6; }))),
+            c("rich_text", "wrap_center", s, column(MainAxis::Start, CrossAxis::Stretch, vec![rich(vec![span(LONG, "Body Medium", &|_| {}), span(" The end.", "Label Large", &|p| *p.bold_mut() = true)], &|p| *p.text_align_mut() = TextAlignment::Center)])),
+            c("rich_text", "max_lines_spacing", s, with_child(b(180.0, 140.0, "Secondary Background").with(|p| *p.align_mut() = Align9::TOP_LEFT),
+                rich(vec![span(LONG, "Body Medium", &|_| {})], &|p| { *p.max_lines_mut() = 2; p.button_mut().letter_spacing = 1.0; p.button_mut().line_height = 1.6; }))),
             // Badge (badges 2.0.2): the badge alone, or a Stack with the badge positioned over the child.
             c("badge", "alone", s, column(MainAxis::Start, CrossAxis::Start, vec![badge(None, &|_| {})]).with(|p| p.padding = [20.0; 4])),
             c("badge", "on_icon", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(icon(32.0)), &|_| {})])),
-            c("badge", "top_start", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(b(60.0, 40.0, "Alternate")), &|p| { p.text = "12".into(); p.form.badge_start = true; p.form.badge_padding = [6.0, 4.0, 6.0, 4.0]; })])),
-            c("badge", "hidden", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(b(60.0, 40.0, "Alternate")), &|p| { p.form.show_badge = false; p.form.animate = false; })])),
+            c("badge", "top_start", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(b(60.0, 40.0, "Alternate")), &|p| { *p.text_mut() = "12".into(); p.form_mut().badge_start = true; p.form_mut().badge_padding = [6.0, 4.0, 6.0, 4.0]; })])),
+            c("badge", "hidden", s, column(MainAxis::Center, CrossAxis::Center, vec![badge(Some(b(60.0, 40.0, "Alternate")), &|p| { p.form_mut().show_badge = false; p.form_mut().animate = false; })])),
             // Image (Image.asset): RenderImage._sizeForConstraints with the picture's own size (120 × 80, 60 × 90).
             c("image", "fixed", s, top(vec![image(WIDE, &|p| { p.width = 120.0; p.height = 80.0; })])),
             c("image", "natural", s, top(vec![image(WIDE, &auto_size)])),
             c("image", "width_only", s, top(vec![image(WIDE, &|p| { p.width = 100.0; p.height_mode = SizeMode::Auto; })])),
             c("image", "fill_width", s, top(vec![image(WIDE, &|p| { p.width_mode = SizeMode::Fill; p.height_mode = SizeMode::Auto; })])),
-            c("image", "tall_in_row", s, row(MainAxis::Start, CrossAxis::Start, vec![image(TALL, &auto_size), image(TALL, &|p| { p.width_mode = SizeMode::Auto; p.height = 40.0; p.image_fit = crate::model::ImageFit::Contain; })])),
-            c("image", "too_big", s, with_child(b(80.0, 50.0, "Alternate").with(|p| p.align = Align9::CENTER), image(WIDE, &auto_size))),
-            c("image", "radius", s, top(vec![image(TALL, &|p| { p.width = 100.0; p.height = 100.0; p.radius = 16.0; })])),
+            c("image", "tall_in_row", s, row(MainAxis::Start, CrossAxis::Start, vec![image(TALL, &auto_size), image(TALL, &|p| { p.width_mode = SizeMode::Auto; p.height = 40.0; *p.image_fit_mut() = crate::model::ImageFit::Contain; })])),
+            c("image", "too_big", s, with_child(b(80.0, 50.0, "Alternate").with(|p| *p.align_mut() = Align9::CENTER), image(WIDE, &auto_size))),
+            c("image", "radius", s, top(vec![image(TALL, &|p| { p.width = 100.0; p.height = 100.0; *p.radius_mut() = 16.0; })])),
             // CircleImage: Container(d, d, circle) › Image(∞, ∞).
-            c("circle_image", "default", s, top(vec![Node::new(Kind::CircleImage).with(|p| { p.image_path = WIDE.into(); p.width = 80.0; })])),
-            c("circle_image", "percent", s, row(MainAxis::Center, CrossAxis::Center, vec![Node::new(Kind::CircleImage).with(|p| { p.image_path = TALL.into(); p.width = 30.0; p.spec.insert("width_unit".into(), "%".into()); })])),
+            c("circle_image", "default", s, top(vec![Node::new(Kind::CircleImage).with(|p| { *p.image_path_mut() = WIDE.into(); p.width = 80.0; })])),
+            c("circle_image", "percent", s, row(MainAxis::Center, CrossAxis::Center, vec![Node::new(Kind::CircleImage).with(|p| { *p.image_path_mut() = TALL.into(); p.width = 30.0; p.spec.insert("width_unit".into(), "%".into()); })])),
             // AspectRatio, Blur, Transform, Tooltip, MouseRegion, Draggable, DragTarget, Form: wrappers.
-            c("aspect_ratio", "in_column", s, top(vec![wrapper(Kind::AspectRatio, Some(fill("Primary")), &|p| p.aspect = 2.0)])),
-            c("aspect_ratio", "in_row", s, row(MainAxis::Start, CrossAxis::Start, vec![wrapper(Kind::AspectRatio, Some(fill("Secondary")), &|p| p.aspect = 0.75)])),
-            c("aspect_ratio", "sixteen_nine", s, column(MainAxis::Start, CrossAxis::Stretch, vec![wrapper(Kind::AspectRatio, Some(fill("Tertiary")), &|p| p.aspect = 16.0 / 9.0)])),
-            c("blur", "backdrop", s, top(vec![wrapper(Kind::Blur, Some(b(120.0, 80.0, "Primary")), &|p| p.form.backdrop = true)])),
+            c("aspect_ratio", "in_column", s, top(vec![wrapper(Kind::AspectRatio, Some(fill("Primary")), &|p| *p.aspect_mut() = 2.0)])),
+            c("aspect_ratio", "in_row", s, row(MainAxis::Start, CrossAxis::Start, vec![wrapper(Kind::AspectRatio, Some(fill("Secondary")), &|p| *p.aspect_mut() = 0.75)])),
+            c("aspect_ratio", "sixteen_nine", s, column(MainAxis::Start, CrossAxis::Stretch, vec![wrapper(Kind::AspectRatio, Some(fill("Tertiary")), &|p| *p.aspect_mut() = 16.0 / 9.0)])),
+            c("blur", "backdrop", s, top(vec![wrapper(Kind::Blur, Some(b(120.0, 80.0, "Primary")), &|p| p.form_mut().backdrop = true)])),
             c("blur", "filtered", s, top(vec![wrapper(Kind::Blur, Some(b(100.0, 60.0, "Secondary")), &|_| {})])),
-            c("blur", "off", s, top(vec![wrapper(Kind::Blur, Some(b(100.0, 60.0, "Tertiary")), &|p| p.form.apply_blur = false)])),
+            c("blur", "off", s, top(vec![wrapper(Kind::Blur, Some(b(100.0, 60.0, "Tertiary")), &|p| p.form_mut().apply_blur = false)])),
             c("transform", "scale", s, column(MainAxis::Center, CrossAxis::Center, vec![wrapper(Kind::Transform, Some(b(60.0, 40.0, "Primary")), &|p| { p.spec.insert("type".into(), "Scale".into()); p.spec.insert("scale".into(), "1.5".into()); })])),
             c("transform", "rotate", s, column(MainAxis::Center, CrossAxis::Center, vec![wrapper(Kind::Transform, Some(b(60.0, 40.0, "Secondary")), &|p| { p.spec.insert("type".into(), "Rotate".into()); p.spec.insert("rotate".into(), "30".into()); })])),
             c("tooltip", "child", s, top(vec![wrapper(Kind::Tooltip, Some(b(80.0, 40.0, "Primary")), &|_| {})])),
             c("mouse_region", "child", s, top(vec![wrapper(Kind::MouseRegion, Some(b(80.0, 40.0, "Secondary")), &|_| {})])),
             c("draggable", "child", s, top(vec![wrapper(Kind::Draggable, Some(b(80.0, 40.0, "Tertiary")), &|_| {})])),
             c("drag_target", "child", s, top(vec![wrapper(Kind::DragTarget, Some(b(80.0, 40.0, "Primary")), &|_| {})])),
-            c("drag_target", "empty", s, top(vec![wrapper(Kind::DragTarget, None, &|p| { p.height = 60.0; p.radius = 8.0; })])),
-            c("form", "column", s, top(vec![layout(Kind::Form, vec![b(60.0, 30.0, "Primary"), b(100.0, 30.0, "Secondary")], |p| p.spacing = 12.0)])),
+            c("drag_target", "empty", s, top(vec![wrapper(Kind::DragTarget, None, &|p| { p.height = 60.0; *p.radius_mut() = 8.0; })])),
+            c("form", "column", s, top(vec![layout(Kind::Form, vec![b(60.0, 30.0, "Primary"), b(100.0, 30.0, "Secondary")], |p| *p.spacing_mut() = 12.0)])),
         ]
     }
 
@@ -576,17 +576,17 @@ mod tests {
         vec![
             // ListView: items stretched across, one after the other; the viewport shrink-wraps them up to its room.
             c("list", "vertical", s, list(boxes(4, 60.0, 50.0), |_| {})),
-            c("list", "spacing", s, list(boxes(3, 80.0, 40.0), |p| p.spacing = 10.0)),
+            c("list", "spacing", s, list(boxes(3, 80.0, 40.0), |p| *p.spacing_mut() = 10.0)),
             c("list", "start_end_spacing", s, list(boxes(3, 80.0, 30.0), |p| {
-                p.spacing = 6.0;
-                p.list_view.start_spacing = Some(12.0);
-                p.list_view.end_spacing = Some(8.0);
+                *p.spacing_mut() = 6.0;
+                p.list_view_mut().start_spacing = Some(12.0);
+                p.list_view_mut().end_spacing = Some(8.0);
             })),
-            c("list", "apply_to_start_end", s, list(boxes(3, 80.0, 30.0), |p| { p.spacing = 8.0; p.list_view.apply_to_start_end = true; })),
-            c("list", "horizontal", s, field(list(boxes(5, 70.0, 40.0), |p| p.spacing = 4.0), "scrollDirection", "horizontal")),
+            c("list", "apply_to_start_end", s, list(boxes(3, 80.0, 30.0), |p| { *p.spacing_mut() = 8.0; p.list_view_mut().apply_to_start_end = true; })),
+            c("list", "horizontal", s, field(list(boxes(5, 70.0, 40.0), |p| *p.spacing_mut() = 4.0), "scrollDirection", "horizontal")),
             c("list", "horizontal_in_container", s, column(MainAxis::Start, CrossAxis::Start, vec![
                 with_child(b(0.0, 80.0, "Alternate").with(|p| p.width_mode = SizeMode::Fill),
-                    field(list(boxes(4, 60.0, 40.0), |p| p.spacing = 8.0), "scrollDirection", "horizontal")),
+                    field(list(boxes(4, 60.0, 40.0), |p| *p.spacing_mut() = 8.0), "scrollDirection", "horizontal")),
             ])),
             c("list", "in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(200.0, 30.0, "Alternate"), list(boxes(2, 60.0, 30.0), |_| {}), b(100.0, 20.0, "Tertiary")])),
             c("list", "expanded_no_shrink", s, column(MainAxis::Start, CrossAxis::Center, vec![
@@ -594,49 +594,49 @@ mod tests {
                 flexed(field(list(boxes(2, 60.0, 30.0), |_| {}), "shrinkWrap", "false"), 1),
                 b(120.0, 20.0, "Tertiary"),
             ])),
-            c("list", "row_items", s, list((0..3).map(|i| row(MainAxis::SpaceBetween, CrossAxis::Center, vec![b(40.0, 30.0, colors(i)), b(60.0, 20.0, colors(i + 1))])).collect(), |p| p.spacing = 12.0)),
+            c("list", "row_items", s, list((0..3).map(|i| row(MainAxis::SpaceBetween, CrossAxis::Center, vec![b(40.0, 30.0, colors(i)), b(60.0, 20.0, colors(i + 1))])).collect(), |p| *p.spacing_mut() = 12.0)),
             // Start at End: the export jumps to the end after the first frame (a scroll offset that isn't 0).
-            c("list", "start_at_end", s, list(boxes(5, 60.0, 50.0), |p| p.list_view.start_at_end = true)),
+            c("list", "start_at_end", s, list(boxes(5, 60.0, 50.0), |p| p.list_view_mut().start_at_end = true)),
             // GridView: each child tight in its cell.
-            c("grid", "two_columns", s, in_column(layout(Kind::GridView, boxes(4, 30.0, 30.0), |p| { p.columns = 2; p.spacing = 10.0; p.aspect = 1.5; }))),
-            c("grid", "three_columns", s, in_column(layout(Kind::GridView, boxes(6, 30.0, 30.0), |p| { p.columns = 3; p.spacing = 8.0; p.form.main_spacing = Some(4.0); p.aspect = 1.0; }))),
+            c("grid", "two_columns", s, in_column(layout(Kind::GridView, boxes(4, 30.0, 30.0), |p| { *p.columns_mut() = 2; *p.spacing_mut() = 10.0; *p.aspect_mut() = 1.5; }))),
+            c("grid", "three_columns", s, in_column(layout(Kind::GridView, boxes(6, 30.0, 30.0), |p| { *p.columns_mut() = 3; *p.spacing_mut() = 8.0; p.form_mut().main_spacing = Some(4.0); *p.aspect_mut() = 1.0; }))),
             c("grid", "end_spacing", s, in_column(layout(Kind::GridView, boxes(3, 30.0, 30.0), |p| {
-                p.columns = 3;
-                p.spacing = 6.0;
-                p.aspect = 2.0;
-                p.list_view.start_spacing = Some(10.0);
-                p.list_view.end_spacing = Some(20.0);
+                *p.columns_mut() = 3;
+                *p.spacing_mut() = 6.0;
+                *p.aspect_mut() = 2.0;
+                p.list_view_mut().start_spacing = Some(10.0);
+                p.list_view_mut().end_spacing = Some(20.0);
             }))),
-            c("grid", "horizontal", s, in_column(field(layout(Kind::GridView, boxes(5, 30.0, 30.0), |p| { p.columns = 2; p.spacing = 10.0; p.aspect = 1.0; }), "scrollDirection", "horizontal"))),
+            c("grid", "horizontal", s, in_column(field(layout(Kind::GridView, boxes(5, 30.0, 30.0), |p| { *p.columns_mut() = 2; *p.spacing_mut() = 10.0; *p.aspect_mut() = 1.0; }), "scrollDirection", "horizontal"))),
             c("grid", "in_column", s, column(MainAxis::Start, CrossAxis::Center, vec![b(120.0, 24.0, "Alternate"),
-                layout(Kind::GridView, boxes(4, 30.0, 30.0), |p| { p.columns = 4; p.spacing = 4.0; p.aspect = 1.0; p.flex = 0; })])),
+                layout(Kind::GridView, boxes(4, 30.0, 30.0), |p| { *p.columns_mut() = 4; *p.spacing_mut() = 4.0; *p.aspect_mut() = 1.0; p.flex = 0; })])),
             // StaggeredView (MasonryGridView): each child at the column's width, in the first shortest column.
-            c("staggered", "two_columns", s, in_column(layout(Kind::StaggeredView, (0..5).map(|i| b(40.0, [40.0, 70.0, 30.0, 50.0, 20.0][i], colors(i))).collect(), |p| { p.columns = 2; p.spacing = 8.0; }))),
+            c("staggered", "two_columns", s, in_column(layout(Kind::StaggeredView, (0..5).map(|i| b(40.0, [40.0, 70.0, 30.0, 50.0, 20.0][i], colors(i))).collect(), |p| { *p.columns_mut() = 2; *p.spacing_mut() = 8.0; }))),
             c("staggered", "three_columns", s, in_column(layout(Kind::StaggeredView, (0..6).map(|i| b(40.0, [30.0, 50.0, 20.0, 40.0, 30.0, 60.0][i], colors(i))).collect(), |p| {
-                p.columns = 3;
-                p.spacing = 4.0;
-                p.form.main_spacing = Some(10.0);
-                p.list_view.start_spacing = Some(6.0);
+                *p.columns_mut() = 3;
+                *p.spacing_mut() = 4.0;
+                p.form_mut().main_spacing = Some(10.0);
+                p.list_view_mut().start_spacing = Some(6.0);
             }))),
             // PageView: each page tight to the view (in its margin), the shown one in view, the dots over them.
             c("page_view", "default", s, in_column(page_view(vec![fill("Primary"), fill("Secondary"), fill("Tertiary")], |_| {}))),
-            c("page_view", "initial_page", s, in_column(page_view(vec![fill("Primary"), b(60.0, 40.0, "Secondary"), fill("Tertiary")], |p| p.page_view.initial_index = 1))),
+            c("page_view", "initial_page", s, in_column(page_view(vec![fill("Primary"), b(60.0, 40.0, "Secondary"), fill("Tertiary")], |p| p.page_view_mut().initial_index = 1))),
             c("page_view", "no_margin_expanding", s, in_column(page_view(vec![fill("Secondary"), fill("Tertiary"), fill("Primary"), fill("Alternate")], |p| {
-                p.page_view.margin = [0.0; 4];
-                p.page_view.expansion_factor = 3.0;
-                p.page_view.initial_index = 2;
-                p.page_view.indicator_y = -1.0;
+                p.page_view_mut().margin = [0.0; 4];
+                p.page_view_mut().expansion_factor = 3.0;
+                p.page_view_mut().initial_index = 2;
+                p.page_view_mut().indicator_y = -1.0;
             }))),
             c("page_view", "vertical", s, in_column(page_view(vec![column(MainAxis::Center, CrossAxis::Center, boxes(2, 60.0, 30.0)), fill("Tertiary")], |p| {
-                p.page_view.vertical = true;
-                p.page_view.show_indicator = false;
-                p.page_view.margin = [8.0, 8.0, 8.0, 8.0];
+                p.page_view_mut().vertical = true;
+                p.page_view_mut().show_indicator = false;
+                p.page_view_mut().margin = [8.0, 8.0, 8.0, 8.0];
             }))),
             // TabBar: the bar (its tabs aren't keyed in the export), then the shown tab's page in an Expanded TabBarView.
             c("tab_bar", "default", s, in_column(tab_bar(vec![fill("Primary"), fill("Secondary"), fill("Tertiary")], |_| {}))),
             c("tab_bar", "initial_bottom", s, in_column(tab_bar(vec![fill("Primary"), column(MainAxis::Start, CrossAxis::Start, boxes(2, 50.0, 30.0))], |p| {
-                p.tab_bar.initial_index = 1;
-                p.tab_bar.at_bottom = true;
+                p.tab_bar_mut().initial_index = 1;
+                p.tab_bar_mut().at_bottom = true;
             }))),
             // Carousel (carousel_slider): pages of half the view, the shown one centred; not enlarged (the scale of the
             // others is a transform, not yet in the boxes).
@@ -644,24 +644,24 @@ mod tests {
                 p.width_mode = SizeMode::Fill;
                 p.height_mode = SizeMode::Fixed;
                 p.height = 120.0;
-                p.carousel.shrink_factor = 0.0;
+                p.carousel_mut().shrink_factor = 0.0;
             })),
             c("carousel", "centered_first", s, layout(Kind::Carousel, vec![slot(b(60.0, 40.0, "Primary")), slot(b(60.0, 40.0, "Secondary")), slot(b(60.0, 40.0, "Tertiary"))], |p| {
                 p.width_mode = SizeMode::Fill;
                 p.height_mode = SizeMode::Fixed;
                 p.height = 120.0;
-                p.carousel.shrink_factor = 0.0;
-                p.carousel.loop_items = false;
-                p.carousel.initial_index = 0;
-                p.carousel.center_items = true;
+                p.carousel_mut().shrink_factor = 0.0;
+                p.carousel_mut().loop_items = false;
+                p.carousel_mut().initial_index = 0;
+                p.carousel_mut().center_items = true;
             })),
             // Scrolling Row and Column elsewhere than at the root.
             c("scroll_more", "column_in_expanded", s, row(MainAxis::Start, CrossAxis::Stretch, vec![b(60.0, 40.0, "Alternate"),
                 flexed(scrolling(column(MainAxis::Start, CrossAxis::Start, boxes(4, 80.0, 50.0))), 1)])),
             c("scroll_more", "row_in_column", s, column(MainAxis::Start, CrossAxis::Start, vec![b(100.0, 30.0, "Alternate"),
-                scrolling(row(MainAxis::Start, CrossAxis::Start, boxes(4, 90.0, 40.0)).with(|p| p.spacing = 6.0)), b(100.0, 30.0, "Tertiary")])),
+                scrolling(row(MainAxis::Start, CrossAxis::Start, boxes(4, 90.0, 40.0)).with(|p| *p.spacing_mut() = 6.0)), b(100.0, 30.0, "Tertiary")])),
             c("scroll_more", "list_in_scrolling_column", s, scrolling(column(MainAxis::Start, CrossAxis::Start, vec![b(160.0, 40.0, "Alternate"),
-                list(boxes(3, 60.0, 40.0), |p| p.spacing = 4.0), b(160.0, 40.0, "Tertiary")]))),
+                list(boxes(3, 60.0, 40.0), |p| *p.spacing_mut() = 4.0), b(160.0, 40.0, "Tertiary")]))),
         ]
     }
 
@@ -676,33 +676,33 @@ mod tests {
         vec![
             // ListTile (Material › ListTile): two lines, one line, dense, a leading icon, Content Padding, stacked.
             c("list_tile", "default", s, tile(Kind::ListTile, |_| {})),
-            c("list_tile", "title_only", s, tile(Kind::ListTile, |p| p.label.clear())),
-            c("list_tile", "dense", s, tile(Kind::ListTile, |p| p.list_tile.dense = true)),
+            c("list_tile", "title_only", s, tile(Kind::ListTile, |p| p.label_mut().clear())),
+            c("list_tile", "dense", s, tile(Kind::ListTile, |p| p.list_tile_mut().dense = true)),
             c("list_tile", "leading_icon", s, tile(Kind::ListTile, |p| { p.spec.insert("leading_icon".into(), "home".into()); })),
-            c("list_tile", "padding", s, tile(Kind::ListTile, |p| p.list_tile.content_padding = Some([24.0, 8.0, 24.0, 8.0]))),
-            c("list_tile", "no_trailing", s, tile(Kind::ListTile, |p| { p.icon.clear(); p.label.clear(); })),
+            c("list_tile", "padding", s, tile(Kind::ListTile, |p| p.list_tile_mut().content_padding = Some([24.0, 8.0, 24.0, 8.0]))),
+            c("list_tile", "no_trailing", s, tile(Kind::ListTile, |p| { p.icon_mut().clear(); p.label_mut().clear(); })),
             c("list_tile", "stacked", s, column(MainAxis::Start, CrossAxis::Stretch, vec![
-                n(Kind::ListTile), n(Kind::ListTile).with(|p| { p.label.clear(); p.fill = ColorRef::theme("Alternate"); })])),
+                n(Kind::ListTile), n(Kind::ListTile).with(|p| { p.label_mut().clear(); *p.fill_mut() = ColorRef::theme("Alternate"); })])),
             // CheckboxListTile, SwitchListTile
             c("checkbox_list_tile", "default", s, tile(Kind::CheckboxListTile, |_| {})),
-            c("checkbox_list_tile", "leading", s, tile(Kind::CheckboxListTile, |p| p.list_tile.leading = true)),
-            c("checkbox_list_tile", "dense_title_only", s, tile(Kind::CheckboxListTile, |p| { p.list_tile.dense = true; p.label.clear(); p.checked = false; })),
+            c("checkbox_list_tile", "leading", s, tile(Kind::CheckboxListTile, |p| p.list_tile_mut().leading = true)),
+            c("checkbox_list_tile", "dense_title_only", s, tile(Kind::CheckboxListTile, |p| { p.list_tile_mut().dense = true; p.label_mut().clear(); *p.checked_mut() = false; })),
             c("switch_list_tile", "default", s, tile(Kind::SwitchListTile, |_| {})),
-            c("switch_list_tile", "leading_off", s, tile(Kind::SwitchListTile, |p| { p.list_tile.leading = true; p.checked = false; })),
-            c("switch_list_tile", "title_only", s, tile(Kind::SwitchListTile, |p| p.label.clear())),
+            c("switch_list_tile", "leading_off", s, tile(Kind::SwitchListTile, |p| { p.list_tile_mut().leading = true; *p.checked_mut() = false; })),
+            c("switch_list_tile", "title_only", s, tile(Kind::SwitchListTile, |p| p.label_mut().clear())),
             // Its actions aren't laid out while the pane is closed (no box to read): the tile alone.
             c("slidable_list_tile", "default", s, top(n(Kind::SlidableListTile).kids(vec![]))),
             // Checkbox, Switch, RadioButton
             c("checkbox", "default", s, top(n(Kind::Checkbox))),
             c("checkbox", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![
-                n(Kind::Checkbox), n(Kind::Checkbox).with(|p| p.checked = false), n(Kind::Checkbox).with(|p| p.form.density = "Standard".into())])),
+                n(Kind::Checkbox), n(Kind::Checkbox).with(|p| *p.checked_mut() = false), n(Kind::Checkbox).with(|p| p.form_mut().density = "Standard".into())])),
             c("switch", "default", s, top(n(Kind::Switch))),
-            c("switch", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![n(Kind::Switch), n(Kind::Switch).with(|p| p.checked = false)])),
+            c("switch", "row", s, row(MainAxis::Start, CrossAxis::Center, vec![n(Kind::Switch), n(Kind::Switch).with(|p| *p.checked_mut() = false)])),
             c("radio_button", "default", s, top(n(Kind::RadioButton))),
             c("radio_button", "horizontal", s, top(n(Kind::RadioButton).with(|p| { p.spec.insert("axis".into(), "Horizontal".into()); }))),
             // Slider, RatingBar, CountController
             c("slider", "default", s, top(n(Kind::Slider))),
-            c("slider", "stretched", s, column(MainAxis::Start, CrossAxis::Stretch, vec![n(Kind::Slider), n(Kind::Slider).with(|p| p.value = 2.0)])),
+            c("slider", "stretched", s, column(MainAxis::Start, CrossAxis::Stretch, vec![n(Kind::Slider), n(Kind::Slider).with(|p| *p.value_mut() = 2.0)])),
             c("rating_bar", "default", s, top(n(Kind::RatingBar))),
             // The default 120 dp overflows in the app (12 + 48 + count + 48 + 12): wide enough here.
             c("count_controller", "default", s, top(n(Kind::CountController).with(|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; }))),
@@ -712,7 +712,7 @@ mod tests {
             // The InputDecorator's widgets: TextField, DropDown, PinCode, CreditCardForm; and Signature.
             c("text_field", "default", s, top(n(Kind::TextField))),
             c("text_field", "fixed_width", s, top(n(Kind::TextField).with(|p| { p.width_mode = SizeMode::Fixed; p.width = 200.0; }))),
-            c("text_field", "hint", s, top(n(Kind::TextField).with(|p| { p.label.clear(); p.hint = "Type here".into(); }))),
+            c("text_field", "hint", s, top(n(Kind::TextField).with(|p| { p.label_mut().clear(); *p.hint_mut() = "Type here".into(); }))),
             c("drop_down", "default", s, top(n(Kind::DropDown))),
             c("credit_card_form", "default", [320.0, 360.0], top(n(Kind::CreditCardForm))),
             c("signature", "default", s, top(n(Kind::Signature))),
@@ -745,9 +745,9 @@ mod tests {
         let b = |w, h, color| boxed(w, h, color);
         vec![
             // percent_indicator: the ring's square in a Column(min), the line across the room.
-            c("progress_bar", "circular", s, col(vec![w(Kind::ProgressBar, &|p| { p.circular = true; p.form.diameter = 120.0; })])),
-            c("progress_bar", "circular_small", s, col(vec![w(Kind::ProgressBar, &|p| { p.circular = true; p.form.diameter = 60.0; p.text.clear(); })])),
-            c("progress_bar", "linear", s, col(vec![w(Kind::ProgressBar, &|p| { p.circular = false; p.height = 12.0; p.text.clear(); })])),
+            c("progress_bar", "circular", s, col(vec![w(Kind::ProgressBar, &|p| { *p.circular_mut() = true; p.form_mut().diameter = 120.0; })])),
+            c("progress_bar", "circular_small", s, col(vec![w(Kind::ProgressBar, &|p| { *p.circular_mut() = true; p.form_mut().diameter = 60.0; p.text_mut().clear(); })])),
+            c("progress_bar", "linear", s, col(vec![w(Kind::ProgressBar, &|p| { *p.circular_mut() = false; p.height = 12.0; p.text_mut().clear(); })])),
             // FlutterFlowTimer: its text.
             c("timer", "default", s, col(vec![w(Kind::Timer, &|_| {})])),
             // signature: the room's width, its height.
@@ -765,9 +765,9 @@ mod tests {
             c("embed", "chat_page", s, col(vec![w(Kind::ChatPage, &|p| p.height = 100.0)])),
             c("embed", "mux_aspect", s, stretch(vec![w(Kind::MuxBroadcast, &|p| p.height_mode = SizeMode::Auto)])),
             // Short texts: one line each (the subtitle is in Roboto, the test font under `flutter test`).
-            c("chat", "preview", s, col(vec![w(Kind::ChatPreview, &|p| { p.text = "Ann".into(); p.label = "Hi".into(); })])),
+            c("chat", "preview", s, col(vec![w(Kind::ChatPreview, &|p| { *p.text_mut() = "Ann".into(); *p.label_mut() = "Hi".into(); })])),
             // Wrappers and builders.
-            c("form", "spacing", s, kids(w(Kind::Form, &|p| p.spacing = 10.0), vec![b(60.0, 30.0, "Primary"), b(100.0, 30.0, "Secondary"), b(80.0, 30.0, "Tertiary")])),
+            c("form", "spacing", s, kids(w(Kind::Form, &|p| *p.spacing_mut() = 10.0), vec![b(60.0, 30.0, "Primary"), b(100.0, 30.0, "Secondary"), b(80.0, 30.0, "Tertiary")])),
             c("conditional_builder", "if", s, col(vec![kids(w(Kind::ConditionalBuilder, &|_| {}), vec![b(80.0, 40.0, "Primary")])])),
             // The back face at rest is turned edge-on by its perspective `Transform` (`getRect` 0 wide), which the canvas
             // doesn't apply to boxes: the front alone.
@@ -775,19 +775,19 @@ mod tests {
             c("sticky_header", "in_scroll", s, scrolling(col(vec![kids(w(Kind::StickyHeader, &|_| {}), vec![
                 b(0.0, 30.0, "Alternate").with(|p| p.width_mode = SizeMode::Fill), b(120.0, 40.0, "Primary"), b(80.0, 40.0, "Secondary"),
             ])]))),
-            c("expandable", "collapsed", s, stretch(vec![kids(w(Kind::Expandable, &|p| { p.flex = 0; p.text = "Header".into(); }), vec![b(80.0, 30.0, "Primary")])])),
-            c("expandable", "expanded", s, stretch(vec![kids(w(Kind::Expandable, &|p| { p.flex = 0; p.text = "Header".into(); spec(p, &[("initial", "true")]); }),
+            c("expandable", "collapsed", s, stretch(vec![kids(w(Kind::Expandable, &|p| { p.flex = 0; *p.text_mut() = "Header".into(); }), vec![b(80.0, 30.0, "Primary")])])),
+            c("expandable", "expanded", s, stretch(vec![kids(w(Kind::Expandable, &|p| { p.flex = 0; *p.text_mut() = "Header".into(); spec(p, &[("initial", "true")]); }),
                 vec![b(80.0, 30.0, "Primary"), b(120.0, 30.0, "Secondary")])])),
             c("swipeable_stack", "one_card", s, col(vec![kids(w(Kind::SwipeableStack, &|p| { p.flex = 0; p.height = 150.0; }), vec![b(100.0, 60.0, "Primary")])])),
             // Text the canvas doesn't parse, in a box forced by its parent.
             c("markdown", "expanded", [240.0, 320.0], stretch(vec![w(Kind::Markdown, &|p| p.flex = 1)])),
             c("html", "expanded", [240.0, 320.0], stretch(vec![w(Kind::HtmlView, &|p| p.flex = 1)])),
             // Components, slots, custom widgets.
-            c("component", "instance", s, col(vec![w(Kind::ComponentRef, &|p| p.component = REST_COMPONENT)])),
-            c("component", "slot", s, col(vec![kids(w(Kind::ComponentRef, &|p| p.component = REST_SLOT_COMPONENT), vec![
+            c("component", "instance", s, col(vec![w(Kind::ComponentRef, &|p| *p.component_mut() = REST_COMPONENT)])),
+            c("component", "slot", s, col(vec![kids(w(Kind::ComponentRef, &|p| *p.component_mut() = REST_SLOT_COMPONENT), vec![
                 { let mut slot = kids(Node::new(Kind::PlaceholderWidget), vec![b(60.0, 20.0, "Tertiary")]); slot.name = "content".into(); slot },
             ])])),
-            c("custom_widget", "missing", s, col(vec![w(Kind::CustomWidget, &|p| p.custom_name = "NotInTheProject".into())])),
+            c("custom_widget", "missing", s, col(vec![w(Kind::CustomWidget, &|p| *p.custom_name_mut() = "NotInTheProject".into())])),
             c("placeholder", "child", s, col(vec![kids(w(Kind::PlaceholderWidget, &|_| {}), vec![b(80.0, 40.0, "Primary")])])),
             // An animation, the language selector, a table. Video, YouTube, web views, Google maps, PDF (pdfx throws
             // PlatformNotSupportedException under `flutter test` on Linux), network pictures, Rive and the shaders
@@ -872,14 +872,14 @@ mod tests {
         let data_table = |labels: &[&str], rows: u32| {
             let mut n = Node::new(Kind::DataTable);
             n.children.clear();
-            n.props.options = labels.iter().map(|l| l.to_string()).collect();
-            n.props.columns = rows;
+            *n.props.options_mut() = labels.iter().map(|l| l.to_string()).collect();
+            *n.props.columns_mut() = rows;
             n
         };
         // A PaginatedDataTable as the palette adds it (three headers, three cells), in a bounded height.
         let paginated = |height: f32, f: &dyn Fn(&mut Node)| {
             let mut n = Node::new(Kind::PaginatedDataTable);
-            n.props.data_table.table_height = Some(height);
+            n.props.data_table_mut().table_height = Some(height);
             // Its own height, not Expanded as a new table is (these references were made so).
             n.props.flex = 0;
             f(&mut n);
@@ -905,18 +905,18 @@ mod tests {
             // the dividers, a table wider than its room, one not paginated.
             c("paginated_data_table", "default", [400.0, 320.0], col(vec![paginated(300.0, &|_| {})])),
             c("paginated_data_table", "selectable", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
-                n.props.data_table.selectable = true;
-                n.props.data_table.builder_rows = 3;
+                n.props.data_table_mut().selectable = true;
+                n.props.data_table_mut().builder_rows = 3;
                 n.children[0].props.width_mode = SizeMode::Fixed;
                 n.children[0].props.width = 120.0;
-                n.children[1].props.sortable = true;
+                *n.children[1].props.sortable_mut() = true;
             })])),
             c("paginated_data_table", "pages", [480.0, 420.0], col(vec![paginated(400.0, &|n| {
-                n.props.data_table.num_rows = Some(120);
-                n.props.data_table.show_first_last = true;
+                n.props.data_table_mut().num_rows = Some(120);
+                n.props.data_table_mut().show_first_last = true;
             })])),
             c("paginated_data_table", "dividers", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
-                let t = &mut *n.props.data_table;
+                let t = n.props.data_table_mut();
                 t.builder_rows = 2;
                 t.hide_default_dividers = false;
                 t.add_vertical_dividers = true;
@@ -927,12 +927,12 @@ mod tests {
                 t.heading_row_color = ColorRef::theme("Accent 1");
             })])),
             c("paginated_data_table", "min_width", [320.0, 260.0], col(vec![paginated(240.0, &|n| {
-                n.props.data_table.builder_rows = 2;
-                n.props.data_table.min_width = Some(480.0);
+                n.props.data_table_mut().builder_rows = 2;
+                n.props.data_table_mut().min_width = Some(480.0);
             })])),
             c("paginated_data_table", "not_paginated", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
-                n.props.data_table.builder_rows = 3;
-                n.props.data_table.paginated = false;
+                n.props.data_table_mut().builder_rows = 3;
+                n.props.data_table_mut().paginated = false;
             })])),
         ]
     }
@@ -948,15 +948,15 @@ mod tests {
             let mut n = Node::new(Kind::Markdown);
             n.children.clear();
             n.props.flex = 0;
-            n.props.text = text.into();
-            n.props.form.selectable = selectable;
+            *n.props.text_mut() = text.into();
+            n.props.form_mut().selectable = selectable;
             stretch(vec![n])
         };
         let html = |text: &str| {
             let mut n = Node::new(Kind::HtmlView);
             n.children.clear();
             n.props.flex = 0;
-            n.props.text = text.into();
+            *n.props.text_mut() = text.into();
             stretch(vec![n])
         };
         vec![
@@ -999,7 +999,7 @@ mod tests {
         let mut plain = layout(Kind::Column, vec![boxed(100.0, 40.0, "Primary"), boxed(60.0, 30.0, "Secondary")], |_| {});
         let mut next = REST_COMPONENT + 1;
         renumber(&mut plain, &mut next);
-        let slot = Node::new(Kind::ChildSlot).with(|p| p.label = "content".into());
+        let slot = Node::new(Kind::ChildSlot).with(|p| *p.label_mut() = "content".into());
         let mut slotted = layout(Kind::Column, vec![boxed(100.0, 40.0, "Primary"), slot], |_| {});
         slotted.inspector.component_parameters.push(crate::model::Variable::new("content", crate::model::VarType::ChildWidget, ""));
         let mut next = REST_SLOT_COMPONENT + 1;
@@ -1033,16 +1033,16 @@ mod tests {
         let s = [240.0, 160.0];
         let clipped = |radius: f32, circular: bool| {
             with_child(boxed(140.0, 100.0, "Alternate").with(|p| {
-                p.radius = radius;
-                p.circular = circular;
-                p.container.clip = true;
+                *p.radius_mut() = radius;
+                *p.circular_mut() = circular;
+                p.container_mut().clip = true;
             }), boxed(0.0, 0.0, "Primary").with(|p| {
                 p.width_mode = SizeMode::Fill;
                 p.height = 50.0;
             }))
         };
         let gradient = |direction, radial| TextGradient { colors: vec![ColorRef::theme("Primary"), ColorRef::theme("Tertiary")], direction, radial, radius: 1.0 };
-        let in_box = |w: f32, h: f32, child: Node| with_child(boxed(w, h, "Secondary Background").with(|p| p.align = Align9::TOP_LEFT), child);
+        let in_box = |w: f32, h: f32, child: Node| with_child(boxed(w, h, "Secondary Background").with(|p| *p.align_mut() = Align9::TOP_LEFT), child);
         vec![
             c("paint", "clip_rrect", s, clipped(24.0, false)),
             c("paint", "clip_oval", s, clipped(0.0, true).with(|p| p.width = 100.0)),
@@ -1052,22 +1052,22 @@ mod tests {
                 animated(with_child(boxed(120.0, 60.0, "Primary"), boxed(40.0, 20.0, "Secondary")), Effect::Rotate, &[("begin", 0.0), ("end", 0.125)]),
             ])),
             c("paint", "scale", s, column(MainAxis::Center, CrossAxis::Center, vec![
-                animated(with_child(boxed(80.0, 50.0, "Primary").with(|p| p.align = Align9::TOP_LEFT), boxed(30.0, 20.0, "Tertiary")), Effect::Scale,
+                animated(with_child(boxed(80.0, 50.0, "Primary").with(|p| *p.align_mut() = Align9::TOP_LEFT), boxed(30.0, 20.0, "Tertiary")), Effect::Scale,
                     &[("beginX", 1.0), ("beginY", 1.0), ("endX", 1.5), ("endY", 0.8)]),
             ])),
             c("paint", "move", s, animated(boxed(60.0, 40.0, "Primary"), Effect::Slide, &[("beginX", 0.0), ("beginY", 0.0), ("endX", 30.0), ("endY", 20.0)])),
             c("paint", "rotate_text", s, column(MainAxis::Center, CrossAxis::Center, vec![
                 animated(text("Turned text", "Title Large"), Effect::Rotate, &[("begin", 0.0), ("end", -0.05)]),
             ])),
-            c("paint", "autosize_shrinks", s, in_box(140.0, 40.0, text("Auto sized headline", "Headline Medium").with(|p| { p.auto_size = true; p.min_font_size = Some(10.0); }))),
-            c("paint", "autosize_fits", s, in_box(220.0, 60.0, text("Fits as is", "Headline Medium").with(|p| p.auto_size = true))),
-            c("paint", "autosize_lines", s, in_box(120.0, 80.0, text("A longer text that wraps on several lines", "Title Large").with(|p| { p.auto_size = true; p.max_lines = 2; }))),
-            c("paint", "autosize_min", s, in_box(80.0, 30.0, text("Never below the minimum size", "Headline Medium").with(|p| { p.auto_size = true; p.min_font_size = Some(14.0); }))),
-            c("paint", "gradient_ltr", s, text("Gradient text", "Headline Medium").with(|p| p.text_gradient = Some(gradient(GradientDirection::Ltr, false)))),
+            c("paint", "autosize_shrinks", s, in_box(140.0, 40.0, text("Auto sized headline", "Headline Medium").with(|p| { *p.auto_size_mut() = true; *p.min_font_size_mut() = Some(10.0); }))),
+            c("paint", "autosize_fits", s, in_box(220.0, 60.0, text("Fits as is", "Headline Medium").with(|p| *p.auto_size_mut() = true))),
+            c("paint", "autosize_lines", s, in_box(120.0, 80.0, text("A longer text that wraps on several lines", "Title Large").with(|p| { *p.auto_size_mut() = true; *p.max_lines_mut() = 2; }))),
+            c("paint", "autosize_min", s, in_box(80.0, 30.0, text("Never below the minimum size", "Headline Medium").with(|p| { *p.auto_size_mut() = true; *p.min_font_size_mut() = Some(14.0); }))),
+            c("paint", "gradient_ltr", s, text("Gradient text", "Headline Medium").with(|p| *p.text_gradient_mut() = Some(gradient(GradientDirection::Ltr, false)))),
             c("paint", "gradient_ttb", s, column(MainAxis::Start, CrossAxis::Stretch, vec![
-                text("Top to bottom gradient", "Title Large").with(|p| { p.text_gradient = Some(gradient(GradientDirection::Ttb, false)); p.text_align = TextAlignment::Center; }),
+                text("Top to bottom gradient", "Title Large").with(|p| { *p.text_gradient_mut() = Some(gradient(GradientDirection::Ttb, false)); *p.text_align_mut() = TextAlignment::Center; }),
             ])),
-            c("paint", "gradient_radial", s, text("Radial gradient", "Headline Medium").with(|p| p.text_gradient = Some(gradient(GradientDirection::Ltr, true)))),
+            c("paint", "gradient_radial", s, text("Radial gradient", "Headline Medium").with(|p| *p.text_gradient_mut() = Some(gradient(GradientDirection::Ltr, true)))),
         ]
     }
 
@@ -1102,8 +1102,8 @@ mod tests {
         };
         let missing = "https://t6.flowcraft.test/missing.png";
         vec![
-            c("image", "network_404", s, col(vec![sized(Kind::Image, &|p| p.image_path = missing.into())])),
-            c("image", "network_404_icon", s, col(vec![sized(Kind::Image, &|p| { p.image_path = missing.into(); p.form.error_image = true; })])),
+            c("image", "network_404", s, col(vec![sized(Kind::Image, &|p| *p.image_path_mut() = missing.into())])),
+            c("image", "network_404_icon", s, col(vec![sized(Kind::Image, &|p| { *p.image_path_mut() = missing.into(); p.form_mut().error_image = true; })])),
             c("static_map", "not_served", s, col(vec![sized(Kind::StaticMap, &|p| { p.spec.insert("key".into(), "pk.t6".into()); })])),
             c("media", "network_404", s, col(vec![sized(Kind::MediaDisplay, &|p| { p.spec.insert("path".into(), missing.into()); })])),
         ]
@@ -1205,7 +1205,7 @@ mod tests {
                 .flat_map(|n| n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget).map(|c| c.id)).collect();
             // A paginated table's cells are built once per row shown (each row's cell has the key): no single box.
             let mut repeated: Vec<&Node> = vec![];
-            for table in nodes.iter().filter(|n| n.kind == Kind::PaginatedDataTable && n.props.data_table.num_rows.unwrap_or(n.props.data_table.builder_rows) > 1) {
+            for table in nodes.iter().filter(|n| n.kind == Kind::PaginatedDataTable && n.props.data_table().num_rows.unwrap_or(n.props.data_table().builder_rows) > 1) {
                 for cell in table.children.iter().filter(|c| c.kind != Kind::DataTableHeader) {
                     walk(cell, &mut repeated);
                 }

@@ -793,23 +793,23 @@ mod tests {
         use crate::model::{ActionFlow, Align9, Trigger, VarType};
         let mut p = Project::blank("Children");
         let mut wrap = Node::new(Kind::Wrap);
-        wrap.props.spacing = 12.0;
-        wrap.props.form.run_spacing = 4.0;
-        wrap.props.form.wrap_vertical = true;
-        wrap.props.form.wrap_alignment = "Space Between".into();
-        wrap.props.form.run_alignment = "Center".into();
-        wrap.props.form.wrap_cross = "End".into();
-        wrap.props.form.vertical_up = true;
-        wrap.props.form.clip = "Hard Edge".into();
+        *wrap.props.spacing_mut() = 12.0;
+        wrap.props.form_mut().run_spacing = 4.0;
+        wrap.props.form_mut().wrap_vertical = true;
+        wrap.props.form_mut().wrap_alignment = "Space Between".into();
+        wrap.props.form_mut().run_alignment = "Center".into();
+        wrap.props.form_mut().wrap_cross = "End".into();
+        wrap.props.form_mut().vertical_up = true;
+        wrap.props.form_mut().clip = "Hard Edge".into();
         let mut hello = Node::new(Kind::Text);
-        hello.props.text = "Hello".into();
+        *hello.props.text_mut() = "Hello".into();
         wrap.children.push(hello);
         let mut stack = Node::new(Kind::Stack);
-        stack.props.align = Align9 { x: 1, y: 1 };
+        *stack.props.align_mut() = Align9 { x: 1, y: 1 };
         let mut top = Node::new(Kind::Text);
-        top.props.text = "Top".into();
+        *top.props.text_mut() = "Top".into();
         top.props.padding = [4.0; 4];
-        top.props.auto_size = true;
+        *top.props.auto_size_mut() = true;
         stack.children.push(top);
         let mut switch = Node::new(Kind::Switch);
         switch.id = 7001;
@@ -851,53 +851,53 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
         let mut boxed = Node::new(Kind::Container);
         boxed.props.padding = [8.0, 4.0, 8.0, 4.0];
-        boxed.props.align = Align9 { x: 0, y: 1 };
+        *boxed.props.align_mut() = Align9 { x: 0, y: 1 };
         boxed.props.width = 50.0;
         boxed.props.spec.insert("width_unit".into(), "%".into());
         boxed.props.height_mode = SizeMode::Auto;
-        boxed.props.fill = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-        boxed.props.container.min_width = 40.0;
-        boxed.props.container.min_height = 25.0;
+        *boxed.props.fill_mut() = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        boxed.props.container_mut().min_width = 40.0;
+        boxed.props.container_mut().min_height = 25.0;
         boxed.props.spec.insert("min_height_unit".into(), "%".into());
-        boxed.props.container.max_width = f32::INFINITY;
-        boxed.props.container.clip = true;
-        boxed.props.radius = 12.0;
+        boxed.props.container_mut().max_width = f32::INFINITY;
+        boxed.props.container_mut().clip = true;
+        *boxed.props.radius_mut() = 12.0;
         let mut hello = Node::new(Kind::Text);
-        hello.props.text = "Hello".into();
+        *hello.props.text_mut() = "Hello".into();
         boxed.children.push(hello);
         p.pages[0].root.children.push(boxed);
         let mut circle = Node::new(Kind::Container);
-        circle.props.circular = true;
-        circle.props.radius = 8.0;
-        circle.props.gradient = true;
-        circle.props.gradient_to = ColorRef::theme("Secondary");
+        *circle.props.circular_mut() = true;
+        *circle.props.radius_mut() = 8.0;
+        *circle.props.gradient_mut() = true;
+        *circle.props.gradient_to_mut() = ColorRef::theme("Secondary");
         bind(&mut circle.props, "gradient_to", "Color");
-        circle.props.container.implicit_animated = true;
+        circle.props.container_mut().implicit_animated = true;
         circle.props.width_mode = SizeMode::Fill;
         p.pages[0].root.children.push(circle);
         let mut bordered = Node::new(Kind::Container);
-        bordered.props.border_width = 2.0;
-        bordered.props.border_color = ColorRef::theme("Primary");
-        bordered.props.container.border_sides = [true, false, true, false];
+        *bordered.props.border_width_mut() = 2.0;
+        *bordered.props.border_color_mut() = ColorRef::theme("Primary");
+        bordered.props.container_mut().border_sides = [true, false, true, false];
         bordered.props.spec.insert("radii".into(), "4,8,12,16".into());
-        bordered.props.radius = 16.0;
+        *bordered.props.radius_mut() = 16.0;
         bind(&mut bordered.props, "radius_tl", "Double");
         bind(&mut bordered.props, "border_width", "Double");
         bind(&mut bordered.props, "width", "Double");
         bind(&mut bordered.props, "max_height", "Double");
         p.pages[0].root.children.push(bordered);
         let mut shadow = Node::new(Kind::Container);
-        shadow.props.container.box_shadow = true;
-        shadow.props.container.background_image = "assets/images/it's.png".into();
-        shadow.props.container.safe_area = true;
+        shadow.props.container_mut().box_shadow = true;
+        shadow.props.container_mut().background_image = "assets/images/it's.png".into();
+        shadow.props.container_mut().safe_area = true;
         shadow.props.spec.insert("safe_edges".into(), "1,0,1,1".into());
-        shadow.props.border_width = 1.0;
+        *shadow.props.border_width_mut() = 1.0;
         let mut inner = Node::new(Kind::Container);
-        inner.props.elevation = 3.0;
+        *inner.props.elevation_mut() = 3.0;
         bind(&mut inner.props, "elevation", "Double");
         bind(&mut inner.props, "fill", "Color");
         let mut safe = Node::new(Kind::Container);
-        safe.props.container.safe_area = true;
+        safe.props.container_mut().safe_area = true;
         inner.children.push(safe);
         shadow.children.push(inner);
         p.pages[0].root.children.push(shadow);
@@ -921,7 +921,7 @@ mod tests {
         let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
-        let text = |s: &str| { let mut t = Node::new(Kind::Text); t.props.text = s.into(); t };
+        let text = |s: &str| { let mut t = Node::new(Kind::Text); *t.props.text_mut() = s.into(); t };
         let mut p = Project::blank("Flex");
         p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
         p.app_state.push(crate::model::Variable::new("axis", VarType::String, "start"));
@@ -931,53 +931,53 @@ mod tests {
         p.app_state.push(names);
         let mut row = Node::new(Kind::Row);
         row.id = 8001;
-        row.props.spacing = 12.0;
-        row.props.main_axis = MainAxis::SpaceBetween;
+        *row.props.spacing_mut() = 12.0;
+        *row.props.main_axis_mut() = MainAxis::SpaceBetween;
         row.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
-        row.props.list_view.start_spacing = Some(8.0);
-        row.props.list_view.end_spacing = Some(4.5);
+        row.props.list_view_mut().start_spacing = Some(8.0);
+        row.props.list_view_mut().end_spacing = Some(4.5);
         row.children = vec![text("A"), text("B")];
         let mut scrolled = Node::new(Kind::Column);
         scrolled.id = 8002;
-        scrolled.props.scroll.scrollable = true;
-        scrolled.props.scroll.primary = false;
-        scrolled.props.scroll.physics = ScrollPhysics::Bouncing;
-        scrolled.props.scroll.intrinsic = true;
-        scrolled.props.cross_axis = CrossAxis::Stretch;
+        scrolled.props.scroll_mut().scrollable = true;
+        scrolled.props.scroll_mut().primary = false;
+        scrolled.props.scroll_mut().physics = ScrollPhysics::Bouncing;
+        scrolled.props.scroll_mut().intrinsic = true;
+        *scrolled.props.cross_axis_mut() = CrossAxis::Stretch;
         scrolled.children = vec![text("C")];
         let mut generated = Node::new(Kind::Column);
         generated.id = 8003;
-        generated.props.spacing = 8.0;
-        generated.props.list_view.start_spacing = Some(10.0);
+        *generated.props.spacing_mut() = 8.0;
+        generated.props.list_view_mut().start_spacing = Some(10.0);
         generated.children = vec![text("D")];
         let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "names");
         value.ty = Some(VarType::String);
         generated.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "name".into(), value: Some(value), max_items: 0 });
         let mut at_end = Node::new(Kind::Column);
         at_end.id = 8004;
-        at_end.props.scroll.scrollable = true;
+        at_end.props.scroll_mut().scrollable = true;
         at_end.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: vec![Action::ShowSnackBar { message: "End".into(), millis: 4000 }] });
         at_end.children = vec![text("E")];
         let mut flex = Node::new(Kind::Flex);
         flex.id = 8005;
-        flex.props.scroll.intrinsic = true;
-        flex.props.cross_axis = CrossAxis::End;
-        flex.props.spacing = 3.0;
+        flex.props.scroll_mut().intrinsic = true;
+        *flex.props.cross_axis_mut() = CrossAxis::End;
+        *flex.props.spacing_mut() = 3.0;
         flex.children = vec![text("F")];
         let mut flex_scrolled = Node::new(Kind::Flex);
         flex_scrolled.id = 8006;
-        flex_scrolled.props.flex_horizontal = true;
+        *flex_scrolled.props.flex_horizontal_mut() = true;
         bind(&mut flex_scrolled.props, "flex_horizontal", "wide", "Boolean");
-        flex_scrolled.props.scroll.scrollable = true;
-        flex_scrolled.props.scroll.physics = ScrollPhysics::Always;
-        flex_scrolled.props.list_view.start_spacing = Some(6.0);
+        flex_scrolled.props.scroll_mut().scrollable = true;
+        flex_scrolled.props.scroll_mut().physics = ScrollPhysics::Always;
+        flex_scrolled.props.list_view_mut().start_spacing = Some(6.0);
         flex_scrolled.children = vec![text("G")];
         let mut outer = Node::new(Kind::Column);
         outer.id = 8007;
         let mut inner = Node::new(Kind::Row);
         inner.id = 8008;
-        inner.props.scroll.scrollable = true;
-        inner.props.scroll.intrinsic = true;
+        inner.props.scroll_mut().scrollable = true;
+        inner.props.scroll_mut().intrinsic = true;
         inner.children = vec![text("H")];
         outer.children = vec![inner];
         let mut bound = Node::new(Kind::Column);
@@ -988,8 +988,8 @@ mod tests {
         bound.children = vec![text("I"), text("J")];
         let mut both_ends = Node::new(Kind::Row);
         both_ends.id = 8010;
-        both_ends.props.spacing = 5.0;
-        both_ends.props.list_view.apply_to_start_end = true;
+        *both_ends.props.spacing_mut() = 5.0;
+        both_ends.props.list_view_mut().apply_to_start_end = true;
         both_ends.children = vec![text("K")];
         let mut scroll = crate::actions::new_call(crate::actions::def("scroll_to").unwrap());
         scroll.params.insert("widget".into(), "8002".into());
@@ -1024,30 +1024,30 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
         let plain_icon = Node::new(Kind::Icon);
         let mut bound_icon = Node::new(Kind::Icon);
-        bound_icon.props.icon = "favorite".into();
+        *bound_icon.props.icon_mut() = "favorite".into();
         bind(&mut bound_icon.props, "icon", "name", "String");
         bind(&mut bound_icon.props, "icon_size", "value", "Double");
         bind(&mut bound_icon.props, "color", "tint", "Color");
         let mut brand = Node::new(Kind::Icon);
-        brand.props.icon = "fa:house".into();
-        brand.props.icon_size = 18.0;
-        brand.props.color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        *brand.props.icon_mut() = "fa:house".into();
+        *brand.props.icon_size_mut() = 18.0;
+        *brand.props.color_mut() = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
         let mut button = Node::new(Kind::IconButton);
         button.id = 9001;
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Tapped".into(), millis: 4000 }, Action::NavigateBack] });
         button.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
-        button.props.border_color = ColorRef::theme("Secondary");
-        button.props.border_width = 2.5;
-        button.props.radius = 12.0;
+        *button.props.border_color_mut() = ColorRef::theme("Secondary");
+        *button.props.border_width_mut() = 2.5;
+        *button.props.radius_mut() = 12.0;
         button.props.width = 48.0;
-        button.props.icon = "star".into();
-        button.props.button.disable_options = true;
-        button.props.button.disabled_color = ColorRef::theme("Alternate");
-        button.props.button.disabled_text_color = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
-        button.props.button.hover_style = true;
-        button.props.button.hover_color = ColorRef::theme("Accent 1");
-        button.props.button.hover_text_color = ColorRef::theme("Primary Text");
-        button.props.form.loading = true;
+        *button.props.icon_mut() = "star".into();
+        button.props.button_mut().disable_options = true;
+        button.props.button_mut().disabled_color = ColorRef::theme("Alternate");
+        button.props.button_mut().disabled_text_color = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+        button.props.button_mut().hover_style = true;
+        button.props.button_mut().hover_color = ColorRef::theme("Accent 1");
+        button.props.button_mut().hover_text_color = ColorRef::theme("Primary Text");
+        button.props.form_mut().loading = true;
         let mut bound_button = Node::new(Kind::IconButton);
         bound_button.id = 9002;
         for (key, name, ty) in [("width", "value", "Double"), ("fill", "tint", "Color"), ("border_color", "tint", "Color"), ("border_width", "value", "Double"), ("radius", "value", "Double"), ("icon_size", "value", "Double"), ("color", "tint", "Color"), ("show_loading", "flag", "Boolean")] {
@@ -1063,10 +1063,10 @@ mod tests {
         toggle.flows.push(ActionFlow { trigger: Trigger::OnToggle, actions: vec![Action::ShowSnackBar { message: "Toggled".into(), millis: 4000 }] });
         let mut derived = Node::new(Kind::ToggleIcon);
         derived.id = 9005;
-        derived.props.checked = true;
-        derived.props.icon = "star".into();
-        derived.props.form.off_icon = String::new();
-        derived.props.icon_size = 30.0;
+        *derived.props.checked_mut() = true;
+        *derived.props.icon_mut() = "star".into();
+        derived.props.form_mut().off_icon = String::new();
+        *derived.props.icon_size_mut() = 30.0;
         let mut bound_off = Node::new(Kind::ToggleIcon);
         bound_off.id = 9006;
         bind(&mut bound_off.props, "off_icon", "name", "String");
@@ -1074,16 +1074,16 @@ mod tests {
         bind(&mut bound_off.props, "off_icon_color", "tint", "Color");
         let mut badge = Node::new(Kind::Badge);
         badge.id = 9007;
-        badge.props.form.show_badge = false;
-        badge.props.form.badge_start = true;
-        badge.props.form.badge_padding = [4.0, 2.0, 4.0, 2.0];
-        badge.props.style = "Body Small".into();
-        badge.props.font_size = 11.0;
-        badge.props.elevation = 2.5;
-        badge.props.form.animate = true;
+        badge.props.form_mut().show_badge = false;
+        badge.props.form_mut().badge_start = true;
+        badge.props.form_mut().badge_padding = [4.0, 2.0, 4.0, 2.0];
+        *badge.props.style_mut() = "Body Small".into();
+        *badge.props.font_size_mut() = 11.0;
+        *badge.props.elevation_mut() = 2.5;
+        badge.props.form_mut().animate = true;
         bind(&mut badge.props, "text", "value", "Double");
         let mut child = Node::new(Kind::Text);
-        child.props.text = "Inside".into();
+        *child.props.text_mut() = "Inside".into();
         badge.children.push(child);
         let plain_badge = Node::new(Kind::Badge);
         p.pages[0].root.children = vec![plain_icon, bound_icon, brand, button, bound_button, percent, toggle, derived, bound_off, badge, plain_badge];
@@ -1116,54 +1116,54 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
         p.app_state.push(crate::model::Variable::new("hash", VarType::String, "LEHV6nWB2yk8"));
         p.app_state.push(crate::model::Variable::new("photo", VarType::ImagePath, "https://example.com/v.png"));
-        let image = |id: u64, path: &str| { let mut n = Node::new(Kind::Image); n.id = id; n.props.image_path = path.into(); n.props.image_seed = 7; n };
+        let image = |id: u64, path: &str| { let mut n = Node::new(Kind::Image); n.id = id; *n.props.image_path_mut() = path.into(); *n.props.image_seed_mut() = 7; n };
         let mut blur = image(9101, "https://example.com/a.png");
         blur.props.spec.insert("blur_hash".into(), "true".into());
         blur.props.spec.insert("blur_hash_string".into(), "LEHV6nWB2yk8".into());
         blur.props.spec.insert("mem_w".into(), "300".into());
-        blur.props.form.error_image = true;
-        blur.props.form.image_align = Align9 { x: -1, y: 1 };
-        blur.props.form.hero = true;
+        blur.props.form_mut().error_image = true;
+        blur.props.form_mut().image_align = Align9 { x: -1, y: 1 };
+        blur.props.form_mut().hero = true;
         let mut cached = image(9102, "https://example.com/b.png");
-        cached.props.form.cached = true;
-        cached.props.form.error_image = true;
+        cached.props.form_mut().cached = true;
+        cached.props.form_mut().error_image = true;
         cached.props.spec.insert("mem_h".into(), "200".into());
-        cached.props.image_fit = ImageFit::Contain;
-        cached.props.radius = 16.0;
+        *cached.props.image_fit_mut() = ImageFit::Contain;
+        *cached.props.radius_mut() = 16.0;
         cached.props.spec.insert("radii".into(), "4,8,12,16".into());
         let mut asset = image(9103, "assets/images/photo.png");
-        asset.props.form.expandable = true;
+        asset.props.form_mut().expandable = true;
         asset.props.width = 50.0;
         asset.props.spec.insert("width_unit".into(), "%".into());
         asset.props.height_mode = SizeMode::Fill;
-        asset.props.image_fit = ImageFit::FitWidth;
+        *asset.props.image_fit_mut() = ImageFit::FitWidth;
         let mut bound_path = image(9104, "https://example.com/c.png");
-        bound_path.props.form.cached = true;
-        bound_path.props.form.error_image = true;
+        bound_path.props.form_mut().cached = true;
+        bound_path.props.form_mut().error_image = true;
         bind(&mut bound_path.props, "image_path", "photo", "ImagePath");
         let mut bound_blur = image(9105, "");
-        bound_blur.props.form.cached = true;
+        bound_blur.props.form_mut().cached = true;
         bind(&mut bound_blur.props, "use_blur_hash", "flag", "Boolean");
         bind(&mut bound_blur.props, "blur_hash_string", "hash", "String");
         bind(&mut bound_blur.props, "error_image", "flag", "Boolean");
         let mut bound = image(9106, "https://example.com/d.png");
-        bound.props.form.expandable = true;
-        bound.props.form.hero = true;
+        bound.props.form_mut().expandable = true;
+        bound.props.form_mut().hero = true;
         for (key, name, ty) in [("width", "value", "Double"), ("radius", "value", "Double"), ("error_image", "flag", "Boolean"), ("mem_width", "value", "Integer")] {
             bind(&mut bound.props, key, name, ty);
         }
         let mut circle = Node::new(Kind::CircleImage);
         circle.id = 9107;
-        circle.props.image_path = "assets/images/photo.png".into();
+        *circle.props.image_path_mut() = "assets/images/photo.png".into();
         circle.props.width = 30.0;
         circle.props.spec.insert("width_unit".into(), "%".into());
-        circle.props.form.cached = true;
-        circle.props.form.expandable = true;
+        circle.props.form_mut().cached = true;
+        circle.props.form_mut().expandable = true;
         circle.props.spec.insert("mem_w".into(), "64".into());
         let mut bound_circle = Node::new(Kind::CircleImage);
         bound_circle.id = 9108;
         bound_circle.props.spec.insert("mem_w".into(), "120".into());
-        bound_circle.props.image_fit = ImageFit::Contain;
+        *bound_circle.props.image_fit_mut() = ImageFit::Contain;
         bind(&mut bound_circle.props, "width", "value", "Double");
         bind(&mut bound_circle.props, "image_path", "photo", "ImagePath");
         p.pages[0].root.children = vec![blur, cached, asset, bound_path, bound_blur, bound, circle, bound_circle];
@@ -1216,21 +1216,21 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
         let plain = Node::new(Kind::Button).on_tap(Action::ShowSnackBar { message: "Tapped".into(), millis: 4000 });
         let mut icon = Node::new(Kind::Button).on_tap(Action::NavigateBack);
-        icon.props.icon = "star".into();
-        icon.props.icon_size = 18.0;
-        icon.props.button.icon_color = ColorRef::theme("Primary Text");
-        icon.props.button.icon_trailing = true;
-        icon.props.button.icon_padding = [4.0, 0.0, 0.0, 0.0];
-        icon.props.button.disable_options = true;
+        *icon.props.icon_mut() = "star".into();
+        *icon.props.icon_size_mut() = 18.0;
+        icon.props.button_mut().icon_color = ColorRef::theme("Primary Text");
+        icon.props.button_mut().icon_trailing = true;
+        icon.props.button_mut().icon_padding = [4.0, 0.0, 0.0, 0.0];
+        icon.props.button_mut().disable_options = true;
         bind(&mut icon.props, "disabled", "flag", "Boolean");
-        icon.props.button.disabled_color = ColorRef::theme("Alternate");
-        icon.props.button.disabled_text_color = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
-        icon.props.button.hover_style = true;
-        icon.props.button.hover_color = ColorRef::theme("Accent 1");
-        icon.props.button.hover_text_color = ColorRef::theme("Primary Text");
-        icon.props.button.hover_border_color = ColorRef::theme("Secondary");
-        icon.props.button.hover_elevation = Some(2.0);
-        icon.props.button.show_loading = false;
+        icon.props.button_mut().disabled_color = ColorRef::theme("Alternate");
+        icon.props.button_mut().disabled_text_color = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+        icon.props.button_mut().hover_style = true;
+        icon.props.button_mut().hover_color = ColorRef::theme("Accent 1");
+        icon.props.button_mut().hover_text_color = ColorRef::theme("Primary Text");
+        icon.props.button_mut().hover_border_color = ColorRef::theme("Secondary");
+        icon.props.button_mut().hover_elevation = Some(2.0);
+        icon.props.button_mut().show_loading = false;
         icon.props.width_mode = SizeMode::Fixed;
         icon.props.width = 50.0;
         icon.props.spec.insert("width_unit".into(), "%".into());
@@ -1238,15 +1238,15 @@ mod tests {
         focused.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
         focused.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, padding: 2.0, ..Default::default() });
         focused.props.spec.insert("outer_padding".into(), "4,8,4,8".into());
-        focused.props.align = Align9 { x: 0, y: 0 };
+        *focused.props.align_mut() = Align9 { x: 0, y: 0 };
         let mut style = crate::theme_widgets::create(&p, Kind::Button);
-        style.props.fill = ColorRef::theme("Secondary");
-        style.props.border_color = ColorRef::theme("Primary");
-        style.props.border_width = 1.5;
-        style.props.radius = 20.0;
-        style.props.elevation = 3.0;
+        *style.props.fill_mut() = ColorRef::theme("Secondary");
+        *style.props.border_color_mut() = ColorRef::theme("Primary");
+        *style.props.border_width_mut() = 1.5;
+        *style.props.radius_mut() = 20.0;
+        *style.props.elevation_mut() = 3.0;
         style.props.padding = [24.0, 4.0, 24.0, 4.0];
-        style.props.style = "Body Large".into();
+        *style.props.style_mut() = "Body Large".into();
         p.theme.widgets.push(style.clone());
         let mut themed = Node::new(Kind::Button).on_tap(Action::NavigateBack);
         crate::theme_widgets::apply(&style, &mut themed);
@@ -1256,19 +1256,19 @@ mod tests {
             ("width", "value", "Double"), ("height", "value", "Double"), ("icon", "name", "String"), ("icon_size", "value", "Double"), ("icon_color", "tint", "Color"), ("show_loading", "flag", "Boolean")] {
             bind(&mut bound.props, key, name, ty);
         }
-        bound.props.icon = "add".into();
+        *bound.props.icon_mut() = "add".into();
         let mut translated = Node::new(Kind::Button).on_tap(Action::NavigateBack);
-        translated.props.text = "Réserver".into();
-        translated.props.style = "Label Large".into();
-        translated.props.button.font_family = "Inter".into();
-        translated.props.button.font_weight = 700;
-        translated.props.font_size = 18.0;
-        translated.props.italic = true;
-        translated.props.underline = true;
-        translated.props.button.strikethrough = true;
-        translated.props.button.letter_spacing = 0.5;
-        translated.props.button.line_height = 1.4;
-        translated.props.button.text_shadows = vec![[2.0, 2.0, 4.0]];
+        *translated.props.text_mut() = "Réserver".into();
+        *translated.props.style_mut() = "Label Large".into();
+        translated.props.button_mut().font_family = "Inter".into();
+        translated.props.button_mut().font_weight = 700;
+        *translated.props.font_size_mut() = 18.0;
+        *translated.props.italic_mut() = true;
+        *translated.props.underline_mut() = true;
+        translated.props.button_mut().strikethrough = true;
+        translated.props.button_mut().letter_spacing = 0.5;
+        translated.props.button_mut().line_height = 1.4;
+        translated.props.button_mut().text_shadows = vec![[2.0, 2.0, 4.0]];
         translated.props.width_mode = SizeMode::Fill;
         translated.props.height = 48.0;
         translated.props.spec.insert("radii".into(), "4,8,12,16".into());
@@ -1301,8 +1301,8 @@ mod tests {
         let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
-        let text = |s: &str| { let mut t = Node::new(Kind::Text); t.props.text = s.into(); t };
-        let span = |s: &str| { let mut n = Node::new(Kind::RichTextSpan); n.props.text = s.into(); n };
+        let text = |s: &str| { let mut t = Node::new(Kind::Text); *t.props.text_mut() = s.into(); t };
+        let span = |s: &str| { let mut n = Node::new(Kind::RichTextSpan); *n.props.text_mut() = s.into(); n };
         let mut p = Project::blank("Rich");
         p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
         p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
@@ -1311,10 +1311,10 @@ mod tests {
         plain_card.children.push(text("In card"));
         let mut styled_card = Node::new(Kind::Card);
         styled_card.props.padding = [8.0, 4.0, 8.0, 4.0];
-        styled_card.props.radius = 16.0;
+        *styled_card.props.radius_mut() = 16.0;
         styled_card.props.spec.insert("radii".into(), "4,8,12,16".into());
-        styled_card.props.fill = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
-        styled_card.props.elevation = 3.0;
+        *styled_card.props.fill_mut() = ColorRef::Custom([0x11, 0x22, 0x33, 0xFF]);
+        *styled_card.props.elevation_mut() = 3.0;
         styled_card.children.push(text("Padded"));
         let mut bound_card = Node::new(Kind::Card);
         for (key, name, ty) in [("fill", "tint", "Color"), ("elevation", "value", "Double"), ("radius", "value", "Double")] {
@@ -1326,28 +1326,28 @@ mod tests {
         corner_card.children.push(text("Corner"));
         corner_card.children.push(text("Second, not exported"));
         let mut tooltip = Node::new(Kind::Tooltip);
-        tooltip.props.text = "Help".into();
+        *tooltip.props.text_mut() = "Help".into();
         tooltip.children.push(text("Hover me"));
         let mut focus_tooltip = Node::new(Kind::Tooltip);
         focus_tooltip.props.spec.insert("focus".into(), "true".into());
         let mut rich = Node::new(Kind::RichText);
         rich.id = 9301;
-        rich.props.style = "Title Large".into();
-        rich.props.text_align = TextAlignment::Center;
-        rich.props.max_lines = 2;
-        rich.props.font_size = 20.0;
-        rich.props.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-        rich.props.button.font_family = "Inter".into();
-        rich.props.button.font_weight = 700;
-        rich.props.button.line_height = 1.4;
-        rich.props.button.letter_spacing = 0.5;
+        *rich.props.style_mut() = "Title Large".into();
+        *rich.props.text_align_mut() = TextAlignment::Center;
+        *rich.props.max_lines_mut() = 2;
+        *rich.props.font_size_mut() = 20.0;
+        *rich.props.color_mut() = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        rich.props.button_mut().font_family = "Inter".into();
+        rich.props.button_mut().font_weight = 700;
+        rich.props.button_mut().line_height = 1.4;
+        rich.props.button_mut().letter_spacing = 0.5;
         bind(&mut rich.props, "max_lines", "value", "Integer");
         let mut styled = span("bold");
-        styled.props.color = ColorRef::theme("Primary");
-        styled.props.font_size = 18.0;
-        styled.props.bold = true;
-        styled.props.italic = true;
-        styled.props.underline = true;
+        *styled.props.color_mut() = ColorRef::theme("Primary");
+        *styled.props.font_size_mut() = 18.0;
+        *styled.props.bold_mut() = true;
+        *styled.props.italic_mut() = true;
+        *styled.props.underline_mut() = true;
         let mut tappable = span(" tap me");
         tappable.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Span".into(), millis: 4000 }, Action::NavigateBack] });
         let mut bound = span("Name");
@@ -1442,9 +1442,9 @@ mod tests {
             p.pages[0].root.children.push(deep(kind));
         }
         let mut outer = Node::new(Kind::Column);
-        outer.props.scroll.scrollable = true;
+        outer.props.scroll_mut().scrollable = true;
         let mut inner = Node::new(Kind::Column);
-        inner.props.scroll.scrollable = true;
+        inner.props.scroll_mut().scrollable = true;
         let mut list = Node::new(Kind::ListView);
         list.inspector.widget_fields.insert("primary".into(), crate::bindings::Input::literal(crate::model::VarType::Boolean, "true"));
         inner.children.push(list);
@@ -1532,48 +1532,48 @@ mod tests {
         plain.flows.push(flow(Trigger::OnToggledOn, vec![Action::ShowSnackBar { message: "On".into(), millis: 4000 }]));
         plain.flows.push(flow(Trigger::OnToggledOff, vec![Action::NavigateBack]));
         let mut circular = node(Kind::Checkbox, 9102);
-        circular.props.form.circular_check = true;
-        circular.props.form.density = "Standard".into();
-        circular.props.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-        circular.props.form.check_border_color = ColorRef::theme("Secondary");
-        circular.props.form.check_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
-        circular.props.form.disable_options = true;
+        circular.props.form_mut().circular_check = true;
+        circular.props.form_mut().density = "Standard".into();
+        *circular.props.color_mut() = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        circular.props.form_mut().check_border_color = ColorRef::theme("Secondary");
+        circular.props.form_mut().check_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        circular.props.form_mut().disable_options = true;
         bind(&mut circular.props, "disabled", "flag", "Boolean");
-        circular.props.form.disabled_colors[0] = ColorRef::theme("Alternate");
+        circular.props.form_mut().disabled_colors[0] = ColorRef::theme("Alternate");
         let mut bound_check = node(Kind::Checkbox, 9103);
-        bound_check.props.form.check_radius = 6.0;
+        bound_check.props.form_mut().check_radius = 6.0;
         for (key, name, ty) in [("checked", "flag", "Boolean"), ("color", "tint", "Color"), ("check_border", "tint", "Color"), ("check_color", "tint", "Color"), ("radius", "value", "Double")] {
             bind(&mut bound_check.props, key, name, ty);
         }
-        bound_check.props.form.disable_options = true;
-        bound_check.props.form.disabled_colors[0] = ColorRef::theme("Secondary Text");
+        bound_check.props.form_mut().disable_options = true;
+        bound_check.props.form_mut().disabled_colors[0] = ColorRef::theme("Secondary Text");
         let mut focused = node(Kind::Checkbox, 9104);
-        focused.props.checked = false;
+        *focused.props.checked_mut() = false;
         focused.flows.push(flow(Trigger::OnChanged, vec![Action::NavigateBack]));
         focused.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, ..Default::default() });
         let mut switch = node(Kind::Switch, 9105);
         switch.flows.push(flow(Trigger::OnToggledOn, vec![Action::ShowSnackBar { message: "On".into(), millis: 4000 }]));
         switch.flows.push(flow(Trigger::OnToggledOff, vec![Action::ShowSnackBar { message: "Off".into(), millis: 2000 }]));
         let mut android = node(Kind::Switch, 9106);
-        android.props.form.platform_android = true;
-        android.props.form.disable_options = true;
+        android.props.form_mut().platform_android = true;
+        android.props.form_mut().disable_options = true;
         bind(&mut android.props, "disabled", "flag", "Boolean");
-        android.props.form.disabled_colors = [ColorRef::theme("Alternate"), ColorRef::theme("Secondary Text"), ColorRef::None, ColorRef::Custom([0x44, 0x55, 0x66, 0xFF])];
-        android.props.form.inactive_thumb_color = ColorRef::None;
+        android.props.form_mut().disabled_colors = [ColorRef::theme("Alternate"), ColorRef::theme("Secondary Text"), ColorRef::None, ColorRef::Custom([0x44, 0x55, 0x66, 0xFF])];
+        android.props.form_mut().inactive_thumb_color = ColorRef::None;
         let mut bound_switch = node(Kind::Switch, 9107);
         for (key, name, ty) in [("checked", "flag", "Boolean"), ("color", "tint", "Color"), ("active_track", "tint", "Color"), ("inactive_track", "tint", "Color"), ("inactive_thumb", "tint", "Color")] {
             bind(&mut bound_switch.props, key, name, ty);
         }
         let mut colorless = node(Kind::Switch, 9108);
-        colorless.props.checked = false;
-        colorless.props.form.disable_options = true;
+        *colorless.props.checked_mut() = false;
+        colorless.props.form_mut().disable_options = true;
         let mut tile = node(Kind::CheckboxListTile, 9109);
         tile.flows.push(flow(Trigger::OnToggledOn, vec![Action::NavigateBack]));
         let mut styled_tile = node(Kind::CheckboxListTile, 9110);
-        styled_tile.props.text = "It's done".into();
-        styled_tile.props.label.clear();
-        styled_tile.props.fill = ColorRef::None;
-        let t = &mut styled_tile.props.list_tile.title;
+        *styled_tile.props.text_mut() = "It's done".into();
+        styled_tile.props.label_mut().clear();
+        *styled_tile.props.fill_mut() = ColorRef::None;
+        let t = &mut styled_tile.props.list_tile_mut().title;
         t.style = "Headline Small".into();
         t.family = "Inter".into();
         t.weight = 700;
@@ -1587,47 +1587,47 @@ mod tests {
         t.align = TextAlignment::Center;
         t.shadows = vec![[2.0, 2.0, 4.0]];
         t.overflow = Some(TextOverflowMode::Ellipsis);
-        styled_tile.props.list_tile.dense = true;
-        styled_tile.props.list_tile.leading = true;
-        styled_tile.props.list_tile.content_padding = None;
-        styled_tile.props.list_tile.radius = None;
+        styled_tile.props.list_tile_mut().dense = true;
+        styled_tile.props.list_tile_mut().leading = true;
+        styled_tile.props.list_tile_mut().content_padding = None;
+        styled_tile.props.list_tile_mut().radius = None;
         bind(&mut styled_tile.props, "radius_tl", "value", "Double");
-        styled_tile.props.form.circular_check = true;
-        styled_tile.props.form.density = "Standard".into();
-        styled_tile.props.form.check_radius = 9.0;
-        styled_tile.props.form.disable_options = true;
+        styled_tile.props.form_mut().circular_check = true;
+        styled_tile.props.form_mut().density = "Standard".into();
+        styled_tile.props.form_mut().check_radius = 9.0;
+        styled_tile.props.form_mut().disable_options = true;
         bind(&mut styled_tile.props, "disabled", "flag", "Boolean");
-        styled_tile.props.form.disabled_colors[0] = ColorRef::theme("Alternate");
+        styled_tile.props.form_mut().disabled_colors[0] = ColorRef::theme("Alternate");
         let mut bound_tile = node(Kind::CheckboxListTile, 9111);
         for (key, name, ty) in [("checked", "flag", "Boolean"), ("fill", "tint", "Color"), ("text", "name", "String"), ("label", "name", "String"), ("title_font_size", "value", "Double"),
             ("title_text_color", "tint", "Color"), ("subtitle_line_height", "value", "Double"), ("subtitle_letter_spacing", "value", "Double"), ("color", "tint", "Color"),
             ("check_border", "tint", "Color"), ("check_color", "tint", "Color")] {
             bind(&mut bound_tile.props, key, name, ty);
         }
-        bound_tile.props.list_tile.subtitle.size = 12.0;
-        bound_tile.props.list_tile.content_padding = Some([16.0, 4.0, 8.0, 2.0]);
+        bound_tile.props.list_tile_mut().subtitle.size = 12.0;
+        bound_tile.props.list_tile_mut().content_padding = Some([16.0, 4.0, 8.0, 2.0]);
         let mut switch_tile = node(Kind::SwitchListTile, 9112);
-        switch_tile.props.checked = false;
+        *switch_tile.props.checked_mut() = false;
         switch_tile.flows.push(flow(Trigger::OnToggledOff, vec![Action::NavigateBack]));
         let mut state_tile = node(Kind::SwitchListTile, 9113);
-        state_tile.props.form.platform_android = true;
-        state_tile.props.form.inactive_thumb_color = ColorRef::theme("Accent 1");
-        state_tile.props.form.inactive_track_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
-        state_tile.props.form.disable_options = true;
+        state_tile.props.form_mut().platform_android = true;
+        state_tile.props.form_mut().inactive_thumb_color = ColorRef::theme("Accent 1");
+        state_tile.props.form_mut().inactive_track_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        state_tile.props.form_mut().disable_options = true;
         bind(&mut state_tile.props, "disabled", "flag", "Boolean");
-        state_tile.props.form.disabled_colors = [ColorRef::theme("Alternate"), ColorRef::None, ColorRef::Custom([0x44, 0x55, 0x66, 0xFF]), ColorRef::None];
-        state_tile.props.label.clear();
+        state_tile.props.form_mut().disabled_colors = [ColorRef::theme("Alternate"), ColorRef::None, ColorRef::Custom([0x44, 0x55, 0x66, 0xFF]), ColorRef::None];
+        state_tile.props.label_mut().clear();
         bind(&mut state_tile.props, "label", "name", "String");
-        state_tile.props.list_tile.radius = Some([4.0, 8.0, 12.0, 16.0]);
-        state_tile.props.list_tile.leading = true;
+        state_tile.props.list_tile_mut().radius = Some([4.0, 8.0, 12.0, 16.0]);
+        state_tile.props.list_tile_mut().leading = true;
         let mut bound_switch_tile = node(Kind::SwitchListTile, 9114);
-        bound_switch_tile.props.fill = ColorRef::None;
+        *bound_switch_tile.props.fill_mut() = ColorRef::None;
         for (key, name, ty) in [("fill", "tint", "Color"), ("active_track", "tint", "Color"), ("inactive_thumb", "tint", "Color"), ("inactive_track", "tint", "Color"), ("radius_br", "value", "Double"),
             ("subtitle_font_size", "value", "Double"), ("subtitle_text_color", "tint", "Color"), ("title_line_height", "value", "Double"), ("title_letter_spacing", "value", "Double")] {
             bind(&mut bound_switch_tile.props, key, name, ty);
         }
-        bound_switch_tile.props.list_tile.title.size = 18.0;
-        bound_switch_tile.props.form.disable_options = true;
+        bound_switch_tile.props.list_tile_mut().title.size = 18.0;
+        bound_switch_tile.props.form_mut().disable_options = true;
         p.pages[0].root.children = vec![plain, circular, bound_check, focused, switch, android, bound_switch, colorless, tile, styled_tile, bound_tile, switch_tile, state_tile, bound_switch_tile];
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = include_str!("../../golden/widgets/form_toggles.dart");
@@ -1653,17 +1653,17 @@ mod tests {
             for (key, value) in entries { p.spec.insert((*key).into(), (*value).into()); }
         };
         let styled = |p: &mut Props| {
-            p.style = "Title Medium".into();
-            p.button.font_family = "Inter".into();
-            p.button.font_weight = 700;
-            p.italic = true;
-            p.font_size = 18.0;
-            p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-            p.button.line_height = 1.4;
-            p.button.letter_spacing = 0.5;
-            p.text_align = TextAlignment::Center;
-            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
-            p.text_overflow = Some(TextOverflowMode::Ellipsis);
+            *p.style_mut() = "Title Medium".into();
+            p.button_mut().font_family = "Inter".into();
+            p.button_mut().font_weight = 700;
+            *p.italic_mut() = true;
+            *p.font_size_mut() = 18.0;
+            *p.color_mut() = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            p.button_mut().line_height = 1.4;
+            p.button_mut().letter_spacing = 0.5;
+            *p.text_align_mut() = TextAlignment::Center;
+            p.button_mut().text_shadows = vec![[2.0, 2.0, 4.0]];
+            *p.text_overflow_mut() = Some(TextOverflowMode::Ellipsis);
         };
         let selected = |n: &mut Node, actions: Vec<Action>| n.flows.push(ActionFlow { trigger: Trigger::OnSelected, actions });
         let node = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
@@ -1682,14 +1682,14 @@ mod tests {
         let mut full_drop = node(Kind::DropDown, 9202);
         selected(&mut full_drop, vec![Action::NavigateBack]);
         styled(&mut full_drop.props);
-        full_drop.props.options = vec!["Red".into(), "It's".into()];
-        full_drop.props.form.initial_option = " Red ".into();
-        full_drop.props.form.disabled = true;
+        *full_drop.props.options_mut() = vec!["Red".into(), "It's".into()];
+        full_drop.props.form_mut().initial_option = " Red ".into();
+        full_drop.props.form_mut().disabled = true;
         spec(&mut full_drop.props, &[("option_labels", "true"), ("option_label_list", "Rouge\nC'est"), ("multi", "true"), ("search", "true"), ("search_hint", "Find…"), ("max_h", "240"),
             ("margin", "4,2,4,2"), ("fill", "Accent 1"), ("elevation", "6.5"), ("border_w", "1.5"), ("focus_border", "#e53935ff"), ("hides_underline", "true"), ("fix_position", "true"),
             ("offset_x", "4"), ("icon", "expand_more"), ("icon_size", "18"), ("icon_color", "Primary")]);
-        full_drop.props.border_color = ColorRef::theme("Secondary");
-        full_drop.props.radius = 12.0;
+        *full_drop.props.border_color_mut() = ColorRef::theme("Secondary");
+        *full_drop.props.radius_mut() = 12.0;
         let mut bound_drop = node(Kind::DropDown, 9203);
         for (key, name, ty) in [("options", "names", "String"), ("hint", "name", "String"), ("width", "value", "Double"), ("fill", "tint", "Color"), ("border_color", "tint", "Color"),
             ("radius", "value", "Double"), ("elevation", "value", "Double"), ("border_w", "value", "Double"), ("focus_border", "tint", "Color"), ("search_hint", "name", "String"),
@@ -1699,22 +1699,22 @@ mod tests {
         spec(&mut bound_drop.props, &[("search", "true"), ("offset_y", "8")]);
         let mut bare_drop = node(Kind::DropDown, 9204);
         spec(&mut bare_drop.props, &[("fill", ""), ("icon", ""), ("option_labels", "true"), ("max_h", "")]);
-        bare_drop.props.hint.clear();
-        bare_drop.props.form.initial_option = "  ".into();
+        bare_drop.props.hint_mut().clear();
+        bare_drop.props.form_mut().initial_option = "  ".into();
 
         let mut radio = node(Kind::RadioButton, 9211);
         selected(&mut radio, snack("Chosen"));
         let mut styled_radio = node(Kind::RadioButton, 9212);
         styled(&mut styled_radio.props);
         bind(&mut styled_radio.props, "options", "names", "String");
-        styled_radio.props.form.initial_option.clear();
+        styled_radio.props.form_mut().initial_option.clear();
         spec(&mut styled_radio.props, &[("selected.custom", "false"), ("height", "40.0"), ("width", "120"), ("spacing", "6"), ("margin", "8,4,8,4"), ("axis", "Horizontal"), ("align", "Center"),
             ("position", "Right"), ("selected_color", "Secondary"), ("unselected_color", ""), ("allow_unselected", "true"), ("disable", "true")]);
         selected(&mut styled_radio, vec![Action::NavigateBack]);
         styled_radio.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, padding: 4.0, border_text: false, ..Default::default() });
         let mut sized_radio = node(Kind::RadioButton, 9213);
-        sized_radio.props.options = vec!["It's".into(), "B".into()];
-        sized_radio.props.form.initial_option = "It's".into();
+        *sized_radio.props.options_mut() = vec!["It's".into(), "B".into()];
+        sized_radio.props.form_mut().initial_option = "It's".into();
         spec(&mut sized_radio.props, &[("selected.style", "Title Small"), ("selected.size", "17"), ("selected.color", "#11223380"), ("align", "End")]);
         selected(&mut sized_radio, snack("Sized"));
         sized_radio.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(1.0), color: ColorRef::theme("Secondary"), radius: 4.0, border_text: true, ..Default::default() });
@@ -1729,18 +1729,18 @@ mod tests {
         for (key, name, ty) in [("options", "names", "String"), ("initial_option", "name", "String"), ("require_selection", "flag", "Boolean"), ("spacing", "value", "Double")] {
             bind(&mut bound_chips.props, key, name, ty);
         }
-        bound_chips.props.chips.row_spacing = None;
-        bound_chips.props.chips.alignment = "Space Evenly".into();
-        bound_chips.props.chips.disabled = true;
+        bound_chips.props.chips_mut().row_spacing = None;
+        bound_chips.props.chips_mut().alignment = "Space Evenly".into();
+        bound_chips.props.chips_mut().disabled = true;
         selected(&mut bound_chips, vec![Action::NavigateBack]);
         let mut icon_chips = node(Kind::ChoiceChips, 9223);
-        icon_chips.props.options = vec!["It's".into(), "Two".into(), "Three".into()];
+        *icon_chips.props.options_mut() = vec!["It's".into(), "Two".into(), "Three".into()];
         spec(&mut icon_chips.props, &[("option_icons", "star\n\nfavorite")]);
         bind(&mut icon_chips.props, "option_1", "name", "String");
-        icon_chips.props.chips.initial_option.clear();
-        icon_chips.props.chips.multiselect = true;
-        icon_chips.props.chips.alignment = "Center".into();
-        let s = &mut icon_chips.props.chips.selected;
+        icon_chips.props.chips_mut().initial_option.clear();
+        icon_chips.props.chips_mut().multiselect = true;
+        icon_chips.props.chips_mut().alignment = "Center".into();
+        let s = &mut icon_chips.props.chips_mut().selected;
         s.icon_color = ColorRef::theme("Info");
         s.icon_size = Some(16.0);
         s.elevation = 2.5;
@@ -1750,15 +1750,15 @@ mod tests {
         s.padding = [8.0, 4.0, 8.0, 4.0];
         s.text.weight = 600;
         s.text.size = 13.0;
-        icon_chips.props.chips.unselected.color = ColorRef::None;
-        icon_chips.props.chips.unselected.border_width = None;
+        icon_chips.props.chips_mut().unselected.color = ColorRef::None;
+        icon_chips.props.chips_mut().unselected.border_width = None;
         let mut bound_looks = node(Kind::ChoiceChips, 9224);
         for selected in [true, false] {
             for (key, (name, ty)) in crate::widgets::choice_chips::chip_keys(selected).into_iter().zip([("tint", "Color"), ("tint", "Color"), ("value", "Double"), ("value", "Double"), ("tint", "Color"), ("value", "Double")]) {
                 bind(&mut bound_looks.props, key, name, ty);
             }
         }
-        bound_looks.props.chips.unselected.color = ColorRef::None;
+        bound_looks.props.chips_mut().unselected.color = ColorRef::None;
 
         let mut group = node(Kind::CheckboxGroup, 9231);
         selected(&mut group, snack("Never run"));
@@ -1810,26 +1810,26 @@ mod tests {
         let mut plain = node(9401);
         flow(&mut plain, Trigger::OnChanged, snack("Typed"));
         let mut submit = node(9402);
-        submit.props.label = "Email".into();
-        submit.props.hint = "you@example.com".into();
-        submit.props.text_field.initial_value = "It's me".into();
-        submit.props.text_align = TextAlignment::Center;
+        *submit.props.label_mut() = "Email".into();
+        *submit.props.hint_mut() = "you@example.com".into();
+        submit.props.text_field_mut().initial_value = "It's me".into();
+        *submit.props.text_align_mut() = TextAlignment::Center;
         flow(&mut submit, Trigger::OnChanged, snack("Changed"));
         flow(&mut submit, Trigger::OnSubmit, vec![Action::ShowSnackBar { message: "Sent".into(), millis: 2000 }, Action::NavigateBack]);
         fields(&mut submit, &[("keyboardType", VarType::String, "emailAddress"), ("textInputAction", VarType::String, "next"), ("autocomplete", VarType::Boolean, "true"),
             ("autofillHints", VarType::String, "AutofillHints.email"), ("maxLength", VarType::Integer, "0")]);
         let mut password = node(9403);
-        password.props.label = "Password".into();
-        password.props.obscure = true;
-        password.props.password_toggle = true;
+        *password.props.label_mut() = "Password".into();
+        *password.props.obscure_mut() = true;
+        *password.props.password_toggle_mut() = true;
         password.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0, padding: 2.0, ..Default::default() });
         fields(&mut password, &[("autocomplete", VarType::Boolean, "true"), ("autofillHints", VarType::String, "AutofillHints.password")]);
         let mut unreachable_eye = node(9404);
-        unreachable_eye.props.obscure = true;
-        unreachable_eye.props.password_toggle = true;
-        unreachable_eye.props.password_icon_traversal = false;
+        *unreachable_eye.props.obscure_mut() = true;
+        *unreachable_eye.props.password_toggle_mut() = true;
+        *unreachable_eye.props.password_icon_traversal_mut() = false;
         let mut hidden = node(9405);
-        hidden.props.obscure = true;
+        *hidden.props.obscure_mut() = true;
         let mut masked = node(9406);
         fields(&mut masked, &[("mask", VarType::String, "(###) ###-####"), ("filter", VarType::String, "[0-9]"), ("showClearIcon", VarType::Boolean, "true"), ("readOnly", VarType::Boolean, "true"),
             ("cursorColor", VarType::Color, "#FF5722"), ("enabled", VarType::Boolean, "false"), ("autofocus", VarType::Boolean, "true"), ("textCapitalization", VarType::String, "words"),
@@ -1841,23 +1841,23 @@ mod tests {
             ("maxLengthEnforcement", VarType::String, "enforced"), ("hideCounter", VarType::Boolean, "true")]);
         let mut styled = node(9409);
         let s = &mut styled.props;
-        s.style = "Title Medium".into();
-        s.button.font_family = "Inter".into();
-        s.button.font_weight = 700;
-        s.italic = true;
-        s.underline = true;
-        s.button.strikethrough = true;
-        s.font_size = 18.0;
-        s.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-        s.button.line_height = 1.4;
-        s.button.letter_spacing = 0.5;
-        s.text_align = TextAlignment::End;
-        s.button.text_shadows = vec![[2.0, 2.0, 4.0]];
-        s.text_overflow = Some(TextOverflowMode::Ellipsis);
-        s.icon = "email".into();
+        *s.style_mut() = "Title Medium".into();
+        s.button_mut().font_family = "Inter".into();
+        s.button_mut().font_weight = 700;
+        *s.italic_mut() = true;
+        *s.underline_mut() = true;
+        s.button_mut().strikethrough = true;
+        *s.font_size_mut() = 18.0;
+        *s.color_mut() = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        s.button_mut().line_height = 1.4;
+        s.button_mut().letter_spacing = 0.5;
+        *s.text_align_mut() = TextAlignment::End;
+        s.button_mut().text_shadows = vec![[2.0, 2.0, 4.0]];
+        *s.text_overflow_mut() = Some(TextOverflowMode::Ellipsis);
+        *s.icon_mut() = "email".into();
         spec(s, &[("label.custom", "true"), ("label.style", "Title Small"), ("label.size", "12"), ("label.color", "Primary"), ("hint.custom", "true"), ("hint.style", "Body Small"),
             ("hint.size", "11.5"), ("hint.color", "#e53935ff"), ("error.custom", "true"), ("error.size", ""), ("error.color", "")]);
-        let tf = &mut s.text_field;
+        let tf = s.text_field_mut();
         tf.border_type = "Underline".into();
         tf.not_filled = true;
         tf.align_label_with_hint = true;
@@ -1866,19 +1866,19 @@ mod tests {
         tf.hover_color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
         tf.content_padding = [8.0, 4.0, 8.0, 0.0];
         tf.dense = true;
-        s.border_color = ColorRef::theme("Secondary");
-        s.fill = ColorRef::None;
-        s.border_width = 1.0;
-        s.radius = 0.0;
+        *s.border_color_mut() = ColorRef::theme("Secondary");
+        *s.fill_mut() = ColorRef::None;
+        *s.border_width_mut() = 1.0;
+        *s.radius_mut() = 0.0;
         let mut no_border = node(9410);
-        no_border.props.text_field.border_type = "None".into();
-        no_border.props.text_field.error_border_color = ColorRef::Custom([0xE5, 0x39, 0x35, 0xFF]);
-        no_border.props.icon = "star".into();
-        no_border.props.style.clear();
+        no_border.props.text_field_mut().border_type = "None".into();
+        no_border.props.text_field_mut().error_border_color = ColorRef::Custom([0xE5, 0x39, 0x35, 0xFF]);
+        *no_border.props.icon_mut() = "star".into();
+        no_border.props.style_mut().clear();
         let mut bound = node(9411);
-        bound.props.text_field.focus_border_color = ColorRef::theme("Primary");
-        bound.props.text_field.error_border_color = ColorRef::theme("Error");
-        bound.props.text_field.hover_color = ColorRef::theme("Accent 1");
+        bound.props.text_field_mut().focus_border_color = ColorRef::theme("Primary");
+        bound.props.text_field_mut().error_border_color = ColorRef::theme("Error");
+        bound.props.text_field_mut().hover_color = ColorRef::theme("Accent 1");
         spec(&mut bound.props, &[("label.custom", "true")]);
         for (key, name, ty) in [("value", "value", "Double"), ("label", "name", "String"), ("hint", "value", "Double"), ("width", "value", "Double"), ("font_size", "value", "Double"),
             ("color", "tint", "Color"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double"), ("label.size", "value", "Double"), ("label.color", "tint", "Color"),
@@ -1897,7 +1897,7 @@ mod tests {
         let mut fixed = node(9414);
         fixed.props.width_mode = crate::model::SizeMode::Fixed;
         fixed.props.width = 240.0;
-        fixed.props.label.clear();
+        fixed.props.label_mut().clear();
 
         p.pages[0].root.children = vec![plain, submit, password, unreachable_eye, hidden, masked, custom_mask, multiline, styled, no_border, bound, focus_change, additional, fixed];
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
@@ -1931,53 +1931,53 @@ mod tests {
         let mut slider = node(Kind::Slider, 9501);
         flow(&mut slider, Trigger::OnSelected, snack("Slid"));
         let mut free = node(Kind::Slider, 9502);
-        free.props.form.round_value = false;
-        free.props.form.show_value = true;
-        free.props.form.decimals = 1;
-        free.props.form.step = Some(0.5);
-        free.props.form.platform_android = false;
-        free.props.min = -5.0;
-        free.props.max = 20.0;
-        free.props.value = 2.5;
+        free.props.form_mut().round_value = false;
+        free.props.form_mut().show_value = true;
+        free.props.form_mut().decimals = 1;
+        free.props.form_mut().step = Some(0.5);
+        free.props.form_mut().platform_android = false;
+        *free.props.min_mut() = -5.0;
+        *free.props.max_mut() = 20.0;
+        *free.props.value_mut() = 2.5;
         flow(&mut free, Trigger::OnSelected, vec![Action::NavigateBack]);
         flow(&mut free, Trigger::OnChanged, snack("Changed"));
         let mut disabled = node(Kind::Slider, 9503);
-        disabled.props.form.disabled = true;
+        disabled.props.form_mut().disabled = true;
         disabled.props.width_mode = SizeMode::Fixed;
         disabled.props.width = 240.0;
-        disabled.props.form.step = Some(3.0);
-        disabled.props.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-        disabled.props.form.inactive_color = ColorRef::None;
+        disabled.props.form_mut().step = Some(3.0);
+        *disabled.props.color_mut() = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        disabled.props.form_mut().inactive_color = ColorRef::None;
         let mut bound_slider = node(Kind::Slider, 9504);
         bound_slider.props.width_mode = SizeMode::Fixed;
         for (key, name, ty) in [("value", "value", "Double"), ("min", "value", "Double"), ("max", "value", "Double"), ("width", "value", "Double"), ("color", "tint", "Color"), ("inactive_color", "tint", "Color")] {
             bind(&mut bound_slider.props, key, name, ty);
         }
-        bound_slider.props.form.show_value = true;
+        bound_slider.props.form_mut().show_value = true;
         let mut percent = node(Kind::Slider, 9505);
         percent.props.width_mode = SizeMode::Fixed;
         percent.props.width = 50.0;
         percent.props.spec.insert("width_unit".into(), "%".into());
-        percent.props.form.round_value = false;
+        percent.props.form_mut().round_value = false;
         percent.inspector.additional_properties = "secondaryTrackValue: 0.5,".into();
 
         let mut rating = node(Kind::RatingBar, 9511);
         flow(&mut rating, Trigger::OnSelected, snack("Rated"));
         let mut styled_rating = node(Kind::RatingBar, 9512);
         let s = &mut styled_rating.props;
-        s.value = 2.5;
-        s.form.interactive = false;
-        s.max = 7.0;
-        s.icon_size = 32.0;
-        s.icon = "favorite".into();
-        s.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-        s.form.unrated_color = ColorRef::None;
-        s.form.icon_padding = [4.0, 0.0, 4.0, 0.0];
-        s.form.vertical = true;
+        *s.value_mut() = 2.5;
+        s.form_mut().interactive = false;
+        *s.max_mut() = 7.0;
+        *s.icon_size_mut() = 32.0;
+        *s.icon_mut() = "favorite".into();
+        *s.color_mut() = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        s.form_mut().unrated_color = ColorRef::None;
+        s.form_mut().icon_padding = [4.0, 0.0, 4.0, 0.0];
+        s.form_mut().vertical = true;
         styled_rating.inspector.additional_properties = "allowHalfRating: true,".into();
         let mut bound_rating = node(Kind::RatingBar, 9513);
-        bound_rating.props.icon.clear();
-        bound_rating.props.form.icon_padding = [2.0; 4];
+        bound_rating.props.icon_mut().clear();
+        bound_rating.props.form_mut().icon_padding = [2.0; 4];
         for (key, name, ty) in [("value", "value", "Double"), ("max", "count", "Integer"), ("icon_size", "value", "Double"), ("color", "tint", "Color"), ("unrated_color", "tint", "Color")] {
             bind(&mut bound_rating.props, key, name, ty);
         }
@@ -1986,49 +1986,49 @@ mod tests {
         let mut counter = node(Kind::CountController, 9521);
         flow(&mut counter, Trigger::OnChanged, snack("Counted"));
         let mut limited = node(Kind::CountController, 9522);
-        limited.props.value = 3.0;
-        limited.props.step = 2.0;
-        limited.props.form.count_min = Some(1.0);
-        limited.props.form.count_max = Some(9.0);
+        *limited.props.value_mut() = 3.0;
+        *limited.props.step_mut() = 2.0;
+        limited.props.form_mut().count_min = Some(1.0);
+        limited.props.form_mut().count_max = Some(9.0);
         let mut legacy = node(Kind::CountController, 9523);
-        legacy.props.limit = true;
-        legacy.props.min = 2.0;
-        legacy.props.max = 8.0;
-        legacy.props.step = 0.0;
+        *legacy.props.limit_mut() = true;
+        *legacy.props.min_mut() = 2.0;
+        *legacy.props.max_mut() = 8.0;
+        *legacy.props.step_mut() = 0.0;
         let mut styled_counter = node(Kind::CountController, 9524);
         let s = &mut styled_counter.props;
-        s.form.decrement_icon = "arrow_back".into();
-        s.form.increment_icon = "arrow_forward".into();
-        s.form.control_icon_size = 18.0;
-        s.form.decrement_color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-        s.form.increment_color = ColorRef::theme("Secondary");
-        s.form.disabled_icon_color = ColorRef::None;
-        s.style = "Title Medium".into();
-        s.button.font_family = "Inter".into();
-        s.button.font_weight = 700;
-        s.italic = true;
-        s.underline = true;
-        s.button.strikethrough = true;
-        s.font_size = 18.0;
-        s.color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
-        s.button.line_height = 1.4;
-        s.button.letter_spacing = 0.5;
-        s.text_align = TextAlignment::Center;
-        s.button.text_shadows = vec![[2.0, 2.0, 4.0]];
-        s.text_overflow = Some(TextOverflowMode::Ellipsis);
+        s.form_mut().decrement_icon = "arrow_back".into();
+        s.form_mut().increment_icon = "arrow_forward".into();
+        s.form_mut().control_icon_size = 18.0;
+        s.form_mut().decrement_color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        s.form_mut().increment_color = ColorRef::theme("Secondary");
+        s.form_mut().disabled_icon_color = ColorRef::None;
+        *s.style_mut() = "Title Medium".into();
+        s.button_mut().font_family = "Inter".into();
+        s.button_mut().font_weight = 700;
+        *s.italic_mut() = true;
+        *s.underline_mut() = true;
+        s.button_mut().strikethrough = true;
+        *s.font_size_mut() = 18.0;
+        *s.color_mut() = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        s.button_mut().line_height = 1.4;
+        s.button_mut().letter_spacing = 0.5;
+        *s.text_align_mut() = TextAlignment::Center;
+        s.button_mut().text_shadows = vec![[2.0, 2.0, 4.0]];
+        *s.text_overflow_mut() = Some(TextOverflowMode::Ellipsis);
         s.width_mode = SizeMode::Fixed;
         s.width = 160.0;
         s.height_mode = SizeMode::Fixed;
         s.height = 48.0;
-        s.fill = ColorRef::None;
-        s.border_color = ColorRef::None;
-        s.radius = 12.0;
-        s.elevation = 3.0;
-        s.border_width = 1.5;
-        s.form.content_padding = [8.0, 2.0, 8.0, 2.0];
+        *s.fill_mut() = ColorRef::None;
+        *s.border_color_mut() = ColorRef::None;
+        *s.radius_mut() = 12.0;
+        *s.elevation_mut() = 3.0;
+        *s.border_width_mut() = 1.5;
+        s.form_mut().content_padding = [8.0, 2.0, 8.0, 2.0];
         let mut bound_counter = node(Kind::CountController, 9525);
-        bound_counter.props.style.clear();
-        bound_counter.props.color = ColorRef::None;
+        bound_counter.props.style_mut().clear();
+        *bound_counter.props.color_mut() = ColorRef::None;
         for (key, name, ty) in [("value", "count", "Integer"), ("count_min", "count", "Integer"), ("count_max", "count", "Integer"), ("decrement_icon", "name", "String"),
             ("increment_icon", "name", "String"), ("control_icon_size", "value", "Double"), ("decrement_color", "tint", "Color"), ("increment_color", "tint", "Color"),
             ("disabled_icon_color", "tint", "Color"), ("font_size", "value", "Double"), ("color", "tint", "Color"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double"),
@@ -2060,19 +2060,19 @@ mod tests {
         let snack = |m: &str| vec![Action::ShowSnackBar { message: m.into(), millis: 4000 }];
         let node = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
         let styled_text = |p: &mut Props| {
-            p.style = "Title Medium".into();
-            p.button.font_family = "Inter".into();
-            p.button.font_weight = 700;
-            p.italic = true;
-            p.underline = true;
-            p.button.strikethrough = true;
-            p.font_size = 18.0;
-            p.color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
-            p.button.line_height = 1.4;
-            p.button.letter_spacing = 0.5;
-            p.text_align = TextAlignment::Center;
-            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
-            p.text_overflow = Some(TextOverflowMode::Ellipsis);
+            *p.style_mut() = "Title Medium".into();
+            p.button_mut().font_family = "Inter".into();
+            p.button_mut().font_weight = 700;
+            *p.italic_mut() = true;
+            *p.underline_mut() = true;
+            p.button_mut().strikethrough = true;
+            *p.font_size_mut() = 18.0;
+            *p.color_mut() = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+            p.button_mut().line_height = 1.4;
+            p.button_mut().letter_spacing = 0.5;
+            *p.text_align_mut() = TextAlignment::Center;
+            p.button_mut().text_shadows = vec![[2.0, 2.0, 4.0]];
+            *p.text_overflow_mut() = Some(TextOverflowMode::Ellipsis);
         };
         let mut p = Project::blank("Specialised");
         p.app_state.push(crate::model::Variable::new("value", VarType::Double, "4"));
@@ -2085,7 +2085,7 @@ mod tests {
         flow(&mut pin, Trigger::OnChanged, snack("Typed"));
         flow(&mut pin, Trigger::OnCompleted, vec![Action::NavigateBack]);
         let mut styled_pin = node(Kind::PinCode, 9602);
-        styled_pin.props.columns = 4;
+        *styled_pin.props.columns_mut() = 4;
         spec(&mut styled_pin.props, &[("keyboard", "Phone"), ("animation", "Fade"), ("curve", "Ease In"), ("duration", "300"), ("obscure", "true"), ("obscuring", "•"), ("blink", "true"),
             ("blink_ms", "700"), ("hint", "true"), ("hint_char", "*"), ("autofocus", "false"), ("autofill", "true"), ("align", "Center"), ("shape", "Circle"), ("field_h", "56"),
             ("field_w", "48.5"), ("radius", "8"), ("border_w", "1.5"), ("active", "#e53935ff"), ("inactive", "Secondary"), ("selected", ""), ("background", "Accent 1"),
@@ -2113,15 +2113,15 @@ mod tests {
         s.width_mode = SizeMode::Fixed;
         s.width = 300.0;
         s.height = 200.0;
-        s.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-        s.pen_stroke_width = 3.5;
-        s.fill = ColorRef::None;
-        s.export_background = ColorRef::theme("Primary");
+        *s.color_mut() = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+        *s.pen_stroke_width_mut() = 3.5;
+        *s.fill_mut() = ColorRef::None;
+        *s.export_background_mut() = ColorRef::theme("Primary");
         styled_signature.inspector.additional_properties = "dynamicPressureSupported: true,".into();
         let mut zero_signature = node(Kind::Signature, 9613);
-        zero_signature.props.pen_stroke_width = 0.0;
-        zero_signature.props.color = ColorRef::None;
-        zero_signature.props.export_background = ColorRef::None;
+        *zero_signature.props.pen_stroke_width_mut() = 0.0;
+        *zero_signature.props.color_mut() = ColorRef::None;
+        *zero_signature.props.export_background_mut() = ColorRef::None;
         let mut bound_signature = node(Kind::Signature, 9614);
         for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("color", "tint", "Color"), ("fill", "tint", "Color")] {
             bind(&mut bound_signature.props, key, name, ty);
@@ -2146,7 +2146,7 @@ mod tests {
             ("font_size", "value", "Double"), ("color", "tint", "Color"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double")] {
             bind(&mut bound_card.props, key, name, ty);
         }
-        bound_card.props.style.clear();
+        bound_card.props.style_mut().clear();
         let mut tapped_card = node(Kind::CreditCardForm, 9624);
         flow(&mut tapped_card, Trigger::OnTap, snack("Card"));
 
@@ -2184,7 +2184,7 @@ mod tests {
 
         let plain = node(Kind::ListTile, 9701);
         let mut styled = node(Kind::ListTile, 9702);
-        let t = &mut styled.props.list_tile.title;
+        let t = &mut styled.props.list_tile_mut().title;
         t.style = "Headline Small".into();
         t.family = "Inter".into();
         t.weight = 700;
@@ -2194,42 +2194,42 @@ mod tests {
         t.align = TextAlignment::Center;
         t.shadows = vec![[2.0, 2.0, 4.0]];
         t.overflow = Some(TextOverflowMode::Ellipsis);
-        styled.props.list_tile.subtitle.underline = true;
-        styled.props.list_tile.subtitle.letter_spacing = 0.5;
-        styled.props.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
-        styled.props.list_tile.content_padding = Some([16.0, 4.0, 8.0, 2.0]);
-        styled.props.list_tile.radius = Some([4.0, 8.0, 12.0, 16.0]);
-        styled.props.radius = 4.0;
-        styled.props.list_tile.dense = true;
+        styled.props.list_tile_mut().subtitle.underline = true;
+        styled.props.list_tile_mut().subtitle.letter_spacing = 0.5;
+        *styled.props.fill_mut() = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        styled.props.list_tile_mut().content_padding = Some([16.0, 4.0, 8.0, 2.0]);
+        styled.props.list_tile_mut().radius = Some([4.0, 8.0, 12.0, 16.0]);
+        *styled.props.radius_mut() = 4.0;
+        styled.props.list_tile_mut().dense = true;
         let mut unset_corners = node(Kind::ListTile, 9703);
-        unset_corners.props.radius = 12.0;
+        *unset_corners.props.radius_mut() = 12.0;
         bind(&mut unset_corners.props, "radius", "value", "Double");
         let mut bound_corner = node(Kind::ListTile, 9704);
-        bound_corner.props.list_tile.radius = Some([6.0; 4]);
-        bound_corner.props.radius = 6.0;
-        bound_corner.props.list_tile.content_padding = Some([10.0; 4]);
+        bound_corner.props.list_tile_mut().radius = Some([6.0; 4]);
+        *bound_corner.props.radius_mut() = 6.0;
+        bound_corner.props.list_tile_mut().content_padding = Some([10.0; 4]);
         bind(&mut bound_corner.props, "radius_tl", "value", "Double");
         let mut icons = node(Kind::ListTile, 9705);
         icons.props.spec.insert("leading_icon".into(), "home".into());
-        icons.props.icon = "star".into();
-        icons.props.icon_size = 30.0;
-        icons.props.color = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
+        *icons.props.icon_mut() = "star".into();
+        *icons.props.icon_size_mut() = 30.0;
+        *icons.props.color_mut() = ColorRef::Custom([0x11, 0x22, 0x33, 0x80]);
         let mut bare = node(Kind::ListTile, 9706);
-        bare.props.icon.clear();
-        bare.props.label.clear();
-        bare.props.fill = ColorRef::None;
-        bare.props.color = ColorRef::None;
+        bare.props.icon_mut().clear();
+        bare.props.label_mut().clear();
+        *bare.props.fill_mut() = ColorRef::None;
+        *bare.props.color_mut() = ColorRef::None;
         bare.props.spec.insert("leading_icon".into(), String::new());
         let mut bound = node(Kind::ListTile, 9707);
-        bound.props.label.clear();
-        bound.props.color = ColorRef::theme("Primary");
+        bound.props.label_mut().clear();
+        *bound.props.color_mut() = ColorRef::theme("Primary");
         for (key, name, ty) in [("text", "name", "String"), ("label", "count", "Integer"), ("fill", "tint", "Color"), ("color", "tint", "Color"), ("leading_icon", "name", "String"),
             ("trailing_icon", "name", "String"), ("dense", "flag", "Boolean"), ("title_font_size", "value", "Double"), ("subtitle_text_color", "tint", "Color")] {
             bind(&mut bound.props, key, name, ty);
         }
         let mut sizeless = node(Kind::ListTile, 9708);
-        sizeless.props.icon_size = 0.0;
-        sizeless.props.color = ColorRef::None;
+        *sizeless.props.icon_size_mut() = 0.0;
+        *sizeless.props.color_mut() = ColorRef::None;
         bind(&mut sizeless.props, "color", "tint", "Color");
 
         let slidable = |id: u64| {
@@ -2242,9 +2242,9 @@ mod tests {
         two.children[0].flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Deleted".into(), millis: 4000 }, Action::NavigateBack] });
         let mut archive = node(Kind::SlidableActionWidget, 97121);
         archive.name = "Archive action".into();
-        archive.props.text = "Archive".into();
-        archive.props.icon.clear();
-        archive.props.color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        *archive.props.text_mut() = "Archive".into();
+        archive.props.icon_mut().clear();
+        *archive.props.color_mut() = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
         two.children.push(archive);
         let mut bound_slidable = slidable(9713);
         for (key, name, ty) in [("text", "name", "String"), ("label", "count", "Integer"), ("fill", "tint", "Color"), ("radius", "value", "Double"), ("color", "tint", "Color")] {
@@ -2255,16 +2255,16 @@ mod tests {
         let mut no_actions = slidable(9714);
         no_actions.children.clear();
         let mut bare_slidable = slidable(9715);
-        bare_slidable.props.label.clear();
-        bare_slidable.props.fill = ColorRef::None;
-        bare_slidable.props.icon = "arrow_forward_ios".into();
-        bare_slidable.props.list_tile.title.style = "Headline Small".into();
-        bare_slidable.props.list_tile.subtitle.style = "Body Small".into();
-        bare_slidable.props.radius = 12.0;
+        bare_slidable.props.label_mut().clear();
+        *bare_slidable.props.fill_mut() = ColorRef::None;
+        *bare_slidable.props.icon_mut() = "arrow_forward_ios".into();
+        bare_slidable.props.list_tile_mut().title.style = "Headline Small".into();
+        bare_slidable.props.list_tile_mut().subtitle.style = "Body Small".into();
+        *bare_slidable.props.radius_mut() = 12.0;
         let mut made_slidable = node(Kind::ListTile, 9716);
         made_slidable.kind = Kind::SlidableListTile;
         made_slidable.children = (0..3).map(|i| node(Kind::SlidableActionWidget, 97160 + i)).collect();
-        made_slidable.children[1].props.text = "Don't".into();
+        *made_slidable.children[1].props.text_mut() = "Don't".into();
         made_slidable.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateBack] });
 
         p.pages[0].root.children = vec![plain, styled, unset_corners, bound_corner, icons, bare, bound, sizeless, new_slidable, two, bound_slidable, no_actions, bare_slidable, made_slidable];
@@ -2341,36 +2341,36 @@ mod tests {
         field(&mut horizontal, "reverse", VarType::Boolean, "true");
         field(&mut horizontal, "shrinkWrap", VarType::Boolean, "false");
         field(&mut horizontal, "physics", VarType::String, "BouncingScrollPhysics");
-        horizontal.props.spacing = 12.0;
-        horizontal.props.list_view.apply_to_start_end = true;
+        *horizontal.props.spacing_mut() = 12.0;
+        horizontal.props.list_view_mut().apply_to_start_end = true;
         let mut edges = list_view(9803);
-        edges.props.spacing = 0.0;
-        edges.props.list_view.start_spacing = Some(16.0);
-        edges.props.list_view.end_spacing = Some(24.0);
+        *edges.props.spacing_mut() = 0.0;
+        edges.props.list_view_mut().start_spacing = Some(16.0);
+        edges.props.list_view_mut().end_spacing = Some(24.0);
         let mut bound = list_view(9804);
         bind(&mut bound, "spacing");
         bind(&mut bound, "start_spacing");
-        bound.props.list_view.end_spacing = Some(4.0);
+        bound.props.list_view_mut().end_spacing = Some(4.0);
         let mut separated = list_view(9805);
-        separated.props.list_view.separator = SeparatorType::Component;
-        separated.props.list_view.separator_component = 9851;
-        separated.props.list_view.separator_height = Some(12.0);
-        separated.props.list_view.apply_to_start_end = true;
+        separated.props.list_view_mut().separator = SeparatorType::Component;
+        separated.props.list_view_mut().separator_component = 9851;
+        separated.props.list_view_mut().separator_height = Some(12.0);
+        separated.props.list_view_mut().apply_to_start_end = true;
         let reorderable = |id: u64, handle: DragHandle| {
             let mut n = list_view(id);
             generated_from_items(&mut n);
-            n.props.list_view.reorderable = true;
-            n.props.list_view.drag_handle = handle;
-            n.props.list_view.drag_component = 9852;
+            n.props.list_view_mut().reorderable = true;
+            n.props.list_view_mut().drag_handle = handle;
+            n.props.list_view_mut().drag_component = 9852;
             n.flows.push(ActionFlow { trigger: Trigger::OnReorder, actions: vec![snack("Moved {{reorderableOldIndex}} to {{reorderableNewIndex}}")] });
             n
         };
         let reorder_default = reorderable(9806, DragHandle::Default);
         let mut reorder_whole = reorderable(9807, DragHandle::EntireItem);
-        reorder_whole.props.list_view.start_at_end = true;
+        reorder_whole.props.list_view_mut().start_at_end = true;
         let reorder_custom = reorderable(9808, DragHandle::Custom);
         let mut start_at_end = list_view(9809);
-        start_at_end.props.list_view.start_at_end = true;
+        start_at_end.props.list_view_mut().start_at_end = true;
         let mut triggers = list_view(9810);
         triggers.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: vec![snack("At {{scrollPixels}} of {{scrollMaxExtent}}")] });
         triggers.flows.push(ActionFlow { trigger: Trigger::OnScrolledToStart, actions: vec![snack("Top")] });
@@ -2380,10 +2380,10 @@ mod tests {
         field(&mut index_target, "primary", VarType::Boolean, "true");
         let mut positions = list_view(9813);
         generated_from_items(&mut positions);
-        positions.props.spacing = 0.0;
+        *positions.props.spacing_mut() = 0.0;
         let mut empty_component = list_view(9814);
         generated_from_items(&mut empty_component);
-        let lv = &mut *empty_component.props.list_view;
+        let lv = empty_component.props.list_view_mut();
         lv.show_empty = true;
         lv.empty_kind = "Component".into();
         lv.empty_component = 9853;
@@ -2392,12 +2392,12 @@ mod tests {
         let mut infinite = list_view(9815);
         generated_from_items(&mut infinite);
         infinite.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
-        infinite.props.list_view.start_at_end = true;
+        infinite.props.list_view_mut().start_at_end = true;
         let mut offset = list_view(9816);
         offset.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: vec![snack("More")] });
         let mut empty_image = list_view(9817);
         generated_from_items(&mut empty_image);
-        let lv = &mut *empty_image.props.list_view;
+        let lv = empty_image.props.list_view_mut();
         lv.show_empty = true;
         lv.empty_kind = "Image".into();
         lv.empty_image = "https://example.com/empty.png".into();
@@ -2428,22 +2428,22 @@ mod tests {
         p.app_state.push(items);
         let mut everything = list_view(9901);
         everything.name = "Everything".into();
-        everything.props.list_view.reorderable = true;
-        everything.props.list_view.start_at_end = true;
-        everything.props.list_view.drag_handle = DragHandle::Custom;
+        everything.props.list_view_mut().reorderable = true;
+        everything.props.list_view_mut().start_at_end = true;
+        everything.props.list_view_mut().drag_handle = DragHandle::Custom;
         everything.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
         let mut deleted_handle = list_view(9902);
         generated_from_items(&mut deleted_handle);
         deleted_handle.name = "People".into();
-        deleted_handle.props.list_view.reorderable = true;
-        deleted_handle.props.list_view.drag_handle = DragHandle::Custom;
-        deleted_handle.props.list_view.drag_component = 42;
-        deleted_handle.props.list_view.separator = SeparatorType::Component;
+        deleted_handle.props.list_view_mut().reorderable = true;
+        deleted_handle.props.list_view_mut().drag_handle = DragHandle::Custom;
+        deleted_handle.props.list_view_mut().drag_component = 42;
+        deleted_handle.props.list_view_mut().separator = SeparatorType::Component;
         let mut no_separator = list_view(9903);
-        no_separator.props.list_view.separator = SeparatorType::Component;
+        no_separator.props.list_view_mut().separator = SeparatorType::Component;
         let mut deleted_separator = list_view(9904);
-        deleted_separator.props.list_view.separator = SeparatorType::Component;
-        deleted_separator.props.list_view.separator_component = 7;
+        deleted_separator.props.list_view_mut().separator = SeparatorType::Component;
+        deleted_separator.props.list_view_mut().separator_component = 7;
         let mut not_wrapped = list_view(9905);
         generated_from_items(&mut not_wrapped);
         not_wrapped.inspector.widget_fields.insert("shrinkWrap".into(), crate::bindings::Input::literal(VarType::Boolean, "false"));
@@ -2534,16 +2534,16 @@ mod tests {
 
         let plain = grid(Kind::GridView, 9701);
         let mut numbers = grid(Kind::GridView, 9702);
-        numbers.props.columns = 3;
-        numbers.props.spacing = 4.5;
-        numbers.props.form.main_spacing = Some(6.0);
-        numbers.props.aspect = 1.5;
+        *numbers.props.columns_mut() = 3;
+        *numbers.props.spacing_mut() = 4.5;
+        numbers.props.form_mut().main_spacing = Some(6.0);
+        *numbers.props.aspect_mut() = 1.5;
         let mut edges = grid(Kind::GridView, 9703);
-        edges.props.list_view.start_spacing = Some(16.0);
-        edges.props.list_view.end_spacing = Some(24.0);
+        edges.props.list_view_mut().start_spacing = Some(16.0);
+        edges.props.list_view_mut().end_spacing = Some(24.0);
         let mut horizontal_edge = grid(Kind::GridView, 9704);
         field(&mut horizontal_edge, "scrollDirection", VarType::String, "horizontal");
-        horizontal_edge.props.list_view.end_spacing = Some(8.0);
+        horizontal_edge.props.list_view_mut().end_spacing = Some(8.0);
         let mut scroll_fields = grid(Kind::GridView, 9705);
         field(&mut scroll_fields, "scrollDirection", VarType::String, "horizontal");
         field(&mut scroll_fields, "shrinkWrap", VarType::Boolean, "false");
@@ -2566,7 +2566,7 @@ mod tests {
             bound.inspector.widget_fields.insert(key.into(), input);
         }
         let mut main_unset = grid(Kind::GridView, 9708);
-        main_unset.props.spacing = 12.0;
+        *main_unset.props.spacing_mut() = 12.0;
         let mut generated = grid(Kind::GridView, 9709);
         generated_from_items(&mut generated);
         let target = grid(Kind::GridView, 9710);
@@ -2583,28 +2583,28 @@ mod tests {
         let mut staggered = grid(Kind::StaggeredView, 9751);
         crate::extra::defaults(Kind::StaggeredView, &mut staggered.props);
         let mut styled = grid(Kind::StaggeredView, 9752);
-        styled.props.columns = 3;
-        styled.props.spacing = 4.5;
-        styled.props.form.main_spacing = Some(6.0);
-        styled.props.list_view.start_spacing = Some(8.0);
-        styled.props.list_view.end_spacing = Some(2.5);
+        *styled.props.columns_mut() = 3;
+        *styled.props.spacing_mut() = 4.5;
+        styled.props.form_mut().main_spacing = Some(6.0);
+        styled.props.list_view_mut().start_spacing = Some(8.0);
+        styled.props.list_view_mut().end_spacing = Some(2.5);
         styled.props.spec.insert("shrink_wrap".into(), "true".into());
         styled.props.spec.insert("scrollable".into(), "false".into());
         let mut end_only = grid(Kind::StaggeredView, 9753);
-        end_only.props.columns = 2;
-        end_only.props.list_view.end_spacing = Some(12.0);
+        *end_only.props.columns_mut() = 2;
+        end_only.props.list_view_mut().end_spacing = Some(12.0);
         let mut staggered_generated = grid(Kind::StaggeredView, 9754);
-        staggered_generated.props.columns = 2;
+        *staggered_generated.props.columns_mut() = 2;
         generated_from_items(&mut staggered_generated);
         let mut staggered_bound = grid(Kind::StaggeredView, 9755);
-        staggered_bound.props.columns = 2;
+        *staggered_bound.props.columns_mut() = 2;
         bind(&mut staggered_bound, "cross_axis_count", "count", "Integer");
         for key in ["cross_axis_spacing", "main_axis_spacing", "start_spacing", "end_spacing"] {
             bind(&mut staggered_bound, key, "value", "Double");
         }
         let no_column = grid(Kind::StaggeredView, 9756);
         let mut staggered_additional = grid(Kind::StaggeredView, 9757);
-        staggered_additional.props.columns = 2;
+        *staggered_additional.props.columns_mut() = 2;
         staggered_additional.inspector.additional_properties = "cacheExtent: 100.0,".into();
 
         p.pages[0].root.children = vec![plain, numbers, edges, horizontal_edge, scroll_fields, written_defaults, bound, main_unset, generated, target, button, infinite, additional,
@@ -2710,29 +2710,29 @@ mod tests {
         let mut generated = data_table(9902);
         rows_from_items(&mut generated);
         {
-            let t = &mut *generated.props.data_table;
+            let t = generated.props.data_table_mut();
             t.selectable = true;
             t.rebuild_on_select = true;
             t.paginated = false;
             t.hide_paginator = true;
             t.show_first_last = true;
         }
-        generated.children[0].props.sortable = true;
+        *generated.children[0].props.sortable_mut() = true;
         generated.children[1].props.width_mode = SizeMode::Fixed;
         generated.children[1].props.width = 120.0;
         let mut rows = data_table(9903);
-        rows.props.data_table.num_rows = Some(25);
-        rows.props.data_table.builder_rows = 9;
+        rows.props.data_table_mut().num_rows = Some(25);
+        rows.props.data_table_mut().builder_rows = 9;
         let mut sizes = data_table(9904);
         rows_from_items(&mut sizes);
-        sizes.props.data_table.table_width = Some(600.0);
-        sizes.props.data_table.table_height = Some(50.0);
-        sizes.props.data_table.min_width = Some(f32::INFINITY);
+        sizes.props.data_table_mut().table_width = Some(600.0);
+        sizes.props.data_table_mut().table_height = Some(50.0);
+        sizes.props.data_table_mut().min_width = Some(f32::INFINITY);
         sizes.props.spec.insert("table_height_unit".into(), "%".into());
         let mut unset = data_table(9905);
         rows_from_items(&mut unset);
         {
-            let t = &mut *unset.props.data_table;
+            let t = unset.props.data_table_mut();
             t.selectable = true;
             t.add_vertical_dividers = true;
             for c in [&mut t.heading_row_color, &mut t.alternate_row_color, &mut t.sort_icon_color, &mut t.horizontal_divider_color, &mut t.vertical_divider_color,
@@ -2740,11 +2740,11 @@ mod tests {
                 *c = ColorRef::None;
             }
         }
-        unset.children[2].props.sortable = true;
+        *unset.children[2].props.sortable_mut() = true;
         let mut styled = data_table(9906);
         rows_from_items(&mut styled);
         {
-            let t = &mut *styled.props.data_table;
+            let t = styled.props.data_table_mut();
             t.heading_row_height = 64.0;
             t.data_row_height = 40.5;
             t.column_spacing = 12.0;
@@ -2771,7 +2771,7 @@ mod tests {
         };
         columns.children[0].children[0].props.bindings.insert("text".into(), index(9907));
         columns.children[3].props.bindings.insert("text".into(), index(9907));
-        columns.children[0].props.sortable = true;
+        *columns.children[0].props.sortable_mut() = true;
         let mut columns_no_cells = data_table(9908);
         rows_from_items(&mut columns_no_cells);
         bind_var(&mut columns_no_cells.props, "num_columns", "count", "Integer");
@@ -2801,12 +2801,12 @@ mod tests {
         dt.id = 9931;
         let mut dt_edited = Node::new(Kind::DataTable);
         dt_edited.id = 9932;
-        dt_edited.props.options = vec!["Id".into(), "It's".into()];
-        dt_edited.props.columns = 7;
+        *dt_edited.props.options_mut() = vec!["Id".into(), "It's".into()];
+        *dt_edited.props.columns_mut() = 7;
         let mut dt_empty = Node::new(Kind::DataTable);
         dt_empty.id = 9933;
-        dt_empty.props.options.clear();
-        dt_empty.props.columns = 0;
+        dt_empty.props.options_mut().clear();
+        *dt_empty.props.columns_mut() = 0;
 
         p.pages[0].root.children = vec![plain, generated, rows, sizes, unset, styled, columns, columns_no_cells, more_cells, no_label, values, button, dt, dt_edited, dt_empty];
         let mut root = Node::new(Kind::Column);
@@ -2901,25 +2901,25 @@ mod tests {
         let custom = |r: u8| ColorRef::Custom([r, 0x34, 0x56, 0xFF]);
 
         let mut plain = tab_bar(9801);
-        plain.children[0].props.icon = "home".into();
-        plain.children[2].props.icon = "star".into();
-        plain.children[2].props.icon_inline = true;
+        *plain.children[0].props.icon_mut() = "home".into();
+        *plain.children[2].props.icon_mut() = "star".into();
+        *plain.children[2].props.icon_inline_mut() = true;
         plain.children[2].props.padding = [0.0, 0.0, 8.0, 0.0];
-        plain.children[2].props.color = custom(0x10);
-        plain.children[2].props.icon_size = 18.0;
-        plain.children[4].props.icon = "settings".into();
+        *plain.children[2].props.color_mut() = custom(0x10);
+        *plain.children[2].props.icon_size_mut() = 18.0;
+        *plain.children[4].props.icon_mut() = "settings".into();
         plain.children[4].props.padding = [0.0, 4.0, 0.0, 0.0];
         plain.children[4] = plain.children[4].clone().on_tap(Action::NavigateBack);
         plain.children[0] = plain.children[0].clone().on_tap(Action::ShowSnackBar { message: "first".into(), millis: 4000 });
         let mut inline_bare = tab_bar(9802);
-        inline_bare.children[0].props.icon = "add".into();
-        inline_bare.children[0].props.icon_inline = true;
+        *inline_bare.children[0].props.icon_mut() = "add".into();
+        *inline_bare.children[0].props.icon_inline_mut() = true;
         let mut text = Node::new(Kind::Text);
         text.id = 98099;
         inline_bare.children[1].children[0].children.push(text);
         let mut button = tab_bar(9803);
         {
-            let t = &mut *button.props.tab_bar;
+            let t = button.props.tab_bar_mut();
             t.style = TabBarStyle::Button;
             t.fill_color = custom(0x40);
             t.idle_fill_color = ColorRef::theme("Secondary Background");
@@ -2935,7 +2935,7 @@ mod tests {
         }
         let mut toggle = tab_bar(9804);
         {
-            let t = &mut *toggle.props.tab_bar;
+            let t = toggle.props.tab_bar_mut();
             t.style = TabBarStyle::ToggleButton;
             t.keep_alive = true;
             t.prevent_swipe = true;
@@ -2944,18 +2944,18 @@ mod tests {
         let mut indicator = tab_bar(9805);
         {
             let p = &mut indicator.props;
-            p.color = custom(0x60);
-            p.style = "Body Large".into();
-            p.button.font_family = "Inter".into();
-            p.button.font_weight = 700;
-            p.font_size = 18.0;
-            p.button.line_height = 1.4;
-            p.button.letter_spacing = 0.5;
-            p.text_align = TextAlignment::Center;
-            p.button.text_shadows = vec![[1.0, 2.0, 3.0]];
-            p.text_overflow = Some(TextOverflowMode::Ellipsis);
-            p.italic = true;
-            let t = &mut *p.tab_bar;
+            *p.color_mut() = custom(0x60);
+            *p.style_mut() = "Body Large".into();
+            p.button_mut().font_family = "Inter".into();
+            p.button_mut().font_weight = 700;
+            *p.font_size_mut() = 18.0;
+            p.button_mut().line_height = 1.4;
+            p.button_mut().letter_spacing = 0.5;
+            *p.text_align_mut() = TextAlignment::Center;
+            p.button_mut().text_shadows = vec![[1.0, 2.0, 3.0]];
+            *p.text_overflow_mut() = Some(TextOverflowMode::Ellipsis);
+            *p.italic_mut() = true;
+            let t = p.tab_bar_mut();
             t.unselected_label_color = custom(0x70);
             t.indicator_color = custom(0x80);
             t.indicator_weight = 3.0;
@@ -2975,13 +2975,13 @@ mod tests {
             t.unselected_overflow = Some(TextOverflowMode::Fade);
         }
         let mut same_style = tab_bar(9806);
-        same_style.props.tab_bar.custom_unselected_style = false;
-        same_style.props.font_size = 15.0;
-        same_style.props.underline = true;
-        same_style.props.button.strikethrough = true;
+        same_style.props.tab_bar_mut().custom_unselected_style = false;
+        *same_style.props.font_size_mut() = 15.0;
+        *same_style.props.underline_mut() = true;
+        same_style.props.button_mut().strikethrough = true;
         let mut bold = tab_bar(9807);
-        bold.props.bold = true;
-        bold.props.tab_bar.unselected_weight = 400;
+        *bold.props.bold_mut() = true;
+        bold.props.tab_bar_mut().unselected_weight = 400;
         let mut bound = tab_bar(9808);
         for (key, name, ty) in [("color", "tint", "Color"), ("unselected_color", "tint", "Color"), ("font_size", "value", "Double"), ("line_height", "value", "Double"),
             ("letter_spacing", "value", "Double"), ("unselected_size", "value", "Double"), ("unselected_line_height", "value", "Double"),
@@ -3002,7 +3002,7 @@ mod tests {
         let mut root = Node::new(Kind::Column);
         root.id = 9841;
         let mut held = tab_bar(9842);
-        held.props.tab_bar.style = TabBarStyle::Button;
+        held.props.tab_bar_mut().style = TabBarStyle::Button;
         root.children.push(held);
         p.components.push(Component { id: 9840, name: "TabsCard".into(), root });
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
@@ -3016,7 +3016,7 @@ mod tests {
         assert_eq!(support.len(), 1);
         assert_eq!(support[0].text, include_str!("../flutter_flow_button_tabbar.dart"));
         // Only the button styles need the support file: indicator bars alone don't.
-        p.pages[0].root.children.retain(|n| n.props.tab_bar.style == TabBarStyle::Indicator);
+        p.pages[0].root.children.retain(|n| n.props.tab_bar().style == TabBarStyle::Indicator);
         p.components.clear();
         assert!(!crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_button_tabbar.dart"));
         assert!(!crate::codegen::page_file(&p, &p.pages[0]).text.contains("flutter_flow_button_tabbar.dart"));
@@ -3069,7 +3069,7 @@ mod tests {
         let mut next = id * 10;
         n.walk_mut(&mut |c| if c.id != id { c.id = next; next += 1; });
         // A new photo's seed is random (model::default_photo).
-        n.walk_mut(&mut |c| if c.kind == Kind::Image { c.props.image_path = format!("https://picsum.photos/seed/{}/600", c.id % 1000); });
+        n.walk_mut(&mut |c| if c.kind == Kind::Image { *c.props.image_path_mut() = format!("https://picsum.photos/seed/{}/600", c.id % 1000); });
         n
     }
 
@@ -3087,7 +3087,7 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
         p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
         let snack = |m: &str| vec![Action::ShowSnackBar { message: m.into(), millis: 4000 }];
-        let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; n.props.text = t.into(); n };
+        let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; *n.props.text_mut() = t.into(); n };
         let generated = |n: &mut Node| {
             n.children.truncate(1);
             let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "items");
@@ -3102,7 +3102,7 @@ mod tests {
         // Index beyond the pages, no indicator; Additional Flutter Properties.
         let mut options = numbered(Kind::PageView, 7002);
         {
-            let v = &mut *options.props.page_view;
+            let v = options.props.page_view_mut();
             v.vertical = true;
             v.allow_swipe = false;
             v.keep_alive = true;
@@ -3115,7 +3115,7 @@ mod tests {
         // The indicator styled (ExpandingDotsEffect), no margin, On Page Swipe actions (Update Page on Swipe left out).
         let mut styled = numbered(Kind::PageView, 7003);
         {
-            let v = &mut *styled.props.page_view;
+            let v = styled.props.page_view_mut();
             v.margin = [0.0; 4];
             v.update_on_swipe = true;
             v.indicator_x = -1.0;
@@ -3133,7 +3133,7 @@ mod tests {
         styled.flows.push(ActionFlow { trigger: Trigger::OnPageSwipe, actions: snack("Swiped") });
         // On Page Swipe without actions; a vertical indicator.
         let mut empty_swipe = numbered(Kind::PageView, 7004);
-        empty_swipe.props.page_view.vertical = true;
+        empty_swipe.props.page_view_mut().vertical = true;
         empty_swipe.flows.push(ActionFlow { trigger: Trigger::OnPageSwipe, actions: vec![] });
         // Every ⚙ of the panel (size, Initial Page Index, the indicator's colours and dots).
         let mut bound = numbered(Kind::PageView, 7005);
@@ -3166,7 +3166,7 @@ mod tests {
         // shrink factor; Additional Flutter Properties.
         let mut carousel_options = numbered(Kind::Carousel, 7102);
         {
-            let c = &mut carousel_options.props.carousel;
+            let c = carousel_options.props.carousel_mut();
             c.vertical = true;
             c.initial_index = 9;
             c.loop_items = false;
@@ -3177,12 +3177,12 @@ mod tests {
         carousel_options.inspector.additional_properties = "disableGesture: true,".into();
         // Auto play, with and without Replay.
         let mut auto_play = numbered(Kind::Carousel, 7103);
-        auto_play.props.carousel.auto_play = true;
-        auto_play.props.carousel.auto_play_duration_ms = 1200;
-        auto_play.props.carousel.auto_play_delay_ms = 3000;
+        auto_play.props.carousel_mut().auto_play = true;
+        auto_play.props.carousel_mut().auto_play_duration_ms = 1200;
+        auto_play.props.carousel_mut().auto_play_delay_ms = 3000;
         let mut replay = numbered(Kind::Carousel, 7104);
-        replay.props.carousel.auto_play = true;
-        replay.props.carousel.replay = true;
+        replay.props.carousel_mut().auto_play = true;
+        replay.props.carousel_mut().replay = true;
         // Every ⚙ of the panel; generated items; no item.
         let mut carousel_bound = numbered(Kind::Carousel, 7105);
         for (key, name, ty) in [("width", "value", "Double"), ("height", "value", "Double"), ("center_items", "flag", "Boolean"), ("viewport_fraction", "value", "Double"),
@@ -3200,7 +3200,7 @@ mod tests {
         let expandable = numbered(Kind::Expandable, 7201);
         // Every row changed, two children, a fixed size (not exported), Additional Flutter Properties.
         let mut expandable_options = numbered(Kind::Expandable, 7202);
-        expandable_options.props.text = "It's here".into();
+        *expandable_options.props.text_mut() = "It's here".into();
         for (key, value) in [("view", "Expanded"), ("initial", "true"), ("tap_header", "false"), ("tap_expand", "true"), ("tap_collapse", "true"), ("background", "Primary"),
             ("header_align", "Start"), ("has_icon", "false"), ("collapsed_icon", "add"), ("expanded_icon", "remove"), ("icon_size", "20"), ("icon_color", "#e53935ff")] {
             expandable_options.props.spec.insert(key.into(), value.into());
@@ -3330,50 +3330,50 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "true"));
         p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
         p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
-        let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; n.props.text = t.into(); n };
+        let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; *n.props.text_mut() = t.into(); n };
         let styled = |p: &mut Props| {
-            p.style = "Title Medium".into();
-            p.button.font_family = "Inter".into();
-            p.button.font_weight = 700;
-            p.italic = true;
-            p.underline = true;
-            p.button.strikethrough = true;
-            p.font_size = 18.0;
-            p.color = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-            p.button.line_height = 1.4;
-            p.button.letter_spacing = 0.5;
-            p.text_align = crate::model::TextAlignment::Center;
-            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
-            p.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+            *p.style_mut() = "Title Medium".into();
+            p.button_mut().font_family = "Inter".into();
+            p.button_mut().font_weight = 700;
+            *p.italic_mut() = true;
+            *p.underline_mut() = true;
+            p.button_mut().strikethrough = true;
+            *p.font_size_mut() = 18.0;
+            *p.color_mut() = ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            p.button_mut().line_height = 1.4;
+            p.button_mut().letter_spacing = 0.5;
+            *p.text_align_mut() = crate::model::TextAlignment::Center;
+            p.button_mut().text_shadows = vec![[2.0, 2.0, 4.0]];
+            *p.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         };
 
         // ProgressBar: new (circular, "50%").
         let progress = numbered(Kind::ProgressBar, 8001);
         // Linear, a fixed width, another value, thickness and colours, no animation, Additional Flutter Properties.
         let mut linear = numbered(Kind::ProgressBar, 8002);
-        linear.props.circular = false;
+        *linear.props.circular_mut() = false;
         linear.props.width_mode = SizeMode::Fixed;
         linear.props.width = 200.0;
         linear.props.height = 8.0;
-        linear.props.value = 0.3;
-        linear.props.form.animate = false;
-        linear.props.color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
-        linear.props.fill = ColorRef::theme("Secondary");
+        *linear.props.value_mut() = 0.3;
+        linear.props.form_mut().animate = false;
+        *linear.props.color_mut() = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        *linear.props.fill_mut() = ColorRef::theme("Secondary");
         linear.inspector.additional_properties = "isRTL: true,".into();
         // A diameter in %, a start angle, the text block styled (its colour is the progress colour), a bold text.
         let mut percent = numbered(Kind::ProgressBar, 8003);
-        percent.props.form.diameter = 40.0;
+        percent.props.form_mut().diameter = 40.0;
         percent.props.spec.insert("diameter_unit".into(), "%".into());
-        percent.props.form.start_angle = Some(90.0);
+        percent.props.form_mut().start_angle = Some(90.0);
         styled(&mut percent.props);
         let mut bold = numbered(Kind::ProgressBar, 8004);
-        bold.props.bold = true;
-        bold.props.style.clear();
-        bold.props.form.diameter = 64.0;
+        *bold.props.bold_mut() = true;
+        bold.props.style_mut().clear();
+        bold.props.form_mut().diameter = 64.0;
         // No text, no animation.
         let mut no_text = numbered(Kind::ProgressBar, 8005);
-        no_text.props.text.clear();
-        no_text.props.form.animate = false;
+        no_text.props.text_mut().clear();
+        no_text.props.form_mut().animate = false;
         // Every ⚙, circular then linear (the text from an Integer).
         let mut progress_bound = numbered(Kind::ProgressBar, 8006);
         for (key, name, ty) in [("value", "value", "Double"), ("diameter", "value", "Double"), ("height", "value", "Double"), ("start_angle", "value", "Double"), ("animate", "flag", "Boolean"),
@@ -3381,8 +3381,8 @@ mod tests {
             bind_var(&mut progress_bound.props, key, name, ty);
         }
         let mut linear_bound = numbered(Kind::ProgressBar, 8007);
-        linear_bound.props.circular = false;
-        linear_bound.props.text.clear();
+        *linear_bound.props.circular_mut() = false;
+        linear_bound.props.text_mut().clear();
         for (key, name, ty) in [("value", "value", "Double"), ("height", "value", "Double"), ("animate", "flag", "Boolean"), ("color", "tint", "Color"), ("fill", "tint", "Color"), ("text", "count", "Integer")] {
             bind_var(&mut linear_bound.props, key, name, ty);
         }
@@ -3391,17 +3391,17 @@ mod tests {
         let timer = numbered(Kind::Timer, 8101);
         // Counting up in HH:mm:ss from 90.5 s, every 10 ms (16 at least), the text block styled.
         let mut timer_up = numbered(Kind::Timer, 8102);
-        timer_up.props.form.count_up = true;
-        timer_up.props.form.timer_format = "HH:mm:ss".into();
-        timer_up.props.value = 90.5;
-        timer_up.props.form.update_interval_ms = 10.0;
+        timer_up.props.form_mut().count_up = true;
+        timer_up.props.form_mut().timer_format = "HH:mm:ss".into();
+        *timer_up.props.value_mut() = 90.5;
+        timer_up.props.form_mut().update_interval_ms = 10.0;
         styled(&mut timer_up.props);
         // No style (Headline Small), no colour, the ⚙ of the text block, weight 0.
         let mut timer_bound = numbered(Kind::Timer, 8103);
-        timer_bound.props.style.clear();
-        timer_bound.props.color = ColorRef::None;
-        timer_bound.props.button.font_weight = 0;
-        timer_bound.props.form.timer_format = "ss".into();
+        timer_bound.props.style_mut().clear();
+        *timer_bound.props.color_mut() = ColorRef::None;
+        timer_bound.props.button_mut().font_weight = 0;
+        timer_bound.props.form_mut().timer_format = "ss".into();
         for (key, name, ty) in [("color", "tint", "Color"), ("font_size", "value", "Double"), ("line_height", "value", "Double"), ("letter_spacing", "value", "Double")] {
             bind_var(&mut timer_bound.props, key, name, ty);
         }
@@ -3417,9 +3417,9 @@ mod tests {
         let tooltip_empty = numbered(Kind::Tooltip, 8202);
         // Long Press, Above, every spec row, Additional Flutter Properties.
         let mut tooltip_options = numbered(Kind::Tooltip, 8203);
-        tooltip_options.props.text = "It's here".into();
-        tooltip_options.props.form.tooltip_trigger = "Long Press".into();
-        tooltip_options.props.form.prefer_above = true;
+        *tooltip_options.props.text_mut() = "It's here".into();
+        tooltip_options.props.form_mut().tooltip_trigger = "Long Press".into();
+        tooltip_options.props.form_mut().prefer_above = true;
         for (key, value) in [("tail_w", "30"), ("tail_l", "10"), ("background", "#123456ff"), ("offset", "6"), ("radius", "4"), ("elevation", "2"), ("wait", "200"), ("show", "3000")] {
             tooltip_options.props.spec.insert(key.into(), value.into());
         }
@@ -3427,7 +3427,7 @@ mod tests {
         tooltip_options.inspector.additional_properties = "enableFeedback: true,".into();
         // Manual, on focus, the text block styled, no background (Unset).
         let mut tooltip_focus = numbered(Kind::Tooltip, 8204);
-        tooltip_focus.props.form.tooltip_trigger = "Manual".into();
+        tooltip_focus.props.form_mut().tooltip_trigger = "Manual".into();
         tooltip_focus.props.spec.insert("focus".into(), "true".into());
         tooltip_focus.props.spec.insert("background".into(), "".into());
         styled(&mut tooltip_focus.props);
@@ -3453,7 +3453,7 @@ mod tests {
         let ratio_empty = numbered(Kind::AspectRatio, 8302);
         let mut ratio_wide = numbered(Kind::AspectRatio, 8303);
         ratio_wide.props.spec.insert("ratio".into(), "16:9".into());
-        ratio_wide.props.aspect = 16.0 / 9.0;
+        *ratio_wide.props.aspect_mut() = 16.0 / 9.0;
         ratio_wide.children = vec![text(83031, "Wide")];
         let mut ratio_bound = numbered(Kind::AspectRatio, 8304);
         bind_var(&mut ratio_bound.props, "aspect", "value", "Double");
@@ -3463,24 +3463,24 @@ mod tests {
         let mut blur = numbered(Kind::Blur, 8401);
         blur.children = vec![text(84011, "Blurred")];
         let mut no_blur = numbered(Kind::Blur, 8402);
-        no_blur.props.form.apply_blur = false;
+        no_blur.props.form_mut().apply_blur = false;
         no_blur.children = vec![text(84021, "Clear")];
         let mut backdrop = numbered(Kind::Blur, 8403);
-        backdrop.props.form.backdrop = true;
-        backdrop.props.form.sigma_y = Some(2.5);
-        backdrop.props.value = 10.0;
+        backdrop.props.form_mut().backdrop = true;
+        backdrop.props.form_mut().sigma_y = Some(2.5);
+        *backdrop.props.value_mut() = 10.0;
         backdrop.children = vec![text(84031, "Frosted")];
         let mut backdrop_theme = numbered(Kind::Blur, 8404);
-        backdrop_theme.props.form.backdrop = true;
-        backdrop_theme.props.fill = ColorRef::theme("Primary");
-        backdrop_theme.props.radius = 0.0;
+        backdrop_theme.props.form_mut().backdrop = true;
+        *backdrop_theme.props.fill_mut() = ColorRef::theme("Primary");
+        *backdrop_theme.props.radius_mut() = 0.0;
         let mut blur_bound = numbered(Kind::Blur, 8405);
-        blur_bound.props.form.backdrop = true;
+        blur_bound.props.form_mut().backdrop = true;
         for (key, name, ty) in [("value", "value", "Double"), ("radius", "value", "Double"), ("fill", "tint", "Color")] {
             bind_var(&mut blur_bound.props, key, name, ty);
         }
         let mut blur_sigma = numbered(Kind::Blur, 8406);
-        blur_sigma.props.form.sigma_y = Some(0.5);
+        blur_sigma.props.form_mut().sigma_y = Some(0.5);
         bind_var(&mut blur_sigma.props, "value", "value", "Double");
 
         // Transform: new (Rotate 0) around a Text; a rotation with its origin, animated or not; Scale, animated with an
@@ -3499,10 +3499,10 @@ mod tests {
             transform(8504, &[("type", "Scale"), ("scale", "1.5"), ("origin", "Center Left"), ("animate", "true")], &|_| {}),
             transform(8505, &[("type", "Scale"), ("scale", "0.75")], &|_| {}),
             transform(8506, &[("type", "Translate"), ("dx", "12"), ("dy", "-4"), ("origin", "Top Right")], &|_| {}),
-            transform(8507, &[], &|n| n.props.value = 2.0),
-            transform(8508, &[], &|n| n.props.value = 0.0),
+            transform(8507, &[], &|n| *n.props.value_mut() = 2.0),
+            transform(8508, &[], &|n| *n.props.value_mut() = 0.0),
             transform(8509, &[("type", "Translate")], &|n| { for key in ["dx", "dy", "rotate", "scale"] { bind_var(&mut n.props, key, "value", "Double"); } }),
-            transform(8510, &[("type", "Scale")], &|n| { n.props.value = 3.0; n.children.clear(); }),
+            transform(8510, &[("type", "Scale")], &|n| { *n.props.value_mut() = 3.0; n.children.clear(); }),
         ];
 
         let mut kids = vec![progress, linear, percent, bold, no_text, progress_bound, linear_bound, timer, timer_up, timer_bound, start, tooltip, tooltip_empty, tooltip_options,
@@ -3615,7 +3615,7 @@ mod tests {
         names.is_list = true;
         p.app_state.push(names);
         p.pages[0].state.push(crate::model::Variable::new("pageOpen", VarType::Boolean, "false"));
-        let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; n.props.text = t.into(); n };
+        let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; *n.props.text_mut() = t.into(); n };
         let spec = |n: &mut Node, entries: &[(&str, &str)]| { for (key, value) in entries { n.props.spec.insert((*key).into(), (*value).into()); } };
         let call = |kind: &str, params: &[(&str, &str)]| {
             let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
@@ -3626,13 +3626,13 @@ mod tests {
         // Form: new (two TextFields and a Button, Spacing 12); no spacing; Spacing from a variable; no children.
         let form = numbered(Kind::Form, 9001);
         let mut form_tight = numbered(Kind::Form, 9002);
-        form_tight.props.spacing = 0.0;
+        *form_tight.props.spacing_mut() = 0.0;
         let mut form_bound = numbered(Kind::Form, 9003);
-        form_bound.props.spacing = 0.0;
+        *form_bound.props.spacing_mut() = 0.0;
         bind_var(&mut form_bound.props, "spacing", "value", "Double");
         let mut form_empty = numbered(Kind::Form, 9004);
         form_empty.children.clear();
-        form_empty.props.spacing = 7.5;
+        *form_empty.props.spacing_mut() = 7.5;
         let mut validate = numbered(Kind::Button, 9005);
         validate.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![call("validate_form", &[("widget", "9001")])] });
 
@@ -3640,14 +3640,14 @@ mod tests {
         // without a condition, a branch missing; a page state condition; no children.
         let builder = numbered(Kind::ConditionalBuilder, 9101);
         let mut builder_flag = numbered(Kind::ConditionalBuilder, 9102);
-        builder_flag.props.label = "flag".into();
+        *builder_flag.props.label_mut() = "flag".into();
         builder_flag.children = vec![text(91021, "Yes"), text(91022, "No")];
         let mut builder_else = numbered(Kind::ConditionalBuilder, 9103);
-        builder_else.props.label = "flag".into();
+        *builder_else.props.label_mut() = "flag".into();
         spec(&mut builder_else, &[("else_if", "ready\n"), ("cb_branches", "4"), ("cb_show", "1")]);
         builder_else.children = vec![text(91031, "First"), text(91032, "Second")];
         let mut builder_page = numbered(Kind::ConditionalBuilder, 9104);
-        builder_page.props.label = "pageOpen".into();
+        *builder_page.props.label_mut() = "pageOpen".into();
         builder_page.children = vec![text(91041, "Open"), numbered(Kind::Container, 91042)];
         let mut builder_empty = numbered(Kind::ConditionalBuilder, 9105);
         builder_empty.children.clear();
@@ -3683,10 +3683,10 @@ mod tests {
         let target = numbered(Kind::DragTarget, 9401);
         let mut target_child = numbered(Kind::DragTarget, 9402);
         target_child.children = vec![text(94021, "Drop")];
-        target_child.props.border_color = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        *target_child.props.border_color_mut() = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
         let mut target_none = numbered(Kind::DragTarget, 9403);
-        target_none.props.border_color = ColorRef::None;
-        target_none.props.radius = 0.0;
+        *target_none.props.border_color_mut() = ColorRef::None;
+        *target_none.props.radius_mut() = 0.0;
         let mut target_bound = numbered(Kind::DragTarget, 9404);
         for (key, name, ty) in [("border_color", "tint", "Color"), ("height", "value", "Double"), ("radius", "value", "Double")] {
             bind_var(&mut target_bound.props, key, name, ty);
@@ -3744,7 +3744,7 @@ mod tests {
         let mut root = Node::new(Kind::Column);
         root.id = 9801;
         let mut inner_builder = numbered(Kind::ConditionalBuilder, 9805);
-        inner_builder.props.label = "ready".into();
+        *inner_builder.props.label_mut() = "ready".into();
         root.children = vec![numbered(Kind::Form, 9802), mouse(9803, &[("cursor", "Help")], true), drag(9804, &[("type", "Double"), ("value", "1")], 1), inner_builder,
             numbered(Kind::DragTarget, 9806), numbered(Kind::SwipeableStack, 9807), numbered(Kind::FlippableCard, 9808)];
         p.components.push(Component { id: 9800, name: "SpecialB".into(), root });
@@ -3862,8 +3862,8 @@ mod tests {
         // variable; Selectable from a variable (not exported); no text.
         kids.push(numbered(Kind::Markdown, 9001));
         let mut md = numbered(Kind::Markdown, 9002);
-        md.props.text = "It's *here*\n- one\n- two".into();
-        md.props.form.selectable = false;
+        *md.props.text_mut() = "It's *here*\n- one\n- two".into();
+        md.props.form_mut().selectable = false;
         kids.push(md);
         let mut md = numbered(Kind::Markdown, 9003);
         bind_var(&mut md.props, "text", "name", "String");
@@ -3875,19 +3875,19 @@ mod tests {
         bind_var(&mut md.props, "selectable", "flag", "Boolean");
         kids.push(md);
         let mut md = numbered(Kind::Markdown, 9006);
-        md.props.text.clear();
+        md.props.text_mut().clear();
         kids.push(md);
 
         // HtmlView: new; HTML with a quote; the HTML from a variable; none.
         kids.push(numbered(Kind::HtmlView, 9011));
         let mut html = numbered(Kind::HtmlView, 9012);
-        html.props.text = "<p class='x'>It's</p>".into();
+        *html.props.text_mut() = "<p class='x'>It's</p>".into();
         kids.push(html);
         let mut html = numbered(Kind::HtmlView, 9013);
         bind_var(&mut html.props, "text", "name", "String");
         kids.push(html);
         let mut html = numbered(Kind::HtmlView, 9014);
-        html.props.text.clear();
+        html.props.text_mut().clear();
         kids.push(html);
 
         // Barcode: new (its stored text, not the panel's value); each 2D and 1D type with a value; an unknown type;
@@ -3912,7 +3912,7 @@ mod tests {
         bind_var(&mut bc.props, "text", "count", "Integer");
         kids.push(bc);
         let mut bc = numbered(Kind::Barcode, 9037);
-        bc.props.text.clear();
+        bc.props.text_mut().clear();
         kids.push(bc);
         kids.push(with(Kind::Barcode, 9038, &[("w", "50"), ("w_unit", "%"), ("h", "inf")]));
         kids.push(with(Kind::Barcode, 9039, &[("w", ""), ("h", "25"), ("h_unit", "%")]));
@@ -3940,7 +3940,7 @@ mod tests {
         bind_var(&mut lottie.props, "path", "name", "String");
         kids.push(lottie);
         let mut lottie = numbered(Kind::LottieAnimation, 9056);
-        lottie.props.label = "https://example.com/old.json".into();
+        *lottie.props.label_mut() = "https://example.com/old.json".into();
         kids.push(lottie);
         kids.push(with(Kind::LottieAnimation, 9057, &[("w", "40"), ("w_unit", "%"), ("h", "inf")]));
         kids.push(with(Kind::LottieAnimation, 9058, &[("frame_rate", ""), ("path", ""), ("w", "")]));
@@ -3956,7 +3956,7 @@ mod tests {
         kids.push(with(Kind::RiveAnimation, 9073, &[("artboard", ""), ("animations", "")]));
         kids.push(with(Kind::RiveAnimation, 9074, &[("artboard", "  Board 2 "), ("animations", "It's on,, ,Idle")]));
         let mut rive = numbered(Kind::RiveAnimation, 9075);
-        rive.props.label = "https://example.com/old.riv".into();
+        *rive.props.label_mut() = "https://example.com/old.riv".into();
         kids.push(rive);
         kids.push(with(Kind::RiveAnimation, 9076, &[("w", "60"), ("w_unit", "%"), ("h", "inf")]));
         kids.push(with(Kind::RiveAnimation, 9077, &[("type", "Loop"), ("auto", "false"), ("preview", "true")]));
@@ -4122,25 +4122,25 @@ mod tests {
         let mut audio = numbered(Kind::AudioPlayer, 9113);
         {
             let p = &mut audio.props;
-            p.style = "Title Medium".into();
-            p.button.font_family = "Inter".into();
-            p.button.font_weight = 700;
-            p.italic = true;
-            p.underline = true;
-            p.button.strikethrough = true;
-            p.font_size = 18.0;
-            p.color = crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-            p.button.line_height = 1.4;
-            p.button.letter_spacing = 0.5;
-            p.text_align = crate::model::TextAlignment::Center;
-            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
-            p.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+            *p.style_mut() = "Title Medium".into();
+            p.button_mut().font_family = "Inter".into();
+            p.button_mut().font_weight = 700;
+            *p.italic_mut() = true;
+            *p.underline_mut() = true;
+            p.button_mut().strikethrough = true;
+            *p.font_size_mut() = 18.0;
+            *p.color_mut() = crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            p.button_mut().line_height = 1.4;
+            p.button_mut().letter_spacing = 0.5;
+            *p.text_align_mut() = crate::model::TextAlignment::Center;
+            p.button_mut().text_shadows = vec![[2.0, 2.0, 4.0]];
+            *p.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         }
         kids.push(audio);
         let mut audio = numbered(Kind::AudioPlayer, 9114);
-        audio.props.style.clear();
-        audio.props.color = crate::model::ColorRef::None;
-        audio.props.bold = true;
+        audio.props.style_mut().clear();
+        *audio.props.color_mut() = crate::model::ColorRef::None;
+        *audio.props.bold_mut() = true;
         kids.push(audio);
         kids.push(with(Kind::AudioPlayer, 9115, &[("duration.style", "Body Small"), ("duration.size", "13"), ("duration.color", "Primary")]));
         kids.push(with(Kind::AudioPlayer, 9116, &[("fill", ""), ("button", ""), ("active", ""), ("inactive", ""), ("duration.size", ""), ("title", ""), ("path", "")]));
@@ -4252,7 +4252,7 @@ mod tests {
         kids.push(pdf);
         // A new MediaDisplay's sample photo (its stored label, the canvas' and the export's) is picked at random: the same
         // one for all here.
-        for n in kids.iter_mut().filter(|n| n.kind == Kind::MediaDisplay) { n.props.label = "https://picsum.photos/seed/7/600".into(); }
+        for n in kids.iter_mut().filter(|n| n.kind == Kind::MediaDisplay) { *n.props.label_mut() = "https://picsum.photos/seed/7/600".into(); }
         p.pages[0].root.children = kids;
 
         let mut root = Node::new(Kind::Column);
@@ -4384,19 +4384,19 @@ mod tests {
         };
         let styled = |n: &mut Node| {
             let p = &mut n.props;
-            p.style = "Title Medium".into();
-            p.button.font_family = "Inter".into();
-            p.button.font_weight = 700;
-            p.italic = true;
-            p.underline = true;
-            p.button.strikethrough = true;
-            p.font_size = 18.0;
-            p.color = crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
-            p.button.line_height = 1.4;
-            p.button.letter_spacing = 0.5;
-            p.text_align = crate::model::TextAlignment::Center;
-            p.button.text_shadows = vec![[2.0, 2.0, 4.0]];
-            p.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+            *p.style_mut() = "Title Medium".into();
+            p.button_mut().font_family = "Inter".into();
+            p.button_mut().font_weight = 700;
+            *p.italic_mut() = true;
+            *p.underline_mut() = true;
+            p.button_mut().strikethrough = true;
+            *p.font_size_mut() = 18.0;
+            *p.color_mut() = crate::model::ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]);
+            p.button_mut().line_height = 1.4;
+            p.button_mut().letter_spacing = 0.5;
+            *p.text_align_mut() = crate::model::TextAlignment::Center;
+            p.button_mut().text_shadows = vec![[2.0, 2.0, 4.0]];
+            *p.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         };
         let mut kids = vec![];
 
@@ -4484,7 +4484,7 @@ mod tests {
         kids.push(numbered(Kind::PlacePicker, 9261));
         let mut picker = with(Kind::PlacePicker, 9262, &[("w", "250"), ("h", "48"), ("fill", "#123456ff"), ("elevation", "2"), ("border", "Primary"), ("border_w", "2"),
             ("radius", "12"), ("icon", "map"), ("icon_size", "20"), ("icon_color", "Secondary"), ("btn_pad", "4,0,8,0")]);
-        picker.props.text = "It's here".into();
+        *picker.props.text_mut() = "It's here".into();
         kids.push(picker);
         let mut picker = with(Kind::PlacePicker, 9263, &[("max_lines", "2")]);
         styled(&mut picker);
@@ -4492,9 +4492,9 @@ mod tests {
         kids.push(with(Kind::PlacePicker, 9264, &[("max_lines", "0")]));
         kids.push(with(Kind::PlacePicker, 9265, &[("icon", "")]));
         let mut picker = numbered(Kind::PlacePicker, 9266);
-        picker.props.style.clear();
-        picker.props.color = crate::model::ColorRef::None;
-        picker.props.bold = true;
+        picker.props.style_mut().clear();
+        *picker.props.color_mut() = crate::model::ColorRef::None;
+        *picker.props.bold_mut() = true;
         kids.push(picker);
         kids.push(with(Kind::PlacePicker, 9267, &[("w", "inf"), ("h", "30"), ("h_unit", "%")]));
         kids.push(with(Kind::PlacePicker, 9268, &[("fill", ""), ("border", ""), ("w", ""), ("h", ""), ("icon_color", "")]));
@@ -4518,8 +4518,8 @@ mod tests {
         styled(&mut selector);
         kids.push(selector);
         let mut selector = numbered(Kind::LanguageSelector, 9285);
-        selector.props.style.clear();
-        selector.props.bold = true;
+        selector.props.style_mut().clear();
+        *selector.props.bold_mut() = true;
         kids.push(selector);
         let mut selector = numbered(Kind::LanguageSelector, 9286);
         sized(&mut selector, Some(240.0), Some(f32::INFINITY), false);
@@ -4699,12 +4699,12 @@ mod tests {
         kids.push(numbered(Kind::Chart, 9401));
         for (i, hint) in ["Bar", "Pie", "Area"].iter().enumerate() {
             let mut old = numbered(Kind::Chart, 9402 + i as u64);
-            old.props.hint = (*hint).into();
-            old.props.options = vec!["1".into(), "2.5".into(), "x".into(), "4".into()];
+            *old.props.hint_mut() = (*hint).into();
+            *old.props.options_mut() = vec!["1".into(), "2.5".into(), "x".into(), "4".into()];
             kids.push(old);
         }
         let mut old = with(9405, &[("type", "Line")]);
-        old.props.hint = "Bar".into();
+        *old.props.hint_mut() = "Bar".into();
         kids.push(old);
         kids.push(with(9406, &[("color", "#123456ff"), ("thickness", "3"), ("curved", "false"), ("overshoot", "true"), ("dashed", "true"), ("dots", "true"),
             ("fill_below", "false"), ("fill", "Tertiary"), ("background", "#ffffffff"), ("grid", "true"), ("border", "true"), ("tooltip", "true"), ("min_x", "0"),
@@ -4895,8 +4895,8 @@ mod tests {
         // ChatPage: new; another hint, bubble colour and height; the hint and colour from variables.
         kids.push(numbered(Kind::ChatPage, 9021));
         let mut chat = numbered(Kind::ChatPage, 9022);
-        chat.props.hint = "Say hi".into();
-        chat.props.fill = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
+        *chat.props.hint_mut() = "Say hi".into();
+        *chat.props.fill_mut() = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
         chat.props.height = 600.0;
         kids.push(chat);
         let mut chat = numbered(Kind::ChatPage, 9023);
@@ -4907,8 +4907,8 @@ mod tests {
         // GenUIChat: new; another hint, colour and height.
         kids.push(numbered(Kind::GenUIChat, 9031));
         let mut genui = numbered(Kind::GenUIChat, 9032);
-        genui.props.hint = "Ask the agent".into();
-        genui.props.fill = ColorRef::None;
+        *genui.props.hint_mut() = "Ask the agent".into();
+        *genui.props.fill_mut() = ColorRef::None;
         genui.props.height = 250.0;
         kids.push(genui);
 
@@ -4916,13 +4916,13 @@ mod tests {
         // message and tile colour from variables; no tile colour; a custom colour; a name with a variable in it.
         kids.push(numbered(Kind::ChatPreview, 9041));
         let mut preview = numbered(Kind::ChatPreview, 9042);
-        preview.props.text = "Élise O'Neil".into();
-        preview.props.label = "It's $5, see you".into();
-        preview.props.fill = ColorRef::theme("Primary");
+        *preview.props.text_mut() = "Élise O'Neil".into();
+        *preview.props.label_mut() = "It's $5, see you".into();
+        *preview.props.fill_mut() = ColorRef::theme("Primary");
         kids.push(preview);
         let mut preview = numbered(Kind::ChatPreview, 9043);
-        preview.props.text.clear();
-        preview.props.label.clear();
+        preview.props.text_mut().clear();
+        preview.props.label_mut().clear();
         kids.push(preview);
         let mut preview = numbered(Kind::ChatPreview, 9044);
         bind_var(&mut preview.props, "text", "name", "String");
@@ -4930,11 +4930,11 @@ mod tests {
         bind_var(&mut preview.props, "fill", "tint", "Color");
         kids.push(preview);
         let mut preview = numbered(Kind::ChatPreview, 9045);
-        preview.props.fill = ColorRef::None;
+        *preview.props.fill_mut() = ColorRef::None;
         kids.push(preview);
         let mut preview = numbered(Kind::ChatPreview, 9046);
-        preview.props.fill = ColorRef::Custom([0xAB, 0xCD, 0xEF, 0x80]);
-        preview.props.text = "Hi {{name}}".into();
+        *preview.props.fill_mut() = ColorRef::Custom([0xAB, 0xCD, 0xEF, 0x80]);
+        *preview.props.text_mut() = "Hi {{name}}".into();
         kids.push(preview);
         p.pages[0].root.children = kids;
 
@@ -5041,7 +5041,7 @@ mod tests {
         p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
         let child = |id: u64, text: &str| {
             let mut t = numbered(Kind::Text, id);
-            t.props.text = text.into();
+            *t.props.text_mut() = text.into();
             t
         };
         let tapped = |s: &mut crate::shaders::ShaderSettings| {
@@ -5070,67 +5070,67 @@ mod tests {
         kids.push(numbered(Kind::ShaderWrapper, 9002));
         // Burn (no background colour) with its parameters and colour changed.
         let mut w = numbered(Kind::ShaderWrapper, 9003);
-        set_preset(&mut w.props.shader, "BURN");
-        w.props.shader.values[0].1 = 2.75;
-        w.props.shader.values[1].1 = 0.0;
-        w.props.shader.colors[0].1 = ColorRef::theme("Primary");
+        set_preset(w.props.shader_mut(), "BURN");
+        w.props.shader_mut().values[0].1 = 2.75;
+        w.props.shader_mut().values[1].1 = 0.0;
+        w.props.shader_mut().colors[0].1 = ColorRef::theme("Primary");
         w.children.push(child(9103, "Burnt"));
         kids.push(w);
         // Clickable Ripple (taps and a background colour): Interactive, Persist Taps and the Tap Animation set, Explicit set.
         let mut w = numbered(Kind::ShaderWrapper, 9004);
-        set_preset(&mut w.props.shader, "CLICKABLE_RIPPLE");
-        tapped(&mut w.props.shader);
-        explicit(&mut w.props.shader);
+        set_preset(w.props.shader_mut(), "CLICKABLE_RIPPLE");
+        tapped(w.props.shader_mut());
+        explicit(w.props.shader_mut());
         w.children.push(numbered(Kind::Image, 9104));
         kids.push(w);
         // Tappable Burn set by hand (Ripple's parameters kept), Implicit, only some tap fields.
         let mut w = numbered(Kind::ShaderWrapper, 9005);
-        w.props.shader.preset = "TAPPABLE_BURN".into();
-        w.props.shader.interactive = Some(true);
-        w.props.shader.animation_mode = AnimationMode::Implicit;
-        w.props.shader.time = 0.5;
-        w.props.shader.tap.range_end = Some(0.5);
+        w.props.shader_mut().preset = "TAPPABLE_BURN".into();
+        w.props.shader_mut().interactive = Some(true);
+        w.props.shader_mut().animation_mode = AnimationMode::Implicit;
+        w.props.shader_mut().time = 0.5;
+        w.props.shader_mut().tap.range_end = Some(0.5);
         kids.push(w);
         // Pixel Dissolve (no colours), Cache on; interactive / persist set on a preset without taps (not written).
         let mut w = numbered(Kind::ShaderWrapper, 9006);
-        set_preset(&mut w.props.shader, "PIXEL_DISSOLVE");
-        w.props.shader.cache = Some(true);
-        w.props.shader.interactive = Some(false);
-        w.props.shader.persist_taps = Some(true);
+        set_preset(w.props.shader_mut(), "PIXEL_DISSOLVE");
+        w.props.shader_mut().cache = Some(true);
+        w.props.shader_mut().interactive = Some(false);
+        w.props.shader_mut().persist_taps = Some(true);
         kids.push(w);
         // An unknown preset; a fill's preset on a wrapper; Explicit unset; Cache off.
         let mut w = numbered(Kind::ShaderWrapper, 9007);
-        set_preset(&mut w.props.shader, "");
+        set_preset(w.props.shader_mut(), "");
         kids.push(w);
         let mut w = numbered(Kind::ShaderWrapper, 9008);
-        set_preset(&mut w.props.shader, "GRITTY_GRADIENT");
+        set_preset(w.props.shader_mut(), "GRITTY_GRADIENT");
         kids.push(w);
         let mut w = numbered(Kind::ShaderWrapper, 9009);
-        set_preset(&mut w.props.shader, "KUWAHARA");
-        w.props.shader.animation_mode = AnimationMode::Explicit;
-        w.props.shader.cache = Some(false);
+        set_preset(w.props.shader_mut(), "KUWAHARA");
+        w.props.shader_mut().animation_mode = AnimationMode::Explicit;
+        w.props.shader_mut().cache = Some(false);
         kids.push(w);
         // Custom shaders: a file and two uniforms, Explicit and Cache, around a Text (driven by an action); a file without
         // uniforms; no file (exported as its preset).
         let mut w = numbered(Kind::ShaderWrapper, 9010);
-        w.props.shader.custom = true;
-        w.props.shader.asset = "/flowcraft-missing/glow.frag".into();
-        w.props.shader.uniforms = vec![0.5, 2.0];
-        explicit(&mut w.props.shader);
-        w.props.shader.cache = Some(true);
+        w.props.shader_mut().custom = true;
+        w.props.shader_mut().asset = "/flowcraft-missing/glow.frag".into();
+        w.props.shader_mut().uniforms = vec![0.5, 2.0];
+        explicit(w.props.shader_mut());
+        w.props.shader_mut().cache = Some(true);
         w.children.push(child(9110, "Glowing"));
         kids.push(w);
         let mut w = numbered(Kind::ShaderWrapper, 9011);
-        w.props.shader.custom = true;
-        w.props.shader.asset = " /flowcraft-missing/Wave Lines.frag ".into();
+        w.props.shader_mut().custom = true;
+        w.props.shader_mut().asset = " /flowcraft-missing/Wave Lines.frag ".into();
         kids.push(w);
         let mut w = numbered(Kind::ShaderWrapper, 9012);
-        w.props.shader.custom = true;
-        set_preset(&mut w.props.shader, "SMOKE");
+        w.props.shader_mut().custom = true;
+        set_preset(w.props.shader_mut(), "SMOKE");
         kids.push(w);
         // A wrapper with ⚙ bindings (not exported) and padding.
         let mut w = numbered(Kind::ShaderWrapper, 9013);
-        set_preset(&mut w.props.shader, "TURBULENCE_WRAP");
+        set_preset(w.props.shader_mut(), "TURBULENCE_WRAP");
         bind_var(&mut w.props, "time", "value", "Double");
         bind_var(&mut w.props, "cache", "flag", "Boolean");
         w.props.padding = [8.0, 4.0, 8.0, 4.0];
@@ -5146,43 +5146,43 @@ mod tests {
         f.props.height_mode = SizeMode::Fill;
         kids.push(f);
         let mut f = numbered(Kind::ShaderFill, 9023);
-        set_preset(&mut f.props.shader, "FUR_PLANAR");
-        tapped(&mut f.props.shader);
-        f.props.shader.animation_mode = AnimationMode::Implicit;
-        f.props.shader.time = 7.125;
+        set_preset(f.props.shader_mut(), "FUR_PLANAR");
+        tapped(f.props.shader_mut());
+        f.props.shader_mut().animation_mode = AnimationMode::Implicit;
+        f.props.shader_mut().time = 7.125;
         kids.push(f);
         let mut f = numbered(Kind::ShaderFill, 9024);
-        set_preset(&mut f.props.shader, "METAL_SMOKE");
-        f.props.shader.values[0].1 = 0.25;
-        f.props.shader.colors[0].1 = ColorRef::None;
-        f.props.shader.colors[1].1 = ColorRef::Custom([0x12, 0x34, 0x56, 0x80]);
-        f.props.shader.cache = Some(false);
+        set_preset(f.props.shader_mut(), "METAL_SMOKE");
+        f.props.shader_mut().values[0].1 = 0.25;
+        f.props.shader_mut().colors[0].1 = ColorRef::None;
+        f.props.shader_mut().colors[1].1 = ColorRef::Custom([0x12, 0x34, 0x56, 0x80]);
+        f.props.shader_mut().cache = Some(false);
         kids.push(f);
         let mut f = numbered(Kind::ShaderFill, 9025);
-        set_preset(&mut f.props.shader, "PERLIN_GRADIENT");
-        f.props.shader.cache = None;
-        explicit(&mut f.props.shader);
+        set_preset(f.props.shader_mut(), "PERLIN_GRADIENT");
+        f.props.shader_mut().cache = None;
+        explicit(f.props.shader_mut());
         kids.push(f);
         let mut f = numbered(Kind::ShaderFill, 9026);
-        set_preset(&mut f.props.shader, "RIPPLE");
+        set_preset(f.props.shader_mut(), "RIPPLE");
         kids.push(f);
         // Custom fills: a file and a uniform, a fixed height; a file without uniforms; a size bound to a variable and in %
         // (the fill reads neither).
         let mut f = numbered(Kind::ShaderFill, 9027);
-        f.props.shader.custom = true;
-        f.props.shader.asset = "/flowcraft-missing/glow.frag".into();
-        f.props.shader.uniforms = vec![1.5];
+        f.props.shader_mut().custom = true;
+        f.props.shader_mut().asset = "/flowcraft-missing/glow.frag".into();
+        f.props.shader_mut().uniforms = vec![1.5];
         f.props.height_mode = SizeMode::Fixed;
         f.props.height = 90.0;
         kids.push(f);
         let mut f = numbered(Kind::ShaderFill, 9028);
-        f.props.shader.custom = true;
-        f.props.shader.asset = "/flowcraft-missing/noise.frag".into();
-        f.props.shader.animation_mode = AnimationMode::Implicit;
-        f.props.shader.time = 3.0;
+        f.props.shader_mut().custom = true;
+        f.props.shader_mut().asset = "/flowcraft-missing/noise.frag".into();
+        f.props.shader_mut().animation_mode = AnimationMode::Implicit;
+        f.props.shader_mut().time = 3.0;
         kids.push(f);
         let mut f = numbered(Kind::ShaderFill, 9029);
-        set_preset(&mut f.props.shader, "LIQUID_PATINA");
+        set_preset(f.props.shader_mut(), "LIQUID_PATINA");
         f.props.width_mode = SizeMode::Fixed;
         f.props.width = 50.0;
         f.props.spec.insert("width_unit".into(), "%".into());
@@ -5203,10 +5203,10 @@ mod tests {
         let mut root = Node::new(Kind::Column);
         root.id = 9801;
         let mut w = numbered(Kind::ShaderWrapper, 9802);
-        set_preset(&mut w.props.shader, "IRIDESCENT_LIQUID");
+        set_preset(w.props.shader_mut(), "IRIDESCENT_LIQUID");
         w.children.push(child(9902, "In a component"));
         let mut f = numbered(Kind::ShaderFill, 9803);
-        set_preset(&mut f.props.shader, "VORONOI_GRADIENT");
+        set_preset(f.props.shader_mut(), "VORONOI_GRADIENT");
         root.children = vec![w, f];
         p.components.push(Component { id: 9800, name: "Shaded".into(), root });
         p
@@ -5317,19 +5317,19 @@ mod tests {
         p.custom_code.extend(component_custom_widgets());
         let text = |id: u64, s: &str| {
             let mut t = numbered(Kind::Text, id);
-            t.props.text = s.into();
+            *t.props.text_mut() = s.into();
             t
         };
         let snack = |trigger: Trigger, message: &str| ActionFlow { trigger, actions: vec![Action::ShowSnackBar { message: message.into(), millis: 4000 }] };
         let custom = |id: u64, name: &str, args: &[(&str, &str)]| {
             let mut w = numbered(Kind::CustomWidget, id);
-            w.props.custom_name = name.into();
+            *w.props.custom_name_mut() = name.into();
             w.props.width_mode = SizeMode::Fixed;
             w.props.width = 220.0;
             w.props.height_mode = SizeMode::Fixed;
             w.props.height = 100.0;
             for (k, v) in args {
-                w.props.custom_args.insert((*k).into(), (*v).into());
+                w.props.custom_args_mut().insert((*k).into(), (*v).into());
             }
             w
         };
@@ -5350,7 +5350,7 @@ mod tests {
         // automatic height; padding around.
         kids.push(custom(9203, "Blank", &[]));
         let mut w = custom(9204, "Blank", &[]);
-        w.props.enforce_custom_widget_dimensions = false;
+        *w.props.enforce_custom_widget_dimensions_mut() = false;
         kids.push(w);
         let mut w = custom(9205, "Blank", &[]);
         w.props.width = 50.0;
@@ -5360,7 +5360,7 @@ mod tests {
         kids.push(w);
         let mut w = custom(9206, "Blank", &[]);
         w.props.height_mode = SizeMode::Auto;
-        w.props.enforce_custom_widget_dimensions = false;
+        *w.props.enforce_custom_widget_dimensions_mut() = false;
         kids.push(w);
         // Left out of compilation; no definition.
         kids.push(custom(9207, "Hidden", &[("caption", "Hi")]));
@@ -5372,12 +5372,12 @@ mod tests {
 
         // Component instances: no value (the defaults, the Child Widget empty).
         let mut i = numbered(Kind::ComponentRef, 9301);
-        i.props.component = 9700;
+        *i.props.component_mut() = 9700;
         kids.push(i);
         // A value of each kind (literals, a variable, a list, a callback), one from an import's custom_args, the slot
         // filled with a Text, a slot whose parameter is gone.
         let mut i = numbered(Kind::ComponentRef, 9302);
-        i.props.component = 9700;
+        *i.props.component_mut() = 9700;
         let args = &mut i.inspector.component_arguments;
         args.insert("title".into(), Input::literal(VarType::String, "Lamp"));
         args.insert("price".into(), Input::literal(VarType::Double, "24.9"));
@@ -5387,8 +5387,8 @@ mod tests {
         args.insert("tags".into(), Input::literal(VarType::String, "[\"sale\",\"lamp\"]"));
         args.insert("tint".into(), Input::literal(VarType::Color, "#123456"));
         args.insert("onBuy".into(), Input::literal(VarType::Action, ""));
-        i.props.custom_args.insert("featured".into(), "true".into());
-        i.props.custom_args.insert("title".into(), "Not this one".into());
+        i.props.custom_args_mut().insert("featured".into(), "true".into());
+        i.props.custom_args_mut().insert("title".into(), "Not this one".into());
         let mut slot = numbered(Kind::PlaceholderWidget, 9311);
         slot.name = "content".into();
         slot.children.push(text(9312, "Inside"));
@@ -5400,13 +5400,13 @@ mod tests {
         kids.push(i);
         // A deleted component; a component without parameters; an empty slot.
         let mut i = numbered(Kind::ComponentRef, 9303);
-        i.props.component = 9999;
+        *i.props.component_mut() = 9999;
         kids.push(i);
         let mut i = numbered(Kind::ComponentRef, 9304);
-        i.props.component = 9710;
+        *i.props.component_mut() = 9710;
         kids.push(i);
         let mut i = numbered(Kind::ComponentRef, 9305);
-        i.props.component = 9700;
+        *i.props.component_mut() = 9700;
         let mut slot = numbered(Kind::PlaceholderWidget, 9315);
         slot.name = "content".into();
         i.children = vec![slot];
@@ -5438,11 +5438,11 @@ mod tests {
             Variable::new("featured", VarType::Boolean, "false"), tags, Variable::new("tint", VarType::Color, "#FF5722"), Variable::new("content", VarType::ChildWidget, ""), on_buy,
         ];
         let mut slot = numbered(Kind::ChildSlot, 9702);
-        slot.props.label = "content".into();
+        *slot.props.label_mut() = "content".into();
         let mut orphan = numbered(Kind::ChildSlot, 9703);
-        orphan.props.label = "old footer".into();
+        *orphan.props.label_mut() = "old footer".into();
         let mut badge = numbered(Kind::ComponentRef, 9704);
-        badge.props.component = 9710;
+        *badge.props.component_mut() = 9710;
         card.children = vec![text(9705, "Card"), slot, orphan, badge];
         p.components.push(Component { id: 9700, name: "ProductCard".into(), root: card });
         let mut badge = numbered(Kind::Container, 9711);
@@ -5452,7 +5452,7 @@ mod tests {
         let mut shell = Node::new(Kind::Column);
         shell.id = 9721;
         let mut i = numbered(Kind::ComponentRef, 9722);
-        i.props.component = 9700;
+        *i.props.component_mut() = 9700;
         let mut slot = numbered(Kind::PlaceholderWidget, 9723);
         slot.name = "content".into();
         slot.children.push(numbered(Kind::Button, 9724));
@@ -5512,8 +5512,8 @@ mod tests {
             let mut n = numbered(kind, 9901 + i as u64);
             n.name = format!("{kind:?}One");
             n.props.visible_if = "missing".into();
-            n.props.component = 9710;
-            n.props.custom_name = "Blank".into();
+            *n.props.component_mut() = 9710;
+            *n.props.custom_name_mut() = "Blank".into();
             n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::NavigateTo { page: 999 }] });
             n.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: None, color: ColorRef::None, ..Default::default() });
             kids.push(n);
@@ -5618,7 +5618,7 @@ mod tests {
         for (i, kind) in [Kind::ListTile, Kind::CheckboxListTile, Kind::SwitchListTile].into_iter().enumerate() {
             let mut n = Node::new(kind);
             n.id = 9500 + i as u64;
-            let tile = &mut *n.props.list_tile;
+            let tile = n.props.list_tile_mut();
             for look in [&mut tile.title, &mut tile.subtitle] {
                 look.size = 14.0;
                 look.color = ColorRef::theme("Primary");
@@ -5697,8 +5697,8 @@ mod tests {
     fn cached_image(id: u64) -> Node {
         let mut n = Node::new(Kind::Image);
         n.id = id;
-        n.props.image_path = "https://example.com/b.png".into();
-        n.props.form.cached = true;
+        *n.props.image_path_mut() = "https://example.com/b.png".into();
+        n.props.form_mut().cached = true;
         n
     }
 
@@ -5717,7 +5717,7 @@ mod tests {
     #[test]
     fn a_cached_image_from_a_variable_writes_error_builder() {
         let mut n = cached_image(9521);
-        n.props.form.error_image = true;
+        n.props.form_mut().error_image = true;
         bind_var(&mut n.props, "image_path", "photo", "ImagePath");
         let got = bug_page(vec![n]);
         assert!(got.contains("child: Image(image: (FFAppState().photo)"), "\n{got}");
@@ -5742,8 +5742,8 @@ mod tests {
     fn a_toggle_icon_off_icon_from_a_string_keeps_the_chosen_icon() {
         let mut n = Node::new(Kind::ToggleIcon);
         n.id = 9530;
-        n.props.icon = "favorite".into();
-        n.props.form.off_icon = "favorite_border".into();
+        *n.props.icon_mut() = "favorite".into();
+        n.props.form_mut().off_icon = "favorite_border".into();
         bind_var(&mut n.props, "icon", "name", "String");
         bind_var(&mut n.props, "off_icon", "name", "String");
         let got = bug_page(vec![n]);
@@ -5756,8 +5756,8 @@ mod tests {
     fn a_count_controller_icon_from_a_string_keeps_the_chosen_icon() {
         let mut n = Node::new(Kind::CountController);
         n.id = 9531;
-        n.props.form.decrement_icon = "arrow_back".into();
-        n.props.form.increment_icon = "arrow_forward".into();
+        n.props.form_mut().decrement_icon = "arrow_back".into();
+        n.props.form_mut().increment_icon = "arrow_forward".into();
         bind_var(&mut n.props, "decrement_icon", "name", "String");
         bind_var(&mut n.props, "increment_icon", "name", "String");
         let got = bug_page(vec![n]);
@@ -5851,10 +5851,10 @@ mod tests {
         for (i, kind) in kinds.iter().enumerate() {
             let mut n = Node::new(*kind);
             n.id = 9600 + i as u64;
-            n.props.button.font_weight = 0;
-            n.props.bold = false;
-            n.props.list_tile.title.weight = 0;
-            n.props.list_tile.subtitle.weight = 0;
+            n.props.button_mut().font_weight = 0;
+            *n.props.bold_mut() = false;
+            n.props.list_tile_mut().title.weight = 0;
+            n.props.list_tile_mut().subtitle.weight = 0;
             nodes.push(n);
         }
         assert!(kinds.contains(&Kind::Button) && kinds.contains(&Kind::Text) && kinds.contains(&Kind::RichText));
@@ -5867,14 +5867,14 @@ mod tests {
     fn a_blur_without_apply_blur_writes_its_child() {
         let mut n = Node::new(Kind::Blur);
         n.id = 9540;
-        n.props.form.apply_blur = false;
+        n.props.form_mut().apply_blur = false;
         let mut text = Node::new(Kind::Text);
         text.id = 9541;
-        text.props.text = "Clear".into();
+        *text.props.text_mut() = "Clear".into();
         n.children.push(text);
         let mut empty = Node::new(Kind::Blur);
         empty.id = 9542;
-        empty.props.form.apply_blur = false;
+        empty.props.form_mut().apply_blur = false;
         let got = bug_page(vec![n, empty]);
         assert!(!got.contains("Builder(builder: (context) =>"), "\n{got}");
         assert!(got.contains("            [\n              Text('Clear',\n"), "\n{got}");
@@ -5915,7 +5915,7 @@ mod tests {
         p.env_values.push(crate::schema::EnvValue { name: "debugMode".into(), ty: VarType::Boolean, ..Default::default() });
         let mut n = Node::new(Kind::ConditionalBuilder);
         n.id = 9560;
-        n.props.label = "pageOpen".into();
+        *n.props.label_mut() = "pageOpen".into();
         n.props.spec.insert("else_if".into(), "flag\nisBeta\nenv.debugMode".into());
         p.pages[0].root.children = vec![n];
         let got = crate::codegen::page_file(&p, &p.pages[0]).text;
@@ -6005,7 +6005,7 @@ mod tests {
         let mut root = Node::new(Kind::Column);
         root.id = 9600;
         root.inspector.component_parameters.push(Variable::new("content", VarType::ChildWidget, ""));
-        let slot = |id: u64, name: &str| { let mut n = Node::new(Kind::ChildSlot); n.id = id; n.props.label = name.into(); n };
+        let slot = |id: u64, name: &str| { let mut n = Node::new(Kind::ChildSlot); n.id = id; *n.props.label_mut() = name.into(); n };
         root.children = vec![slot(9601, "content"), slot(9602, "oldFooter")];
         p.components.push(Component { id: 9603, name: "Card".into(), root });
         let got = crate::codegen::component_file(&p, &p.components[0]).text;
@@ -6026,10 +6026,10 @@ mod tests {
         root.inspector.component_parameters.push(Variable::new("content", VarType::ChildWidget, ""));
         let mut slot = Node::new(Kind::ChildSlot);
         slot.id = 9611;
-        slot.props.label = "content".into();
+        *slot.props.label_mut() = "content".into();
         root.children = vec![slot];
         p.components.push(Component { id: 9612, name: "Shell".into(), root });
-        let instance = |id: u64, component: u64| { let mut n = Node::new(Kind::ComponentRef); n.id = id; n.props.component = component; n };
+        let instance = |id: u64, component: u64| { let mut n = Node::new(Kind::ComponentRef); n.id = id; *n.props.component_mut() = component; n };
         let mut shell = instance(9613, 9612);
         let mut filled = Node::new(Kind::PlaceholderWidget);
         filled.id = 9614;

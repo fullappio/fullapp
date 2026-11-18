@@ -63,7 +63,7 @@ pub fn material_span(text: String, inherit: Inherited, size: Option<f64>, weight
 
 /// The resolved style of a Text's props, with its text, in the `DefaultTextStyle` it lands in (`cx.text_inherit`).
 pub fn span(cx: &BuildCx, p: &Props, text: String) -> Span {
-    span_in(cx, p, &p.style, text, cx.text_inherit)
+    span_in(cx, p, p.style(), text, cx.text_inherit)
 }
 
 /// The resolved style of `FlutterFlowTheme.of(context).<style>.override(…)` written from `p` (the Text's override:
@@ -71,7 +71,7 @@ pub fn span(cx: &BuildCx, p: &Props, text: String) -> Span {
 pub fn span_in(cx: &BuildCx, p: &Props, style: &str, text: String, inherited: Inherited) -> Span {
     let theme = &cx.project.theme;
     let st = theme.style(style);
-    let b = &p.button;
+    let b = p.button();
     let family = if !b.font_family.is_empty() {
         b.font_family.clone()
     } else if st.heading_font {
@@ -79,9 +79,9 @@ pub fn span_in(cx: &BuildCx, p: &Props, style: &str, text: String, inherited: In
     } else {
         theme.body_font.clone()
     };
-    let font_size = if p.font_size > 0.0 { p.font_size as f64 } else { st.size as f64 };
+    let font_size = if p.font_size() > 0.0 { p.font_size() as f64 } else { st.size as f64 };
     // `fontWeight: FontWeight.w600` for Bold, the weight set (0 = the style's), else the style's own.
-    let font_weight = if p.bold {
+    let font_weight = if p.bold() {
         600
     } else if b.font_weight != 400 && b.font_weight != 0 {
         b.font_weight
@@ -90,9 +90,9 @@ pub fn span_in(cx: &BuildCx, p: &Props, style: &str, text: String, inherited: In
     } else {
         400
     };
-    let (color, gradient) = match &p.text_gradient {
+    let (color, gradient) = match p.text_gradient() {
         Some(g) => (None, Some(g.colors.iter().map(|c| cx.color(c)).collect())),
-        None if p.color != ColorRef::None => (Some(cx.color(&p.color)), None),
+        None if *p.color() != ColorRef::None => (Some(cx.color(p.color())), None),
         None => (Some(cx.theme_color("Primary Text")), None),
     };
     Span {
@@ -101,14 +101,14 @@ pub fn span_in(cx: &BuildCx, p: &Props, style: &str, text: String, inherited: In
         font_family_fallback: Vec::new(),
         font_size,
         font_weight,
-        font_style: if p.italic { FontStyle::Italic } else { FontStyle::Normal },
+        font_style: if p.italic() { FontStyle::Italic } else { FontStyle::Normal },
         letter_spacing: if b.letter_spacing != 0.0 { Some(b.letter_spacing as f64) } else { inherited.letter_spacing },
         word_spacing: None,
         height: if b.line_height > 0.0 { Some(b.line_height as f64) } else { inherited.height },
         leading_distribution: inherited.leading_distribution,
         color,
         gradient,
-        decoration: TextDecoration { underline: p.underline, line_through: b.strikethrough, ..TextDecoration::default() },
+        decoration: TextDecoration { underline: p.underline(), line_through: b.strikethrough, ..TextDecoration::default() },
         shadows: b
             .text_shadows
             .iter()

@@ -94,7 +94,7 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
         }
         // round19/code/Slider.dart: a new Slider exports the plain Slider (Platform Type Android).
         Kind::Slider => {
-            p.form.platform_android = true;
+            p.form_mut().platform_android = true;
         }
         // FFCarouselClass.defaultProto (0xee1010): its settings; Width inf, Height 200 as a new
         // Carousel shows them (round14/carousel).
@@ -104,8 +104,8 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
         }
         Kind::StaggeredView => {
             fill_w(p);
-            p.columns = 2;
-            p.spacing = 10.0;
+            *p.columns_mut() = 2;
+            *p.spacing_mut() = 10.0;
         }
         Kind::SwipeableStack => {
             fill_w(p);
@@ -122,54 +122,54 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
         // square on its canvas (WidgetsTest capture: 412 x 410).
         Kind::AspectRatio => {
             fill_w(p);
-            p.aspect = 1.0;
+            *p.aspect_mut() = 1.0;
         }
         // FFShaderFillClass.defaultProto (0xedfbdc): 200 x 200, Gritty Gradient, cache on.
         Kind::ShaderFill => {
             p.width_mode = SizeMode::Fixed;
             p.width = 200.0;
             fixed_h(p, 200.0);
-            *p.shader = crate::shaders::fill_defaults();
+            *p.shader_mut() = crate::shaders::fill_defaults();
         }
         Kind::Transform => {
-            p.value = 1.0;
-            p.max = 0.0;
+            *p.value_mut() = 1.0;
+            *p.max_mut() = 0.0;
         }
         Kind::Blur => {
-            p.value = 4.0;
-            p.fill = ColorRef::Custom([255, 255, 255, 60]);
-            p.radius = 12.0;
+            *p.value_mut() = 4.0;
+            *p.fill_mut() = ColorRef::Custom([255, 255, 255, 60]);
+            *p.radius_mut() = 12.0;
         }
         Kind::Form => {
             fill_w(p);
-            p.spacing = 12.0;
+            *p.spacing_mut() = 12.0;
         }
         Kind::ConditionalBuilder => {
             fill_w(p);
-            p.label = String::new();
+            *p.label_mut() = String::new();
         }
         Kind::DragTarget => {
             fill_w(p);
             fixed_h(p, 100.0);
-            p.border_color = ColorRef::theme("Primary");
-            p.radius = 12.0;
+            *p.border_color_mut() = ColorRef::theme("Primary");
+            *p.radius_mut() = 12.0;
         }
         // FFRichTextClass default proto (0xee9eb4): Body Medium; its spans come from default_children.
-        Kind::RichText => p.style = "Body Medium".into(),
+        Kind::RichText => *p.style_mut() = "Body Medium".into(),
         // FFRichTextSpanClass default proto (0xeea608).
         Kind::RichTextSpan => {
-            p.text = "Hello World ".into();
-            p.style = "Body Medium".into();
+            *p.text_mut() = "Hello World ".into();
+            *p.style_mut() = "Body Medium".into();
         }
         Kind::Markdown => {
             fill_w(p);
             // right/strips/markdown, round19/code/Markdown.dart: the new widget's text, selectable.
-            p.text = "# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**".into();
-            p.form.selectable = true;
+            *p.text_mut() = "# Header 1\n## Header 2\n### Header 3\n\n*This text will be italic*\n\n**This text will be bold**".into();
+            p.form_mut().selectable = true;
         }
         Kind::HtmlView => {
             fill_w(p);
-            p.text = "<h2>Hello</h2><p>Some <b>HTML</b> content.</p><ul><li>One</li><li>Two</li></ul>".into();
+            *p.text_mut() = "<h2>Hello</h2><p>Some <b>HTML</b> content.</p><ul><li>One</li><li>Two</li></ul>".into();
         }
         // WidgetsTest capture: 370 x 230.
         Kind::Chart => {
@@ -178,58 +178,58 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
             fixed_h(p, 230.0);
             // Sample points drawn while the Data Source is Unset; the type is the panel's Chart Type
             // (Line), not the old "Bar" hint.
-            p.options = vec!["4".into(), "7".into(), "3".into(), "8".into(), "6".into(), "9".into()];
-            p.color = ColorRef::theme("Primary");
-            p.fill = ColorRef::theme("Secondary Background");
-            p.radius = 12.0;
+            *p.options_mut() = vec!["4".into(), "7".into(), "3".into(), "8".into(), "6".into(), "9".into()];
+            *p.color_mut() = ColorRef::theme("Primary");
+            *p.fill_mut() = ColorRef::theme("Secondary Background");
+            *p.radius_mut() = 12.0;
         }
         // WidgetsTest capture: no card of its own, seven 40 dp columns (280 across).
         Kind::Calendar => {
             p.width_mode = SizeMode::Auto;
-            p.color = ColorRef::theme("Primary");
-            p.fill = ColorRef::None;
-            p.radius = 12.0;
+            *p.color_mut() = ColorRef::theme("Primary");
+            *p.fill_mut() = ColorRef::None;
+            *p.radius_mut() = 12.0;
         }
         // FFPaginatedDataTableClass.defaultProto (0xee8874): the settings' defaults; the
         // headers and cells come from default_children.
         Kind::PaginatedDataTable => fill_w(p),
         Kind::DataTable => {
             fill_w(p);
-            p.options = vec!["Name".into(), "Role".into(), "Status".into()];
-            p.columns = 3;
-            p.fill = ColorRef::theme("Secondary Background");
-            p.radius = 8.0;
+            *p.options_mut() = vec!["Name".into(), "Role".into(), "Status".into()];
+            *p.columns_mut() = 3;
+            *p.fill_mut() = ColorRef::theme("Secondary Background");
+            *p.radius_mut() = 8.0;
         }
         // WidgetsTest capture: a 200 x 200 QR code.
         Kind::Barcode => {
-            p.text = "123456789012".into();
+            *p.text_mut() = "123456789012".into();
             p.width_mode = SizeMode::Fixed;
             p.width = 200.0;
             fixed_h(p, 200.0);
-            p.color = ColorRef::theme("Primary Text");
+            *p.color_mut() = ColorRef::theme("Primary Text");
         }
         // WidgetsTest captures: a Lottie 200 x 200, a Rive 150 x 130.
         Kind::LottieAnimation | Kind::RiveAnimation => {
             p.width_mode = SizeMode::Fixed;
             p.width = if k == Kind::LottieAnimation { 200.0 } else { 150.0 };
             fixed_h(p, if k == Kind::LottieAnimation { 200.0 } else { 130.0 });
-            p.color = ColorRef::theme(if k == Kind::LottieAnimation { "Primary" } else { "Tertiary" });
+            *p.color_mut() = ColorRef::theme(if k == Kind::LottieAnimation { "Primary" } else { "Tertiary" });
         }
         // WidgetsTest capture: a 300 x 300 photo.
         Kind::MediaDisplay => {
             p.width_mode = SizeMode::Fixed;
             p.width = 300.0;
             fixed_h(p, 300.0);
-            p.radius = 8.0;
-            p.image_seed = 7;
-            p.label = crate::model::default_photo();
+            *p.radius_mut() = 8.0;
+            *p.image_seed_mut() = 7;
+            *p.label_mut() = crate::model::default_photo();
         }
         // FFPlaceholderWidgetClass: a page slot of a TabBar, PageView or Carousel; it
         // shows its one child, or Container() when empty (PlaceholderWidgetCodeGen 0x46b140).
         Kind::PlaceholderWidget => {
             p.width_mode = SizeMode::Fill;
             p.height_mode = SizeMode::Fill;
-            p.color = ColorRef::theme("Secondary Text");
+            *p.color_mut() = ColorRef::theme("Secondary Text");
         }
         // FFSlidableListTileClass.defaultProto (0xee7280): a ListTile titled "Title" (Title
         // Large) and "Subtitle" (Label Medium: the looks of Props.list_tile) on Secondary
@@ -237,13 +237,13 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
         // format 3) but stay as they were: saved files rely on this template (golden/templates/).
         Kind::SlidableListTile => {
             fill_w(p);
-            p.text = "Title".into();
-            p.style = "Title Large".into();
-            p.label = "Subtitle".into();
-            p.subtitle_style = "Label Medium".into();
-            p.icon = String::new();
-            p.fill = ColorRef::theme("Secondary Background");
-            p.color = ColorRef::None;
+            *p.text_mut() = "Title".into();
+            *p.style_mut() = "Title Large".into();
+            *p.label_mut() = "Subtitle".into();
+            *p.subtitle_style_mut() = "Label Medium".into();
+            *p.icon_mut() = String::new();
+            *p.fill_mut() = ColorRef::theme("Secondary Background");
+            *p.color_mut() = ColorRef::None;
         }
         // FFChildSlotClass.defaultProto (0xee2a90): "Preview Dimensions" width and height
         // (defaultChildSlotPlaceholderDimensions 0x5560dc, boxed Doubles: estimated).
@@ -255,13 +255,13 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
         }
         // FFSlidableActionWidgetClass.defaultProto (0xeeaea8): "Delete", Error, Material 0xf696.
         Kind::SlidableActionWidget => {
-            p.text = "Delete".into();
-            p.color = ColorRef::theme("Error");
-            p.icon = "delete_outline_rounded".into();
+            *p.text_mut() = "Delete".into();
+            *p.color_mut() = ColorRef::theme("Error");
+            *p.icon_mut() = "delete_outline_rounded".into();
         }
         Kind::CheckboxGroup => {
-            p.options = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
-            p.color = ColorRef::theme("Primary");
+            *p.options_mut() = vec!["Option 1".into(), "Option 2".into(), "Option 3".into()];
+            *p.color_mut() = ColorRef::theme("Primary");
         }
         // FFSignatureClass.defaultProto 0xeead3c: background SECONDARY_BACKGROUND,
         // pen PRIMARY_TEXT, export background white; Height 120 and Pen Stroke Width 2 as a new
@@ -269,39 +269,39 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
         Kind::Signature => {
             fill_w(p);
             fixed_h(p, 120.0);
-            p.color = ColorRef::theme("Primary Text");
-            p.fill = ColorRef::theme("Secondary Background");
-            p.export_background = ColorRef::Custom([255, 255, 255, 255]);
-            p.pen_stroke_width = 2.0;
+            *p.color_mut() = ColorRef::theme("Primary Text");
+            *p.fill_mut() = ColorRef::theme("Secondary Background");
+            *p.export_background_mut() = ColorRef::Custom([255, 255, 255, 255]);
+            *p.pen_stroke_width_mut() = 2.0;
         }
         Kind::CreditCardForm => {
             fill_w(p);
-            p.fill = ColorRef::theme("Primary");
-            p.gradient_to = ColorRef::theme("Tertiary");
+            *p.fill_mut() = ColorRef::theme("Primary");
+            *p.gradient_to_mut() = ColorRef::theme("Tertiary");
         }
         // WidgetsTest capture: 200 x 40.
         Kind::LanguageSelector => {
-            p.options = vec!["English".into(), "Français".into(), "Español".into(), "Deutsch".into()];
+            *p.options_mut() = vec!["English".into(), "Français".into(), "Español".into(), "Deutsch".into()];
             p.width_mode = SizeMode::Fixed;
             p.width = 200.0;
             fixed_h(p, 40.0);
-            p.radius = 8.0;
-            p.border_color = ColorRef::theme("Alternate");
-            p.fill = ColorRef::theme("Secondary Background");
+            *p.radius_mut() = 8.0;
+            *p.border_color_mut() = ColorRef::theme("Alternate");
+            *p.fill_mut() = ColorRef::theme("Secondary Background");
         }
         // WidgetsTest capture: 200 x 40.
         Kind::PlacePicker => {
             p.width_mode = SizeMode::Fixed;
             p.width = 200.0;
             fixed_h(p, 40.0);
-            p.text = PLACE_PICKER_TEXT.into();
-            p.fill = ColorRef::theme("Primary");
+            *p.text_mut() = PLACE_PICKER_TEXT.into();
+            *p.fill_mut() = ColorRef::theme("Primary");
             // right/strips/placepicker, round19/code/PlacePicker.dart: Title Small in Info; size and
             // weight follow the style.
-            p.style = "Title Small".into();
-            p.color = ColorRef::theme("Info");
-            p.button.font_weight = 0;
-            p.radius = 8.0;
+            *p.style_mut() = "Title Small".into();
+            *p.color_mut() = ColorRef::theme("Info");
+            p.button_mut().font_weight = 0;
+            *p.radius_mut() = 8.0;
         }
         Kind::VideoPlayer | Kind::YoutubePlayer | Kind::MuxBroadcast => {
             // right/strips/videoplayer, youtubeplayer: Width and Height left unset (the player
@@ -310,8 +310,8 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
                 fill_w(p);
                 fixed_h(p, 200.0);
             }
-            p.radius = 8.0;
-            p.label = match k {
+            *p.radius_mut() = 8.0;
+            *p.label_mut() = match k {
                 Kind::YoutubePlayer => "https://www.youtube.com/watch?v=example".into(),
                 Kind::MuxBroadcast => String::new(),
                 // The original's sample video for a new player (its App binary; WidgetsTest capture).
@@ -320,30 +320,30 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
         }
         Kind::AudioPlayer => {
             fill_w(p);
-            p.text = "Audio title".into();
-            p.label = "https://example.com/audio.mp3".into();
-            p.fill = ColorRef::theme("Secondary Background");
+            *p.text_mut() = "Audio title".into();
+            *p.label_mut() = "https://example.com/audio.mp3".into();
+            *p.fill_mut() = ColorRef::theme("Secondary Background");
             // right/strips/audioplayer: Title Text Style is Title Large in Primary Text; the
             // button and track colours are the panel's own rows.
-            p.style = "Title Large".into();
-            p.color = ColorRef::theme("Primary Text");
+            *p.style_mut() = "Title Large".into();
+            *p.color_mut() = ColorRef::theme("Primary Text");
             // The weight follows the style ("600 - Semi Bold") until it's set.
-            p.button.font_weight = 0;
-            p.radius = 12.0;
+            p.button_mut().font_weight = 0;
+            *p.radius_mut() = 12.0;
         }
         Kind::WebView | Kind::PdfViewer => {
             // right/strips/webview, pdfviewer: Width unset; Height 500 (WebView) or 300 (PDF).
             fixed_h(p, if k == Kind::WebView { 500.0 } else { 300.0 });
-            p.label = if k == Kind::WebView { "https://example.com".into() } else { "https://example.com/file.pdf".into() };
+            *p.label_mut() = if k == Kind::WebView { "https://example.com".into() } else { "https://example.com/file.pdf".into() };
         }
         // WidgetsTest captures: a static map 300 x 300.
         Kind::GoogleMap | Kind::StaticMap => {
             if k == Kind::StaticMap { p.width_mode = SizeMode::Fixed; p.width = 300.0; } else { fill_w(p); }
             fixed_h(p, if k == Kind::GoogleMap { 250.0 } else { 300.0 });
             // FlutterFlowStaticMap template: borderRadius = BorderRadius.zero, zoom = 12 (0x3d3d744)
-            p.radius = 0.0;
-            p.value = 12.0;
-            p.color = ColorRef::theme("Error");
+            *p.radius_mut() = 0.0;
+            *p.value_mut() = 12.0;
+            *p.color_mut() = ColorRef::theme("Error");
         }
         // WidgetsTest capture: across the page, 50 high.
         Kind::AdBanner => {
@@ -353,14 +353,14 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
         Kind::ChatPage | Kind::GenUIChat => {
             fill_w(p);
             fixed_h(p, 420.0);
-            p.fill = ColorRef::theme("Primary");
-            p.hint = if k == Kind::GenUIChat { "Ask me anything...".into() } else { "Type message here".into() };
+            *p.fill_mut() = ColorRef::theme("Primary");
+            *p.hint_mut() = if k == Kind::GenUIChat { "Ask me anything...".into() } else { "Type message here".into() };
         }
         Kind::ChatPreview => {
             fill_w(p);
-            p.text = "Sam".into();
-            p.label = "See you tomorrow!".into();
-            p.fill = ColorRef::theme("Secondary Background");
+            *p.text_mut() = "Sam".into();
+            *p.label_mut() = "See you tomorrow!".into();
+            *p.fill_mut() = ColorRef::theme("Secondary Background");
         }
         _ => {}
     }
@@ -368,9 +368,9 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
 
 fn text(t: &str, style: &str) -> Node {
     Node::new(Kind::Text).with(|p| {
-        p.text = t.into();
-        p.style = style.into();
-        p.color = ColorRef::theme(Theme::style_default_color(style));
+        *p.text_mut() = t.into();
+        *p.style_mut() = style.into();
+        *p.color_mut() = ColorRef::theme(Theme::style_default_color(style));
     })
 }
 
@@ -389,10 +389,10 @@ pub const RICH_TEXT_DEFAULT_SPANS: [(&str, bool, bool, bool); 7] = [
 
 pub fn rich_text_span(text: &str, bold: bool, italic: bool, underline: bool) -> Node {
     Node::new(Kind::RichTextSpan).with(|p| {
-        p.text = text.into();
-        p.bold = bold;
-        p.italic = italic;
-        p.underline = underline;
+        *p.text_mut() = text.into();
+        *p.bold_mut() = bold;
+        *p.italic_mut() = italic;
+        *p.underline_mut() = underline;
     })
 }
 
@@ -400,22 +400,22 @@ pub fn rich_text_span(text: &str, bold: bool, italic: bool, underline: bool) -> 
 /// one highlighted; they become RichTextSpan children with the same look.
 pub fn upgrade_rich_text_spans(project: &mut crate::model::Project) {
     fn visit(n: &mut Node) {
-        if n.kind == Kind::RichText && n.children.is_empty() && !n.props.options.is_empty() {
-            let accent = n.props.color.clone();
-            let style = n.props.style.clone();
-            n.children = std::mem::take(&mut n.props.options)
+        if n.kind == Kind::RichText && n.children.is_empty() && !n.props.options().is_empty() {
+            let accent = n.props.color().clone();
+            let style = n.props.style().clone();
+            n.children = std::mem::take(n.props.options_mut())
                 .iter()
                 .enumerate()
                 .map(|(i, t)| {
                     let mut span = rich_text_span(t, i % 2 == 1, false, false);
-                    span.props.style = style.clone();
+                    *span.props.style_mut() = style.clone();
                     if i % 2 == 1 {
-                        span.props.color = accent.clone();
+                        *span.props.color_mut() = accent.clone();
                     }
                     span
                 })
                 .collect();
-            n.props.color = ColorRef::None;
+            *n.props.color_mut() = ColorRef::None;
         }
         for c in &mut n.children {
             visit(c);
@@ -431,7 +431,7 @@ pub fn upgrade_rich_text_spans(project: &mut crate::model::Project) {
 
 /// FFTabBarClass.createDefaultTab (0xeeed80): a Tab labelled "Tab <index + 1>".
 pub fn default_tab(index: usize) -> Node {
-    Node::new(Kind::Tab).with(|p| p.text = format!("Tab {}", index + 1))
+    Node::new(Kind::Tab).with(|p| *p.text_mut() = format!("Tab {}", index + 1))
 }
 
 /// FFTabBarClass.createDefaultTabView (0xeeec98): a PlaceholderWidget page holding a Column.
@@ -444,20 +444,20 @@ pub fn default_tab_page() -> Node {
 pub fn upgrade_tab_bars(project: &mut crate::model::Project) {
     fn visit(n: &mut Node) {
         if n.kind == Kind::TabBar && !n.children.iter().any(|c| c.kind == Kind::Tab) {
-            let labels = std::mem::take(&mut n.props.options);
+            let labels = std::mem::take(n.props.options_mut());
             let mut pages: Vec<Node> = std::mem::take(&mut n.children);
             let count = labels.len().max(pages.len()).max(1);
             pages.resize_with(count, || Node::new(Kind::Column));
             for (i, content) in pages.into_iter().enumerate() {
                 let mut tab = default_tab(i);
                 if let Some(label) = labels.get(i) {
-                    tab.props.text = label.clone();
+                    *tab.props.text_mut() = label.clone();
                 }
                 n.children.push(tab);
                 n.children.push(Node::new(Kind::PlaceholderWidget).kids(vec![content]));
             }
-            n.props.color = ColorRef::theme("Primary Text");
-            n.props.style = "Title Medium".into();
+            *n.props.color_mut() = ColorRef::theme("Primary Text");
+            *n.props.style_mut() = "Title Medium".into();
         }
         for c in &mut n.children {
             visit(c);
@@ -475,9 +475,9 @@ pub fn upgrade_tab_bars(project: &mut crate::model::Project) {
 /// the Text "Edit Header <index + 1>" in Label Large.
 pub fn default_table_header(index: usize) -> Node {
     let label = Node::new(Kind::Text).with(|p| {
-        p.text = format!("Edit Header {}", index + 1);
-        p.style = "Label Large".into();
-        p.color = ColorRef::None;
+        *p.text_mut() = format!("Edit Header {}", index + 1);
+        *p.style_mut() = "Label Large".into();
+        *p.color_mut() = ColorRef::None;
     });
     Node::new(Kind::DataTableHeader).kids(vec![label])
 }
@@ -486,9 +486,9 @@ pub fn default_table_header(index: usize) -> Node {
 /// "Edit Column <index + 1>" in Body Medium.
 pub fn default_table_cell(index: usize) -> Node {
     Node::new(Kind::Text).with(|p| {
-        p.text = format!("Edit Column {}", index + 1);
-        p.style = "Body Medium".into();
-        p.color = ColorRef::None;
+        *p.text_mut() = format!("Edit Column {}", index + 1);
+        *p.style_mut() = "Body Medium".into();
+        *p.color_mut() = ColorRef::None;
     })
 }
 
@@ -512,7 +512,7 @@ pub fn resize_table_columns(n: &mut Node, count: usize) {
 pub fn upgrade_data_tables(project: &mut crate::model::Project) {
     fn visit(n: &mut Node) {
         if n.kind == Kind::PaginatedDataTable && !n.children.iter().any(|c| c.kind == Kind::DataTableHeader) {
-            let names = std::mem::take(&mut n.props.options);
+            let names = std::mem::take(n.props.options_mut());
             resize_table_columns(n, names.len().max(1));
             for (header, name) in n.children.iter_mut().filter(|c| c.kind == Kind::DataTableHeader).zip(&names) {
                 if let Some(label) = header.children.first_mut() {
@@ -546,7 +546,7 @@ pub fn sync_child_slots(project: &mut crate::model::Project) {
         if n.kind != Kind::ComponentRef {
             return;
         }
-        for name in slots.get(&n.props.component).into_iter().flatten() {
+        for name in slots.get(&n.props.component()).into_iter().flatten() {
             if !n.children.iter().any(|c| c.kind == Kind::PlaceholderWidget && c.name == *name) {
                 let mut slot = Node::new(Kind::PlaceholderWidget);
                 slot.name = name.clone();
@@ -568,11 +568,11 @@ pub fn upgrade_slidable_tiles(project: &mut crate::model::Project) {
     fn visit(n: &mut Node) {
         if n.kind == Kind::SlidableListTile && n.children.is_empty() {
             let mut action = Node::new(Kind::SlidableActionWidget);
-            if !n.props.icon.is_empty() {
-                action.props.icon = std::mem::take(&mut n.props.icon);
+            if !n.props.icon().is_empty() {
+                *action.props.icon_mut() = std::mem::take(n.props.icon_mut());
             }
-            if n.props.color != ColorRef::None {
-                action.props.color = std::mem::replace(&mut n.props.color, ColorRef::None);
+            if *n.props.color() != ColorRef::None {
+                *action.props.color_mut() = std::mem::replace(n.props.color_mut(), ColorRef::None);
             }
             n.children.push(action);
         }
@@ -606,9 +606,9 @@ pub fn default_children(k: Kind) -> Vec<Node> {
         Kind::Carousel => (0..3).map(|_| Node::new(Kind::PlaceholderWidget).kids(vec![Node::new(Kind::Image).with(|p| {
             p.width_mode = SizeMode::Fill;
             p.height_mode = SizeMode::Fill;
-            p.radius = 8.0;
-            p.image_fit = crate::model::ImageFit::Cover;
-            p.image_path = crate::model::default_photo();
+            *p.radius_mut() = 8.0;
+            *p.image_fit_mut() = crate::model::ImageFit::Cover;
+            *p.image_path_mut() = crate::model::default_photo();
         })])).collect(),
         Kind::StaggeredView => [120.0, 180.0, 150.0, 110.0, 170.0, 130.0]
             .iter()
@@ -619,9 +619,9 @@ pub fn default_children(k: Kind) -> Vec<Node> {
                     p.width_mode = SizeMode::Fill;
                     p.height_mode = SizeMode::Fixed;
                     p.height = *h;
-                    p.radius = 16.0;
-                    p.image_seed = 20 + i as u32;
-                    p.image_path = crate::model::default_photo();
+                    *p.radius_mut() = 16.0;
+                    *p.image_seed_mut() = 20 + i as u32;
+                    *p.image_path_mut() = crate::model::default_photo();
                 })
             })
             .collect(),
@@ -631,16 +631,16 @@ pub fn default_children(k: Kind) -> Vec<Node> {
                     .with(|p| {
                         p.width_mode = SizeMode::Fill;
                         p.height_mode = SizeMode::Fill;
-                        p.radius = 16.0;
+                        *p.radius_mut() = 16.0;
                         p.padding = [0.0; 4];
-                        p.elevation = 4.0;
+                        *p.elevation_mut() = 4.0;
                     })
                     .kids(vec![Node::new(Kind::Image).with(|p| {
                         p.width_mode = SizeMode::Fill;
                         p.height_mode = SizeMode::Fill;
-                        p.radius = 16.0;
-                        p.image_seed = 30 + i;
-                        p.image_path = crate::model::default_photo();
+                        *p.radius_mut() = 16.0;
+                        *p.image_seed_mut() = 30 + i;
+                        *p.image_path_mut() = crate::model::default_photo();
                     })])
             })
             .collect(),
@@ -653,14 +653,14 @@ pub fn default_children(k: Kind) -> Vec<Node> {
                         // WidgetsTest capture: a 100 x 100 side, corners 8, its name in 14 dp white.
                         p.width_mode = SizeMode::Fill;
                         p.height_mode = SizeMode::Fill;
-                        p.radius = 8.0;
-                        p.fill = ColorRef::theme(if i == 0 { "Primary" } else { "Secondary" });
-                        p.align = Align9 { x: 0, y: 0 };
+                        *p.radius_mut() = 8.0;
+                        *p.fill_mut() = ColorRef::theme(if i == 0 { "Primary" } else { "Secondary" });
+                        *p.align_mut() = Align9 { x: 0, y: 0 };
                     })
                     .kids(vec![Node::new(Kind::Text).with(|p| {
-                        p.text = (*t).into();
-                        p.style = "Body Medium".into();
-                        p.color = ColorRef::Custom([255, 255, 255, 255]);
+                        *p.text_mut() = (*t).into();
+                        *p.style_mut() = "Body Medium".into();
+                        *p.color_mut() = ColorRef::Custom([255, 255, 255, 255]);
                     })])
             })
             .collect(),
@@ -669,15 +669,15 @@ pub fn default_children(k: Kind) -> Vec<Node> {
                 .with(|p| {
                     p.width_mode = SizeMode::Fill;
                     p.height_mode = SizeMode::Auto;
-                    p.fill = ColorRef::theme("Primary Background");
+                    *p.fill_mut() = ColorRef::theme("Primary Background");
                     p.padding = [16.0, 10.0, 16.0, 10.0];
-                    p.align = Align9 { x: -1, y: 0 };
+                    *p.align_mut() = Align9 { x: -1, y: 0 };
                 })
                 .kids(vec![text("Header", "Title Medium")])];
             for i in 1..=3 {
                 v.push(Node::new(Kind::ListTile).with(|p| {
-                    p.text = format!("Item {i}");
-                    p.label = String::new();
+                    *p.text_mut() = format!("Item {i}");
+                    *p.label_mut() = String::new();
                 }));
             }
             v
@@ -685,10 +685,10 @@ pub fn default_children(k: Kind) -> Vec<Node> {
         // A new builder's THEN and ELSE read "Empty" (right/strips/conditionalbuilder): two empty slots.
         Kind::ConditionalBuilder => vec![Node::new(Kind::PlaceholderWidget), Node::new(Kind::PlaceholderWidget)],
         Kind::Form => vec![
-            Node::new(Kind::TextField).with(|p| p.label = "Name".into()),
-            Node::new(Kind::TextField).with(|p| p.label = "Email".into()),
+            Node::new(Kind::TextField).with(|p| *p.label_mut() = "Name".into()),
+            Node::new(Kind::TextField).with(|p| *p.label_mut() = "Email".into()),
             Node::new(Kind::Button).with(|p| {
-                p.text = "Submit".into();
+                *p.text_mut() = "Submit".into();
                 p.width_mode = SizeMode::Fill;
             }),
         ],

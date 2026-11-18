@@ -350,7 +350,7 @@ mod tests {
     fn a_widget_saves_only_what_differs_from_a_new_one() {
         let mut p = Project::blank("Compact");
         let mut text = Node::new(Kind::Text);
-        text.props.text = "Hello".into();
+        *text.props.text_mut() = "Hello".into();
         let stagger = Node::new(Kind::StaggeredView);
         let mut emptied = Node::new(Kind::StaggeredView);
         emptied.children.clear();

@@ -242,7 +242,7 @@ impl CustomBox for RuleBox {
 pub fn paragraph_spec(cx: &BuildCx, p: &Props, text: String) -> super::text::ParagraphSpec {
     use super::text::{ParagraphSpec, TextAlign};
     let mut spec = ParagraphSpec::new(vec![super::style::span(cx, p, text)]);
-    spec.align = match p.text_align {
+    spec.align = match p.text_align() {
         crate::model::TextAlignment::Start => TextAlign::Start,
         crate::model::TextAlignment::Center => TextAlign::Center,
         crate::model::TextAlignment::End => TextAlign::End,
@@ -256,7 +256,7 @@ pub fn paragraph_spec(cx: &BuildCx, p: &Props, text: String) -> super::text::Par
 pub fn text(cx: &mut BuildCx, p: &Props, text: String) -> BoxId {
     use super::prim::{ParagraphBox, TextOverflow, TextWidthBasis};
     let spec = paragraph_spec(cx, p, text);
-    let overflow = match p.text_overflow {
+    let overflow = match p.text_overflow() {
         None | Some(crate::model::TextOverflowMode::Clip) => TextOverflow::Clip,
         Some(crate::model::TextOverflowMode::Ellipsis) => TextOverflow::Ellipsis,
         Some(crate::model::TextOverflowMode::Fade) => TextOverflow::Fade,
@@ -359,8 +359,8 @@ mod tests {
         let mut audio = sized(Kind::AudioPlayer, None, None);
         audio.props.spec.insert("title".into(), String::new());
         let mut preview = sized(Kind::ChatPreview, None, None);
-        preview.props.text = "Ann".into();
-        preview.props.label = "Hi".into();
+        *preview.props.text_mut() = "Ann".into();
+        *preview.props.label_mut() = "Hi".into();
         let ids = [audio.id, preview.id];
         let rows = boxes(vec![audio, preview], [240.0, 400.0]);
         assert_eq!(rect(&rows, ids[0]), [0.0, 0.0, 240.0, 80.0]);
