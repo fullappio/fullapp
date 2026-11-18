@@ -1,5 +1,17 @@
 //! Dart code as a tree (PLAN_MIGRATION.md, phase 3): a widget's code is built as calls with their arguments, then
-//! printed in the generator's layout. Nothing reads generated text back to change it.
+//! printed in the generator's layout.
+//!
+//! Three retouches still read a widget's printed text back and change it, after `Gen::widget` (codegen/tree.rs,
+//! `Gen::node`): `Gen::widget_callbacks` turns a form widget's `(v) => safeSetState(() { _ffValues[…] = v; })` into
+//! the callback running its On Changed / On Selected / On Toggled actions, and puts the whole widget in
+//! `Focus(onFocusChange: …, child: …)` for On Focus Change; `inspector::apply_advanced` replaces an argument the
+//! widget wrote with its default (`mainAxisSize: MainAxisSize.max,`) or adds the Advanced Flutter Properties before
+//! the constructor's closing parenthesis; `widgets::insert_additional` adds the Additional Flutter Properties there
+//! too. They find their place in the text because it is not always the call's own: the constructor can be inside
+//! what the widget's code wraps around it (an Expandable's `ExpandablePanel` in a Container, a Text in a
+//! `SelectionArea`, a TextField's `TextFormField`, a StaggeredView's `MasonryGridView.count` after its children's
+//! statement), and the arguments land after the child, each on a line of its own, which the tree's layout doesn't
+//! print.
 //!
 //! A widget with children holds the code the generator wrote for them (`Child::Lines`): `Gen::children_block` writes
 //! them where the call will be printed, so their imports land in `Gen::imports` as they are written, and the
