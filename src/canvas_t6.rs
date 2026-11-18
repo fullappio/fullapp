@@ -934,6 +934,13 @@ mod tests {
                 n.props.data_table.builder_rows = 3;
                 n.props.data_table.paginated = false;
             })])),
+            // Number of Rows past the list (App State t6Rows, 3 items): data_table_2's progress row after the third.
+            c("paginated_data_table", "progress_row", [400.0, 320.0], col(vec![paginated(300.0, &|n| {
+                let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "t6Rows");
+                value.ty = Some(crate::model::VarType::String);
+                n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+                n.props.data_table.num_rows = Some(5);
+            })])),
         ]
     }
 
@@ -1043,6 +1050,9 @@ mod tests {
         };
         let gradient = |direction, radial| TextGradient { colors: vec![ColorRef::theme("Primary"), ColorRef::theme("Tertiary")], direction, radial, radius: 1.0 };
         let in_box = |w: f32, h: f32, child: Node| with_child(boxed(w, h, "Secondary Background").with(|p| p.align = Align9::TOP_LEFT), child);
+        // A box with a smaller one in it, alone in the middle of the page.
+        let two = || with_child(boxed(120.0, 60.0, "Primary").with(|p| p.align = Align9::TOP_LEFT), boxed(40.0, 20.0, "Tertiary"));
+        let centred = |n: Node| column(MainAxis::Center, CrossAxis::Center, vec![n]);
         vec![
             c("paint", "clip_rrect", s, clipped(24.0, false)),
             c("paint", "clip_oval", s, clipped(0.0, true).with(|p| p.width = 100.0)),
@@ -1068,6 +1078,19 @@ mod tests {
                 text("Top to bottom gradient", "Title Large").with(|p| { p.text_gradient = Some(gradient(GradientDirection::Ttb, false)); p.text_align = TextAlignment::Center; }),
             ])),
             c("paint", "gradient_radial", s, text("Radial gradient", "Headline Medium").with(|p| p.text_gradient = Some(gradient(GradientDirection::Ltr, true)))),
+            // flutter_animate's painting effects at rest (after `pumpAndSettle`): a blur, a desaturation, a tint, a
+            // shimmer (its band swept out, its Padding(0.5) left), a tilt and two flips with their perspective.
+            c("paint", "blur", s, centred(animated(two(), Effect::Blur, &[]))),
+            c("paint", "saturate", s, centred(animated(two(), Effect::Saturate, &[("begin", 100.0), ("end", 0.0)]))),
+            c("paint", "tint", s, centred(animated(two(), Effect::Tint, &[("begin", 0.0), ("end", 0.5)]))),
+            c("paint", "shimmer", s, centred(animated(two(), Effect::Shimmer, &[("angle", 30.0)]))),
+            c("paint", "tilt", s, centred(animated(two(), Effect::Tilt, &[("endX", 15.0), ("endY", 35.0)]))),
+            c("paint", "flip", s, centred(animated(two(), Effect::Flip, &[("endX", 0.0), ("endY", 140.0)]))),
+            c("paint", "flip_turns", s, centred({
+                let mut n = animated(two(), Effect::Flip, &[("begin", 0.0), ("end", 0.8)]);
+                n.animations[0].settings.original_units = true;
+                n
+            })),
         ]
     }
 
@@ -1144,6 +1167,10 @@ mod tests {
         }).collect();
         project.initial_page = project.pages[0].id;
         project.components.extend(rest_components());
+        // The list of `paginated_data_table/progress_row`.
+        let mut rows = crate::model::Variable::new("t6Rows", crate::model::VarType::String, "[\"a\",\"b\",\"c\"]");
+        rows.is_list = true;
+        project.app_state.push(rows);
         (project, cases)
     }
 
