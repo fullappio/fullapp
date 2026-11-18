@@ -370,12 +370,12 @@ impl Binding {
 }
 
 #[cfg(test)]
-pub fn resolve(props: &Props, rt: &Runtime) -> Props { resolve_in(props, None, rt, egui::Vec2::ZERO, false) }
+pub fn resolve(props: &WidgetProps, rt: &Runtime) -> WidgetProps { resolve_in(props, None, rt, egui::Vec2::ZERO, false) }
 
-pub fn resolve_in(props: &Props, project: Option<&Project>, rt: &Runtime, viewport: egui::Vec2, dark: bool) -> Props {
+pub fn resolve_in(props: &WidgetProps, project: Option<&Project>, rt: &Runtime, viewport: egui::Vec2, dark: bool) -> WidgetProps {
     if props.bindings.is_empty() { return props.clone(); }
     let mut resolved = props.clone();
-    resolved.data_table.columns_dynamic = props.bindings.contains_key("num_columns");
+    resolved.data_table_mut().columns_dynamic = props.bindings.contains_key("num_columns");
     for (key, binding) in &props.bindings {
         let Some(value) = crate::variable_sources::evaluate(binding, project, rt, viewport, dark) else { continue; };
         // A variable's label ("[userCredits]", the editor's stand-in for a value passed in) or an
@@ -386,20 +386,20 @@ pub fn resolve_in(props: &Props, project: Option<&Project>, rt: &Runtime, viewpo
             _ => value,
         };
         match key.as_str() {
-            "text" => resolved.text = value.into(), "label" => resolved.label = value.into(),
-            "hint" => resolved.hint = value.into(), "image_path" => resolved.image_path = value.into(),
+            "text" => *resolved.text_mut() = value.into(), "label" => *resolved.label_mut() = value.into(),
+            "hint" => *resolved.hint_mut() = value.into(), "image_path" => *resolved.image_path_mut() = value.into(),
             // A ChatPreview's Time (crate::widgets::chat::time).
             "chat_time" => { resolved.spec.insert("time".into(), value); }
-            "icon" => if !value.trim().is_empty() { resolved.icon = value.into() },
+            "icon" => if !value.trim().is_empty() { *resolved.icon_mut() = value.into() },
             "visible" | "checked" | "flex_horizontal" => if let Ok(value) = value.parse::<bool>() {
-                match key.as_str() { "visible" => resolved.visible = value, "checked" => resolved.checked = value, _ => resolved.flex_horizontal = value }
+                match key.as_str() { "visible" => resolved.visible = value, "checked" => *resolved.checked_mut() = value, _ => *resolved.flex_horizontal_mut() = value }
             },
             "color" | "fill" | "border_color" | "gradient_to" => {
                 let hex = value.trim().trim_start_matches('#').trim_start_matches("0x");
                 if matches!(hex.len(), 6 | 8) {
                     if let Ok(v) = u32::from_str_radix(hex, 16) {
                         let color = ColorRef::Custom([(v >> 16) as u8, (v >> 8) as u8, v as u8, if hex.len() == 8 { (v >> 24) as u8 } else { 255 }]);
-                        match key.as_str() { "color" => resolved.color = color, "fill" => resolved.fill = color, "border_color" => resolved.border_color = color, _ => resolved.gradient_to = color }
+                        match key.as_str() { "color" => *resolved.color_mut() = color, "fill" => *resolved.fill_mut() = color, "border_color" => *resolved.border_color_mut() = color, _ => *resolved.gradient_to_mut() = color }
                     }
                 }
             }
@@ -409,13 +409,13 @@ pub fn resolve_in(props: &Props, project: Option<&Project>, rt: &Runtime, viewpo
                 match key.as_str() {
                     "width" => { resolved.width = value; resolved.width_mode = SizeMode::Fixed; }
                     "height" => { resolved.height = value; resolved.height_mode = SizeMode::Fixed; }
-                    "font_size" => resolved.font_size = value, "icon_size" => resolved.icon_size = value,
-                    "radius" => resolved.radius = value, "elevation" => resolved.elevation = value,
-                    "border_width" => resolved.border_width = value, "spacing" => resolved.spacing = value,
-                    "min" => resolved.min = value, "max" => resolved.max = value,
-                    "value" => resolved.value = value, "aspect" => resolved.aspect = value.max(0.01),
-                    "columns" => resolved.columns = (value as u32).max(1), "flex" => resolved.flex = value as u32,
-                    "num_columns" => resolved.data_table.variable_columns = Some(value as u32),
+                    "font_size" => *resolved.font_size_mut() = value, "icon_size" => *resolved.icon_size_mut() = value,
+                    "radius" => *resolved.radius_mut() = value, "elevation" => *resolved.elevation_mut() = value,
+                    "border_width" => *resolved.border_width_mut() = value, "spacing" => *resolved.spacing_mut() = value,
+                    "min" => *resolved.min_mut() = value, "max" => *resolved.max_mut() = value,
+                    "value" => *resolved.value_mut() = value, "aspect" => *resolved.aspect_mut() = value.max(0.01),
+                    "columns" => *resolved.columns_mut() = (value as u32).max(1), "flex" => resolved.flex = value as u32,
+                    "num_columns" => resolved.data_table_mut().variable_columns = Some(value as u32),
                     _ => {}
                 }
             }
@@ -425,7 +425,7 @@ pub fn resolve_in(props: &Props, project: Option<&Project>, rt: &Runtime, viewpo
     resolved
 }
 
-pub fn dart_value(project: &Project, props: &Props, key: &str) -> Option<String> {
+pub fn dart_value(project: &Project, props: &WidgetProps, key: &str) -> Option<String> {
     props.bindings.get(key).map(|b| b.dart(project))
 }
 
@@ -451,7 +451,7 @@ impl<T: std::fmt::Display> std::fmt::Display for Number<T> {
         match &self.expression { Some(expr) => f.write_str(expr), None => self.value.fmt(f) }
     }
 }
-pub fn number<T: std::fmt::Display>(project: &Project, props: &Props, key: &str, value: T) -> Number<T> {
+pub fn number<T: std::fmt::Display>(project: &Project, props: &WidgetProps, key: &str, value: T) -> Number<T> {
     let expression = dart_value(project, props, key).map(|s| if matches!(key, "columns" | "flex" | "num_columns") { format!("({s}).toInt()") } else { format!("({s}).toDouble()") });
     Number { value, expression }
 }
@@ -555,15 +555,15 @@ mod tests {
         rt.app_state.insert("width".into(), "240".into());
         rt.app_state.insert("color".into(), "#FF112233".into());
         rt.app_state.insert("shown".into(), "false".into());
-        let mut props = Props::default();
+        let mut props = WidgetProps::default();
         for (key, source, name) in [("text", Source::PageState, "title"), ("label", Source::AppState, "title"),
             ("width", Source::AppState, "width"), ("fill", Source::AppState, "color"), ("visible", Source::AppState, "shown")] {
             props.bindings.insert(key.into(), bind(source, name));
         }
         let resolved = resolve(&props, &rt);
-        assert_eq!(resolved.text, "Page title"); assert_eq!(resolved.label, "App title");
+        assert_eq!(resolved.text(), "Page title"); assert_eq!(resolved.label(), "App title");
         assert_eq!(resolved.width, 240.0); assert_eq!(resolved.width_mode, SizeMode::Fixed);
-        assert_eq!(resolved.fill, ColorRef::Custom([17, 34, 51, 255])); assert!(!resolved.visible);
+        assert_eq!(*resolved.fill(), ColorRef::Custom([17, 34, 51, 255])); assert!(!resolved.visible);
         rt.app_state.insert("width".into(), "NaN".into());
         assert_eq!(resolve(&props, &rt).width, props.width);
         let mut list = Choice::new(Source::AppState, "items", VarType::String); list.is_list = true;

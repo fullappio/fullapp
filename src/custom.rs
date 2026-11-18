@@ -477,8 +477,8 @@ pub fn project_errors(project: &Project) -> Vec<String> {
             if let Some(error) = crate::widgets::custom_widget::dimension_error(n) {
                 errors.push(format!("{}: {error}", n.name));
             }
-            errors.extend(value_errors(&n.props.text, project));
-            for v in n.props.custom_args.values() {
+            errors.extend(value_errors(n.props.text(), project));
+            for v in n.props.custom_args().values() {
                 errors.extend(value_errors(v, project));
             }
         });
@@ -757,7 +757,7 @@ fn insert_widget_at(app: &mut FlowApp, file: &SourceFile, target: Option<(u64, u
     app.schema.code_return = None;
     let mut node = Node::new(Kind::CustomWidget);
     node.name = file.name.clone();
-    node.props.custom_name = file.name.clone();
+    *node.props.custom_name_mut() = file.name.clone();
     node.props.width_mode = SizeMode::Fixed;
     node.props.height_mode = SizeMode::Fixed;
     node.props.width = 220.0;
@@ -869,9 +869,9 @@ pub fn usages(project: &Project, file: &SourceFile) -> Vec<Usage> {
             );
         }
         root.walk(&mut |n| {
-            if (file.category == "Widgets" && n.props.custom_name == file.name)
-                || value_uses(&n.props.text, file)
-                || n.props.custom_args.values().any(|v| value_uses(v, file))
+            if (file.category == "Widgets" && *n.props.custom_name() == file.name)
+                || value_uses(n.props.text(), file)
+                || n.props.custom_args().values().any(|v| value_uses(v, file))
             {
                 out.push(Usage {
                     label: format!("{name} · {}", n.display_name()),
@@ -973,14 +973,14 @@ pub fn rename_references(project: &mut Project, category: &str, old: &str, new: 
         .chain(project.components.iter_mut().map(|c| &mut c.root))
     {
         root.walk_mut(&mut |n| {
-            if category == "Widgets" && n.props.custom_name == old {
-                n.props.custom_name = new.into();
+            if category == "Widgets" && n.props.custom_name() == old {
+                *n.props.custom_name_mut() = new.into();
                 if n.name == old {
                     n.name = new.into();
                 }
             }
-            value(&mut n.props.text, category, old, new);
-            for v in n.props.custom_args.values_mut() {
+            value(n.props.text_mut(), category, old, new);
+            for v in n.props.custom_args_mut().values_mut() {
                 value(v, category, old, new);
             }
             for flow in &mut n.flows {
@@ -1057,21 +1057,21 @@ pub fn sample_project() -> Project {
     widget.source = widget.source.replace("return const SizedBox.shrink();", "return Container(width: width, height: height, color: Colors.deepPurple.shade50, alignment: Alignment.center, child: Text(caption, style: const TextStyle(color: Colors.deepPurple)));");
     project.custom_code.push(widget);
     let text = Node::new(Kind::Text).with(|p| {
-        p.text = encode(&FunctionValue {
+        *p.text_mut() = encode(&FunctionValue {
             name: "greeting".into(),
             args: [("name".into(), "Ada".into())].into(),
         })
     });
     let card = Node::new(Kind::CustomWidget).with(|p| {
-        p.custom_name = "WelcomeCard".into();
-        p.custom_args
+        *p.custom_name_mut() = "WelcomeCard".into();
+        p.custom_args_mut()
             .insert("caption".into(), "Widget personnalisé".into());
         p.width_mode = SizeMode::Fixed;
         p.width = 280.0;
         p.height_mode = SizeMode::Fixed;
         p.height = 90.0;
     });
-    let mut button = Node::new(Kind::Button).with(|p| p.text = "Tester l’action".into());
+    let mut button = Node::new(Kind::Button).with(|p| *p.text_mut() = "Tester l’action".into());
     let mut call = crate::actions::new_call(crate::actions::def("custom_action").unwrap());
     call.params.insert("name".into(), "uppercaseMessage".into());
     call.params
@@ -1089,7 +1089,7 @@ pub fn sample_project() -> Project {
     });
     project.pages[0].root = Node::new(Kind::Column)
         .with(|p| {
-            p.spacing = 24.0;
+            *p.spacing_mut() = 24.0;
             p.padding = [24.0; 4];
         })
         .kids(vec![text, card, button]);
@@ -1216,8 +1216,8 @@ mod tests {
         let node = &mut project.pages[0].root.children[1];
         let mut legacy = serde_json::to_value(&node.props).unwrap();
         legacy.as_object_mut().unwrap().remove("enforce_custom_widget_dimensions");
-        let props: Props = serde_json::from_value(legacy).unwrap();
-        assert!(props.enforce_custom_widget_dimensions);
+        let props: WidgetProps = serde_json::from_value(legacy).unwrap();
+        assert!(props.enforce_custom_widget_dimensions());
         assert_eq!(crate::widgets::custom_widget::dimension_error(node), None);
         node.props.width_mode = SizeMode::Auto;
         assert!(crate::widgets::custom_widget::dimension_error(node).unwrap().starts_with("Width not specified"));
@@ -1230,13 +1230,13 @@ mod tests {
             &project,
             &std::env::temp_dir().join("flowcraft-missing-widget-dimensions")
         ).is_err());
-        project.pages[0].root.children[1].props.enforce_custom_widget_dimensions = false;
+        *project.pages[0].root.children[1].props.enforce_custom_widget_dimensions_mut() = false;
         assert!(project_errors(&project).is_empty());
         let page = crate::codegen::page_file(&project, &project.pages[0]);
         assert!(!page.text.contains("Container(width: 280.0, height: null, child:"));
         let node = &mut project.pages[0].root.children[1];
         node.props.height_mode = SizeMode::Fixed;
-        node.props.enforce_custom_widget_dimensions = true;
+        *node.props.enforce_custom_widget_dimensions_mut() = true;
         let page = crate::codegen::page_file(&project, &project.pages[0]);
         assert!(page.text.contains("Container(width: 280.0, height: 90.0, child:"));
         assert!(page.text.contains("custom_widgets.WelcomeCard(width: 280.0, height: 90.0"));
@@ -1255,9 +1255,9 @@ mod tests {
         app.prop_query = "width".into();
         for _ in 0..3 { frame(&ctx, &mut app, vec![]); }
         click_label(&ctx, &mut app, "Enforce Width and Height");
-        assert!(!app.project.pages[0].root.children[1].props.enforce_custom_widget_dimensions);
+        assert!(!app.project.pages[0].root.children[1].props.enforce_custom_widget_dimensions());
         click_label(&ctx, &mut app, "Enforce Width and Height");
-        assert!(app.project.pages[0].root.children[1].props.enforce_custom_widget_dimensions);
+        assert!(app.project.pages[0].root.children[1].props.enforce_custom_widget_dimensions());
     }
 
     #[test]
@@ -1334,7 +1334,7 @@ mod tests {
             .contains("final Future<void> Function()? onSubmit;"));
         let node = &mut p.pages[0].root.children[1];
         node.props
-            .custom_args
+            .custom_args_mut()
             .insert("onSubmit".into(), Trigger::OnTap.label().into());
         node.flows.push(ActionFlow {
             trigger: Trigger::OnTap,

@@ -279,8 +279,8 @@ fn main() -> eframe::Result<()> {
         fn dump(n: &model::Node, depth: usize) {
             let p = &n.props;
             println!("{}{:?} {:?} w={:?}:{} h={:?}:{} pad={:?} flex={} cross={:?} main={:?} align={:?} self={:?} fill={:?} text={:?} img={:?} icon={:?}/{} color={:?} visible={} bindings={:?}",
-                "  ".repeat(depth), n.kind, n.name, p.width_mode, p.width, p.height_mode, p.height, p.padding, p.flex, p.cross_axis, p.main_axis, (p.align.x, p.align.y), p.spec.get("align_self"), p.fill, p.text, p.image_path,
-                p.icon, p.icon_size, p.color, p.visible, p.bindings.keys().collect::<Vec<_>>());
+                "  ".repeat(depth), n.kind, n.name, p.width_mode, p.width, p.height_mode, p.height, p.padding, p.flex, p.cross_axis(), p.main_axis(), (p.align().x, p.align().y), p.spec.get("align_self"), p.fill(), p.text(), p.image_path(),
+                p.icon(), p.icon_size(), p.color(), p.visible, p.bindings.keys().collect::<Vec<_>>());
             for c in &n.children { dump(c, depth + 1); }
         }
         for page in project.pages.iter().filter(|p| p.name == *name) { println!("page {} bar={:?}", page.name, page.app_bar.as_ref().map(|b| (&b.title, b.toolbar_height))); dump(&page.root, 1); }

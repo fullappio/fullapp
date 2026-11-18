@@ -59,7 +59,7 @@ impl<'a> Gen<'a> {
 
     pub(crate) fn text(&self, value: &str) -> String { crate::localization::expression(self.project, value) }
 
-    pub(crate) fn bound_text(&self, p: &Props, key: &str, value: &str) -> String {
+    pub(crate) fn bound_text(&self, p: &WidgetProps, key: &str, value: &str) -> String {
         // The value's type: the variable's when it is read as it is (an import may have typed the binding String for a
         // DateTime parameter, or left it unset), else the binding's.
         let known = p.bindings.get(key).and_then(|b| match b.operation.as_str() {
@@ -82,19 +82,19 @@ impl<'a> Gen<'a> {
         }
     }
 
-    pub(crate) fn bound_color(&self, p: &Props, key: &str, value: &ColorRef) -> String {
+    pub(crate) fn bound_color(&self, p: &WidgetProps, key: &str, value: &ColorRef) -> String {
         crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| color(value))
     }
 
-    pub(crate) fn number<T: std::fmt::Display>(&self, p: &Props, key: &str, value: T) -> crate::bindings::Number<T> {
+    pub(crate) fn number<T: std::fmt::Display>(&self, p: &WidgetProps, key: &str, value: T) -> crate::bindings::Number<T> {
         crate::bindings::number(self.project, p, key, value)
     }
 
-    pub(crate) fn integer<T: std::fmt::Display>(&self, p: &Props, key: &str, value: T) -> String {
+    pub(crate) fn integer<T: std::fmt::Display>(&self, p: &WidgetProps, key: &str, value: T) -> String {
         crate::bindings::dart_value(self.project, p, key).map(|v| format!("({v}).toInt()")).unwrap_or_else(|| value.to_string())
     }
 
-    pub(crate) fn dimension(&self, p: &Props, key: &str, mode: SizeMode, value: f32) -> Option<String> {
+    pub(crate) fn dimension(&self, p: &WidgetProps, key: &str, mode: SizeMode, value: f32) -> Option<String> {
         if p.bindings.contains_key(key) { Some(self.number(p, key, value).to_string()) }
         // The size pair's % mode (right panel): a share of the screen.
         else if mode == SizeMode::Fixed && p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {

@@ -386,7 +386,7 @@ pub fn dart_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<String>>
                     "reset_form_fields" => body.push(if TEXT_FIELDS.contains(&n.kind) { format!("_ffValues.remove('{id}'); {bump}") } else { format!("_ffValues.remove('{id}');") }),
                     "multiselect" => {
                         if !matches!(n.kind, Kind::CheckboxGroup | Kind::ChoiceChips) { continue }
-                        let all = if c.get("action") == "Clear All" { "<String>[]".to_string() } else { format!("<String>[{}]", n.props.options.iter().map(|o| dart_str(o)).collect::<Vec<_>>().join(", ")) };
+                        let all = if c.get("action") == "Clear All" { "<String>[]".to_string() } else { format!("<String>[{}]", n.props.options().iter().map(|o| dart_str(o)).collect::<Vec<_>>().join(", ")) };
                         body.push(format!("_ffValues['{id}'] = {all};"));
                     }
                     _ => {

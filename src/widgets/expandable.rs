@@ -60,7 +60,7 @@ const ALIGNS: &[(&str, &str)] = &[("Center", "center"), ("Start", "start"), ("En
 // `title` is ExpansionTile's: the header's text, kept in the stored `text`.
 static PROPS: [PropSpec; 13] = [
     PropSpec { name: "title", label: "Header", ty: PropType::Text, optional: false, help: "the header's text (ExpandablePanel's header: Text(…) in Title Medium)", binding: Some("text"),
-        fields: &["text"], get: |p| json!(p.text), set: |p, v| { p.text = from("title", v)?; Ok(()) } },
+        fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) } },
     spec_prop!("activeView", "Active View", PropType::Choice(&["collapsed", "expanded"]), SpecValue::Choice(VIEWS), "view", None,
         "the view the editor's canvas shows; null: collapsed; not exported"),
     spec_prop!("initiallyExpanded", "Initially Expanded", PropType::Bool, SpecValue::Bool, "initial", Some("initial"),
@@ -123,7 +123,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     // The Container at `ind`, the notifier at + 1, the panel at + 2, the Column at + 3.
     let expanded = Call::new("Column").arg("mainAxisSize", "MainAxisSize.min").children(g.children_block(n, ind + 3, None));
     let panel = Call::new("ExpandablePanel")
-        .arg("header", format!("Text({}, style: {})", g.bound_text(p, "text", &p.text), style("Title Medium")))
+        .arg("header", format!("Text({}, style: {})", g.bound_text(p, "text", p.text()), style("Title Medium")))
         .arg("collapsed", "Container()")
         .arg_call("expanded", expanded)
         .arg_call("theme", theme);
@@ -153,8 +153,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let k = n.kind;
     // The header: the panel's text in Title Medium, as `Text(…, style: titleMedium)` writes it.
     let mut header_props = reserved::style_props("Title Medium");
-    header_props.text = p.text.clone();
-    let text = crate::render::resolve_text(cx.project, cx.rt, &p.text);
+    *header_props.text_mut() = p.text().clone();
+    let text = crate::render::resolve_text(cx.project, cx.rt, p.text());
     let header = reserved::text(cx, &header_props, text);
     let mut row = vec![compose::expanded(&mut cx.tree, 1, header)];
     if ws::on(p, k, "has_icon") {
@@ -229,7 +229,7 @@ mod tests {
         set(&mut p, id, json!({ "title": "More", "activeView": "expanded", "initiallyExpanded": true, "tapHeaderToExpand": false, "tapBodyToExpand": true, "tapBodyToCollapse": true,
             "backgroundColor": "Primary", "expandedAlignment": "start", "showTrailingIcon": false, "expandIcon": "add", "collapseIcon": "remove", "iconSize": 20, "iconColor": "#E53935" })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!(n.props.text, "More");
+        assert_eq!(n.props.text(), "More");
         assert_eq!((n.props.spec["view"].as_str(), n.props.spec["header_align"].as_str(), n.props.spec["icon_color"].as_str()), ("Expanded", "Start", "#e53935ff"));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let controller = format!("controller: _ffExpandableControllers['{id}'] ??= ExpandableController(initialExpanded: true),");

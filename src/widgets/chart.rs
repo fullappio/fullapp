@@ -18,7 +18,7 @@ use super::{from, spec_prop, spec_size_prop, spec_value, set_spec_value, PropSpe
 use crate::app::{BORDER, LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT, MUTED};
 use crate::codegen::{dart_str, style, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props, VarType};
+use crate::model::{Kind, Node, WidgetProps, VarType};
 use crate::right::{lucide_text, spec_cell, spec_ui, sub_section};
 use crate::widget_specs::{h, head, r, F, R};
 use egui::{Color32, FontId, RichText, Sense, Stroke, Ui};
@@ -243,7 +243,7 @@ fn series_index(key: &str, base: &str) -> Option<usize> {
 
 /// `moreSeries` as the agent reads it: one object per series from the second to the last one stored (an object for a
 /// series with nothing stored is empty), each with the entries stored, or null while none is.
-fn more_series(p: &Props) -> Value {
+fn more_series(p: &WidgetProps) -> Value {
     let last = p.spec.keys().filter_map(|key| SERIES.iter().find_map(|(base, _, _)| series_index(key, base))).max();
     let Some(last) = last else { return Value::Null };
     Value::Array((1..=last).map(|i| {
@@ -259,11 +259,12 @@ fn more_series(p: &Props) -> Value {
 }
 
 /// `moreSeries` from the agent: every stored entry of series 2… replaced by the list's (null: none).
-fn set_more_series(p: &mut Props, v: Value) -> Result<(), String> {
+fn set_more_series(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     let list: Option<Vec<Map<String, Value>>> = from("moreSeries", v)?;
     let mut next = p.spec.clone();
     next.retain(|key, _| !SERIES.iter().any(|(base, _, _)| series_index(key, base).is_some()));
-    let mut q = Props { spec: next, ..Props::default() };
+    let mut q = WidgetProps::default();
+    q.spec = next;
     for (i, series) in list.unwrap_or_default().into_iter().enumerate() {
         for (name, value) in series {
             let (base, _, ty) = SERIES.iter().find(|(_, n, _)| *n == name).ok_or_else(|| format!("\"moreSeries\" has no \"{name}\" (series {})", i + 2))?;
@@ -281,7 +282,7 @@ pub(crate) fn is_data_source(kind: Kind, key: &str) -> bool {
 
 /// right/strips/chart: "Data Source" reads "Unset" until it's chosen: a list variable of numbers from the dropdown, or
 /// typed values (comma separated), shown under it (right::spec_cell's cell for `is_data_source`).
-pub(crate) fn data_source(ui: &mut Ui, p: &mut Props, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], row: &R, salt: (&str, u64, &str)) {
+pub(crate) fn data_source(ui: &mut Ui, p: &mut WidgetProps, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], row: &R, salt: (&str, u64, &str)) {
     use crate::widget_specs as ws;
     let (k, key) = (Kind::Chart, row.key);
     ui.label(RichText::new(row.label).color(MUTED).size(12.5));
@@ -300,7 +301,7 @@ pub(crate) fn data_source(ui: &mut Ui, p: &mut Props, bindings: &mut crate::bind
         }
         if ui.selectable_label(typed, "Values").on_hover_text("Type the values, comma separated").clicked() {
             bindings.remove(key);
-            if !typed { p.spec.insert(key.into(), if p.options.is_empty() { "3, 7, 4, 9, 6".into() } else { p.options.join(", ") }); }
+            if !typed { p.spec.insert(key.into(), if p.options().is_empty() { "3, 7, 4, 9, 6".into() } else { p.options().join(", ") }); }
             ui.close();
         }
     });
@@ -418,7 +419,7 @@ fn series_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// Series i deleted (⋮ › Delete) out of `count`: the later series move up one place, their settings and their variables
 /// (⚙ "values@2", "color@2"…) alike; the last place is emptied.
-fn remove_series(p: &mut Props, bindings: &mut crate::bindings::Bindings, base_keys: &[&'static str], i: usize, count: usize) {
+fn remove_series(p: &mut WidgetProps, bindings: &mut crate::bindings::Bindings, base_keys: &[&'static str], i: usize, count: usize) {
     for j in i..count - 1 {
         for base in base_keys {
             let (to, from) = (series_key(base, j), series_key(base, j + 1));
@@ -434,7 +435,7 @@ fn remove_series(p: &mut Props, bindings: &mut crate::bindings::Bindings, base_k
 }
 
 /// The number of series ("series", at least 1).
-fn series_count(p: &Props) -> usize {
+fn series_count(p: &WidgetProps) -> usize {
     p.spec.get("series").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1)
 }
 
@@ -447,7 +448,7 @@ fn skey(base: &str, i: usize) -> String {
 /// size + 12, as flutterflow_charts.dart) while it isn't blank or comes from a variable, then the labels (SideTitles) or
 /// none. A value set from a variable (⚙: the name, the font sizes, Label Interval, Reserved Size) is exported as it; an
 /// emptied number is left to the style (a font size) or to fl_chart (Label Interval, Reserved Size).
-fn axis_code(g: &Gen, p: &Props, a: &str) -> Call {
+fn axis_code(g: &Gen, p: &WidgetProps, a: &str) -> Call {
     use crate::widget_specs as ws;
     let k = Kind::Chart;
     let key = |s: &str| format!("{a}_{s}");
@@ -518,7 +519,7 @@ fn points(raw: &str) -> Vec<f64> {
 /// The list variable a series' Data Source (`key`) is set to, as Dart. Only a list can feed a chart (the panel offers
 /// only lists): a variable known not to be one (agent, project.json) leaves the series with its typed points, as if
 /// unbound. A variable this can't look up (another source, a missing one) is written as before.
-fn bound_list(g: &Gen, p: &Props, key: &str) -> Option<String> {
+fn bound_list(g: &Gen, p: &WidgetProps, key: &str) -> Option<String> {
     use crate::bindings::Source;
     let b = p.bindings.get(key)?;
     let project = g.project;
@@ -540,7 +541,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // An old chart's type (its hint, read by widget_specs::raw as the panel shows it) and points (its options), while the
     // rows are unset.
     let kind = ws::text(p, k, "type");
-    let raw_values = if p.spec.contains_key("values") || p.options.is_empty() { ws::text(p, k, "values") } else { p.options.join(",") };
+    let raw_values = if p.spec.contains_key("values") || p.options().is_empty() { ws::text(p, k, "values") } else { p.options().join(",") };
     let values = points(&raw_values);
     let line_color = g.spec_color(p, k, "color").unwrap_or_else(|| "Colors.indigo".into());
     let grid = format!("FlGridData(show: {})", g.spec_on(p, k, "grid"));
@@ -700,7 +701,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let v = crate::variable_sources::evaluate(b, Some(cx.project), cx.rt, cx.viewport(), cx.dark)?;
         Some(points(v.trim_start_matches('[').trim_end_matches(']')))
     };
-    let raw_values = if p.spec.contains_key("values") || p.options.is_empty() { ws::text(p, k, "values") } else { p.options.join(",") };
+    let raw_values = if p.spec.contains_key("values") || p.options().is_empty() { ws::text(p, k, "values") } else { p.options().join(",") };
     let first = list_points("values").unwrap_or_else(|| points(&raw_values));
     let series = |i: usize| -> Vec<f64> {
         if i == 0 {
@@ -1303,9 +1304,9 @@ mod tests {
         assert_eq!(names, [("color@1", "tint"), ("values@1", "third")]);
         assert_eq!((chart.props.spec.get("legend@1").map(String::as_str), chart.props.spec.get("series").map(String::as_str)), (Some("Third"), Some("2")));
         let mut old = Node::new(Kind::Chart);
-        old.props.hint = "Pie".into();
+        *old.props.hint_mut() = "Pie".into();
         assert_eq!(crate::widget_specs::text(&old.props, Kind::Chart, "type"), "Pie");
-        old.props.hint = "Area".into();
+        *old.props.hint_mut() = "Area".into();
         assert_eq!(crate::widget_specs::text(&old.props, Kind::Chart, "type"), "Line");
     }
 }

@@ -310,7 +310,7 @@ pub fn new_page(app: &mut FlowApp, ctx: &egui::Context) {
                 p.width_mode = SizeMode::Fixed;
                 p.width = 200.0;
                 p.height = 100.0;
-                p.radius = 12.0;
+                *p.radius_mut() = 12.0;
             });
             root.inspector.description = description;
             let c = Component { id: new_id(), name, root };

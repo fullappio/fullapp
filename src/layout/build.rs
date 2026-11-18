@@ -229,7 +229,7 @@ impl<'a> BuildCx<'a> {
 
     /// A length of the panel: fixed, a share of the screen (`MediaQuery.sizeOf(context).width * f`), Fill
     /// (`double.infinity`) or none (`Gen::dimension`).
-    pub fn dimension(&self, p: &crate::model::Props, key: &str, mode: crate::model::SizeMode, value: f32) -> Option<f64> {
+    pub fn dimension(&self, p: &crate::model::WidgetProps, key: &str, mode: crate::model::SizeMode, value: f32) -> Option<f64> {
         use crate::model::SizeMode;
         match mode {
             SizeMode::Auto => None,

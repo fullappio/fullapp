@@ -34,7 +34,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 static PROPS: [PropSpec; 1] = [
     // Not `label` / `name`: the stored `label` holds it, the node's name is the tree's.
     PropSpec { name: "parameterName", label: "Parameter", ty: PropType::Text, optional: false, help: "the component's Child Widget parameter it shows", binding: None,
-        fields: &["label"], get: |p| json!(p.label), set: |p, v| { p.label = from("parameterName", v)?; Ok(()) } },
+        fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("parameterName", v)?; Ok(()) } },
 ];
 
 /// FFChildSlotClass.internalPropertyEditors (0xce0940): "Preview Dimensions".
@@ -68,10 +68,10 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
 pub fn code(project: &crate::model::Project, n: &Node) -> String {
     let fallback = "const SizedBox.shrink()";
     let owner = project.components.iter().find(|c| c.root.find(n.id).is_some());
-    if owner.is_some_and(|c| !crate::extra::child_slot_names(c).contains(&n.props.label)) {
+    if owner.is_some_and(|c| !crate::extra::child_slot_names(c).contains(n.props.label())) {
         return fallback.into();
     }
-    format!("widget.{} ?? {fallback}", camel(&n.props.label))
+    format!("widget.{} ?? {fallback}", camel(n.props.label()))
 }
 
 /// _orphanedChildSlotErrors (0x13f546c): the component's ChildSlots whose parameter is gone. `project_issues` checks
@@ -80,8 +80,8 @@ pub fn orphaned(component: &Component) -> Vec<(u8, String)> {
     let mut v = vec![];
     let names = crate::extra::child_slot_names(component);
     component.root.walk(&mut |n| {
-        if n.kind == Kind::ChildSlot && !names.contains(&n.props.label) {
-            v.push((2, format!("Child Widget \"{}\" references a parameter that no longer exists. Delete this node or re-add the parameter.", n.props.label)));
+        if n.kind == Kind::ChildSlot && !names.contains(n.props.label()) {
+            v.push((2, format!("Child Widget \"{}\" references a parameter that no longer exists. Delete this node or re-add the parameter.", n.props.label())));
         }
     });
     v
@@ -93,7 +93,7 @@ pub fn orphaned(component: &Component) -> Vec<(u8, String)> {
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{compose, prim::LeafRule, reserved, Size};
     let p = &n.props;
-    let filled = cx.components.last().and_then(|s| s.slots.iter().find(|(name, _)| *name == p.label)).and_then(|(_, slot)| slot.children.first().cloned());
+    let filled = cx.components.last().and_then(|s| s.slots.iter().find(|(name, _)| *name == *p.label())).and_then(|(_, slot)| slot.children.first().cloned());
     match filled {
         Some(content) => cx.child(&content),
         None if cx.mode == crate::layout::Mode::Builder => reserved::painted_leaf(cx, n, LeafRule::Fixed(Size::new(p.width as f64, p.height as f64))),

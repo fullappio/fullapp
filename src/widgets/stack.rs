@@ -33,11 +33,11 @@ pub(super) const ALIGNMENT: PropSpec =
     PropSpec { name: "alignment", label: "Default Child Alignment", ty: PropType::Choice(ALIGNMENTS), optional: false,
         help: "where the children sit; {\"x\": …, \"y\": …} for another AlignmentDirectional", binding: None, fields: &["align"],
         get: |p| {
-            let a = p.align;
+            let a = p.align();
             if (-1..=1).contains(&a.x) && (-1..=1).contains(&a.y) { json!(ALIGNMENTS[((a.y + 1) * 3 + a.x + 1) as usize]) } else { json!(a) }
         },
         set: |p, v| {
-            p.align = match v.as_str() {
+            *p.align_mut() = match v.as_str() {
                 Some(name) => {
                     let i = ALIGNMENTS.iter().position(|a| *a == name).ok_or_else(|| format!("\"alignment\" is one of {}", ALIGNMENTS.join(", ")))? as i8;
                     Align9 { x: i % 3 - 1, y: i / 3 - 1 }
@@ -59,7 +59,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::StackSpec;
     let p = &n.props;
     let children = cx.children(n);
-    let spec = StackSpec { alignment: Alignment::new(p.align.x as f64, p.align.y as f64), ..StackSpec::default() };
+    let spec = StackSpec { alignment: Alignment::new(p.align().x as f64, p.align().y as f64), ..StackSpec::default() };
     let stack = compose::stack(&mut cx.tree, spec, &children);
     let width = (!p.bindings.contains_key("width")).then(|| cx.dimension(p, "width", p.width_mode, p.width)).flatten();
     let height = (!p.bindings.contains_key("height")).then(|| cx.dimension(p, "height", p.height_mode, p.height)).flatten();
@@ -77,9 +77,9 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let width = (!p.bindings.contains_key("width")).then(|| g.dimension(p, "width", p.width_mode, p.width)).flatten();
     let height = (!p.bindings.contains_key("height")).then(|| g.dimension(p, "height", p.height_mode, p.height)).flatten();
     if width.is_none() && height.is_none() {
-        return Call::new("Stack").arg("alignment", p.align.dart()).children(g.children_block(n, ind, None));
+        return Call::new("Stack").arg("alignment", p.align().dart()).children(g.children_block(n, ind, None));
     }
-    let stack = Call::new("Stack").arg("alignment", p.align.dart()).children(g.children_block(n, ind + 2, None));
+    let stack = Call::new("Stack").arg("alignment", p.align().dart()).children(g.children_block(n, ind + 2, None));
     let mut c = Call::new("Container");
     if let Some(w) = width { c = c.arg("width", w); }
     if let Some(h) = height { c = c.arg("height", h); }
@@ -125,11 +125,11 @@ mod tests {
         let id = stack.id;
         p.pages[0].root.children.push(stack);
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "alignment": "bottomCenter" }) }).unwrap();
-        assert_eq!(p.pages[0].root.find(id).unwrap().props.align, Align9 { x: 0, y: 1 });
+        assert_eq!(p.pages[0].root.find(id).unwrap().props.align(), Align9 { x: 0, y: 1 });
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Stack(\n") && code.contains("  alignment: AlignmentDirectional(0.0, 1.0),\n"), "{code}");
         // Every grid point reads back as it was written; a point off the grid is written as it is stored.
-        let stored = |p: &Project| p.pages[0].root.find(id).unwrap().props.align;
+        let stored = |p: &Project| p.pages[0].root.find(id).unwrap().props.align();
         for name in super::ALIGNMENTS {
             crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "alignment": name }) }).unwrap();
             assert_eq!((super::SPEC.props[0].get)(&p.pages[0].root.find(id).unwrap().props), serde_json::json!(name));

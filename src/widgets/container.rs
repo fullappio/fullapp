@@ -8,7 +8,7 @@ use super::{choice_from, choice_value, color_from, color_value, from, PropSpec, 
 use crate::app::{LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT, LUCIDE_SCAN, LUCIDE_SQUARE, MUTED, PANEL2, TEXT};
 use crate::codegen::{edge, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, Props, VarType};
+use crate::model::{ColorRef, Kind, Node, WidgetProps, VarType};
 use crate::right::{align_grid_keyed, color_chip, dropdown, lucide_text, size_cell, square_check, sub_section, switch_line, toggle};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 use serde_json::{json, Value};
@@ -41,23 +41,23 @@ const EDGES: [&str; 4] = ["top", "left", "right", "bottom"];
 const CORNERS: [&str; 4] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
 
 /// The size limits: the prop's name, the stored field's key (its ⚙ key, and its unit in spec "<key>_unit").
-fn limit(p: &Props, key: &str) -> f32 {
-    let c = &p.container;
+fn limit(p: &WidgetProps, key: &str) -> f32 {
+    let c = p.container();
     match key { "min_width" => c.min_width, "min_height" => c.min_height, "max_width" => c.max_width, _ => c.max_height }
 }
 
-fn limit_mut<'a>(p: &'a mut Props, key: &str) -> &'a mut f32 {
-    let c = &mut *p.container;
+fn limit_mut<'a>(p: &'a mut WidgetProps, key: &str) -> &'a mut f32 {
+    let c = p.container_mut();
     match key { "min_width" => &mut c.min_width, "min_height" => &mut c.min_height, "max_width" => &mut c.max_width, _ => &mut c.max_height }
 }
 
 /// A limit as the agent reads it: a number (0 for none), "infinity", or "<n>%" of the screen.
-fn limit_value(p: &Props, key: &str) -> Value {
+fn limit_value(p: &WidgetProps, key: &str) -> Value {
     let v = limit(p, key);
     if p.spec.contains_key(&format!("{key}_unit")) { json!(format!("{v}%")) } else if v.is_infinite() { json!("infinity") } else { json!(v) }
 }
 
-fn set_limit(p: &mut Props, name: &str, key: &str, v: Value) -> Result<(), String> {
+fn set_limit(p: &mut WidgetProps, name: &str, key: &str, v: Value) -> Result<(), String> {
     let unit = format!("{key}_unit");
     let (value, percent) = match &v {
         Value::Null => (0.0, false),
@@ -88,14 +88,14 @@ fn names_from(name: &str, names: &[&str; 4], v: Value) -> Result<[bool; 4], Stri
 /// Each corner (spec "radii"), when they are set one by one.
 /// `g.radius_code(p)` resolved: every corner, or each one (spec "radii", stored top-left, top-right, bottom-left,
 /// bottom-right), clockwise from the top left as a decoration takes them.
-pub(super) fn radii(p: &Props) -> [f64; 4] {
+pub(super) fn radii(p: &WidgetProps) -> [f64; 4] {
     match corners(p) {
         Some(v) => [v[0] as f64, v[1] as f64, v[3] as f64, v[2] as f64],
-        None => [p.radius as f64; 4],
+        None => [p.radius() as f64; 4],
     }
 }
 
-fn corners(p: &Props) -> Option<Vec<f32>> {
+fn corners(p: &WidgetProps) -> Option<Vec<f32>> {
     p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4)
 }
 
@@ -105,7 +105,7 @@ pub(super) const BORDER_RADIUS: PropSpec =
         help: "every corner, or {\"topLeft\": …, \"topRight\": …, \"bottomLeft\": …, \"bottomRight\": …} for each one", binding: Some("radius"), fields: &["radius", "spec.radii"],
         get: |p| match corners(p) {
             Some(v) => Value::Object(CORNERS.iter().zip(v).map(|(c, r)| (c.to_string(), json!(r))).collect()),
-            None => json!(p.radius),
+            None => json!(p.radius()),
         },
         set: |p, v| {
             match v {
@@ -115,11 +115,11 @@ pub(super) const BORDER_RADIUS: PropSpec =
                         let i = CORNERS.iter().position(|c| *c == k).ok_or_else(|| format!("\"borderRadius\" has the corners {}", CORNERS.join(", ")))?;
                         r[i] = from("borderRadius", value)?;
                     }
-                    p.radius = r.iter().copied().fold(0.0, f32::max);
+                    *p.radius_mut() = r.iter().copied().fold(0.0, f32::max);
                     p.spec.insert("radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3]));
                 }
                 v => {
-                    p.radius = from("borderRadius", v)?;
+                    *p.radius_mut() = from("borderRadius", v)?;
                     p.spec.remove("radii");
                 }
             }
@@ -128,28 +128,28 @@ pub(super) const BORDER_RADIUS: PropSpec =
 
 static PROPS: [PropSpec; 21] = [
     PropSpec { name: "shape", label: "Shape", ty: PropType::Choice(SHAPES), optional: false, help: "a circle has no corners", binding: None, fields: &["circular"],
-        get: |p| json!(SHAPES[usize::from(p.circular)]),
-        set: |p, v| { p.circular = choice_from("shape", &[("rectangle", "rectangle"), ("circle", "circle")], v)? == "circle"; Ok(()) } },
+        get: |p| json!(SHAPES[usize::from(p.circular())]),
+        set: |p, v| { *p.circular_mut() = choice_from("shape", &[("rectangle", "rectangle"), ("circle", "circle")], v)? == "circle"; Ok(()) } },
     // Not Flutter's `color`: the stored `color` (a text's colour) is another field. Format 2 can give it the name.
     PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "BoxDecoration's color; the gradient's first colour", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
     PropSpec { name: "gradient", label: "Gradient", ty: PropType::Bool, optional: false, help: "a LinearGradient from fillColor at the top to gradientTo at the bottom", binding: None, fields: &["gradient"],
-        get: |p| json!(p.gradient), set: |p, v| { p.gradient = from("gradient", v)?; Ok(()) } },
+        get: |p| json!(p.gradient()), set: |p, v| { *p.gradient_mut() = from("gradient", v)?; Ok(()) } },
     PropSpec { name: "gradientTo", label: "Gradient To", ty: PropType::Color, optional: true, help: "the gradient's last colour", binding: Some("gradient_to"), fields: &["gradient_to"],
-        get: |p| color_value(&p.gradient_to), set: |p, v| { p.gradient_to = color_from("gradientTo", v)?; Ok(()) } },
+        get: |p| color_value(p.gradient_to()), set: |p, v| { *p.gradient_to_mut() = color_from("gradientTo", v)?; Ok(()) } },
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| color_value(&p.border_color), set: |p, v| { p.border_color = color_from("borderColor", v)?; Ok(()) } },
+        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for no border", binding: Some("border_width"), fields: &["border_width"],
-        get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("borderWidth", v)?; Ok(()) } },
+        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
     PropSpec { name: "borderStyle", label: "Border Style", ty: PropType::Choice(BORDER_STYLE_NAMES), optional: false, help: "only solid is exported: Flutter's Border has no dashes", binding: None, fields: &["container.border_style"],
-        get: |p| choice_value(BORDER_STYLES, &p.container.border_style), set: |p, v| { p.container.border_style = choice_from("borderStyle", BORDER_STYLES, v)?; Ok(()) } },
+        get: |p| choice_value(BORDER_STYLES, &p.container().border_style), set: |p, v| { p.container_mut().border_style = choice_from("borderStyle", BORDER_STYLES, v)?; Ok(()) } },
     PropSpec { name: "borderSides", label: "Border Sides", ty: PropType::Object, optional: false, help: "the sides with a border, among [\"top\", \"right\", \"bottom\", \"left\"]", binding: None, fields: &["container.border_sides"],
-        get: |p| names_on(&SIDES, p.container.border_sides), set: |p, v| { p.container.border_sides = names_from("borderSides", &SIDES, v)?; Ok(()) } },
+        get: |p| names_on(&SIDES, p.container().border_sides), set: |p, v| { p.container_mut().border_sides = names_from("borderSides", &SIDES, v)?; Ok(()) } },
     BORDER_RADIUS,
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the shadow's offset (its blur is 3×); 0 for no shadow", binding: Some("elevation"), fields: &["elevation"],
-        get: |p| json!(p.elevation), set: |p, v| { p.elevation = from("elevation", v)?; Ok(()) } },
+        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
     PropSpec { name: "boxShadow", label: "Box Shadow", ty: PropType::Bool, optional: false, help: "a shadow even at elevation 0 (as at elevation 2)", binding: None, fields: &["container.box_shadow"],
-        get: |p| json!(p.container.box_shadow), set: |p, v| { p.container.box_shadow = from("boxShadow", v)?; Ok(()) } },
+        get: |p| json!(p.container().box_shadow), set: |p, v| { p.container_mut().box_shadow = from("boxShadow", v)?; Ok(()) } },
     PropSpec { name: "minWidth", label: "Min W", ty: PropType::Number, optional: true, help: "a number, \"infinity\" or \"<n>%\" of the screen; 0 for none", binding: Some("min_width"),
         fields: &["container.min_width", "spec.min_width_unit"],
         get: |p| limit_value(p, "min_width"), set: |p, v| set_limit(p, "minWidth", "min_width", v) },
@@ -163,16 +163,16 @@ static PROPS: [PropSpec; 21] = [
         fields: &["container.max_height", "spec.max_height_unit"],
         get: |p| limit_value(p, "max_height"), set: |p, v| set_limit(p, "maxHeight", "max_height", v) },
     PropSpec { name: "clipBehavior", label: "Clip Content", ty: PropType::Choice(CLIPS), optional: false, help: "", binding: None, fields: &["container.clip"],
-        get: |p| json!(CLIPS[usize::from(p.container.clip)]),
-        set: |p, v| { p.container.clip = choice_from("clipBehavior", &[("none", "none"), ("antiAlias", "antiAlias")], v)? == "antiAlias"; Ok(()) } },
+        get: |p| json!(CLIPS[usize::from(p.container().clip)]),
+        set: |p, v| { p.container_mut().clip = choice_from("clipBehavior", &[("none", "none"), ("antiAlias", "antiAlias")], v)? == "antiAlias"; Ok(()) } },
     PropSpec { name: "image", label: "Background Image", ty: PropType::Text, optional: true, help: "an image asset of the project, covering the box; null for none", binding: None, fields: &["container.background_image"],
-        get: |p| if p.container.background_image.is_empty() { Value::Null } else { json!(p.container.background_image) },
-        set: |p, v| { p.container.background_image = from::<Option<String>>("image", v)?.unwrap_or_default(); Ok(()) } },
+        get: |p| if p.container().background_image.is_empty() { Value::Null } else { json!(p.container().background_image) },
+        set: |p, v| { p.container_mut().background_image = from::<Option<String>>("image", v)?.unwrap_or_default(); Ok(()) } },
     PropSpec { label: "Child Alignment", help: "where the child sits; {\"x\": …, \"y\": …} for another AlignmentDirectional", ..super::stack::ALIGNMENT },
     PropSpec { name: "animated", label: "Implicit Animated", ty: PropType::Bool, optional: false, help: "an AnimatedContainer (100 ms, easeInOut)", binding: None, fields: &["container.implicit_animated"],
-        get: |p| json!(p.container.implicit_animated), set: |p, v| { p.container.implicit_animated = from("animated", v)?; Ok(()) } },
+        get: |p| json!(p.container().implicit_animated), set: |p, v| { p.container_mut().implicit_animated = from("animated", v)?; Ok(()) } },
     PropSpec { name: "safeArea", label: "Safe Area", ty: PropType::Bool, optional: false, help: "in a SafeArea", binding: None, fields: &["container.safe_area"],
-        get: |p| json!(p.container.safe_area), set: |p, v| { p.container.safe_area = from("safeArea", v)?; Ok(()) } },
+        get: |p| json!(p.container().safe_area), set: |p, v| { p.container_mut().safe_area = from("safeArea", v)?; Ok(()) } },
     PropSpec { name: "safeAreaEdges", label: "Safe Area", ty: PropType::Object, optional: true, help: "the SafeArea's edges, among [\"top\", \"left\", \"right\", \"bottom\"]; null for all of them", binding: None,
         fields: &["spec.safe_edges"],
         get: |p| match p.spec.get("safe_edges") {
@@ -235,11 +235,11 @@ fn shape(ui: &mut Ui, ctx: &mut PanelCtx) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             for (glyph, tip, circle) in [(LUCIDE_SQUARE, "Rectangle", false), ('\u{e076}', "Circle", true)] {
-                let on = p.circular == circle;
+                let on = p.circular() == circle;
                 let (r, resp) = ui.allocate_exact_size(vec2(36.0, 24.0), Sense::click());
                 if on { ui.painter().rect_filled(r, 5, Color32::from_rgb(0x2C, 0x2E, 0x34)); }
                 ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph.to_string(), FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), if on { TEXT } else { MUTED });
-                if resp.on_hover_text(tip).clicked() { p.circular = circle; }
+                if resp.on_hover_text(tip).clicked() { *p.circular_mut() = circle; }
             }
         });
     });
@@ -248,7 +248,7 @@ fn shape(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// Border Sides: four panel icons, each side on or off (lucide panel-top e435, panel-right e431, panel-bottom e42c,
 /// panel-left e12a).
 fn border_sides(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let c = &mut *ctx.props.container;
+    let c = ctx.props.container_mut();
     ui.horizontal(|ui| {
         ui.label(RichText::new("Border Sides").color(MUTED).size(12.5));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -292,7 +292,7 @@ fn limits(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 fn clip(ui: &mut Ui, ctx: &mut PanelCtx) {
-    switch_line(ui, "Clip Content", false, &mut ctx.props.container.clip);
+    switch_line(ui, "Clip Content", false, &mut ctx.props.container_mut().clip);
 }
 
 /// Box Shadow and Gradient: bold, an icon, the switch (right/strips/container).
@@ -308,16 +308,16 @@ fn bold_switch(ui: &mut Ui, label: &str, glyph: char, tip: &str, value: &mut boo
 }
 
 fn box_shadow(ui: &mut Ui, ctx: &mut PanelCtx) {
-    bold_switch(ui, "Box Shadow", '\u{e0f3}', "Shadow design tokens", &mut ctx.props.container.box_shadow);
+    bold_switch(ui, "Box Shadow", '\u{e0f3}', "Shadow design tokens", &mut ctx.props.container_mut().box_shadow);
 }
 
 /// The Gradient switch, then Gradient To ⚙ while it is on.
 fn gradient(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
     let p = &mut *ctx.props;
-    bold_switch(ui, "Gradient", '\u{e1dd}', "Gradient colors", &mut p.gradient);
-    if p.gradient {
-        crate::bindings::row_keyed(ui, "Gradient To", id, "gradient_to", VarType::Color, ctx.bindings, ctx.choices, |ui| color_chip(ui, ("cg", id), &mut p.gradient_to, theme, ColorRef::None));
+    bold_switch(ui, "Gradient", '\u{e1dd}', "Gradient colors", p.gradient_mut());
+    if p.gradient() {
+        crate::bindings::row_keyed(ui, "Gradient To", id, "gradient_to", VarType::Color, ctx.bindings, ctx.choices, |ui| color_chip(ui, ("cg", id), p.gradient_to_mut(), theme, ColorRef::None));
     }
 }
 
@@ -325,7 +325,7 @@ fn gradient(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn background_image(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     let bg_open = ui.make_persistent_id(("background-image", ctx.id));
-    let mut open = ui.data(|d| d.get_temp::<bool>(bg_open).unwrap_or(!p.container.background_image.is_empty()));
+    let mut open = ui.data(|d| d.get_temp::<bool>(bg_open).unwrap_or(!p.container().background_image.is_empty()));
     ui.horizontal(|ui| {
         if ui.add(egui::Label::new(RichText::new("Background Image").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT)).sense(Sense::click())).clicked() { open = !open; }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -334,7 +334,7 @@ fn background_image(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
     ui.data_mut(|d| d.insert_temp(bg_open, open));
     if open {
-        let c = &mut *p.container;
+        let c = p.container_mut();
         let shown = if c.background_image.is_empty() { "None".to_string() } else { crate::media::name(&c.background_image) };
         dropdown(ui, &shown, |ui| {
             if ui.selectable_label(c.background_image.is_empty(), "None").clicked() { c.background_image.clear(); ui.close(); }
@@ -346,12 +346,12 @@ fn background_image(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn child_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
     if sub_section(ui, "", "Child") {
         ui.label(RichText::new("Child Alignment").color(MUTED).size(12.5));
-        align_grid_keyed(ui, "child-align-dot", &mut ctx.props.align);
+        align_grid_keyed(ui, "child-align-dot", ctx.props.align_mut());
     }
 }
 
 fn implicit_animated(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let c = &mut *ctx.props.container;
+    let c = ctx.props.container_mut();
     ui.horizontal(|ui| {
         ui.label(RichText::new("Implicit Animated").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { toggle(ui, &mut c.implicit_animated); });
@@ -367,7 +367,7 @@ fn safe_area(ui: &mut Ui, ctx: &mut PanelCtx) {
     }).unwrap_or([true; 4]);
     let mut each = p.spec.contains_key("safe_edges");
     let before = (edges, each);
-    let c = &mut *p.container;
+    let c = p.container_mut();
     ui.horizontal(|ui| {
         ui.label(RichText::new("Safe Area").color(MUTED).size(12.5));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -400,27 +400,27 @@ fn safe_area(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// `BoxDecoration(…)`: the background image, the circle, the gradient or the colour, the shadow, the corners, the
 /// border, each when set.
-fn decoration(g: &Gen, p: &Props) -> Call {
-    let x = &p.container;
+fn decoration(g: &Gen, p: &WidgetProps) -> Call {
+    let x = p.container();
     let mut d = Call::new("BoxDecoration");
     if !x.background_image.is_empty() {
         d = d.arg("image", format!("DecorationImage(fit: BoxFit.cover, image: Image.asset('assets/images/{}').image)", crate::media::name(&x.background_image).replace('\'', "")));
     }
-    d = d.arg_if(p.circular, "shape", || "BoxShape.circle".into());
-    d = if p.gradient {
-        d.arg("gradient", format!("LinearGradient(colors: [{}, {}], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0))", g.bound_color(p, "fill", &p.fill), g.bound_color(p, "gradient_to", &p.gradient_to)))
+    d = d.arg_if(p.circular(), "shape", || "BoxShape.circle".into());
+    d = if p.gradient() {
+        d.arg("gradient", format!("LinearGradient(colors: [{}, {}], begin: AlignmentDirectional(0.0, -1.0), end: AlignmentDirectional(0, 1.0))", g.bound_color(p, "fill", p.fill()), g.bound_color(p, "gradient_to", p.gradient_to())))
     } else {
-        d.arg("color", g.bound_color(p, "fill", &p.fill))
+        d.arg("color", g.bound_color(p, "fill", p.fill()))
     };
-    if p.elevation > 0.0 || p.bindings.contains_key("elevation") || x.box_shadow {
-        let elevation = if p.elevation > 0.0 { p.elevation } else { 2.0 };
+    if p.elevation() > 0.0 || p.bindings.contains_key("elevation") || x.box_shadow {
+        let elevation = if p.elevation() > 0.0 { p.elevation() } else { 2.0 };
         d = d.arg("boxShadow", format!("[BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0.0, {:.1}))]", elevation * 3.0, g.number(p, "elevation", elevation)));
     }
     // Each corner (spec "radii") or its variable, else all of them.
-    let rounded = p.radius > 0.0 || p.bindings.contains_key("radius") || p.spec.contains_key("radii") || crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
-    d = d.arg_if(!p.circular && rounded, "borderRadius", || g.radius_code(p));
-    if p.border_width > 0.0 || p.bindings.contains_key("border_width") {
-        let side = format!("BorderSide(color: {}, width: {:.1})", g.bound_color(p, "border_color", &p.border_color), g.number(p, "border_width", p.border_width));
+    let rounded = p.radius() > 0.0 || p.bindings.contains_key("radius") || p.spec.contains_key("radii") || crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
+    d = d.arg_if(!p.circular() && rounded, "borderRadius", || g.radius_code(p));
+    if p.border_width() > 0.0 || p.bindings.contains_key("border_width") {
+        let side = format!("BorderSide(color: {}, width: {:.1})", g.bound_color(p, "border_color", p.border_color()), g.number(p, "border_width", p.border_width()));
         d = if x.border_sides == [true; 4] {
             d.arg("border", format!("Border.fromBorderSide({side})"))
         } else {
@@ -432,7 +432,7 @@ fn decoration(g: &Gen, p: &Props) -> Call {
 }
 
 /// `BoxConstraints(…)` of the limits set: a number, ∞, a share of the screen (%) or a variable.
-fn constraints(g: &Gen, p: &Props) -> Option<String> {
+fn constraints(g: &Gen, p: &WidgetProps) -> Option<String> {
     let limits = [("minWidth", "min_width"), ("minHeight", "min_height"), ("maxWidth", "max_width"), ("maxHeight", "max_height")];
     let parts: Vec<String> = limits.iter().filter_map(|(arg, key)| {
         let v = limit(p, key);
@@ -456,7 +456,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::geom::{Alignment, Constraints, Edges};
     use crate::layout::tree::{Border, BorderSide, BoxShadow, BoxShape, Decoration};
     let p = &n.props;
-    let x = &p.container;
+    let x = p.container();
     let child = n.children.first().map(|c| cx.child(c));
     let limit = |key: &str| -> Option<f64> {
         let v = limit(p, key);
@@ -480,34 +480,34 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         max_h: max_h.unwrap_or(f64::INFINITY),
     });
     // `BoxDecoration(…)` as `decoration()` writes it.
-    let rounded = p.radius > 0.0 || p.spec.contains_key("radii");
-    let radius = (!p.circular && rounded).then(|| match corners(p) {
+    let rounded = p.radius() > 0.0 || p.spec.contains_key("radii");
+    let radius = (!p.circular() && rounded).then(|| match corners(p) {
         // Stored topLeft, topRight, bottomLeft, bottomRight; the decoration takes them clockwise.
         Some(v) => [v[0] as f64, v[1] as f64, v[3] as f64, v[2] as f64],
-        None => [p.radius as f64; 4],
+        None => [p.radius() as f64; 4],
     });
-    let border = (p.border_width > 0.0).then(|| {
-        let side = BorderSide::solid(p.border_width as f64, cx.color(&p.border_color));
+    let border = (p.border_width() > 0.0).then(|| {
+        let side = BorderSide::solid(p.border_width() as f64, cx.color(p.border_color()));
         let on = |i: usize| if x.border_sides[i] { side } else { BorderSide::default() };
         Border { top: on(0), right: on(1), bottom: on(2), left: on(3) }
     });
-    let shadows = if p.elevation > 0.0 || x.box_shadow {
-        let elevation = if p.elevation > 0.0 { p.elevation } else { 2.0 } as f64;
+    let shadows = if p.elevation() > 0.0 || x.box_shadow {
+        let elevation = if p.elevation() > 0.0 { p.elevation() } else { 2.0 } as f64;
         vec![BoxShadow { color: 0x3300_0000, dx: 0.0, dy: elevation, blur_radius: elevation * 3.0, spread_radius: 0.0 }]
     } else {
         vec![]
     };
     let decoration = Decoration {
-        color: (!p.gradient).then(|| cx.color(&p.fill)),
+        color: (!p.gradient()).then(|| cx.color(p.fill())),
         border,
         border_radius: radius,
-        shape: if p.circular { BoxShape::Circle } else { BoxShape::Rectangle },
+        shape: if p.circular() { BoxShape::Circle } else { BoxShape::Rectangle },
         shadows,
-        gradient: p.gradient.then(|| vec![cx.color(&p.fill), cx.color(&p.gradient_to)]),
+        gradient: p.gradient().then(|| vec![cx.color(p.fill()), cx.color(p.gradient_to())]),
     };
     let (width, height) = (cx.dimension(p, "width", p.width_mode, p.width), cx.dimension(p, "height", p.height_mode, p.height));
     let mut b = compose::container(&mut cx.tree, ContainerSpec {
-        alignment: child.is_some().then(|| Alignment::new(p.align.x as f64, p.align.y as f64)),
+        alignment: child.is_some().then(|| Alignment::new(p.align().x as f64, p.align().y as f64)),
         padding: (p.padding != [0.0; 4]).then(|| crate::layout::wrap::edges(p.padding)),
         decoration: Some(decoration),
         width,
@@ -534,7 +534,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 /// the call is written (crate::codegen::Gen::child_block).
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let x = &p.container;
+    let x = p.container();
     let mut c = Call::new(if x.implicit_animated { "AnimatedContainer" } else { "Container" });
     if x.implicit_animated {
         c = c.arg("duration", "const Duration(milliseconds: 100)").arg("curve", "Curves.easeInOut");
@@ -545,7 +545,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     c = c.arg_if(x.clip, "clipBehavior", || "Clip.antiAlias".into());
     c = c.arg_call("decoration", decoration(g, p));
     c = c.arg_if(p.padding != [0.0; 4], "padding", || edge(&p.padding));
-    c = c.arg_if(!n.children.is_empty(), "alignment", || p.align.dart());
+    c = c.arg_if(!n.children.is_empty(), "alignment", || p.align().dart());
     if let Some(child) = g.child_block(n, ind) { c = c.children(child); }
     if !x.safe_area { return c; }
     // Each edge of the Safe Area (spec "safe_edges": top, left, right, bottom), all of them when unset.
@@ -605,11 +605,11 @@ mod tests {
             "alignment": "bottomCenter", "animated": true, "safeArea": true, "safeAreaEdges": ["top", "right", "bottom"],
         })).unwrap();
         let stored = p.pages[0].root.find(id).unwrap().props.clone();
-        assert_eq!(stored.fill, ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]));
-        assert_eq!((stored.container.border_sides, stored.container.border_style.as_str()), ([true, false, true, false], "Dashed"));
-        assert_eq!((stored.radius, stored.spec.get("radii").map(String::as_str)), (16.0, Some("4,8,12,16")));
-        assert_eq!((stored.container.min_width, stored.spec.get("min_width_unit").map(String::as_str)), (50.0, Some("%")));
-        assert_eq!(stored.align, Align9 { x: 0, y: 1 });
+        assert_eq!(*stored.fill(), ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]));
+        assert_eq!((stored.container().border_sides, stored.container().border_style.as_str()), ([true, false, true, false], "Dashed"));
+        assert_eq!((stored.radius(), stored.spec.get("radii").map(String::as_str)), (16.0, Some("4,8,12,16")));
+        assert_eq!((stored.container().min_width, stored.spec.get("min_width_unit").map(String::as_str)), (50.0, Some("%")));
+        assert_eq!(stored.align(), Align9 { x: 0, y: 1 });
         assert_eq!(stored.spec.get("safe_edges").map(String::as_str), Some("1,0,1,1"));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = "SafeArea(top: true, left: false, right: true, bottom: true, child:
@@ -641,13 +641,13 @@ mod tests {
         // Back to plain: one radius, no limits, a circle, the edges all; the other spec entries stay.
         set(&mut p, json!({ "borderRadius": 8, "minWidth": null, "maxWidth": 0, "shape": "circle", "safeAreaEdges": null, "gradient": true, "gradientTo": null })).unwrap();
         let stored = p.pages[0].root.find(id).unwrap().props.clone();
-        assert_eq!((stored.radius, stored.spec.contains_key("radii"), stored.spec.contains_key("min_width_unit"), stored.spec.contains_key("safe_edges")), (8.0, false, false, false));
-        assert!(stored.circular && stored.gradient);
+        assert_eq!((stored.radius(), stored.spec.contains_key("radii"), stored.spec.contains_key("min_width_unit"), stored.spec.contains_key("safe_edges")), (8.0, false, false, false));
+        assert!(stored.circular() && stored.gradient());
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("SafeArea(child:\n            AnimatedContainer(\n") && code.contains("constraints: BoxConstraints(maxHeight: 300.0),\n"), "{code}");
         assert!(code.contains("shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [Color(0xFFFF5722), Colors.transparent]"), "{code}");
         // ∞ as the panel's button stores it (f32::INFINITY), read back as "infinity"; "<n>%" with ∞ too.
-        let mut props = crate::model::Props::default();
+        let mut props = crate::model::WidgetProps::default();
         let max_width = super::SPEC.props.iter().find(|p| p.name == "maxWidth").unwrap();
         for value in [json!("infinity"), json!("inf%"), json!("12.5%"), json!(0.0), json!(320.0)] {
             (max_width.set)(&mut props, value.clone()).unwrap();

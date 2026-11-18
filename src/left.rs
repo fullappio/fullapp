@@ -164,7 +164,7 @@ mod rail_tests {
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
         app.left = LeftTab::Search;
-        let root = Node::new(Kind::Text).with(|props| props.text = "needle".into());
+        let root = Node::new(Kind::Text).with(|props| *props.text_mut() = "needle".into());
         let node_id = root.id;
         let component_id = new_id();
         app.project.components.push(Component { id: component_id, name: "SearchFixture".into(), root });
@@ -779,7 +779,7 @@ fn palette_components(app: &mut FlowApp, ui: &mut Ui, query: &str) {
             ui.painter().text(rect.left_center() + vec2(38.0, 0.0), Align2::LEFT_CENTER, &name, FontId::proportional(13.0), TEXT);
             if response.on_hover_text("Click to add this child widget slot").clicked() {
                 let mut slot = Node::new(Kind::ChildSlot);
-                slot.props.label = name.clone();
+                *slot.props.label_mut() = name.clone();
                 slot.name = name;
                 app.insert_node(slot, None);
             }
@@ -1289,7 +1289,7 @@ fn document_menu(app: &mut FlowApp, ui: &mut Ui, kind: &str, id: u64, path: &str
             app.project.page(id).cloned().map(|p| { let (name, description) = (p.name.clone(), p.description.clone()); save(&app.project, ItemKind::Page, &name, &description, Content::Page(p)) })
         } else {
             app.project.component(id).cloned().map(|c| {
-                let mut instance = Node::new(Kind::ComponentRef).with(|p| p.component = c.id);
+                let mut instance = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = c.id);
                 instance.name = c.name.clone();
                 let (name, description) = (c.name.clone(), c.root.inspector.description.clone());
                 save(&app.project, ItemKind::Component, &name, &description, Content::Node(instance))
@@ -1380,7 +1380,7 @@ fn usages_of(app: &FlowApp, kind: &str, id: u64) -> Vec<(u64, String)> {
         let mut hit = false;
         let mut stack = vec![&page.root];
         while let Some(node) = stack.pop() {
-            if kind == "component" && node.kind == Kind::ComponentRef && node.props.component == id { hit = true; }
+            if kind == "component" && node.kind == Kind::ComponentRef && node.props.component() == id { hit = true; }
             if kind == "page" {
                 for flow in &node.flows {
                     crate::actions::walk(&flow.actions, &mut |a| if matches!(a, crate::model::Action::NavigateTo { page } if *page == id) { hit = true; });
@@ -1621,7 +1621,7 @@ fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, drop: &mut 
     if !query.is_empty() {
         let mut matches = false;
         n.walk(&mut |node| {
-            matches |= format!("{} {} {} {}", node.kind.label(), node.name, node.props.text, node.props.label)
+            matches |= format!("{} {} {} {}", node.kind.label(), node.name, node.props.text(), node.props.label())
                 .to_lowercase().contains(&query);
         });
         if !matches { return; }
@@ -1695,7 +1695,7 @@ fn tree_node(app: &mut FlowApp, ui: &mut Ui, n: &Node, depth: usize, drop: &mut 
         }
     }
     if n.kind == Kind::ComponentRef {
-        label = app.project.component(n.props.component).map(|c| c.name.clone()).unwrap_or("Missing".into());
+        label = app.project.component(n.props.component()).map(|c| c.name.clone()).unwrap_or("Missing".into());
     }
     ui.painter().text(r.left_center() + vec2(indent + 20.0, 0.0), Align2::LEFT_CENTER, &label,
         FontId::new(12.0, egui::FontFamily::Name("storyboard".into())), name_col);
@@ -2072,7 +2072,7 @@ fn search(app: &mut FlowApp, ui: &mut Ui) {
         // The query itself as a font family, with the widgets that use it (panels/03-search/02-type-image).
         let mut used = vec![];
         for page in &app.project.pages {
-            page.root.walk(&mut |node| if node.props.button.font_family.eq_ignore_ascii_case(&raw) { used.push(format!("{} › {}", page.name, node.display_name())); });
+            page.root.walk(&mut |node| if node.props.button().font_family.eq_ignore_ascii_case(&raw) { used.push(format!("{} › {}", page.name, node.display_name())); });
         }
         hits.push((Target::None, panel_icon('\u{e9fa}'), raw.clone(), "Hardcoded Font".into(), Some(used)));
     }

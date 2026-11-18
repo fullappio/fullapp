@@ -47,23 +47,23 @@ static PROPS: [PropSpec; 21] = [
     PropSpec { help: "the label's", ..OVERFLOW },
     SHADOWS,
     PropSpec { name: "isLabelVisible", label: "Show Badge", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["form.show_badge"],
-        get: |p| json!(p.form.show_badge), set: |p, v| { p.form.show_badge = from("isLabelVisible", v)?; Ok(()) } },
+        get: |p| json!(p.form().show_badge), set: |p, v| { p.form_mut().show_badge = from("isLabelVisible", v)?; Ok(()) } },
     PropSpec { name: "backgroundColor", label: "Badge Color", ty: PropType::Color, optional: true, help: "", binding: None, fields: &["fill"],
-        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("backgroundColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("backgroundColor", v)?; Ok(()) } },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the bubble's shadow (badges' elevation)", binding: Some("elevation"), fields: &["elevation"],
-        get: |p| json!(p.elevation), set: |p, v| { p.elevation = from("elevation", v)?; Ok(()) } },
+        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
     PropSpec { name: "alignment", label: "Position (Start or End)", ty: PropType::Choice(ALIGNMENTS), optional: false, help: "the corner the badge sits in (badges.BadgePosition.topStart() or topEnd())", binding: None, fields: &["form.badge_start"],
-        get: |p| json!(ALIGNMENTS[usize::from(!p.form.badge_start)]),
+        get: |p| json!(ALIGNMENTS[usize::from(!p.form().badge_start)]),
         set: |p, v| {
             let s: String = from("alignment", v)?;
-            p.form.badge_start = match s.as_str() { "topStart" => true, "topEnd" => false, _ => return Err(format!("\"alignment\" is one of {}", ALIGNMENTS.join(", "))) };
+            p.form_mut().badge_start = match s.as_str() { "topStart" => true, "topEnd" => false, _ => return Err(format!("\"alignment\" is one of {}", ALIGNMENTS.join(", "))) };
             Ok(())
         } },
     // Not `padding`: the stored `padding` is the widget's own, around it.
     PropSpec { name: "badgePadding", label: "Padding", ty: PropType::Object, optional: false, help: "Flutter's padding, around the label inside the bubble: [start, top, end, bottom]", binding: None, fields: &["form.badge_padding"],
-        get: |p| json!(p.form.badge_padding), set: |p, v| { p.form.badge_padding = from("badgePadding", v)?; Ok(()) } },
+        get: |p| json!(p.form().badge_padding), set: |p, v| { p.form_mut().badge_padding = from("badgePadding", v)?; Ok(()) } },
     PropSpec { name: "animate", label: "Animate", ty: PropType::Bool, optional: false, help: "the bubble scales in when it appears (badges' toAnimate)", binding: None, fields: &["form.animate"],
-        get: |p| json!(p.form.animate), set: |p, v| { p.form.animate = from("animate", v)?; Ok(()) } },
+        get: |p| json!(p.form().animate), set: |p, v| { p.form_mut().animate = from("animate", v)?; Ok(()) } },
 ];
 
 /// The Badge Properties section (right/badge): "Text", the Text ⚙ field and the text block, Show Badge, Badge Color
@@ -85,17 +85,17 @@ fn heading(ui: &mut Ui, _: &mut PanelCtx) {
 
 /// "Show Badge" as a property row with a checkbox.
 fn show_badge(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = &mut *ctx.props.form;
+    let f = ctx.props.form_mut();
     crate::bindings::row(ui, "Show Badge", ctx.kind, ctx.id, ctx.bindings, ctx.choices, |ui| { ui.checkbox(&mut f.show_badge, "Show Badge"); });
 }
 
 fn position(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = &mut *ctx.props.form;
+    let f = ctx.props.form_mut();
     if let Some(i) = crate::right::seg_bar(ui, ("badge-pos", ctx.id), &[('\u{e279}', "Start"), ('\u{e278}', "End")], if f.badge_start { 0 } else { 1 }) { f.badge_start = i == 0; }
 }
 
 fn padding(ui: &mut Ui, ctx: &mut PanelCtx) {
-    crate::right::padding_editor(ui, &mut ctx.props.form.badge_padding, ctx.spacing_tokens);
+    crate::right::padding_editor(ui, &mut ctx.props.form_mut().badge_padding, ctx.spacing_tokens);
 }
 
 /// The import of the badges package in a page or component with a Badge (BadgeCodeGen's `badges` prefix).
@@ -107,21 +107,21 @@ pub const IMPORT: &str = "import 'package:badges/badges.dart' as badges;";
 /// widget it sits on) after them.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let f = &p.form;
-    let mut label = Call::new("Text").one_line().inline(g.bound_text(p, "text", &p.text))
-        .arg_if(p.text_align != TextAlignment::Start, "textAlign", || {
-            format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" })
+    let f = p.form();
+    let mut label = Call::new("Text").one_line().inline(g.bound_text(p, "text", p.text()))
+        .arg_if(p.text_align() != TextAlignment::Start, "textAlign", || {
+            format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" })
         });
-    if let Some(mode) = p.text_overflow {
+    if let Some(mode) = p.text_overflow() {
         label = label.arg("overflow", mode.dart());
     }
-    label = label.arg("style", g.text_style_code(p, if p.style.is_empty() { "Title Small" } else { &p.style }));
+    label = label.arg("style", g.text_style_code(p, if p.style().is_empty() { "Title Small" } else { p.style() }));
     let badge = Call::new("badges.Badge")
         .arg("badgeContent", label.flat())
         .arg("showBadge", f.show_badge.to_string())
         .arg("shape", "badges.BadgeShape.circle")
-        .arg("badgeColor", g.bound_color(p, "fill", &p.fill))
-        .arg("elevation", format!("{:.1}", g.number(p, "elevation", p.elevation)))
+        .arg("badgeColor", g.bound_color(p, "fill", p.fill()))
+        .arg("elevation", format!("{:.1}", g.number(p, "elevation", p.elevation())))
         .arg("padding", edge(&f.badge_padding))
         .arg("position", if f.badge_start { "badges.BadgePosition.topStart()" } else { "badges.BadgePosition.topEnd()" })
         .arg("animationType", "badges.BadgeAnimationType.scale")
@@ -145,21 +145,21 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::tree::{Paint, Positioned};
     use crate::model::TextOverflowMode;
     let p = &n.props;
-    let f = &p.form;
+    let f = p.form();
     let child = n.children.first().map(|c| cx.child(c));
-    let text = crate::render::resolve_text(cx.project, cx.rt, &p.text);
-    let style = if p.style.is_empty() { "Title Small" } else { p.style.as_str() };
+    let text = crate::render::resolve_text(cx.project, cx.rt, p.text());
+    let style = if p.style().is_empty() { "Title Small" } else { p.style().as_str() };
     let mut span = crate::layout::style::span_in(cx, p, style, text, crate::layout::style::BODY_MEDIUM);
     span.gradient = None;
     let mut spec = ParagraphSpec::new(vec![span]);
     spec.text_scale = cx.media.text_scale;
-    spec.align = match p.text_align {
+    spec.align = match p.text_align() {
         TextAlignment::Start => TextAlign::Start,
         TextAlignment::Center => TextAlign::Center,
         TextAlignment::End => TextAlign::End,
         TextAlignment::Justify => TextAlign::Justify,
     };
-    let overflow = match p.text_overflow {
+    let overflow = match p.text_overflow() {
         None | Some(TextOverflowMode::Clip) => TextOverflow::Clip,
         Some(TextOverflowMode::Ellipsis) => TextOverflow::Ellipsis,
         Some(TextOverflowMode::Fade) => TextOverflow::Fade,
@@ -168,8 +168,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let label = compose::paragraph(&mut cx.tree, ParagraphBox::new(cx.text, spec, true, overflow, TextWidthBasis::Parent));
     cx.tree.node_mut(label).origin.flutter = "Text";
     let padded = compose::padding(&mut cx.tree, crate::layout::wrap::edges(f.badge_padding), Some(label));
-    let fill = cx.color(&p.fill);
-    let material = compose::material(&mut cx.tree, MaterialSpec { color: fill, elevation: p.elevation as f64, circle: true, ..MaterialSpec::default() }, Some(padded));
+    let fill = cx.color(p.fill());
+    let material = compose::material(&mut cx.tree, MaterialSpec { color: fill, elevation: p.elevation() as f64, circle: true, ..MaterialSpec::default() }, Some(padded));
     let mut badge = compose::opacity(&mut cx.tree, if f.show_badge { 1.0 } else { 0.0 }, Some(material));
     cx.tree.node_mut(badge).origin.flutter = "AnimatedOpacity";
     if f.animate {
@@ -216,7 +216,7 @@ mod tests {
             "alignment": "topStart", "badgePadding": [4, 2, 4, 2], "padding": [1, 1, 1, 1] });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.form.badge_start, n.props.form.badge_padding, n.props.padding), (true, [4.0, 2.0, 4.0, 2.0], [1.0; 4]));
+        assert_eq!((n.props.form().badge_start, n.props.form().badge_padding, n.props.padding), (true, [4.0, 2.0, 4.0, 2.0], [1.0; 4]));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Padding(padding: EdgeInsets.all(1.0), child:\n              badges.Badge(badgeContent: Text('99+', style: FlutterFlowTheme.of(context).bodySmall.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 11.0)), showBadge: false, shape: badges.BadgeShape.circle, badgeColor: Color(0xFFE53935), elevation: 4.0, padding: EdgeInsetsDirectional.fromSTEB(4.0, 2.0, 4.0, 2.0), position: badges.BadgePosition.topStart(), animationType: badges.BadgeAnimationType.scale, toAnimate: true),"), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "alignment": "bottomEnd" }) }).is_err());
@@ -230,8 +230,8 @@ mod tests {
         let mut p = Project::blank("Badge");
         p.app_state.push(crate::model::Variable::new("lift", crate::model::VarType::Double, "3"));
         let mut badge = Node::new(Kind::Badge);
-        badge.props.form.animate = false;
-        badge.props.form.badge_start = true;
+        badge.props.form_mut().animate = false;
+        badge.props.form_mut().badge_start = true;
         badge.props.bindings.insert("elevation".into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "lift", "ty": "Double" })).unwrap());
         p.pages[0].root.children = vec![Node::new(Kind::Badge), badge];
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
@@ -252,8 +252,8 @@ mod tests {
     fn child_alignment_and_overflow_are_exported() {
         let mut p = Project::blank("Badge");
         let mut badge = Node::new(Kind::Badge);
-        badge.props.text_align = crate::model::TextAlignment::Center;
-        badge.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        *badge.props.text_align_mut() = crate::model::TextAlignment::Center;
+        *badge.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         badge.children.push(Node::new(Kind::Icon));
         p.pages[0].root.children.push(badge);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;

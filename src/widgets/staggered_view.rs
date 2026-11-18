@@ -61,10 +61,10 @@ fn count_and_cross_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Cross Axis Count", id, "cross_axis_count", VarType::Integer, bindings, binding_choices, |ui| {
-            let mut v = p.columns as f32;
-            if value_box(ui, ("sv-count", id), &mut v) { p.columns = (v.round() as i64).max(1) as _; }
+            let mut v = p.columns() as f32;
+            if value_box(ui, ("sv-count", id), &mut v) { *p.columns_mut() = (v.round() as i64).max(1) as _; }
         });
-        crate::bindings::row_keyed(&mut cols[1], "Cross Axis Spacing", id, "cross_axis_spacing", VarType::Double, bindings, binding_choices, |ui| { value_box(ui, ("sv-cross", id), &mut p.spacing); });
+        crate::bindings::row_keyed(&mut cols[1], "Cross Axis Spacing", id, "cross_axis_spacing", VarType::Double, bindings, binding_choices, |ui| { value_box(ui, ("sv-cross", id), p.spacing_mut()); });
     });
 }
 
@@ -73,13 +73,14 @@ fn main_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (bindings, binding_choices) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let f = &mut *p.form;
+    let mut main = p.form().main_spacing.unwrap_or(p.spacing());
+    let mut changed = false;
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
         crate::bindings::row_keyed(ui, "Main Axis Spacing", id, "main_axis_spacing", VarType::Double, bindings, binding_choices, |ui| {
-            let mut main = f.main_spacing.unwrap_or(p.spacing);
-            if value_box(ui, ("sv-main", id), &mut main) { f.main_spacing = Some(main); }
+            changed = value_box(ui, ("sv-main", id), &mut main);
         });
     });
+    if changed { p.form_mut().main_spacing = Some(main); }
 }
 
 /// Shrink Wrap (off unless set) and Scrollable (Not scrollable | Scroll vertically, on unless set): spec entries,
@@ -106,16 +107,16 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.out.truncate(g.out.trim_end().len() - 1);
         g.out.push_str(";\n");
         let p = &n.props;
-        let lv = &p.list_view;
+        let lv = p.list_view();
         let scrollable = p.spec.get("scrollable").map(|v| v != "false").unwrap_or(true);
         // The panel's ⚙ keep their variables under their own keys; an older variable on "spacing" stays the cross
         // spacing's.
         let cross = if p.bindings.contains_key("cross_axis_spacing") { "cross_axis_spacing" } else { "spacing" };
         let ends = lv.start_spacing.is_some() || lv.end_spacing.is_some() || p.bindings.contains_key("start_spacing") || p.bindings.contains_key("end_spacing");
         let c = Call::new("MasonryGridView.count").one_line().statement("return ")
-            .arg("crossAxisCount", g.integer(p, "cross_axis_count", p.columns.max(1)))
-            .arg("mainAxisSpacing", format!("{:.1}", g.number(p, "main_axis_spacing", p.form.main_spacing.unwrap_or(p.spacing))))
-            .arg("crossAxisSpacing", format!("{:.1}", g.number(p, cross, p.spacing)))
+            .arg("crossAxisCount", g.integer(p, "cross_axis_count", p.columns().max(1)))
+            .arg("mainAxisSpacing", format!("{:.1}", g.number(p, "main_axis_spacing", p.form().main_spacing.unwrap_or(p.spacing()))))
+            .arg("crossAxisSpacing", format!("{:.1}", g.number(p, cross, p.spacing())))
             .arg("shrinkWrap", p.spec.get("shrink_wrap").is_some_and(|v| v == "true").to_string())
             .arg_if(!scrollable, "physics", || "const NeverScrollableScrollPhysics()".into())
             .arg_if(ends, "padding", || format!("EdgeInsets.fromLTRB(0, {:.1}, 0, {:.1})",
@@ -137,13 +138,13 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::geom::{Axis, Edges};
     use crate::layout::prim::{ScrollOffset, SliverLayout, ViewportSpec};
     let p = &n.props;
-    let lv = &p.list_view;
+    let lv = p.list_view();
     let padding = if lv.start_spacing.is_some() || lv.end_spacing.is_some() {
         Edges::ltrb(0.0, lv.start_spacing.unwrap_or(0.0) as f64, 0.0, lv.end_spacing.unwrap_or(0.0) as f64)
     } else {
         crate::layout::scrolling::implicit_padding(cx, Axis::Vertical)
     };
-    let sliver = SliverLayout::Masonry { count: p.columns.max(1) as usize, main_spacing: p.form.main_spacing.unwrap_or(p.spacing) as f64, cross_spacing: p.spacing as f64 };
+    let sliver = SliverLayout::Masonry { count: p.columns().max(1) as usize, main_spacing: p.form().main_spacing.unwrap_or(p.spacing()) as f64, cross_spacing: p.spacing() as f64 };
     let children = cx.children(n);
     let shrink_wrap = p.spec.get("shrink_wrap").is_some_and(|v| v == "true");
     let offset = cx.scroll_offset(n.id).unwrap_or(ScrollOffset::Pixels(0.0));
@@ -203,7 +204,7 @@ mod tests {
         let set = |p: &mut Project, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "crossAxisCount": 3, "crossAxisSpacing": 4.5, "mainAxisSpacing": 6, "startSpacing": 8, "endSpacing": 2.5, "shrinkWrap": true, "scrollable": false })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.columns, n.props.spacing, n.props.form.main_spacing), (3, 4.5, Some(6.0)));
+        assert_eq!((n.props.columns(), n.props.spacing(), n.props.form().main_spacing), (3, 4.5, Some(6.0)));
         assert_eq!((n.props.spec.get("shrink_wrap").map(String::as_str), n.props.spec.get("scrollable").map(String::as_str)), (Some("true"), Some("false")));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("return MasonryGridView.count(crossAxisCount: 3, mainAxisSpacing: 6.0, crossAxisSpacing: 4.5, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(0, 8.0, 0, 2.5), itemCount: children.length, itemBuilder: (context,index) => children[index]);"), "{code}");
@@ -217,7 +218,7 @@ mod tests {
         // Null: Shrink Wrap and Scrollable back to their defaults (the entries taken out).
         set(&mut p, json!({ "shrinkWrap": null, "scrollable": null, "mainAxisSpacing": null })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert!(n.props.spec.get("shrink_wrap").is_none() && n.props.spec.get("scrollable").is_none() && n.props.form.main_spacing.is_none());
+        assert!(n.props.spec.get("shrink_wrap").is_none() && n.props.spec.get("scrollable").is_none() && n.props.form().main_spacing.is_none());
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("return MasonryGridView.count(crossAxisCount: 3, mainAxisSpacing: 4.5, crossAxisSpacing: 4.5, shrinkWrap: false, padding:"), "{code}");
         let e = set(&mut p, json!({ "scrollable": "sideways" })).unwrap_err();

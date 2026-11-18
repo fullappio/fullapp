@@ -56,19 +56,19 @@ pub static ACTION: WidgetSpec = WidgetSpec {
 // Not `label` (Flutter's name): the stored `label` is another field (a subtitle, a URL…).
 static ACTION_PROPS: [PropSpec; 3] = [
     PropSpec { name: "actionLabel", label: "Text", ty: PropType::Text, optional: false, help: "the action's label (Flutter's label)", binding: Some("text"), fields: &["text"],
-        get: |p| json!(p.text), set: |p, v| { p.text = from("actionLabel", v)?; Ok(()) } },
+        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("actionLabel", v)?; Ok(()) } },
     PropSpec { name: "backgroundColor", label: "Color", ty: PropType::Color, optional: true, help: "the action's background", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("backgroundColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("backgroundColor", v)?; Ok(()) } },
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: "the icon's name; empty for none", binding: None, fields: &["icon"],
-        get: |p| json!(p.icon), set: |p, v| { p.icon = from("icon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
 ];
 
 /// FFSlidableActionWidgetClass.internalPropertyEditors (0xe18a8c): Text, Color and Icon, without ⚙ (the variables
 /// the action may have, from an import or the agent, are exported as they are).
 static ACTION_SECTIONS: [Section; 1] = [Section::Titled("Slidable Action Widget Properties", "text color icon", &[
     Row::Editor(Editor::Custom(|ui, _| { ui.label(RichText::new("Appearance properties for this Slidable Action Widget.").color(MUTED).size(12.0)); })),
-    Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Text", |ui| { ui.text_edit_singleline(&mut ctx.props.text); }))),
-    Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Color", |ui| color_field(ui, ("sa-color", ctx.id), &mut ctx.props.color, ctx.theme, false)))),
+    Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Text", |ui| { ui.text_edit_singleline(ctx.props.text_mut()); }))),
+    Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Color", |ui| color_field(ui, ("sa-color", ctx.id), ctx.props.color_mut(), ctx.theme, false)))),
     Row::Editor(Editor::Custom(action_icon)),
 ])];
 
@@ -76,12 +76,12 @@ static ACTION_SECTIONS: [Section; 1] = [Section::Titled("Slidable Action Widget 
 fn action_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, p) = (ctx.id, &mut *ctx.props);
     row(ui, "Icon", |ui| {
-        let mut has = !p.icon.is_empty();
+        let mut has = !p.icon().is_empty();
         if ui.checkbox(&mut has, "").changed() {
-            p.icon = if has { "delete_outline_rounded".into() } else { String::new() };
+            *p.icon_mut() = if has { "delete_outline_rounded".into() } else { String::new() };
         }
         if has {
-            crate::left::icon_combo(ui, &format!("sa-icon{id}"), &mut p.icon);
+            crate::left::icon_combo(ui, &format!("sa-icon{id}"), p.icon_mut());
         }
     });
 }
@@ -194,7 +194,7 @@ fn action_pane(cx: &mut crate::layout::BuildCx, n: &Node, actions: &[&Node]) -> 
     use crate::layout::prim::flex::{FlexSpec, MainAxisAlignment, MainAxisSize};
     let mut cells = Vec::new();
     for a in actions {
-        let bg = cx.color(&a.props.color);
+        let bg = cx.color(a.props.color());
         let luminance = {
             let lin = |c: u32| {
                 let v = c as f64 / 255.0;
@@ -204,10 +204,10 @@ fn action_pane(cx: &mut crate::layout::BuildCx, n: &Node, actions: &[&Node]) -> 
         };
         let fg = if (luminance + 0.05) * (luminance + 0.05) > 0.15 { 0xFF00_0000 } else { 0xFFFF_FFFF };
         let mut column = Vec::new();
-        if !a.props.icon.is_empty() {
-            column.push(super::icon::icon_box(cx, &a.props.icon, 18.0, fg));
+        if !a.props.icon().is_empty() {
+            column.push(super::icon::icon_box(cx, a.props.icon(), 18.0, fg));
         }
-        let label = crate::render::resolve_text(cx.project, cx.rt, &a.props.text);
+        let label = crate::render::resolve_text(cx.project, cx.rt, a.props.text());
         if !label.is_empty() {
             if !column.is_empty() {
                 column.push(compose::sized_box(&mut cx.tree, None, Some(4.0), None));
@@ -278,9 +278,9 @@ pub fn upgrade_to_format_3(node: &mut Value) {
 fn action_code(g: &mut Gen, a: &Node, ind: usize) -> Call {
     let ap = &a.props;
     let c = Call::new("SlidableAction")
-        .arg("label", g.bound_text(ap, "text", &ap.text))
-        .arg("backgroundColor", g.bound_color(ap, "color", &ap.color))
-        .arg_if(!ap.icon.is_empty(), "icon", || icon(&ap.icon));
+        .arg("label", g.bound_text(ap, "text", ap.text()))
+        .arg("backgroundColor", g.bound_color(ap, "color", ap.color()))
+        .arg_if(!ap.icon().is_empty(), "icon", || icon(ap.icon()));
     let acts: Vec<Action> = a.flows.iter().filter(|f| f.trigger == Trigger::OnTap).flat_map(|f| f.actions.clone()).collect();
     if acts.is_empty() {
         return c.arg("onPressed", format!("(_) {{ print('{} pressed ...'); }}", esc(&a.display_name())));
@@ -332,7 +332,7 @@ mod tests {
         let set = json!({ "actionLabel": "Archive", "backgroundColor": "Primary", "icon": "" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: action, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.list_tile.title.style.as_str(), n.props.radius, n.children[0].props.text.as_str()), ("Headline Small", 12.0, "Archive"));
+        assert_eq!((n.props.list_tile().title.style.as_str(), n.props.radius(), n.children[0].props.text().as_str()), ("Headline Small", 12.0, "Archive"));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = "            Slidable(\n              endActionPane: ActionPane(\n                motion: const ScrollMotion(),\n                extentRatio: 0.25,\n                children: [\n                  SlidableAction(\n                    label: 'Archive',\n                    backgroundColor: FlutterFlowTheme.of(context).primary,\n                    onPressed: (_) { print('SlidableActionWidget pressed ...'); },\n                  ),\n                ],\n              ),\n              child: Material(\n                color: Colors.transparent,\n                child: ListTile(\n                  title: Text('Inbox', style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primaryText)),\n                  leading: Icon(Icons.home),\n                  trailing: Icon(Icons.arrow_forward_ios, color: FlutterFlowTheme.of(context).secondaryText, size: 24.0),\n                  tileColor: Color(0xFF123456),\n                  dense: true,\n                  contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 0.0, 8.0, 0.0),\n                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),\n                ),\n              ),\n            ),\n";
         assert!(code.contains(expected), "{code}");
@@ -409,7 +409,7 @@ mod tests {
         let mut p = project_from_json(&text).unwrap();
         let tile = |p: &Project, id: u64| p.pages[0].root.find(id).cloned().or_else(|| p.components[0].root.find(id).cloned()).unwrap();
         let new = Node::new(Kind::SlidableListTile).props;
-        let looks = |n: &Node| (n.props.list_tile.title.clone(), n.props.list_tile.subtitle.clone());
+        let looks = |n: &Node| (n.props.list_tile().title.clone(), n.props.list_tile().subtitle.clone());
         // A new tile is a new tile.
         let mut plain = tile(&p, 5100);
         plain.id = 0;
@@ -421,28 +421,28 @@ mod tests {
         // The theme styles are the looks', with a new tile's colours; the rest as it was.
         let styled = tile(&p, 5102);
         assert_eq!(looks(&styled), (TextLook::new("Headline Small", "Primary Text"), TextLook::new("Body Small", "Secondary Text")));
-        assert_eq!((styled.props.text.as_str(), styled.props.label.as_str(), styled.props.icon.as_str(), styled.props.radius), ("Inbox", "Two new", "arrow_forward_ios", 12.0));
-        assert_eq!((styled.props.fill.clone(), styled.children.len(), styled.props.style.as_str(), styled.props.subtitle_style.as_str()),
+        assert_eq!((styled.props.text().as_str(), styled.props.label().as_str(), styled.props.icon().as_str(), styled.props.radius()), ("Inbox", "Two new", "arrow_forward_ios", 12.0));
+        assert_eq!((styled.props.fill().clone(), styled.children.len(), styled.props.style().as_str(), styled.props.subtitle_style().as_str()),
             (ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]), 2, "Title Large", "Label Medium"));
         // Exported variables stay; the "color" ⚙ (now Icon Color's) goes.
         let bound = tile(&p, 5105);
         assert_eq!(bound.props.bindings.keys().map(String::as_str).collect::<Vec<_>>(), ["fill", "label", "radius", "text"]);
         // A ListTile made slidable keeps the Body Medium title it was exported with.
         let made = tile(&p, 5107);
-        assert_eq!(looks(&made), (TextLook::new("Body Medium", "Primary Text"), new.list_tile.subtitle.clone()));
-        assert_eq!((made.props.icon.as_str(), made.props.radius, made.props.color.clone()), ("arrow_forward_ios_rounded", 8.0, ColorRef::None));
+        assert_eq!(looks(&made), (TextLook::new("Body Medium", "Primary Text"), new.list_tile().subtitle.clone()));
+        assert_eq!((made.props.icon().as_str(), made.props.radius(), made.props.color().clone()), ("arrow_forward_ios_rounded", 8.0, ColorRef::None));
         // What it neither showed nor exported is a new tile's.
         let hidden = tile(&p, 5110);
-        assert_eq!(looks(&hidden), (TextLook::new("Body Medium", "Primary Text"), new.list_tile.subtitle.clone()));
-        assert_eq!((hidden.props.list_tile.dense, hidden.props.list_tile.content_padding, hidden.props.list_tile.radius), (false, None, None));
-        assert_eq!((hidden.props.spec.get("leading_icon"), hidden.props.icon_size, hidden.props.color.clone()), (None, 24.0, ColorRef::None));
+        assert_eq!(looks(&hidden), (TextLook::new("Body Medium", "Primary Text"), new.list_tile().subtitle.clone()));
+        assert_eq!((hidden.props.list_tile().dense, hidden.props.list_tile().content_padding, hidden.props.list_tile().radius), (false, None, None));
+        assert_eq!((hidden.props.spec.get("leading_icon"), hidden.props.icon_size(), hidden.props.color().clone()), (None, 24.0, ColorRef::None));
         assert!(hidden.props.bindings.is_empty(), "{:?}", hidden.props.bindings);
         // The built-in action's icon and colour stay for extra::upgrade_slidable_tiles.
         let legacy = tile(&p, 5112);
-        assert_eq!((legacy.props.icon.as_str(), legacy.props.color.clone(), legacy.children.len()), ("archive", ColorRef::theme("Primary"), 0));
+        assert_eq!((legacy.props.icon().as_str(), legacy.props.color().clone(), legacy.children.len()), ("archive", ColorRef::theme("Primary"), 0));
         // A ListTile is left as it was.
         let list_tile = tile(&p, 5113);
-        assert_eq!((list_tile.kind, list_tile.props.list_tile.title.size, list_tile.props.spec.get("leading_icon").map(String::as_str)), (Kind::ListTile, 18.0, Some("home")));
+        assert_eq!((list_tile.kind, list_tile.props.list_tile().title.size, list_tile.props.spec.get("leading_icon").map(String::as_str)), (Kind::ListTile, 18.0, Some("home")));
         // In a component too.
         assert_eq!(looks(&tile(&p, 5114)), (TextLook::new("Title Medium", "Primary Text"), TextLook::new("Label Small", "Secondary Text")));
         // Saved in format 3 and opened again, the same project; saved again, the same bytes.
@@ -475,17 +475,17 @@ mod tests {
         let mut tile = Node::new(Kind::ListTile);
         tile.kind = Kind::SlidableListTile;
         tile.children = vec![Node::new(Kind::SlidableActionWidget)];
-        tile.props.style = "Headline Small".into();
-        tile.props.subtitle_style = "Body Small".into();
-        tile.props.list_tile.dense = true;
+        *tile.props.style_mut() = "Headline Small".into();
+        *tile.props.subtitle_style_mut() = "Body Small".into();
+        tile.props.list_tile_mut().dense = true;
         tile.props.spec.insert("leading_icon".into(), "home".into());
         old.pages[0].root.children.push(tile);
         let mut v = serde_json::to_value(&old).unwrap();
         v.as_object_mut().unwrap().remove("format_version");
         let p = project_from_value(v).unwrap();
         let n = &p.pages[0].root.children[0];
-        assert_eq!((n.props.list_tile.title.clone(), n.props.list_tile.subtitle.clone()), (TextLook::new("Headline Small", "Primary Text"), TextLook::new("Body Small", "Secondary Text")));
-        assert_eq!((n.props.list_tile.dense, n.props.spec.get("leading_icon"), n.props.style.as_str()), (false, None, "Title Large"));
+        assert_eq!((n.props.list_tile().title.clone(), n.props.list_tile().subtitle.clone()), (TextLook::new("Headline Small", "Primary Text"), TextLook::new("Body Small", "Secondary Text")));
+        assert_eq!((n.props.list_tile().dense, n.props.spec.get("leading_icon"), n.props.style().as_str()), (false, None, "Title Large"));
         assert_eq!(two.format_version, p.format_version);
     }
 }
