@@ -126,7 +126,11 @@ pub(crate) fn outline(n: &Node, depth: usize, out: &mut String) {
 }
 
 fn id(a: &Value, k: &str) -> Result<u64, String> {
-    a.get(k).and_then(|x| x.as_u64()).ok_or(format!("{k} is missing"))
+    match a.get(k) {
+        None | Some(Value::Null) => Err(format!("{k} is missing")),
+        Some(x) => x.as_u64().or_else(|| x.as_str().and_then(|t| t.trim().trim_start_matches('#').parse().ok()))
+            .ok_or(format!("{k} must be a widget's id, a whole number ≥ 0 (get_page_dart with outline: true lists them), not {x}")),
+    }
 }
 
 fn s<'a>(a: &'a Value, k: &str) -> &'a str {
@@ -135,6 +139,12 @@ fn s<'a>(a: &'a Value, k: &str) -> &'a str {
 
 /// Run one tool against the project in `dir`.
 pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
+    // A page given by its id (`page: 110`) was read as no page at all ("no page or component named ").
+    let mut a = a.clone();
+    if let Some(page) = a.get_mut("page").filter(|v| v.is_number()) {
+        *page = Value::String(page.to_string());
+    }
+    let a = &a;
     let mut p = load(dir)?;
     let before = p.clone();
     let mut after = String::new();
@@ -230,7 +240,7 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
                 .ok_or(format!("{kind:?} isn't described in the registry yet: its props are the stored fields get_page shows"));
         }
         "get_widget_code" => {
-            let wid = a.get("widget_id").and_then(|x| x.as_u64()).ok_or("widget_id is missing")?;
+            let wid = id(a, "widget_id")?;
             let n = find_mut(root_mut(&mut p, s(a, "page"))?, wid).ok_or(format!("no widget #{wid} on that page"))?.clone();
             return Ok(crate::codegen::widget_code(&p, &n));
         }
@@ -289,6 +299,16 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
     Ok(format!("{out}. The builder shows it after this turn.{after}"))
 }
 
+/// `call`, a panic in it said as the tool's error: the server stays up for the agent's next call (a panic used to end
+/// the process, and every later tool call of the turn failed). Nothing is written by a call that panics: the project
+/// file is saved last.
+fn call_guarded(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| call(dir, name, a))).unwrap_or_else(|e| {
+        let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+        Err(format!("FlowCraft failed on this call ({why}); nothing was changed. Please report it; try another way meanwhile."))
+    })
+}
+
 /// Serve MCP over stdin/stdout until the agent closes it.
 pub fn serve(dir: &Path) {
     let stdin = std::io::stdin();
@@ -307,7 +327,7 @@ pub fn serve(dir: &Path) {
             "tools/call" => {
                 let name = msg.pointer("/params/name").and_then(|x| x.as_str()).unwrap_or("");
                 let args = msg.pointer("/params/arguments").cloned().unwrap_or(json!({}));
-                match call(dir, name, &args) {
+                match call_guarded(dir, name, &args) {
                     Ok(t) => json!({ "content": [{ "type": "text", "text": t }] }),
                     Err(e) => json!({ "content": [{ "type": "text", "text": e }], "isError": true }),
                 }
@@ -333,6 +353,46 @@ pub fn claude_config(exe: &Path, dir: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The tools' odd inputs (chasse aux bugs): each refused with a message that says why, nothing written; or read
+    /// as meant (a page by its id).
+    #[test]
+    fn odd_inputs_are_refused_with_a_reason() {
+        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-odd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::ai_builder::write_project_file(&dir, &crate::model::Project::blank("Odd")).unwrap();
+        let before = std::fs::read_to_string(file(&dir)).unwrap();
+        let refused = |name: &str, a: Value| call(&dir, name, &a).unwrap_err();
+        // Names the generated code can't use (`FFAppState().class`, `String get  => _;`, two fields `a`).
+        assert!(refused("update_app_state", json!({ "name": "class", "type": "String" })).contains("« class » is a word Dart keeps for itself"));
+        assert!(refused("update_app_state", json!({ "name": " ", "type": "String" })).contains("has no name"));
+        assert!(refused("create_data_type", json!({ "name": "", "fields": [] })).contains("needs a name"));
+        assert!(refused("create_data_type", json!({ "name": "T", "fields": [{ "name": "a", "type": "String" }, { "name": "a", "type": "Integer" }] })).contains("two fields are named « a »"));
+        // A page whose name another page has.
+        let home = load(&dir).unwrap().pages[0].clone();
+        assert!(refused("add_page", json!({ "name": home.name })).contains("conflicts with"));
+        // A widget's id that can't be one.
+        assert!(refused("get_widget_code", json!({ "page": home.name, "widget_id": -1 })).contains("whole number ≥ 0"));
+        // A child its parent can't hold (a Text under a Text), inserted or moved there.
+        let text = load(&dir).unwrap().pages[0].root.id;
+        call(&dir, "insert_widget", &json!({ "page": home.name, "widget": { "kind": "Text" } })).unwrap();
+        let p = load(&dir).unwrap();
+        let first = p.pages[0].root.children[0].id;
+        assert!(refused("insert_widget", json!({ "page": home.name, "parent_id": first, "widget": { "kind": "Text" } })).contains("does not accept children"));
+        call(&dir, "insert_widget", &json!({ "page": home.name, "widget": { "kind": "Text" } })).unwrap();
+        let second = load(&dir).unwrap().pages[0].root.children[1].id;
+        assert!(refused("move_widget", json!({ "page": home.name, "widget_id": second, "parent_id": first })).contains("does not accept children"));
+        // A page given by its id.
+        assert!(call(&dir, "get_page_dart", &json!({ "page": home.id })).unwrap().contains(&home.name));
+        assert_ne!(text, 0);
+        // What was refused wrote nothing: the file holds only the two Texts inserted.
+        let after = load(&dir).unwrap();
+        assert_eq!(after.app_state.len(), 0);
+        assert_eq!(after.data_types.len(), 0);
+        assert_eq!(after.pages.len(), 1);
+        assert_ne!(std::fs::read_to_string(file(&dir)).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn tools_edit_the_project() {

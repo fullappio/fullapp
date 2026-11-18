@@ -89,6 +89,97 @@ pub fn reference_errors(p: &Project) -> Vec<Diagnostic> {
     let mut v = code_expression_errors(p);
     v.extend(missing_variable_errors(p));
     v.extend(unknown_icon_errors(p));
+    v.extend(variable_name_errors(p));
+    let error = package_name_error(&p.package_name)
+        .or_else(|| {
+            // The dependencies the app needs (the generator leaves out one named like the package, whose imports
+            // then failed: a package named "provider").
+            let mut other = p.clone();
+            other.package_name.clear();
+            crate::project_settings::detected_dependencies(&other).iter().any(|d| d.name == p.package_name)
+                .then_some("the app depends on a package of this name: choose another in Settings › General")
+        });
+    if let Some(error) = error {
+        v.push(Diagnostic { severity: Severity::Error, message: format!("Package name « {} »: {error}", p.package_name), at: None, blocks_export: true });
+    }
+    v
+}
+
+/// Why pub refuses a package name (pubspec.yaml's `name:`), the export of which then didn't build: `flutter pub get`
+/// failed on "My-App", "123abc", "class" or "flutter".
+pub fn package_name_error(name: &str) -> Option<&'static str> {
+    let valid_chars = name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if name.is_empty() {
+        Some("the project has no package name: set one in Settings › General (lowercase letters, digits and _, e.g. my_app)")
+    } else if !valid_chars {
+        Some("a package name is lowercase letters, digits and _, starting with a letter (e.g. my_app): change it in Settings › General")
+    } else if DART_RESERVED.contains(&name) || ["flutter", "flutter_test", "flutter_localizations", "flutter_web_plugins", "flutter_driver", "integration_test", "dart"].contains(&name) {
+        Some("this name is a Dart word or one of Flutter's own packages: choose another in Settings › General")
+    } else {
+        None
+    }
+}
+
+/// Dart's reserved words: no field, getter or parameter may take one of them.
+const DART_RESERVED: &[&str] = &["assert", "break", "case", "catch", "class", "const", "continue", "default", "do", "else", "enum",
+    "extends", "false", "final", "finally", "for", "if", "in", "is", "new", "null", "rethrow", "return", "super", "switch", "this",
+    "throw", "true", "try", "var", "void", "while", "with"];
+
+/// What is wrong with a variable's name for the generated code, after where it is (" « x »: … ", ": …"); None when it
+/// can be used.
+pub fn variable_name_problem(name: &str) -> Option<String> {
+    let dart = crate::codegen::camel(name);
+    if dart.is_empty() {
+        Some(": a variable has no name: name it (letters, digits, _)".into())
+    } else if dart.starts_with(|c: char| c.is_ascii_digit()) {
+        Some(format!(" « {name} »: a name can't start with a digit: rename it"))
+    } else if DART_RESERVED.contains(&dart.as_str()) {
+        Some(format!(" « {name} »: « {dart} » is a word Dart keeps for itself: rename it"))
+    } else {
+        None
+    }
+}
+
+/// The variables of the project whose generated names can't compile: no name (app state's `String get  => _;`), a
+/// word Dart keeps for itself (`FFAppState().class`), or two of one list with the same Dart name (a data type with
+/// two fields `a`). The editor's panels refuse such names, but the agent's tools, an import or a file edited
+/// elsewhere could still give them, and the export wrote an app that didn't compile.
+fn variable_name_errors(p: &Project) -> Vec<Diagnostic> {
+    use crate::model::Variable;
+    let mut v = vec![];
+    let check = |v: &mut Vec<Diagnostic>, what: &str, list: &[Variable], at: Option<(u64, u64)>| {
+        let mut seen = std::collections::HashSet::new();
+        for var in list {
+            let dart = crate::codegen::camel(&var.name);
+            let message = if let Some(problem) = variable_name_problem(&var.name) {
+                format!("{what}{problem}")
+            } else if !seen.insert(dart.clone()) {
+                format!("{what} « {} »: another one has the same name in the code (« {dart} »): rename one of them", var.name)
+            } else {
+                continue;
+            };
+            v.push(Diagnostic { severity: Severity::Error, message, at, blocks_export: true });
+        }
+    };
+    check(&mut v, "App State", &p.app_state, None);
+    check(&mut v, "Constants", &p.constants, None);
+    for pg in &p.pages {
+        check(&mut v, "Page Parameters", &pg.params, Some((pg.id, 0)));
+        check(&mut v, "Page State", &pg.state, Some((pg.id, 0)));
+    }
+    for c in &p.components {
+        check(&mut v, "Component Parameters", &c.root.inspector.component_parameters, Some((c.id, 0)));
+        check(&mut v, "Component State", &c.root.inspector.component_state, Some((c.id, 0)));
+    }
+    let mut types = std::collections::HashSet::new();
+    for d in &p.data_types {
+        let dart = crate::codegen::pascal(&d.name);
+        if d.name.trim().is_empty() || !types.insert(dart.clone()) {
+            let message = if d.name.trim().is_empty() { "Data Types: a data type has no name: name it".to_string() } else { format!("Data Types « {} »: another one has the same name in the code (« {dart} »): rename one of them", d.name) };
+            v.push(Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true });
+        }
+        check(&mut v, &format!("Data type {} › field", d.name), &d.fields, None);
+    }
     v
 }
 
@@ -187,6 +278,26 @@ pub fn describe(p: &Project, d: &Diagnostic) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// pubspec.yaml's `name:` is the project's package name: one pub refuses ("My-App", "123abc", "class", "flutter", a
+    /// package the app uses) passed the export, and `flutter pub get` failed. A name made from the project's name is
+    /// always one pub takes.
+    #[test]
+    fn a_package_name_pub_refuses_blocks_the_export() {
+        for name in ["", "My-App", "123abc", "été", "my app", "class", "flutter", "provider"] {
+            let mut p = crate::model::Project::blank("Package");
+            p.package_name = name.into();
+            let groups = export_groups(&p);
+            assert!(groups.iter().flatten().any(|e| e.starts_with(&format!("Package name « {name} »"))), "{name}: {groups:?}");
+        }
+        let mut p = crate::model::Project::blank("Package");
+        p.package_name = "my_shop_2".into();
+        assert!(export_groups(&p).iter().all(|g| g.is_empty()));
+        for (project, package) in [("123 Shop", "app_123_shop"), ("Class", "class_app"), ("Flutter", "flutter_app"), ("Été 2026", "t__2026"), ("My Shop", "my_shop")] {
+            assert_eq!(crate::model::package_for(project), package);
+            assert!(package_name_error(package).is_none(), "{package}");
+        }
+    }
 
     /// An action that runs an action block that doesn't exist was exported as an empty function, without a word; it
     /// is an error now, as an action without its custom code is.

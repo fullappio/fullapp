@@ -1343,32 +1343,8 @@ fn collaboration(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
                         .ok()
                         .and_then(|s| crate::model::project_from_json(&s).ok());
                     match incoming {
-                        Some(mut incoming) => {
-                            // Imported copies get fresh IDs; remap internal page navigation as well.
-                            crate::model::bump_ids(p);
-                            let mut page_ids = BTreeMap::new();
-                            for page in &incoming.pages {
-                                page_ids.insert(page.id, new_id());
-                            }
-                            let mut component_ids = BTreeMap::new();
-                            for component in &incoming.components {
-                                component_ids.insert(component.id, new_id());
-                            }
-                            for page in &mut incoming.pages {
-                                page.id = page_ids[&page.id];
-                                page.name = format!("{} (shared)", page.name);
-                                page.route = format!("/shared_{}", page.id);
-                                remap_node(&mut page.root, &page_ids, &component_ids);
-                            }
-                            for component in &mut incoming.components {
-                                component.id = component_ids[&component.id];
-                                component.name =
-                                    format!("{}Shared{}", component.name, component.id);
-                                remap_node(&mut component.root, &page_ids, &component_ids);
-                            }
-                            let count = incoming.pages.len();
-                            p.pages.extend(incoming.pages);
-                            p.components.extend(incoming.components);
+                        Some(incoming) => {
+                            let count = import_shared(p, incoming);
                             message(ui,format!("Imported {count} pages as copies. Existing pages were preserved."));
                         }
                         None => message(ui, "This file is not a valid project."),
@@ -1633,40 +1609,65 @@ fn add_users_dialog(p: &mut Project, ctx: &egui::Context) {
     ctx.data_mut(|d| if close { d.remove::<(String, String)>(id); } else { d.insert_temp(id, (email, role)); });
 }
 
-fn remap_node(node: &mut Node, pages: &BTreeMap<u64, u64>, components: &BTreeMap<u64, u64>) {
-    node.id = new_id();
-    // Serialize references once so new action kinds and nested branches remain covered.
-    fn rewrite(value: &mut Value, pages: &BTreeMap<u64, u64>, components: &BTreeMap<u64, u64>) {
-        match value {
-            Value::Object(map) => {
-                for (key, value) in map {
-                    if let Some(id) = value.as_u64() {
-                        if key == "page" {
-                            if let Some(next) = pages.get(&id) {
-                                *value = json!(next);
-                            }
-                        } else if key == "component" {
-                            if let Some(next) = components.get(&id) {
-                                *value = json!(next);
-                            }
-                        }
-                    }
-                    rewrite(value, pages, components);
-                }
-            }
-            Value::Array(array) => {
-                for value in array {
-                    rewrite(value, pages, components)
-                }
-            }
-            _ => {}
-        }
+/// "Import pages and components from a shared project": copies of its pages and components with fresh ids, their
+/// references to each other (navigation, component instances) following them; the project's own stay. Their names are
+/// made unique as the export needs them ("Home (shared)" was refused by the export: a page name is an identifier).
+/// The number of pages imported.
+pub(crate) fn import_shared(p: &mut Project, mut incoming: Project) -> usize {
+    crate::model::bump_ids(p);
+    crate::model::bump_ids(&incoming);
+    let page_ids: BTreeMap<u64, u64> = incoming.pages.iter().map(|page| (page.id, new_id())).collect();
+    let component_ids: BTreeMap<u64, u64> = incoming.components.iter().map(|c| (c.id, new_id())).collect();
+    let count = incoming.pages.len();
+    for mut page in std::mem::take(&mut incoming.pages) {
+        page.id = page_ids[&page.id];
+        page.name = crate::document_names::unique(p, &format!("{}Shared", page.name), "SharedPage", true);
+        page.route = crate::model::route_for(&page.name);
+        remap_node(&mut page.root, &page_ids, &component_ids);
+        let mut on_load = serde_json::to_value(&page.on_load).unwrap_or_default();
+        remap_value(&mut on_load, &page_ids, &component_ids);
+        if let Ok(actions) = serde_json::from_value(on_load) { page.on_load = actions; }
+        p.pages.push(page);
     }
-    let mut data = serde_json::to_value(&*node).unwrap();
-    rewrite(&mut data, pages, components);
-    *node = serde_json::from_value(data).unwrap();
-    for child in &mut node.children {
-        remap_node(child, pages, components);
+    for mut component in std::mem::take(&mut incoming.components) {
+        component.id = component_ids[&component.id];
+        component.name = crate::document_names::unique(p, &format!("{}Shared", component.name), "SharedComponent", false);
+        remap_node(&mut component.root, &page_ids, &component_ids);
+        p.components.push(component);
+    }
+    count
+}
+
+/// A page's or a component's id under "page" / "component", as a number (a component instance) or as the text of an
+/// action's field (Navigate To's `page: "12"`, which wasn't followed), replaced by its copy's.
+fn remap_value(value: &mut Value, pages: &BTreeMap<u64, u64>, components: &BTreeMap<u64, u64>) {
+    match value {
+        Value::Object(map) => {
+            for (key, value) in map {
+                let ids = match key.as_str() { "page" => Some(pages), "component" => Some(components), _ => None };
+                let id = value.as_u64().or_else(|| value.as_str().and_then(|s| s.parse().ok()));
+                match (ids, id) {
+                    (Some(ids), Some(id)) if ids.contains_key(&id) => {
+                        *value = if value.is_string() { json!(ids[&id].to_string()) } else { json!(ids[&id]) };
+                    }
+                    _ => remap_value(value, pages, components),
+                }
+            }
+        }
+        Value::Array(array) => array.iter_mut().for_each(|v| remap_value(v, pages, components)),
+        _ => {}
+    }
+}
+
+fn remap_node(node: &mut Node, pages: &BTreeMap<u64, u64>, components: &BTreeMap<u64, u64>) {
+    // Fresh ids for the whole tree, references to other widgets following (cloned_fresh), then the pages' and
+    // components' ids through the JSON (every action kind and nested branch covered). A tree that doesn't read back
+    // (it can't happen with the model's own JSON) is kept with its references as they were, rather than a panic.
+    *node = node.cloned_fresh();
+    let mut data = serde_json::to_value(&*node).unwrap_or_default();
+    remap_value(&mut data, pages, components);
+    if let Ok(n) = serde_json::from_value(data) {
+        *node = n;
     }
 }
 
@@ -2083,6 +2084,33 @@ class SupaFlow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// "Import pages and components from a shared project": the pages came as "Home (shared)", a name the export
+    /// refuses (the project no longer exported), and a Navigate To between them kept the shared project's page id
+    /// (the catalogue's action holds it as text). Imported twice, the names stay unique; the project exports.
+    #[test]
+    fn shared_pages_import_as_pages_the_export_takes() {
+        let mut shared = crate::model::project_from_template("Travel App", "Shared");
+        let (first, second) = (shared.pages[0].id, shared.pages[1].id);
+        let mut go = crate::actions::new_call(crate::actions::def("navigate_to").unwrap());
+        go.params.insert("page".into(), second.to_string());
+        shared.pages[0].on_load = vec![crate::model::Action::Do(go)];
+        let mut p = Project::blank("Mine");
+        let before = p.pages.len();
+        assert_eq!(import_shared(&mut p, shared.clone()), shared.pages.len());
+        import_shared(&mut p, shared.clone());
+        assert_eq!(p.pages.len(), before + 2 * shared.pages.len());
+        let names: std::collections::HashSet<_> = p.pages.iter().map(|pg| pg.name.clone()).collect();
+        assert_eq!(names.len(), p.pages.len(), "{names:?}");
+        assert!(crate::document_names::project_errors(&p).is_empty(), "{:?}", crate::document_names::project_errors(&p));
+        // The copy of the first page goes to the copy of the second.
+        let copy = &p.pages[before];
+        let crate::model::Action::Do(call) = &copy.on_load[0] else { panic!() };
+        let target: u64 = call.get("page").parse().unwrap();
+        assert!(target != second && target != first && p.page(target).is_some_and(|pg| pg.name.starts_with(&shared.pages[1].name)), "{target}");
+        assert!(crate::diagnostics::export_groups(&p).iter().all(|g| g.is_empty()), "{:?}", crate::diagnostics::export_groups(&p));
+    }
+
     fn scratch(name: &str) -> std::path::PathBuf {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("target/test-scratch/project-setup")

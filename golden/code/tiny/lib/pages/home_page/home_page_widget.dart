@@ -50,7 +50,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
     for (final node in _ffFocus.values) { node.addListener(_ffVariableChanged); }
     SchedulerBinding.instance.addPostFrameCallback((_) async {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      if (null == true) {
+      if ((null as bool?) == true /* check with no value */) {
       }
     });
   }
@@ -81,7 +81,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
         FFAnimatedWidget(id: '116', effects: [<String, dynamic>{'effect': 'Fade', 'trigger': 0, 'curve': 'Ease In Out', 'duration': 600.0, 'delay': 0.0, 'originalUnits': true, 'begin': 0.0, 'end': 1.0}], options: (jsonDecode('[{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true},{"looping":false,"reverse":false,"hide_before":false,"apply_same":false,"apply_initial":true}]') as List), child:
           InkWell(
             onTap: () async {
-              if (null == true) {
+              if ((null as bool?) == true /* check with no value */) {
               }
             },
             child:

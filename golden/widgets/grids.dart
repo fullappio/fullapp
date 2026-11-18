@@ -216,6 +216,7 @@ primary: false,
                 children: (() {
                   final items9709 = ((FFAppState().items) as List? ?? const []);
                   return List<Widget>.generate(items9709.length, (itemIndex) {
+                    // ignore: unused_local_variable
                     final item = items9709[itemIndex];
                     return [
                       Text('Hello World',
@@ -274,6 +275,7 @@ primary: false,
                   children: (() {
                     final items9711 = ((FFAppState().items) as List? ?? const []);
                     return List<Widget>.generate(items9711.length, (itemIndex) {
+                      // ignore: unused_local_variable
                       final item = items9711[itemIndex];
                       return [
                         Text('Hello World',
@@ -350,6 +352,7 @@ cacheExtent: 100.0,
                   (() {
                     final items9754 = ((FFAppState().items) as List? ?? const []);
                     return List<Widget>.generate(items9754.length, (itemIndex) {
+                      // ignore: unused_local_variable
                       final item = items9754[itemIndex];
                       return [
                         Text('Hello World',

@@ -16,7 +16,7 @@ class CardMediaListWidget extends StatefulWidget {
   final String? mediaType;
   final bool? job;
   final String? vocalID;
-  final dynamic? output;
+  final dynamic output;
   final String? image;
   final String? vocalType;
   final double? progress;

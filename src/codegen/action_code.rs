@@ -9,19 +9,25 @@ impl Gen<'_> {
         if top {
             crate::actions::OUTPUT_NAMES.with(|m| *m.borrow_mut() = Some(crate::actions::numbered_outputs(actions)));
         }
+        let start = self.out.len();
         self.flow_actions(ind, actions);
         if top {
             crate::actions::OUTPUT_NAMES.with(|m| *m.borrow_mut() = None);
+            let flow = unread_outputs_allowed(&self.out[start..]);
+            self.out.truncate(start);
+            self.out.push_str(&flow);
         }
     }
 
     fn flow_actions(&mut self, ind: usize, actions: &[Action]) {
         for a in actions {
             match a {
-                Action::NavigateTo { page } => {
-                    let name = self.project.page(*page).map(|p| p.name.clone()).unwrap_or("HomePage".into());
-                    self.line(ind, &format!("context.pushNamed({}Widget.routeName);", pascal(&name)));
-                }
+                // A page that doesn't exist (deleted) was `HomePageWidget`, which didn't compile in a project without
+                // a HomePage; it is said like the catalogue's Navigate To without a page.
+                Action::NavigateTo { page } => match self.project.page(*page) {
+                    Some(p) => self.line(ind, &format!("context.pushNamed({}Widget.routeName);", pascal(&p.name))),
+                    None => self.line(ind, "// Navigate To: no page selected"),
+                },
                 Action::NavigateBack => self.line(ind, "context.safePop();"),
                 Action::ShowSnackBar { message, millis } => {
                     self.line(ind, "ScaffoldMessenger.of(context).hideCurrentSnackBar();");
@@ -126,4 +132,38 @@ impl Gen<'_> {
             }
         }
     }
+}
+
+/// A flow's Dart with `// ignore: unused_local_variable` above each local it declares and never reads: an action's
+/// output nobody uses yet (Action Output Variable Name set, nothing reading it) was an analyzer warning in every app
+/// that had one (FlutterFlow keeps outputs in the page's model, where an unread one isn't a warning).
+pub(crate) fn unread_outputs_allowed(flow: &str) -> String {
+    static DECLARATION: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^(\s*)(?:final|var|(?:[A-Z]\w*|bool|int|double|num|dynamic)(?:<[^=;]*>)?\??)\s+([a-z_]\w*)\s*(?:=[^=>].*|;)$").unwrap()
+    });
+    if !flow.lines().any(|l| DECLARATION.is_match(l)) {
+        return flow.to_string();
+    }
+    let lines: Vec<&str> = flow.lines().collect();
+    let mut out = String::with_capacity(flow.len() + 64);
+    for (i, line) in lines.iter().enumerate() {
+        if let Some(c) = DECLARATION.captures(line) {
+            // Read: named after its declaration (a local doesn't exist before; a lambda's own `rows` earlier isn't
+            // it), not as a member (`response.paymentId`) nor as the target of an assignment (`x = …`).
+            // A line whose lambda takes a parameter of that name (`(paymentId) => out = paymentId`) reads its own.
+            let name = regex::Regex::new(&format!(r"(?:^|[^.\w$]){}\b(\s*=[^=>])?", regex::escape(&c[2]))).unwrap();
+            let parameter = regex::Regex::new(&format!(r"[(,]\s*{}\s*[,)]\s*(?:=>|\{{|async)", regex::escape(&c[2]))).unwrap();
+            let read = lines[i + 1..].iter().any(|l| !parameter.is_match(l) && name.captures_iter(l).any(|m| m.get(1).is_none()));
+            if !read {
+                out.push_str(&c[1]);
+                out.push_str("// ignore: unused_local_variable\n");
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    if !flow.ends_with('\n') {
+        out.pop();
+    }
+    out
 }

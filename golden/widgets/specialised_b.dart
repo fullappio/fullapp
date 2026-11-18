@@ -267,6 +267,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             ),
             FFButtonWidget(
               onPressed: () async {
+                // ignore: unused_local_variable
                 final formValid = _ffFormKeys['9001']?.currentState?.validate() ?? false;
               },
               text: 'Button',
@@ -644,6 +645,7 @@ safeSetState(() { _ffValues['90031'] = v; });
                 (() {
                   final items9505 = ((FFAppState().names) as List? ?? const []).take(2).toList();
                   return List<Widget>.generate(items9505.length, (nameIndex) {
+                    // ignore: unused_local_variable
                     final name = items9505[nameIndex];
                     return [
                       Text('Card',
