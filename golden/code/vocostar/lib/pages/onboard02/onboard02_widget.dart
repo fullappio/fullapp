@@ -136,6 +136,7 @@ class _Onboard02WidgetState extends State<Onboard02Widget> {
                         (() {
                           final items539 = ((FFAppState().appQuestions) as List? ?? const []);
                           return List<Widget>.generate(items539.length, (appQuestionIndex) {
+                            // ignore: unused_local_variable
                             final appQuestion = items539[appQuestionIndex];
                             return [
                               Column(

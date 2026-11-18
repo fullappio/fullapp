@@ -108,6 +108,7 @@ safeSetState(() { _ffValues['242'] = v; });
                     children: (() {
                       final items252 = ((FFAppState().appVocals) as List? ?? const []);
                       return List<Widget>.generate(items252.length, (vocalIndex) {
+                        // ignore: unused_local_variable
                         final vocal = items252[vocalIndex];
                         return [
                           CardVocalMediaWidget(file: (widget.vid ?? 'id'), mediaType: (widget.type ?? ''), vocalAuUn: '', vocalID: '', vocalImage: '', vocalName: ''),
