@@ -1031,8 +1031,12 @@ Ordre (du plus utilisé et du plus structurant au plus rare) :
     inséré sans largeur ni hauteur reçoit Fill / Fill, `cross_axis` Start, etc.
   - **Étape suivante, séparée** : supprimer le `Props` commun en mémoire (props par type, rangées par le registre),
     avec sa propre étape de format.
-- ☐ `Gen::widget()`, `extra_widget()`, la table `spec` et l'ancien `Props` sont supprimés.
-- ☐ `codegen.rs` ne garde que l'assemblage des fichiers (main, thème, état, pubspec…), découpé en modules.
+- ☑ `Gen::widget()`, `extra_widget()` et la table `spec` sont supprimés : l'export passe uniquement par le registre
+  (chantier G, fusion 75c4ab3). ◐ Le struct `Props` commun est allégé (format 5 : chaque widget ne garde que les
+  champs de son type ; widget 6–10 Ko → 2–4 Ko en mémoire ; medica 2 356 → 977 Ko sur disque) ; son remplacement par
+  des props par type est en cours (chantier H).
+- ☑ `codegen.rs` ne garde que l'assemblage des fichiers, découpé en `src/codegen/` (14 modules, −5 223 lignes ;
+  chantier G).
 - Portes : T1 à T5 après chaque famille.
 
 ### Format 3 (17/11)
@@ -1322,22 +1326,37 @@ de l'agent pour ces tuiles sont celles de la ListTile (`titleStyle` / `subtitleS
   `flutter test` : tests unitaires des boîtes seulement) ; contenu réservé d'un composant dessiné avec le runtime de
   la page ; cartes de derrière d'une SwipeableStack et face arrière d'une FlippableCard non transformées ; StickyHeader
   sans vue défilante au-dessus : erreur de l'app non montrée.
-- ☐ Étape 8 (interrupteur allumé par défaut, ancien moteur retiré).
+- ☑ **Étape 7, suite : contenu réservé** (chantier B, 18/11, conception § 3.18) : le contenu des widgets de paquets
+  (Markdown, HTML, Barcode avec les vrais codes, Chart porté de fl_chart 1.0.0, Calendar, tables, Lottie, embeds…)
+  est construit et dessiné par le nouveau moteur ; cartes de derrière d'une SwipeableStack et face arrière d'une
+  FlippableCard au repos ; StickyHeader sans vue défilante : erreur hachurée et diagnostiquée ; contenu d'un composant
+  avec le runtime de l'instance ; réseau factice au banc (images et Lottie réseau, AudioPlayer). Pixels de la famille 7 :
+  90,1 → 98,5. Hors banc d'images (ni navigateur ni bibliothèque native sous `flutter test`) : vidéo, YouTube, WebView,
+  Google Map, PDF, Rive, shaders ; leurs boîtes sont vérifiées par des tests unitaires.
+- ☑ **Étape 8** (chantier A puis E, 18/11, § 3.19) : le canevas exact est le seul canevas (éditeur, aperçu, captures,
+  vignettes, `--layout-dump`, T6) ; interrupteur « Exact Layout », ancien moteur de mise en page, pont et ancien dessin
+  supprimés (≈ −6 000 lignes, `render.rs` 2 220 → 595 lignes) ; Scroll To et molette, polices Google téléchargées sans
+  rien bloquer. Bugs corrigés au passage : diagnostics qui retéléchargeaient les images à chaque image (18 Go dans les
+  tests), plantage en fort zoom (texture > 2048 px), tap du Slider, du RatingBar, du TabBar, du calendrier et de la
+  pagination à la mauvaise place, Scroll To Index sans effet, PaginatedDataTable sans hauteur qui faisait planter l'app
+  exportée (en Expanded comme l'original, format 4), image qui ne se charge pas montrée comme l'app, drapeaux et emoji
+  en couleur (chantier F). **État au 18/11 (8613502, Mac) : 1150 tests, T4 109/109, T5 OK, T6 boîtes 100 %
+  (976/976 sur 304 cas), pixels 99,7.**
 
 But : le canevas dessine exactement comme Flutter, à froid, sans moteur Flutter.
 
-- ☐ **Banc T6** : un petit projet Flutter (`app/golden/canvas/`) qui produit avec `flutter test` l'image de
+- ☑ **Banc T6** : un petit projet Flutter (`app/golden/canvas/`) qui produit avec `flutter test` l'image de
   chaque widget et réglage testé, avec les mêmes polices ; un outil qui compare ces images au canevas Rust et
   donne un score par widget. Premier passage sur le canevas actuel = chiffres de départ.
-- ☐ **Moteur de mise en page** : contraintes de Flutter (`BoxConstraints` : le parent donne les contraintes,
+- ☑ **Moteur de mise en page** : contraintes de Flutter (`BoxConstraints` : le parent donne les contraintes,
   l'enfant choisit sa taille, le parent le place), portées depuis le code source de Flutter : boîtes, Flex,
   Stack, Padding, Align, défilement.
-- ☐ **Texte** : mise en page avec SkParagraph via `skia-safe` (vérifier d'abord que la version de Flutter
+- ☑ **Texte** : mise en page avec SkParagraph via `skia-safe` (vérifier d'abord que la version de Flutter
   visée l'utilise aussi avec Impeller) ; mêmes polices que l'export.
-- ☐ Dessin final : rester sur egui en lui donnant les positions et les lignes de texte calculées, ou dessiner
+- ☑ Dessin final : rester sur egui en lui donnant les positions et les lignes de texte calculées, ou dessiner
   avec Skia dans une texture ; décider après un essai mesuré (mémoire, vitesse).
-- ☐ Chaque famille migrée en phase 4 reçoit son `layout()` / `paint()` exact et doit atteindre 100 % en T6.
-- ☐ Code personnalisé, paquets tiers non portés et données réelles : emplacement réservé clair.
+- ☑ Chaque famille migrée en phase 4 reçoit son `layout()` / `paint()` exact et doit atteindre 100 % en T6.
+- ☑ Code personnalisé, paquets tiers non portés et données réelles : emplacement réservé clair.
 
 ## Phase 6 · Interface Dart pour l'IA (≈ 3 à 4 semaines)
 
@@ -1510,13 +1529,21 @@ But : l'IA écrit du Dart, l'éditeur reste 100 % visuel.
 
 - ☑ Cache de génération par fichier (empreinte de la page ou du composant) ; régénération partielle (`src/gen_cache.rs`,
   fusion 66642d6).
+- ☑ **Toutes les actions exportées** (chantier D, 17-18/11) : les 94 actions de l'original écrivent du code (dont
+  Cloud Function, Supabase Edge / RPC, Delete Data, envoi de la Signature, API en continu et leur annulation, Group
+  Chat, Generate Current Page Link, et 51 actions qui n'écrivaient qu'un commentaire) ; test
+  `every_catalogue_action_exports_code` ; noms de sortie par défaut relus dans le binaire de l'original ; versions
+  exactes des paquets. Impossible hors ligne : le lien court de Generate Current Page Link (service payant hébergé par
+  FlutterFlow), qui donne l'erreur de l'original.
+- ☑ **Download Project YAMLs complet** (chantier C, 18/11) : tout le projet, relu à l'identique ; l'éditeur de YAML
+  applique tout fichier modifié.
 - ✗ Les fichiers d'aide Dart passent dans une bibliothèque `flowcraft_runtime` pour que les pages exportées
   restent courtes. **Décidé le 17/11 : non** ; l'export garde `lib/flutter_flow/` comme FlutterFlow (une bibliothèque
   à part changerait le Dart exporté et l'éloignerait de l'original).
 - ☑ Les fichiers générés ne se modifient plus : une modification à la main est signalée comme une erreur
   (le code personnalisé va dans `lib/custom_code/`) (fusion 66642d6).
 - ☐ Suppression des anciens outils MCP JSON et de la conversion de format la plus ancienne si plus utilisée.
-- ☐ Mise à jour de MECHANICS.md, INVENTORY.md, RESTE_A_FAIRE.md.
+- ◐ Mise à jour de MECHANICS.md, INVENTORY.md, RESTE_A_FAIRE.md (chantier I, en cours).
 
 ---
 
