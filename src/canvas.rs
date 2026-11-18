@@ -1063,7 +1063,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     }
     divider(ui, &mut bx);
     if bottom_btn(ui, &mut bx, "screenshot", (crate::nav_icons::glyph("photo_camera").to_string(), crate::nav_icons::font(18.0)), None, "Download screenshot") {
-        if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.png", app.editing_name()))
+        if let Some(path) = crate::file_dialog::FileDialog::new().set_file_name(format!("{}.png", app.editing_name()))
             .add_filter("PNG image", &["png"]).save_file() {
             app.canvas_capture = Some((path, screen_rect, ui.ctx().pixels_per_point()));
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));

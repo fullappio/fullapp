@@ -513,6 +513,11 @@ impl FlowApp {
                 }
                 app.selected = app.root().and_then(|r| find(r, kind));
             }
+            // Review aid: a list of the status bar's issues open ("--issues-open errors").
+            if let Some(level) = args.iter().position(|a| a == "--issues-open").and_then(|i| args.get(i + 1)) {
+                let level: u8 = if level == "warnings" { 1 } else { 2 };
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new("review_issues_open"), level));
+            }
             // Review aid: the builder's light look ("Light Mode").
             if args.iter().any(|a| a == "--builder-light") { app.dashboard.light = true; }
             if let Some(query) = args.iter().position(|a| a == "--prop-query").and_then(|i| args.get(i + 1)) {
@@ -1273,14 +1278,25 @@ impl FlowApp {
     /// one, the page or component and widget it is about. `--check-project` gives them to the AI agent.
     pub fn project_issues(p: &Project) -> Vec<(u8, String, Option<(u64, u64)>)> {
         let mut v = vec![];
-        for error in crate::inspector::project_errors(p) { v.push((2,error,None)); }
+        for (owner, node, error) in crate::inspector::widget_errors(p) { v.push((2, error, Some((owner, node)))); }
         // _orphanedChildSlotErrors (0x13f546c): a ChildSlot whose parameter is gone (crate::widgets::child_slot).
         for component in &p.components {
             for (severity, message) in crate::widgets::child_slot::orphaned(component) {
                 v.push((severity, message, None));
             }
         }
+        // On a page there is no Child Widget parameter (FlutterFlow can't place a slot there: shots/chasse-bugs/ff/C7);
+        // one an import or the agent put there is its orphaned slot.
+        for page in &p.pages {
+            page.root.walk(&mut |n| if n.kind == Kind::ChildSlot {
+                v.push((2, format!("Child Widget \"{}\" references a parameter that no longer exists. Delete this node or re-add the parameter.", n.props.label()), Some((page.id, n.id))));
+            });
+        }
         if let Some(error) = crate::sources::cloud_package_error(p) { v.push((2, error, None)); }
+        // FlutterFlow's « Data Type Setup » error (7.2.41, pp+0xf1210; seen: shots/chasse-bugs/ff/C8-11).
+        for d in &p.data_types {
+            if d.fields.is_empty() { v.push((2, format!("Data Type \"{}\" currently has no fields.", d.name), None)); }
+        }
         for agent in &p.ai_agents {
             if let Some(error) = crate::schema::agent_name_error(&agent.name) {
                 v.push((2, format!("AI Agent {}: {error}", agent.name), None));
@@ -1310,13 +1326,18 @@ impl FlowApp {
                         }
                     }
                 }
+                // FlutterFlow names the widget whose action it is ("Alert Dialog action for Button…", seen in 7.2.41:
+                // shots/chasse-bugs/ff/C4-1, C6-5), the page for a page's own actions; this said the page always.
+                let root = p.page(page).map(|pg| &pg.root).or_else(|| p.component(page).map(|c| &c.root));
+                let owner = root.and_then(|r| r.find(node)).filter(|_| node != 0).map(|n| n.display_name())
+                    .or_else(|| p.page(page).map(|pg| pg.name.clone()).or_else(|| p.component(page).map(|c| c.name.clone())))
+                    .unwrap_or_else(|| "This widget".into());
                 for msg in crate::actions::problems(a, p) {
-                    let owner = p.page(page).map(|pg| pg.name.clone()).or_else(|| p.component(page).map(|c| c.name.clone())).unwrap_or_else(|| "This widget".into());
                     v.push((2, msg.replace("{owner}", &owner), Some((page, node))));
                 }
                 match a {
                     Action::NavigateTo { page: target } if p.page(*target).is_none() => {
-                        v.push((2, "Navigate To has no page selected".into(), Some((page, node))))
+                        v.push((2, format!("Navigate action for {owner} set to page that doesn't exist."), Some((page, node))))
                     }
                     Action::UpdateAppState { variable, .. } if !vars.contains(variable.as_str()) => {
                         v.push((2, format!("Update App State uses an unknown variable \"{variable}\""), Some((page, node))))
@@ -2025,7 +2046,7 @@ impl FlowApp {
     }
 
     pub fn download_code_now(&mut self) {
-        if let Some(dir) = rfd::FileDialog::new().set_title("Choose where to save the Flutter project").pick_folder() {
+        if let Some(dir) = crate::file_dialog::FileDialog::new().set_title("Choose where to save the Flutter project").pick_folder() {
             let dir = dir.join(&self.project.package_name);
             match crate::codegen::export(&self.project, &dir) {
                 Ok(n) => self.toast(format!("Saved {n} files to {}", dir.display())),
@@ -2100,7 +2121,11 @@ impl FlowApp {
                 ui.add_space(6.0);
                 let menu_for = |ui: &mut Ui, glyph: char, label: String, color: Color32, level: u8, this: &mut FlowApp| -> egui::Response {
                     let r = ui.add(egui::Button::new((lucide(glyph, 14.0).color(color), RichText::new(label).size(12.5).color(color))).frame(false));
-                    egui::Popup::menu(&r).show(|ui| {
+                    // Review aid (`--issues-open errors|warnings`): the list shown open in a screenshot.
+                    let review = ui.ctx().data(|d| d.get_temp::<u8>(egui::Id::new("review_issues_open"))) == Some(level);
+                    let popup = egui::Popup::menu(&r);
+                    let popup = if review { popup.open(true) } else { popup };
+                    popup.show(|ui| {
                         ui.set_min_width(320.0);
                         let list: Vec<_> = issues.iter().filter(|i| i.0 == level).collect();
                         if list.is_empty() {

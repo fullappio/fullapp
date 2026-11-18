@@ -1,2 +1,2 @@
-export failed: HomePage › Column #4: Select an existing data source.
-HomePage › Barcode #124: Select an existing data source.
+export failed: HomePage › Collection not set in backend query for Column
+HomePage › Collection not set in backend query for Barcode

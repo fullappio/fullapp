@@ -63,6 +63,24 @@ pub static FILL: WidgetSpec = WidgetSpec {
 pub const IMPORT: &str = "package:material_palette/material_palette.dart";
 
 /// Whether the tree has a ShaderWrapper or a ShaderFill (its file imports `IMPORT`).
+/// The material_palette shaders the project's presets load, declared again in the app's pubspec as
+/// `packages/material_palette/shaders/<file>`. material_palette (1.6.0, the latest) declares them under `lib/shaders/`
+/// but loads them from `packages/material_palette/shaders/` (shader_definitions.dart): the asset wasn't there and every
+/// preset stopped with "failed to fetch … 404" on the web (FragmentProgram.fromAsset fails the same way elsewhere).
+/// Flutter takes a dependency's `lib/` file under that name when the app names it so.
+pub fn package_shaders(project: &crate::model::Project) -> Vec<String> {
+    let mut out = std::collections::BTreeSet::new();
+    for root in project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)) {
+        root.walk(&mut |n| {
+            if !matches!(n.kind, Kind::ShaderWrapper | Kind::ShaderFill) { return; }
+            let s = n.props.shader();
+            if s.custom && !s.asset.trim().is_empty() { return; }
+            if let Some(preset) = preset(&s.preset) { out.insert(format!("packages/material_palette/shaders/{}", preset.frag)); }
+        });
+    }
+    out.into_iter().collect()
+}
+
 pub fn uses_shaders(root: &Node) -> bool {
     root.any(&|n| matches!(n.kind, Kind::ShaderWrapper | Kind::ShaderFill))
 }
@@ -267,7 +285,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             let name = std::path::Path::new(&s.asset).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Unset".into());
             ui.label(name);
             if ui.button("…").on_hover_text(&s.asset).clicked() {
-                if let Some(file) = rfd::FileDialog::new().add_filter("Fragment shader", &["frag"]).pick_file() {
+                if let Some(file) = crate::file_dialog::FileDialog::new().add_filter("Fragment shader", &["frag"]).pick_file() {
                     s.asset = file.to_string_lossy().to_string();
                 }
             }
@@ -647,6 +665,23 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 mod tests {
     use super::*;
     use crate::model::Project;
+
+    /// The presets' shader files are declared where material_palette loads them from, once each.
+    #[test]
+    fn the_presets_shaders_are_declared_where_the_package_loads_them() {
+        let mut p = Project::blank("Shaders");
+        let mut wrap = Node::new(Kind::ShaderWrapper);
+        wrap.props.shader_mut().preset = "RIPPLE".into();
+        let twice = wrap.cloned_fresh();
+        let mut custom = Node::new(Kind::ShaderFill);
+        custom.props.shader_mut().custom = true;
+        custom.props.shader_mut().asset = "/tmp/glow.frag".into();
+        p.pages[0].root.children = vec![wrap, twice, custom];
+        assert_eq!(package_shaders(&p), vec!["packages/material_palette/shaders/ripple.frag".to_string()]);
+        let pubspec = crate::codegen::pubspec(&p).text;
+        assert!(pubspec.contains(&format!("  shaders:\n    - {}\n    - packages/material_palette/shaders/ripple.frag\n", crate::media::export_path("/tmp/glow.frag"))), "{pubspec}");
+        assert_eq!(pubspec.matches("ripple.frag").count(), 1);
+    }
 
     /// The settings' arguments as the generator writes them, one a line.
     fn lines(s: &ShaderSettings, preset: &Preset, running: Option<&str>) -> Vec<String> {

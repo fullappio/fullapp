@@ -217,3 +217,15 @@ fn every_setting_reads_back_and_survives_saving() {
     }
     assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
 }
+
+#[test]
+#[ignore = "exploration (--nocapture)"]
+fn print_prop_help() {
+    let wanted = std::env::var("FLOWCRAFT_PROPS").unwrap_or_default();
+    for spec in ALL {
+        for prop in spec.props {
+            let key = format!("{:?}.{}", spec.kind, prop.name);
+            if wanted.split(',').any(|w| w == key) { println!("{key} | {} | {}", prop.label, prop.help); }
+        }
+    }
+}

@@ -37,8 +37,10 @@ fn tree_imports(root: &Node, declared: &BTreeSet<&'static str>) -> TreeImports {
         focus: when(crate::codegen::uses_focus_border(root), "import '/flutter_flow/flutter_flow_focusable_action_detector.dart';\nimport '/flutter_flow/flutter_flow_styled_border.dart';\n".into()),
         // TextCodeGen.requiredImportsInternal (0x40a73c) and DividerCodeGen.requiredImportsInternal (0x406c60): declared by
         // the code of a Text (crate::widgets::text) or of a divider whose line isn't solid (crate::widgets::divider).
-        declared: [super::text::AUTO_SIZE_IMPORT, super::text::GRADIENT_IMPORT, super::divider::STYLED_IMPORT].into_iter()
-            .filter(|import| declared.contains(import)).map(|import| format!("import '{import}';\n")).collect(),
+        declared: [super::text::AUTO_SIZE_IMPORT, super::text::GRADIENT_IMPORT, super::divider::STYLED_IMPORT, super::container::STYLED_BORDER_IMPORT].into_iter()
+            // The focus border's imports already hold the styled border's.
+            .filter(|import| declared.contains(import) && !(*import == super::container::STYLED_BORDER_IMPORT && crate::codegen::uses_focus_border(root)))
+            .map(|import| format!("import '{import}';\n")).collect(),
         // ShaderWrapperCodeGen.requiredImportsInternal (0x40a0dc): crate::widgets::shader.
         shader: when(super::shader::uses_shaders(root), format!("import '{}';\n", super::shader::IMPORT)),
         // PaginatedDataTableCodeGen.requiredImportsInternal (0x409aa8).
@@ -91,6 +93,8 @@ pub fn files(project: &Project) -> Vec<CodeFile> {
     }
     if roots(project).any(crate::codegen::uses_focus_border) {
         v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_focusable_action_detector.dart".into(), text: include_str!("../flutter_flow_focusable_action_detector.dart").into() });
+    }
+    if roots(project).any(|root| crate::codegen::uses_focus_border(root) || super::container::uses_styled_border(root)) {
         v.push(CodeFile { path: "lib/flutter_flow/flutter_flow_styled_border.dart".into(), text: include_str!("../flutter_flow_styled_border.dart").into() });
     }
     if roots(project).any(super::list_view::imports_scroll_direction) {

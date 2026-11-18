@@ -980,7 +980,7 @@ pub(crate) fn field(app: &mut FlowApp, ui: &mut Ui, fd: &Field) {
                 let shown = if v.is_empty() { "No file".to_string() } else { std::path::Path::new(&v).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or(v.clone()) };
                 ui.label(RichText::new(shown).color(if v.is_empty() { MUTED } else { TEXT }));
                 if ui.button("Choose…").clicked() {
-                    if let Some(f) = rfd::FileDialog::new().pick_file() {
+                    if let Some(f) = crate::file_dialog::FileDialog::new().pick_file() {
                         p.settings.insert(fd.key.into(), f.display().to_string());
                     }
                 }

@@ -29,8 +29,21 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 };
 
 /// The panel's choices (label, Flutter name).
-const BORDER_STYLES: &[(&str, &str)] = &[("Solid", "solid"), ("Dashed", "dashed"), ("Dotted", "dotted")];
-const BORDER_STYLE_NAMES: &[&str] = &["solid", "dashed", "dotted"];
+/// Border Style: the original's four (Solid, Dotted, Dashed, Dashdotted; shots/chasse-bugs/ff2, D2-1).
+const BORDER_STYLES: &[(&str, &str)] = &[("Solid", "solid"), ("Dashed", "dashed"), ("Dotted", "dotted"), ("Dashdotted", "dashdotted")];
+const BORDER_STYLE_NAMES: &[&str] = &["solid", "dashed", "dotted", "dashdotted"];
+/// The helper a dotted, dashed or dash-dotted border is drawn with (also the focus border's).
+pub const STYLED_BORDER_IMPORT: &str = "/flutter_flow/flutter_flow_styled_border.dart";
+
+/// The border's FlutterFlowDashStyle when it isn't solid.
+fn dash_style(style: &str) -> Option<&'static str> {
+    match style { "Dashed" => Some("dashed"), "Dotted" => Some("dotted"), "Dashdotted" => Some("dashDotted"), _ => None }
+}
+
+/// A Container under `root` draws a border that isn't solid.
+pub fn uses_styled_border(root: &Node) -> bool {
+    root.any(&|n| n.kind == Kind::Container && dash_style(&n.props.container().border_style).is_some() && (n.props.border_width() > 0.0 || n.props.bindings.contains_key("border_width")))
+}
 const SHAPES: &[&str] = &["rectangle", "circle"];
 const CLIPS: &[&str] = &["none", "antiAlias"];
 /// Border sides as stored (top, right, bottom, left).
@@ -141,7 +154,7 @@ static PROPS: [PropSpec; 21] = [
         get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "0 for no border", binding: Some("border_width"), fields: &["border_width"],
         get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
-    PropSpec { name: "borderStyle", label: "Border Style", ty: PropType::Choice(BORDER_STYLE_NAMES), optional: false, help: "only solid is exported: Flutter's Border has no dashes", binding: None, fields: &["container.border_style"],
+    PropSpec { name: "borderStyle", label: "Border Style", ty: PropType::Choice(BORDER_STYLE_NAMES), optional: false, help: "dashed, dotted and dashdotted export FlutterFlowStyledBorder (dashes 6, gaps 4, as the original)", binding: None, fields: &["container.border_style"],
         get: |p| choice_value(BORDER_STYLES, &p.container().border_style), set: |p, v| { p.container_mut().border_style = choice_from("borderStyle", BORDER_STYLES, v)?; Ok(()) } },
     PropSpec { name: "borderSides", label: "Border Sides", ty: PropType::Object, optional: false, help: "the sides with a border, among [\"top\", \"right\", \"bottom\", \"left\"]", binding: None, fields: &["container.border_sides"],
         get: |p| names_on(&SIDES, p.container().border_sides), set: |p, v| { p.container_mut().border_sides = names_from("borderSides", &SIDES, v)?; Ok(()) } },
@@ -421,7 +434,15 @@ fn decoration(g: &Gen, p: &WidgetProps) -> Call {
     d = d.arg_if(!p.circular() && rounded, "borderRadius", || g.radius_code(p));
     if p.border_width() > 0.0 || p.bindings.contains_key("border_width") {
         let side = format!("BorderSide(color: {}, width: {:.1})", g.bound_color(p, "border_color", p.border_color()), g.number(p, "border_width", p.border_width()));
-        d = if x.border_sides == [true; 4] {
+        // Not solid: the original's FlutterFlowStyledBorder, dashes 6.0 and gaps 4.0 (no dash length for dots), the
+        // sides left out as `showTop: false`… (ff2/code/D2-D4/home_page_widget.dart 800-846). It was written solid.
+        d = if let Some(style) = dash_style(&x.border_style) {
+            let mut parts = vec![format!("side: {side}"), format!("style: FlutterFlowDashStyle.{style}")];
+            if style != "dotted" { parts.push("dashLength: 6.0".into()); }
+            parts.push("dashGap: 4.0".into());
+            for (name, on) in ["showTop", "showRight", "showBottom", "showLeft"].iter().zip(x.border_sides) { if !on { parts.push(format!("{name}: false")); } }
+            d.arg("border", format!("FlutterFlowStyledBorder({})", parts.join(", "))).import(STYLED_BORDER_IMPORT)
+        } else if x.border_sides == [true; 4] {
             d.arg("border", format!("Border.fromBorderSide({side})"))
         } else {
             let parts: Vec<String> = SIDES.iter().zip(x.border_sides).filter(|(_, on)| *on).map(|(k, _)| format!("{k}: {side}")).collect();
@@ -625,12 +646,22 @@ mod tests {
                 color: Color(0xFFFF5722),
                 boxShadow: [BoxShadow(blurRadius: 9.0, color: Color(0x33000000), offset: Offset(0.0, 3.0))],
                 borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(8.0), bottomLeft: Radius.circular(12.0), bottomRight: Radius.circular(16.0)),
-                border: Border(top: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), bottom: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0)),
+                border: FlutterFlowStyledBorder(side: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), style: FlutterFlowDashStyle.dashed, dashLength: 6.0, dashGap: 4.0, showRight: false, showLeft: false),
               ),
               alignment: AlignmentDirectional(0.0, 1.0),
               child:
 ";
         assert!(code.contains(expected), "{code}");
+        assert!(code.contains("import '/flutter_flow/flutter_flow_styled_border.dart';"), "{code}");
+        assert!(crate::codegen::all_files(&p).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_styled_border.dart"));
+        // Dotted has no dash length, Dash Dotted is the original's fourth style, Solid stays a plain Border (ff2, D2).
+        for (style, border) in [("dotted", "style: FlutterFlowDashStyle.dotted, dashGap: 4.0, showRight"), ("dashdotted", "style: FlutterFlowDashStyle.dashDotted, dashLength: 6.0, dashGap: 4.0"),
+            ("solid", "border: Border(top: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), bottom:")] {
+            set(&mut p, json!({ "borderStyle": style })).unwrap();
+            let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+            assert!(code.contains(border), "{style}: {code}");
+            assert_eq!(code.contains("flutter_flow_styled_border.dart"), style != "solid", "{style}");
+        }
         // The agent reads back what it wrote, and the stored fields the props hold aren't shown again.
         let view = agent_view(p.pages[0].root.find(id).unwrap());
         assert_eq!(view["borderRadius"], json!({ "topLeft": 4.0, "topRight": 8.0, "bottomLeft": 12.0, "bottomRight": 16.0 }));

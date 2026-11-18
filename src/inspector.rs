@@ -277,6 +277,26 @@ pub fn dynamic_name_error(name: &str) -> Option<&'static str> {
     None
 }
 
+/// FlutterFlow's name check of a variable (App State, constants, a data type's fields: variableNameValidator
+/// 0x3d058c / 0xbb8cf0, seen in 7.2.41: shots/chasse-bugs/ff/C8), with its exact messages: the rules of
+/// `dynamic_name_error`, the reserved word said by name, then a name another of the list already has.
+pub fn variable_name_error(name: &str, others: &[&str]) -> Option<String> {
+    if let Some(error) = dynamic_name_error(name) {
+        return Some(if error.starts_with("Cannot use") {
+            format!("Cannot use \"{name}\" as it is a reserved keyword in Dart or already used by an existing library.")
+        } else {
+            error.to_string()
+        });
+    }
+    others.contains(&name).then(|| format!("Name \"{name}\" already in use."))
+}
+
+/// What FlutterFlow's name fields keep of a typed name: letters, digits and `_` (it drops a space as it is typed,
+/// `my var` → `myvar`).
+pub fn variable_name_text(text: &str) -> String {
+    text.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect()
+}
+
 pub fn triggers(node: &Node) -> Vec<Trigger> {
     use Trigger::*;
     let mut result = match node.kind {
@@ -882,9 +902,12 @@ fn query_widget_ui(ui: &mut Ui, widget: &mut QueryWidget, project: &Project) {
     toggle(ui, "Center Image", &mut widget.center);
 }
 
+/// The query window's hint while no source is chosen (the project's error says it in FlutterFlow's words: `node_errors`).
+const SOURCE_HINT: &str = "Select an existing data source.";
+
 pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     let mut issues = vec![];
-    if !query_sources(project, query.kind).contains(&query.source) { issues.push("Select an existing data source.".into()); }
+    if !query_sources(project, query.kind).contains(&query.source) { issues.push(SOURCE_HINT.into()); }
     if query.cache.enabled && query.cache.name.trim().is_empty() { issues.push("Enter a query name to enable caching.".into()); }
     let fields = query_fields(project, query);
     for filter in &query.filters { if !fields.iter().any(|v| v.name == filter.field) { issues.push(format!("Select a field for filter {}.", issues.len() + 1)); } }
@@ -897,33 +920,58 @@ pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     issues
 }
 
-/// Each problem said with its page or component and widget ("HomePage › Column #116: Select an existing data
-/// source."): the widget's name alone ("Column: …") didn't say which of a project's Columns it was.
+/// Each problem said with its page or component ("HomePage › Collection not set in backend query for Column"), for
+/// the export's report; the editor lists them at their widget (`widget_errors`).
 pub fn project_errors(project: &Project) -> Vec<String> {
+    widget_errors(project).into_iter().map(|(owner, _, message)| {
+        let name = project.page(owner).map(|pg| pg.name.clone()).or_else(|| project.component(owner).map(|c| c.name.clone())).unwrap_or_default();
+        format!("{name} › {message}")
+    }).collect()
+}
+
+/// The widgets' problems with their page or component and widget ids: FlutterFlow's messages, which name the widget
+/// ("Collection not set in backend query for Column", 7.2.41 pp+0xd79a0; seen: shots/chasse-bugs/ff/C10). They were
+/// "Column: Select an existing data source.", which didn't say which of a project's Columns.
+pub fn widget_errors(project: &Project) -> Vec<(u64, u64, String)> {
     let mut errors = vec![];
-    let owners = project.pages.iter().map(|pg| (&pg.name, &pg.root)).chain(project.components.iter().map(|c| (&c.name, &c.root)));
+    let owners = project.pages.iter().map(|pg| (pg.id, &pg.root)).chain(project.components.iter().map(|c| (c.id, &c.root)));
     for (owner, root) in owners {
-        let mut found = vec![];
-        root.walk(&mut |node| found.extend(node_errors(project, node).into_iter().map(|e| format!("{owner} › {} #{}{}", node.display_name(), node.id, e.strip_prefix(&node.display_name()).unwrap_or(&e)))));
-        errors.extend(found);
+        root.walk(&mut |node| errors.extend(node_errors(project, node).into_iter().map(|e| (owner, node.id, e))));
     }
     errors
 }
 
-/// A widget's problems, each "<its display name>: <problem>".
+/// A widget's problems.
 fn node_errors(project: &Project, node: &Node) -> Vec<String> {
     let mut errors = vec![];
-    {
-        for (key,input) in &node.inspector.widget_fields {
-            let mut binding=Binding::new(Source::Sample,"Property");binding.args.insert(key.clone(),input.clone());
-            if let Some(error)=crate::variable_sources::validate(&binding){errors.push(format!("{}: {error}",node.display_name()));}
-        }
-        errors.extend(additional_errors(node.kind,&node.inspector.additional_properties).into_iter().map(|error|format!("{}: {error}",node.display_name())));
-        if let Some(query) = &node.inspector.backend { errors.extend(query_errors(project,query).into_iter().map(|error|format!("{}: {error}",node.display_name()))); }
-        if let Some(dynamic) = &node.inspector.dynamic {
-            if dynamic_name_error(&dynamic.variable).is_some() || dynamic.value.is_none() || node.children.is_empty() {
-                errors.push(format!("{}: choose a list, a valid variable name and a child template for Generate Dynamic Children.",node.display_name()));
-            }
+    let name = node.display_name();
+    for (key,input) in &node.inspector.widget_fields {
+        let mut binding=Binding::new(Source::Sample,"Property");binding.args.insert(key.clone(),input.clone());
+        if let Some(error)=crate::variable_sources::validate(&binding){errors.push(format!("{name}: {error}"));}
+    }
+    errors.extend(additional_errors(node.kind,&node.inspector.additional_properties).into_iter().map(|error|format!("{name}: {error}")));
+    if let Some(query) = &node.inspector.backend {
+        let sourced = query_sources(project, query.kind).contains(&query.source);
+        // FlutterFlow's messages for the source of each kind of query (pp+0xd79a0…, "API call not found", "SQLite
+        // query not found", "Table is not properly set in database query for …").
+        let source_error = match query.kind {
+            _ if sourced => None,
+            QueryKind::Collection | QueryKind::Document if query.source.trim().is_empty() => Some(format!("Collection not set in backend query for {name}")),
+            QueryKind::Collection | QueryKind::Document => Some(format!("Non-existent Collection specified in backend query for {name}")),
+            QueryKind::Api => Some("API call not found".to_string()),
+            QueryKind::Supabase => Some(format!("Table is not properly set in database query for {name}")),
+            QueryKind::Sqlite => Some("SQLite query not found".to_string()),
+            QueryKind::Algolia => Some(format!("{name}: Select an existing data source.")),
+        };
+        errors.extend(source_error);
+        errors.extend(query_errors(project,query).into_iter().filter(|e| e != SOURCE_HINT).map(|error|format!("{name}: {error}")));
+    }
+    if let Some(dynamic) = &node.inspector.dynamic {
+        // FlutterFlow's two messages (pp+0xd7980, pp+0xd7990).
+        if dynamic_name_error(&dynamic.variable).is_some() {
+            errors.push(format!("Dynamic children variable name is invalid on {name}"));
+        } else if dynamic.value.is_none() || node.children.is_empty() {
+            errors.push(format!("Dynamic children variable not properly configured for {name}"));
         }
     }
     errors
@@ -936,7 +984,34 @@ pub fn remap_references(node: &mut Node, ids: &std::collections::HashMap<u64,u64
         for value in binding.args.values_mut() { input(value,ids); }
     }
     fn input(value: &mut Input, ids:&std::collections::HashMap<u64,u64>) {if let Some(b)=value.variable.as_mut(){binding(b,ids);}}
+    // An action's widget (Validate Form's Form, Set Form Field's field…): the copy's own when it was copied with it,
+    // as FlutterFlow's paste and Duplicate (shots/chasse-bugs/ff2, D1); a widget outside the copy stays the original.
+    fn actions(list: &mut [crate::model::Action], ids: &std::collections::HashMap<u64,u64>) {
+        use crate::model::Action;
+        for action in list {
+            match action {
+                Action::Do(call) => {
+                    let widget_params: Vec<&str> = crate::actions::def(&call.kind).map(|d| d.params.iter().filter(|p| matches!(p.kind, crate::actions::P::Widget(_))).map(|p| p.key).collect()).unwrap_or_default();
+                    for key in widget_params {
+                        if let Some(value) = call.params.get_mut(key) {
+                            if let Some(new) = value.trim().parse::<u64>().ok().and_then(|id| ids.get(&id)) { *value = new.to_string(); }
+                        }
+                    }
+                }
+                Action::Conditional { then, else_ifs, otherwise, .. } => {
+                    actions(then, ids);
+                    for branch in else_ifs { actions(&mut branch.actions, ids); }
+                    actions(otherwise, ids);
+                }
+                Action::Loop { body, .. } => actions(body, ids),
+                Action::Parallel { branches } => for branch in branches { actions(branch, ids); },
+                Action::TryCatch { body, catch } => { actions(body, ids); actions(catch, ids); }
+                _ => {}
+            }
+        }
+    }
     node.walk_mut(&mut |node| {
+        for flow in &mut node.flows { actions(&mut flow.actions, ids); }
         for b in node.props.bindings.values_mut(){binding(b,ids);}
         if let Some(dynamic)=node.inspector.dynamic.as_mut(){if let Some(b)=dynamic.value.as_mut(){binding(b,ids);}}
         for value in node.inspector.component_arguments.values_mut(){input(value,ids);}

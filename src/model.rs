@@ -3075,13 +3075,27 @@ pub fn bundle_id(project: &Project) -> String {
 }
 
 pub fn package_for(name: &str) -> String {
-    let s: String = name
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' })
-        .collect();
-    let s = s.trim_matches('_').to_string();
+    // As FlutterFlow names the pubspec (7.2.41: "FlowCraft chasse bugs" → flow_craft_chasse_bugs, shots/chasse-bugs/ff
+    // C9): the project's name in snake_case, its words split at a capital too (FlowCraft → flow_craft).
+    let mut words: Vec<String> = vec![];
+    for part in name.split(|c: char| !c.is_ascii_alphanumeric()).filter(|p| !p.is_empty()) {
+        let chars: Vec<char> = part.chars().collect();
+        let mut word = String::new();
+        for (i, c) in chars.iter().enumerate() {
+            let next_lower = chars.get(i + 1).is_some_and(|n| n.is_ascii_lowercase());
+            let prev = if i > 0 { Some(chars[i - 1]) } else { None };
+            // a capital after a small letter or a digit (flowCraft), or the last capital of a run before a small
+            // letter (HTMLParser → html_parser)
+            let starts = c.is_ascii_uppercase() && prev.is_some_and(|p| p.is_ascii_lowercase() || p.is_ascii_digit() || (p.is_ascii_uppercase() && next_lower));
+            if starts && !word.is_empty() { words.push(std::mem::take(&mut word)); }
+            word.push(c.to_ascii_lowercase());
+        }
+        if !word.is_empty() { words.push(word); }
+    }
+    let s = words.join("_");
     // A package name pub takes: not starting with a digit ("123 Shop"), not a reserved word nor a package the app
-    // depends on ("Class", "Flutter").
+    // depends on ("Class", "Flutter"). FlutterFlow refuses such project names (`project_name_error`); a project named
+    // so elsewhere (an import, a file) still gets a name that builds.
     if s.is_empty() {
         "my_app".into()
     } else if s.starts_with(|c: char| c.is_ascii_digit()) {
@@ -3091,6 +3105,35 @@ pub fn package_for(name: &str) -> String {
     } else {
         s
     }
+}
+
+/// FlutterFlow's check of a project's name (7.2.41: the editor's, pp+0xf8780, then the code generator's, pp+0x9aa78;
+/// seen: shots/chasse-bugs/ff/C9), with its messages.
+pub fn project_name_error(name: &str) -> Option<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Some("Project name cannot be empty.".into());
+    }
+    if name.chars().count() < 4 {
+        return Some("Project name must be at least 4 characters long.".into());
+    }
+    if !name.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return Some("Project name has to start with a letter.".into());
+    }
+    if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == ' ') {
+        return Some("Name can only have letters, numbers or hyphens.".into());
+    }
+    // The pubspec's name it gives, before `package_for` makes it one pub takes.
+    let snake = package_for(name);
+    if snake.ends_with("_app") && !name.to_ascii_lowercase().replace([' ', '-'], "_").ends_with("_app") {
+        let plain = snake.trim_end_matches("_app");
+        return Some(if ["flutter", "flutter_test", "flutter_localizations", "flutter_web_plugins", "flutter_driver", "integration_test", "dart"].contains(&plain) {
+            format!("Project name cannot be \"{name}\"")
+        } else {
+            "Project name invalid as it is a reserved keyword in Dart.".into()
+        });
+    }
+    None
 }
 
 // ---------------------------------------------------------------- templates

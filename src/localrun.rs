@@ -1914,7 +1914,7 @@ fn setup_step(app: &mut FlowApp, ui: &mut Ui) {
         ui.label("Custom Flutter SDK folder");
         ui.add(egui::TextEdit::singleline(&mut lr.custom_sdk).hint_text("/path/to/flutter").desired_width(300.0));
         if ui.button("Browse…").clicked() {
-            if let Some(d) = rfd::FileDialog::new().set_title("Choose the Flutter SDK folder").pick_folder() {
+            if let Some(d) = crate::file_dialog::FileDialog::new().set_title("Choose the Flutter SDK folder").pick_folder() {
                 lr.custom_sdk = d.display().to_string();
                 lr.refresh_detection();
             }
@@ -2031,7 +2031,7 @@ fn export_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
             ui.label("Project folder");
             ui.add(egui::TextEdit::singleline(&mut lr.export_dir).desired_width(420.0));
             if ui.button("Browse…").clicked() {
-                if let Some(d) = rfd::FileDialog::new().set_title("Choose where Local Run exports the project").pick_folder() {
+                if let Some(d) = crate::file_dialog::FileDialog::new().set_title("Choose where Local Run exports the project").pick_folder() {
                     lr.export_dir = d.display().to_string();
                 }
             }
@@ -3405,6 +3405,40 @@ fn export_problems(lr: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context, xc: &Xco
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Local Run for real, as its Export step runs (`start_export`: flutter create, the generated code, pub get) with
+    /// the machine's Flutter SDK, then the app built for the web and Android (`flutter build web`, `flutter build apk
+    /// --debug`). `FLOWCRAFT_LOCAL_RUN_DIR` keeps the folder (to serve build/web and see the app start).
+    #[test]
+    #[ignore = "needs a Flutter SDK with the Android toolchain, and runs it (minutes)"]
+    fn local_run_exports_and_builds_the_app() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        app.open_project(crate::model::project_from_template("Travel App", "Local Run Check"), None);
+        app.local.sdks = detect_sdks("");
+        assert!(!app.local.sdks.is_empty(), "no Flutter SDK found");
+        app.local.sdk = 0;
+        let dir = std::env::var("FLOWCRAFT_LOCAL_RUN_DIR").map(PathBuf::from)
+            .unwrap_or_else(|_| std::env::temp_dir().join(format!("flowcraft-local-run-{}", std::process::id())));
+        let _ = std::fs::remove_dir_all(&dir);
+        app.local.export_dir = dir.display().to_string();
+        start_export(&mut app, &ctx);
+        let started = std::time::Instant::now();
+        while app.local.export_task.lock().unwrap().running {
+            assert!(started.elapsed().as_secs() < 1200, "the export didn't end");
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+        let (code, lines) = { let task = app.local.export_task.lock().unwrap(); (task.code, task.lines.clone()) };
+        assert_eq!(code, Some(0), "{}", lines.join("\n"));
+        let flutter = app.local.current_sdk().unwrap().path.join("bin/flutter");
+        let path = path_env(&app.local.current_sdk().unwrap().path);
+        for args in [&["build", "web"][..], &["build", "apk", "--debug"][..]] {
+            let out = Command::new(&flutter).args(args).current_dir(&dir).env("PATH", &path).output().unwrap();
+            assert!(out.status.success(), "flutter {args:?}:\n{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        }
+        if std::env::var("FLOWCRAFT_LOCAL_RUN_DIR").is_err() { let _ = std::fs::remove_dir_all(&dir); }
+    }
 
     #[test]
     fn sdk_rules() {

@@ -364,10 +364,14 @@ mod tests {
         let before = std::fs::read_to_string(file(&dir)).unwrap();
         let refused = |name: &str, a: Value| call(&dir, name, &a).unwrap_err();
         // Names the generated code can't use (`FFAppState().class`, `String get  => _;`, two fields `a`).
-        assert!(refused("update_app_state", json!({ "name": "class", "type": "String" })).contains("« class » is a word Dart keeps for itself"));
-        assert!(refused("update_app_state", json!({ "name": " ", "type": "String" })).contains("has no name"));
-        assert!(refused("create_data_type", json!({ "name": "", "fields": [] })).contains("needs a name"));
-        assert!(refused("create_data_type", json!({ "name": "T", "fields": [{ "name": "a", "type": "String" }, { "name": "a", "type": "Integer" }] })).contains("two fields are named « a »"));
+        // FlutterFlow's messages (variableNameValidator; its dialogs refuse these: shots/chasse-bugs/ff/C8).
+        assert!(refused("update_app_state", json!({ "name": "class", "type": "String" })).contains("Cannot use \"class\" as it is a reserved keyword in Dart or already used by an existing library."));
+        assert!(refused("update_app_state", json!({ "name": "", "type": "String" })).contains("Name cannot be empty"));
+        assert!(refused("update_app_state", json!({ "name": "my var", "type": "String" })).contains("Name contains invalid character."));
+        assert!(refused("create_data_type", json!({ "name": "", "fields": [] })).contains("Name cannot be empty"));
+        assert!(refused("create_data_type", json!({ "name": "Empty", "fields": [] })).contains("Data Type \"Empty\" currently has no fields."));
+        assert!(refused("create_data_type", json!({ "name": "Ab", "fields": [{ "name": "a", "type": "String" }] })).contains("Name must be at least 2 characters long."));
+        assert!(refused("create_data_type", json!({ "name": "Ab", "fields": [{ "name": "ab", "type": "String" }, { "name": "ab", "type": "Integer" }] })).contains("Name \"ab\" already in use."));
         // A page whose name another page has.
         let home = load(&dir).unwrap().pages[0].clone();
         assert!(refused("add_page", json!({ "name": home.name })).contains("conflicts with"));
@@ -541,7 +545,7 @@ mod tests {
         p.pages[0].on_load = vec![crate::model::Action::NavigateTo { page: 999 }];
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
         let known = std::fs::read_to_string(dir.join("flowcraft").join(crate::ai_builder::KNOWN_ISSUES_FILE)).unwrap();
-        assert!(known.contains("Navigate To has no page selected"), "{known}");
+        assert!(known.contains("Navigate action for HomePage set to page that doesn't exist."), "{known}");
         // It doesn't block a page that adds nothing wrong.
         let out = call(&dir, "apply_page_dart", &json!({ "page": "Login", "dart": "Page(name: 'Login', root: Column(children: [Text(text: 'Hi')]))" })).unwrap();
         assert!(out.starts_with("Added page Login (id ") && out.contains("\nDiagnostics:\nOK: 2 pages") && out.contains("Already there before this change"), "{out}");
@@ -556,7 +560,7 @@ mod tests {
         // error said with its page and widget, nothing changed.
         let broken = "Page(name: 'Broken', on_load: [{'NavigateTo': {'page': 999}}], root: Column(children: [Text(text: 'Oops')]))";
         let e = call(&dir, "apply_page_dart", &json!({ "page": "Broken", "dart": broken })).unwrap_err();
-        assert!(e.starts_with("Nothing was changed: with this Dart the project would have errors.") && e.contains("ERROR: 1 problem to fix:\n- Broken: Navigate To has no page selected"), "{e}");
+        assert!(e.starts_with("Nothing was changed: with this Dart the project would have errors.") && e.contains("ERROR: 1 problem to fix:\n- Broken: Navigate action for Broken set to page that doesn't exist."), "{e}");
         assert!(e.contains("Already there before this change"), "known issues are said apart: {e}");
         let login = call(&dir, "get_page_dart", &json!({ "page": "Login" })).unwrap();
         let button = login.replacen("Text(", "Button(text: 'Go', flows: [{'actions': [{'NavigateTo': {'page': 999}}], 'trigger': 'OnTap'}]),\n Text(", 1);
@@ -568,7 +572,7 @@ mod tests {
         let cli = dsl.join("pages/broken.dart");
         std::fs::write(&cli, broken).unwrap();
         let (ok, report) = crate::dsl::workspace::check(&cli, true);
-        assert!(!ok && report.contains("ERROR: 1 problem to fix:\n- Broken: Navigate To has no page selected") && report.ends_with("Nothing was written: fix the errors above, then apply again."), "{report}");
+        assert!(!ok && report.contains("ERROR: 1 problem to fix:\n- Broken: Navigate action for Broken set to page that doesn't exist.") && report.ends_with("Nothing was written: fix the errors above, then apply again."), "{report}");
         assert!(std::fs::read(file(&dir)).unwrap() == saved);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -589,7 +593,7 @@ mod tests {
         assert_eq!(e.replacen("Checked only, nothing was changed", "Nothing was changed", 1), call(&dir, "apply_page_dart", &json!({ "dart": probe })).unwrap_err());
         let broken = "Page(name: 'Broken', on_load: [{'NavigateTo': {'page': 999}}], root: Column())";
         let e = call(&dir, "check_page_dart", &json!({ "dart": broken })).unwrap_err();
-        assert!(e.starts_with("Checked only, nothing was changed: with this Dart the project would have errors.") && e.contains("- Broken: Navigate To has no page selected"), "{e}");
+        assert!(e.starts_with("Checked only, nothing was changed: with this Dart the project would have errors.") && e.contains("- Broken: Navigate action for Broken set to page that doesn't exist."), "{e}");
         let good = probe.replace("'Hi'}", "'Hi', 'millis': 4000}");
         let out = call(&dir, "check_page_dart", &json!({ "dart": good })).unwrap();
         assert!(out.starts_with("Checked only, nothing was written: applied with apply_page_dart, this Dart would add the page Probe (id ") && out.contains("\nDiagnostics:\nOK: 2 pages"), "{out}");

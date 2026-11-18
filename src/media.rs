@@ -108,7 +108,7 @@ pub fn storage_dir(project_file: Option<&Path>) -> PathBuf {
 }
 
 pub fn pick_files() -> Option<Vec<PathBuf>> {
-    rfd::FileDialog::new()
+    crate::file_dialog::FileDialog::new()
         .add_filter(
             "Images",
             &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg"],
@@ -863,7 +863,7 @@ pub fn library(app: &mut FlowApp, ui: &mut egui::Ui) {
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.add(egui::Button::new(RichText::new("⇪  Upload Media").color(egui::Color32::WHITE)).fill(ACCENT)).on_hover_text("Upload Media").clicked() {
-                if let Some(files) = rfd::FileDialog::new().pick_files() {
+                if let Some(files) = crate::file_dialog::FileDialog::new().pick_files() {
                     let directory = storage_dir(app.path.as_deref());
                     let mut added = 0;
                     for file in files {

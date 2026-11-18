@@ -1318,7 +1318,7 @@ fn collaboration(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
             heading(ui, "Share a project file");
             note(ui,"Exports pages, components, translations, settings and collaborator details. Private environment values and editor translation / management tokens are removed. Local image files remain referenced by path.");
             if ui.button("Export shared project…").clicked() {
-                if let Some(path) = rfd::FileDialog::new()
+                if let Some(path) = crate::file_dialog::FileDialog::new()
                     .set_file_name(format!("{}.json", p.package_name))
                     .save_file()
                 {
@@ -1335,7 +1335,7 @@ fn collaboration(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
                 .button("Import pages and components from a shared project…")
                 .clicked()
             {
-                if let Some(path) = rfd::FileDialog::new()
+                if let Some(path) = crate::file_dialog::FileDialog::new()
                     .add_filter("Project JSON", &["json"])
                     .pick_file()
                 {
@@ -1466,7 +1466,7 @@ pub fn collaboration_page(app: &mut FlowApp, ui: &mut Ui) {
         });
     });
     if ui.ctx().data_mut(|d| d.remove_temp::<bool>(egui::Id::new("collaboration-export"))).unwrap_or(false) {
-        if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.json", p.package_name)).save_file() {
+        if let Some(path) = crate::file_dialog::FileDialog::new().set_file_name(format!("{}.json", p.package_name)).save_file() {
             match std::fs::write(&path, crate::model::project_to_json(&share_project(p))) {
                 Ok(_) => message(ui, format!("Shared project saved to {}", path.display())),
                 Err(e) => message(ui, e.to_string()),
@@ -1818,7 +1818,7 @@ fn supabase(app: &mut FlowApp, ui: &mut Ui, tab: usize) {
                 }
             });
             if ui.button("Import OpenAPI (JSON or YAML)…").clicked() {
-                if let Some(path) = rfd::FileDialog::new()
+                if let Some(path) = crate::file_dialog::FileDialog::new()
                     .add_filter("OpenAPI", &["json", "yaml", "yml"])
                     .pick_file()
                 {

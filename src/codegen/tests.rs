@@ -418,3 +418,14 @@ fn a_navigate_to_a_deleted_page_compiles() {
     let page = page_file(&p, &p.pages[0]).text;
     assert!(page.contains("// Navigate To: no page selected") && !page.contains("HomePageWidget"), "{page}");
 }
+
+/// An app that keeps push tokens started blank when Firebase had no configuration yet (the Dart Preview of
+/// golden/projects/online_actions.json: FirebaseAuth.instance threw before runApp). Without a Firebase app the
+/// token isn't kept, and the app starts.
+#[test]
+fn push_tokens_wait_for_a_firebase_app() {
+    let p = crate::online_actions::sample_project();
+    let util = all_files(&p).into_iter().find(|f| f.path == "lib/backend/push_notifications/push_notifications_util.dart").expect("the push util");
+    let body = util.text.split("void registerPushNotificationToken(String usersCollection) {").nth(1).unwrap_or_default();
+    assert!(body.trim_start().starts_with("if (Firebase.apps.isEmpty) return;") && util.text.contains("import 'package:firebase_core/firebase_core.dart';"), "{}", util.text);
+}

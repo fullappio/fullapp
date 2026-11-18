@@ -11,6 +11,32 @@ use crate::model::Project;
 use serde_json::Value;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
+thread_local! {
+    static QUIET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The panics this test provokes on purpose are caught and counted, not printed; only on its own thread: replacing
+/// the process's panic hook silenced the panics of every other test running meanwhile.
+pub(crate) struct QuietPanics;
+
+impl QuietPanics {
+    pub(crate) fn here() -> Self {
+        static INSTALL: std::sync::Once = std::sync::Once::new();
+        INSTALL.call_once(|| {
+            let default = std::panic::take_hook();
+            std::panic::set_hook(Box::new(move |info| if !QUIET.with(|q| q.get()) { default(info) }));
+        });
+        QUIET.with(|q| q.set(true));
+        QuietPanics
+    }
+}
+
+impl Drop for QuietPanics {
+    fn drop(&mut self) {
+        QUIET.with(|q| q.set(false));
+    }
+}
+
 /// xorshift64*: the same mutants on every run.
 struct Rng(u64);
 
@@ -138,8 +164,7 @@ fn seeds() -> Vec<(String, Value)> {
 /// Runs `rounds` mutants of each seed; the panics, with their seed, mutations and message.
 fn fuzz(rounds: usize) -> Vec<String> {
     let mut failures = vec![];
-    let quiet = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
+    let _quiet = crate::fuzz_tests::QuietPanics::here();
     for (name, seed) in seeds() {
         let mut r = Rng(0x9E37_79B9_7F4A_7C15 ^ name.len() as u64);
         for round in 0..rounds {
@@ -157,7 +182,6 @@ fn fuzz(rounds: usize) -> Vec<String> {
             }
         }
     }
-    std::panic::set_hook(quiet);
     failures
 }
 
@@ -177,8 +201,7 @@ const TOKENS: &[&str] = &["(", ")", "[", "]", "{", "}", "'", "\"", ",", ":", ";"
 fn damaged_dart_pages_never_panic() {
     let rounds = std::env::var("FLOWCRAFT_FUZZ_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(10) * 10;
     let mut failures = vec![];
-    let quiet = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
+    let _quiet = crate::fuzz_tests::QuietPanics::here();
     for (name, seed) in seeds() {
         let Ok(p) = crate::model::project_from_value(seed) else { continue };
         let texts: Vec<(u64, String)> = p.pages.iter().map(|pg| (pg.id, crate::dsl::page_to_dart(&p, pg)))
@@ -212,7 +235,6 @@ fn damaged_dart_pages_never_panic() {
             }
         }
     }
-    std::panic::set_hook(quiet);
     assert!(failures.is_empty(), "{} panics:\n{}", failures.len(), failures.join("\n"));
 }
 
@@ -226,8 +248,7 @@ const YAML_TOKENS: &[&str] = &[": ", "- ", "\n  ", "\n", "key: ", "inputValue: "
 fn damaged_flutterflow_archives_never_panic() {
     let rounds = std::env::var("FLOWCRAFT_FUZZ_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(10) * 2;
     let mut failures = vec![];
-    let quiet = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
+    let _quiet = crate::fuzz_tests::QuietPanics::here();
     let sources = [crate::codegen::kitchen_sink(), crate::model::project_from_template("Travel App", "My App"), crate::online_actions::sample_project()];
     for (s, source) in sources.iter().enumerate() {
         let files: std::collections::BTreeMap<String, String> = crate::project_yaml::files(source).into_iter().collect();
@@ -277,7 +298,6 @@ fn damaged_flutterflow_archives_never_panic() {
             }
         }
     }
-    std::panic::set_hook(quiet);
     assert!(failures.is_empty(), "{} panics:\n{}", failures.len(), failures.join("\n"));
 }
 
@@ -290,8 +310,7 @@ fn damaged_zip_archives_never_panic() {
     assert!(crate::ff_import::unzip(&zip).is_ok());
     let mut r = Rng(0x94D0_49BB_1331_11EB);
     let mut failures = vec![];
-    let quiet = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
+    let _quiet = crate::fuzz_tests::QuietPanics::here();
     for round in 0..2000 {
         let mut b = zip.clone();
         let mut steps = vec![];
@@ -313,6 +332,5 @@ fn damaged_zip_archives_never_panic() {
             failures.push(format!("#{round} [{}]: {msg}", steps.join("; ")));
         }
     }
-    std::panic::set_hook(quiet);
     assert!(failures.is_empty(), "{} panics:\n{}", failures.len(), failures.join("\n"));
 }

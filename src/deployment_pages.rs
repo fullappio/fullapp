@@ -69,7 +69,7 @@ fn upload_labelled(p: &mut Project, ui: &mut Ui, key: &str, header: impl FnOnce(
     let path = get(p, key, "");
     if path.is_empty() {
         if crate::settings_ui::wide_button(ui, ui.available_width(), Some('\u{e19e}'), button).clicked() {
-            if let Some(file) = rfd::FileDialog::new().add_filter(label, extensions).pick_file() {
+            if let Some(file) = crate::file_dialog::FileDialog::new().add_filter(label, extensions).pick_file() {
                 p.settings.insert(key.into(), file.display().to_string());
             }
         }
