@@ -21,6 +21,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("YouTube Player"),
     packages: &["youtube_player_iframe"],
+    stored: &[],
     description: "A YouTube video (FFYoutubePlayer, over youtube_player_iframe) from its address: muted or not, its controls, the full screen button and related \
         videos. Width and Height are the widget's stored width / height.",
     props: &PROPS,

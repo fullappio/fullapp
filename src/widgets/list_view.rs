@@ -29,6 +29,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "Items along an axis, separated by spacing or by a component; its children may be generated from a list (then reorderable, or scrolled to an index). Axis, Shrink Wrap, Primary, Reverse and Scroll Physics are the Additional Properties fields scrollDirection (vertical / horizontal), shrinkWrap, primary, reverse and physics (a ScrollPhysics class or Default).",
     props: &PROPS,
     rules: super::rules::multi_child,

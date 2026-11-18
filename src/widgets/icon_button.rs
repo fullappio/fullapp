@@ -19,6 +19,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "A round-cornered button showing an icon (FlutterFlowIconButton); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,

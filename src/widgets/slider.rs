@@ -22,6 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "A slider between min and max whose value the page keeps; its On Selected actions run when it moves. initialValue can come from a Double variable (binding \"value\"): the thumb starts there.",
     props: &PROPS,
     rules: super::no_rules,

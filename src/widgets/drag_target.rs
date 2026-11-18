@@ -21,6 +21,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "Where a Draggable's value (of any type) is dropped (Flutter's DragTarget<Object>), running its On Accept actions: shows its one child, or without one an outlined box of its height, borderColor and borderRadius.",
     props: &PROPS,
     rules: super::no_rules,

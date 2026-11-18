@@ -23,6 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("PDF Viewer"),
     packages: &["pdfx", "internet_file"],
+    stored: &[],
     description: "A PDF (FFPdfViewer, over pdfx and internet_file) from a network address or an asset, scrolled vertically or horizontally, a network file through \
         a CORS proxy (the custom one, else FlutterFlow's). Width and Height are the widget's stored width / height.",
     props: &PROPS,

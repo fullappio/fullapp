@@ -24,6 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &["flutter_staggered_grid_view"],
+    stored: &[],
     description: "Its children in a fixed number of columns (crossAxisCount), each child its own height (flutter_staggered_grid_view's MasonryGridView), always vertical; its children may be generated from a list.",
     props: &PROPS,
     rules: super::no_rules,

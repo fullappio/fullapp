@@ -24,6 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Transform Properties"),
     packages: &[],
+    stored: &[],
     description: "Rotates (degrees), scales or moves its one child (Transform.rotate / scale / translate), around an origin; rotate and scale can animate their changes (AnimatedRotation / AnimatedScale).",
     props: &PROPS,
     rules: super::no_rules,

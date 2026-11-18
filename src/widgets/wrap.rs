@@ -14,6 +14,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "Children side by side (direction), starting a new run when the line is full.",
     props: &PROPS,
     rules: super::rules::multi_child,

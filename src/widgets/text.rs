@@ -33,6 +33,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "A text, styled from a theme text style. Becomes Text, AutoSizeText (autoSize) or GradientText (gradient).",
     props: &PROPS,
     rules,

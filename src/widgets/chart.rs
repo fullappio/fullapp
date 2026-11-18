@@ -30,6 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Chart"),
     packages: &["fl_chart"],
+    stored: &["hint"],
     description: "A chart (fl_chart): a line chart (one line per series), a bar chart or a pie chart, from typed points or a list variable of \
         numbers, with its line look, size, legend, background, grid, border, tooltip, axis bounds and both axes' names and labels.",
     props: &PROPS,

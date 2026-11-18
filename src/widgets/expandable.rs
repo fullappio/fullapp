@@ -27,6 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Expandable Properties"),
     packages: &["expandable"],
+    stored: &[],
     description: "A header that shows or hides its body when tapped (the expandable package's ExpandablePanel, as the original): the header's text and its children as the expanded body. The Toggle Expandable action opens or closes it.",
     props: &PROPS,
     rules: super::no_rules,

@@ -24,6 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "A list tile in a transparent Material: a title and a subtitle (empty for none) with their own text looks, a leading and a trailing icon, a tile colour, padding and corners. The Slidable switch of its panel makes it a SlidableListTile (the same tile, with the same props, in a Slidable).",
     props: &PROPS,
     rules: super::no_rules,

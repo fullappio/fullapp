@@ -3165,8 +3165,9 @@ impl Theme {
 
 /// The format of a saved project (PLAN_MIGRATION.md). A file saved before the number existed is format 1.
 /// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage). Format 3: a
-/// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3).
-pub const PROJECT_FORMAT: u32 = 3;
+/// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3). Format 4: a widget keeps
+/// only the stored fields of its kind (widgets::own_fields, storage::strip_foreign_props; docs/phase4/props_par_type.md).
+pub const PROJECT_FORMAT: u32 = 4;
 
 fn first_format() -> u32 { 1 }
 
@@ -3213,8 +3214,18 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
     if format < 3 {
         crate::storage::each_widget(v, &mut crate::widgets::slidable_list_tile::upgrade_to_format_3);
     }
+    // Format 3 → 4: the stored fields of other kinds (an older format wrote every field of `Props` on every widget, a
+    // PageView's dots on a Text) take a new widget's value, so that a widget holds only its kind's groups.
+    if format < 4 && !SKIP_PROPS_STEP.with(|s| s.get()) {
+        crate::storage::each_widget(v, &mut crate::storage::strip_foreign_props);
+    }
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
     Ok(format >= 2)
+}
+
+thread_local! {
+    /// Tests: read files without the props-by-kind step, to compare with what it gives.
+    pub(crate) static SKIP_PROPS_STEP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub fn project_from_json(text: &str) -> Result<Project, String> {

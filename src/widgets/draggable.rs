@@ -19,6 +19,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Draggable Properties"),
     packages: &[],
+    stored: &[],
     description: "Lets its first child be dragged (Flutter's Draggable<T>) with a value of a type (String, int, double, bool) that a DragTarget receives; with childWhenDragging its second child stays in place while dragging, with customFeedback its third follows the pointer instead of the first.",
     props: &PROPS,
     rules: super::no_rules,

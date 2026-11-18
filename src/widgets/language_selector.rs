@@ -25,6 +25,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Language Selector"),
     packages: &[],
+    stored: &[],
     description: "A dropdown of the app's languages (the project's localisation) that sets the app language, each with its country's flag unless hideFlags: its \
         colours, corners, border, flag size and gap, and text style. Width and Height are the widget's stored width / height.",
     props: &PROPS,

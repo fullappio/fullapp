@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Audio Player"),
     packages: &["assets_audio_player", "assets_audio_player_web"],
+    stored: &[],
     description: "An audio player (FFAudioPlayer, over FlutterFlow's assets_audio_player) for a network address or an asset: a title in its text style, the player's \
         colours and elevation, and the playback duration's style.",
     props: &PROPS,

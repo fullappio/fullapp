@@ -18,6 +18,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &["flutter_rating_bar"],
+    stored: &[],
     description: "A row (or column) of icons to rate with; the page keeps the rating and its On Selected actions run on each rating. initialRating can come from a Double variable (binding \"value\").",
     props: &PROPS,
     rules: super::no_rules,

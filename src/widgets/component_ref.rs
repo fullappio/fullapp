@@ -27,6 +27,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "An instance of one of the project's components (ComponentRef), exported as `<Name>Widget(<parameter>: <value>, …)`. `component` is the component's id. The values the properties panel gives its parameters are the stored `inspector.component_arguments` (keyed by parameter name, each an input: a literal or a variable), which win over `parameters`; a parameter given neither takes its default. A Child Widget parameter is filled by the instance's PlaceholderWidget child named after it (one is kept per Child Widget parameter); an empty one is `const SizedBox.shrink()`.",
     props: &PROPS,
     rules: super::no_rules,

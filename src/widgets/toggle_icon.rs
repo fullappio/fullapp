@@ -19,6 +19,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "An icon button switching between onIcon and offIcon; its On Toggle actions run on each tap. Toggle Value can come from a Boolean variable (binding \"checked\").",
     props: &PROPS,
     rules: super::no_rules,

@@ -617,7 +617,7 @@ mod tests {
         let (ok, report) = check(&file, true);
         assert!(ok && report.contains("Applied to "), "{report}");
         let text = std::fs::read_to_string(&project_file).unwrap();
-        assert!(text.contains("\"format_version\": 3") && text.as_bytes() != saved.as_slice());
+        assert!(text.contains(&format!("\"format_version\": {}", crate::model::PROJECT_FORMAT)) && text.as_bytes() != saved.as_slice());
         // What the watcher hands to apply_pending: the agent's project, merged with the person's change.
         let incoming = crate::ai_builder::load_agent_project(&text, &p).unwrap();
         let tasks = incoming.pages.iter().find(|pg| pg.id == page.id).unwrap();

@@ -13,6 +13,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "Empty space taking its share (flex) of what's left in a Row or Column.",
     props: &PROPS,
     rules: super::no_rules,

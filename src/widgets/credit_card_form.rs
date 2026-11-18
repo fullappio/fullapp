@@ -23,6 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Credit Card Form"),
     packages: &[],
+    stored: &[],
     description: "A credit card form (card number, expiry date, CVV) in one widget (FFCreditCardForm), with its text style and input decoration.",
     props: &PROPS,
     rules: super::no_rules,

@@ -21,6 +21,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: None,
     packages: &[],
+    stored: &[],
     description: "A dropdown menu of options (FlutterFlowDropDown) whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,

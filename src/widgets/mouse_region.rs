@@ -17,6 +17,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Mouse Region Properties"),
     packages: &[],
+    stored: &[],
     description: "Sets the mouse pointer's cursor over its one child (Flutter's MouseRegion); opaque keeps the pointer from the widgets under it.",
     props: &PROPS,
     rules: super::no_rules,

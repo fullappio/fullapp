@@ -23,6 +23,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Pin Code Properties"),
     packages: &["pin_code_fields"],
+    stored: &[],
     description: "A PIN entry of a few boxes (PinCodeTextField) whose text the page keeps; its On Changed actions run on each change and its On Completed actions once every box is filled.",
     props: &PROPS,
     rules: super::no_rules,

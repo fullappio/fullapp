@@ -15,6 +15,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "A Material card: its colour, elevation and corners (each one or all), one child inside the padding.",
     props: &PROPS,
     rules: super::no_rules,

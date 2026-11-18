@@ -30,6 +30,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: None,
     packages: &[],
+    stored: &[],
     description: "A text input (TextFormField) whose text the page keeps; On Change and On Submit run their actions. Keyboard type, max length, min / max lines, mask, filter and the other Additional Properties are fields of the widget's inspector (`widget_fields`), not props.",
     props: &PROPS,
     rules: super::no_rules,

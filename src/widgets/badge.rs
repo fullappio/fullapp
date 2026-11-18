@@ -19,6 +19,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &["badges"],
+    stored: &[],
     description: "A small label (a count, a word) in a coloured bubble (the badges package's Badge, as the original), styled from a theme text style (Title Small unless set).",
     props: &PROPS,
     rules: super::no_rules,

@@ -15,6 +15,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "A vertical line in a SizedBox of the given height. lineWidth (Flutter's width) is the space it takes across (the line sits in the middle).",
     props: &PROPS,
     rules: super::no_rules,

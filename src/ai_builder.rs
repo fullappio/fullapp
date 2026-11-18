@@ -2955,9 +2955,11 @@ mod check_tests {
             projects.push(crate::model::project_from_json(&std::fs::read_to_string(format!("golden/projects/{name}.json")).unwrap()).unwrap());
         }
         for p in projects {
+            // The project as format 4 keeps it: the kitchen sink is built in memory, with fields of other kinds.
+            let p = crate::widgets::own_only_project(&p);
             write_project_file(&dir, &p).unwrap();
             let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
-            assert!(text.contains("\"format_version\": 3") && text == crate::model::project_to_json(&p), "{}", p.name);
+            assert!(text.contains(&format!("\"format_version\": {}", crate::model::PROJECT_FORMAT)) && text == crate::model::project_to_json(&p), "{}", p.name);
             assert!(load_agent_project(&text, &p).unwrap() == p, "{} changed", p.name);
             assert!(crate::model::project_from_json(&text).unwrap() == p, "{} changed", p.name);
             // The check reads it too: nothing new, no field dropped.
@@ -3151,7 +3153,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed", n.kind);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3209,7 +3212,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed", n.kind);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3258,7 +3262,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed", n.kind);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3304,7 +3309,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed", n.kind);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3353,7 +3359,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed", n.kind);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3425,7 +3432,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3509,7 +3517,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
         // The editor's active tab isn't saved, and isn't the agent's either.
         let mut active = Node::new(Kind::TabBar);
@@ -3596,7 +3605,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3689,7 +3699,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3739,7 +3750,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3794,7 +3806,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3857,7 +3870,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -3948,7 +3962,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -4026,7 +4041,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -4100,7 +4116,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -4164,7 +4181,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -4212,7 +4230,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:#?}\n{:#?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -4256,7 +4275,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:?}\n{:?}", n.kind, back.props.spec, n.props.spec);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
         // A colour written by hand in another form than the panel's keeps its colour, in the panel's form.
         let mut hand = Node::new(Kind::DropDown);
@@ -4328,7 +4348,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:?}\n{:?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -4361,13 +4382,15 @@ mod compact_tests {
         signature.props.spec.insert("width_unit".into(), "%".into());
         let (pv, cv, sv) = (compact_node(&pin), compact_node(&card), compact_node(&signature));
         assert_eq!((&pv["props"]["length"], &pv["props"]["animationCurve"], &pv["props"]["animationDuration"], &pv["props"]["mainAxisAlignment"]), (&serde_json::json!(4), &serde_json::json!("unset"), &serde_json::json!(""), &serde_json::json!("spaceBetween")));
-        assert_eq!((&cv["props"]["borderType"], &cv["props"]["lineSpacing"], &cv["props"]["spacing"]), (&serde_json::json!("none"), &serde_json::json!(16), &serde_json::json!(3.0)));
+        // `spacing` (a stored field of other kinds) isn't the card's: format 4 leaves it out.
+        assert_eq!((&cv["props"]["borderType"], &cv["props"]["lineSpacing"], &cv["props"]["spacing"]), (&serde_json::json!("none"), &serde_json::json!(16), &serde_json::Value::Null));
         assert_eq!((&sv["props"]["penColor"], &sv["props"]["penStrokeWidth"]), (&serde_json::json!("#04010203"), &serde_json::json!(0.0)));
         for n in [pin, card, signature, Node::new(Kind::PinCode), Node::new(Kind::CreditCardForm), Node::new(Kind::Signature)] {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:?}\n{:?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 
@@ -4421,7 +4444,8 @@ mod compact_tests {
             let mut v = compact_node(&n);
             fix_node(&mut v, &mut Default::default()).unwrap();
             let back: crate::model::Node = serde_json::from_value(v).unwrap();
-            assert!(back == n, "{:?} changed:\n{:?}\n{:?}", n.kind, back.props, n.props);
+            assert!(back == crate::widgets::own_only(&n), "{:?} changed:
+{}", n.kind, crate::widgets::node_diff(&back, &crate::widgets::own_only(&n)));
         }
     }
 }

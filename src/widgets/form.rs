@@ -19,6 +19,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "Flutter's Form around its fields (the Form Validation widget): its children in a Column that stretches them, spacing apart; the Validate Form action checks the TextFields in it.",
     props: &PROPS,
     rules: super::no_rules,

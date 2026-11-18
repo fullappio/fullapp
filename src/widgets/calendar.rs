@@ -24,6 +24,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Calendar"),
     packages: &[],
+    stored: &[],
     description: "A month calendar (FFCalendar, a grid of its own) to pick a date or a range: its look (modern or classic), week view, first weekday, week numbers, \
         outside days, booked dates, months shown, sizes, colours and text styles. The page keeps the dates picked.",
     props: &PROPS,

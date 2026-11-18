@@ -21,6 +21,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &["signature"],
+    stored: &[],
     description: "A box to draw a signature in (Signature), its controller kept by the page for the Clear Signatures and Upload Signature actions. Its colours are fixed once it has started.",
     props: &PROPS,
     rules: super::no_rules,

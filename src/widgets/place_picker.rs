@@ -28,6 +28,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Button Default Style"),
     packages: &["http"],
+    stored: &[],
     description: "A place picker's button (FFButtonWidget): its size, colours, elevation, border and radius, its text and text style, and its icon (a Material icon \
         name, its size, colour and padding). A tap searches Google's places with the project's Google Maps API keys; the place chosen is the widget's value \
         (a GooglePlace) and its name the button's text.",

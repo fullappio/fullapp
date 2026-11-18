@@ -104,6 +104,8 @@ pub mod youtube_player;
 
 #[cfg(test)]
 mod export_tests;
+#[cfg(test)]
+mod stored_tests;
 
 use crate::model::{ColorRef, Kind, Node, Project, Props};
 use serde_json::{json, Map, Value};
@@ -165,6 +167,9 @@ pub struct WidgetSpec {
     /// The packages its code needs (names in crate::codegen::pubspec's list), added to the pubspec only when the
     /// project uses the widget.
     pub packages: &'static [&'static str],
+    /// Stored fields of `Props` its code reads besides those of its props and spec rows (`own_fields`): top-level
+    /// names (`image_seed`), or spec entries (`spec.outer_padding`).
+    pub stored: &'static [&'static str],
     pub description: &'static str,
     pub props: &'static [PropSpec],
     /// Problems of one widget of this kind: (severity 2 error / 1 warning, message).
@@ -259,6 +264,114 @@ pub fn own_bound_size(kind: Kind) -> (bool, bool) {
         Kind::Divider | Kind::VerticalDivider | Kind::ProgressBar | Kind::DragTarget | Kind::MuxBroadcast | Kind::SwipeableStack => (false, true),
         _ => (false, false),
     }
+}
+
+/// The stored fields of `Props` every widget has: read by the common wrappers (`Gen::node`, `layout::wrap`), the
+/// common sections of the panel and the canvas's size.
+pub const COMMON_FIELDS: &[&str] = &["bindings", "widget_theme", "width_mode", "width", "height_mode", "height", "padding", "flex", "flexible",
+    "visible", "visible_if", "responsive_visibility", "opacity", "show_in_builder"];
+
+/// The spec entries every widget has: its own alignment (the Align around it) and its size's % units.
+pub const COMMON_SPEC: &[&str] = &["align_self", "width_unit", "height_unit"];
+
+/// The stored fields of a kind (project format 4, docs/phase4/props_par_type.md): the common ones, those of its
+/// registry props, its spec rows and its `stored`, and whatever a new widget of the kind sets. A widget keeps only
+/// these; the others are a new widget's, never read (`strip_foreign`).
+pub struct OwnFields {
+    pub top: std::collections::BTreeSet<String>,
+    /// Spec entries by key; a key stands for its numbered entries too ("values" for "values@2").
+    pub spec: std::collections::BTreeSet<String>,
+}
+
+impl OwnFields {
+    pub fn has(&self, field: &str) -> bool {
+        self.top.contains(field)
+    }
+    pub fn has_spec(&self, key: &str) -> bool {
+        self.spec.contains(key) || self.spec.contains(key.split('@').next().unwrap_or(key))
+    }
+}
+
+pub fn own_fields(kind: Kind) -> &'static OwnFields {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<Kind, &'static OwnFields>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(found) = cache.lock().unwrap().get(&kind) {
+        return found;
+    }
+    let mut top: std::collections::BTreeSet<String> = COMMON_FIELDS.iter().map(|f| f.to_string()).collect();
+    top.insert("spec".into());
+    let mut spec_keys: std::collections::BTreeSet<String> = COMMON_SPEC.iter().map(|f| f.to_string()).collect();
+    let mut add = |field: &str| match field.strip_prefix("spec.") {
+        Some(key) => { spec_keys.insert(key.trim_end_matches("@*").to_string()); }
+        None => { top.insert(field.split('.').next().unwrap_or(field).to_string()); }
+    };
+    if let Some(s) = spec(kind) {
+        s.props.iter().flat_map(|p| p.fields.iter()).for_each(|f| add(f));
+        s.stored.iter().for_each(|f| add(f));
+        s.rows.iter().filter(|r| !r.key.is_empty()).for_each(|r| add(&format!("spec.{}", r.key)));
+    }
+    // What a new widget of the kind sets is its own.
+    let fresh = serde_json::to_value(&template(kind).props).unwrap_or_default();
+    let default = serde_json::to_value(Props::default()).unwrap_or_default();
+    for (k, v) in fresh.as_object().into_iter().flatten() {
+        if k == "spec" {
+            v.as_object().into_iter().flatten().for_each(|(key, _)| add(&format!("spec.{key}")));
+        } else if default.get(k) != Some(v) {
+            add(k);
+        }
+    }
+    let own: &'static OwnFields = Box::leak(Box::new(OwnFields { top, spec: spec_keys }));
+    cache.lock().unwrap().insert(kind, own);
+    own
+}
+
+/// A widget's stored props (JSON, whole or compact) without what isn't its kind's (`own_fields`): another kind's
+/// field takes a new widget's value (`template_props`, the kind's new widget's props as JSON), another kind's spec
+/// entry goes. What the widget shows, exports and lays out is unchanged: no code of the kind reads them.
+pub fn strip_foreign(kind: Kind, props: &mut Value, template_props: &Value) {
+    let own = own_fields(kind);
+    let Some(o) = props.as_object_mut() else { return };
+    let foreign: Vec<String> = o.keys().filter(|k| !own.has(k)).cloned().collect();
+    for k in foreign {
+        match template_props.get(&k) {
+            Some(v) => { o.insert(k, v.clone()); }
+            None => { o.remove(&k); }
+        }
+    }
+    if let Some(spec) = o.get_mut("spec").and_then(|s| s.as_object_mut()) {
+        spec.retain(|k, _| own.has_spec(k));
+    }
+}
+
+/// A widget as format 4 keeps it (tests): its tree with only its kinds' fields (`strip_foreign`).
+#[cfg(test)]
+pub fn own_only(n: &Node) -> Node {
+    let mut v = serde_json::to_value(n).unwrap_or_default();
+    fn walk(v: &mut Value) {
+        crate::storage::strip_foreign_props(v);
+        v.get_mut("children").and_then(|c| c.as_array_mut()).into_iter().flatten().for_each(walk);
+    }
+    walk(&mut v);
+    serde_json::from_value(v).unwrap_or_else(|_| n.clone())
+}
+
+/// The first lines that differ between two widgets' debug dumps (tests' messages).
+#[cfg(test)]
+pub fn node_diff(a: &Node, b: &Node) -> String {
+    let (a, b) = (format!("{a:#?}"), format!("{b:#?}"));
+    a.lines().zip(b.lines()).enumerate().filter(|(_, (x, y))| x != y).take(6).map(|(i, (x, y))| format!("{i}: {} | {}", x.trim(), y.trim())).collect::<Vec<_>>().join("\n")
+}
+
+/// A project as format 4 keeps it (tests): every widget with only its kind's fields (`own_only`).
+#[cfg(test)]
+pub fn own_only_project(p: &Project) -> Project {
+    let mut p = p.clone();
+    for root in p.pages.iter_mut().map(|pg| &mut pg.root).chain(p.components.iter_mut().map(|c| &mut c.root)) {
+        *root = own_only(root);
+    }
+    p
 }
 
 /// What a widget's own code writes of the wrappers common to every widget (`Gen::node`), which then leave it out.
@@ -561,7 +674,9 @@ pub fn agent_props(n: &Node, stored: &mut Map<String, Value>) {
         let empty = Map::new();
         let Some(cur) = full.get(parent).and_then(|v| v.as_object()) else { continue };
         let new = fresh_full.get(parent).and_then(|v| v.as_object()).unwrap_or(&empty);
-        let rest: Map<String, Value> = cur.iter().filter(|(k, v)| !covered.iter().any(|f| field_covers(f, &format!("{parent}.{k}"))) && new.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect();
+        // A spec entry of another kind isn't the widget's (format 4, `own_fields`).
+        let own = own_fields(n.kind);
+        let rest: Map<String, Value> = cur.iter().filter(|(k, v)| !covered.iter().any(|f| field_covers(f, &format!("{parent}.{k}"))) && new.get(*k) != Some(*v) && (parent != "spec" || own.has_spec(k))).map(|(k, v)| (k.clone(), v.clone())).collect();
         if !rest.is_empty() {
             stored.insert(parent.to_string(), Value::Object(rest));
         }

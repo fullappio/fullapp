@@ -14,6 +14,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "Children laid over each other, the first at the back. Its size is the common width / height.",
     props: &PROPS,
     rules: super::rules::multi_child,

@@ -21,6 +21,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("Flippable Card Properties"),
     packages: &["flip_card"],
+    stored: &[],
     description: "A card that flips between two faces (flip_card's FlipCard): its first child is the front, its second the back.",
     props: &PROPS,
     rules: super::no_rules,

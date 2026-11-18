@@ -21,6 +21,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: Some("SwipeableStack Properties"),
     packages: &[],
+    stored: &[],
     description: "A stack of cards swiped away one by one (FFSwipeableStack): each child is a card (or cards generated from a list); its height is the stored height.",
     props: &PROPS,
     rules: super::no_rules,

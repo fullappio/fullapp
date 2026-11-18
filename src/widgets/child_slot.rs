@@ -22,6 +22,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
+    stored: &[],
     description: "Where a component shows one of its Child Widget parameters (ChildSlot), only in a component: `widget.<parameterName> ?? const SizedBox.shrink()`. Its preview size in the component editor is the widget's width / height (100 × 100 when new).",
     props: &PROPS,
     rules: super::no_rules,

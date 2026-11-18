@@ -21,6 +21,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: ROWS,
     title: None,
     packages: &[],
+    stored: &[],
     description: "A checkbox for each option (FFCheckboxGroup); the page keeps the options ticked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,

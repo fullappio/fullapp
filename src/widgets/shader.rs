@@ -29,6 +29,7 @@ pub static WRAPPER: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &["material_palette"],
+    stored: &[],
     description: "A material_palette effect drawn over its one child (<Preset>ShaderWrap: Ripple, Burn, Smoke, Pixel Dissolve…, the tap \
         presets react to taps), or a custom fragment shader of the project (shaderMode asset: ShaderWrap with its uniforms); \
         without a child it wraps an empty Container. Its parameters, animation (continuous, implicit time or an explicit \
@@ -46,6 +47,7 @@ pub static FILL: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &["material_palette"],
+    stored: &[],
     description: "A material_palette effect filling its area (<Preset>ShaderFill in a LayoutBuilder: gradients, Marble Smear, Fur, Liquid \
         Patina, Metal Smoke…), or a custom fragment shader of the project (shaderMode asset: ShaderFill with its uniforms). Its \
         size is the widget's stored width / height (200 × 200 when new): a fixed one (a number, a share of the screen or its \
