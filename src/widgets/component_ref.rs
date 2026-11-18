@@ -176,7 +176,11 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         } else if let Some(input) = n.inspector.component_arguments.get(&v.name) {
             // A typed value is written as a value of the parameter's type: an import may have kept it as text
             // (VocoStar's Header: `clean: 'true'` for a Boolean, `amount: '500000'` for a Double didn't compile).
-            match input.variable {
+            match &input.variable {
+                // A number or a Boolean passed to a String parameter: FlutterFlow writes it converted (VocoStar's
+                // `textRight: FFAppState().userCredits`, an int, didn't compile).
+                Some(b) if v.ty == VarType::String && !v.is_list && bound_scalar(b, project).is_some_and(|t| matches!(t, VarType::Integer | VarType::Double | VarType::Boolean)) =>
+                    format!("({}).toString()", crate::inspector::input_dart(input, project)),
                 Some(_) => crate::inspector::input_dart(input, project),
                 None if v.is_list => list_literal(v.ty, &input.value),
                 None => state_literal(v.ty, &input.value),
@@ -188,6 +192,14 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Option<Call> {
         call = call.arg(&camel(&v.name), value);
     }
     Some(call)
+}
+
+/// The type of a variable an argument is bound to, when it is one value (not a list).
+fn bound_scalar(b: &crate::bindings::Binding, project: &crate::model::Project) -> Option<VarType> {
+    // The variable's own type: an import types the binding as the parameter (String) it is passed to.
+    let declared = crate::bindings::declared(project, b);
+    if declared.is_some_and(|v| v.is_list) || !b.operation.is_empty() { return None; }
+    declared.map(|v| v.ty).or(b.ty)
 }
 
 /// An instance of a deleted component (the project lists the error, `missing_component`): a placeholder that compiles,

@@ -791,7 +791,11 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
             continue;
         }
         for name in imports(&file.source) {
-            add(&name, "any", crate::sources::source_path(file));
+            // A package FlutterFlow's custom code is written against whose newest major broke it: `any` resolved
+            // google_sign_in 7, where `GoogleSignIn(scopes:, serverClientId:)` is gone (VocoStar's signlinkWithGoogle
+            // didn't compile).
+            let version = match name.as_str() { "google_sign_in" => "^6.2.1", _ => "any" };
+            add(&name, version, crate::sources::source_path(file));
         }
     }
     for row in rows(p, "deps.detected") {

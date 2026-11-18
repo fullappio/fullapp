@@ -630,3 +630,16 @@ fn an_expandable_draws_its_chevron() {
     let out = frame(&ctx, &mut app, SIZE, vec![]);
     assert_eq!(glyphs(&out, crate::render::icon_glyph("expand_more")), 1, "le chevron dans l'aperçu");
 }
+
+/// Le vrai VocoStar (réimporté depuis l'archive de FlutterFlow) s'exportait « ok » mais l'app ne compilait pas : un
+/// entier passé à un paramètre texte d'un composant (`textRight: FFAppState().userCredits`), une visibilité liée à un
+/// paramètre Booléen du composant écrite `if (job)`, et `google_sign_in: any` (la 7, sans `GoogleSignIn(...)`).
+#[test]
+fn the_real_vocostar_exports_dart_that_compiles() {
+    let project = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/vocostar.json").unwrap()).unwrap();
+    let files = crate::codegen::all_files(&project);
+    let file = |end: &str| files.iter().find(|f| f.path.ends_with(end)).map(|f| f.text.clone()).unwrap_or_else(|| panic!("{end}"));
+    assert!(file("settings_user_widget.dart").contains("textRight: (FFAppState().userCredits).toString()"));
+    assert!(file("card_clone_list_widget.dart").contains("if ((widget.job ?? false))"));
+    assert!(file("pubspec.yaml").contains("google_sign_in: ^6.2.1"));
+}

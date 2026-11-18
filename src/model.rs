@@ -6,7 +6,14 @@ use std::collections::BTreeMap;
 mod props;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(not(test))]
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+/// Tests write ids by hand (a span 4265, a T6 block 519000…) beside widgets made with `new_id`, from this counter
+/// shared by every test running in parallel: when the others had brought it to 4265 just as a fixture made its
+/// RichText, two widgets had that id and the panel shown was the wrong one (`a_bound_span_shows_its_variables`
+/// failed now and then on a loaded machine). The counter starts above every hand-written id.
+#[cfg(test)]
+static NEXT_ID: AtomicU64 = AtomicU64::new(1 << 32);
 
 pub fn new_id() -> u64 {
     NEXT_ID.fetch_add(1, Ordering::Relaxed)

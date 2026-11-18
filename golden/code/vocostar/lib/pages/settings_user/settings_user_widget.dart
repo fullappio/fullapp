@@ -127,7 +127,7 @@ class _SettingsUserWidgetState extends State<SettingsUserWidget> {
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: <Widget>[
-                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: 'custom:MyFlutterApp:e801:crownn', textRight: FFAppState().userCredits),
+                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: 'custom:MyFlutterApp:e801:crownn', textRight: (FFAppState().userCredits).toString()),
                   ButtonSettingsWidget(text: 'Create Account', firstIcon: 'input_rounded', lastIcon: 'arrow_forward_ios_rounded'),
                   ButtonSettingsWidget(text: 'Language', firstIcon: 'fas:language:f1ab', lastIcon: 'arrow_forward_ios_rounded'),
                   ButtonSettingsWidget(text: 'Terms of use', firstIcon: 'fas:solidFileAlt:f15c', lastIcon: 'arrow_forward_ios_rounded'),

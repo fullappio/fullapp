@@ -130,7 +130,14 @@ impl<'a> Gen<'a> {
         if let Some(value) = crate::bindings::dart_value(self.project, &n.props, "visible") { conditions.push(value); }
         else if !n.props.visible { return Some("false".into()); }
         if !n.props.visible_if.is_empty() {
-            conditions.push(crate::custom::value_dart(&format!("{{{{{}}}}}", n.props.visible_if), &Default::default(), self.project));
+            // A Boolean parameter of the component the widget is in (an import keeps its name): `widget.job`, not
+            // `job`, which isn't defined in the component's state (VocoStar CardCloneList didn't compile).
+            let parameter = self.project.components.iter().find(|c| c.root.find(n.id).is_some())
+                .and_then(|c| c.root.inspector.component_parameters.iter().find(|v| v.name == n.props.visible_if && v.ty == VarType::Boolean && !v.is_list));
+            conditions.push(match parameter {
+                Some(v) => format!("(widget.{} ?? false)", crate::codegen::camel(&v.name)),
+                None => crate::custom::value_dart(&format!("{{{{{}}}}}", n.props.visible_if), &Default::default(), self.project),
+            });
         }
         if !n.props.responsive_visibility.all() {
             conditions.push(n.props.responsive_visibility.dart());

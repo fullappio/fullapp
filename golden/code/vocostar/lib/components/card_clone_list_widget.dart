@@ -91,7 +91,7 @@ class _CardCloneListWidgetState extends State<CardCloneListWidget> {
                           )),
                         ),
                     ),
-                    if (job)
+                    if ((widget.job ?? false))
                     Lottie.asset('vocostar.media/voiceanim_16ddc3493e6dd8f6.json', width: 90.0, height: 90.0, fit: BoxFit.contain, animate: true),
                   ],
                 ),
