@@ -67,11 +67,17 @@ Quand FlutterFlow a un comportement observable, il est cité : **FF** (source : 
 
 ## 3. Vérifié sans bug
 
-- Export de sample (« My App »), kitchen_sink (`--all`), custom_sample, online_actions, golden/projects, modèles de
-  projet, de page et de widget : `pub get`, `flutter analyze` (0 erreur, 0 avertissement ; des infos de dépréciation
-  seulement), `flutter build web`. Refusés avec un message clair : tiny (E13), et les projets aux noms invalides.
-- Dans le navigateur : sample, Local Run web (Travel App), online_actions (après E11), kitchen_sink (après E12 et
-  E14).
+- Export brut (`--export`, après fusion de main), `pub get`, `flutter analyze` (0 erreur, 0 avertissement ; des infos de
+  dépréciation seulement), `flutter build web` : sample (« My App »), kitchen_sink (`--all`), custom_sample,
+  online_actions, medica, modèles de projet (Blank, Shop, Task List, Travel App), page_templates, widget_templates.
+  Refusés avec un message clair, comme dans leur référence T5 : ai_small, rendez_vous, travel_app (requête sans
+  collection), tasks (code personnalisé invalide), tiny (E13), vocostar (paramètre et icône inexistants).
+- Ouverts dans le navigateur, sans erreur : sample, kitchen_sink (après E12 et E14), custom_sample, online_actions
+  (après E11 ; l'échec d'initialisation Firebase sans configuration est capté et dit), widget_templates, Local Run web
+  (Travel App). Construits mais pas ouverts : page_templates, modèles Blank, Shop, Task List.
+- medica : la page d'accueil reste vide. Ce n'est pas l'export mais le contenu du projet : une Row reçoit le composant
+  PatientHelp, dont le bouton a `width: double.infinity` ; Flutter refuse cette largeur infinie et ne peint pas la
+  Row. FlutterFlow écrit le même code pour ce montage.
 - Local Run réel (test ignoré sans SDK) : export, `flutter build web` et `flutter build apk --debug`.
 - Dart Preview démarré sur online_actions ; Developer Menu (`developer_menu_items_open_what_they_say`).
 - Copier / coller / dupliquer / supprimer / annuler / rétablir sur chaque type de widget (refus de suppression
@@ -88,14 +94,17 @@ Quand FlutterFlow a un comportement observable, il est cité : **FF** (source : 
 - Linux : « Open in VS Code », « Finder », « Open in <IDE> » appellent `open -a` (macOS). L'app vise macOS ; sous Linux le
   bouton dit que VS Code n'est pas installé. Non changé.
 
-## 5. Portes
+## 5. Portes (après `git merge main`)
 
-Voir la fin du message de commit « Chasse aux bugs, 7 » et le compte rendu : build (≤ 34 avertissements), `cargo test`
-complet, T5 (`golden/export.sh`), T4 (`panel_fingerprint`), T6 976/976, contrôles Flutter.
-
-T5 (`--update`) : ajout de `web/index.html` à chaque projet web (E16), clés Maps (E12), bordure en tirets (E15),
-shaders du paquet (E14).
-T4 : `golden/panels/child_slot/{plain,named,sized,bound}.linux.txt` (bouton d'aperçu grisé, E7 ; à refaire sur macOS).
+- `cargo build` : 34 avertissements (pas de nouveau).
+- `cargo test` complet : 1213 passés, 0 échec, 24 ignorés (chacun avec sa raison).
+- T5 (`golden/export.sh`) : OK, après `--update` pour E12 (clés Maps dans le manifeste et l'AppDelegate de kitchen_sink
+  et online_actions), E14 (shaders du pubspec de kitchen_sink) et E16 (`web/index.html` de chaque projet web).
+- T4 (`cargo test panel_fingerprint`) : 109/109. `golden/panels/child_slot/{plain,named,sized,bound}.linux.txt` :
+  bouton d'aperçu grisé, E7 ; à refaire sur macOS.
+- T6 (`golden/canvas/run.sh --compare`) : toutes les boîtes à 100 % (1018/1018 avec les cas ajoutés par main) ;
+  `golden/canvas/refs/` non touché.
+- Contrôles Flutter : voir la section 3.
 
 ## 6. Captures de l'original encore utiles (à faire sur le Mac)
 
@@ -107,3 +116,5 @@ T4 : `golden/panels/child_slot/{plain,named,sized,bound}.linux.txt` (bouton d'ap
    indexation désactivée (ordre exact des balises ; le gabarit n'est pas dans le binaire, seules les balises le sont).
 4. Container avec Border Style Solid sur deux côtés seulement et un rayon (`FlutterFlowStyledBorder` ou `Border`).
 5. Vérifier sur macOS que `panel_monkey_tests::every_left_tab_survives_odd_input` passe (R8).
+6. Dans FF, un composant dont un bouton est en pleine largeur, posé dans une Row : avertissement dans l'éditeur ? page
+   vide à l'exécution comme medica ?

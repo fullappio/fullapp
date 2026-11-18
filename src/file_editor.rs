@@ -678,7 +678,12 @@ pub fn render(project: &Project, path: &str, settings: &FileSettings) -> String 
     let mut source=settings.source.clone().unwrap_or_else(||template(project,path));
     for entry in settings.entries.iter().filter(|e|!sections(path).iter().any(|s|s.kind==e.kind)) {
         let end=if entry.kind=="Metadata" { "</application>" } else if path.ends_with(".xml") { "</manifest>" } else { "</dict>" };
-        if let Some(index)=source.rfind(end) { source.insert_str(index,&entry_xml(entry)); }
+        // At the start of the closing tag's line, so the tag keeps its indentation.
+        if let Some(index)=source.rfind(end) {
+            let line=source[..index].rfind('\n').map(|n|n+1).unwrap_or(0);
+            let at=if source[line..index].trim().is_empty() {line} else {index};
+            source.insert_str(at,&entry_xml(entry));
+        }
     }
     substitute(apply_sections(path,source,settings),path,settings)
 }
