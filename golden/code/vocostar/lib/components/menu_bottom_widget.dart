@@ -76,7 +76,7 @@ class _MenuBottomWidgetState extends State<MenuBottomWidget> {
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: 'true', textLeft: 'Remaining Credits : ', icon: '', textRight: ''),
+                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: '', textRight: ''),
                   Row(
                     mainAxisSize: MainAxisSize.max,
                     mainAxisAlignment: MainAxisAlignment.start,

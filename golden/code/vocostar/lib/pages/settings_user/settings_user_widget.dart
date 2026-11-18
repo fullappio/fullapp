@@ -127,7 +127,7 @@ class _SettingsUserWidgetState extends State<SettingsUserWidget> {
                 shrinkWrap: true,
                 scrollDirection: Axis.vertical,
                 children: <Widget>[
-                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: 'true', textLeft: 'Remaining Credits : ', icon: '', textRight: ''),
+                  ButtonSettingsLargeWidget(textButton: 'Upgrade plan', showLeft: true, textLeft: 'Remaining Credits : ', icon: '', textRight: ''),
                   ButtonSettingsWidget(text: 'Create Account', firstIcon: '', lastIcon: ''),
                   ButtonSettingsWidget(text: 'Language', firstIcon: '', lastIcon: ''),
                   ButtonSettingsWidget(text: 'Terms of use', firstIcon: '', lastIcon: ''),

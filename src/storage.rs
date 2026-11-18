@@ -219,7 +219,7 @@ mod tests {
     /// Writes golden/templates/ (`cargo test record_templates -- --ignored`): only with a format step in
     /// `model::upgrade` for each default that changed (see `templates_are_the_ones_saved_files_rely_on`).
     #[test]
-    #[ignore]
+    #[ignore = "writes golden/templates/: only with a format step for each changed default"]
     fn record_templates() {
         std::fs::create_dir_all(template_file(Kind::Text).parent().unwrap()).unwrap();
         for spec in crate::widgets::ALL {
@@ -365,7 +365,7 @@ mod tests {
     /// Sizes of the test projects saved by the previous build (format 1, pretty) and now (format 2), for
     /// PLAN_MIGRATION.md: `cargo test format_2_sizes -- --ignored --nocapture`.
     #[test]
-    #[ignore]
+    #[ignore = "measurement for PLAN_MIGRATION.md (--nocapture)"]
     fn format_2_sizes() {
         println!("| projet | fichier de test | format 1 | format 2 | écriture format 1 → 2 |");
         for (name, p) in test_projects() {

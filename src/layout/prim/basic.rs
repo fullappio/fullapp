@@ -333,6 +333,7 @@ pub(super) fn perform(
         | Prim::Chip(_)
         | Prim::StickyHeader { .. }
         | Prim::RotatedBox { .. }
+        | Prim::ConstrainedBy(_)
         | Prim::Table(_)
         | Prim::LayoutBuilder(_) => {
             unreachable!("multi-child primitives have their own module")

@@ -43,6 +43,16 @@ impl Intrinsic {
     }
 }
 
+/// The constraints a [`Prim::ConstrainedBy`] adds, from the ones it gets.
+#[derive(Clone)]
+pub struct ConstraintsRule(pub Rc<dyn Fn(Constraints) -> Constraints>);
+
+impl std::fmt::Debug for ConstraintsRule {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ConstraintsRule")
+    }
+}
+
 /// A primitive render box: the port of one Flutter `RenderBox` class. Children are `RBox::children` (a single-child
 /// primitive uses the first one).
 #[derive(Clone, Debug)]
@@ -99,6 +109,9 @@ pub enum Prim {
     /// `RenderRotatedBox`: the child laid out in the constraints turned a quarter (an odd count), the box its size
     /// turned, the child centred (its paint turned by the box's `Paint::Transform`).
     RotatedBox { quarter_turns: u8 },
+    /// A `ConstrainedBox` whose added constraints are a function of the room it gets (a `LayoutBuilder`'s child reading
+    /// `constraints.maxWidth`: FFChat's bubbles, `maxWidth: box.maxWidth * 0.62 + 24`).
+    ConstrainedBy(ConstraintsRule),
     /// `RenderTable` (`table.rs`).
     Table(Rc<table::TableSpec>),
     /// `RenderLayoutBuilder` (`table.rs`): its widget reads the constraints before the child is laid out.
@@ -133,6 +146,7 @@ impl Prim {
             Prim::Chip(_) => "_RenderChip",
             Prim::StickyHeader { .. } => "RenderStickyHeader",
             Prim::RotatedBox { .. } => "RenderRotatedBox",
+            Prim::ConstrainedBy(_) => "RenderConstrainedBox",
             Prim::Table(_) => "RenderTable",
             Prim::LayoutBuilder(h) => h.name(),
         }
@@ -270,6 +284,7 @@ fn perform(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
             }
             size
         }
+        Prim::ConstrainedBy(rule) => basic::perform(t, id, &Prim::ConstrainedBox((rule.0)(c)), first_child(t, id), c, dry),
         Prim::Table(s) => table::perform(t, id, &s, c, dry),
         Prim::LayoutBuilder(h) => table::layout_builder(t, id, &h, c, dry),
         other => basic::perform(t, id, &other, first_child(t, id), c, dry),
@@ -303,6 +318,7 @@ fn compute_intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) ->
             };
             first_child(t, id).map_or(0.0, |c| intrinsic(t, c, turned, extent))
         }
+        Prim::ConstrainedBy(rule) => basic::intrinsic_size(t, &Prim::ConstrainedBox((rule.0)(Constraints::default())), first_child(t, id), dim, extent),
         Prim::Table(s) => table::intrinsic_size(t, id, &s, dim, extent),
         // `RenderLayoutBuilder` can't compute intrinsics (0 in release).
         Prim::LayoutBuilder(_) => 0.0,
@@ -323,6 +339,7 @@ fn compute_dry_baseline(t: &mut BoxTree, id: BoxId, c: Constraints, which: TextB
         // boxes answer with the real one when laid out (none of the export's parents asks for it dry).
         Prim::ListTile(_) | Prim::InputDecorator(_) | Prim::Chip(_) => None,
         Prim::StickyHeader { .. } | Prim::RotatedBox { .. } => None,
+        Prim::ConstrainedBy(rule) => basic::baseline_dry(t, &Prim::ConstrainedBox((rule.0)(c)), first_child(t, id), c, which),
         // No dry layout for a `RenderLayoutBuilder`; a table's cells are never baseline-aligned here.
         Prim::Table(_) | Prim::LayoutBuilder(_) => None,
         other => basic::baseline_dry(t, &other, first_child(t, id), c, which),

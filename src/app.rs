@@ -1914,9 +1914,8 @@ impl FlowApp {
                 });
                 ui.add_space(4.0);
                 // DeveloperMenuButton (0x2702f84) opens _buildDeveloperOptionsMenu
-                // (0x22f4208): "Developer Menu" with View Code and Download Code. Its
-                // GitHub-backed items (Open in VS Code, Refactor Project, Download
-                // Project YAMLs) need the online project and are not rebuilt.
+                // (0x22f4208): "Developer Menu". Refactor Project commits, then opens the
+                // refactor view (crate::refactor).
                 let dev = ui.add(egui::Button::new(lucide(LUCIDE_CODE, 18.0).color(TEXT)).frame(false)).on_hover_text("Developer Menu");
                 // round14/developer-menu.png: View Code, Connect GitHub Repo, Download Code, Open in
                 // VS Code, Refactor Project (BETA), Download Project YAMLs, Download APK, then the
@@ -1954,6 +1953,7 @@ impl FlowApp {
                 });
                 self.create_commit_dialog(ui.ctx());
                 crate::yaml_edit::window(self, ui.ctx());
+                crate::refactor::window(self, ui.ctx());
             });
         });
     }
@@ -1985,7 +1985,8 @@ impl FlowApp {
     }
 
     /// Refactor Project starts with "Create Commit" on the branch (round14/refactor.png): a commit
-    /// message and Commit, which keeps a version of the project with that message.
+    /// message and Commit, which keeps a version of the project with that message; then the refactor
+    /// session starts ("Starting refactor session...", crate::refactor).
     fn create_commit_dialog(&mut self, ctx: &egui::Context) {
         let id = egui::Id::new("create-commit");
         let Some(mut message) = ctx.data(|d| d.get_temp::<String>(id)) else { return };
@@ -2009,7 +2010,10 @@ impl FlowApp {
             if self.path.is_none() { self.save(); }
             let result = self.path.clone().map(|path| crate::versions::capture(&path, &self.project, message.trim(), false));
             match result {
-                Some(Ok(())) => self.toast(format!("Committed: {}", message.trim())),
+                Some(Ok(())) => {
+                    self.toast(format!("Committed: {}", message.trim()));
+                    crate::refactor::open(ctx);
+                }
                 Some(Err(e)) => self.toast(format!("Couldn't commit: {e}")),
                 None => self.toast("Save the project first"),
             }
@@ -2209,7 +2213,11 @@ pub fn resolve_vars(text: &str, vars: &std::collections::HashMap<String, String>
         out.push_str(&rest[..i]);
         if let Some(j) = rest[i..].find("}}") {
             let key = rest[i + 2..i + j].trim();
-            out.push_str(vars.get(key).map(|s| s.as_str()).unwrap_or(""));
+            match crate::code_expr::of_key(key) {
+                // A code expression (crate::code_expr), computed with the variables' values.
+                Some(source) => out.push_str(&crate::code_expr::parse(source).ok().and_then(|e| crate::code_expr::eval(&e, vars)).unwrap_or_default()),
+                None => out.push_str(vars.get(key).map(|s| s.as_str()).unwrap_or("")),
+            }
             rest = &rest[i + j + 2..];
         } else {
             out.push_str(&rest[i..]);
@@ -2276,7 +2284,7 @@ impl FlowApp {
                     // A custom function, action or widget narrows the explorer (orig/08-custom-items/03: its
                     // edge at 373 instead of 421).
                     let code_open = self.file_editor.path.as_ref().is_some_and(|path| self.project.custom_code.iter()
-                        .any(|f| f.category != "Cloud Functions" && crate::sources::source_path(f) == *path));
+                        .any(|f| !crate::sources::is_server(f) && crate::sources::source_path(f) == *path));
                     egui::SidePanel::left(if code_open { "left_code" } else { "left" }).default_width(if code_open { 332.0 } else { 380.0 }).width_range(260.0..=460.0).show_separator_line(false).frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin { left: 4, right: 6, top: 0, bottom: 6 })).show(ctx, |ui| {
                         let bounds = ui.available_rect_before_wrap();
                         let mut content = ui.new_child(egui::UiBuilder::new().id_salt("content").max_rect(bounds));

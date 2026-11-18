@@ -119,7 +119,7 @@ class _PrivacyPolicyWidgetState extends State<PrivacyPolicyWidget> {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            HeaderWidget(clean: 'false', menuVIew: 'false'),
+            HeaderWidget(clean: false, menuVIew: false),
             Expanded(flex: 1, child:
               SingleChildScrollView(
                 child:

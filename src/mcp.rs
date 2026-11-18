@@ -83,8 +83,11 @@ fn save(dir: &Path, before: &Project, p: &Project) -> Result<(), String> {
     Ok(())
 }
 
-/// A widget the agent described, completed with defaults and given fresh ids.
-fn widget(v: &Value) -> Result<Node, String> {
+/// A widget the agent described, completed with defaults and given fresh ids. It is completed from a new widget of its
+/// own kind (`ai_builder::fix_node`), or from a new page's root of its kind when it is a page's root (`page_root`:
+/// `add_page`, `replace_widget` of a page's root; `ai_builder::fix_page_root`), as the agent's views show it and the
+/// Dart reader reads it; never from a new page's Column (a Text came with Fill / Fill and a Column's alignments).
+fn widget(v: &Value, page_root: bool) -> Result<Node, String> {
     let mut v = v.clone();
     // ids always fresh: the builder gives them
     fn clear(v: &mut Value) {
@@ -96,7 +99,16 @@ fn widget(v: &Value) -> Result<Node, String> {
         }
     }
     clear(&mut v);
-    let mut wrap = json!({ "pages": [{ "id": 1, "name": "W", "root": v }] });
+    crate::widgets::normalize_hex_colors(&mut v);
+    // Completed here, so the root has its id: the page around it below no longer gives it a new page's root.
+    let mut seen = std::collections::HashSet::new();
+    match page_root {
+        true => crate::ai_builder::fix_page_root(&mut v, &mut seen)?,
+        false => crate::ai_builder::fix_node(&mut v, &mut seen)?,
+    }
+    // Written in this build's format: no format step runs on it (format 3 would turn a SlidableListTile's ListTile
+    // props back into a new tile's).
+    let mut wrap = json!({ "format_version": crate::model::PROJECT_FORMAT, "pages": [{ "id": 1, "name": "W", "root": v }] });
     let (p, unknown) = crate::ai_builder::load_agent_project_checked(&wrap.take().to_string(), &Project::blank("W"))?;
     // A field that doesn't exist would be dropped without a word: refuse the widget and say which one.
     if !unknown.is_empty() {
@@ -223,20 +235,23 @@ pub fn call(dir: &Path, name: &str, a: &Value) -> Result<String, String> {
             return Ok(crate::codegen::widget_code(&p, &n));
         }
         "add_page" => {
-            let root = a.get("root").map(widget).transpose()?;
+            let root = a.get("root").map(|r| widget(r, true)).transpose()?;
             let route = Some(s(a, "route").to_string());
             let set_initial = a.get("set_initial").and_then(|x| x.as_bool()).unwrap_or(false);
             commands::apply(&mut p, Command::AddPage { name: s(a, "name").to_string(), route, root, set_initial })?
         }
         "delete_page" => commands::apply(&mut p, Command::DeletePage { page: s(a, "page").to_string() })?,
         "insert_widget" => {
-            let widget = widget(a.get("widget").ok_or("widget is missing")?)?;
+            let widget = widget(a.get("widget").ok_or("widget is missing")?, false)?;
             let parent_id = a.get("parent_id").and_then(|x| x.as_u64());
             let index = a.get("index").and_then(|x| x.as_u64()).map(|i| i as usize);
             commands::apply(&mut p, Command::InsertWidget { page: s(a, "page").to_string(), parent_id, index, widget })?
         }
         "replace_widget" => {
-            let widget = widget(a.get("widget").ok_or("widget is missing")?)?;
+            let widget_id = id(a, "widget_id")?;
+            // A page's root is read as the page shows it (get_page compares it with a new page's root).
+            let page_root = crate::dsl::workspace::find(&p, s(a, "page")).is_some_and(|(page, _)| page) && root_mut(&mut p, s(a, "page"))?.id == widget_id;
+            let widget = widget(a.get("widget").ok_or("widget is missing")?, page_root)?;
             commands::apply(&mut p, Command::ReplaceWidget { page: s(a, "page").to_string(), widget_id: id(a, "widget_id")?, widget })?
         }
         "set_props" => {
@@ -368,6 +383,42 @@ mod tests {
         let loaded = crate::ai_builder::load_agent_project(&saved, &p).unwrap();
         assert!(loaded == load(&dir).unwrap());
         assert_eq!(loaded.pages.iter().find(|x| x.name == "Booking").unwrap().root.find(button).unwrap().props.text, "Book now");
+    }
+
+    /// A widget inserted or replacing another is completed from a new widget of its own kind, a page's root from a new
+    /// page's root of its kind, as the Dart reader does (they once came with a new page's Column: a Text inserted
+    /// without a size got Fill / Fill, a Column's alignments…); written in this build's format, no format step runs
+    /// on them (a SlidableListTile's ListTile props were turned back into a new tile's).
+    #[test]
+    fn inserted_widgets_are_completed_from_their_own_kind() {
+        use crate::model::Kind;
+        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-own-kind-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::ai_builder::write_project_file(&dir, &crate::codegen::kitchen_sink()).unwrap();
+        call(&dir, "add_page", &json!({ "name": "Own", "root": { "kind": "Column" } })).unwrap();
+        call(&dir, "insert_widget", &json!({ "page": "Own", "widget": { "kind": "Text", "props": { "text": "Hi" } } })).unwrap();
+        call(&dir, "insert_widget", &json!({ "page": "Own", "widget": { "kind": "Column", "children": [{ "kind": "Container" }] } })).unwrap();
+        call(&dir, "insert_widget", &json!({ "page": "Own", "widget": { "kind": "SlidableListTile", "props": { "list_tile": { "dense": true } } } })).unwrap();
+        let q = load(&dir).unwrap();
+        let page = q.pages.iter().find(|pg| pg.name == "Own").unwrap();
+        let own = |k: Kind| crate::widgets::template(k).props;
+        // The page's root: a new page's root (Fill / Fill), as get_page shows it.
+        assert!(page.root.props == crate::model::Page::new("Own").root.props);
+        let text = &page.root.children[0];
+        let mut expected = own(Kind::Text);
+        expected.text = "Hi".into();
+        assert!(text.props == expected, "{:?} / {:?}: {:?}", text.props.width_mode, text.props.height_mode, crate::ai_builder::compact_node(text));
+        assert!(page.root.children[1].props == own(Kind::Column) && page.root.children[1].children[0].props == own(Kind::Container));
+        assert!(page.root.children[2].props.list_tile.dense);
+        // Replacing a widget: its own kind too; replacing the page's root: a new page's root.
+        let tid = text.id;
+        call(&dir, "replace_widget", &json!({ "page": "Own", "widget_id": tid, "widget": { "kind": "Icon" } })).unwrap();
+        call(&dir, "replace_widget", &json!({ "page": "Own", "widget_id": page.root.id, "widget": { "kind": "Column", "children": [{ "kind": "Row" }] } })).unwrap();
+        let q = load(&dir).unwrap();
+        let page = q.pages.iter().find(|pg| pg.name == "Own").unwrap();
+        assert!(page.root.props == crate::model::Page::new("Own").root.props);
+        assert!(page.root.children[0].props == own(Kind::Row));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// get_page_dart, then apply_page_dart: unchanged, nothing changes; with a mistake, nothing changes and the

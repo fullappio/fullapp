@@ -69,6 +69,10 @@ mod tests {
             };
             crate::rive_file::preset(&path, state);
         }
+        // A Google Maps API key, so that a Place Picker has no warning (its rule) in the status bar under the panel.
+        if node.kind == Kind::PlacePicker {
+            project.settings.insert("maps.web".into(), "key".into());
+        }
         // The variables a Google Map's marker sources offer (LatLng ones, lists for Multiple), and its Marker Image, an
         // asset of the project.
         if node.kind == Kind::GoogleMap {
@@ -95,6 +99,7 @@ mod tests {
             project.components.extend(panel_components());
             project.custom_code.extend(panel_custom_widgets());
         }
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -184,6 +189,7 @@ mod tests {
         let mut project = Project::blank("Panels");
         let node = Node::new(Kind::Text);
         let id = node.id;
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -217,7 +223,8 @@ mod tests {
             let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
             app.screenshot = None;
             let mut project = Project::blank("Panels");
-            project.pages[0].root.children.push(node);
+            declare_bound_variables(&mut project, &node);
+        project.pages[0].root.children.push(node);
             app.open_project(project, None);
             app.left = LeftTab::Pages;
             app.selected = Some(id);
@@ -242,6 +249,7 @@ mod tests {
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
         let mut project = Project::blank("Panels");
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -352,6 +360,7 @@ mod tests {
         let mut project = Project::blank("Panels");
         let node = Node::new(Kind::TextField);
         let id = node.id;
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -947,6 +956,7 @@ mod tests {
         let mut node = list(|n| { n.children.truncate(1); generated(n); });
         node.id = crate::model::new_id();
         let id = node.id;
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -1082,7 +1092,8 @@ mod tests {
             let mut node = grid(kind, |_| {});
             node.id = crate::model::new_id();
             let id = node.id;
-            project.pages[0].root.children.push(node);
+            declare_bound_variables(&mut project, &node);
+        project.pages[0].root.children.push(node);
             app.open_project(project, None);
             app.left = LeftTab::Pages;
             app.selected = Some(id);
@@ -1202,6 +1213,7 @@ mod tests {
         app.screenshot = None;
         let mut project = Project::blank("Panels");
         let node = table(|_| {});
+        declare_bound_variables(&mut project, &node);
         project.pages[0].root.children.push(node);
         app.open_project(project, None);
         app.left = LeftTab::Pages;
@@ -2692,7 +2704,8 @@ mod tests {
     /// Document and Data Type; multiple of each); every other option changed (an asset icon, a colour, the map type and
     /// style, the centre, the zoom, every switch); an emptied centre and zoom; every ⚙ (its section has no size row);
     /// the marker's "Set from Variable" menu open (the harness gives this widget LatLng variables); an asset icon with
-    /// its Marker Image chosen (decided 17/11).
+    /// its Marker Image chosen (decided 17/11); Marker Document from a variable (17/11: Marker Document(s) is a variable
+    /// box, "Unset" in red while it has none, as the original's).
     fn google_map_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::GoogleMap, |_| {}), &[]),
@@ -2715,6 +2728,11 @@ mod tests {
             }), &[]),
             ("marker_menu", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("markers", "Multiple"), ("marker_type", "LatLng")])), &["Set from Variable"]),
             ("marker_image", paged(Kind::GoogleMap, |n| spec(&mut n.props, &[("marker_icon", "Asset"), ("marker_image", "assets/pin_0123456789abcdef.png")])), &[]),
+            // Marker Document from a variable (17/11: a variable box, as the original's).
+            ("document_bound", paged(Kind::GoogleMap, |n| {
+                spec(&mut n.props, &[("markers", "Single")]);
+                bind(&mut n.props, "marker_document", "Document");
+            }), &[]),
         ];
         configs.into_iter().map(|(name, node, clicks)| (name, node, 4244, clicks)).collect()
     }
@@ -3488,7 +3506,8 @@ mod tests {
             let mut project = Project::blank("Panels");
             let node = Node::new(kind);
             let id = node.id;
-            project.pages[0].root.children.push(node);
+            declare_bound_variables(&mut project, &node);
+        project.pages[0].root.children.push(node);
             app.open_project(project, None);
             app.left = LeftTab::Pages;
             app.selected = Some(id);
@@ -3539,7 +3558,8 @@ mod tests {
             let mut project = Project::blank("Panels");
             let node = Node::new(kind);
             let id = node.id;
-            project.pages[0].root.children.push(node);
+            declare_bound_variables(&mut project, &node);
+        project.pages[0].root.children.push(node);
             app.open_project(project, None);
             app.left = LeftTab::Pages;
             app.selected = Some(id);
@@ -4058,6 +4078,17 @@ mod tests {
         }
         assert!(differ.is_empty(), "the {widget} panel draws differently:\n{}", differ.join("\n"));
     }
+    /// The app state variables a widget (and its children) is set from exist in the bench's project, of the bindings'
+    /// types: an unknown one is an error of the project (crate::diagnostics), which the status bar under the panel shows.
+    fn declare_bound_variables(project: &mut crate::model::Project, node: &crate::model::Node) {
+        node.walk(&mut |n| {
+            for b in n.props.bindings.values().filter(|b| b.source == crate::bindings::Source::AppState) {
+                if !project.app_state.iter().any(|v| v.name == b.name) {
+                    project.app_state.push(crate::model::Variable::new(&b.name, b.ty.unwrap_or(crate::model::VarType::String), ""));
+                }
+            }
+        });
+    }
 }
 
 #[cfg(test)]
@@ -4092,4 +4123,5 @@ mod icon_size_zero {
             crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 1000.0], vec![]);
         }
     }
+
 }

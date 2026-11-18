@@ -985,8 +985,14 @@ reste pour les composants écrits sans nœud (séparateur, poignée d'une liste,
 Plus rien du contenu des widgets de paquets n'est dessiné par l'ancien canevas. Trois moyens :
 
 - **Composition** (boîtes, paragraphes SkParagraph) quand le paquet ou le helper généré est fait de widgets :
-  FFEmbed (AdBanner, Mux, ChatPage, GenUIChat : `Container › Center › Column › Text`), ChatPreview (ListTile de
-  Material 3 : CircleAvatar, titre, sous-titre, heure en `labelSmall`), PlacePicker (le `FFButtonWidget` construit comme
+  FFEmbed (Mux : `Container › Center › Column › Text`), AdBanner (`FlutterFlowAdBanner` du chantier C sur le téléphone
+  émulé, avant l'annonce : `SizedBox › Container(noir, centre) › Padding(8) › Text(10, blanc)` du texte de chargement ;
+  dans l'éditeur, la bande grise « AdMob Banner » de l'original), ChatPage et GenUIChat (`FFChat` : en-tête de l'IA,
+  deux messages d'exemple dans la liste, bulles de largeur maximale `maxWidth × 0,62 + 24` — primitive
+  `Prim::ConstrainedBy`, contraintes fonction de la place reçue —, champ « collapsed » à points de suspension, bouton
+  d'envoi), Divider et VerticalDivider stylés (styled_divider : trait de `DottedDecoration` en tirets, par `sketch`),
+  ChatPreview (ListTile de
+  Material 3 : CircleAvatar, titre, sous-titre, heure — tapée ou de sa variable — en `labelSmall`), PlacePicker (le `FFButtonWidget` construit comme
   un Button ; un Button sans couleur de texte prend celle du style du thème), LanguageSelector (`Container ›
   DropdownButton(isExpanded)` de Material : élément choisi = langue de l'aperçu, drapeau emoji, `arrow_drop_down`),
   AudioPlayer (`FFAudioPlayer` : Material, titre, `IconButton(iconSize: 40)`, Slider à 0, « 00:00 / 00:00 »), Chart

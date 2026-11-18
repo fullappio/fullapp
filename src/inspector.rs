@@ -892,6 +892,8 @@ pub fn query_errors(project: &Project, query: &BackendQuery) -> Vec<String> {
     if query.infinite_scroll && query.kind == QueryKind::Supabase && query.orders.is_empty() { issues.push("Order by the table's primary key for infinite scroll.".into()); }
     if query.kind == QueryKind::Supabase && crate::settings::get(project,"supabase.enabled","false") != "true" { issues.push("Enable and connect Supabase in Settings before running this query.".into()); }
     if query.kind == QueryKind::Sqlite && crate::settings::get(project,"sqlite.database","").is_empty() { issues.push("Upload the SQLite database in Settings before running this query.".into()); }
+    // A call processing a streaming response is only run by an API Call action (crate::online_actions).
+    if query.kind == QueryKind::Api { if let Some(error) = crate::online_actions::streaming_query_error(project, &query.source) { issues.push(error.into()); } }
     issues
 }
 

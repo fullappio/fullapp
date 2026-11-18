@@ -59,10 +59,16 @@ pub fn cloud_package_error(project: &Project) -> Option<String> {
     }
 }
 
+/// Whether the source runs on a server (a Firebase Cloud Function or a Supabase Edge Function), not in the app.
+pub fn is_server(file: &SourceFile) -> bool {
+    file.category == "Cloud Functions" || file.category == crate::online_actions::EDGE
+}
+
 pub fn source_path(file: &SourceFile) -> String {
     let name = crate::codegen::snake(&file.name);
     match file.category.as_str() {
         "Cloud Functions" => format!("functions/{name}.js"),
+        crate::online_actions::EDGE => crate::online_actions::edge_path(file),
         "Functions" => format!("lib/custom_code/functions/{name}.dart"),
         "Widgets" => format!("lib/custom_code/widgets/{name}.dart"),
         _ => format!("lib/custom_code/actions/{name}.dart"),
@@ -114,8 +120,15 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
         if cloud {
-            // Supabase Edge Function is listed after it (panels/11-cloudfunctions/01-plus); it needs a Supabase project.
-            ui.add_enabled(false, egui::Button::new("Supabase Edge Function")).on_disabled_hover_text("Supabase Edge Functions run on a Supabase project.");
+            // Supabase Edge Function is listed after it (panels/11-cloudfunctions/01-plus); it needs Supabase.
+            let supabase = crate::online_actions::supabase(&app.project);
+            if ui.add_enabled(supabase, egui::Button::new("Supabase Edge Function")).on_disabled_hover_text("Supabase Edge Functions run on a Supabase project: enable Supabase in Settings -> Supabase.").clicked() {
+                let file = crate::custom::new_file(&app.project, crate::online_actions::EDGE);
+                app.project.custom_code.push(file);
+                app.schema.code_sel = app.project.custom_code.len() - 1;
+                app.schema.cloud_package_open = false;
+                ui.close();
+            }
         }
     });
     crate::left::search_box(ui, &mut app.schema.code_search, if cloud { "Search cloud functions..." } else { "Search custom code..." });
@@ -147,9 +160,18 @@ pub fn list(app: &mut FlowApp, ui: &mut Ui) {
             });
     }
     if cloud {
-        ui.add_space(8.0);
-        ui.add_enabled(false, egui::Label::new("⌄  Supabase Edge Functions  0"))
-            .on_disabled_hover_text("Supabase Edge Function editing is not connected in this local build.");
+        // "Supabase Edge Functions" (the original's list, "The list of Supabase Edge Functions.").
+        let edge = crate::online_actions::EDGE;
+        egui::CollapsingHeader::new(format!("Supabase Edge Functions  {}", app.project.custom_code.iter().filter(|f| f.category == edge).count()))
+            .default_open(true)
+            .show(ui, |ui| {
+                for (i, file) in app.project.custom_code.iter().enumerate().filter(|(_, f)| f.category == edge && f.name.to_lowercase().contains(&query)) {
+                    if ui.selectable_label(app.schema.code_sel == i && !app.schema.cloud_package_open, &file.name).clicked() {
+                        app.schema.code_sel = i;
+                        app.schema.cloud_package_open = false;
+                    }
+                }
+            });
     }
 }
 
@@ -177,7 +199,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         .custom_code
         .iter()
         .enumerate()
-        .filter(|(_, f)| (f.category == "Cloud Functions") == cloud)
+        .filter(|(_, f)| is_server(f) == cloud)
         .map(|(i, _)| i)
         .collect();
     if visible.is_empty() {
@@ -224,7 +246,8 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         d.get_temp::<String>(name_id)
             .unwrap_or_else(|| old_name.clone())
     });
-    ui.label(RichText::new(if cloud { "Cloud Function" } else { crate::custom::label(&file.category) }).strong().size(15.0));
+    let edge = file.category == crate::online_actions::EDGE;
+    ui.label(RichText::new(if edge { "Edge Function" } else if cloud { "Cloud Function" } else { crate::custom::label(&file.category) }).strong().size(15.0));
     let response = ui.add(egui::TextEdit::singleline(&mut draft)
         .id(egui::Id::new(("source_name_input", i))).desired_width(f32::INFINITY));
     let commit_name = response.lost_focus();
@@ -276,7 +299,21 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     if !valid_identifier(&draft) {
         ui.label(RichText::new("Enter a valid source name.").color(RED));
     }
-    if cloud {
+    if edge {
+        // The original's Edge Function settings: its identifier, description, JWT verification, parameters (the body).
+        ui.label(RichText::new("The unique identifier (key, name) of the Edge Function. Exported to supabase/functions/; deploy it with the Supabase CLI.").color(MUTED).size(12.0));
+        ui.horizontal(|ui| {
+            ui.label("Verify JWT");
+            crate::right::toggle(ui, &mut file.cloud.require_authentication);
+        }).response.on_hover_text("When enabled, the Edge Function will verify the JWT token from the request header. Disable to allow unauthenticated access.");
+        ui.horizontal(|ui| {
+            if ui.button("Copy Boilerplate").clicked() { ui.ctx().copy_text(crate::online_actions::edge_boilerplate(file)); }
+            if ui.add_enabled(source_error(file, &others).is_none(), egui::Button::new("Copy to Editor")).clicked() { file.source = crate::online_actions::edge_boilerplate(file); }
+            ui.add_enabled(false, egui::Button::new("Deploy")).on_disabled_hover_text("Deploying runs on your Supabase project: use `supabase functions deploy` on the exported code.");
+        });
+        crate::custom::definition_ui(ui, file);
+    }
+    if cloud && !edge {
         ui.label(
             RichText::new(
                 "Source is exported to functions/. Deployment uses your Firebase project.",
@@ -610,7 +647,7 @@ pub fn exported_source(source: &str) -> String {
 pub fn export_files(project: &Project) -> Vec<crate::codegen::CodeFile> {
     use crate::codegen::CodeFile;
     let mut files = vec![];
-    for file in &project.custom_code {
+    for file in project.custom_code.iter().filter(|f| f.category != crate::online_actions::EDGE) {
         if exportable(file, &project.custom_code) {
             files.push(CodeFile {
                 path: source_path(file),

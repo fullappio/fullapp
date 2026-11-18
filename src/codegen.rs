@@ -253,9 +253,23 @@ impl<'a> Gen<'a> {
     }
 
     pub(crate) fn bound_text(&self, p: &Props, key: &str, value: &str) -> String {
+        // The value's type: the variable's when it is read as it is (an import may have typed the binding String for a
+        // DateTime parameter, or left it unset), else the binding's.
+        let known = p.bindings.get(key).and_then(|b| match b.operation.as_str() {
+            // Media paths are text in Dart.
+            "" => crate::bindings::declared(self.project, b).map(|v| match v.ty {
+                VarType::ImagePath | VarType::VideoPath | VarType::AudioPath => (VarType::String, v.is_list),
+                t => (t, v.is_list),
+            }),
+            "Number of Items" => Some((VarType::Integer, false)),
+            "Is Set and Not Empty" => Some((VarType::Boolean, false)),
+            _ => None,
+        }.or(b.ty.map(|t| (t, false))));
         match crate::bindings::dart_value(self.project, p, key) {
-            // A text showing a value that isn't text (a date, a number) writes it as text.
-            Some(v) if p.bindings.get(key).and_then(|b| b.ty).is_some_and(|t| t != VarType::String) => format!("({v}).toString()"),
+            // A text showing a value that isn't text (a date, a number, a list) writes it as text (VocoStar's
+            // `Text((widget.createdAt ?? DateTime.now()))`, a DateTime parameter with no type on its binding, didn't
+            // compile).
+            Some(v) if known.is_some_and(|(t, list)| t != VarType::String || list) => format!("({v}).toString()"),
             Some(v) => v,
             None => self.text(value),
         }
@@ -1765,7 +1779,9 @@ pub fn struct_file(dt: &DataType) -> CodeFile {
     for f in &dt.fields {
         let ty = ty_of(f);
         let n = camel(&f.name);
-        let has = format!("has{}{}", n[..1].to_uppercase(), &n[1..]);
+        // By character: a field name may be empty or start with a letter of several bytes (« été »).
+        let mut chars = n.chars();
+        let has = format!("has{}{}", chars.next().map(|c| c.to_uppercase().to_string()).unwrap_or_default(), chars.as_str());
         t.push_str(&format!("  {ty}? _{n};\n"));
         match default_of(f) {
             Some(d) => t.push_str(&format!("  {ty} get {n} => _{n} ?? {d};\n")),
@@ -1808,6 +1824,11 @@ pub fn main_file(project: &Project) -> CodeFile {
     t.push_str("\nvoid main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  final appState = FFAppState();\n  await appState.initializePersistedState();\n  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));\n}\n\n");
     t = t.replace("  final appState = FFAppState();", "  await FFLocalizations.initialize();\n  await ffVariableServices.initialize();\n  final appState = FFAppState();");
     if crate::settings::get(project,"supabase.enabled","false")=="true" {t=t.replace("  await FFLocalizations.initialize();","  await SupaFlow.initialize();\n  await FFLocalizations.initialize();");}
+    // An AdBanner starts the Mobile Ads SDK (crate::widgets::embed::admob_initialize).
+    if let Some(init) = crate::widgets::embed::admob_initialize(project) {
+        t = t.replacen("import 'flutter_flow/flutter_flow_util.dart';\n", "import 'flutter_flow/flutter_flow_util.dart';\nimport 'flutter_flow/flutter_flow_widgets.dart' show ffAdMobInitialize;\n", 1);
+        t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n  {init};\n"), 1);
+    }
     t.push_str("class MyApp extends StatefulWidget {\n  @override\n  State<MyApp> createState() => _MyAppState();\n}\n\n");
     t.push_str("class _MyAppState extends State<MyApp> {\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: FFLocalizations.localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [ffRouteObserver],\n      supportedLocales: FFLocalizations.supportedLocales,\n      localeResolutionCallback: (device, supported) => FFLocalizations.parseLocale(FFLocalizations.resolveCode(device)),\n      localizationsDelegates: [FFLocalizations.delegate, FFMaterialDelegate(), FFCupertinoDelegate(), FFWidgetsDelegate()],\n");
     t.push_str(&format!("      title: '{}',\n", esc(&project.name)));
@@ -2039,7 +2060,8 @@ const PACKAGES: &[Pkg] = &[
     Pkg { name: "flutter_slidable", version: "^3.1.1", export: "export 'package:flutter_slidable/flutter_slidable.dart';", kinds: &[Kind::SlidableListTile], actions: &[] },
     Pkg { name: "signature", version: "5.4.0", export: "export 'package:signature/signature.dart';", kinds: &[Kind::Signature], actions: &[] },
     Pkg { name: "share_plus", version: "^10.0.2", export: "export 'package:share_plus/share_plus.dart' show Share;", kinds: &[], actions: &["share"] },
-    Pkg { name: "http", version: "^1.2.2", export: "", kinds: &[], actions: &["api_call"] },
+    // The Place Picker calls Google's Places API (New) with it (codegen_helpers::PLACE_PICKER_HELPER).
+    Pkg { name: "http", version: "^1.2.2", export: "", kinds: &[Kind::PlacePicker], actions: &["api_call"] },
     Pkg { name: "flutter_barcode_scanner", version: "git https://github.com/FlutterFlow/flutter_barcode_scanner 3b315cdeb48e06d1758c5110b3d2dbc3e922a7ce", export: "export 'package:flutter_barcode_scanner/flutter_barcode_scanner.dart';", kinds: &[], actions: &["scan_barcode"] },
     Pkg { name: "local_auth", version: "^2.3.0", export: "export 'package:local_auth/local_auth.dart' show LocalAuthentication, AuthenticationOptions;", kinds: &[], actions: &["biometric_verification"] },
     // StopSoundActionCodeGen::requiredPackages 0x290c4f4: "just_audio" (version estimated).
@@ -2111,7 +2133,10 @@ fn used_packages(project: &Project) -> Vec<&'static Pkg> {
 
 pub fn widgets_file(project: &Project) -> CodeFile {
     let pkgs = used_packages(project);
-    let api = pkgs.iter().any(|p| p.name == "http");
+    let (kinds, acts) = usage(project);
+    // The API Call helper; http also for the Place Picker (Google's Places API).
+    let api = acts.contains("api_call") || !project.api_calls.is_empty();
+    let http = pkgs.iter().any(|p| p.name == "http");
     let mut head = String::from("import 'dart:async';\nimport 'dart:math' as math;\nimport 'package:flutter/material.dart';\nimport 'package:url_launcher/url_launcher.dart';\nexport 'dart:ui' show ImageFilter;\n");
     for p in &pkgs {
         if !p.export.is_empty() {
@@ -2122,7 +2147,9 @@ pub fn widgets_file(project: &Project) -> CodeFile {
     if pkgs.iter().any(|p| p.name == "permission_handler") {
         head.push_str("export 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
     }
-    if api {
+    // What the actions calling online services use (crate::online_actions).
+    head.push_str(&crate::online_actions::widget_exports(project));
+    if http {
         head.push_str("import 'dart:convert';\nimport 'package:http/http.dart' as http;\n");
     }
     let mut body = WIDGETS_BODY.to_string();
@@ -2131,7 +2158,6 @@ pub fn widgets_file(project: &Project) -> CodeFile {
         body.push_str(API_HELPER);
     }
     // Helpers of the specialised widgets, with their packages, only when used.
-    let (kinds, _) = usage(project);
     if kinds.contains(&Kind::VideoPlayer) || kinds.contains(&Kind::MediaDisplay) {
         head.push_str("import 'package:video_player/video_player.dart';\nimport 'package:chewie/chewie.dart';\n");
         body.push_str(crate::codegen_helpers::VIDEO_HELPER);
@@ -2145,7 +2171,7 @@ pub fn widgets_file(project: &Project) -> CodeFile {
         body.push_str(crate::codegen_helpers::YOUTUBE_HELPER);
     }
     if kinds.contains(&Kind::WebView) || kinds.contains(&Kind::GoogleMap) {
-        head.push_str("import 'package:flutter/foundation.dart' show Factory;\nimport 'package:flutter/gestures.dart';\n");
+        head.push_str("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n");
     }
     if kinds.contains(&Kind::WebView) {
         head.push_str("import 'package:webview_flutter/webview_flutter.dart';\n");
@@ -2163,10 +2189,29 @@ pub fn widgets_file(project: &Project) -> CodeFile {
         head.push_str("import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;\nexport 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;\nimport '/flutter_flow/lat_lng.dart';\n");
         body.push_str(crate::codegen_helpers::GOOGLE_MAP_HELPER);
     }
+    if kinds.contains(&Kind::PlacePicker) {
+        head.push_str("import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;\n");
+        if !kinds.contains(&Kind::GoogleMap) { head.push_str("import '/flutter_flow/lat_lng.dart';\n"); }
+        body.push_str(crate::codegen_helpers::PLACE_PICKER_HELPER);
+    }
     if kinds.contains(&Kind::PdfViewer) {
         head.push_str("import 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:pdfx/pdfx.dart';\nimport 'package:internet_file/internet_file.dart';\n");
         let proxies: Vec<String> = FF_CORS_PROXIES.iter().map(|(_, url)| dart_str(url)).collect();
         body.push_str(&crate::codegen_helpers::PDF_HELPER.replace("/*FF_CORS_PROXIES*/", &proxies.join(", ")));
+    }
+    // ChatPage and GenUI Chat (FFChat), a ChatPreview's time from a DateTime variable (ffChatTime), AdBanner
+    // (FlutterFlowAdBanner and ffAdMobInitialize): crate::widgets::chat, crate::widgets::embed.
+    if kinds.contains(&Kind::ChatPage) || kinds.contains(&Kind::GenUIChat) {
+        head.push_str("import 'flutter_flow_theme.dart';\n");
+        body.push_str(crate::codegen_helpers::CHAT_HELPER);
+    }
+    if crate::widgets::chat::uses_date_time(project) {
+        head.push_str("import 'package:intl/intl.dart' show DateFormat;\n");
+        body.push_str(crate::codegen_helpers::CHAT_TIME_HELPER);
+    }
+    if kinds.contains(&Kind::AdBanner) {
+        head.push_str("import 'dart:io' show Platform;\nimport 'package:flutter/foundation.dart' show kIsWeb;\nimport 'package:flutter/scheduler.dart' show SchedulerBinding;\nimport 'package:google_mobile_ads/google_mobile_ads.dart';\n");
+        body.push_str(crate::codegen_helpers::AD_BANNER_HELPER);
     }
     CodeFile { path: "lib/flutter_flow/flutter_flow_widgets.dart".into(), text: head + &body }
 }
@@ -3205,7 +3250,12 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
         a.push_str(&format!("\nFuture<dynamic> {n}(BuildContext context) async {{\n  // TODO: write this custom action\n  return null;\n}}\n"));
     }
     v.push(CodeFile { path: "lib/custom_code/actions/index.dart".into(), text: a });
-    let mut b = String::from("import 'package:flutter/material.dart';\n\n// Action blocks: reusable groups of actions.\n");
+    let mut b = String::from("import 'package:flutter/material.dart';\n");
+    // A defined block's actions are written as a page's: they use what pages import (and call other blocks).
+    if project.action_blocks.iter().any(|b| !b.actions.is_empty()) {
+        b.push_str("import '/flutter_flow/flutter_flow_theme.dart';\nimport '/flutter_flow/flutter_flow_util.dart';\nimport '/flutter_flow/flutter_flow_widgets.dart';\nimport '/app_state.dart';\nimport '/custom_code/actions/index.dart' as actions;\nimport '/custom_code/functions/index.dart' as functions;\nimport '/actions/action_blocks.dart' as action_blocks;\n");
+    }
+    b.push_str("\n// Action blocks: reusable groups of actions.\n");
     // Defined blocks: their parameters as named arguments and their actions as the body.
     for block in &project.action_blocks {
         let name = crate::actions::ident(&block.name);
@@ -3230,6 +3280,8 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     v.push(crate::variable_sources::export_file(project));
     v.extend(crate::inspector_export::files(project));
     v.extend(crate::sources::export_files(project));
+    v.extend(crate::online_actions::export_files(project));
+    v.extend(crate::online_actions::edge_files(project));
     v.extend(crate::schema::extra_files(project));
     v.extend(crate::localization::export_files(project));
     v.extend(crate::project_settings::extra_export_files(project));
@@ -3325,6 +3377,7 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     kept.extend(image_kept);
     let preserved = crate::file_editor::preserve_kept(dir, &kept);
     crate::settings::patch_permissions(dir, &crate::settings::enabled_permissions(project));
+    crate::project_settings::patch_admob(project, dir);
     kept.extend(crate::platform_settings::patch(project, dir)?);
     crate::file_editor::restore_kept(preserved)?;
     crate::file_editor::finish_export(project, dir, &kept)?;
@@ -3380,6 +3433,16 @@ mod widget_dump {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A data type's field named with a letter of several bytes, or not named yet, made the code generation panic
+    /// (`n[..1]` on « été » or ""), which closed the builder (the Code tab and the agent's tools generate the code of
+    /// projects with errors too).
+    #[test]
+    fn data_type_fields_of_any_name_generate() {
+        let dt = DataType { name: "Saison".into(), fields: vec![Variable::new("été", VarType::String, ""), Variable::new("", VarType::Integer, "")], folder: String::new() };
+        let text = struct_file(&dt).text;
+        assert!(text.contains("hasÉté()"), "{text}");
+    }
 
     /// google_fonts names a font after its one weight and style (`GoogleFonts.inter()` is the family `Inter_regular`,
     /// only Inter Regular): `bodyLarge.override(fontWeight: FontWeight.w700)` copied that family and the app drew Regular

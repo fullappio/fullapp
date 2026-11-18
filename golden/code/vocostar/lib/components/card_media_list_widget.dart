@@ -152,7 +152,7 @@ class _CardMediaListWidgetState extends State<CardMediaListWidget> {
                                             Icon(Icons.text_snippet_rounded, color: FlutterFlowTheme.of(context).primaryText, size: 16.0),
                                         ),
                                       ][true ? 0 : 1],
-                                      Text((widget.createdAt ?? DateTime.now()),
+                                      Text(((widget.createdAt ?? DateTime.now())).toString(),
                                         style: FlutterFlowTheme.of(context).labelMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 12.0),
                                       ),
                                     ],

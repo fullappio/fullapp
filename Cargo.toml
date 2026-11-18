@@ -18,6 +18,8 @@ resvg = { version = "0.45.1", default-features = false }
 roxmltree = "0.20"
 rfd = "0.16"
 yaml-rust2 = "0.10"
+# Refactor Project's search across files (Use Regular Expression); the version Cargo.lock already had.
+regex = "1.13"
 miniz_oxide = "0.8"
 serde_ignored = "0.1.14"
 sha2 = "0.10"

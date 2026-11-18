@@ -1261,7 +1261,9 @@ mod tests {
         let address = listener.local_addr().unwrap();
         listener.set_nonblocking(true).unwrap();
         let server = std::thread::spawn(move || {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+            // Long: the builder is made after this thread starts, slow under a full test run (the request came later than
+            // 3 s and the test failed now and then); the loops end as soon as the request is there.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
             let mut stream = loop {
                 if let Ok((stream, _)) = listener.accept() {
                     break stream;
@@ -1273,7 +1275,7 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             };
             stream
-                .set_read_timeout(Some(std::time::Duration::from_secs(2)))
+                .set_read_timeout(Some(std::time::Duration::from_secs(30)))
                 .unwrap();
             let mut buffer = [0; 8192];
             let length = stream.read(&mut buffer).unwrap();
@@ -1306,7 +1308,7 @@ mod tests {
         let existing_count = app.project.data_types.len();
         select_settings(&mut app, "Supabase");
         click(&ctx, &mut app, [1600.0, 1400.0], "Get Schema");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         while !app
             .project
             .data_types

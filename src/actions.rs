@@ -328,7 +328,7 @@ pub const CATEGORIES: &[&str] = &[
 ];
 
 /// Action types in the picker (the original's FF*Action messages plus the sign-in and database variants).
-pub const ACTION_COUNT: usize = 118;
+pub const ACTION_COUNT: usize = 125;
 
 pub const CATALOG: &[ActionDef] = &[
     // Backend / database
@@ -344,6 +344,15 @@ pub const CATALOG: &[ActionDef] = &[
     // ClearQueryCacheActionClass 0x244b12c; generator _createClearQueryCacheActionCode 0x1141860.
     a("clear_query_cache", "Clear Query Cache", "Backend/Database", "⟲", &[p("query", "Query Name", P::Text, ""), p("key", "Unique Key", P::Text, "")], None),
     a("refresh_database_request", "Refresh Database Request", "Backend/Database", "⟳", &[p("widget", "Widget with the request", P::Widget(LISTS), "")], None),
+    // CustomCloudFunctionCallActionClass 0x244c9a4, SupabaseEdgeFunctionCallActionClass 0x2454ddc,
+    // SupabaseRpcCallActionClass 0x24551c4 (crate::online_actions): the function, its arguments as `arg:<name>`. Their
+    // labels are the original's action summaries ("Cloud Function", "Edge Function", "Supabase RPC"), its RPC output
+    // "rpcResult"; the two other output names are estimated.
+    a("cloud_function_call", "Cloud Function", "Backend/Database", "☁", &[p("name", "Cloud Function Name", P::Text, "")], Some("cloudFunctionResult")),
+    a("supabase_edge_function_call", "Edge Function", "Backend/Database", "ϟ", &[p("name", "Edge Function", P::Text, "")], Some("edgeFunctionResult")),
+    a("supabase_rpc_call", "Supabase RPC", "Backend/Database", "▤", &[p("function", "Postgres Function", P::Text, "")], Some("rpcResult")),
+    // CancelStreamingResponseSubscriptionActionClass 0x244ad50 ("Stream Subscription Key").
+    a("cancel_streaming_response", "Cancel Streaming Response Subscription", "Backend/Database", "⨯", &[p("key", "Stream Subscription Key", P::Text, "")], None),
     a("algolia_search", "Algolia Search", "Backend/Database", "🔍", &[p("index", "Index", P::Text, "items"), p("term", "Search term", P::Text, ""), p("max", "Max results", P::Number, "20")], Some("algoliaResults")),
     a("simple_search", "Simple Search", "Backend/Database", "🔍", &[p("list", "List to search (App State)", P::AppVar, ""), p("term", "Search term", P::Text, "")], Some("searchResults")),
     // Authentication
@@ -473,7 +482,11 @@ pub const CATALOG: &[ActionDef] = &[
     a("play_sound", "Play Sound", "Media", "🔊", &[p("audio", "Audio URL or asset path", P::Text, ""), p("volume", "Volume", P::Number, "")], None),
     a("stop_sound", "Stop Sound", "Media", "🔇", &[], None),
     a("clear_signatures", "Clear Signatures", "Widgets", "✍", &[p("widget", "Signature", P::Widget(&[Kind::Signature]), "")], None),
-    a("upload_signature", "Upload Signature", "Media", "✍", &[p("widget", "Signature", P::Widget(&[Kind::Signature]), "")], Some("uploadedSignatureUrl")),
+    // UploadSignatureActionClass: "Signature to Upload", "Crop Exported Image" (its default estimated: the drawn area,
+    // as the export did before the switch).
+    a("upload_signature", "Upload Signature", "Media", "✍", &[p("widget", "Signature to Upload", P::Widget(&[Kind::Signature]), ""), p("crop", "Crop Exported Image", P::Bool, "true")], Some("uploadedSignatureUrl")),
+    // DeleteDataActionClass 0x244e614: the storage the file is in and its URL.
+    a("delete_data", "Delete Data", "Media", "🗑", &[p("destination", "Destination", P::Choice(crate::online_actions::DESTINATIONS), "Firebase Storage"), p("url", "File URL", P::Text, "")], None),
     a("start_audio_recording", "Start Audio Recording", "Media", "🎙", &[], None),
     a("stop_audio_recording", "Stop Audio Recording", "Media", "⏹", &[], Some("recordedAudio")),
     // Notifications
@@ -481,6 +494,28 @@ pub const CATALOG: &[ActionDef] = &[
     a("onesignal", "OneSignal Notification", "Notifications", "🔔", &[p("title", "Title", P::Text, ""), p("message", "Message", P::Text, "")], None),
     // Share
     a("share", "Share", "Share", "⇪", &[p("text", "Text or link", P::Text, ""), p("subject", "Subject", P::Text, "")], None),
+    // GenerateCurrentPageLinkActionClass 0x244fc5c: "Generate Short Link" (FlutterFlow Dynamic Links), its Link Preview
+    // Properties, iOS Settings and Campaign (optional); off, the app's ordinary deep link to the page.
+    a("generate_current_page_link", "Generate Current Page Link", "Share", "🔗", &[
+        p("short", "Generate Short Link", P::Bool, "false"),
+        p("title", "Title", P::Text, ""),
+        p("description", "Description", P::Text, ""),
+        p("image", "Preview Image", P::Text, ""),
+        p("skip_preview", "Skip Preview Page", P::Bool, "false"),
+        p("campaign_source", "Source", P::Text, ""),
+        p("campaign_medium", "Medium", P::Text, ""),
+        p("campaign_name", "Name", P::Text, ""),
+        p("campaign_term", "Term", P::Text, ""),
+        p("campaign_content", "Content", P::Text, ""),
+    ], Some("currentPageLink")),
+    // ChatActionActionClass 0x244b020: "Chat Action Type", "Select User" (Single or Multiple Users), "Chat Document
+    // Variable" (to add or remove members); a new group chat is the output.
+    a("group_chat", "Group Chat Action", "Widgets", "💬", &[
+        p("type", "Chat Action Type", P::Choice(crate::online_actions::CHAT_TYPES), "Create Group Chat"),
+        p("users_mode", "Single or Multiple Users", P::Choice(&["Multiple Users", "Single User"]), "Multiple Users"),
+        p("users", "Select User", P::Text, ""),
+        p("chat", "Chat Document Variable", P::Text, ""),
+    ], Some("groupChat")),
     // Integrations
     a("stripe_payment", "Stripe Payment", "Integrations", "💳", &[p("amount", "Amount (cents)", P::Number, "1000"), p("currency", "Currency", P::Text, "usd"), p("description", "Description", P::Text, "")], Some("paymentId")),
     a("braintree", "Braintree Payment", "Integrations", "💳", &[p("amount", "Amount", P::Number, "10"), p("currency", "Currency", P::Text, "USD")], Some("transactionId")),
@@ -694,10 +729,19 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
         Action::Do(c) if !c.disabled => {
             let label = def(&c.kind).map(|d| d.label).unwrap_or("Action");
             let need = |k: &str| c.get(k).trim().is_empty() || c.get(k).trim() == "https://";
+            if crate::online_actions::handles(c) || c.kind == "upload_signature" {
+                v.extend(crate::online_actions::problems(c, project));
+            }
             match c.kind.as_str() {
                 "custom_action" | "custom_function" if crate::custom::find(project, if c.kind == "custom_action" { "Actions" } else { "Functions" }, c.get("name")).is_none() => v.push(format!("{label} has no definition selected")),
                 kind if crate::custom_classes::is_class_action(kind) => v.extend(crate::custom_classes::problems(c, project)),
+                // An action block that doesn't exist (deleted, renamed, or never made) was exported as an empty
+                // function (`// TODO: the actions of this block`): the action did nothing, without a word.
+                "action_block" if !project.action_blocks.iter().any(|b| b.name == c.get("name")) => v.push(format!("{label} has no action block selected")),
+                "start_periodic_action" | "add_local_app_event_handler" if !c.get("block").trim().is_empty() && !project.action_blocks.iter().any(|b| ident(&b.name) == ident(c.get("block"))) =>
+                    v.push(format!("{label} runs the action block {} that doesn't exist", c.get("block").trim())),
                 "navigate_to" if project.page(c.get("page").parse().unwrap_or(0)).is_none() => v.push(format!("{label} has no page selected")),
+                "api_call" if !c.get("call").is_empty() => {}
                 "api_call" | "launch_url" | "download_file" if need("url") => v.push(format!("{label} needs a URL")),
                 "bottom_sheet" | "custom_dialog" if project.component(c.get("component").parse().unwrap_or(0)).is_none() => v.push(format!("{label} needs a component")),
                 // dataTableActionErrors 0x11b99a0, in the original's order.
@@ -1071,6 +1115,22 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
         "scan_barcode" => out = Some(String::new()),
         "biometric_verification" => out = Some("true".into()),
         "upload_signature" => out = Some("https://example.com/signature.png".into()),
+        // The online services aren't reached from the editor: the exported app calls them (crate::online_actions).
+        "cloud_function_call" => {
+            let name = if c.output.is_empty() { "cloudFunctionResult".to_string() } else { c.output.clone() };
+            pv.rt.app_state.insert(format!("{name}.succeeded"), "true".into());
+            out = Some(r#"{"succeeded":true}"#.into());
+            note = format!("cloud function \"{}\" (simulated, offline)", c.get("name"));
+        }
+        "supabase_edge_function_call" => { out = Some("{}".into()); note = format!("edge function \"{}\" (simulated, offline)", c.get("name")); }
+        "supabase_rpc_call" => { out = Some("[]".into()); note = format!("Postgres function \"{}\" (simulated, offline)", c.get("function")); }
+        "delete_data" => note = format!("{} file deleted (simulated, offline)", c.get("destination")),
+        "cancel_streaming_response" => note = format!("subscription \"{}\" cancelled", c.get("key")),
+        "group_chat" => { out = Some(String::new()); note = format!("{} (simulated, offline)", if c.get("type").is_empty() { "Create Group Chat" } else { c.get("type") }); }
+        "generate_current_page_link" => {
+            let route = pv.stack.last().and_then(|id| project.page(*id)).map(|p| format!("/{}", crate::codegen::camel(&p.name))).unwrap_or_else(|| "/".into());
+            out = Some(format!("{}{route}", crate::online_actions::link_base(project).unwrap_or_default()));
+        }
         "start_periodic_action" | "stop_periodic_action" | "play_sound" | "stop_sound" | "clear_signatures" => note = "simulated".into(),
         "login" | "logout" | "create_account" | "verify_sms_code" => {
             let then = c.get("then").parse::<u64>().unwrap_or(0);
@@ -1229,6 +1289,9 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
     let comp = |k: &str| project.component(c.get(k).parse().unwrap_or(0)).map(|x| crate::codegen::pascal(&x.name));
     let page = |k: &str| project.page(c.get(k).parse().unwrap_or(0)).map(|x| crate::codegen::pascal(&x.name));
     let q = |s: &str| crate::localization::expression(project,s);
+    if let Some(lines) = crate::online_actions::dart_lines(c, project, &out) {
+        return lines;
+    }
     match c.kind.as_str() {
         "navigate_to" => {
             let Some(p) = page("page") else { return vec!["// Navigate To: no page selected".into()] };
@@ -1587,14 +1650,6 @@ pub fn dart_lines(c: &ActionCall, project: &Project) -> Vec<String> {
         "stop_sound" => vec!["soundPlayer?.stop();".into()],
         // createClearSignatureCode 0x1141cc0: safeSetState(() { <signature>Controller?.clear(); });
         "clear_signatures" => vec![format!("safeSetState(() {{ _ffSignatures['{}']?.clear(); }});", c.get("widget"))],
-        // createUploadSignatureActionCode 0x1166948: PNG bytes, "Signature is empty." when none,
-        // then uploadData(getSignatureStoragePath(), …) to the online storage (not available here).
-        "upload_signature" => vec![
-            format!("final {out}Image = await _ffSignatures['{}']?.toPngBytes();", c.get("widget")),
-            format!("if ({out}Image == null) {{ showSnackbar(context, 'Signature is empty.'); return; }}"),
-            format!("// Uploading needs the online storage service; the PNG bytes are in {out}Image."),
-            format!("String? {out};"),
-        ],
         // The widget actions on their widget's controller (controller_fields).
         "timer" | "validate_form" | "swipeable_stack" | "clear_swipeable_stack" | "flippable_card" | "lottie_animation" | "rive_animation" => widget_controller_lines(c, project, &out),
         // Execute Callback: in a component with that Action parameter, `widget.<name>?.call(args)`
@@ -2415,7 +2470,7 @@ fn condition_ui(ui: &mut Ui, c: &mut Condition, info: &Info, title: &str, salt: 
 }
 
 /// One item of the original's action picker: a catalog action, or a group of them (›).
-enum PickItem { Do(&'static str, &'static str), Group(&'static str, &'static [(&'static str, &'static str)]), Offline(&'static str) }
+enum PickItem { Do(&'static str, &'static str), Group(&'static str, &'static [(&'static str, &'static str)]) }
 
 /// The original's 13 action categories and their items, in its order (rubriques20261114/orig/
 /// 04-actions/18..80), each mapped to this app's catalog.
@@ -2425,24 +2480,24 @@ fn pick_categories() -> Vec<(&'static str, char, Vec<PickItem>)> {
         ("Navigation", '\u{e09b}', vec![Do("Navigate To", "navigate_to"), Do("Navigate Back", "navigate_back"), Do("Close Dialog, Drawer, etc. (pop)", "dismiss_dialog")]),
         ("Backend/Database", '\u{e0ad}', vec![
             Group("Firestore", &[("Create Document", "create_document"), ("Update Document", "update_document"), ("Delete Document", "delete_document")]),
-            Do("API Call", "api_call"), Do("SQLite Query", "sqlite_query"), Do("Refresh Database Request", "refresh_database_request"),
+            Do("API Call", "api_call"), Do("Cancel Streaming Response Subscription", "cancel_streaming_response"), Do("SQLite Query", "sqlite_query"), Do("Refresh Database Request", "refresh_database_request"),
             Do("Simple Search (On Device)", "simple_search"), Do("Google Analytics Event", "firebase_analytics"),
-            Group("Supabase", &[("Insert Row", "insert_row"), ("Update Row", "update_row"), ("Delete Row", "delete_row"), ("Query Rows", "query_rows")]),
+            Group("Supabase", &[("Insert Row", "insert_row"), ("Update Row", "update_row"), ("Delete Row", "delete_row"), ("Query Rows", "query_rows"), ("Supabase RPC", "supabase_rpc_call")]),
             Group("Authentication", &[("Login", "login"), ("Create Account", "create_account"), ("Log Out", "logout"), ("Reset Password", "reset_password"),
                 ("Update Email", "update_email"), ("Update Password", "update_password"), ("Delete User", "delete_user"), ("Phone Sign In", "phone_sign_in"), ("Verify SMS Code", "verify_sms_code")]),
-            Do("Algolia Search", "algolia_search"), Offline("Generate Current Page Link")]),
+            Do("Algolia Search", "algolia_search"), Do("Generate Current Page Link", "generate_current_page_link")]),
         ("State Management", '\u{e473}', vec![Do("Update App State", "update_app_state"), Do("Rebuild Page", "rebuild"), Do("Update Page State", "update_page_state"),
             Do("Clear Query Cache", "clear_query_cache"), Do("Set Form Field", "set_form_field"), Do("Reset Form Fields", "reset_form_fields"), Do("Toggle Expandable Widget", "toggle_expandable")]),
         ("Widget/UI Interactions", '\u{e412}', vec![Do("Bottom Sheet", "bottom_sheet"), Do("Date/Time Picker", "date_time_picker"), Do("Color Picker", "color_picker"),
             Do("Scroll To", "scroll_to"), Do("Scroll To Index", "scroll_to_index"), Do("Scan Barcode/QR Code", "scan_barcode"), Do("Launch Map", "map_launcher"),
             Do("Control Data Table", "data_table"), Do("Validate Form", "validate_form"), Do("Clear Text Fields/Pin Codes", "clear_text_fields"), Do("Clear All/Select All", "multiselect"),
             Group("Drawer", &[("Open Drawer", "open_drawer"), ("Close Drawer", "close_drawer")]), Do("Control Page View", "page_view"), Do("Control Tab Bar", "tab_bar"),
-            Do("Timer", "timer"), Do("Expand Image", "expand_image"), Group("Google Map", &[("Google Map", "google_map")]), Do("Control Flippable Card", "flippable_card"), Offline("Group Chat Action")]),
+            Do("Timer", "timer"), Do("Expand Image", "expand_image"), Group("Google Map", &[("Google Map", "google_map")]), Do("Control Flippable Card", "flippable_card"), Do("Group Chat Action", "group_chat")]),
         ("Alerts/Notifications", '\u{e059}', vec![Group("Alert Dialog", &[("Informational Dialog", "informational_dialog"), ("Confirm Dialog", "confirm_dialog"), ("Custom Dialog", "custom_dialog")]),
             Do("Dismiss Custom Dialog", "dismiss_dialog"), Do("Show Snack Bar", "show_snack_bar"), Do("Hide Snack Bar", "hide_snack_bar"), Do("Haptic Feedback", "haptic_feedback"),
             Do("Request Permissions", "request_permissions"), Do("Play Sound", "play_sound"), Do("Stop Sound", "stop_sound"), Do("Trigger Push Notification", "trigger_push_notification"),
             Do("Update App Badge Count", "update_app_badge_count")]),
-        ("Utilities", '\u{e1b1}', vec![Group("Upload Data", &[("Upload/Save Media", "upload_save_media"), ("Upload Signature", "upload_signature")]), Offline("Delete Data"),
+        ("Utilities", '\u{e1b1}', vec![Group("Upload Data", &[("Upload/Save Media", "upload_save_media"), ("Upload Signature", "upload_signature")]), Do("Delete Data", "delete_data"),
             Do("Wait (Delay)", "wait"), Do("Start Periodic Action", "start_periodic_action"), Do("Stop Periodic Action", "stop_periodic_action"), Do("Set Dark Mode Settings", "set_dark_mode"),
             Do("Set App Language", "set_app_language"), Do("Copy to Clipboard", "copy_to_clipboard"), Do("Biometric Verification", "biometric_verification"),
             Do("Start Audio Recording", "start_audio_recording"), Do("Stop Audio Recording", "stop_audio_recording"), Do("Download File", "download_file"),
@@ -2580,6 +2635,7 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
             let q = st.query.to_lowercase();
             let customs: Vec<String> = app.project.custom_code.iter().filter(|f| f.category == "Actions").map(|f| f.name.clone()).collect();
             let functions: Vec<String> = app.project.custom_code.iter().filter(|f| f.category == "Cloud Functions").map(|f| f.name.clone()).collect();
+            let edge_functions: Vec<String> = app.project.custom_code.iter().filter(|f| f.category == crate::online_actions::EDGE).map(|f| f.name.clone()).collect();
             // Rows 28 px tall, 4 apart (the open row's fill spans 671..699 on the original).
             ui.spacing_mut().item_spacing.y = 4.0;
             let pick_row = |ui: &mut Ui, indent: f32, glyph: Option<char>, label: &str, chevron: Option<bool>| -> egui::Response {
@@ -2612,13 +2668,15 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
                     if pick_row(ui, 12.0, Some('\u{e13d}'), "Create New Action", None).clicked() { st.picker = false; app.left = crate::app::LeftTab::Pages; }
                     for c in &customs { if pick_row(ui, 12.0, None, c, None).clicked() { let mut call = new_call(def("custom_action").unwrap()); call.params.insert("name".into(), c.clone()); chosen = Some(Action::Do(call)); } }
                 }
-                if name == "Firebase Cloud Function" {
-                    for c in &functions { if pick_row(ui, 12.0, None, c, None).clicked() { let mut call = new_call(def("custom_function").unwrap()); call.params.insert("name".into(), c.clone()); chosen = Some(Action::Do(call)); } }
+                // Each cloud or edge function of the project (orig/04-actions/38, 40: empty without any).
+                for (category, kind, list) in [("Firebase Cloud Function", "cloud_function_call", &functions), ("Supabase Edge Function", "supabase_edge_function_call", &edge_functions)] {
+                    if name == category {
+                        for c in list { if pick_row(ui, 12.0, None, c, None).clicked() { let mut call = new_call(def(kind).unwrap()); call.params.insert("name".into(), c.clone()); chosen = Some(Action::Do(call)); } }
+                    }
                 }
                 for item in &items {
                     match item {
                         PickItem::Do(label, key) => if pick_row(ui, 12.0, None, label, None).clicked() { chosen = def(key).map(|d| Action::Do(new_call(d))); },
-                        PickItem::Offline(label) => { ui.add_enabled_ui(false, |ui| pick_row(ui, 12.0, None, label, None)).inner.on_disabled_hover_text("Needs FlutterFlow's servers."); }
                         PickItem::Group(label, children) => {
                             let gopen = st.group.as_deref() == Some(*label);
                             if pick_row(ui, 12.0, None, label, Some(gopen)).clicked() { st.group = if gopen { None } else { Some(label.to_string()) }; }
@@ -2658,7 +2716,9 @@ pub fn define_action_panel(app: &mut FlowApp, ui: &mut Ui, target: FlowTarget, t
                     outputs: vec![], sources: app.project.custom_code.clone(),
                 };
                 let mut call = c.clone();
-                for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)) {
+                let vars: Vec<String> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).cloned().collect();
+                let own = crate::online_actions::editor_ui(ui, &mut call, &app.project, &vars).is_some();
+                for pd in d.params.iter().chain(wants_index(&c).then_some(&INDEX_PARAM)).filter(|_| !own) {
                     let mut v = call.params.get(pd.key).cloned().unwrap_or_else(|| pd.default.to_string());
                     let before = v.clone();
                     let _ = param_ui(ui, pd, &mut v, &info, (0, pd.key));
@@ -2711,6 +2771,21 @@ fn picker(ui: &mut Ui, ed: &mut FlowEditor, sources: &[crate::sources::SourceFil
                 });
             }
         }
+        // A project's cloud and edge functions, each the call of that function (crate::online_actions).
+        for (category, kind, title) in [("Cloud Functions", "cloud_function_call", "Firebase Cloud Function"), (crate::online_actions::EDGE, "supabase_edge_function_call", "Supabase Edge Function")] {
+            let files: Vec<_> = sources.iter().filter(|f| f.category == category && (q.is_empty() || f.name.to_lowercase().contains(&q))).collect();
+            if !files.is_empty() {
+                egui::CollapsingHeader::new(title).default_open(true).show(ui, |ui| {
+                    for file in files {
+                        if ui.button(format!("ƒ  {}", file.name)).on_hover_text(&file.description).clicked() {
+                            let mut call = new_call(def(kind).unwrap());
+                            call.params.insert("name".into(), file.name.clone());
+                            chosen = Some(Action::Do(call));
+                        }
+                    }
+                });
+            }
+        }
         for cat in CATEGORIES {
             let items: Vec<&ActionDef> = CATALOG.iter().filter(|d| d.category == *cat && (q.is_empty() || d.label.to_lowercase().contains(&q))).collect();
             if items.is_empty() {
@@ -2751,6 +2826,12 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                 outputs.push(c.output.clone());
                 if c.kind == "api_call" {
                     for f in ["succeeded", "statusCode", "jsonBody"] {
+                        outputs.push(format!("{}.{f}", c.output));
+                    }
+                }
+                // A Cloud Function call's response (<Name>CloudFunctionCallResponse).
+                if c.kind == "cloud_function_call" {
+                    for f in ["succeeded", "errorCode", "resultAsString", "jsonBody", "data"] {
                         outputs.push(format!("{}.{f}", c.output));
                     }
                 }
@@ -2956,6 +3037,11 @@ pub fn editor(app: &mut FlowApp, ctx: &egui::Context) {
                                         } else if crate::custom_classes::is_class_action(&c.kind) {
                                             let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
                                             crate::custom_classes::editor_ui(ui, c, &info.sources, &vars);
+                                        } else if {
+                                            // The actions calling online services draw their own settings (crate::online_actions).
+                                            let vars: Vec<_> = info.app_vars.iter().chain(&info.page_vars).chain(&info.constants).chain(&info.outputs).chain(info.inputs.iter().map(|i| &i.2)).cloned().collect();
+                                            crate::online_actions::editor_ui(ui, c, &project, &vars).is_some()
+                                        } {
                                         } else {
                                             // scrollToIndexProperties (0xc24770): Duration and Curve only while Animate is on,
                                             // and only the lists that support it as targets.
@@ -3402,7 +3488,9 @@ mod tests {
         assert!(lines("play_sound", &[("audio", "ding.mp3"), ("volume", "0.5")]).contains("soundPlayer!.setVolume(0.5);\nsoundPlayer!.setAsset('assets/audios/ding.mp3')"));
         assert_eq!(lines("stop_sound", &[]), "soundPlayer?.stop();");
         assert_eq!(lines("clear_signatures", &[("widget", "7")]), "safeSetState(() { _ffSignatures['7']?.clear(); });");
-        assert!(lines("upload_signature", &[("widget", "7")]).contains("_ffSignatures['7']?.toPngBytes()"));
+        // Upload Signature of a signature that doesn't exist writes nothing (the original reports it as an error); its
+        // code with one is crate::online_actions's tests'.
+        assert_eq!(lines("upload_signature", &[("widget", "7")]), "");
         let mut clear = new_call(def("clear_signatures").unwrap());
         assert_eq!(problems(&Action::Do(clear.clone()), &project), vec!["{owner} has a Clear Signatures action but no signature fields have been selected.".to_string()]);
         clear.params.insert("widget".into(), "424242".into());

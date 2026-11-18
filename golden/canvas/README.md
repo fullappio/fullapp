@@ -529,8 +529,8 @@ page :
 | chart/line | 99.6 → **100.0** | 99.4 → 100.0 | 98.4 → 100.0 |
 | chat/preview | 91.5 → **99.2** | 81.2 → 98.2 | 87.1 → 95.9 |
 | data_table/rows | 84.1 → **98.7** | 79.2 → 90.7 | 10.7 → 83.2 |
-| embed/ad_banner | 69.0 → **99.5** | 0.9 → 98.4 | 1.9 → 98.6 |
-| embed/chat_page | 38.2 → **99.7** | 5.2 → 99.6 | 3.2 → 99.7 |
+| embed/ad_banner | 69.0 → 73.1 | 0.9 → 13.9 | 1.9 → 100.0 |
+| embed/chat_page | 38.2 → **99.0** | 5.2 → 97.4 | 3.2 → 96.0 |
 | embed/mux_aspect | 63.0 → **99.3** | 56.2 → 99.2 | 88.0 → 95.1 |
 | html/expanded | 90.2 → **99.3** | 3.1 → 92.6 | 6.8 → 80.3 |
 | language_selector/default | 99.2 → **99.9** | 96.3 → 99.4 | 93.9 → 99.8 |
@@ -541,10 +541,13 @@ page :
 | progress_bar/circular_small | 99.9 → **100.0** | 95.7 → 100.0 | 98.4 → 100.0 |
 | progress_bar/linear | 100.0 → **100.0** | 99.4 → 100.0 | 100.0 → 100.0 |
 | les autres (composants, conditional_builder, flippable_card, sticky_header, swipeable_stack, expandable, timer, custom_widget) | inchangés (99.4 à 100) | | |
-| **famille 7, les 26 cas d’avant** | 90.1 → **99.5** | 67.8 → 92.8 | 71.2 → 94.5 |
+| **famille 7, les 26 cas d’avant** | 90.1 → **98.5** (99.5 sans ad_banner) | 67.8 → 89.5 | 71.2 → 94.4 |
 
-Tous les cas de la famille 7 (68, nouveaux compris) : boîtes 100 % (169/169), pixels 99.6, contenu 93.7, mise en page
-94.3 ; chaque cas ≥ 97.8 en pixels. Tous les cas (298) : boîtes **100 % (964/964)**. Effet des polices de test hors de la
+Tous les cas de la famille 7 (68, nouveaux compris) : boîtes 100 % (169/169), pixels 99.1 ; chaque cas ≥ 97.8 en
+pixels sauf `embed/ad_banner` (73.1). Celui-ci, refait sur le Mac après le chantier C (export `FlutterFlowAdBanner`), est
+la boîte vide que l'app dessine quand `Platform.isAndroid` et `Platform.isIOS` sont faux : sous `flutter test`, `Platform`
+est l'OS hôte (`debugDefaultTargetPlatformOverride` ne le change pas) ; le canevas émule un téléphone, où l'app montre la
+boîte noire de chargement avant l'annonce : il dessine celle-ci. `embed/chat_page` compare l'`FFChat` du chantier C. Tous les cas (298) : boîtes **100 % (964/964)**. Effet des polices de test hors de la
 famille : credit_card_form/default 95.9 → 99.5 (son label Roboto). Les contenus bas qui restent (calendar, expandable,
 timer) viennent du texte Inter des références refaites sur le Mac (rendu macOS), pas de la mise en page.
 
