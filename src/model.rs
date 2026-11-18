@@ -3080,8 +3080,14 @@ pub fn package_for(name: &str) -> String {
         .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' })
         .collect();
     let s = s.trim_matches('_').to_string();
+    // A package name pub takes: not starting with a digit ("123 Shop"), not a reserved word nor a package the app
+    // depends on ("Class", "Flutter").
     if s.is_empty() {
         "my_app".into()
+    } else if s.starts_with(|c: char| c.is_ascii_digit()) {
+        format!("app_{s}")
+    } else if crate::diagnostics::package_name_error(&s).is_some() {
+        format!("{s}_app")
     } else {
         s
     }

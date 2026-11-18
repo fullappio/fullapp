@@ -1105,7 +1105,11 @@ fn check_problems(p: &crate::model::Project) -> (Vec<String>, Vec<String>) {
 /// fix. Problems listed in known-issues.txt next to the file were there before the agent started: they are shown
 /// apart and don't fail the check.
 pub fn check_report(file: &Path) -> (bool, String) {
-    let text = std::fs::read_to_string(file).unwrap_or_default();
+    // A file that can't be read was read as "" and said "project.json isn't valid JSON".
+    let text = match std::fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(e) => return (false, format!("ERROR: can't read {}: {e}", file.display())),
+    };
     // The file's own settings stay (data sources, SQLite queries…): problems depend on them.
     let base = crate::model::project_from_json(&text).unwrap_or_else(|_| crate::model::Project::blank("Check"));
     let (p, unknown) = match load_agent_project_checked(&text, &base) {
@@ -3026,6 +3030,14 @@ mod check_tests {
         let (ok, report) = check_report(&file);
         assert!(!ok, "{report}");
         assert!(report.contains("- Second: Navigate To has no page selected"), "{report}");
+    }
+
+    /// A project file that isn't there was said "project.json isn't valid JSON".
+    #[test]
+    fn a_missing_project_file_is_said_missing() {
+        let file = std::env::temp_dir().join(format!("flowcraft-missing-{}/nope.json", std::process::id()));
+        let (ok, report) = check_report(&file);
+        assert!(!ok && report.starts_with("ERROR: can't read ") && report.contains("nope.json"), "{report}");
     }
 }
 

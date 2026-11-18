@@ -90,7 +90,34 @@ pub fn reference_errors(p: &Project) -> Vec<Diagnostic> {
     v.extend(missing_variable_errors(p));
     v.extend(unknown_icon_errors(p));
     v.extend(variable_name_errors(p));
+    let error = package_name_error(&p.package_name)
+        .or_else(|| {
+            // The dependencies the app needs (the generator leaves out one named like the package, whose imports
+            // then failed: a package named "provider").
+            let mut other = p.clone();
+            other.package_name.clear();
+            crate::project_settings::detected_dependencies(&other).iter().any(|d| d.name == p.package_name)
+                .then_some("the app depends on a package of this name: choose another in Settings › General")
+        });
+    if let Some(error) = error {
+        v.push(Diagnostic { severity: Severity::Error, message: format!("Package name « {} »: {error}", p.package_name), at: None, blocks_export: true });
+    }
     v
+}
+
+/// Why pub refuses a package name (pubspec.yaml's `name:`), the export of which then didn't build: `flutter pub get`
+/// failed on "My-App", "123abc", "class" or "flutter".
+pub fn package_name_error(name: &str) -> Option<&'static str> {
+    let valid_chars = name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if name.is_empty() {
+        Some("the project has no package name: set one in Settings › General (lowercase letters, digits and _, e.g. my_app)")
+    } else if !valid_chars {
+        Some("a package name is lowercase letters, digits and _, starting with a letter (e.g. my_app): change it in Settings › General")
+    } else if DART_RESERVED.contains(&name) || ["flutter", "flutter_test", "flutter_localizations", "flutter_web_plugins", "flutter_driver", "integration_test", "dart"].contains(&name) {
+        Some("this name is a Dart word or one of Flutter's own packages: choose another in Settings › General")
+    } else {
+        None
+    }
 }
 
 /// Dart's reserved words: no field, getter or parameter may take one of them.
@@ -251,6 +278,26 @@ pub fn describe(p: &Project, d: &Diagnostic) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// pubspec.yaml's `name:` is the project's package name: one pub refuses ("My-App", "123abc", "class", "flutter", a
+    /// package the app uses) passed the export, and `flutter pub get` failed. A name made from the project's name is
+    /// always one pub takes.
+    #[test]
+    fn a_package_name_pub_refuses_blocks_the_export() {
+        for name in ["", "My-App", "123abc", "été", "my app", "class", "flutter", "provider"] {
+            let mut p = crate::model::Project::blank("Package");
+            p.package_name = name.into();
+            let groups = export_groups(&p);
+            assert!(groups.iter().flatten().any(|e| e.starts_with(&format!("Package name « {name} »"))), "{name}: {groups:?}");
+        }
+        let mut p = crate::model::Project::blank("Package");
+        p.package_name = "my_shop_2".into();
+        assert!(export_groups(&p).iter().all(|g| g.is_empty()));
+        for (project, package) in [("123 Shop", "app_123_shop"), ("Class", "class_app"), ("Flutter", "flutter_app"), ("Été 2026", "t__2026"), ("My Shop", "my_shop")] {
+            assert_eq!(crate::model::package_for(project), package);
+            assert!(package_name_error(package).is_none(), "{package}");
+        }
+    }
 
     /// An action that runs an action block that doesn't exist was exported as an empty function, without a word; it
     /// is an error now, as an action without its custom code is.

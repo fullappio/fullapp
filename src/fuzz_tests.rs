@@ -279,3 +279,39 @@ fn damaged_flutterflow_archives_never_panic() {
     std::panic::set_hook(quiet);
     assert!(failures.is_empty(), "{} panics:\n{}", failures.len(), failures.join("\n"));
 }
+
+/// The ZIP reader of the FlutterFlow import (its own: offsets read from the file) on archives damaged at random
+/// (bytes changed, the file cut): the files it holds, or "This file isn't a ZIP archive.", never a panic.
+#[test]
+fn damaged_zip_archives_never_panic() {
+    let files = crate::project_yaml::files(&crate::model::project_from_template("Travel App", "Zip"));
+    let zip = crate::project_yaml::zip(&files);
+    assert!(crate::ff_import::unzip(&zip).is_ok());
+    let mut r = Rng(0x94D0_49BB_1331_11EB);
+    let mut failures = vec![];
+    let quiet = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    for round in 0..2000 {
+        let mut b = zip.clone();
+        let mut steps = vec![];
+        for _ in 0..1 + r.below(6) {
+            if r.below(8) == 0 {
+                let at = r.below(b.len() + 1);
+                b.truncate(at);
+                steps.push(format!("cut at {at}"));
+            } else if !b.is_empty() {
+                // Near the end (the directory) as often as anywhere.
+                let at = if r.below(2) == 0 { b.len() - 1 - r.below(b.len().min(200)) } else { r.below(b.len()) };
+                let v = [0x00, 0xff, 0x7f, 0x80, 0x50, 0x4b, 0x01, 0x02, 0x05, 0x06, 0x08][r.below(11)];
+                b[at] = v;
+                steps.push(format!("byte {at} = {v:#x}"));
+            }
+        }
+        if let Err(e) = catch_unwind(AssertUnwindSafe(|| { let _ = crate::ff_import::unzip(&b); })) {
+            let msg = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+            failures.push(format!("#{round} [{}]: {msg}", steps.join("; ")));
+        }
+    }
+    std::panic::set_hook(quiet);
+    assert!(failures.is_empty(), "{} panics:\n{}", failures.len(), failures.join("\n"));
+}
