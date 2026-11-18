@@ -4,7 +4,8 @@
 //! Format: "RIVE", major and minor version, file id, a table of contents giving the type of
 //! the keys an older runtime may not know, then objects (type key, then properties until key 0).
 //! Property types come from the registry of the rive 0.13.20 runtime FlutterFlow exports with
-//! (rive_core_context.dart coreType), the table of contents for anything newer.
+//! (rive_core_context.dart coreType), the table of contents for anything newer. The objects themselves (`objects`) and
+//! the bytes read (`bytes`) are what `crate::rive_paint` draws an artboard from.
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -102,8 +103,31 @@ impl Reader<'_> {
     }
 }
 
-/// Every artboard of a Rive file with its linear animations.
-pub fn parse(b: &[u8]) -> Result<Vec<Artboard>, String> {
+/// One property of an object as the file stores it (`CoreFieldType.deserialize`: a varuint, a UTF-8 string, a float32,
+/// an ARGB uint32, a byte for a bool; a callback key carries no value; an embedded asset's bytes aren't kept).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Prop {
+    Uint(u64),
+    Str(String),
+    Double(f32),
+    Color(u32),
+    Bool(bool),
+    Callback,
+    Bytes,
+}
+
+/// FileAssetContentsBase.bytes: an embedded image, font or sound.
+const ASSET_BYTES: u64 = 212;
+
+/// An object of the file: its type key and its properties in file order (`_readRuntimeObject`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Object {
+    pub kind: u64,
+    pub props: Vec<(u64, Prop)>,
+}
+
+/// Every object of a Rive file, in file order (rive_file.dart `RiveFile._`: the header, then objects until the end).
+pub fn objects(b: &[u8]) -> Result<Vec<Object>, String> {
     if !b.starts_with(b"RIVE") { return Err("Not a Rive file.".into()); }
     let mut r = Reader { b, at: 4 };
     let major = r.var()?;
@@ -122,32 +146,42 @@ pub fn parse(b: &[u8]) -> Result<Vec<Artboard>, String> {
         toc.insert(k, [Field::Uint, Field::Str, Field::Double, Field::Color][((bits >> bit) & 3) as usize]);
         bit += 2;
     }
-    let mut boards: Vec<Artboard> = vec![];
+    let mut out = vec![];
     while r.at < b.len() {
         let kind = r.var()?;
-        let mut name = None;
+        let mut props = vec![];
         loop {
             let key = r.var()?;
             if key == 0 { break; }
             let field = known(key).or_else(|| toc.get(&key).copied()).ok_or(format!("Unknown Rive property {key}."))?;
-            match field {
-                Field::Uint => { r.var()?; }
+            let value = match field {
+                Field::Uint => Prop::Uint(r.var()?),
                 Field::Str => {
                     let n = usize::try_from(r.var()?).map_err(|e| e.to_string())?;
                     let v = r.bytes(n)?;
-                    if (kind == ARTBOARD && key == COMPONENT_NAME) || (kind == LINEAR_ANIMATION && key == ANIMATION_NAME) {
-                        name = Some(String::from_utf8_lossy(v).into_owned());
-                    }
+                    if key == ASSET_BYTES { Prop::Bytes } else { Prop::Str(String::from_utf8_lossy(v).into_owned()) }
                 }
-                Field::Double | Field::Color => { r.u32()?; }
-                Field::Bool => { r.byte()?; }
-                Field::Callback => {}
-            }
+                Field::Double => Prop::Double(f32::from_bits(r.u32()?)),
+                Field::Color => Prop::Color(r.u32()?),
+                Field::Bool => Prop::Bool(r.byte()? == 1),
+                Field::Callback => Prop::Callback,
+            };
+            props.push((key, value));
         }
-        match kind {
+        out.push(Object { kind, props });
+    }
+    Ok(out)
+}
+
+/// Every artboard of a Rive file with its linear animations.
+pub fn parse(b: &[u8]) -> Result<Vec<Artboard>, String> {
+    let mut boards: Vec<Artboard> = vec![];
+    for o in objects(b)? {
+        let name_key = match o.kind { ARTBOARD => COMPONENT_NAME, LINEAR_ANIMATION => ANIMATION_NAME, _ => continue };
+        let name = o.props.iter().rev().find_map(|(k, v)| match v { Prop::Str(s) if *k == name_key => Some(s.clone()), _ => None });
+        match o.kind {
             ARTBOARD => boards.push(Artboard { name: name.unwrap_or_default(), animations: vec![] }),
-            LINEAR_ANIMATION => if let Some(board) = boards.last_mut() { board.animations.push(name.unwrap_or_default()); },
-            _ => {}
+            _ => if let Some(board) = boards.last_mut() { board.animations.push(name.unwrap_or_default()); },
         }
     }
     Ok(boards)
@@ -158,7 +192,22 @@ fn cache() -> &'static Mutex<HashMap<String, State>> {
     CACHE.get_or_init(Default::default)
 }
 
+/// The bytes of each file read, by source (what `crate::rive_paint` draws from).
+fn raw() -> &'static Mutex<HashMap<String, Arc<Vec<u8>>>> {
+    static RAW: OnceLock<Mutex<HashMap<String, Arc<Vec<u8>>>>> = OnceLock::new();
+    RAW.get_or_init(Default::default)
+}
+
+/// The bytes of a file `contents` has read (None while it loads, when it couldn't be read, or for a preset state).
+pub fn bytes(source: &str) -> Option<Arc<Vec<u8>>> {
+    raw().lock().ok()?.get(source.trim()).cloned()
+}
+
 fn fetch(source: &str) -> Result<Vec<u8>, String> {
+    // The T6 bench serves its own files (as for a Lottie: `media::test_network_file`).
+    if let Some(file) = crate::media::test_network_file(source) {
+        return std::fs::read(file).map_err(|_| "Could not download the Rive file. Check the path.".to_string());
+    }
     if source.starts_with("http://") || source.starts_with("https://") {
         let o = std::process::Command::new("curl")
             .args(["--fail", "--silent", "--show-error", "--location", "--proto", "=http,https", "--proto-redir", "=http,https",
@@ -172,8 +221,11 @@ fn fetch(source: &str) -> Result<Vec<u8>, String> {
 }
 
 fn load(source: &str) -> State {
-    match fetch(source).and_then(|b| parse(&b)) {
-        Ok(boards) => State::Ready(Arc::new(boards)),
+    match fetch(source).and_then(|b| parse(&b).map(|boards| (b, boards))) {
+        Ok((b, boards)) => {
+            if let Ok(mut raw) = raw().lock() { raw.insert(source.to_string(), Arc::new(b)); }
+            State::Ready(Arc::new(boards))
+        }
         Err(e) => State::Error(e),
     }
 }

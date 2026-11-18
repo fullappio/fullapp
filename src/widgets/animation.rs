@@ -294,8 +294,9 @@ pub fn build_rive(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::B
     use crate::layout::{compose, prim::LeafRule, reserved};
     let p = &n.props;
     let (width, height) = (reserved::sheet_dim(cx, p, n.kind, "w"), reserved::sheet_dim(cx, p, n.kind, "h"));
-    // Nothing drawn: the canvas has no Rive runtime (state machines, its vector renderer).
-    let rive = compose::leaf(&mut cx.tree, LeafRule::Biggest);
+    // The artboard as the app first shows it (`crate::rive_paint`, painted by `widgets::platform_paint`); nothing while
+    // the file loads.
+    let rive = reserved::painted_leaf(cx, n, LeafRule::Biggest);
     compose::container(&mut cx.tree, compose::ContainerSpec { width, height, child: Some(rive), ..Default::default() })
 }
 

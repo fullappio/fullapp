@@ -44,6 +44,7 @@ mod settings_ui;
 mod icon_picker;
 mod widget_specs;
 mod rive_file;
+mod rive_paint;
 mod lottie;
 mod video;
 mod gen_cache;
