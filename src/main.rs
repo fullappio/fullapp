@@ -243,6 +243,12 @@ mod interface_scale_tests {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    // A project read from a file (--project, --base, --layout-dump's): its media are found from it (media::local_path).
+    for flag in ["--project", "--base", "--layout-dump"] {
+        if let Some(f) = args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)) {
+            media::set_project_file(Some(std::path::Path::new(f)));
+        }
+    }
     // Exercise the same compiler and local server used by the native preview.
     if let Some(dir) = args.iter().position(|a| a == "--audit-browser").and_then(|i| args.get(i + 1)) {
         audit_browser::run(std::path::Path::new(dir)).expect("browser validation adapter failed");

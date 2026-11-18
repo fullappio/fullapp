@@ -373,7 +373,7 @@ fn circle_rules(_: &Project, n: &Node) -> Vec<(u8, String)> {
 /// A picture on the disk that isn't there any more: an error.
 fn missing_file(n: &Node) -> Option<(u8, String)> {
     let source = n.props.image_path().trim();
-    (!source.is_empty() && !crate::media::is_remote(source) && !std::path::Path::new(source).is_file())
+    (!source.is_empty() && !crate::media::is_remote(source) && !crate::media::local_path(source).is_file())
         .then(|| (2, format!("Image file is missing: {}", crate::media::name(source))))
 }
 

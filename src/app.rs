@@ -484,7 +484,9 @@ impl FlowApp {
             // A fixed, offline scene: the sample project open in the builder.
             app.no_save = true;
             let args: Vec<String> = std::env::args().collect();
-            let p = args.iter().position(|a| a == "--project").and_then(|i| args.get(i+1))
+            let file = args.iter().position(|a| a == "--project").and_then(|i| args.get(i+1));
+            crate::media::set_project_file(file.map(std::path::Path::new));
+            let p = file
                 .and_then(|path| std::fs::read_to_string(path).ok()).and_then(|text| project_from_json(&text).ok())
                 .unwrap_or_else(|| if args.iter().any(|a| a == "--custom-sample") { crate::custom::sample_project() } else { project_from_template("Travel App", "My App") });
             app.open_project(p, None);
@@ -2331,6 +2333,9 @@ impl FlowApp {
 
 impl eframe::App for FlowApp {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // The open project's media are found from its file (media::local_path); a fixed scene (no_save) keeps the
+        // one the command line gave.
+        if !self.no_save { crate::media::set_project_file(self.path.as_deref()); }
         if self.screenshot.is_none() {
             if let Some(storage) = frame.storage_mut() { self.sync_palette_view(storage); }
         }

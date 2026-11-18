@@ -35,7 +35,7 @@ fn tool(name: &str) -> Option<std::path::PathBuf> {
 
 fn ok_source(source: &str) -> bool {
     let s = source.trim();
-    !s.is_empty() && !s.starts_with('-') && (s.starts_with("http://") || s.starts_with("https://") || std::path::Path::new(s).exists())
+    !s.is_empty() && !s.starts_with('-') && (s.starts_with("http://") || s.starts_with("https://") || crate::media::local_path(s).exists())
 }
 
 /// Width and height of the first video stream, and the length.

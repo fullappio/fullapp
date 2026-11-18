@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 fn projects() -> Vec<(String, Project)> {
     let mut v = vec![("kitchen_sink".to_string(), crate::codegen::kitchen_sink())];
-    let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|e| e.path()).collect();
+    let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|e| e.path()).collect();
     files.sort();
     for f in files {
         let p = crate::model::project_from_json(&std::fs::read_to_string(&f).unwrap()).unwrap();

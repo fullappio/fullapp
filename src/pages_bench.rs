@@ -53,6 +53,12 @@ pub(crate) mod tests {
 
     /// The projects of the bench, by name: golden/projects/*.json (sorted), then the sample (« My App », the Travel
     /// App template), the kitchen sink (`--all`) and the custom code sample, as golden/export.sh (T5) lists them.
+    /// The file a bench project was read from (golden/projects/<name>.json; none for a built-in one): its media
+    /// (golden/projects/<name>.media/) are found from it (media::local_path).
+    pub fn project_file(name: &str) -> Option<PathBuf> {
+        Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/projects").join(format!("{name}.json"))).filter(|f| f.is_file())
+    }
+
     pub fn projects() -> Vec<(String, Project)> {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/projects");
         let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
@@ -303,14 +309,17 @@ pub(crate) mod tests {
             page.root.children.push(image);
             one.pages.push(page);
             one.assets = vec![];
-            match crate::media::export_files(&one) {
-                Ok(mut f) if f.len() == 1 => files.push(f.remove(0)),
-                _ => missing.push(crate::media::export_path(&source)),
+            one.settings.clear();
+            // (The project's settings may name other files: its launcher icon…)
+            let path = crate::media::export_path(&source);
+            match crate::media::export_files(&one).ok().and_then(|f| f.into_iter().find(|(p, _)| *p == path)) {
+                Some(file) => files.push(file),
+                None => missing.push(path),
             }
         }
         // The SQLite database the export copies (codegen::export_report).
         if crate::inspector_export::uses_sqlite(project) {
-            match std::fs::read(crate::settings::get(project, "sqlite.database", "")) {
+            match std::fs::read(crate::media::local_path(&crate::settings::get(project, "sqlite.database", ""))) {
                 Ok(bytes) => files.push(("assets/database.db".into(), bytes)),
                 Err(_) => missing.push("assets/database.db".into()),
             }
@@ -368,6 +377,7 @@ pub(crate) mod tests {
         let root = out_dir();
         let golden = golden_dir();
         for (name, project) in projects() {
+            crate::media::set_project_file(project_file(&name).as_deref());
             let dir = root.join(&name);
             let (p, repairs) = keyed(&project);
             let _ = std::fs::remove_dir_all(dir.join("lib"));
@@ -572,6 +582,7 @@ pub(crate) mod tests {
         let mut missing = vec![];
         let mut repairs: Vec<(String, Vec<String>)> = vec![];
         for (name, project) in projects() {
+            crate::media::set_project_file(project_file(&name).as_deref());
             let (p, repaired) = keyed(&project);
             repairs.push((name.clone(), repaired));
             let background = p.theme.color("Primary Background", false);
