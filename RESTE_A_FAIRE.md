@@ -15,8 +15,9 @@
    Chart, Media Display, Static Map, Language Selector, Place Picker, Staggered View, Swipeable Stack,
    Expandable et le lecteur PDF (l'original utilise ses propres classes ou d'autres paquets) ; intl
    reste « any » (l'original indique 0.20.3, le Flutter local impose 0.20.2).
-3. **Valeur que seul le programme original permet de lire** : le nom de sortie par défaut d'un appel de Cloud Function
-   et d'Edge Function (voir § 5).
+3. **Valeur que seul le programme original permet de lire** : aucune. Les noms de sortie par défaut (Cloud Function,
+   Edge Function, API Call, Supabase RPC) et la numérotation de Stripe, Braintree, Razorpay et AdMob sont lus dans
+   le binaire le 18/11/2026 (MECHANICS.md « Output names »).
 4. **Impossible hors ligne** (compte et serveurs FlutterFlow) : les liens courts de « Generate Current
    Page Link » (FlutterFlow Dynamic Links, service payant du compte) et le verrou de « Refactor
    Project » entre plusieurs éditeurs ; 12 modules (compte et offres, communauté, marketplace,
@@ -104,7 +105,6 @@ Aucun. **Refactor Project** est fait le 17/11/2026 (`src/refactor.rs`) : après 
 
 ## 5. Valeurs encore estimées
 
-- Le nom de sortie par défaut d'un appel de Cloud Function et d'Edge Function (`cloudFunctionResult`, `edgeFunctionResult`) : leurs générateurs n'ont pas de constante (contrairement à `rpcResult`, `streamingApiResult`, `apiResult`), le nom vient de `getActionOutputVariableName` (0x11dd390), qu'il faut désassembler dans le programme de l'original ; il est sur le Mac, inaccessible depuis mabzawork (SSH fermé).
 - Les versions de local_auth (2.3.0), just_audio (0.10.4) et des paquets des actions sont maintenant celles de l'original, lues dans sa table des dépendances (MECHANICS.md « Package versions of the actions ») ; flutter_app_badger (1.5.0, la dernière publiée) n'y figure pas. flutter_barcode_scanner est la copie Git de FlutterFlow.
 - La Signature est dessinée comme son export (une boîte de la couleur de fond) : l'original n'a pas de « Sign here » ; son dessin dans le canevas de l'original n'est pas capturé (le widget est sous la partie visible de la page de test).
 
