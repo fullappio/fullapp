@@ -2048,8 +2048,13 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let item_h = 48.0 * s;
                 let search_h = if search { 52.0 * s } else { 0.0 };
                 let query = pv.menu_search.to_lowercase();
-                // A LanguageSelector lists the app's languages (`localization::codes`, what its build shows).
-                let options = if k == Kind::LanguageSelector { crate::localization::codes(&app.project) } else { p.options.clone() };
+                // A LanguageSelector lists the app's languages by name (`localization::codes`, `ffLanguageName`: what its
+                // build shows).
+                let options = if k == Kind::LanguageSelector {
+                    crate::localization::codes(&app.project).iter().map(|c| crate::widgets::language_selector::language_name(c)).collect()
+                } else {
+                    p.options.clone()
+                };
                 let items: Vec<(usize, String)> = options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
                 let offset = if dd { vec2(ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)) * s } else { egui::Vec2::ZERO };
                 let natural = search_h + item_h * items.len().max(1) as f32 + 16.0 * s;

@@ -339,6 +339,12 @@ fn set_http_status(source: &str, status: Option<u16>) {
     }
 }
 
+/// Tests: the HTTP status the last download of `source` failed with.
+#[cfg(test)]
+pub fn preset_status(source: &str, status: Option<u16>) {
+    set_http_status(source, status);
+}
+
 /// The text of a picture's load error as the app's `Image` shows it in debug (`_debugBuildErrorWidget`: `'$error'`):
 /// `HTTP request failed, statusCode: <n>, <url>` when the server answered an error status, else the canvas's error.
 pub fn error_text(source: &str, error: &str) -> String {

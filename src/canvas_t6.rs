@@ -1083,10 +1083,34 @@ mod tests {
         ]
     }
 
+    /// A network picture that fails to load (the bench's network answers 404 for a file it doesn't serve), block 1200:
+    /// `Image`'s `_debugBuildErrorWidget` in the app in debug (the dark red Placeholder and the
+    /// `NetworkImageLoadException` text in a FittedBox), or an Image's errorBuilder (Show Error Image on Failure: the
+    /// broken-image icon); a Static Map whose Mapbox address the bench doesn't serve, and a Media Display's picture.
+    fn image_error_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [240.0, 160.0];
+        let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
+        let sized = |kind: Kind, f: &dyn Fn(&mut crate::model::Props)| {
+            let mut n = Node::new(kind);
+            n.children.clear();
+            (n.props.width_mode, n.props.width, n.props.height_mode, n.props.height) = (SizeMode::Fixed, 200.0, SizeMode::Fixed, 120.0);
+            f(&mut n.props);
+            n
+        };
+        let missing = "https://t6.flowcraft.test/missing.png";
+        vec![
+            c("image", "network_404", s, col(vec![sized(Kind::Image, &|p| p.image_path = missing.into())])),
+            c("image", "network_404_icon", s, col(vec![sized(Kind::Image, &|p| { p.image_path = missing.into(); p.form.error_image = true; })])),
+            c("static_map", "not_served", s, col(vec![sized(Kind::StaticMap, &|p| { p.spec.insert("key".into(), "pk.t6".into()); })])),
+            c("media", "network_404", s, col(vec![sized(Kind::MediaDisplay, &|p| { p.spec.insert("path".into(), missing.into()); })])),
+        ]
+    }
+
     /// The sets of cases with the block of ids each starts at.
     fn case_sets() -> Vec<(u64, Vec<Case>)> {
         vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases()), (800, markdown_cases()), (900, table_cases()),
-            (1100, emoji_cases())]
+            (1100, emoji_cases()), (1200, image_error_cases())]
     }
 
     /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from
@@ -1220,7 +1244,6 @@ mod tests {
         let device = device(size);
         let mut rt = crate::canvas::editor_runtime(project);
         rt.text_scale = Some(1.0);
-        rt.exact_canvas |= exact;
         let mut textures: HashMap<egui::TextureId, egui::ColorImage> = HashMap::new();
         let mut last = None;
         // Fonts set in one pass apply from the next.
@@ -1552,8 +1575,8 @@ mod tests {
         "slider", "rating_bar", "count_controller", "choice_chips", "checkbox_group", "text_field", "drop_down", "credit_card_form", "signature"];
 
     /// The canvas draws emoji in colour with the platform's emoji font (the system's, else google_fonts' Noto Color
-    /// Emoji), as the app does: the Language Selector's flag (it was a grey mark with the country's letters) in both
-    /// renderers, and a Text's emoji in the exact one (the old one draws texts with egui).
+    /// Emoji), as the app does: the Language Selector's flag (it was a grey mark with the country's letters) and a
+    /// Text's emoji.
     #[test]
     fn emoji_and_flags_are_drawn_in_colour() {
         // The pixels of a saturated red, blue and yellow (the Union Jack's red and blue, the emoji's yellow).
@@ -1567,12 +1590,12 @@ mod tests {
             }
             n
         };
-        let draw = |root: Node, exact: bool| {
+        let draw = |root: Node| {
             let mut project = Project::blank("Emoji");
             project.pages[0].app_bar = None;
             project.pages[0].safe_area = false;
             project.pages[0].root = layout(Kind::Column, vec![root], |_| {});
-            count(&render_with(&project, &project.pages[0], [240.0, 120.0], exact).0)
+            count(&render(&project, &project.pages[0], [240.0, 120.0]))
         };
         let selector = |hide: &str| {
             let mut n = Node::new(Kind::LanguageSelector);
@@ -1580,14 +1603,12 @@ mod tests {
             n.props.spec.insert("hide_flags".into(), hide.into());
             n
         };
-        for exact in [false, true] {
-            let [red, blue, _] = draw(selector("false"), exact);
-            assert!(red > 40 && blue > 40, "exact {exact}: the flag's red {red} and blue {blue}");
-            assert_eq!(draw(selector("true"), exact)[..2], [0, 0], "exact {exact}: no flag");
-        }
-        let [_, _, yellow] = draw(text("Party \u{1F389}\u{1F600}", "Title Large"), true);
+        let [red, blue, _] = draw(selector("false"));
+        assert!(red > 40 && blue > 40, "the flag's red {red} and blue {blue}");
+        assert_eq!(draw(selector("true"))[..2], [0, 0], "no flag");
+        let [_, _, yellow] = draw(text("Party \u{1F389}\u{1F600}", "Title Large"));
         assert!(yellow > 40, "the emoji's yellow {yellow}");
-        assert_eq!(draw(text("Party", "Title Large"), true)[2], 0);
+        assert_eq!(draw(text("Party", "Title Large"))[2], 0);
     }
 
     #[test]

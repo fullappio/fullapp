@@ -149,6 +149,14 @@ fn rules(_: &crate::model::Project, n: &Node) -> Vec<(u8, String)> {
 /// very picture the app loads (the URL `code()` writes, a variable's value read in the runtime), clipped to the radius.
 /// Without a key the editor shows the original builder's message instead (`platform_paint`); the app, a picture that
 /// doesn't load.
+/// The picture's address in `code()`'s flat text, a variable's `${…}` as `{{…}}` (its value in the runtime, as a
+/// text field reads it).
+fn picture_url(call: &str) -> String {
+    let after = |marker: &str| call.split_once(marker).map(|(_, rest)| rest.to_string());
+    let url = after("Image.network('").or_else(|| after("imageUrl: '")).and_then(|rest| rest.split_once('\'').map(|(u, _)| u.to_string())).unwrap_or_default();
+    url.replace("${", "{{").replace('}', "}}").replace("}}}}", "}}")
+}
+
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::model::ImageFit as Fit;
     let p = &n.props;
@@ -159,9 +167,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     }
     let call = code(&Gen::new(cx.project), n).flat();
     let after = |marker: &str| call.split_once(marker).map(|(_, rest)| rest.to_string());
-    let url = after("Image.network('").or_else(|| after("imageUrl: '")).and_then(|rest| rest.split_once('\'').map(|(u, _)| u.to_string())).unwrap_or_default();
-    // A variable's `${…}`: its value in the runtime (`{{…}}`, as a text field reads it).
-    let url = url.replace("${", "{{").replace('}', "}}").replace("}}}}", "}}");
+    let url = picture_url(&call);
     let radius = after("BorderRadius.circular(").and_then(|r| r.split_once(')').and_then(|(v, _)| v.trim().parse::<f64>().ok())).unwrap_or(0.0);
     let fit_name = after("fit: BoxFit.").map(|f| f.chars().take_while(|c| c.is_alphanumeric()).collect::<String>()).unwrap_or_else(|| "cover".into());
     let fit = [Fit::Cover, Fit::Contain, Fit::Fill, Fit::FitWidth, Fit::FitHeight, Fit::None, Fit::ScaleDown].into_iter().find(|f| f.dart() == fit_name).unwrap_or(Fit::Cover);
@@ -172,6 +178,31 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
+
+    /// A map whose picture fails to load (a wrong key: Mapbox answers 401) is, in the app in debug (the preview, T6),
+    /// `Image`'s `_debugBuildErrorWidget`: the dark red Placeholder and the error's text in a FittedBox, instead of the
+    /// picture's box; still loading, nothing (as `Image.network`); in the editor, the picture's box.
+    #[test]
+    fn a_map_that_fails_to_load_shows_the_image_error() {
+        use crate::layout::Mode;
+        let mut p = Project::blank("Static");
+        let mut map = Node::new(Kind::StaticMap);
+        map.props.spec.insert("key".into(), "pk.wrong".into());
+        p.pages[0].root.children.push(map.clone());
+        let url = super::picture_url(&super::code(&crate::codegen::Gen::new(&p), &map).flat());
+        assert!(url.starts_with("https://api.mapbox.com/") && url.ends_with("access_token=pk.wrong"), "{url}");
+        let rt = crate::canvas::editor_runtime(&p);
+        let ctx = egui::Context::default();
+        crate::media::preset(&ctx, &url, crate::media::ImageState::Loading);
+        let (_, _, names) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
+        assert!(names.contains(&"RenderImage") && !names.contains(&"Placeholder"), "{names:?}");
+        crate::media::preset(&ctx, &url, crate::media::ImageState::Error("Could not download image.".into()));
+        let (texts, _, names) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
+        assert!(names.contains(&"Placeholder") && names.contains(&"FittedBox") && !names.contains(&"RenderImage"), "{names:?}");
+        assert_eq!(texts, ["Could not download image."]);
+        let (_, _, names) = crate::layout::built_in(&ctx, &p, &rt, Mode::Builder);
+        assert!(!names.contains(&"Placeholder"), "{names:?}");
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

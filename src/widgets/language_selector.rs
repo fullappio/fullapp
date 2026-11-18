@@ -271,9 +271,10 @@ mod tests {
         assert_eq!(codes, ["en", "fr"]);
         let mut rt = crate::canvas::editor_runtime(&p);
         let shown = |rt: &crate::render::Runtime| crate::layout::built_texts_and_icons(&p, rt, crate::layout::Mode::Exact).0;
-        assert!(shown(&rt).contains(&codes[0]), "{:?}", shown(&rt));
+        let (first, second) = (super::language_name(&codes[0]), super::language_name(&codes[1]));
+        assert!(shown(&rt).contains(&first), "{:?}", shown(&rt));
         rt.vals.entry(id).or_default().sel = Some(1);
-        assert!(shown(&rt).contains(&codes[1]) && !shown(&rt).contains(&codes[0]), "{:?}", shown(&rt));
+        assert!(shown(&rt).contains(&second) && !shown(&rt).contains(&first), "{:?}", shown(&rt));
     }
 
     #[test]
