@@ -773,7 +773,8 @@ pub fn detected_dependencies(p: &Project) -> Vec<Dependency> {
     for (name, version) in crate::codegen::widget_dependencies(p) {
         add(&name, &version, "Widgets / action flows / API calls".into());
     }
-    // The original's FlutterFlowAdBanner (crate::widgets::embed); version: the offline package cache's.
+    // The original's FlutterFlowAdBanner (crate::widgets::embed); version: the original's dependency table (slot
+    // @9ca78, the AdMob action's too).
     if crate::widgets::embed::uses_ad_banner(p) { add("google_mobile_ads", "8.0.0", "AdBanner".into()); }
     if get(p, "supabase.enabled", "false") == "true" {
         add("supabase_flutter", "^2.0.0", "Supabase integration".into());

@@ -1,0 +1,22 @@
+{
+  "project": "vocostar",
+  "device": "Pixel 9",
+  "page": "onboard05",
+  "route": "Onboard05",
+  "missing_pictures": ["assets/images/logo_vocostar_e471449b8758a5ff.png"],
+  "errors": [],
+  "overflows": [],
+  "absent": [1738,1743,1746],
+  "repeated": [],
+  "boxes": [
+    {"id": 1735, "kind": "Column", "rect": [0.0, 110.0, 411.0, 789.0]},
+    {"id": 1736, "kind": "ConditionalBuilder", "rect": [0.0, 110.0, 200.0, 200.0]},
+    {"id": 1737, "kind": "LottieAnimation", "rect": [0.0, 110.0, 200.0, 200.0]},
+    {"id": 1739, "kind": "ConditionalBuilder", "rect": [0.0, 310.0, 130.10794067382812, 26.0]},
+    {"id": 1740, "kind": "Text", "rect": [0.0, 310.0, 130.10794067382812, 26.0]},
+    {"id": 1744, "kind": "ConditionalBuilder", "rect": [0.0, 336.0, 200.0, 200.0]},
+    {"id": 1745, "kind": "LottieAnimation", "rect": [0.0, 336.0, 200.0, 200.0]},
+    {"id": 1747, "kind": "Column", "rect": [0.0, 536.0, 411.0, 363.0]},
+    {"id": 1748, "kind": "Button", "rect": [15.0, 824.0, 381.0, 60.0]}
+  ]
+}

@@ -497,7 +497,7 @@ mod tests {
 
     /// The 10 projects of gate T5 (golden/export.sh).
     fn projects() -> Vec<(String, Project)> {
-        let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|e| e.path()).collect();
+        let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|e| e.path()).collect();
         files.sort();
         let mut v: Vec<(String, Project)> = files.iter().map(|f| {
             (f.file_stem().unwrap().to_string_lossy().into_owned(), crate::model::project_from_json(&std::fs::read_to_string(f).unwrap()).unwrap())

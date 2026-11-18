@@ -1,0 +1,17 @@
+{
+  "project": "custom_sample",
+  "device": "iPhone 18 Pro",
+  "page": "HomePage",
+  "route": "HomePage",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 504, "kind": "Column", "rect": [0.0, 110.0, 328.0, 744.0]},
+    {"id": 501, "kind": "Text", "rect": [24.0, 134.0, 167.3693389892578, 20.0]},
+    {"id": 502, "kind": "Container", "rect": [24.0, 178.0, 280.0, 90.0]},
+    {"id": 503, "kind": "Button", "rect": [24.0, 292.0, 134.6953125, 40.0]}
+  ]
+}

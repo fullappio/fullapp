@@ -69,6 +69,26 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                 if playing && !(once && run >= length) { painter.ctx().request_repaint(); }
                 crate::lottie::paint(&painter, &anim, rect, t, &crate::widget_specs::text(p, n.kind, "fit"));
             }
+            if n.kind == Kind::RiveAnimation {
+                // rive 0.13.20's RiveAnimation (`crate::rive_paint`): nothing while the file loads, then the artboard at
+                // the first frame the app paints (its controllers applied at their start when they autoplay). It plays
+                // in a preview of the app (the controllers' autoplay: Auto Animate) and, on the canvas, with Preview
+                // Animations (all of them).
+                use crate::widget_specs as ws;
+                let preview_animations = ws::on(p, n.kind, "preview");
+                let (artboard, animations) = (ws::text(p, n.kind, "artboard"), ws::text(p, n.kind, "animations"));
+                let spec = crate::rive_paint::Spec {
+                    artboard: &artboard,
+                    animations: &animations,
+                    once,
+                    autoplay: auto || (preview_animations && !r.preview),
+                    fit: crate::codegen::fit_dart(&ws::text(p, n.kind, "fit")),
+                };
+                // The export's path: the stored label of an old project while no Path is typed (animation.rs `path`).
+                let source = if !p.spec.contains_key("path") && !p.label().is_empty() { p.label().to_string() } else { path };
+                let elapsed = (r.preview || preview_animations).then_some(run);
+                if crate::rive_paint::paint(&painter, rect, s, &source, &spec, elapsed) { painter.ctx().request_repaint(); }
+            }
         }
         Kind::MediaDisplay => {
             use crate::widget_specs as ws;

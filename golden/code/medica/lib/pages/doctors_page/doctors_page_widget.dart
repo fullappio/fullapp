@@ -766,7 +766,7 @@ class _DoctorsPageWidgetState extends State<DoctorsPageWidget> {
                                           crossAxisAlignment: CrossAxisAlignment.center,
                                           children: <Widget>[
                                             Container(width: 68.0, height: 68.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                              child: Image.asset('assets/images/doctor_lea_1d7c830b55cbb775.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
+                                              child: Image.asset('assets/images/doctor_lea_1d7c830b55cbb775_35dd1506b5d2d7ff.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                             ),
                                             Expanded(flex: 1, child:
                                               Column(
@@ -900,7 +900,7 @@ class _DoctorsPageWidgetState extends State<DoctorsPageWidget> {
                                           crossAxisAlignment: CrossAxisAlignment.center,
                                           children: <Widget>[
                                             Container(width: 68.0, height: 68.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                              child: Image.asset('assets/images/doctor_martin_ec38a7b666397cc0.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
+                                              child: Image.asset('assets/images/doctor_martin_ec38a7b666397cc0_5cd7e4f0e4fbe494.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                             ),
                                             Expanded(flex: 1, child:
                                               Column(
@@ -1034,7 +1034,7 @@ class _DoctorsPageWidgetState extends State<DoctorsPageWidget> {
                                           crossAxisAlignment: CrossAxisAlignment.center,
                                           children: <Widget>[
                                             Container(width: 68.0, height: 68.0, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(shape: BoxShape.circle),
-                                              child: Image.asset('assets/images/doctor_sarah_647eff7260592840.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
+                                              child: Image.asset('assets/images/doctor_sarah_647eff7260592840_9c2160524ad59cb5.jpg', width: double.infinity, height: double.infinity, fit: BoxFit.cover),
                                             ),
                                             Expanded(flex: 1, child:
                                               Column(

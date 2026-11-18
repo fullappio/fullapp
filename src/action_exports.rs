@@ -1,4 +1,5 @@
-//! The Flutter export of the catalogue's actions that wrote only a comment before (RESTE_A_FAIRE.md § 2): Firestore
+//! The Flutter export of the catalogue's actions that wrote only a comment before (INVENTORY.md gives the file each of
+//! the 94 actions is exported in): Firestore
 //! and Supabase writes and reads, SQLite, searches, authentication, form and widget controls, media, analytics,
 //! notifications and the integrations. Each one's Dart is the original's generator's, read in its object pool
 //! (evidence/page-overview-deep20261111/snapshot/text/pp.txt, the generators at pp+0x69990…0x6f2a8, in the order they

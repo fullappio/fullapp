@@ -44,6 +44,7 @@ mod settings_ui;
 mod icon_picker;
 mod widget_specs;
 mod rive_file;
+mod rive_paint;
 mod lottie;
 mod video;
 mod gen_cache;
@@ -63,6 +64,7 @@ mod animations_ui;
 mod custom_editor;
 mod render_check;
 mod canvas_t6;
+mod pages_bench;
 mod yaml_edit;
 mod refactor;
 mod inspector_export;
@@ -185,7 +187,7 @@ pub fn setup_style(ctx: &egui::Context) {
     // Material Icons (Apache-2.0), the icon font the original ships in flutter_assets/fonts
     fonts.font_data.insert("material".into(), Arc::new(FontData::from_static(include_bytes!("../assets/MaterialIcons-Regular.otf"))));
     fonts.families.insert(FontFamily::Name("material".into()), vec!["material".into()]);
-    fonts.font_data.insert("navigation-material".into(), Arc::new(FontData::from_static(include_bytes!("../assets/NavigationMaterialIcons.otf"))));
+    fonts.font_data.insert("navigation-material".into(), Arc::new(FontData::from_static(nav_icons::FONT_BYTES)));
     fonts.families.insert(FontFamily::Name("navigation-material".into()), vec!["navigation-material".into()]);
     fonts.font_data.insert("flutterflow-icons".into(), Arc::new(FontData::from_static(include_bytes!("../assets/NewFFIcons.ttf"))));
     fonts.families.insert(FontFamily::Name("flutterflow-icons".into()), vec!["flutterflow-icons".into()]);
@@ -250,6 +252,12 @@ mod interface_scale_tests {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    // A project read from a file (--project, --base, --layout-dump's): its media are found from it (media::local_path).
+    for flag in ["--project", "--base", "--layout-dump"] {
+        if let Some(f) = args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)) {
+            media::set_project_file(Some(std::path::Path::new(f)));
+        }
+    }
     // Exercise the same compiler and local server used by the native preview.
     if let Some(dir) = args.iter().position(|a| a == "--audit-browser").and_then(|i| args.get(i + 1)) {
         audit_browser::run(std::path::Path::new(dir)).expect("browser validation adapter failed");

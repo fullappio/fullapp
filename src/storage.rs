@@ -360,7 +360,7 @@ mod tests {
 
     fn test_projects() -> Vec<(String, Project)> {
         let mut out = vec![("kitchen_sink".to_string(), crate::codegen::kitchen_sink())];
-        let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().map(|f| f.path()).collect();
+        let mut files: Vec<_> = std::fs::read_dir("golden/projects").unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).map(|f| f.path()).collect();
         files.sort();
         for f in files {
             // The fixtures are format-1 files: reading them is the upgrade.

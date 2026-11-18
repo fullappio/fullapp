@@ -52,7 +52,7 @@ fn blocking_groups(p: &Project) -> Vec<Vec<String>> {
 pub fn missing_media(p: &Project) -> Vec<String> {
     crate::media::sources(p)
         .into_iter()
-        .filter(|source| !crate::media::is_remote(source) && !std::path::Path::new(source).exists())
+        .filter(|source| !crate::media::is_remote(source) && !crate::media::local_path(source).exists())
         // A custom shader's .frag file (Shader Asset) is a shader, not an image.
         .map(|source| format!("{}: {} unavailable (no file at {source})", crate::media::name(&source), if source.to_lowercase().ends_with(".frag") { "Shader" } else { "Image" }))
         .collect()
@@ -441,7 +441,7 @@ mod tests {
 
     #[test]
     fn a_message_from_both_lists_is_given_once() {
-        for f in std::fs::read_dir("golden/projects").unwrap().flatten() {
+        for f in std::fs::read_dir("golden/projects").unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
             let p = crate::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap();
             let d = of_project(&p);
             for (i, a) in d.iter().enumerate() {

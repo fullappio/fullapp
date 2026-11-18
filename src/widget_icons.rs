@@ -157,11 +157,14 @@ pub fn for_kind(kind: Kind) -> WidgetIcon {
     }
 }
 
+/// Font Awesome's brands (the "font-awesome-brands" family).
+pub const BRANDS_FONT: &[u8] = include_bytes!("../assets/FontAwesomeBrands.otf");
+
 /// These three original families were previously absent from the reconstruction.
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     for (name, bytes) in [
         ("textfield-icons", include_bytes!("../assets/TextFieldIcon.ttf").as_slice()),
-        ("font-awesome-brands", include_bytes!("../assets/FontAwesomeBrands.otf").as_slice()),
+        ("font-awesome-brands", BRANDS_FONT),
         ("widget-lucide", include_bytes!("../assets/WidgetLucide.ttf").as_slice()),
     ] {
         fonts.font_data.insert(name.into(), std::sync::Arc::new(egui::FontData::from_static(bytes)));

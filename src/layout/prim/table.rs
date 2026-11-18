@@ -292,6 +292,9 @@ pub trait LayoutHook {
         "_RenderLayoutBuilder"
     }
     fn constraints(&self, c: Constraints);
+    /// What the builder sets in the boxes it built from the constraints before its child is laid out (a transform
+    /// reading `constraints.maxWidth`: FFSwipeableStack's dragged card).
+    fn build(&self, _t: &mut BoxTree, _c: Constraints) {}
 }
 
 impl std::fmt::Debug for dyn LayoutHook {
@@ -307,6 +310,7 @@ pub(super) fn layout_builder(t: &mut BoxTree, id: BoxId, hook: &Rc<dyn LayoutHoo
         return Size::ZERO;
     }
     hook.constraints(c);
+    hook.build(t, c);
     match t.nodes[id.index()].children.first().copied() {
         Some(child) => {
             let s = layout(t, child, c, false);

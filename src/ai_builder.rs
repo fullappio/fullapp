@@ -3075,7 +3075,7 @@ mod compact_tests {
     #[test]
     fn page_roots_read_back_the_same_against_a_new_pages_root() {
         let mut projects = vec![crate::codegen::kitchen_sink()];
-        for f in std::fs::read_dir("golden/projects").unwrap().flatten() {
+        for f in std::fs::read_dir("golden/projects").unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
             projects.push(crate::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
         }
         let (mut pages, mut quieter) = (0, 0);
@@ -3119,7 +3119,7 @@ mod compact_tests {
     #[test]
     fn compact_widgets_read_back_the_same() {
         let mut projects = vec![crate::codegen::kitchen_sink()];
-        for f in std::fs::read_dir("golden/projects").unwrap().flatten() {
+        for f in std::fs::read_dir("golden/projects").unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
             projects.push(crate::model::project_from_json(&std::fs::read_to_string(f.path()).unwrap()).unwrap());
         }
         let (mut full, mut short) = (0, 0);

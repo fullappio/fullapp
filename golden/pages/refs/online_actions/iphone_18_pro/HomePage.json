@@ -1,0 +1,21 @@
+{
+  "project": "online_actions",
+  "device": "iPhone 18 Pro",
+  "page": "HomePage",
+  "route": "HomePage",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 2, "kind": "Column", "rect": [0.0, 110.0, 402.0, 744.0]},
+    {"id": 9201, "kind": "Signature", "rect": [0.0, 110.0, 402.0, 120.0]},
+    {"id": 9301, "kind": "Button", "rect": [0.0, 230.0, 103.6421890258789, 40.0]},
+    {"id": 9302, "kind": "Button", "rect": [0.0, 270.0, 65.4453125, 40.0]},
+    {"id": 9303, "kind": "Button", "rect": [0.0, 310.0, 84.5374984741211, 40.0]},
+    {"id": 9304, "kind": "Button", "rect": [0.0, 350.0, 66.0796890258789, 40.0]},
+    {"id": 9305, "kind": "Button", "rect": [0.0, 390.0, 74.3984375, 40.0]},
+    {"id": 9306, "kind": "Button", "rect": [0.0, 430.0, 67.0640640258789, 40.0]}
+  ]
+}

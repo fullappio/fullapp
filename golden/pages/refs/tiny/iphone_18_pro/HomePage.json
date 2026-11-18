@@ -1,0 +1,15 @@
+{
+  "project": "tiny",
+  "device": "iPhone 18 Pro",
+  "page": "HomePage",
+  "route": "HomePage",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 116, "kind": "Column", "rect": [0.0, 110.0, 402.0, 744.0]},
+    {"id": 128, "kind": "Row", "rect": [0.0, 110.0, 402.0, 0.0]}
+  ]
+}

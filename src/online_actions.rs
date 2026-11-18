@@ -1,4 +1,5 @@
-//! The actions that call the project's own online services from the exported app (RESTE_A_FAIRE.md § 1 to 3): Custom
+//! The actions that call the project's own online services from the exported app (RESTE_A_FAIRE.md § 1, « Impossible
+//! hors ligne »: the editor can't call them, the exported app does): Custom
 //! Cloud Function Call, Supabase Edge Function Call and Supabase Rpc Call, Delete Data, the upload of Upload Signature,
 //! streaming API responses (the API Call's "Streaming Response Actions") and Cancel Streaming Response Subscription,
 //! Generate Current Page Link and Group Chat Action.

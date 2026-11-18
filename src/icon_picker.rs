@@ -143,11 +143,14 @@ pub fn known(value: &str) -> bool {
         || brand_parts(&value).is_some() || custom_parts(&value).is_some()
 }
 
+const FA_SOLID: &[u8] = include_bytes!("../assets/fa-solid-900.ttf");
+const FA_REGULAR: &[u8] = include_bytes!("../assets/fa-regular-400.ttf");
+
 /// The Solid and Regular Font Awesome fonts of the exported package (SIL OFL 1.1).
 pub fn register_fonts(fonts: &mut egui::FontDefinitions) {
     for (name, bytes) in [
-        ("fa-solid", include_bytes!("../assets/fa-solid-900.ttf").as_slice()),
-        ("fa-regular", include_bytes!("../assets/fa-regular-400.ttf").as_slice()),
+        ("fa-solid", FA_SOLID),
+        ("fa-regular", FA_REGULAR),
     ] {
         fonts.font_data.insert(name.into(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
         fonts.families.insert(FontFamily::Name(name.into()), vec![name.into()]);
@@ -183,6 +186,7 @@ pub fn register_project_fonts(ctx: &egui::Context, project: &crate::model::Proje
         let mut ok = false;
         for (name, file) in faces {
             let Ok(bytes) = std::fs::read(&file) else { continue };
+            if name.starts_with("icons-") { keep_icon_font(&name, &bytes); }
             ctx.add_font(egui::epaint::text::FontInsert::new(&name, egui::FontData::from_owned(bytes),
                 vec![egui::epaint::text::InsertFontFamily { family: FontFamily::Name(name.clone().into()), priority: egui::epaint::text::FontPriority::Highest }]));
             // Characters the face lacks (Korean, Japanese…) come from the system's Unicode font, as
@@ -250,6 +254,39 @@ pub fn glyph(value: &str) -> char {
     crate::nav_icons::glyph(value)
 }
 
+/// The bytes of the project's icon fonts egui was given (`icons-<family>` → file), for Skia's layers: each file once
+/// for the process (a font changed on disk is kept again).
+static ICON_FONT_BYTES: std::sync::Mutex<Vec<(String, &'static [u8])>> = std::sync::Mutex::new(Vec::new());
+
+fn keep_icon_font(name: &str, bytes: &[u8]) {
+    let mut kept = ICON_FONT_BYTES.lock().unwrap_or_else(|e| e.into_inner());
+    if kept.iter().any(|(n, b)| n == name && *b == bytes) { return; }
+    kept.retain(|(n, _)| n != name);
+    kept.push((name.to_string(), Box::leak(bytes.to_vec().into_boxed_slice())));
+}
+
+/// The font file and the family name of an icon value's glyph, as [`font`] and [`glyph`] draw it (Skia draws the
+/// same glyph from it: `layout::paint_skia`); `None` for the initial a `custom:` icon shows while its font isn't
+/// loaded (a letter of the text font).
+pub fn glyph_font(value: &str) -> Option<(String, &'static [u8])> {
+    let value = &*canonical(value);
+    let family: String = if brand_parts(value).is_some() { coded_family(value).into() }
+        else if let Some((family, _, _)) = custom_parts(value) {
+            if !font_loaded(family) { return None; }
+            format!("icons-{family}")
+        } else if let Some(name) = value.strip_prefix("fa:") {
+            if fa_lookup(name).map(|row| row.1).unwrap_or(true) { "fa-solid" } else { "fa-regular" }.into()
+        } else { "navigation-material".into() };
+    let bytes = match family.as_str() {
+        "fa-solid" => FA_SOLID,
+        "fa-regular" => FA_REGULAR,
+        "font-awesome-brands" => crate::widget_icons::BRANDS_FONT,
+        "navigation-material" => crate::nav_icons::FONT_BYTES,
+        name => ICON_FONT_BYTES.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(n, _)| n == name)?.1,
+    };
+    Some((family, bytes))
+}
+
 /// The font an icon value's glyph is drawn with.
 pub fn font(value: &str, size: f32) -> FontId {
     // egui can't lay out a glyph at size 0 (or negative, or NaN) and panics: an Icon whose size was emptied in the
@@ -267,9 +304,12 @@ pub fn font(value: &str, size: f32) -> FontId {
     crate::nav_icons::font(size)
 }
 
-/// The Dart expression of an icon value in the exported app.
+/// The Dart expression of an icon value in the exported app. No icon is `null` (`Icon(null)` draws an empty square
+/// of its size, as the canvas does); `Icons.` alone didn't compile (an Icon whose icon was cleared, VocoStar's Header
+/// once its unknown « crownn » was taken out).
 pub fn dart(value: &str) -> String {
     let value = &*canonical(value);
+    if value.trim().is_empty() { return "null".into(); }
     // font_awesome_flutter 11 (the original's, App string "font_awesome_flutter: 11.0.0") wraps
     // its icons in FaIconData: Icon() takes the IconData inside.
     if let Some(name) = value.strip_prefix("fa:") { return format!("FontAwesomeIcons.{name}.data"); }
@@ -477,6 +517,12 @@ fn empty_custom(ui: &mut Ui) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn no_icon_is_null_in_dart() {
+        assert_eq!(super::dart(""), "null");
+        assert_eq!(super::dart("home"), "Icons.home");
+    }
+
     use super::*;
 
     /// The Font Awesome tab has the brands too (it listed Solid and Regular only): the 550 of the exported package,

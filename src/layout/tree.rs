@@ -185,8 +185,9 @@ pub enum DecorationPosition {
 /// centre, `Transform.translate` has no alignment.
 ///
 /// `perspective` is the bottom row `[g, h]` of a projective `Matrix4` seen in the plane (x' = (a·x + c·y + e) / w,
-/// w = g·x + h·y + 1, around the same pivot): a flip_card face turned by `rotateY` under `setEntry(3, 2, 0.001)`. It
-/// only moves the box `getRect` measures (`BoxTree::global_rect`); the paint keeps the affine part.
+/// w = g·x + h·y + 1, around the same pivot): a flip_card face turned by `rotateY` under `setEntry(3, 2, 0.001)`, a
+/// flutter_animate flip or tilt. It moves the box `getRect` measures (`BoxTree::global_rect`) and the paint
+/// ([`Transform::effective_projective`], drawn by Skia with its depth).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Transform {
     pub matrix: [f64; 6],
@@ -223,6 +224,31 @@ impl Transform {
     /// `Transform.translate(offset:)`.
     pub fn translate(dx: f64, dy: f64) -> Transform {
         Transform { matrix: [1.0, 0.0, 0.0, 1.0, dx, dy], origin: Offset::ZERO, alignment: None, perspective: [0.0; 2] }
+    }
+
+    /// `Matrix4.identity()..setEntry(3, 2, depth)..rotateX(x)..rotateY(y)` about `alignment`, seen in the plane (a point
+    /// `(x, y, 0)`: `rotateY` gives `(cos y · x, y, −sin y · x)`, `rotateX` then `(…, cos x · y + sin x sin y · x, sin x · y
+    /// − cos x sin y · x)`, `w = 1 + depth · z`): flutter_animate's tilt and two-axis flip (`FFAnimatedWidget`'s
+    /// `CustomEffect`), and with `y = 0` its `FlipEffect` (`rotateX(value × π)` under an entry (3, 2) of 0.002).
+    pub fn tilt(x: f64, y: f64, depth: f64, alignment: Alignment) -> Transform {
+        // A turn that ends whole (sin(2π) ≈ −2.4e-16) leaves no depth behind.
+        let snap = |v: f64| if v.abs() < 1e-12 { 0.0 } else { v };
+        let (sx, cx, sy, cy) = (snap(x.sin()), snap(x.cos()), snap(y.sin()), snap(y.cos()));
+        Transform { matrix: [cy, sx * sy, 0.0, cx, 0.0, 0.0], origin: Offset::ZERO, alignment: Some(alignment), perspective: [snap(-depth * cx * sy), snap(depth * sx)] }
+    }
+
+    /// The whole transform (perspective included) in the coordinates of the box's parent, the box being at `at` with
+    /// `size`: the row-major 3 × 3 matrix `T(pivot) · [a c e; b d f; g h 1] · T(−pivot)`.
+    pub fn effective_projective(&self, at: Offset, size: super::geom::Size) -> [f64; 9] {
+        let mut pivot = self.origin;
+        if let Some(a) = self.alignment {
+            pivot = pivot.plus(a.along_offset(Offset::new(size.w, size.h)));
+        }
+        let (px, py) = (at.x + pivot.x, at.y + pivot.y);
+        let [a, b, c, d, e, f] = self.matrix;
+        let [g, h] = self.perspective;
+        let m = [a, c, e, b, d, f, g, h, 1.0];
+        concat3(concat3([1.0, 0.0, px, 0.0, 1.0, py, 0.0, 0.0, 1.0], m), [1.0, 0.0, -px, 0.0, 1.0, -py, 0.0, 0.0, 1.0])
     }
 
     /// `Matrix4.identity()..setEntry(3, 2, depth)..rotateY(angle)` (`rotateX` when `vertical`) about `alignment`: the
@@ -266,6 +292,29 @@ pub fn concat(m1: [f64; 6], m2: [f64; 6]) -> [f64; 6] {
     [a1 * a2 + c1 * b2, b1 * a2 + d1 * b2, a1 * c2 + c1 * d2, b1 * c2 + d1 * d2, a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1]
 }
 
+/// `m1 · m2` of row-major 3 × 3 matrices (m2 applied first).
+pub fn concat3(m1: [f64; 9], m2: [f64; 9]) -> [f64; 9] {
+    let mut out = [0.0; 9];
+    for r in 0..3 {
+        for c in 0..3 {
+            out[r * 3 + c] = (0..3).map(|k| m1[r * 3 + k] * m2[k * 3 + c]).sum();
+        }
+    }
+    out
+}
+
+/// An affine `[a, b, c, d, e, f]` as a row-major 3 × 3 matrix.
+pub fn to3(m: [f64; 6]) -> [f64; 9] {
+    let [a, b, c, d, e, f] = m;
+    [a, c, e, b, d, f, 0.0, 0.0, 1.0]
+}
+
+/// A point moved by a row-major 3 × 3 matrix (divided by its `w`, kept above 0: a point behind the eye lands far).
+pub fn apply3(m: [f64; 9], p: Offset) -> Offset {
+    let w = (m[6] * p.x + m[7] * p.y + m[8]).max(1e-6);
+    Offset::new((m[0] * p.x + m[1] * p.y + m[2]) / w, (m[3] * p.x + m[4] * p.y + m[5]) / w)
+}
+
 pub fn apply(m: [f64; 6], p: Offset) -> Offset {
     Offset::new(m[0] * p.x + m[2] * p.y + m[4], m[1] * p.x + m[3] * p.y + m[5])
 }
@@ -277,6 +326,43 @@ pub struct ShaderGradient {
     pub kind: GradientKind,
     pub colors: Vec<u32>,
     pub stops: Option<Vec<f64>>,
+    /// `Gradient.transform`: flutter_animate's `_SweepingGradientTransform`, its matrix made for the box the gradient
+    /// is created on (`Sweep::matrix`).
+    pub transform: Option<Sweep>,
+}
+
+/// flutter_animate's `_SweepingGradientTransform(ratio:, angle:, scale:)` (ShimmerEffect).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Sweep {
+    pub ratio: f64,
+    pub angle: f64,
+    pub scale: f64,
+}
+
+impl Sweep {
+    /// `transform(Offset.zero & size)` as an affine matrix: `T(c − M·c) · M · T(range × (ratio − 0.5), 0)`, `M =
+    /// rotateZ(angle) · scale(r / w × scale)`, `r = |cos a · w| + |sin a · h|`, `range = w (1 + scale) / scale`, `c` the
+    /// box's centre (widths and heights at least 0.01).
+    pub fn matrix(&self, w: f64, h: f64) -> [f64; 6] {
+        let (w, h) = (w.max(0.01), h.max(0.01));
+        let r = (self.angle.cos() * w).abs() + (self.angle.sin() * h).abs();
+        let k = r / w * self.scale;
+        let m = [self.angle.cos() * k, self.angle.sin() * k, -self.angle.sin() * k, self.angle.cos() * k, 0.0, 0.0];
+        let range = w * (1.0 + self.scale) / self.scale;
+        let c = Offset::new(w * 0.5, h * 0.5);
+        let loc = apply(m, c);
+        concat(concat([1.0, 0.0, 0.0, 1.0, c.x - loc.x, c.y - loc.y], m), [1.0, 0.0, 0.0, 1.0, range * (self.ratio - 0.5), 0.0])
+    }
+}
+
+/// The blend mode of a `ShaderMask`'s gradient over its child.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum MaskBlend {
+    /// simple_gradient_text's `GradientText`.
+    #[default]
+    Modulate,
+    /// flutter_animate's `ShimmerEffect`.
+    SrcATop,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -303,8 +389,16 @@ pub enum Paint {
     Clip { radius: Option<[f64; 4]>, oval: bool },
     /// `Material` / `PhysicalShape`: shape, elevation, color.
     Material { color: u32, elevation: f64, radius: Option<[f64; 4]>, circle: bool },
-    /// `RenderShaderMask` (blend mode `modulate`): the subtree, then the gradient over the box.
-    ShaderMask(ShaderGradient),
+    /// `RenderShaderMask`: the subtree, then the gradient over the box in the blend mode.
+    ShaderMask(ShaderGradient, MaskBlend),
+    /// `ImageFiltered(imageFilter: ImageFilter.blur(sigmaX:, sigmaY:, tileMode: TileMode.decal))`: the subtree blurred.
+    Blur { sigma_x: f64, sigma_y: f64 },
+    /// `ColorFiltered(colorFilter: ColorFilter.matrix(…))`: the 4 × 5 row-major matrix, the offsets in 0…255 as
+    /// Flutter takes them, applied to the subtree's unpremultiplied colours.
+    ColorMatrix([f64; 20]),
+    /// `BackdropFilter(filter: ImageFilter.blur(…))`: what is painted behind the box, within the clip around it,
+    /// blurred, then the subtree.
+    Backdrop { sigma_x: f64, sigma_y: f64 },
     /// The editor's hint for an empty widget (Builder mode only).
     Hint,
 }
@@ -391,6 +485,9 @@ pub struct BoxTree {
     pub(crate) caches: Caches,
     /// Constraint errors met by the last layouts (conception § 2.10, § 3.8), real layouts only.
     pub errors: Vec<LayoutError>,
+    /// Real layouts under way with constraints that force an infinite size (`prim::layout`): only the outermost is
+    /// reported, as Flutter stops at it.
+    pub(crate) forcing_infinite: usize,
 }
 
 impl BoxTree {

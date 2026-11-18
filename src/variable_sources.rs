@@ -783,11 +783,16 @@ pub fn evaluate(b: &Binding, p: Option<&Project>, rt: &Runtime, viewport: Vec2, 
         Source::ComponentParameter => {
             let component = p.and_then(|p| p.components.iter().find(|c| b.page.is_none_or(|id| c.id == id)
                 && c.root.inspector.component_parameters.iter().any(|v|v.name==b.name)))?;
+            let declared = component.root.inspector.component_parameters.iter().find(|v|v.name==b.name);
             rt.constants.get(&format!("component.{}.parameter.{}", component.id, b.name)).cloned()
-                .or_else(|| component.root.inspector.component_parameters.iter().find(|v|v.name==b.name).map(|v|v.default.clone()))
+                .or_else(|| declared.map(|v|v.default.clone()))
+                .map(|v| unset_date(v, declared.map(|d| d.ty)))
         }
-        Source::PageParameter => rt.constants.get(&format!("parameter.{}", b.name)).cloned()
-            .or_else(|| p.and_then(|p| p.pages.iter().filter(|p| b.page.is_none_or(|id| p.id == id)).flat_map(|p| &p.params).find(|v| v.name == b.name).map(|v| v.default.clone()))),
+        Source::PageParameter => {
+            let declared = p.and_then(|p| p.pages.iter().filter(|p| b.page.is_none_or(|id| p.id == id)).flat_map(|p| &p.params).find(|v| v.name == b.name));
+            rt.constants.get(&format!("parameter.{}", b.name)).cloned().or_else(|| declared.map(|v| v.default.clone()))
+                .map(|v| unset_date(v, declared.map(|d| d.ty)))
+        }
         Source::Constant => rt.constants.get(&b.name).cloned(),
         Source::Environment => rt.constants.get(&format!("env.{}", b.name)).cloned(),
         Source::Responsive => {
@@ -1049,6 +1054,17 @@ fn widget_type(k: Kind) -> VarType { match k {
 
 #[cfg(test)]
 mod tests {
+    /// An unset DateTime parameter is the app's `?? DateTime.now()`: the current time as Dart writes it.
+    #[test]
+    fn an_unset_date_parameter_shows_the_current_time() {
+        let v = super::unset_date(String::new(), Some(crate::model::VarType::DateTime));
+        // 2026-11-18 09:15:01.123456
+        assert_eq!(v.len(), 26, "{v}");
+        assert_eq!((&v[4..5], &v[10..11], &v[19..20]), ("-", " ", "."), "{v}");
+        assert_eq!(super::unset_date("2020-01-01".into(), Some(crate::model::VarType::DateTime)), "2020-01-01");
+        assert_eq!(super::unset_date(String::new(), Some(crate::model::VarType::String)), "");
+    }
+
     use super::*;
     use crate::{app::{FlowApp, LeftTab}, audit::ui_test::{frame, click, click_at}};
 
@@ -1398,6 +1414,17 @@ fn date_seconds(value: &str) -> Option<i64> {
     let second = parts.next().and_then(|v| v.trim_end_matches('Z').parse::<i64>().ok()).unwrap_or(0);
     Some(days * 86400 + hour * 3600 + minute * 60 + second)
 }
+/// A DateTime parameter nobody set: the export reads it as `widget.x ?? DateTime.now()` (`codegen::expr::literal`), so
+/// the app shows the current time, as `DateTime.toString()` writes it (`2026-11-18 09:15:01.123456`, VocoStar's
+/// CardCloneList); another value stays.
+fn unset_date(value: String, ty: Option<VarType>) -> String {
+    if !value.trim().is_empty() || ty != Some(VarType::DateTime) {
+        return value;
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    format!("{}.{:06}", format_time(now.as_secs() as i64, "yyyy-MM-dd HH:mm:ss"), now.subsec_micros())
+}
+
 fn format_time(seconds: i64, pattern: &str) -> String {
     let z = seconds.div_euclid(86400) + 719468; let era = z.div_euclid(146097); let doe = z - era * 146097;
     let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;

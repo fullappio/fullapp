@@ -59,7 +59,7 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     let files = all_files(project);
     let mut images = crate::media::export_files(project)?;
     if crate::inspector_export::uses_sqlite(project) {
-        images.push(("assets/database.db".into(),std::fs::read(crate::settings::get(project,"sqlite.database",""))?));
+        images.push(("assets/database.db".into(),std::fs::read(crate::media::local_path(&crate::settings::get(project,"sqlite.database","")))?));
     }
     let export_files = crate::file_editor::for_export(project, dir, &files);
     crate::file_editor::validate_export(&export_files)?;

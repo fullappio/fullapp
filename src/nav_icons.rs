@@ -12,6 +12,9 @@ pub fn glyph(name: &str) -> char {
     char::from_u32(names.get(name).copied().unwrap_or(0xe163)).unwrap_or('\u{e163}')
 }
 
+/// The Material Icons font (the "navigation-material" family).
+pub const FONT_BYTES: &[u8] = include_bytes!("../assets/NavigationMaterialIcons.otf");
+
 pub fn font(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name("navigation-material".into()))
 }

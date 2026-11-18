@@ -106,7 +106,10 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 /// (the top one and up to Card Display Count − 1 behind it, the last drawn on top), each `Positioned.fill ›
 /// Padding(cardPadding)`; `SizedBox(height:)` alone once the cards are gone. The cards behind are moved and scaled by
 /// their `Transform`s (`Transform.translate(backCardOffset × k) › Transform.scale(nextCardScale ^ k)`, at rest), which
-/// paint them and move their boxes as `getRect` measures them.
+/// paint them and move their boxes as `getRect` measures them. In the preview the top card is dragged as the app drags
+/// it: `Transform.translate(offset: drag) › Transform.rotate(angle: (drag.dx / w).clamp(-1, 1) × maxAngle)`, `w` the
+/// `LayoutBuilder`'s `maxWidth` (the canvas's drag, `RtVal::num` across and `drag_y` down, held to the Allowed Swipe
+/// Direction); at rest both are identities and left out.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::geom::Edges;
     use crate::layout::prim::StackSpec;
@@ -136,6 +139,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let scale = (ws::num(p, k, "scale") as f64 * 100.0).round() / 100.0;
     let offset = |key: &str, unset: f64| ws::opt(p, k, key).map_or(unset, |v| (v as f64 * 10.0).round() / 10.0);
     let (dx, dy) = (offset("offset_x", 0.0), offset("offset_y", 40.0));
+    // The drag of the top card (the preview's only), and the rotate box whose angle the LayoutBuilder sets.
+    let drag = cx.rt.vals.get(&n.id).filter(|_| cx.preview()).map_or((0.0, 0.0), |v| (v.num.unwrap_or(0.0) as f64, v.drag_y as f64));
+    let mut tilt = None;
     let mut layers = Vec::with_capacity(built.len());
     for (j, card) in built.into_iter().enumerate() {
         let card = compose::padding(&mut cx.tree, Edges::ltrb(pad[0] as f64, pad[1] as f64, pad[2] as f64, pad[3] as f64), Some(card));
@@ -144,14 +150,45 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             let factor = scale.powi(behind as i32);
             let scaled = compose::proxy(&mut cx.tree, Paint::Transform(Transform::scale(factor, factor, Alignment::CENTER)), Some(card), "Transform");
             compose::proxy(&mut cx.tree, Paint::Transform(Transform::translate(dx * behind as f64, dy * behind as f64)), Some(scaled), "Transform")
+        } else if drag != (0.0, 0.0) {
+            let rotated = compose::proxy(&mut cx.tree, Paint::Transform(Transform::rotate(0.0, Alignment::CENTER)), Some(card), "Transform");
+            tilt = Some(rotated);
+            compose::proxy(&mut cx.tree, Paint::Transform(Transform::translate(drag.0, drag.1)), Some(rotated), "Transform")
         } else {
             card
         };
         layers.push(compose::positioned(&mut cx.tree, Positioned::FILL, card));
     }
-    let stack = compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &layers);
+    let mut stack = compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &layers);
+    if let Some(rotated) = tilt {
+        // `maxAngle` as exported (one decimal).
+        let max_angle = (ws::opt(p, k, "max_angle").unwrap_or(30.0) as f64 * 10.0).round() / 10.0;
+        let hook = Tilt { rotated, dx: drag.0, max_angle };
+        stack = compose::single(&mut cx.tree, crate::layout::prim::Prim::LayoutBuilder(std::rc::Rc::new(hook)), Some(stack), "LayoutBuilder");
+    }
     let padded = compose::padding(&mut cx.tree, Edges::symmetric(20.0, 25.0), Some(stack));
     compose::sized_box(&mut cx.tree, None, Some(height), Some(padded))
+}
+
+/// FFSwipeableStack's `LayoutBuilder` under a drag: the top card's angle, `(drag.dx / w).clamp(-1.0, 1.0) × maxAngle × π
+/// / 180` with `w = c.maxWidth`.
+struct Tilt {
+    rotated: crate::layout::BoxId,
+    dx: f64,
+    max_angle: f64,
+}
+
+impl crate::layout::prim::table::LayoutHook for Tilt {
+    fn name(&self) -> &'static str {
+        "_RenderLayoutBuilder"
+    }
+    fn constraints(&self, _c: crate::layout::Constraints) {}
+    fn build(&self, t: &mut crate::layout::tree::BoxTree, c: crate::layout::Constraints) {
+        use crate::layout::tree::{Paint, Transform};
+        let w = c.max_w;
+        let angle = if w > 0.0 { (self.dx / w).clamp(-1.0, 1.0) } else { 0.0 } * self.max_angle * std::f64::consts::PI / 180.0;
+        t.node_mut(self.rotated).paint = Paint::Transform(Transform::rotate(angle, crate::layout::geom::Alignment::CENTER));
+    }
 }
 
 #[cfg(test)]
@@ -219,4 +256,51 @@ mod tests {
         for method in ["swipeRight", "undo", "reset"] { assert!(code.contains(&format!("_ffSwipeableStackControllers['7731']?.{method}();")), "{code}"); }
         assert!(!code.contains("needs its online service"), "{code}");
     }
+
+    /// The preview's drag moves the top card and turns it as FFSwipeableStack does (`Transform.translate(drag) ›
+    /// Transform.rotate((drag.dx / w).clamp(-1, 1) × maxAngle)`, `w` the LayoutBuilder's width); the cards behind stay.
+    #[test]
+    fn the_dragged_card_follows_the_pointer() {
+        use crate::layout::{wrap, BuildCx, Constraints, Edges, Media, Mode, Offset, Platform, Size};
+        let mut p = Project::blank("Swipe");
+        let mut stack = Node::new(Kind::SwipeableStack);
+        stack.id = 7740;
+        stack.props.spec.insert("max_angle".into(), "20".into());
+        stack.children = (0..3).map(|i| { let mut c = Node::new(Kind::Container); c.id = 7741 + i; c }).collect();
+        p.pages[0].root.children = vec![stack];
+        // The top card's corners in the root's coordinates, with the runtime's drag.
+        let corners = |drag: Option<(f32, f32)>| {
+            let mut rt = crate::render::Runtime::default();
+            if let Some((x, y)) = drag {
+                rt.vals.insert(7740, crate::render::RtVal { num: Some(x), drag_y: y, ..Default::default() });
+            }
+            let engine = crate::layout::text::fixed::FixedTextEngine;
+            let media = Media { size: Size::new(300.0, 800.0), padding: Edges::ZERO, text_scale: 1.0 };
+            let mut cx = BuildCx::new(&p, &rt, media, Platform::Android, Mode::Exact, false, &engine, egui::Context::default());
+            let root = wrap::node(&mut cx, &p.pages[0].root, false).unwrap();
+            crate::layout::layout_root(&mut cx.tree, root, Constraints::loose(Size::new(300.0, 800.0)));
+            let card = cx.nodes.iter().find(|b| b.id == 7741).unwrap().outer;
+            let behind = cx.nodes.iter().find(|b| b.id == 7742).unwrap().outer;
+            let size = cx.tree.size(card);
+            let m = cx.tree.transform_to_root(card);
+            let at = |q: Offset| m.map_or_else(|| cx.tree.global_offset(card).plus(q), |m| crate::layout::tree::apply(m, q));
+            (at(Offset::ZERO), at(Offset::new(size.w, size.h)), size, cx.tree.global_rect(behind))
+        };
+        let (tl, br, size, behind) = corners(None);
+        let (dx, dy) = (65.0, -12.0);
+        let (tl2, br2, size2, behind2) = corners(Some((dx as f32, dy as f32)));
+        assert_eq!((size2, behind2), (size, behind));
+        // The width the LayoutBuilder gets is the card's (Positioned.fill, no Card Padding).
+        let angle = (dx / size.w).clamp(-1.0, 1.0) * 20.0f64.to_radians();
+        let c = Offset::new((tl.x + br.x) / 2.0, (tl.y + br.y) / 2.0);
+        let turned = |q: Offset| {
+            let (x, y) = (q.x - c.x, q.y - c.y);
+            Offset::new(c.x + x * angle.cos() - y * angle.sin() + dx, c.y + x * angle.sin() + y * angle.cos() + dy)
+        };
+        for (got, want) in [(tl2, turned(tl)), (br2, turned(br))] {
+            assert!((got.x - want.x).abs() < 1e-9 && (got.y - want.y).abs() < 1e-9, "{got:?} {want:?}");
+        }
+        assert!(angle > 0.05);
+    }
+
 }
