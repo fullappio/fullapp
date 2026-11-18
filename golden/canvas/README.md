@@ -67,7 +67,13 @@ de sortie, défaut `target/t6`) et `T6_DUMP` (boîtes écrites d'avance par `--l
    ce sont les polices du canevas, et leurs SHA-256 sont exactement ceux que google_fonts 6.3.3 télécharge.
    `InterTight-{Regular,SemiBold,Bold}.ttf` n'existent pas dans `assets/` : run.sh les télécharge à l'adresse de
    google_fonts 6.3.3 (`fonts.gstatic.com/s/a/<sha256>.ttf`) et vérifie l'empreinte. Aucun texte n'est dessiné avec la
-   police de test (Ahem).
+   police de test (Ahem). Emoji : `flutter test` n'a pas de police de secours ; run.sh télécharge
+   `TwemojiMozilla.ttf` (Twemoji Mozilla 0.7.0, empreinte vérifiée) et le test la charge sous les noms de secours
+   `Inter` et `InterTight` de `GoogleFonts.inter()` / `interTight()` : les emoji d'un texte du thème sont dessinés avec
+   elle, et le canevas prend le même fichier dans le banc (cas `language_selector/flag`, `text/emoji`). Pourquoi pas
+   Noto : celle de google_fonts est COLRv1 seulement, que le Skia de skia-safe ne peint pas (glyphes vides), et la
+   CBDT n'est pas peinte par CoreText ; la COLRv0 l'est partout, donc les références sont les mêmes sur le Mac et
+   sous Linux.
 3. `cd golden/canvas && flutter pub get && flutter test --update-goldens` : écrit `refs/`, les images et les
    boîtes (`tester.getRect(find.byKey(ValueKey('<id>')))` pour chaque nœud). Le rendu est déterministe (un
    `flutter test` sans `--update-goldens` repasse au vert : il compare les images et le texte des `.boxes.json`). Deux réglages du banc de test : l'image est

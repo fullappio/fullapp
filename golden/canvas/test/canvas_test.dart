@@ -27,6 +27,14 @@ void main() {
   setUpAll(() async {
     final loader = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await loader.load();
+    // Emoji: flutter_test has no system fallback, where the app finds its colour emoji font. The bench's emoji font
+    // (test_fonts/TwemojiMozilla.ttf from run.sh: COLRv0, drawn in colour by CoreText and FreeType alike) is loaded
+    // under the fallback names of GoogleFonts.inter() / interTight() (`fontFamilyFallback: ['Inter']`), so a theme
+    // text's emoji are drawn with it; the canvas names the same file after those families
+    // (layout::text::app::set_test_fonts).
+    for (final family in ['Inter', 'InterTight']) {
+      await (FontLoader(family)..addFont(rootBundle.load('test_fonts/TwemojiMozilla.ttf'))).load();
+    }
   });
 
   for (final c in t6Cases) {
