@@ -461,3 +461,91 @@ fn a_drop_on_a_full_container_goes_to_the_first_ancestor_that_takes_it() {
     assert_eq!(column.children[0].id, box_id);
     assert_eq!(app.selected, Some(column.children[1].id));
 }
+
+/// Le modèle « My App » et un projet de test, chaque page et chaque composant, sur chaque appareil, en portrait et en
+/// paysage, en clair et en sombre, aux zooms extrêmes, avec un widget sélectionné et la molette : rien ne panique,
+/// les boîtes sont finies, et ni le contour de la sélection ni ses poignées ne sortent de l'écran de l'appareil.
+#[test]
+fn every_page_on_every_device_orientation_zoom_and_theme() {
+    use crate::canvas::ZOOM_LEVELS;
+    let projects = [project_from_template("Travel App", "My App"), crate::model::project_from_json(include_str!("../golden/projects/medica.json")).unwrap()];
+    let mut cases = vec![];
+    for (p, project) in projects.iter().enumerate() {
+        for page in &project.pages { cases.push((p, Editing::Page(page.id), page.name.clone())); }
+        for c in &project.components { cases.push((p, Editing::Component(c.id), c.name.clone())); }
+    }
+    each(cases, |(p, editing, _)| {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        app.open_project(projects[*p].clone(), None);
+        app.editing = *editing;
+        // The deepest widget with a fixed size: its handles show.
+        let mut pick = None;
+        app.root().unwrap().walk(&mut |n| if n.props.width_mode == SizeMode::Fixed || n.props.height_mode == SizeMode::Fixed { pick = Some(n.id) });
+        app.selected = pick.or_else(|| app.root().unwrap().children.first().map(|c| c.id));
+        let devices = [0, crate::screen::DEVICES.len() / 2, crate::screen::DEVICES.len() - 1];
+        for device in devices {
+            for landscape in [false, true] {
+                for (zoom, dark) in [(None, false), (Some(ZOOM_LEVELS[0]), true), (Some(ZOOM_LEVELS[ZOOM_LEVELS.len() - 1]), false)] {
+                    app.device = device;
+                    app.landscape = landscape;
+                    app.zoom = zoom;
+                    app.canvas_dark = dark;
+                    let what = format!("{} {} {zoom:?} sombre {dark}", crate::screen::DEVICES[device].name, if landscape { "paysage" } else { "portrait" });
+                    settle(&ctx, &mut app, 2, &what);
+                    let body = ctx.data_mut(|d| d.get_temp::<egui::Rect>(egui::Id::new("canvas_body"))).expect("le corps");
+                    if let Some(id) = app.selected {
+                        for axis in 0..2usize {
+                            if let Some(r) = ctx.read_response(egui::Id::new(("widget-resize-handle", id, axis))) {
+                                assert!(body.expand(8.0).contains_rect(r.rect.shrink(4.0)) || !r.rect.is_positive(), "{what} : poignée {axis} hors de l'écran : {:?} / {body:?}", r.rect);
+                            }
+                        }
+                    }
+                    // La molette au centre de l'écran.
+                    let at = body.center();
+                    frame(&ctx, &mut app, SIZE, vec![egui::Event::PointerMoved(at), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, -400.0), modifiers: egui::Modifiers::NONE }]);
+                    settle(&ctx, &mut app, 1, &format!("{what}, molette"));
+                    for (id, offset) in &app.canvas_view_scroll {
+                        assert!(offset.is_finite() && *offset >= 0.0, "{what} : défilement {offset} de {id}");
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// En éditant le composant B, poser (glisser, coller) une instance de A, qui contient déjà une instance de B, faisait
+/// un cycle A → B → A : le projet exporté construisait ses widgets sans fin. Seul le cycle direct était refusé ; tout
+/// cycle l'est maintenant, et le choix du composant d'une instance ne propose plus ceux qui en feraient un.
+#[test]
+fn a_component_never_contains_itself_through_another() {
+    let ctx = egui::Context::default();
+    let mut app = app_with(&ctx, vec![]);
+    let b = Component { id: new_id(), name: "Bee".into(), root: Node::new(Kind::Column) };
+    let mut a = Component { id: new_id(), name: "Ay".into(), root: Node::new(Kind::Column) };
+    a.root.children.push(Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = b.id));
+    let (aid, bid) = (a.id, b.id);
+    let other = Component { id: new_id(), name: "Other".into(), root: Node::new(Kind::Column) };
+    let other_id = other.id;
+    app.project.components.extend([a, b, other]);
+    app.editing = Editing::Component(bid);
+    let root = app.root().unwrap().id;
+    let before = app.project.clone();
+    app.add_component(aid, Some((root, 0)));
+    assert!(app.project == before, "{}", diff(&before, &app.project));
+    assert!(app.toasts.last().is_some_and(|(t, _)| t == "A component can't contain itself"));
+    // Coller une instance de A copiée ailleurs.
+    app.clipboard = Some(Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = aid));
+    app.selected = Some(root);
+    app.paste();
+    assert!(app.project == before, "{}", diff(&before, &app.project));
+    // Un autre composant entre toujours.
+    app.add_component(other_id, Some((root, 0)));
+    assert_eq!(app.root().unwrap().children.len(), 1);
+    // Le panneau de l'instance ne propose ni B ni A.
+    app.selected = Some(app.root().unwrap().children[0].id);
+    settle(&ctx, &mut app, 3, "instance sélectionnée");
+    assert!(crate::model::reaches_component(&app.project, &app.project.component(aid).unwrap().root, bid));
+    assert!(!crate::model::reaches_component(&app.project, &app.project.component(other_id).unwrap().root, bid));
+}

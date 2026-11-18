@@ -914,6 +914,12 @@ impl FlowApp {
         if self.root().is_some_and(|root| crate::model::nests_tab_bar(root, parent, &node)) {
             refused = Some("Cannot place a Tab Bar inside another Tab Bar".to_string());
         }
+        // An instance of a component that shows the one being edited (directly or through others): a cycle.
+        if let Editing::Component(editing) = self.editing {
+            if crate::model::reaches_component(&self.project, &node, editing) {
+                refused = Some("A component can't contain itself".to_string());
+            }
+        }
         if let Some(root) = self.root_mut().filter(|_| refused.is_none()) {
             if let Some(p) = root.find_mut(parent) {
                 if let Some(why) = p.refusal(node.kind) {

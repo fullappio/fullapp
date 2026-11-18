@@ -1488,6 +1488,27 @@ impl Default for TabBarSettings {
     }
 }
 
+/// Whether `node` shows `target`, through its instances and the components they show in turn: putting it inside
+/// `target` would make a component that contains itself (the exported widgets build each other without end).
+pub fn reaches_component(project: &Project, node: &Node, target: u64) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![node];
+    while let Some(n) = todo.pop() {
+        let mut found = false;
+        n.walk(&mut |c| {
+            if c.kind == Kind::ComponentRef {
+                let id = c.props.component();
+                if id == target { found = true; }
+                if seen.insert(id) {
+                    if let Some(component) = project.component(id) { todo.push(&component.root); }
+                }
+            }
+        });
+        if found { return true; }
+    }
+    false
+}
+
 /// A TabBar's children alternate tab and page (tabChildren 0x47c144 keeps even
 /// positions, tabViewChildren 0x47c040 odd ones). Each page is a PlaceholderWidget
 /// slot ("TabBar Page") holding the page content.
