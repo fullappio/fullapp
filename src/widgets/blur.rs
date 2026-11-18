@@ -119,8 +119,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 }
 
 /// Blur as the export writes it: off, the child itself (no box of its own); without Backdrop,
-/// `ImageFiltered(child)`; with it, `ClipRRect(radius)` › `BackdropFilter` › `Container(color: tint, child)`. The
-/// blur itself is a paint effect the canvas doesn't play (layout: proxies).
+/// `ImageFiltered(child)`, its blur painted (a Skia layer, as the engine's `ImageFilterLayer`); with it,
+/// `ClipRRect(radius)` › `BackdropFilter` › `Container(color: tint, child)`.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
     use crate::layout::tree::Paint;
@@ -130,7 +130,11 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         return child;
     }
     if !p.form().backdrop {
-        return compose::proxy(&mut cx.tree, Paint::None, Some(child), "ImageFiltered");
+        // ImageFilter.blur(sigmaX, sigmaY ?? sigmaX); ImageFiltered paints it when either sigma is above 0.
+        let sx = p.value() as f64;
+        let sy = p.form().sigma_y.map_or(sx, |v| v as f64);
+        let paint = if sx > 0.0 || sy > 0.0 { Paint::Blur { sigma_x: sx, sigma_y: sy } } else { Paint::None };
+        return compose::proxy(&mut cx.tree, paint, Some(child), "ImageFiltered");
     }
     let fill = cx.color(p.fill());
     let tint = compose::container(&mut cx.tree, compose::ContainerSpec { color: Some(fill), child: Some(child), ..Default::default() });
