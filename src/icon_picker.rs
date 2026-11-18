@@ -267,9 +267,12 @@ pub fn font(value: &str, size: f32) -> FontId {
     crate::nav_icons::font(size)
 }
 
-/// The Dart expression of an icon value in the exported app.
+/// The Dart expression of an icon value in the exported app. No icon is `null` (`Icon(null)` draws an empty square
+/// of its size, as the canvas does); `Icons.` alone didn't compile (an Icon whose icon was cleared, VocoStar's Header
+/// once its unknown « crownn » was taken out).
 pub fn dart(value: &str) -> String {
     let value = &*canonical(value);
+    if value.trim().is_empty() { return "null".into(); }
     // font_awesome_flutter 11 (the original's, App string "font_awesome_flutter: 11.0.0") wraps
     // its icons in FaIconData: Icon() takes the IconData inside.
     if let Some(name) = value.strip_prefix("fa:") { return format!("FontAwesomeIcons.{name}.data"); }
@@ -477,6 +480,12 @@ fn empty_custom(ui: &mut Ui) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn no_icon_is_null_in_dart() {
+        assert_eq!(super::dart(""), "null");
+        assert_eq!(super::dart("home"), "Icons.home");
+    }
+
     use super::*;
 
     /// The Font Awesome tab has the brands too (it listed Solid and Regular only): the 550 of the exported package,
