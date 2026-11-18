@@ -497,6 +497,92 @@ impl ImageFit {
     }
 }
 
+/// A group of props that only some widget kinds use (a Checkbox's, a TabBar's…): absent while it keeps its defaults,
+/// allocated the first time it is changed. Reading goes to the group's defaults (`p.form.check_color`), writing
+/// (`p.form.check_color = …`, `&mut p.form`) allocates it; saved and compared as the whole group, as before.
+pub struct Own<T: OwnDefault>(Option<Box<T>>);
+
+/// A group's defaults, made once (`Own` reads them while the group is absent).
+pub trait OwnDefault: Default + Clone + PartialEq + Sync + Send + 'static {
+    fn defaults() -> &'static Self;
+}
+
+macro_rules! own_default {
+    ($($t:ty),*) => {$(
+        impl OwnDefault for $t {
+            fn defaults() -> &'static Self {
+                static DEFAULTS: std::sync::OnceLock<$t> = std::sync::OnceLock::new();
+                DEFAULTS.get_or_init(Default::default)
+            }
+        }
+    )*};
+}
+own_default!(ButtonExtras, ContainerExtras, TabBarSettings, DataTableSettings, crate::shaders::ShaderSettings, PageViewSettings, ListViewSettings, TextFieldExtras, ChipsExtras, FormExtras, ListTileExtras);
+
+impl<T: OwnDefault> Own<T> {
+    /// The group, allocated only when it differs from its defaults.
+    pub fn new(value: T) -> Self {
+        Own((value != *T::defaults()).then(|| Box::new(value)))
+    }
+    /// Whether the group is allocated (it may still equal its defaults after a write).
+    #[cfg(test)]
+    pub fn is_set(&self) -> bool {
+        self.0.is_some()
+    }
+}
+
+impl<T: OwnDefault> Default for Own<T> {
+    fn default() -> Self {
+        Own(None)
+    }
+}
+
+impl<T: OwnDefault> Clone for Own<T> {
+    fn clone(&self) -> Self {
+        Own(self.0.clone())
+    }
+}
+
+impl<T: OwnDefault> std::ops::Deref for Own<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        match &self.0 {
+            Some(group) => group,
+            None => T::defaults(),
+        }
+    }
+}
+
+impl<T: OwnDefault> std::ops::DerefMut for Own<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        self.0.get_or_insert_with(|| Box::new(T::defaults().clone()))
+    }
+}
+
+impl<T: OwnDefault> PartialEq for Own<T> {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl<T: OwnDefault + std::fmt::Debug> std::fmt::Debug for Own<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        (**self).fmt(f)
+    }
+}
+
+impl<T: OwnDefault + Serialize> Serialize for Own<T> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        (**self).serialize(s)
+    }
+}
+
+impl<'de, T: OwnDefault + Deserialize<'de>> Deserialize<'de> for Own<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        T::deserialize(d).map(Own::new)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Props {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -550,10 +636,10 @@ pub struct Props {
     pub flexible: bool,
     /// The Button's text and style settings beyond the shared ones.
     #[serde(default)]
-    pub button: ButtonExtras,
+    pub button: Own<ButtonExtras>,
     /// The Container's settings beyond the shared ones.
     #[serde(default)]
-    pub container: ContainerExtras,
+    pub container: Own<ContainerExtras>,
     pub max_lines: u32,
     pub visible: bool,
     pub visible_if: String,
@@ -595,16 +681,16 @@ pub struct Props {
     pub underline: bool,
     /// TabBar settings (FFTabBar); only TabBar nodes use them.
     #[serde(default)]
-    pub tab_bar: TabBarSettings,
+    pub tab_bar: Own<TabBarSettings>,
     /// Tab "Align Horizontally": the icon sits left of the label instead of above it (0xe23714).
     #[serde(default)]
     pub icon_inline: bool,
     /// Paginated Data Table settings (FFPaginatedDataTable); only those nodes use them.
     #[serde(default)]
-    pub data_table: DataTableSettings,
+    pub data_table: Own<DataTableSettings>,
     /// Shader Wrapper / Shader Fill settings (FFShaderProperties); only those nodes use them.
     #[serde(default)]
-    pub shader: crate::shaders::ShaderSettings,
+    pub shader: Own<crate::shaders::ShaderSettings>,
     /// DataTableHeader "Sortable" (FFDataTableHeaderClass 0xd07194).
     #[serde(default)]
     pub sortable: bool,
@@ -637,7 +723,7 @@ pub struct Props {
     pub subtitle_style: String,
     /// PageView settings (FFPageView); only PageView nodes use them.
     #[serde(default)]
-    pub page_view: PageViewSettings,
+    pub page_view: Own<PageViewSettings>,
     /// Carousel settings (FFCarousel); only Carousel nodes use them.
     #[serde(default)]
     pub carousel: CarouselSettings,
@@ -646,16 +732,16 @@ pub struct Props {
     pub scroll: ScrollSettings,
     /// ListView reordering and Start at End (FFListView); only ListView nodes use them.
     #[serde(default)]
-    pub list_view: ListViewSettings,
+    pub list_view: Own<ListViewSettings>,
     #[serde(default)]
-    pub text_field: TextFieldExtras,
+    pub text_field: Own<TextFieldExtras>,
     #[serde(default)]
-    pub chips: ChipsExtras,
+    pub chips: Own<ChipsExtras>,
     #[serde(default)]
-    pub form: FormExtras,
+    pub form: Own<FormExtras>,
     /// Switch / Checkbox list tiles (round13/swlt, checkboxlisttile).
     #[serde(default)]
-    pub list_tile: ListTileExtras,
+    pub list_tile: Own<ListTileExtras>,
     /// The specialised widgets' settings (widget_specs.rs), as text by key.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub spec: BTreeMap<String, String>,
@@ -1744,8 +1830,8 @@ impl Default for Props {
             aspect: 1.0,
             flex: 0,
             flexible: false,
-            button: ButtonExtras::default(),
-            container: ContainerExtras::default(),
+            button: Own::default(),
+            container: Own::default(),
             max_lines: 0,
             visible: true,
             visible_if: String::new(),
@@ -1764,10 +1850,10 @@ impl Default for Props {
             export_background: white_color(),
             italic: false,
             underline: false,
-            tab_bar: TabBarSettings::default(),
+            tab_bar: Own::default(),
             icon_inline: false,
-            data_table: DataTableSettings::default(),
-            shader: crate::shaders::ShaderSettings::default(),
+            data_table: Own::default(),
+            shader: Own::default(),
             sortable: false,
             selectable: false,
             text_animation: None,
@@ -1776,14 +1862,14 @@ impl Default for Props {
             min_font_size: None,
             text_overflow: None,
             subtitle_style: label_medium(),
-            page_view: PageViewSettings::default(),
+            page_view: Own::default(),
             carousel: CarouselSettings::default(),
             scroll: ScrollSettings::default(),
-            list_view: ListViewSettings::default(),
-            text_field: TextFieldExtras::default(),
-            chips: ChipsExtras::default(),
-            form: FormExtras::default(),
-            list_tile: ListTileExtras::default(),
+            list_view: Own::default(),
+            text_field: Own::default(),
+            chips: Own::default(),
+            form: Own::default(),
+            list_tile: Own::default(),
             spec: BTreeMap::new(),
         }
     }
@@ -3080,8 +3166,10 @@ impl Theme {
 
 /// The format of a saved project (PLAN_MIGRATION.md). A file saved before the number existed is format 1.
 /// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage). Format 3: a
-/// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3).
-pub const PROJECT_FORMAT: u32 = 4;
+/// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3). Format 4: a new
+/// PaginatedDataTable is Expanded (widgets::data_table::upgrade_to_format_4). Format 5: a widget keeps only the stored
+/// fields of its kind (widgets::own_fields, storage::strip_foreign_props; docs/phase4/props_par_type.md).
+pub const PROJECT_FORMAT: u32 = 5;
 
 fn first_format() -> u32 { 1 }
 
@@ -3133,8 +3221,18 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
     if (2..4).contains(&format) {
         crate::storage::each_widget(v, &mut crate::widgets::data_table::upgrade_to_format_4);
     }
+    // Format 4 → 5: the stored fields of other kinds (an older format wrote every field of `Props` on every widget, a
+    // PageView's dots on a Text) take a new widget's value, so that a widget holds only its kind's groups.
+    if format < 5 && !SKIP_PROPS_STEP.with(|s| s.get()) {
+        crate::storage::each_widget(v, &mut crate::storage::strip_foreign_props);
+    }
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
     Ok(format >= 2)
+}
+
+thread_local! {
+    /// Tests: read files without the props-by-kind step, to compare with what it gives.
+    pub(crate) static SKIP_PROPS_STEP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub fn project_from_json(text: &str) -> Result<Project, String> {

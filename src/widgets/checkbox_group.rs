@@ -17,6 +17,11 @@ use egui::{vec2, Color32, FontId, RichText, Sense, Ui};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CheckboxGroup,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A checkbox for each option (FFCheckboxGroup); the page keeps the options ticked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,

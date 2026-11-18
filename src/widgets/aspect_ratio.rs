@@ -17,6 +17,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::AspectRatio,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "Sizes its one child to a width / height ratio (Flutter's AspectRatio): a preset of the panel (1:1, 16:9…) or a value.",
     props: &PROPS,
     rules: super::no_rules,

@@ -1,7 +1,7 @@
 //! ProgressBar in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): percent_indicator's
 //! CircularPercentIndicator or LinearPercentIndicator, with a text in the middle styled by the text block (the props
 //! shared with Text, crate::widgets::text, and the editor right::text_block). The package (percent_indicator, exported
-//! by flutter_flow_widgets.dart) stays in codegen::PACKAGES. width (a linear bar's Width) stays a common stored field.
+//! by flutter_flow_widgets.dart) is named in its registry entry (`WidgetSpec::packages`). width (a linear bar's Width) stays a common stored field.
 //!
 //! Kept as it was (PLAN_MIGRATION.md, bugs): the ⚙ of Thickness (the stored `height`) also sizes the bar's box
 //! (`SizedBox(width: null, height: …)`). Fixed: the text block's Text Color is the centre text's own (spec
@@ -22,6 +22,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ProgressBar,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &["percent_indicator"],
+    stored: &[],
     description: "A progress bar (percent_indicator): circular (CircularPercentIndicator, its diameter) or linear (LinearPercentIndicator, the widget's width), a percent from 0 to 1, an optional text in the middle styled from a theme text style (Headline Small unless set).",
     props: &PROPS,
     rules: super::no_rules,
@@ -99,7 +104,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         if ui.selectable_label(p.circular, "Circular").clicked() { p.circular = true; ui.close(); }
         if ui.selectable_label(!p.circular, "Linear").clicked() { p.circular = false; ui.close(); }
     });
-    let f = &mut p.form;
+    let f = &mut *p.form;
     if !p.circular {
         crate::bindings::row(ui, "Width", k, id, bindings, ch, |ui| size_mode(ui, "w", &mut p.width_mode, &mut p.width));
     }

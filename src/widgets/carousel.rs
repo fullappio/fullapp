@@ -3,7 +3,7 @@
 //! A Carousel is CarouselCodeGen.internalGenerateCode (0x422410): a Container sized like the widget (width / height,
 //! the common stored fields) holding a carousel_slider CarouselSlider of its items (or the generated list), its
 //! controller in the page state (`_ffCarouselControllers`, crate::variable_sources, only where a carousel is) and its
-//! CarouselOptions. The package (carousel_slider, exported by flutter_flow_widgets.dart) stays in codegen::PACKAGES;
+//! CarouselOptions. The package (carousel_slider, exported by flutter_flow_widgets.dart) is named in its registry entry (`WidgetSpec::packages`);
 //! the Control Carousel action stays in actions.rs. Its children are its pages: each a PlaceholderWidget ("Carousel
 //! Page") holding the item (three photos on a new Carousel, extra::default_children; the last page can't be deleted,
 //! FlowApp). The "Active Page" selector above Visibility is PageView's (crate::widgets::page_view::active_page).
@@ -25,6 +25,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Carousel,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &["carousel_slider"],
+    stored: &[],
     description: "Items swiped in a carousel (carousel_slider's CarouselSlider with CarouselOptions, its controller kept in the page state), in a Container of its width and height. Its children are its pages: each a PlaceholderWidget (\"Carousel Page\") whose one child is the item (a photo on a new Carousel, which has three); they may be generated from a list. Keep at least one page. The Control Carousel action moves it.",
     props: &PROPS,
     rules: super::no_rules,

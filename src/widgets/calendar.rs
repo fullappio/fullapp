@@ -3,7 +3,7 @@
 //! one date or a range, week view, Monday first, week numbers, outside days, fixed weeks, navigation, booked (reserved)
 //! dates struck through, the months shown, the row height, the cells' radius, the colours and the seven text styles.
 //! The page keeps the dates picked (`_ffValues`, its Widget State value, crate::variable_sources). The helper class is
-//! always in flutter_flow_widgets.dart (codegen.rs, `widgets_file`). Its rows are spec rows (`ROWS`); the stored
+//! always in flutter_flow_widgets.dart (crate::widgets::support::body). Its rows are spec rows (`ROWS`); the stored
 //! `color`, `fill` and `radius` of a new calendar have no row and are never exported. Today's date is the app's, at run
 //! time (the export doesn't depend on it).
 //!
@@ -20,6 +20,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Calendar,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Calendar"),
+    packages: &[],
+    stored: &[],
     description: "A month calendar (FFCalendar, a grid of its own) to pick a date or a range: its look (modern or classic), week view, first weekday, week numbers, \
         outside days, booked dates, months shown, sizes, colours and text styles. The page keeps the dates picked.",
     props: &PROPS,
@@ -284,7 +289,7 @@ pub(super) fn with_opacity(c: u32, opacity: f64) -> u32 {
     ((255.0 * opacity).round() as u32) << 24 | (c & 0x00FF_FFFF)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.18): FFCalendar as codegen_helpers.rs writes it
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.18): FFCalendar as widgets/dart_helpers.rs writes it
 /// (`CALENDAR_HELPER`), with the arguments `code()` writes. A `Column(min)` of the months shown (from the focused
 /// month: the Initial Date's, else today's), each `_month` a `Column(min)` of
 /// - the header `Row` (unless hidden): `IconButton(icon: Icon(Icons.chevron_left, color: iconColor))`,

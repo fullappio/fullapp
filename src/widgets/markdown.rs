@@ -1,6 +1,6 @@
 //! Markdown and HtmlView in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a text shown formatted,
 //! flutter_markdown's MarkdownBody (Markdown) or flutter_widget_from_html_core's HtmlWidget (HtmlView), the text from
-//! the stored `text` or a variable. The packages (exported by flutter_flow_widgets.dart) stay in codegen::PACKAGES. A
+//! the stored `text` or a variable. The packages (exported by flutter_flow_widgets.dart) are named in its registry entry (`WidgetSpec::packages`). A
 //! new Markdown is exported in Expanded (its stored flex, model::Node::new).
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Markdown's Selectable is exported (it was shown and saved only).
@@ -15,6 +15,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Markdown,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &["flutter_markdown"],
+    stored: &[],
     description: "Markdown text shown formatted (flutter_markdown's MarkdownBody), from the data or a variable; selectable or not.",
     props: &PROPS,
     rules: super::no_rules,
@@ -25,6 +30,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static HTML: WidgetSpec = WidgetSpec {
     kind: Kind::HtmlView,
+    code: |g, n, _| super::Code::Call(html_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &["flutter_widget_from_html_core"],
+    stored: &[],
     description: "HTML shown as widgets (flutter_widget_from_html_core's HtmlWidget), from the html or a variable.",
     props: &HTML_PROPS,
     rules: super::no_rules,

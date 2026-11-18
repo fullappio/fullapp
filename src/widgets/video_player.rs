@@ -1,8 +1,8 @@
 //! VideoPlayer and MediaDisplay in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a video from the network
 //! or the app's assets in FFVideoPlayer (a helper class of flutter_flow_widgets.dart over video_player and chewie), and
 //! a media path shown as a picture (ClipRRect and Image.network) or, for a video file (.mp4, .mov, .webm, .m3u8), in the
-//! same FFVideoPlayer. The helper class, its imports and the packages (video_player, chewie) stay in codegen.rs
-//! (`PACKAGES`, `widgets_file`), written only when the project has one of the two. Their rows are spec rows (`ROWS`,
+//! same FFVideoPlayer. The helper class, its imports and the packages (video_player, chewie) come from
+//! the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one of the two. Their rows are spec rows (`ROWS`,
 //! `MEDIA_ROWS`); Width and Height are the widget's own stored `width` / `height` (the size pair, its % unit in spec
 //! "width_unit" / "height_unit", ⚙ "width" / "height"), common stored fields.
 //!
@@ -19,6 +19,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::VideoPlayer,
+    code: |g, n, _| super::Code::Call(video_code(g, n)),
+    rows: ROWS,
+    title: Some("Video Player"),
+    packages: &["video_player", "chewie"],
+    stored: &[],
     description: "A video (FFVideoPlayer, over video_player and chewie) from a network address or an asset: its aspect ratio, playing on start, looping, controls, full \
         screen and speed menu. Width and Height are the widget's stored width / height (null: the parent's width at the aspect ratio).",
     props: &PROPS,
@@ -30,6 +35,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static MEDIA: WidgetSpec = WidgetSpec {
     kind: Kind::MediaDisplay,
+    code: |g, n, _| super::Code::Call(media_code(g, n)),
+    rows: MEDIA_ROWS,
+    title: Some("Media Display"),
+    packages: &["video_player", "chewie"],
+    stored: &[],
     description: "A media path shown as a picture (Image.network in a ClipRRect: radius and box fit) or, for a video file (.mp4, .mov, .webm, .m3u8), in FFVideoPlayer \
         with the video options. Width and Height are the widget's stored width / height; with no path, a sample photo (the stored image_seed).",
     props: &MEDIA_PROPS,

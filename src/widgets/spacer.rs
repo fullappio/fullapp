@@ -9,6 +9,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Spacer,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "Empty space taking its share (flex) of what's left in a Row or Column.",
     props: &PROPS,
     rules: super::no_rules,

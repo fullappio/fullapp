@@ -498,7 +498,7 @@ mod tests {
                     ("error.custom", "true"), ("error.style", "Label Small"), ("error.size", ""), ("error.color", "")]);
             }), &[]),
             ("underline", text_field_with(|n| {
-                let tf = &mut n.props.text_field;
+                let tf = &mut *n.props.text_field;
                 tf.border_type = "Underline".into();
                 tf.not_filled = true;
                 tf.focus_border_color = ColorRef::theme("Primary");
@@ -871,7 +871,7 @@ mod tests {
                 n.props.list_view.end_spacing = Some(4.5);
             })),
             ("separator", list(|n| {
-                let lv = &mut n.props.list_view;
+                let lv = &mut *n.props.list_view;
                 lv.separator = SeparatorType::Component;
                 lv.separator_component = 4301;
                 lv.separator_width = Some(20.0);
@@ -923,7 +923,7 @@ mod tests {
             ("empty_component", list(|n| {
                 n.children.truncate(1);
                 generated(n);
-                let lv = &mut n.props.list_view;
+                let lv = &mut *n.props.list_view;
                 lv.show_empty = true;
                 lv.empty_kind = "Component".into();
                 lv.empty_component = 4303;
@@ -934,7 +934,7 @@ mod tests {
             ("empty_image", list(|n| {
                 n.children.truncate(1);
                 generated(n);
-                let lv = &mut n.props.list_view;
+                let lv = &mut *n.props.list_view;
                 lv.show_empty = true;
                 lv.empty_kind = "Image".into();
                 lv.empty_image = "assets/images/empty.png".into();
@@ -1138,7 +1138,7 @@ mod tests {
         vec![
             ("plain", table(|_| {})),
             ("styled", table(|n| {
-                let t = &mut n.props.data_table;
+                let t = &mut *n.props.data_table;
                 t.heading_row_height = 64.0;
                 t.data_row_height = 40.5;
                 t.column_spacing = 12.0;
@@ -1155,14 +1155,14 @@ mod tests {
                 t.vertical_divider_thickness = 2.0;
             })),
             ("dividers", table(|n| {
-                let t = &mut n.props.data_table;
+                let t = &mut *n.props.data_table;
                 t.horizontal_divider_color = custom(0x40);
                 t.horizontal_divider_thickness = 0.5;
                 t.border_radius = 0.0;
                 t.heading_row_color = ColorRef::None;
             })),
             ("options", table(|n| {
-                let t = &mut n.props.data_table;
+                let t = &mut *n.props.data_table;
                 t.paginated = false;
                 t.selectable = true;
                 t.rebuild_on_select = true;
@@ -1173,7 +1173,7 @@ mod tests {
             })),
             ("selectable", table(|n| n.props.data_table.selectable = true)),
             ("checkbox_colors", table(|n| {
-                let t = &mut n.props.data_table;
+                let t = &mut *n.props.data_table;
                 t.selectable = true;
                 t.checkbox_selected_fill = custom(0x50);
                 t.checkbox_unselected_fill = ColorRef::None;
@@ -1182,7 +1182,7 @@ mod tests {
                 t.checkbox_check = ColorRef::theme("Primary");
             })),
             ("sizes", table(|n| {
-                let t = &mut n.props.data_table;
+                let t = &mut *n.props.data_table;
                 t.table_width = Some(600.0);
                 t.table_height = Some(50.0);
                 t.min_width = Some(f32::INFINITY);
@@ -1901,14 +1901,14 @@ mod tests {
             ("plain", tab_bar(|_| {})),
             ("indicator", tab_bar(|n| {
                 n.props.color = custom(0x10);
-                let t = &mut n.props.tab_bar;
+                let t = &mut *n.props.tab_bar;
                 t.unselected_label_color = custom(0x20);
                 t.indicator_color = custom(0x30);
                 t.indicator_weight = 3.0;
                 t.label_padding = Some([4.0, 2.0, 4.0, 2.0]);
             })),
             ("button", tab_bar(|n| {
-                let t = &mut n.props.tab_bar;
+                let t = &mut *n.props.tab_bar;
                 t.style = TabBarStyle::Button;
                 t.fill_color = custom(0x40);
                 t.idle_fill_color = ColorRef::theme("Secondary Background");
@@ -1921,7 +1921,7 @@ mod tests {
             })),
             ("toggle_button", tab_bar(|n| { n.props.tab_bar.style = TabBarStyle::ToggleButton; n.props.tab_bar.border_width = 3.0; })),
             ("bottom", tab_bar(|n| {
-                let t = &mut n.props.tab_bar;
+                let t = &mut *n.props.tab_bar;
                 t.at_bottom = true;
                 t.scrollable = true;
                 t.alignment = -1.0;
@@ -1930,7 +1930,7 @@ mod tests {
                 t.initial_index = 2;
             })),
             ("keep_alive", tab_bar(|n| {
-                let t = &mut n.props.tab_bar;
+                let t = &mut *n.props.tab_bar;
                 t.keep_alive = true;
                 t.scrollable = true;
                 t.alignment = 1.0;
@@ -1947,7 +1947,7 @@ mod tests {
                 p.text_align = TextAlignment::Center;
                 p.button.text_shadows = vec![[1.0, 2.0, 3.0]];
                 p.text_overflow = Some(TextOverflowMode::Ellipsis);
-                let t = &mut p.tab_bar;
+                let t = &mut *p.tab_bar;
                 t.unselected_style = "Label Medium".into();
                 t.unselected_family = "Roboto".into();
                 t.unselected_weight = 300;
@@ -2064,7 +2064,7 @@ mod tests {
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", paged(Kind::PageView, |_| {}), &[]),
             ("options", paged(Kind::PageView, |n| {
-                let v = &mut n.props.page_view;
+                let v = &mut *n.props.page_view;
                 v.vertical = true;
                 v.allow_swipe = false;
                 v.keep_alive = true;
@@ -2074,7 +2074,7 @@ mod tests {
             }), &[]),
             ("no_indicator", paged(Kind::PageView, |n| n.props.page_view.show_indicator = false), &[]),
             ("indicator_styled", paged(Kind::PageView, |n| {
-                let v = &mut n.props.page_view;
+                let v = &mut *n.props.page_view;
                 v.indicator_x = -1.0;
                 v.indicator_y = -1.0;
                 v.indicator_padding = [2.0, 4.0, 6.0, 8.0];

@@ -139,7 +139,7 @@ mod editor_interaction_tests {
         item.page = Some(list.id);
         item.ty = Some(VarType::String);
         list.children[0].props.bindings.insert("text".into(), item);
-        list.props.list_view = ListViewSettings { reorderable: true, drag_handle: DragHandle::EntireItem, ..Default::default() };
+        *list.props.list_view = ListViewSettings { reorderable: true, drag_handle: DragHandle::EntireItem, ..Default::default() };
         list.flows.push(ActionFlow { trigger: Trigger::OnReorder, actions: vec![Action::ShowSnackBar { message: "Moved {{reorderableOldIndex}} to {{reorderableNewIndex}}".into(), millis: 4000 }] });
         project.pages[0].root.children = vec![tile, list];
         app.open_project(project, None);

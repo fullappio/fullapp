@@ -1,6 +1,6 @@
 //! LottieAnimation and RiveAnimation in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): an animation file
 //! from the network or the app's assets, lottie's Lottie or rive's RiveAnimation (in a Container of its size). The
-//! packages (lottie, rive, exported by flutter_flow_widgets.dart) stay in codegen::PACKAGES; the Lottie Animation and
+//! packages (lottie, rive, exported by flutter_flow_widgets.dart) are named in its registry entry (`WidgetSpec::packages`); the Lottie Animation and
 //! Rive Animation actions are in actions.rs; a Rive file's artboards and animations are read by crate::rive_file, a
 //! Lottie's frames for the canvas by crate::lottie. Their rows are spec rows (`LOTTIE_ROWS`, `RIVE_ROWS`); the stored
 //! `label` (the path of old projects) stays a stored field, still read by the export while no Path is typed.
@@ -22,6 +22,11 @@ use serde_json::{json, Value};
 
 pub static LOTTIE: WidgetSpec = WidgetSpec {
     kind: Kind::LottieAnimation,
+    code: |g, n, _| super::Code::Call(lottie_code(g, n)),
+    rows: LOTTIE_ROWS,
+    title: Some("Lottie Animation"),
+    packages: &["lottie"],
+    stored: &["label"],
     description: "A Lottie animation (lottie's Lottie.network or Lottie.asset) from a .json file: played on start or not, looped or once, at a frame rate, its size and box fit.",
     props: &LOTTIE_PROPS,
     rules: super::no_rules,
@@ -32,6 +37,11 @@ pub static LOTTIE: WidgetSpec = WidgetSpec {
 
 pub static RIVE: WidgetSpec = WidgetSpec {
     kind: Kind::RiveAnimation,
+    code: |g, n, _| super::Code::Call(rive_code(g, n)),
+    rows: RIVE_ROWS,
+    title: Some("Rive Animation"),
+    packages: &["rive"],
+    stored: &["label"],
     description: "A Rive animation (rive's RiveAnimation.network or RiveAnimation.asset, in a Container of its size) from a .riv file: an artboard and the animations played, its box fit.",
     props: &RIVE_PROPS,
     rules: super::no_rules,

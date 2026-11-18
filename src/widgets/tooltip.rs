@@ -1,7 +1,7 @@
 //! Tooltip in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): aligned_tooltip's AlignedTooltip around its
 //! one child, its message styled by the text block (the props shared with Text, crate::widgets::text, and the editor
-//! right::text_block). Show Tooltip on Focus puts it in FFTooltipOnFocus (codegen_helpers.rs), whose controller follows
-//! the child's focus. The package (aligned_tooltip) and the helper class stay in codegen.rs (PACKAGES, `widgets_file`).
+//! right::text_block). Show Tooltip on Focus puts it in FFTooltipOnFocus (widgets/dart_helpers.rs), whose controller follows
+//! the child's focus. The package (aligned_tooltip) and the helper class come from the registry entry (`packages`) and crate::widgets::support (`helpers`).
 //! Its bubble's settings are spec rows (`ROWS`).
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): Text Align and Text Overflow Replacement are the message's (they were shown, never
@@ -22,6 +22,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Tooltip,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: ROWS,
+    title: None,
+    packages: &["aligned_tooltip"],
+    stored: &[],
     description: "A message in a bubble pointing at its one child (aligned_tooltip's AlignedTooltip), shown on tap, long press or by an action; with showOnFocus, while the child has the focus.",
     props: &PROPS,
     rules: super::no_rules,
@@ -98,7 +103,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).hint_text("Message...").vertical_align(egui::Align::Center));
     });
     text_block(ui, k, id, p, theme, bindings, choices, None);
-    let f = &mut p.form;
+    let f = &mut *p.form;
     ui.label(RichText::new("Trigger Mode").color(MUTED).size(12.5));
     let trigger = f.tooltip_trigger.clone();
     dropdown(ui, &trigger, |ui| {

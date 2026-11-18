@@ -26,6 +26,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::TabBar,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &["options"],
     description: "Tabs above or below their pages: a DefaultTabController holding a Column of the bar (Flutter TabBar for the indicator style, FlutterFlowButtonTabBar for the button and toggleButton styles) and an Expanded TabBarView. Its children alternate a Tab and its page: tab 1, page 1, tab 2, page 2…; each page is a PlaceholderWidget (\"TabBar Page\") whose one child is the page's content. Keep every tab followed by its page (a page alone or a tab in a page's place is an error). The number of tabs is the number of Tab children (DefaultTabController's length). A tab's On Tap actions run when it is tapped (onTap).",
     props: &PROPS,
     rules: super::no_rules,
@@ -36,6 +41,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static TAB: WidgetSpec = WidgetSpec {
     kind: Kind::Tab,
+    code: |_, _, _| super::Code::Line("const SizedBox(),".into()),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "One tab of a TabBar (only as its child, each followed by its page): Tab(text, icon, iconMargin), or with alignHorizontally a centred Row of the icon (in a Padding of iconMargin) and a text-only Tab. Its label's style and colours are the TabBar's.",
     props: &TAB_PROPS,
     rules: super::no_rules,
@@ -253,7 +263,7 @@ fn label_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     // "Label Style ⌄" and "Unselected Label Style ⌄" fold; Font Size, Line Height and
     // Letter Spacing carry ⚙ (right/strips/tabbar).
     if sub_section(ui, "", "Label Style") {
-        let b = &mut p.button;
+        let b = &mut *p.button;
         let mut weight = if p.bold { 600 } else if b.font_weight == 400 { theme_weight(theme, &p.style) } else { b.font_weight };
         let before = weight;
         label_style(ui, ("tb-label", id), theme, &mut p.style, &mut b.font_family, &mut weight, &mut p.font_size,
@@ -263,7 +273,7 @@ fn label_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     switch_line(ui, "Custom Unselected Label Style", false, &mut p.tab_bar.custom_unselected_style);
     if p.tab_bar.custom_unselected_style && sub_section(ui, "", "Unselected Label Style") {
-        let t = &mut p.tab_bar;
+        let t = &mut *p.tab_bar;
         let mut weight = if t.unselected_weight == 0 { theme_weight(theme, &t.unselected_style) } else { t.unselected_weight };
         let before = weight;
         label_style(ui, ("tb-unlabel", id), theme, &mut t.unselected_style, &mut t.unselected_family, &mut weight, &mut t.unselected_size,
@@ -278,7 +288,7 @@ fn label_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn tab_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
-    let t = &mut ctx.props.tab_bar;
+    let t = &mut *ctx.props.tab_bar;
     ui.label(RichText::new("Tab Bar Style").color(MUTED).size(12.5))
         .on_hover_text("Appearance properties for the tabs that tells the user which tab is selected/unselected.");
     dropdown(ui, t.style.label(), |ui| {
@@ -317,7 +327,7 @@ fn tab_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn general_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, choices) = (ctx.id, ctx.choices);
     let bindings = &mut *ctx.bindings;
-    let t = &mut ctx.props.tab_bar;
+    let t = &mut *ctx.props.tab_bar;
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
         crate::bindings::row_keyed(ui, "Initial Tab Index", id, "initial_tab_index", VarType::Integer, bindings, choices, |ui| {
             let mut index = (t.initial_index > 0).then_some(t.initial_index as f32);

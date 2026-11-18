@@ -4,7 +4,7 @@
 //! crate::widgets::text, editor right::text_block) as its textStyle (round19/code/PinCode.dart).
 //! Its Text Align and Text Overflow Replacement have no PinCodeTextField argument: kept, inert (decided 17/11), their
 //! help says so. The package (pin_code_fields) stays
-//! in codegen::PACKAGES.
+//! in its registry entry (`WidgetSpec::packages`).
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, ITALIC, LETTER_SPACING, LINE_HEIGHT, LINE_THROUGH, OVERFLOW, SHADOWS, TEXT_ALIGN, THEME_STYLE, UNDERLINE};
@@ -19,6 +19,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PinCode,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Pin Code Properties"),
+    packages: &["pin_code_fields"],
+    stored: &[],
     description: "A PIN entry of a few boxes (PinCodeTextField) whose text the page keeps; its On Changed actions run on each change and its On Completed actions once every box is filled.",
     props: &PROPS,
     rules: super::no_rules,

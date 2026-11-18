@@ -25,6 +25,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ListView,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "Items along an axis, separated by spacing or by a component; its children may be generated from a list (then reorderable, or scrolled to an index). Axis, Shrink Wrap, Primary, Reverse and Scroll Physics are the Additional Properties fields scrollDirection (vertical / horizontal), shrinkWrap, primary, reverse and physics (a ScrollPhysics class or Default).",
     props: &PROPS,
     rules: super::rules::multi_child,
@@ -200,7 +205,7 @@ fn component_name(components: &[(u64, String)], id: u64) -> String {
 fn separator(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (kind, id, choices, components) = (ctx.kind, ctx.id, ctx.choices, ctx.components);
     let bindings = &mut *ctx.bindings;
-    let lv = &mut ctx.props.list_view;
+    let lv = &mut *ctx.props.list_view;
     ui.label(RichText::new("List Separator Type").color(MUTED).size(12.5));
     let tip = if lv.reorderable { "Not supported for reorderable lists." } else { "Whether to separate items with fixed spacing or with a custom component." };
     ui.add_enabled_ui(!lv.reorderable, |ui| {
@@ -238,7 +243,7 @@ fn start_at_end_switch(ui: &mut Ui, ctx: &mut PanelCtx) {
         Some(host) => format!("Unavailable: {} is scrolled by index, because of a Scroll To Index action on {host}. Aligning the last item exactly with the bottom of the screen needs the other kind of scrolling, and a list can only use one. Remove that to turn this on.\n\n{start_help}", ctx.name),
         None => start_help.to_string(),
     };
-    let lv = &mut ctx.props.list_view;
+    let lv = &mut *ctx.props.list_view;
     ui.add_enabled_ui(ctx.index_host.is_none(), |ui| switch_line(ui, "Start at End", false, &mut lv.start_at_end)).inner.on_hover_text(&start_tip).on_disabled_hover_text(&start_tip);
 }
 
@@ -247,7 +252,7 @@ fn start_at_end_switch(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn reordering(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (kind, id, choices, components, paginated) = (ctx.kind, ctx.id, ctx.choices, ctx.components, ctx.paginated);
     let bindings = &mut *ctx.bindings;
-    let lv = &mut ctx.props.list_view;
+    let lv = &mut *ctx.props.list_view;
     let reorder_tip = if paginated { "Cannot enable reordering when infinite scrolling is enabled." } else { "Whether to allow reordering of items in the list.\n\nNote: This will not automatically persist the order of items in the list, but instead lets you define an \"On Reorder\" action to make any necessary changes yourself.\n\nOn Web or Desktop this will add drag handles, but on mobile the reorder is triggered by long pressing an item." };
     ui.add_enabled_ui(!paginated || lv.reorderable, |ui| switch_line(ui, "Reorderable", false, &mut lv.reorderable)).inner.on_hover_text(reorder_tip).on_disabled_hover_text(reorder_tip);
     if !lv.reorderable {
@@ -276,7 +281,7 @@ fn reordering(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// Center.
 fn empty_list_widget(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, components) = (ctx.id, ctx.components);
-    let lv = &mut ctx.props.list_view;
+    let lv = &mut *ctx.props.list_view;
     switch_line(ui, "Show Empty List Widget", false, &mut lv.show_empty);
     if !lv.show_empty {
         return;

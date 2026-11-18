@@ -20,6 +20,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::RichText,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &["options", "color", "style"],
     description: "A text made of RichTextSpan children, each with its own style and On Tap actions, over the RichText's theme text style.",
     props: &PROPS,
     rules: super::no_rules,
@@ -30,6 +35,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static SPAN: WidgetSpec = WidgetSpec {
     kind: Kind::RichTextSpan,
+    code: |_, _, _| super::Code::Line("const SizedBox(),".into()),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "One span of a RichText (only as its child): a text with its theme text style, colour, size, bold, italic and underline; On Tap actions make it tappable.",
     props: &SPAN_PROPS,
     rules: super::no_rules,
@@ -95,7 +105,7 @@ fn theme_style(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// Secondary Family while unset; choosing it unsets the family again.
 fn font_family(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = &mut ctx.props.button;
+    let b = &mut *ctx.props.button;
     let family = if b.font_family.is_empty() { "Secondary Family".to_string() } else { b.font_family.clone() };
     dropdown(ui, &family, |ui| {
         for name in ["Primary Family", "Secondary Family"] { if ui.selectable_label(family == name, name).clicked() { b.font_family = if name == "Secondary Family" { String::new() } else { name.into() }; ui.close(); } }

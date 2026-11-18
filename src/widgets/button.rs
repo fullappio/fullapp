@@ -20,6 +20,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Button,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A button with a text and an optional icon (FlutterFlow's FFButtonWidget and its FFButtonOptions); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,
@@ -186,7 +191,7 @@ fn theme_style(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// Empty while unset, "Theme font" to unset it.
 fn font_family(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = &mut ctx.props.button;
+    let b = &mut *ctx.props.button;
     let family = if b.font_family.is_empty() { String::new() } else { b.font_family.clone() };
     crate::right::dropdown(ui, &family, |ui| {
         if ui.selectable_label(b.font_family.is_empty(), "Theme font").clicked() { b.font_family.clear(); ui.close(); }
@@ -221,7 +226,7 @@ fn weight(bold: bool, font_weight: u16) -> Option<u16> {
 
 /// "Shadows" in bold, x / y / blur each, and "Add Shadow".
 fn shadows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = &mut ctx.props.button;
+    let b = &mut *ctx.props.button;
     ui.add_space(4.0);
     ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT_COLOR));
     let mut remove = None;
@@ -378,7 +383,7 @@ fn text_style(g: &Gen, n: &Node) -> String {
     format!("{}.override(color: {}{extra})", style(&p.style), g.bound_color(p, "color", &p.color))
 }
 
-/// FFButtonWidget's `build` (codegen.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:
+/// FFButtonWidget's `build` (widgets/support.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:
 /// options.height)` › `ElevatedButton` / `ElevatedButton.icon`, a `ButtonStyleButton` (button_style_button.dart:473-600)
 /// with the M3 defaults of `_ElevatedButtonDefaultsM3`: `_InputPadding(48 × 48 on a phone)` › `ConstrainedBox(min
 /// 64 × 40 + density)` › `Material(color, elevation, RoundedRectangleBorder(radius, side))` › `InkWell` ›

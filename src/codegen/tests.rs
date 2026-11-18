@@ -1,0 +1,341 @@
+//! Tests of the files' assembly; the widgets' exports are tested in crate::widgets::export_tests.
+
+use super::*;
+
+/// A data type's field named with a letter of several bytes, or not named yet, made the code generation panic
+/// (`n[..1]` on « été » or ""), which closed the builder (the Code tab and the agent's tools generate the code of
+/// projects with errors too).
+#[test]
+fn data_type_fields_of_any_name_generate() {
+    let dt = DataType { name: "Saison".into(), fields: vec![Variable::new("été", VarType::String, ""), Variable::new("", VarType::Integer, "")], folder: String::new() };
+    let text = struct_file(&dt).text;
+    assert!(text.contains("hasÉté()"), "{text}");
+}
+
+/// google_fonts names a font after its one weight and style (`GoogleFonts.inter()` is the family `Inter_regular`,
+/// only Inter Regular): `bodyLarge.override(fontWeight: FontWeight.w700)` copied that family and the app drew Regular
+/// (seen in a macOS build: w500, w600, w700 and the Bold switch all Regular, Title Large w700 and w300 SemiBold).
+/// Another weight, style or Google family goes back through google_fonts, which loads the matching font
+/// (FlutterFlow passes `font: GoogleFonts.inter(fontWeight: …)` for the same thing).
+#[test]
+fn a_theme_style_override_loads_the_font_of_its_weight() {
+    let theme = theme_file(&Project::blank("Weights")).text;
+    let at = theme.find("extension TextStyleHelper on TextStyle {").expect("no override extension");
+    let helper = &theme[at..];
+    assert!(helper.contains("final style = copyWith(color: color, fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, decoration: decoration, letterSpacing: letterSpacing, height: lineHeight, shadows: shadows);"), "{helper}");
+    // Only a new weight, style or family is looked up again (a colour alone keeps the style as it is).
+    assert!(helper.contains("if (!useGoogleFonts || (fontFamily == null && fontWeight == null && fontStyle == null)) return style;"), "{helper}");
+    // The family: the one asked for, or the theme style's own without google_fonts' variant ('InterTight_600' → 'Inter Tight').
+    assert!(theme.contains("final Map<String, String> _googleFontsFamilies = {for (final name in GoogleFonts.asMap().keys) name.replaceAll(' ', ''): name};"), "{theme}");
+    assert!(helper.contains("final current = this.fontFamily ?? '';\n    final variant = current.lastIndexOf('_');\n    final family = fontFamily ?? (variant > 0 ? _googleFontsFamilies[current.substring(0, variant)] : null);"), "{helper}");
+    assert!(helper.contains("return family != null && GoogleFonts.asMap().containsKey(family) ? GoogleFonts.getFont(family, textStyle: style) : style;"), "{helper}");
+    assert!(balanced(helper) && helper.matches('{').count() == helper.matches('}').count(), "{helper}");
+}
+
+/// A callback's body, written on a generator of its own, gives its use of the app state (and its imports) to the
+/// generator of the page: a Switch's On Toggled On updating the app state.
+#[test]
+fn a_callback_body_keeps_its_state_and_imports() {
+    let mut p = Project::blank("Callbacks");
+    p.app_state.push(crate::model::Variable::new("flag", VarType::Boolean, "false"));
+    let mut switch = Node::new(Kind::Switch);
+    switch.flows.push(ActionFlow { trigger: Trigger::OnToggledOn, actions: vec![Action::UpdateAppState { variable: "flag".into(), op: StateOp::Set, value: "true".into(), index: String::new() }] });
+    let mut g = Gen::new(&p);
+    g.node(&switch, 0);
+    assert!(g.out.contains("FFAppState().flag = true;"), "{}", g.out);
+    assert!(g.uses_state.get());
+}
+
+#[test]
+fn semantic_widget_warnings_follow_the_original() {
+    let mut project = Project::blank("Semantics");
+    let mut boxed = Node::new(Kind::Container).on_tap(Action::ShowSnackBar { message: "hi".into(), millis: 4000 });
+    boxed.name = "Card".into();
+    let button = Node::new(Kind::Button).on_tap(Action::ShowSnackBar { message: "hi".into(), millis: 4000 });
+    assert!(crate::inspector::missing_semantic_label_warning(&project, &boxed).is_none());
+    project.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
+    assert_eq!(crate::inspector::missing_semantic_label_warning(&project, &boxed).as_deref(),
+        Some("Card has an action set but does not have a semantic label, which means accessibility settings will not properly work with this widget."));
+    assert!(crate::inspector::missing_semantic_label_warning(&project, &button).is_none());
+    boxed.inspector.semantic_label = "Open the card".into();
+    assert!(crate::inspector::missing_semantic_label_warning(&project, &boxed).is_none());
+}
+
+#[test]
+fn focus_border_follows_the_original() {
+    // allowFocusBorderConfig 0x13f6d94, wrapWithFocusIndicator 0x1fb460, generateFocusBorderProps
+    // 0x1fb7e4, _misconfiguredFocusBorderErrors 0x13f5db4.
+    let mut button = Node::new(Kind::Container);
+    assert!(!crate::inspector::allow_focus_border(&button));
+    button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Hi".into(), millis: 4000 }] });
+    assert!(crate::inspector::allow_focus_border(&button));
+    let mut drop = Node::new(Kind::DropDown);
+    drop.flows = button.flows.clone();
+    assert!(!crate::inspector::allow_focus_border(&drop));
+    button.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, ..Default::default() });
+    assert_eq!(crate::inspector::focus_border_errors(&button), ["Focus border width is not set", "Focus border color is not set"]);
+    let mut dashed = button.clone();
+    dashed.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), radius: 8.0,
+        style: crate::inspector::FocusBorderStyle::Dashed, dash_length: Some(4.0), dash_gap: Some(4.0), padding: 2.0, border_text: false });
+    assert!(crate::inspector::focus_border_errors(&dashed).is_empty());
+    let mut solid = button.clone();
+    solid.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(1.5), color: ColorRef::theme("Primary"), ..Default::default() });
+    let mut project = Project::blank("Focus");
+    project.pages[0].root.children = vec![dashed, solid];
+    let source = page_file(&project, &project.pages[0]).text;
+    assert!(source.contains("FFFocusIndicator(\n") && source.contains("onTap: () async {"), "{source}");
+    assert!(source.contains("border: FlutterFlowStyledBorder(side: BorderSide(color: FlutterFlowTheme.of(context).primary, width: 2.0), style: FlutterFlowDashStyle.dashed, dashLength: 4.0, dashGap: 4.0),"));
+    assert!(source.contains("border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 1.5),") && source.contains("borderRadius: BorderRadius.circular(8.0),") && source.contains("padding: EdgeInsets.all(2.0),"));
+    assert!(source.contains("import '/flutter_flow/flutter_flow_focusable_action_detector.dart';"));
+    assert!(balanced(&source));
+    assert!(all_files(&project).iter().any(|f| f.path == "lib/flutter_flow/flutter_flow_styled_border.dart"));
+    // ButtonCodeGen 0x41f93c: a button with a focus border sits in an FFFocusIndicator without callbacks.
+    let mut focused_button = Node::new(Kind::Button);
+    focused_button.flows = button.flows.clone();
+    focused_button.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), ..Default::default() });
+    assert!(crate::inspector::allow_focus_border(&focused_button));
+    project.pages[0].root.children = vec![focused_button];
+    let source = page_file(&project, &project.pages[0]).text;
+    let wrapper = &source[source.find("FFFocusIndicator(").unwrap()..];
+    assert!(!wrapper[..wrapper.find("child:").unwrap()].contains("onTap"), "{source}");
+    assert!(balanced(&source));
+    // wrapInFocusTraversalWidget 0x1faad4 and wrapInDisabledState 0x18b50c.
+    let mut ordered = button.clone();
+    ordered.inspector.focus_border = None;
+    ordered.inspector.focus_order = Some(2.0);
+    ordered.inspector.focus_traversal_group = true;
+    ordered.inspector.exclude_focus = true;
+    let mut zero = button.clone();
+    zero.inspector.focus_order = Some(0.0);
+    project.pages[0].root.children = vec![ordered, zero];
+    let source = page_file(&project, &project.pages[0]).text;
+    assert!(source.contains("FocusTraversalOrder(order: NumericFocusOrder(2.0), child:") && source.matches("FocusTraversalOrder(").count() == 1, "{source}");
+    assert!(source.contains("FocusTraversalGroup(policy: OrderedTraversalPolicy(), child:"));
+    assert!(source.contains("ExcludeFocus(excluding: true, child: Semantics(enabled: !(true), child:"));
+    assert!(balanced(&source));
+    // textSpanCodeBuild 0x46e2b4: a tappable span with a focus border becomes a WidgetSpan.
+    let mut rich = Node::new(Kind::RichText);
+    let span = rich.children.iter_mut().find(|c| c.kind == Kind::RichTextSpan).unwrap();
+    span.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::ShowSnackBar { message: "Span".into(), millis: 4000 }] });
+    span.inspector.focus_border = Some(crate::inspector::FocusBorder { show: true, width: Some(2.0), color: ColorRef::theme("Primary"), ..Default::default() });
+    project.pages[0].root.children = vec![rich];
+    let source = page_file(&project, &project.pages[0]).text;
+    assert!(source.contains("WidgetSpan(") && source.contains("alignment: PlaceholderAlignment.baseline,") && source.contains("child: FFFocusIndicator("), "{source}");
+    assert!(balanced(&source));
+}
+
+#[test]
+fn scaffold_options_persist_and_reach_both_flutter_scaffolds() {
+    let mut project = project_from_template("Travel App", "Scaffold Options");
+    let id = project.pages[0].id;
+    let mut saved = serde_json::to_value(&project).unwrap();
+    for key in ["exclude_background_dismiss_from_accessibility", "disable_android_back_button", "disable_resize_to_avoid_bottom_inset"] {
+        saved["pages"][0][key] = true.into();
+    }
+    project = serde_json::from_value(saved).unwrap();
+    let roundtrip = serde_json::to_value(&project).unwrap();
+    for key in ["exclude_background_dismiss_from_accessibility", "disable_android_back_button", "disable_resize_to_avoid_bottom_inset"] {
+        assert_eq!(roundtrip["pages"][0][key], true, "Lost saved option {key}");
+    }
+    let source = page_file(&project, project.page(id).unwrap()).text;
+    assert!(source.contains("excludeFromSemantics: true,"));
+    assert!(source.contains("PopScope(\n        canPop: false,"));
+    assert!(source.contains("resizeToAvoidBottomInset: false,"));
+    assert!(balanced(&source));
+    let main = main_file(&project).text;
+    assert!(main.contains("NavBarPage(initialPage: 'HomePage', disableResizeToAvoidBottomInset: true)"));
+    assert!(main.contains("resizeToAvoidBottomInset: !widget.disableResizeToAvoidBottomInset,"));
+    assert!(balanced(&main));
+}
+
+#[test]
+fn keyboard_dismiss_and_old_page_settings_keep_their_meaning() {
+    let mut project = Project::blank("Keyboard");
+    project.pages[0].hide_keyboard_on_tap = false;
+    let source = page_file(&project, &project.pages[0]).text;
+    assert!(!source.contains("onTap:"), "Disabled dismissal still adds a tap action");
+    let mut old = serde_json::to_value(&project).unwrap();
+    for page in old["pages"].as_array_mut().unwrap() {
+        for key in ["exclude_background_dismiss_from_accessibility", "disable_android_back_button", "disable_resize_to_avoid_bottom_inset"] {
+            page.as_object_mut().unwrap().remove(key);
+        }
+    }
+    let restored: Project = serde_json::from_value(old).unwrap();
+    let source = page_file(&restored, &restored.pages[0]).text;
+    assert!(!source.contains("PopScope("));
+    assert!(!source.contains("excludeFromSemantics: true"));
+    assert!(!source.contains("resizeToAvoidBottomInset: false"));
+    project.pages[0].hide_keyboard_on_tap = true;
+    let source = page_file(&project, &project.pages[0]).text;
+    assert!(source.contains("FocusScope.of(context).unfocus();"));
+    assert!(source.contains("FocusManager.instance.primaryFocus?.unfocus();"));
+}
+
+#[test]
+fn scaffold_browser_fixture_exports_the_actual_page_generator() {
+    let project = crate::audit::scaffold_fixture();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/scaffold-options-export");
+    export(&project, &dir).unwrap();
+    std::fs::write(dir.join("project.json"), serde_json::to_string_pretty(&project).unwrap()).unwrap();
+    for file in all_files(&project).into_iter().filter(|f| f.path.ends_with(".dart")) {
+        assert!(balanced(&file.text), "Unbalanced {}", file.path);
+    }
+}
+
+#[test]
+fn scaffold_edge_masks_export_without_losing_independent_mode_or_old_projects() {
+    let mut project = Project::blank("Edge Masks");
+    let mut old = serde_json::to_value(&project).unwrap();
+    old["pages"][0].as_object_mut().unwrap().remove("safe_area_edges");
+    let restored: Project = serde_json::from_value(old).unwrap();
+    assert_eq!(restored.pages[0].safe_area_edges, None);
+    for mask in 0..16 {
+        let edges = SafeAreaEdges { left: mask & 1 != 0, top: mask & 2 != 0, right: mask & 4 != 0, bottom: mask & 8 != 0 };
+        project.pages[0].safe_area = false;
+        project.pages[0].safe_area_edges = Some(edges);
+        let source = page_file(&project, &project.pages[0]).text;
+        for (label, value) in [("left", edges.left), ("top", edges.top), ("right", edges.right), ("bottom", edges.bottom)] {
+            assert!(source.contains(&format!("          {label}: {value},")));
+        }
+        assert!(source.contains("body: SafeArea("));
+        assert!(balanced(&source));
+    }
+    project.pages[0].select_safe_area_mode(true);
+    let edges = project.pages[0].safe_area_edges;
+    project.pages[0].select_safe_area_mode(true);
+    assert_eq!(project.pages[0].safe_area_edges, edges);
+    project.pages[0].safe_area_edges = Some(SafeAreaEdges::all(false));
+    project.pages[0].select_safe_area_mode(true);
+    assert_eq!(project.pages[0].safe_area_edges, Some(SafeAreaEdges::all(true)));
+}
+
+#[test]
+fn edited_files_are_kept() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/keep");
+    std::fs::create_dir_all(&dir).unwrap();
+    let _ = std::fs::write(dir.join(".flowcraft-reset"), "");
+    std::fs::create_dir_all(dir.join(".flowcraft")).unwrap();
+    std::fs::write(dir.join(".flowcraft/generated.json"), "{}").unwrap();
+    let v1 = vec![CodeFile { path: "lib/a.dart".into(), text: "one".into() }];
+    assert_eq!(write_generated(&dir, &v1).unwrap(), (1, vec![]));
+    assert!(lock_file(&kitchen_sink(), &dir, "lib/nope.dart").is_err());
+    // FlowCraft's own update goes through
+    let v2 = vec![CodeFile { path: "lib/a.dart".into(), text: "two".into() }];
+    assert_eq!(write_generated(&dir, &v2).unwrap(), (1, vec![]));
+    // someone edits the file: the next export keeps it
+    std::fs::write(dir.join("lib/a.dart"), "edited by an agent").unwrap();
+    let v3 = vec![CodeFile { path: "lib/a.dart".into(), text: "three".into() }];
+    assert_eq!(write_generated(&dir, &v3).unwrap(), (0, vec!["lib/a.dart".to_string()]));
+    assert_eq!(std::fs::read_to_string(dir.join("lib/a.dart")).unwrap(), "edited by an agent");
+}
+
+/// A generated Dart file or pubspec.yaml changed by hand is an error saying where custom code goes; a changed
+/// platform file or image isn't (native edits have their own editor).
+#[test]
+fn hand_edits_of_generated_code_are_errors() {
+    let kept = ["lib/pages/home/home_widget.dart", "pubspec.yaml", "android/app/src/main/AndroidManifest.xml", "assets/images/a.png"].map(String::from);
+    let errors = hand_edit_errors(&kept);
+    assert_eq!(errors.len(), 2);
+    assert!(errors[0].starts_with("lib/pages/home/home_widget.dart was changed outside FlowCraft"));
+    assert!(errors.iter().all(|e| e.contains("lib/custom_code/") && e.contains("Lock")));
+    assert!(hand_edit_errors(&[]).is_empty());
+}
+
+/// Brackets outside string literals must balance in every generated file.
+pub(crate) fn balanced(text: &str) -> bool {
+    let mut stack = vec![];
+    let mut quote: Option<char> = None;
+    let mut prev = ' ';
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        // skip // comments (they may hold apostrophes)
+        if quote.is_none() && c == '/' && chars.peek() == Some(&'/') {
+            for n in chars.by_ref() {
+                if n == '\n' {
+                    break;
+                }
+            }
+            prev = '\n';
+            continue;
+        }
+        if let Some(q) = quote {
+            if c == q && prev != '\\' {
+                quote = None;
+            }
+        } else if c == '\'' || c == '"' {
+            quote = Some(c);
+        } else if "([{".contains(c) {
+            stack.push(c);
+        } else if ")]}".contains(c) {
+            let open = stack.pop();
+            let want = match c {
+                ')' => '(',
+                ']' => '[',
+                _ => '{',
+            };
+            if open != Some(want) {
+                return false;
+            }
+        }
+        prev = if prev == '\\' && c == '\\' { ' ' } else { c };
+    }
+    stack.is_empty()
+}
+
+#[test]
+fn palette_has_every_widget() {
+    let mut seen = std::collections::HashSet::new();
+    for cat in PALETTE {
+        seen.extend(cat.kinds.iter().copied());
+    }
+    assert_eq!(seen.len(), palette_widget_count(""));
+}
+
+#[test]
+fn every_template_exports_balanced_dart() {
+    for t in PROJECT_TEMPLATES {
+        let p = project_from_template(t, "Test App");
+        for f in all_files(&p) {
+            if f.path.ends_with(".dart") {
+                assert!(balanced(&f.text), "{} from {t} is unbalanced:\n{}", f.path, f.text);
+            }
+        }
+    }
+}
+
+#[test]
+fn every_widget_exports_balanced_dart() {
+    let mut p = Project::blank("All");
+    let mut seen = std::collections::HashSet::new();
+    for cat in PALETTE {
+        for k in cat.kinds {
+            if seen.insert(*k) {
+                let mut n = Node::new(*k);
+                n.props.flex = 1;
+                n.props.padding = [4.0; 4];
+                n.props.visible_if = "flag".into();
+                n.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: Action::templates() });
+                p.pages[0].root.children.push(n);
+            }
+        }
+    }
+    p.app_state.push(Variable::new("flag", VarType::Boolean, "true"));
+    let mut calls: Vec<Action> = crate::actions::CATALOG.iter().map(|d| Action::Do(crate::actions::new_call(d))).collect();
+    calls.push(Action::Conditional { condition: Condition { left: "flag".into(), op: CondOp::IsTrue, right: String::new(), ..Default::default() }, then: Action::templates(), else_ifs: vec![], otherwise: vec![Action::Terminate] });
+    calls.push(Action::Conditional {
+        condition: Condition { left: "flag".into(), op: CondOp::IsTrue, right: String::new(), extra: vec![Condition { left: "count".into(), op: CondOp::Greater, right: "1".into(), ..Default::default() }], any: true },
+        then: vec![],
+        else_ifs: vec![ElseIf { condition: Condition { left: "count".into(), op: CondOp::Equal, right: "0".into(), ..Default::default() }, actions: Action::templates() }],
+        otherwise: vec![Action::LoopBreak],
+    });
+    calls.push(Action::Loop { condition: Condition { left: "flag".into(), op: CondOp::Equal, right: "x".into(), ..Default::default() }, body: vec![Action::LoopBreak] });
+    calls.push(Action::Parallel { branches: vec![Action::templates(), vec![]] });
+    calls.push(Action::TryCatch { body: Action::templates(), catch: vec![] });
+    p.pages[0].state.push(Variable::new("count", VarType::Integer, "0"));
+    p.pages[0].on_load = calls;
+    for f in all_files(&p) {
+        if f.path.ends_with(".dart") {
+            assert!(balanced(&f.text), "{} is unbalanced:\n{}", f.path, f.text);
+        }
+    }
+}

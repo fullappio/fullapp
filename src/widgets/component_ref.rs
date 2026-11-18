@@ -6,7 +6,7 @@
 //! every component (`import`), a component file those its tree places (codegen::component_file).
 //!
 //! The component being generated (`codegen::current_component`, which Execute Callback reads) belongs to the
-//! component's own file, not to its instances: it stays in codegen.rs.
+//! component's own file, not to its instances: it stays in crate::codegen (page.rs).
 //!
 //! The widget filling a slot is written at the instance's depth; an Action parameter is connected to a trigger whose flow
 //! becomes its callback (not a gesture around the instance). A deleted component is written
@@ -23,6 +23,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ComponentRef,
+    code: |g, n, ind| code(g, n, ind).map_or_else(|| super::Code::Line(missing(n)), super::Code::Call),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "An instance of one of the project's components (ComponentRef), exported as `<Name>Widget(<parameter>: <value>, …)`. `component` is the component's id. The values the properties panel gives its parameters are the stored `inspector.component_arguments` (keyed by parameter name, each an input: a literal or a variable), which win over `parameters`; a parameter given neither takes its default. A Child Widget parameter is filled by the instance's PlaceholderWidget child named after it (one is kept per Child Widget parameter); an empty one is `const SizedBox.shrink()`.",
     props: &PROPS,
     rules: super::no_rules,

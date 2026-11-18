@@ -10,6 +10,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Icon,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "An icon of the Material set, Font Awesome or the project's own icons, at a size and in a colour.",
     props: &PROPS,
     rules: super::no_rules,

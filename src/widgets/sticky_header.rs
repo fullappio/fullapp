@@ -1,7 +1,7 @@
 //! StickyHeader in the widget registry (PLAN_MIGRATION.md, phase 4, family 5): sticky_headers' StickyHeader, its first
 //! child the header that stays on top, the others its content in a Column (a header Container and three ListTiles on
-//! a new one, extra::default_children). The package (sticky_headers, exported by flutter_flow_widgets.dart) stays in
-//! codegen::PACKAGES. Its one row is a spec row (`ROWS`); its ⚙ is exported.
+//! a new one, extra::default_children). The package (sticky_headers, exported by flutter_flow_widgets.dart) is named in
+//! its registry entry (`WidgetSpec::packages`). Its one row is a spec row (`ROWS`); its ⚙ is exported.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -14,6 +14,11 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::StickyHeader,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: ROWS,
+    title: Some("Sticky Header Properties"),
+    packages: &["sticky_headers"],
+    stored: &[],
     description: "A header that stays on top while its content scrolls under it (sticky_headers' StickyHeader): its first child is the header, the others its content, in a Column of their height.",
     props: &PROPS,
     rules: super::no_rules,

@@ -18,6 +18,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Slider,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A slider between min and max whose value the page keeps; its On Selected actions run when it moves. initialValue can come from a Double variable (binding \"value\"): the thumb starts there.",
     props: &PROPS,
     rules: super::no_rules,
@@ -87,7 +92,7 @@ fn step_width(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let f = &mut p.form;
+    let f = &mut *p.form;
     let (mode, width) = (&mut p.width_mode, &mut p.width);
     ui.columns(2, |cols| {
         cols[0].label(RichText::new("Step Size").color(MUTED).size(12.5));

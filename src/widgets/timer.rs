@@ -19,6 +19,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Timer,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A countdown or a count up shown as text (FlutterFlowTimer), started, paused, reset or stopped by the Timer actions, styled from a theme text style (Headline Small unless set).",
     props: &PROPS,
     rules: super::no_rules,
@@ -72,7 +77,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
     let p: &mut Props = &mut *ctx.props;
-    let f = &mut p.form;
+    let f = &mut *p.form;
     ui.label(RichText::new("Type").color(MUTED).size(12.5));
     dropdown(ui, if f.count_up { "Count Up" } else { "Count Down" }, |ui| {
         if ui.selectable_label(!f.count_up, "Count Down").clicked() { f.count_up = false; ui.close(); }
@@ -109,7 +114,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// The text a FlutterFlowTimer shows (`_FlutterFlowTimerState._text`, codegen.rs): its initial time (or the time the
+/// The text a FlutterFlowTimer shows (`_FlutterFlowTimerState._text`, widgets/support.rs): its initial time (or the time the
 /// preview runs at), whole seconds, in its Format.
 pub fn timer_text(seconds: f64, format: &str) -> String {
     let s = (seconds.max(0.0) * 1000.0) as i64 / 1000;
@@ -121,7 +126,7 @@ pub fn timer_text(seconds: f64, format: &str) -> String {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FlutterFlowTimer's `GestureDetector ›
-/// Text(_text(), style:, textAlign:, overflow:)` (codegen.rs), the style Headline Small unless set.
+/// Text(_text(), style:, textAlign:, overflow:)` (widgets/support.rs), the style Headline Small unless set.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{compose, reserved, tree::Paint};
     let mut p = n.props.clone();

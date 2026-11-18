@@ -11,6 +11,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::VerticalDivider,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A vertical line in a SizedBox of the given height. lineWidth (Flutter's width) is the space it takes across (the line sits in the middle).",
     props: &PROPS,
     rules: super::no_rules,

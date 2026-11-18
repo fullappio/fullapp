@@ -13,6 +13,11 @@ use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::MouseRegion,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: ROWS,
+    title: Some("Mouse Region Properties"),
+    packages: &[],
+    stored: &[],
     description: "Sets the mouse pointer's cursor over its one child (Flutter's MouseRegion); opaque keeps the pointer from the widgets under it.",
     props: &PROPS,
     rules: super::no_rules,

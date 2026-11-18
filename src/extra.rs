@@ -129,7 +129,7 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
             p.width_mode = SizeMode::Fixed;
             p.width = 200.0;
             fixed_h(p, 200.0);
-            p.shader = crate::shaders::fill_defaults();
+            *p.shader = crate::shaders::fill_defaults();
         }
         Kind::Transform => {
             p.value = 1.0;

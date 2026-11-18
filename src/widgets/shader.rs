@@ -2,7 +2,7 @@
 //! FlutterFlow puts over a child (`<Preset>ShaderWrap`) or across an area (`<Preset>ShaderFill` in a LayoutBuilder for its
 //! size), or a custom shader from a project .frag file (ShaderWrap / ShaderFill with its float uniforms). The preset table,
 //! the settings and their defaults stay in crate::shaders (the canvas reads them too); the package (material_palette,
-//! `codegen::PACKAGES`), the `shaders:` list of pubspec.yaml (`codegen::pubspec`) and the custom shader files
+//! `WidgetSpec::packages`), the `shaders:` list of pubspec.yaml (`codegen::pubspec`) and the custom shader files
 //! (`media::sources`) stay where they were; the import is `IMPORT`, written by `page_file` / `component_file` when the tree
 //! has a shader (`uses_shaders`). The Shader Animation action (start, stop, reset: the shader's running flag in
 //! `_ffShaderAnimRunning`) stays in actions.rs and variable_sources.rs.
@@ -25,6 +25,11 @@ use serde_json::{json, Value};
 
 pub static WRAPPER: WidgetSpec = WidgetSpec {
     kind: Kind::ShaderWrapper,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &["material_palette"],
+    stored: &[],
     description: "A material_palette effect drawn over its one child (<Preset>ShaderWrap: Ripple, Burn, Smoke, Pixel Dissolve…, the tap \
         presets react to taps), or a custom fragment shader of the project (shaderMode asset: ShaderWrap with its uniforms); \
         without a child it wraps an empty Container. Its parameters, animation (continuous, implicit time or an explicit \
@@ -38,6 +43,11 @@ pub static WRAPPER: WidgetSpec = WidgetSpec {
 
 pub static FILL: WidgetSpec = WidgetSpec {
     kind: Kind::ShaderFill,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &["material_palette"],
+    stored: &[],
     description: "A material_palette effect filling its area (<Preset>ShaderFill in a LayoutBuilder: gradients, Marble Smear, Fur, Liquid \
         Patina, Metal Smoke…), or a custom fragment shader of the project (shaderMode asset: ShaderFill with its uniforms). Its \
         size is the widget's stored width / height (200 × 200 when new): a fixed one (a number, a share of the screen or its \
@@ -99,7 +109,7 @@ fn params_value(s: &ShaderSettings) -> Value {
 /// The numbers from null (the preset's defaults), `[[name, value], …]` (all of them, in order), or `{name: value}` (those
 /// named changed, a new one added after the others).
 fn set_params(p: &mut Props, v: Value) -> Result<(), String> {
-    let s = &mut p.shader;
+    let s = &mut *p.shader;
     match v {
         Value::Null => s.values = default_params(&s.preset).0,
         Value::Object(o) => {
@@ -126,7 +136,7 @@ fn colors_value(s: &ShaderSettings) -> Value {
 
 /// The colours as `set_params` takes the numbers.
 fn set_colors(p: &mut Props, v: Value) -> Result<(), String> {
-    let s = &mut p.shader;
+    let s = &mut *p.shader;
     match v {
         Value::Null => s.colors = default_params(&s.preset).1,
         Value::Object(o) => {
@@ -244,7 +254,7 @@ static FILL_PANEL: [Row; 2] = [Row::Editor(Editor::Size), Row::Editor(Editor::Cu
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme) = (ctx.kind, ctx.id, ctx.theme);
     let fill = k == Kind::ShaderFill;
-    let s = &mut ctx.props.shader;
+    let s = &mut *ctx.props.shader;
     row(ui, "Shader Mode", |ui| {
         egui::ComboBox::from_id_salt(("shader-mode", id)).selected_text(if s.custom { "Shader Asset" } else { "Preset" }).show_ui(ui, |ui| {
             ui.selectable_value(&mut s.custom, true, "Shader Asset");

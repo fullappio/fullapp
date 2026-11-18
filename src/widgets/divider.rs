@@ -10,6 +10,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Divider,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A horizontal line. Its height is the space it takes (the line sits in the middle); lineWidth puts it in a SizedBox of that width.",
     props: &PROPS,
     rules: super::no_rules,

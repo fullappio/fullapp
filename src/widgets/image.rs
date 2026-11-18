@@ -19,6 +19,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Image,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &["image_seed"],
     description: "A picture from the network, an asset of the project or a variable, clipped to its corners; its size is the common width / height.",
     props: &PROPS,
     rules: image_rules,
@@ -29,6 +34,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static CIRCLE: WidgetSpec = WidgetSpec {
     kind: Kind::CircleImage,
+    code: |g, n, _| super::Code::Call(circle_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &["image_seed"],
     description: "A picture in a circle of one diameter, from the network, an asset of the project or a variable.",
     props: &CIRCLE_PROPS,
     rules: circle_rules,
@@ -247,7 +257,7 @@ fn image_type(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// CircleImage's Cached, beside Image Type.
 fn cached_toggle(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = &mut ctx.props.form;
+    let f = &mut *ctx.props.form;
     ui.horizontal(|ui| { toggle(ui, &mut f.cached).on_hover_text(CACHED_HELP); });
 }
 

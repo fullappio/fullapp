@@ -916,7 +916,7 @@ mod tests {
                 n.props.data_table.show_first_last = true;
             })])),
             c("paginated_data_table", "dividers", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
-                let t = &mut n.props.data_table;
+                let t = &mut *n.props.data_table;
                 t.builder_rows = 2;
                 t.hide_default_dividers = false;
                 t.add_vertical_dividers = true;

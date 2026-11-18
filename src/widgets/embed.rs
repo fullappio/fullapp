@@ -2,13 +2,13 @@
 //!
 //! MuxBroadcast is a widget of an online service (Mux's live streaming) that the export can't reproduce offline
 //! (RESTE_A_FAIRE.md, « Impossible hors ligne »): it is written as the stand-in FFEmbed of flutter_flow_widgets.dart (a
-//! dark box naming what it is, always there: codegen::WIDGETS_BODY), of its height (fixed, a share of the screen, its
+//! dark box naming what it is, always there: widgets::support::WIDGETS_BODY), of its height (fixed, a share of the screen, its
 //! variable, filling; 16:9 of the width while unset, as the canvas). The Mux tokens of the settings (`mux.*`) aren't
 //! read by the export.
 //!
 //! AdBanner is exported as the original does (AdBannerCodeGen, flutter_flow_ad_banner_template.dart): a
 //! `FlutterFlowAdBanner(width:, height:, showsTestAd:, iOSAdUnitID:, androidAdUnitID:)` on the google_mobile_ads package
-//! (codegen_helpers::AD_BANNER_HELPER in flutter_flow_widgets.dart, the package in pubspec.yaml), AdMob not being a
+//! (widgets::dart_helpers::AD_BANNER_HELPER in flutter_flow_widgets.dart, the package in pubspec.yaml), AdMob not being a
 //! FlutterFlow service but Google's SDK in the app. Its settings: the widget's iOS / Android Ad Unit ID (the original's
 //! panel rows), Settings › AdMob's Show Test Ads (`admob.test_ads`: Google's test banner, the unit IDs may then stay
 //! empty), the app keys (`admob.android_app`, `admob.ios_app`: AndroidManifest.xml's APPLICATION_ID and Info.plist's
@@ -27,6 +27,11 @@ use egui::{RichText, Ui};
 
 pub static MUX: WidgetSpec = WidgetSpec {
     kind: Kind::MuxBroadcast,
+    code: |g, n, _| super::Code::Call(mux_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A Mux live stream (MuxBroadcast). Offline, the export writes a stand-in box \"Live broadcast\" (FFEmbed) of the widget's height (16:9 of its width while unset); the Mux access tokens are in Settings › Mux Livestream. No props of its own: its size is the widget's width / height.",
     props: &[],
     rules: super::no_rules,
@@ -37,6 +42,11 @@ pub static MUX: WidgetSpec = WidgetSpec {
 
 pub static AD_BANNER: WidgetSpec = WidgetSpec {
     kind: Kind::AdBanner,
+    code: |g, n, _| super::Code::Call(ad_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "An AdMob banner ad (AdBanner), exported as the original's FlutterFlowAdBanner (google_mobile_ads) of the widget's width and height (50 high when new): Google's test banner while Settings › AdMob › Show Test Ads is on, else this widget's iOS / Android ad unit; the AdMob app keys are in Settings › AdMob. Ads show on Android and iOS only.",
     props: &AD_PROPS,
     rules: ad_rules,
@@ -167,7 +177,7 @@ pub fn ad_code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// `FFEmbed(kind:, url: '', width:, height:)` (codegen.rs `FFEmbed`): `Container(width:, height:, decoration:
+/// `FFEmbed(kind:, url: '', width:, height:)` (widgets/support.rs `FFEmbed`): `Container(width:, height:, decoration:
 /// BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)), child: Center(child: Column(mainAxisSize:
 /// min, children: [Text(kind, style: TextStyle(color: Colors.white, fontSize: 16))])))`, the text in the Material's
 /// `bodyMedium`; the url is always empty (no « Open » button).
@@ -202,7 +212,7 @@ pub fn build_mux(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::Bo
     }
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FlutterFlowAdBanner` (codegen_helpers.rs)
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FlutterFlowAdBanner` (widgets/dart_helpers.rs)
 /// on the emulated phone before its ad arrives (the ad itself is Google's, online): `SizedBox(width:, height:) ›
 /// Container(color: black, alignment: center) › Padding(8) › Text(loadingText, TextStyle(fontSize: 10, color: white))`,
 /// the text the helper picks (no ad unit for the platform, test ads, or « Ad Loading... »). The editor shows the

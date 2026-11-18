@@ -15,6 +15,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::IconButton,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A round-cornered button showing an icon (FlutterFlowIconButton); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,
@@ -139,7 +144,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     c.arg_block(on_pressed)
 }
 
-/// FlutterFlowIconButton's `build` (codegen.rs, `_FlutterFlowIconButtonState`): `Material(color: fill, shape:
+/// FlutterFlowIconButton's `build` (widgets/support.rs, `_FlutterFlowIconButtonState`): `Material(color: fill, shape:
 /// RoundedRectangleBorder(radius, side), clipBehavior: antiAlias)` › `InkWell` › `SizedBox(buttonSize, buttonSize)` ›
 /// `Center` › the icon.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {

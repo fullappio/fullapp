@@ -11,6 +11,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Checkbox,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A checkbox whose value the page keeps; its On Toggled On / Off actions run when it is ticked or unticked. Initial Value can come from a Boolean variable (binding \"checked\").",
     props: &PROPS,
     rules: super::no_rules,
@@ -21,6 +26,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static LIST_TILE: WidgetSpec = WidgetSpec {
     kind: Kind::CheckboxListTile,
+    code: |g, n, _| super::Code::Call(tile_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A list tile with a title, a subtitle and a checkbox whose value the page keeps; its On Toggled On / Off actions run when it is ticked or unticked.",
     props: &TILE_PROPS,
     rules: super::no_rules,

@@ -1,7 +1,7 @@
 //! Badge in the widget registry (PLAN_MIGRATION.md, phase 4, family 2): the badges package's Badge, as the original's
 //! BadgeCodeGen writes it (round19/code/Badge.dart), with its label, the text block's props shared with Text
 //! (crate::widgets::text) and the text block editor (right::text_block). The package (badges, the original's 2.0.2)
-//! stays in codegen::PACKAGES; pages and components import it with the `badges` prefix (`IMPORT`), as Material has a
+//! is named in its registry entry (`WidgetSpec::packages`); pages and components import it with the `badges` prefix (`IMPORT`), as Material has a
 //! Badge too.
 
 use super::panel::{Cell, Editor, PanelCtx, Row};
@@ -15,6 +15,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Badge,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &["badges"],
+    stored: &[],
     description: "A small label (a count, a word) in a coloured bubble (the badges package's Badge, as the original), styled from a theme text style (Title Small unless set).",
     props: &PROPS,
     rules: super::no_rules,
@@ -80,12 +85,12 @@ fn heading(ui: &mut Ui, _: &mut PanelCtx) {
 
 /// "Show Badge" as a property row with a checkbox.
 fn show_badge(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = &mut ctx.props.form;
+    let f = &mut *ctx.props.form;
     crate::bindings::row(ui, "Show Badge", ctx.kind, ctx.id, ctx.bindings, ctx.choices, |ui| { ui.checkbox(&mut f.show_badge, "Show Badge"); });
 }
 
 fn position(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = &mut ctx.props.form;
+    let f = &mut *ctx.props.form;
     if let Some(i) = crate::right::seg_bar(ui, ("badge-pos", ctx.id), &[('\u{e279}', "Start"), ('\u{e278}', "End")], if f.badge_start { 0 } else { 1 }) { f.badge_start = i == 0; }
 }
 

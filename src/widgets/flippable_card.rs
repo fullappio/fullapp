@@ -1,6 +1,6 @@
 //! FlippableCard in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): flip_card's FlipCard, its first child
 //! the front and its second the back (two Containers reading "Front" and "Back" on a new one, extra::default_children).
-//! The package (flip_card, exported by flutter_flow_widgets.dart) stays in codegen::PACKAGES; the Flippable Card action
+//! The package (flip_card, exported by flutter_flow_widgets.dart) is named in its registry entry (`WidgetSpec::packages`); the Flippable Card action
 //! is in actions.rs. Its rows are spec rows (`ROWS`).
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Flip on Tap and of the duration are exported (they were shown and saved
@@ -17,6 +17,11 @@ use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::FlippableCard,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: ROWS,
+    title: Some("Flippable Card Properties"),
+    packages: &["flip_card"],
+    stored: &[],
     description: "A card that flips between two faces (flip_card's FlipCard): its first child is the front, its second the back.",
     props: &PROPS,
     rules: super::no_rules,

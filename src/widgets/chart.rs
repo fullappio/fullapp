@@ -6,7 +6,7 @@
 //! its text look; the legend is a box over the top-right corner, as large as its entries (FlutterFlowChartLegendWidget's
 //! look: a swatch and the Legend Name per series drawn). Every ⚙ of the rows is exported; an emptied Width or Height is the
 //! row's default, an emptied font size the style's own, an emptied Label Interval or Reserved Size fl_chart's own. The
-//! package (fl_chart, `PACKAGES`) stays in codegen.rs. Its rows are spec rows (`ROWS`), drawn by `series_panel`: the rows
+//! package (fl_chart) is named in its registry entry (`packages`). Its rows are spec rows (`ROWS`), drawn by `series_panel`: the rows
 //! before Chart Data, a framed block per series, Add Data, then the rest; deleting a series moves the later ones' settings
 //! and variables up. An old chart keeps its type in the stored `hint` (widget_specs::raw reads it, the panel and the export
 //! alike) and its points in the stored `options` (a new chart's sample points), read while `chartType` / `values` are
@@ -26,6 +26,11 @@ use serde_json::{Map, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Chart,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Chart"),
+    packages: &["fl_chart"],
+    stored: &["hint"],
     description: "A chart (fl_chart): a line chart (one line per series), a bar chart or a pie chart, from typed points or a list variable of \
         numbers, with its line look, size, legend, background, grid, border, tooltip, axis bounds and both axes' names and labels.",
     props: &PROPS,

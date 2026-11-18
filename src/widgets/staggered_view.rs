@@ -1,7 +1,7 @@
 //! StaggeredView in the widget registry (PLAN_MIGRATION.md, phase 4, family 4): its children in columns of their own
 //! height, flutter_staggered_grid_view's `MasonryGridView.count` returned by a Builder that first lists them
 //! (`final children = [...];`, or the generated list: crate::inspector's Generate Dynamic Children). The package
-//! (flutter_staggered_grid_view) stays in codegen::PACKAGES. It shares GridView's props (crate::widgets::grid_view:
+//! (flutter_staggered_grid_view) is named in its registry entry (`WidgetSpec::packages`). It shares GridView's props (crate::widgets::grid_view:
 //! crossAxisCount, crossAxisSpacing, mainAxisSpacing, the same stored fields) and Start / End Spacing (Row's, Column's,
 //! ListView's); Shrink Wrap and Scrollable are entries of its spec (`spec.shrink_wrap`, `spec.scrollable`). It is
 //! always vertical and has no Additional Properties fields. The panel's ⚙ keep their variables under their own keys
@@ -20,6 +20,11 @@ use egui::{vec2, RichText, Ui};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::StaggeredView,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &["flutter_staggered_grid_view"],
+    stored: &[],
     description: "Its children in a fixed number of columns (crossAxisCount), each child its own height (flutter_staggered_grid_view's MasonryGridView), always vertical; its children may be generated from a list.",
     props: &PROPS,
     rules: super::no_rules,
@@ -68,7 +73,7 @@ fn main_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (bindings, binding_choices) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let f = &mut p.form;
+    let f = &mut *p.form;
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
         crate::bindings::row_keyed(ui, "Main Axis Spacing", id, "main_axis_spacing", VarType::Double, bindings, binding_choices, |ui| {
             let mut main = f.main_spacing.unwrap_or(p.spacing);

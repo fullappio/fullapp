@@ -1,7 +1,7 @@
 //! Signature in the widget registry (PLAN_MIGRATION.md, phase 4, family 3): the signature package's Signature in a
 //! ClipRect, on one line (SignatureCodeGen.internalGenerateCode 0x4744ec). Its controller stays in the page's state
 //! (`_ffSignatures`, keyed by the widget's id: variable_sources), where the Clear Signatures and Upload Signature
-//! actions (crate::actions) reach it. The package (signature) stays in codegen::PACKAGES.
+//! actions (crate::actions) reach it. The package (signature) is named in its registry entry (`WidgetSpec::packages`).
 //!
 //! Its width (fixed, in % or from a variable) and its height (from a variable too) are the Signature's own `width` and
 //! `height`: no SizedBox around it for them (widgets::own_bound_size).
@@ -17,6 +17,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Signature,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &["signature"],
+    stored: &[],
     description: "A box to draw a signature in (Signature), its controller kept by the page for the Clear Signatures and Upload Signature actions. Its colours are fixed once it has started.",
     props: &PROPS,
     rules: super::no_rules,

@@ -6,7 +6,7 @@
 //! Auth users, the `chats` and `chat_messages` Firestore collections, their streams and the "chat" actions), GenUIChat's
 //! FFGenUIChat on an agent of Firebase AI Logic (genui / genui_firebase_ai, a model with function calling, its catalog
 //! of components and tools generated from action blocks). None of that is written. What the export writes is the
-//! chat's look, the same as the canvas draws: `FFChat` (codegen_helpers::CHAT_HELPER in flutter_flow_widgets.dart) of
+//! chat's look, the same as the canvas draws: `FFChat` (widgets::dart_helpers::CHAT_HELPER in flutter_flow_widgets.dart) of
 //! the stored height, two sample bubbles, the user's in Bubble Color, the message input with the Input hint and a send
 //! button in Bubble Color, a GenUI Chat's "✦ AI assistant" header; both settings can come from a variable (⚙). A
 //! message sent with the input joins the bubbles on the device only (nothing is sent anywhere).
@@ -15,7 +15,7 @@
 //! message, the time. The original's FFChatPreview reads all of them from the online chat record (its lastMessageTime
 //! formatted by `formattedDate`); here they are settings, each with its ⚙: Name, Last message, Time (a text, "12:30"
 //! until set, or a DateTime variable formatted as the original's `formattedDate`: `ffChatTime`,
-//! codegen_helpers::CHAT_TIME_HELPER), Tile Color. The initial follows the name's variable.
+//! widgets::dart_helpers::CHAT_TIME_HELPER), Tile Color. The initial follows the name's variable.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
@@ -28,6 +28,11 @@ use serde_json::json;
 
 pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     kind: Kind::ChatPage,
+    code: |g, n, _| super::Code::Call(chat_page_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A FlutterFlow group chat page (ChatPage). The chat service (FlutterFlow's group chat on Firebase) isn't exported: the export writes the chat's look, FFChat of the widget's stored height, with sample bubbles in bubbleColor and a message input with hintText (a message sent there joins the bubbles on the device only).",
     props: &CHAT_PROPS,
     rules: super::no_rules,
@@ -38,6 +43,11 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
 
 pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
     kind: Kind::GenUIChat,
+    code: |g, n, _| super::Code::Call(gen_ui_chat_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A chat with an AI agent whose answers can be widgets (GenUI Chat). The agent (Firebase AI Logic) isn't exported: the export writes the chat's look, FFChat(ai: true) of the widget's stored height, with an \"✦ AI assistant\" header, sample bubbles in bubbleColor and a message input with hintText.",
     props: &CHAT_PROPS,
     rules: super::no_rules,
@@ -48,6 +58,11 @@ pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
 
 pub static PREVIEW: WidgetSpec = WidgetSpec {
     kind: Kind::ChatPreview,
+    code: |g, n, _| super::Code::Call(preview_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A chat in a list of chats (ChatPreview), exported as a ListTile: the title's initial in a CircleAvatar, the title (Title Medium), the subtitle (the last message), the time (a text, or a DateTime variable formatted as FlutterFlow's chat preview: \"5 minutes ago\", \"3:05 PM\", \"Yesterday\", \"November 17\") and the tileColor.",
     props: &PREVIEW_PROPS,
     rules: super::no_rules,
@@ -244,7 +259,7 @@ fn civil(days: i64) -> (i64, i64, i64) {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a ChatPage's or GenUIChat's `FFChat`
-/// (codegen_helpers.rs) at rest: `Container(height:, decoration: primaryBackground, radius 12) › Column(stretch)` of
+/// (widgets/dart_helpers.rs) at rest: `Container(height:, decoration: primaryBackground, radius 12) › Column(stretch)` of
 /// the GenUI Chat's header (`Padding(14, 14, 14, 0) › SizedBox(16) › Text('✦ AI assistant', primary 14 bold)`), the
 /// two sample messages in `Expanded(LayoutBuilder › ListView(padding: 12, 14, 12, 0))` (each `Padding(bottom: 10) ›
 /// Align(left | right) › Container(maxWidth: box.maxWidth × 0.62 + 24, padding: 12, 8, radius 14) › Text(14)`), and

@@ -19,6 +19,11 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CreditCardForm,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Credit Card Form"),
+    packages: &[],
+    stored: &[],
     description: "A credit card form (card number, expiry date, CVV) in one widget (FFCreditCardForm), with its text style and input decoration.",
     props: &PROPS,
     rules: super::no_rules,

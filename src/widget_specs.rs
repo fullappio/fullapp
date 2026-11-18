@@ -91,72 +91,14 @@ pub const FIT_ICONS: &[(char, &str)] = &[('\u{e121}', "Fill"), ('\u{e167}', "Con
     ('\u{e1c7}', "Fit Height"), ('\u{e1b2}', "None"), ('\u{e220}', "Scale Down")];
 pub(crate) const SOURCE: &[&str] = &["Network", "Asset"];
 
-/// The rows of a widget kind (empty for widgets drawn by their own code).
+/// The rows of a widget kind (empty for widgets drawn by their own code): the registry's (`WidgetSpec::rows`).
 pub fn rows(kind: Kind) -> &'static [R] {
-    match kind {
-        // The registry's widgets keep their rows (crate::widgets).
-        Kind::PinCode => crate::widgets::pin_code::ROWS,
-        Kind::CheckboxGroup => crate::widgets::checkbox_group::ROWS,
-        Kind::CreditCardForm => crate::widgets::credit_card_form::ROWS,
-        Kind::TextField => crate::widgets::text_field::ROWS,
-        Kind::DropDown => crate::widgets::drop_down::ROWS,
-        Kind::Calendar => crate::widgets::calendar::ROWS,
-        Kind::LanguageSelector => crate::widgets::language_selector::ROWS,
-        Kind::AudioPlayer => crate::widgets::audio_player::ROWS,
-        Kind::VideoPlayer => crate::widgets::video_player::ROWS,
-        Kind::YoutubePlayer => crate::widgets::youtube_player::ROWS,
-        Kind::MediaDisplay => crate::widgets::video_player::MEDIA_ROWS,
-        Kind::PdfViewer => crate::widgets::pdf_viewer::ROWS,
-        Kind::WebView => crate::widgets::web_view::ROWS,
-        Kind::GoogleMap => crate::widgets::google_map::ROWS,
-        Kind::StaticMap => crate::widgets::static_map::ROWS,
-        Kind::PlacePicker => crate::widgets::place_picker::ROWS,
-        Kind::Barcode => crate::widgets::barcode::ROWS,
-        Kind::Chart => crate::widgets::chart::ROWS,
-        Kind::Expandable => crate::widgets::expandable::ROWS,
-        Kind::RiveAnimation => crate::widgets::animation::RIVE_ROWS,
-        Kind::LottieAnimation => crate::widgets::animation::LOTTIE_ROWS,
-        Kind::SwipeableStack => crate::widgets::swipeable_stack::ROWS,
-        Kind::Draggable => crate::widgets::draggable::ROWS,
-        Kind::MouseRegion => crate::widgets::mouse_region::ROWS,
-        Kind::FlippableCard => crate::widgets::flippable_card::ROWS,
-        Kind::Transform => crate::widgets::transform::ROWS,
-        Kind::Tooltip => crate::widgets::tooltip::ROWS,
-        Kind::RadioButton => crate::widgets::radio_button::ROWS,
-        Kind::StickyHeader => crate::widgets::sticky_header::ROWS,
-        _ => &[],
-    }
+    crate::widgets::spec(kind).map_or(&[], |s| s.rows)
 }
 
-/// The section title of a spec-drawn widget (captures), when it differs from "<Kind> Properties".
+/// The section title of a spec-drawn widget (captures), when it differs from "<Kind> Properties" (`WidgetSpec::title`).
 pub fn title(kind: Kind) -> Option<&'static str> {
-    Some(match kind {
-        Kind::PinCode => "Pin Code Properties",
-        Kind::Calendar => "Calendar",
-        Kind::LanguageSelector => "Language Selector",
-        Kind::AudioPlayer => "Audio Player",
-        Kind::VideoPlayer => "Video Player",
-        Kind::YoutubePlayer => "YouTube Player",
-        Kind::MediaDisplay => "Media Display",
-        Kind::PdfViewer => "PDF Viewer",
-        Kind::WebView => "WebView",
-        Kind::GoogleMap => "Google Map",
-        Kind::StaticMap => "Static Map",
-        Kind::PlacePicker => "Button Default Style",
-        Kind::Barcode => "Barcode",
-        Kind::Chart => "Chart",
-        Kind::Expandable => "Expandable Properties",
-        Kind::RiveAnimation => "Rive Animation",
-        Kind::LottieAnimation => "Lottie Animation",
-        Kind::SwipeableStack => "SwipeableStack Properties",
-        Kind::Draggable => "Draggable Properties",
-        Kind::MouseRegion => "Mouse Region Properties",
-        Kind::FlippableCard => "Flippable Card Properties",
-        Kind::Transform => "Transform Properties",
-        Kind::CreditCardForm => "Credit Card Form",
-        Kind::StickyHeader => "Sticky Header Properties",
-        _ => return None,
-    })
+    crate::widgets::spec(kind).and_then(|s| s.title)
 }
 
 fn row(kind: Kind, key: &str) -> Option<&'static R> {

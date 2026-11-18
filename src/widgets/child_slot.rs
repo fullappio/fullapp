@@ -18,6 +18,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ChildSlot,
+    code: |g, n, _| super::Code::Line(format!("{},", code(g.project, n))),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "Where a component shows one of its Child Widget parameters (ChildSlot), only in a component: `widget.<parameterName> ?? const SizedBox.shrink()`. Its preview size in the component editor is the widget's width / height (100 × 100 when new).",
     props: &PROPS,
     rules: super::no_rules,

@@ -15,6 +15,11 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Form,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "Flutter's Form around its fields (the Form Validation widget): its children in a Column that stretches them, spacing apart; the Validate Form action checks the TextFields in it.",
     props: &PROPS,
     rules: super::no_rules,

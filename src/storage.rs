@@ -101,11 +101,22 @@ pub fn compact_own(v: &mut Value) {
 /// `compact_own` against another template (a page's root: `page_root_template`).
 pub fn compact_own_with(v: &mut Value, template: &Value) {
     let (id, kind_v) = (v["id"].clone(), v["kind"].clone());
+    // Only the kind's own fields are written (format 5): another kind's take a new widget's value.
+    strip_foreign_props(v);
     strip_defaults(v, template);
     if let Some(o) = v.as_object_mut() {
         o.remove("children");
         o.insert("id".into(), id);
         o.insert("kind".into(), kind_v);
+    }
+}
+
+/// A widget's JSON (whole or compact) without the stored fields of other kinds (`widgets::strip_foreign`): project
+/// format 5, applied to older files when they are read (`model::upgrade_keeping_trees`) and to every widget written.
+pub fn strip_foreign_props(v: &mut Value) {
+    let Some(kind) = v.get("kind").and_then(|k| serde_json::from_value::<Kind>(k.clone()).ok()) else { return };
+    if let Some(props) = v.get_mut("props") {
+        crate::widgets::strip_foreign(kind, props, &template_value(kind)["props"]);
     }
 }
 
@@ -288,7 +299,8 @@ mod tests {
                 let Ok(n) = serde_json::from_value::<Node>(v) else { continue };
                 let mut saved = compact_node(&n);
                 expand_tree(&mut saved).unwrap();
-                if serde_json::from_value::<Node>(saved).ok().as_ref() != Some(&n) {
+                // A field of another kind takes a new widget's value (format 5): the kind's own fields come back.
+                if serde_json::from_value::<Node>(saved).ok().as_ref() != Some(&crate::widgets::own_only(&n)) {
                     wrong.push(format!("{:?} {}", spec.kind, p.join(".")));
                 }
             }

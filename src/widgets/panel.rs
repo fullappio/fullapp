@@ -357,7 +357,7 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
     match editor {
         Editor::ThemeStyle => style_combo(ui, ("st", id), &mut p.style, theme),
         Editor::FontFamily => {
-            let b = &mut p.button;
+            let b = &mut *p.button;
             let family = if b.font_family.is_empty() { "Primary Family".to_string() } else { b.font_family.clone() };
             dropdown(ui, &family, |ui| {
                 if ui.selectable_label(b.font_family.is_empty(), "Primary Family").clicked() { b.font_family.clear(); ui.close(); }
@@ -367,7 +367,7 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
         Editor::FontWeight => {
             let style_def = theme.styles.iter().find(|s| s.name == p.style);
             let theme_weight = if style_def.is_some_and(|s| s.bold) { 600 } else { 400 };
-            let b = &mut p.button;
+            let b = &mut *p.button;
             let shown = if p.bold { 600 } else if matches!(b.font_weight, 0 | 400) { theme_weight } else { b.font_weight };
             let mut weight = shown;
             dropdown(ui, &font_weight_label(shown), |ui| {
@@ -423,7 +423,7 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
             });
         }
         Editor::Shadows => {
-            let b = &mut p.button;
+            let b = &mut *p.button;
             ui.label(RichText::new("Shadows").strong().size(13.0));
             let mut remove = None;
             for (i, shadow) in b.text_shadows.iter_mut().enumerate() {

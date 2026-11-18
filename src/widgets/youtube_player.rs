@@ -1,6 +1,6 @@
 //! YoutubePlayer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a YouTube video in FFYoutubePlayer (a
 //! helper class of flutter_flow_widgets.dart over youtube_player_iframe). The helper class, its import and the package
-//! stay in codegen.rs (`PACKAGES`, `widgets_file`), written only when the project has one. Its rows are spec rows
+//! come from the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one. Its rows are spec rows
 //! (`ROWS`); Width and Height are the widget's own stored `width` / `height` (the size pair), common stored fields.
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): the stored `label` and `radius` of a new player have no row and are never
@@ -17,6 +17,11 @@ use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::YoutubePlayer,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("YouTube Player"),
+    packages: &["youtube_player_iframe"],
+    stored: &[],
     description: "A YouTube video (FFYoutubePlayer, over youtube_player_iframe) from its address: muted or not, its controls, the full screen button and related \
         videos. Width and Height are the widget's stored width / height.",
     props: &PROPS,

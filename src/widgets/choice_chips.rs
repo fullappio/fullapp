@@ -8,7 +8,8 @@ use super::list_tile::{look_value, set_look};
 use super::panel::{Editor, PanelCtx, Row, Section};
 use super::{choice_from, choice_value, color_from, color_value, from, options, spec_lines, set_spec_lines, PropSpec, PropType, WidgetSpec};
 use crate::app::MUTED;
-use crate::codegen::{color, dart_str, edge, icon, text_look_style, Gen};
+use crate::codegen::{color, dart_str, edge, icon, Gen};
+use super::code::text_look_style;
 use crate::dart::Call;
 use crate::model::{ChipLook, ColorRef, Kind, Node, VarType};
 use crate::right::{color_chip, corner_radius_editor, dropdown, number_box, optional_box, padding_editor_labeled, sub_section, switch_line, text_look_block, toggle, value_box};
@@ -17,6 +18,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ChoiceChips,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "Chips, one per option (FlutterFlowChoiceChips), whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\"), each one from a variable (\"option_0\"…).",
     props: &PROPS,
     rules: super::no_rules,
@@ -132,7 +138,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     icons.truncate(p.options.len());
     if icons != before { p.spec.insert("option_icons".into(), icons.join("\n")); }
     ui.separator();
-    let c = &mut p.chips;
+    let c = &mut *p.chips;
     options::text_with_translate_labeled(ui, id, "Initial Option", "initial_option", ctx.bindings, ctx.choices, &mut c.initial_option);
     switch_line(ui, "Allow Multiselect", false, &mut c.multiselect);
     // Require Selection carries ⚙ (right/strips/choicechips).

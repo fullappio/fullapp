@@ -2,8 +2,8 @@
 //! app's assets in FFAudioPlayer (a helper class of flutter_flow_widgets.dart over FlutterFlow's fork of
 //! assets_audio_player), with its title in the Title Text Style (the text block: props of crate::widgets::text, editor
 //! right::text_block, without Styling), its colours and elevation, and the playback duration's own style. The helper
-//! class, its import and the packages (assets_audio_player, assets_audio_player_web) stay in codegen.rs (`PACKAGES`,
-//! `widgets_file`), written only when the project has one; the Play Sound / Stop Sound actions (just_audio) are in
+//! class, its import and the packages (assets_audio_player, assets_audio_player_web) come from
+//! the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one; the Play Sound / Stop Sound actions (just_audio) are in
 //! actions.rs. Its rows are spec rows (`ROWS`).
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): the stored `text`, `label`, `fill` and `radius` of a new player (Audio
@@ -24,6 +24,11 @@ use crate::widget_specs::{h, head, r, F, R, SOURCE};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::AudioPlayer,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Audio Player"),
+    packages: &["assets_audio_player", "assets_audio_player_web"],
+    stored: &[],
     description: "An audio player (FFAudioPlayer, over FlutterFlow's assets_audio_player) for a network address or an asset: a title in its text style, the player's \
         colours and elevation, and the playback duration's style.",
     props: &PROPS,
@@ -126,7 +131,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFAudioPlayer (codegen_helpers.rs) before
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFAudioPlayer (widgets/dart_helpers.rs) before
 /// the audio plays: `Material(color: fill, elevation:, borderRadius: 8) › Padding(12) › Column(min, start)` of its title
 /// (when set: `Text(title, style: titleStyle, textAlign:, overflow:)`) and a `Row` of `IconButton(iconSize: 40,
 /// Icons.play_circle_fill in the playback colour)` (56 square) and `Expanded(Row([Expanded(Slider(value: 0)),

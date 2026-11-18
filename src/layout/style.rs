@@ -1,5 +1,5 @@
 //! The text style a `Text` gets in the exported app (decision 5 of 17/11): the theme's getter
-//! (`GoogleFonts.<font>(color: primaryText, fontSize:, fontWeight: w600 | normal)`, codegen.rs `theme_file`) with
+//! (`GoogleFonts.<font>(color: primaryText, fontSize:, fontWeight: w600 | normal)`, codegen/theme.rs `theme_file`) with
 //! the Text's own `.override(…)` (widgets/text.rs `text_style`), merged into the `DefaultTextStyle` above it — under
 //! a Scaffold, its `Material`'s `bodyMedium` of Material 3 (material/typography.dart:2120, `englishLike` 2021):
 //! `letterSpacing: 0.25, height: 1.43, leadingDistribution: even`, which the theme's styles inherit

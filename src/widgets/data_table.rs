@@ -30,6 +30,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PaginatedDataTable,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &["data_table_2"],
+    stored: &["options"],
     description: "A paginated table (FlutterFlowDataTable, data_table_2). Its children are its columns: one DataTableHeader per column (holding the header's widget), then one cell widget per column, repeated on every row; keep as many cells as headers. Its rows come from a list (Generate Dynamic Children; required), each row's item and index named after the dynamic variable. Number of Columns is the number of headers; from a variable with the binding num_columns, the first header and cell are repeated, each reading the Dynamic Column Index (Widget State). Widget State values: Selected Rows, Sort Column Index, Sorted Ascending, Rows Per Page; the Data Table action pages, sorts and sets the rows per page.",
     props: &PROPS,
     rules: super::no_rules,
@@ -40,6 +45,11 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static HEADER: WidgetSpec = WidgetSpec {
     kind: Kind::DataTableHeader,
+    code: |_, _, _| super::Code::Line("const SizedBox(),".into()),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "One column header of a PaginatedDataTable (only as its child): its one child is the header's widget (DataColumn2's label); a fixed width and a sort button.",
     props: &HEADER_PROPS,
     rules: super::no_rules,
@@ -50,6 +60,11 @@ pub static HEADER: WidgetSpec = WidgetSpec {
 
 pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     kind: Kind::DataTable,
+    code: |g, n, _| super::Code::Call(data_table_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A Flutter DataTable of sample rows: one column per label, the first cell of a row reading \"Row <n>\", the others \"Value <column>\". For real data, use a PaginatedDataTable.",
     props: &DATA_TABLE_PROPS,
     rules: super::no_rules,
@@ -211,7 +226,7 @@ fn table_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
             .response.on_hover_text("If the number of Columns is set from a variable, this Data Table will generate its columns dynamically. Simply edit the first column in this Data Table to set how each column will look.\n\nTip: Use the \"Dynamic Column Index\" variable to show the right information for the given column.");
     });
     let dynamic = ctx.bindings.contains_key("num_columns");
-    let t = &mut ctx.props.data_table;
+    let t = &mut *ctx.props.data_table;
     ui.add_space(4.0);
     ui.label(RichText::new("Number of Rows (Optional)").color(MUTED).size(12.5))
         .on_hover_text("Specify the total number of rows in order to indicate that more should be loaded. Otherwise, the total number of rows will be assumed to be the generated list length.");
@@ -282,7 +297,7 @@ fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// thickness of each kind while it is on.
 fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
-    let t = &mut ctx.props.data_table;
+    let t = &mut *ctx.props.data_table;
     ui.columns(2, |cols| {
         row(&mut cols[0], "Header Row Color", |ui| color_chip(ui, ("dt-head", id), &mut t.heading_row_color, theme, ColorRef::None));
         row(&mut cols[1], "Row Color", |ui| color_chip(ui, ("dt-row", id), &mut t.row_color, theme, ColorRef::None));
@@ -315,7 +330,7 @@ fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// The checkbox colours, each a colour field.
 fn checkbox_colors(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
-    let t = &mut ctx.props.data_table;
+    let t = &mut *ctx.props.data_table;
     row(ui, "Selected Fill Color", |ui| color_field(ui, ("dt-cbsf", id), &mut t.checkbox_selected_fill, theme, false));
     row(ui, "Unselected Fill Color", |ui| color_field(ui, ("dt-cbuf", id), &mut t.checkbox_unselected_fill, theme, false));
     row(ui, "Unselected Border Color", |ui| color_field(ui, ("dt-cbub", id), &mut t.checkbox_unselected_border, theme, false));

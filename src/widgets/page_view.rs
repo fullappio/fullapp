@@ -3,8 +3,8 @@
 //! A PageView is PageViewCodeGen.internalGenerateCode (0x463644): a Container sized like the widget (width / height,
 //! the common stored fields) holding a Stack of the PageView, in a Padding for its margin, and the
 //! smooth_page_indicator dots in an Align (the import `smooth_page_indicator` prefixed, `PAGE_INDICATOR_IMPORT`, which
-//! page_file / component_file add; the package stays in codegen::PACKAGES). Its PageController lives in the page
-//! state (`_ffPageControllers`, crate::variable_sources), shared with the dots and with the Control Page View action
+//! page_file / component_file add through crate::widgets::support; the package is named in its registry entry). Its
+//! PageController lives in the page state (`_ffPageControllers`, crate::variable_sources), shared with the dots and with the Control Page View action
 //! (actions.rs). Its children are its pages: each a PlaceholderWidget ("PageView Page") holding a Column (three on a
 //! new PageView, extra::default_children; the last page can't be deleted, FlowApp), written in a
 //! KeepAliveWidgetWrapper with Keep Page State Alive. The On Page Swipe actions are onPageChanged, on the first line
@@ -31,6 +31,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PageView,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &["smooth_page_indicator"],
+    stored: &[],
     description: "Pages swiped one at a time (Flutter PageView with a PageController kept in the page state), in a Container of its width and height, with smooth_page_indicator dots over them (showIndicator). Its children are its pages: each a PlaceholderWidget (\"PageView Page\") whose one child is the page's content (a Column on a new PageView, which has three). Keep at least one page. Its On Page Swipe actions run when the page changes (onPageChanged); the Control Page View action moves it.",
     props: &PROPS,
     rules: super::no_rules,
@@ -158,7 +163,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
     size_pair(ui, k, id, p, bindings, choices);
-    let v = &mut p.page_view;
+    let v = &mut *p.page_view;
     ui.label(RichText::new("Axis").color(MUTED).size(12.5));
     dropdown(ui, if v.vertical { "Vertical" } else { "Horizontal" }, |ui| {
         for (vert, t) in [(false, "Horizontal"), (true, "Vertical")] { if ui.selectable_label(v.vertical == vert, t).clicked() { v.vertical = vert; ui.close(); } }

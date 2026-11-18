@@ -34,12 +34,14 @@ pub mod checkbox;
 pub mod checkbox_group;
 pub mod child_slot;
 pub mod choice_chips;
+pub mod code;
 pub mod component_ref;
 pub mod conditional_builder;
 pub mod container;
 pub mod count_controller;
 pub mod credit_card_form;
 pub mod custom_widget;
+pub mod dart_helpers;
 pub mod data_table;
 pub mod divider;
 pub mod drag_target;
@@ -83,6 +85,7 @@ pub mod staggered_view;
 pub mod static_map;
 pub mod sticky_header;
 pub mod swipeable_stack;
+pub mod support;
 pub mod switch;
 pub mod tab_bar;
 pub mod text;
@@ -98,6 +101,11 @@ pub mod video_player;
 pub mod web_view;
 pub mod wrap;
 pub mod youtube_player;
+
+#[cfg(test)]
+mod export_tests;
+#[cfg(test)]
+mod stored_tests;
 
 use crate::model::{ColorRef, Kind, Node, Project, Props};
 use serde_json::{json, Map, Value};
@@ -133,8 +141,35 @@ pub struct PropSpec {
     pub set: fn(&mut Props, Value) -> Result<(), String>,
 }
 
+/// What a widget's `code()` gives the generator (crate::codegen::Gen::node writes it inside the common wrappers).
+pub enum Code {
+    /// The widget as a call of the code tree (crate::dart).
+    Call(crate::dart::Call),
+    /// One line written as it is (a missing definition, a component's Child Widget parameter).
+    Line(String),
+    /// Already written by `code()` (a page slot writes its child), or nothing to write (a slidable action, written by
+    /// its tile).
+    Written,
+}
+
+/// A widget's code at the indentation `ind`: built as a tree (`Code::Call`), the children written by the generator.
+pub type CodeFn = fn(&mut crate::codegen::Gen, &Node, usize) -> Code;
+
 pub struct WidgetSpec {
     pub kind: Kind,
+    /// Its code: the only way the export writes a widget (`Gen::node` adds the common wrappers around it).
+    pub code: CodeFn,
+    /// Its spec rows (crate::widget_specs::R), drawn by `right::spec_ui`, values kept in `Props.spec`; empty for a
+    /// widget drawn by its own panel rows.
+    pub rows: &'static [crate::widget_specs::R],
+    /// The title of its spec rows' section, when it differs from "<Kind> Properties".
+    pub title: Option<&'static str>,
+    /// The packages its code needs (names in crate::codegen::pubspec's list), added to the pubspec only when the
+    /// project uses the widget.
+    pub packages: &'static [&'static str],
+    /// Stored fields of `Props` its code reads besides those of its props and spec rows (`own_fields`): top-level
+    /// names (`image_seed`), or spec entries (`spec.outer_padding`).
+    pub stored: &'static [&'static str],
     pub description: &'static str,
     pub props: &'static [PropSpec],
     /// Problems of one widget of this kind: (severity 2 error / 1 warning, message).
@@ -229,6 +264,154 @@ pub fn own_bound_size(kind: Kind) -> (bool, bool) {
         Kind::Divider | Kind::VerticalDivider | Kind::ProgressBar | Kind::DragTarget | Kind::MuxBroadcast | Kind::SwipeableStack => (false, true),
         _ => (false, false),
     }
+}
+
+/// The stored fields of `Props` every widget has: read by the common wrappers (`Gen::node`, `layout::wrap`), the
+/// common sections of the panel and the canvas's size.
+pub const COMMON_FIELDS: &[&str] = &["bindings", "widget_theme", "width_mode", "width", "height_mode", "height", "padding", "flex", "flexible",
+    "visible", "visible_if", "responsive_visibility", "opacity", "show_in_builder"];
+
+/// The spec entries every widget has: its own alignment (the Align around it) and its size's % units.
+pub const COMMON_SPEC: &[&str] = &["align_self", "width_unit", "height_unit"];
+
+/// The stored fields of a kind (project format 5, docs/phase4/props_par_type.md): the common ones, those of its
+/// registry props, its spec rows and its `stored`, and whatever a new widget of the kind sets. A widget keeps only
+/// these; the others are a new widget's, never read (`strip_foreign`).
+pub struct OwnFields {
+    pub top: std::collections::BTreeSet<String>,
+    /// Spec entries by key; a key stands for its numbered entries too ("values" for "values@2").
+    pub spec: std::collections::BTreeSet<String>,
+}
+
+impl OwnFields {
+    pub fn has(&self, field: &str) -> bool {
+        self.top.contains(field)
+    }
+    pub fn has_spec(&self, key: &str) -> bool {
+        self.spec.contains(key) || self.spec.contains(key.split('@').next().unwrap_or(key))
+    }
+}
+
+pub fn own_fields(kind: Kind) -> &'static OwnFields {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<Kind, &'static OwnFields>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(found) = cache.lock().unwrap().get(&kind) {
+        return found;
+    }
+    let mut top: std::collections::BTreeSet<String> = COMMON_FIELDS.iter().map(|f| f.to_string()).collect();
+    top.insert("spec".into());
+    let mut spec_keys: std::collections::BTreeSet<String> = COMMON_SPEC.iter().map(|f| f.to_string()).collect();
+    let mut add = |field: &str| match field.strip_prefix("spec.") {
+        Some(key) => { spec_keys.insert(key.trim_end_matches("@*").to_string()); }
+        None => { top.insert(field.split('.').next().unwrap_or(field).to_string()); }
+    };
+    if let Some(s) = spec(kind) {
+        s.props.iter().flat_map(|p| p.fields.iter()).for_each(|f| add(f));
+        s.stored.iter().for_each(|f| add(f));
+        s.rows.iter().filter(|r| !r.key.is_empty()).for_each(|r| add(&format!("spec.{}", r.key)));
+    }
+    // What a new widget of the kind sets is its own.
+    let fresh = serde_json::to_value(&template(kind).props).unwrap_or_default();
+    let default = serde_json::to_value(Props::default()).unwrap_or_default();
+    for (k, v) in fresh.as_object().into_iter().flatten() {
+        if k == "spec" {
+            v.as_object().into_iter().flatten().for_each(|(key, _)| add(&format!("spec.{key}")));
+        } else if default.get(k) != Some(v) {
+            add(k);
+        }
+    }
+    let own: &'static OwnFields = Box::leak(Box::new(OwnFields { top, spec: spec_keys }));
+    cache.lock().unwrap().insert(kind, own);
+    own
+}
+
+/// A widget's stored props (JSON, whole or compact) without what isn't its kind's (`own_fields`): another kind's
+/// field takes a new widget's value (`template_props`, the kind's new widget's props as JSON), another kind's spec
+/// entry goes. What the widget shows, exports and lays out is unchanged: no code of the kind reads them.
+pub fn strip_foreign(kind: Kind, props: &mut Value, template_props: &Value) {
+    let own = own_fields(kind);
+    let Some(o) = props.as_object_mut() else { return };
+    let foreign: Vec<String> = o.keys().filter(|k| !own.has(k)).cloned().collect();
+    for k in foreign {
+        match template_props.get(&k) {
+            Some(v) => { o.insert(k, v.clone()); }
+            None => { o.remove(&k); }
+        }
+    }
+    if let Some(spec) = o.get_mut("spec").and_then(|s| s.as_object_mut()) {
+        spec.retain(|k, _| own.has_spec(k));
+    }
+}
+
+/// A widget as format 5 keeps it (tests): its tree with only its kinds' fields (`strip_foreign`).
+#[cfg(test)]
+pub fn own_only(n: &Node) -> Node {
+    let mut v = serde_json::to_value(n).unwrap_or_default();
+    fn walk(v: &mut Value) {
+        crate::storage::strip_foreign_props(v);
+        v.get_mut("children").and_then(|c| c.as_array_mut()).into_iter().flatten().for_each(walk);
+    }
+    walk(&mut v);
+    serde_json::from_value(v).unwrap_or_else(|_| n.clone())
+}
+
+/// The first lines that differ between two widgets' debug dumps (tests' messages).
+#[cfg(test)]
+pub fn node_diff(a: &Node, b: &Node) -> String {
+    let (a, b) = (format!("{a:#?}"), format!("{b:#?}"));
+    a.lines().zip(b.lines()).enumerate().filter(|(_, (x, y))| x != y).take(6).map(|(i, (x, y))| format!("{i}: {} | {}", x.trim(), y.trim())).collect::<Vec<_>>().join("\n")
+}
+
+/// A project as format 5 keeps it (tests): every widget with only its kind's fields (`own_only`).
+#[cfg(test)]
+pub fn own_only_project(p: &Project) -> Project {
+    let mut p = p.clone();
+    for root in p.pages.iter_mut().map(|pg| &mut pg.root).chain(p.components.iter_mut().map(|c| &mut c.root)) {
+        *root = own_only(root);
+    }
+    p
+}
+
+/// What a widget's own code writes of the wrappers common to every widget (`Gen::node`), which then leave it out.
+#[derive(Clone, Copy, Default)]
+pub struct OwnWrappers {
+    /// Its On Tap actions (its onPressed): no InkWell around it (Button, IconButton).
+    pub tap: bool,
+    /// Its flex (a Spacer's `Spacer(flex:)`): no Expanded around it.
+    pub flex: bool,
+    /// Its padding (inside its box): no Padding around it (Container, Card, Button).
+    pub padding: bool,
+    /// Its focus border (TextField's decoration, RadioButton's options): no FFFocusIndicator around it.
+    pub focus_border: bool,
+    /// Its focus border drawn by an FFFocusIndicator around it even without gestures, as it keeps its onPressed (Button).
+    pub focus_indicator: bool,
+}
+
+pub fn own_wrappers(kind: Kind) -> OwnWrappers {
+    OwnWrappers {
+        tap: matches!(kind, Kind::Button | Kind::IconButton),
+        flex: kind == Kind::Spacer,
+        padding: matches!(kind, Kind::Container | Kind::Card | Kind::Button),
+        focus_border: matches!(kind, Kind::TextField | Kind::RadioButton),
+        focus_indicator: kind == Kind::Button,
+    }
+}
+
+/// The padding around the widget besides the common one, inside it (a Button's, spec "outer_padding": its `padding` is
+/// FFButtonOptions' own).
+pub fn outer_padding(n: &Node) -> Option<[f32; 4]> {
+    let outer = n.props.spec.get("outer_padding").filter(|_| n.kind == Kind::Button)?;
+    let v: Vec<f32> = outer.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+    (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
+}
+
+/// The widget's code with its Additional Properties (crate::inspector) put in: a TextField's go into its own
+/// TextFormField (crate::widgets::text_field::insert_advanced).
+pub fn insert_additional(code: &str, n: &Node) -> String {
+    if n.kind == Kind::TextField { text_field::insert_advanced(code, n.id, &n.inspector.additional_properties) }
+    else { crate::inspector::insert_additional(code, n.kind, &n.inspector.additional_properties) }
 }
 
 /// The kinds the registry describes, for the agent: "Text, Divider, …".
@@ -491,7 +674,9 @@ pub fn agent_props(n: &Node, stored: &mut Map<String, Value>) {
         let empty = Map::new();
         let Some(cur) = full.get(parent).and_then(|v| v.as_object()) else { continue };
         let new = fresh_full.get(parent).and_then(|v| v.as_object()).unwrap_or(&empty);
-        let rest: Map<String, Value> = cur.iter().filter(|(k, v)| !covered.iter().any(|f| field_covers(f, &format!("{parent}.{k}"))) && new.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), v.clone())).collect();
+        // A spec entry of another kind isn't the widget's (format 5, `own_fields`).
+        let own = own_fields(n.kind);
+        let rest: Map<String, Value> = cur.iter().filter(|(k, v)| !covered.iter().any(|f| field_covers(f, &format!("{parent}.{k}"))) && new.get(*k) != Some(*v) && (parent != "spec" || own.has_spec(k))).map(|(k, v)| (k.clone(), v.clone())).collect();
         if !rest.is_empty() {
             stored.insert(parent.to_string(), Value::Object(rest));
         }
@@ -2198,7 +2383,7 @@ mod tests {
         positions.props.spacing = 0.0;
         let mut empty_component = list_view(9814);
         generated_from_items(&mut empty_component);
-        let lv = &mut empty_component.props.list_view;
+        let lv = &mut *empty_component.props.list_view;
         lv.show_empty = true;
         lv.empty_kind = "Component".into();
         lv.empty_component = 9853;
@@ -2212,7 +2397,7 @@ mod tests {
         offset.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: vec![snack("More")] });
         let mut empty_image = list_view(9817);
         generated_from_items(&mut empty_image);
-        let lv = &mut empty_image.props.list_view;
+        let lv = &mut *empty_image.props.list_view;
         lv.show_empty = true;
         lv.empty_kind = "Image".into();
         lv.empty_image = "https://example.com/empty.png".into();
@@ -2525,7 +2710,7 @@ mod tests {
         let mut generated = data_table(9902);
         rows_from_items(&mut generated);
         {
-            let t = &mut generated.props.data_table;
+            let t = &mut *generated.props.data_table;
             t.selectable = true;
             t.rebuild_on_select = true;
             t.paginated = false;
@@ -2547,7 +2732,7 @@ mod tests {
         let mut unset = data_table(9905);
         rows_from_items(&mut unset);
         {
-            let t = &mut unset.props.data_table;
+            let t = &mut *unset.props.data_table;
             t.selectable = true;
             t.add_vertical_dividers = true;
             for c in [&mut t.heading_row_color, &mut t.alternate_row_color, &mut t.sort_icon_color, &mut t.horizontal_divider_color, &mut t.vertical_divider_color,
@@ -2559,7 +2744,7 @@ mod tests {
         let mut styled = data_table(9906);
         rows_from_items(&mut styled);
         {
-            let t = &mut styled.props.data_table;
+            let t = &mut *styled.props.data_table;
             t.heading_row_height = 64.0;
             t.data_row_height = 40.5;
             t.column_spacing = 12.0;
@@ -2734,7 +2919,7 @@ mod tests {
         inline_bare.children[1].children[0].children.push(text);
         let mut button = tab_bar(9803);
         {
-            let t = &mut button.props.tab_bar;
+            let t = &mut *button.props.tab_bar;
             t.style = TabBarStyle::Button;
             t.fill_color = custom(0x40);
             t.idle_fill_color = ColorRef::theme("Secondary Background");
@@ -2750,7 +2935,7 @@ mod tests {
         }
         let mut toggle = tab_bar(9804);
         {
-            let t = &mut toggle.props.tab_bar;
+            let t = &mut *toggle.props.tab_bar;
             t.style = TabBarStyle::ToggleButton;
             t.keep_alive = true;
             t.prevent_swipe = true;
@@ -2770,7 +2955,7 @@ mod tests {
             p.button.text_shadows = vec![[1.0, 2.0, 3.0]];
             p.text_overflow = Some(TextOverflowMode::Ellipsis);
             p.italic = true;
-            let t = &mut p.tab_bar;
+            let t = &mut *p.tab_bar;
             t.unselected_label_color = custom(0x70);
             t.indicator_color = custom(0x80);
             t.indicator_weight = 3.0;
@@ -2917,7 +3102,7 @@ mod tests {
         // Index beyond the pages, no indicator; Additional Flutter Properties.
         let mut options = numbered(Kind::PageView, 7002);
         {
-            let v = &mut options.props.page_view;
+            let v = &mut *options.props.page_view;
             v.vertical = true;
             v.allow_swipe = false;
             v.keep_alive = true;
@@ -2930,7 +3115,7 @@ mod tests {
         // The indicator styled (ExpandingDotsEffect), no margin, On Page Swipe actions (Update Page on Swipe left out).
         let mut styled = numbered(Kind::PageView, 7003);
         {
-            let v = &mut styled.props.page_view;
+            let v = &mut *styled.props.page_view;
             v.margin = [0.0; 4];
             v.update_on_swipe = true;
             v.indicator_x = -1.0;
@@ -5433,7 +5618,8 @@ mod tests {
         for (i, kind) in [Kind::ListTile, Kind::CheckboxListTile, Kind::SwitchListTile].into_iter().enumerate() {
             let mut n = Node::new(kind);
             n.id = 9500 + i as u64;
-            for look in [&mut n.props.list_tile.title, &mut n.props.list_tile.subtitle] {
+            let tile = &mut *n.props.list_tile;
+            for look in [&mut tile.title, &mut tile.subtitle] {
                 look.size = 14.0;
                 look.color = ColorRef::theme("Primary");
                 look.line_height = 1.5;

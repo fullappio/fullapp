@@ -20,6 +20,11 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ListTile,
+    code: |g, n, _| super::Code::Call(list_tile_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
+    stored: &[],
     description: "A list tile in a transparent Material: a title and a subtitle (empty for none) with their own text looks, a leading and a trailing icon, a tile colour, padding and corners. The Slidable switch of its panel makes it a SlidableListTile (the same tile, with the same props, in a Slidable).",
     props: &PROPS,
     rules: super::no_rules,
@@ -205,7 +210,7 @@ fn tile_color(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// Content Padding, 12 / 0 / 12 / 0 while unset; set once changed.
 fn tile_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let lt = &mut ctx.props.list_tile;
+    let lt = &mut *ctx.props.list_tile;
     let mut pad = lt.content_padding.unwrap_or(DEFAULT_PADDING);
     crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, ctx.spacing_tokens);
     if pad != lt.content_padding.unwrap_or(DEFAULT_PADDING) { lt.content_padding = Some(pad); }
@@ -269,7 +274,7 @@ fn trailing_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 fn content_padding(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let lt = &mut ctx.props.list_tile;
+    let lt = &mut *ctx.props.list_tile;
     let mut pad = lt.content_padding.unwrap_or([0.0; 4]);
     crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, ctx.spacing_tokens);
     if pad != lt.content_padding.unwrap_or([0.0; 4]) { lt.content_padding = Some(pad); }
