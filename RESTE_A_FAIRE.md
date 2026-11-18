@@ -39,7 +39,14 @@ portage du dessin du runtime Dart de rive 0.13.20), google_mobile_ads 8.0.0 pour
 Fait le 18/11 (branche `rive-complet`) : le dessin Rive est complet (`src/rive_paint/`) — images et maillages,
 texte (HarfBuzz comme rive_common, modificateurs), artboards imbriqués avec leurs animations et machines à états,
 contraintes (IK, distance, transformation, translation, échelle, rotation, suivi de chemin), mise en page (le Yoga de
-rive_common) ; mesuré contre le runtime Dart sur 286 cas (MECHANICS.md, « Rive »).
+rive_common) ; mesuré contre le runtime Dart sur 286 cas (MECHANICS.md, « Rive »). Le flou est exact quand l'effet
+contient une icône ou une image (dessinées par Skia), et le widget Blur floute son enfant.
+
+- **Flou de ce qu'egui dessine** : le `BackdropFilter` du widget Blur (option Backdrop) devrait flouter ce qui est
+  derrière lui, et un effet d'animation qui contient le dessin propre d'un widget (case à cocher, interrupteur,
+  graphique…, une `Op::Widget`) devrait le flouter ; ce contenu est dessiné par egui, que Skia ne peut pas relire : le
+  canevas montre le fond non flouté et, pour le second cas, les 16 copies décalées d'egui. Il faudrait que la page
+  entière (ou ces widgets) soit dessinée par Skia.
 
 ## 3. À vérifier dans l'original (valeurs estimées)
 
