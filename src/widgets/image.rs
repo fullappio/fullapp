@@ -376,6 +376,11 @@ fn missing_file(n: &Node) -> Option<(u8, String)> {
         .then(|| (2, format!("Image file is missing: {}", crate::media::name(source))))
 }
 
+/// The photo an Image without a path shows (the panel's Path shows it too): picsum.photos with its stored seed.
+pub fn sample_photo(p: &Props) -> String {
+    format!("https://picsum.photos/seed/{}/600", p.image_seed)
+}
+
 /// The picture: `Image(image: …)` from a variable (network or asset), else `Image.network('…'` (the sample photo
 /// when there is no path) or `Image.asset('…'`, with Mem Width / Height (cacheWidth, cacheHeight) set.
 fn picture(g: &Gen, p: &Props) -> Call {
@@ -383,7 +388,7 @@ fn picture(g: &Gen, p: &Props) -> Call {
         return Call::new("Image").inline(format!("image: ({source}).startsWith('http') ? NetworkImage({source}) : AssetImage({source}) as ImageProvider"));
     }
     let source = p.image_path.trim();
-    let mut c = if source.is_empty() { Call::new("Image.network").inline(format!("'https://picsum.photos/seed/{}/600'", p.image_seed)) }
+    let mut c = if source.is_empty() { Call::new("Image.network").inline(format!("'{}'", sample_photo(p))) }
         else if crate::media::is_remote(source) { Call::new("Image.network").inline(dart_str(source)) }
         else { Call::new("Image.asset").inline(format!("'{}'", esc(&crate::media::export_path(source)))) };
     // Its ⚙ (mem_width / mem_height), else the value typed.
@@ -410,7 +415,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // A path from a variable gives an Image, not a CachedNetworkImage.
     let cached_widget = cached && !p.bindings.contains_key("image_path");
     if blur {
-        let url = if path.is_empty() { format!("'https://picsum.photos/seed/{}/600'", p.image_seed) } else { dart_str(path) };
+        let url = if path.is_empty() { format!("'{}'", sample_photo(p)) } else { dart_str(path) };
         let hash = crate::bindings::dart_value(g.project, p, "blur_hash_string").unwrap_or_else(|| dart_str(p.spec.get("blur_hash_string").map(|s| s.trim()).unwrap_or("")));
         let provider = if f.cached { "CachedNetworkImageProvider" } else { "NetworkImage" };
         let mut octo = Call::new("OctoImage")
@@ -539,7 +544,11 @@ impl crate::layout::prim::CustomBox for ImageBox {
 fn picture_source(cx: &crate::layout::BuildCx, p: &Props) -> (Option<String>, Option<crate::layout::Size>) {
     let label = |v: &str| v.trim().starts_with('[') && v.trim().ends_with(']');
     let builder = cx.mode == crate::layout::Mode::Builder;
-    let shown = if (p.image_path.trim().is_empty() || label(&p.image_path)) && builder { p.spec.get("builder_image").cloned().unwrap_or_default() } else { p.image_path.clone() };
+    let mut shown = if (p.image_path.trim().is_empty() || label(&p.image_path)) && builder { p.spec.get("builder_image").cloned().unwrap_or_default() } else { p.image_path.clone() };
+    // No path and no variable: the sample photo the export writes (`picture`), not an empty box (travel_app's cards).
+    if shown.trim().is_empty() && p.image_path.trim().is_empty() && !p.bindings.contains_key("image_path") {
+        shown = sample_photo(p);
+    }
     let source = cx.rt.resolve(&shown).trim().to_string();
     if source.is_empty() || label(&source) {
         return (None, None);
@@ -627,6 +636,47 @@ mod tests {
         p.pages[0].root.children[0].props.form.error_image = true;
         let (texts, icons, names) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
         assert!(texts.is_empty() && icons == ["broken_image_outlined"] && !names.contains(&"Placeholder"), "{texts:?} {icons:?} {names:?}");
+    }
+
+    /// A picture of the project that isn't on the disk: the export can't copy it, the app's `Image.asset` fails with
+    /// `Unable to load asset: "<its exported path>".` (medica's photos, VocoStar's logo), the text the preview's error
+    /// widget shows too (its width follows the text).
+    #[test]
+    fn a_missing_picture_shows_the_apps_asset_error() {
+        use crate::layout::Mode;
+        let path = "assets/images/doctor-nobody.jpg";
+        let mut p = Project::blank("Pictures");
+        let mut image = Node::new(Kind::Image);
+        image.props.image_path = path.into();
+        p.pages[0].root.children.push(image);
+        let rt = crate::canvas::editor_runtime(&p);
+        let ctx = egui::Context::default();
+        let (texts, _, _) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
+        assert_eq!(texts, [format!("Unable to load asset: \"{}\".\nThe asset does not exist or has empty data.", crate::media::export_path(path))]);
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains(&format!("Image.asset('{}'", crate::media::export_path(path))));
+    }
+
+    /// An Image without a path shows the sample photo of its seed, as the export writes it (`Image.network(
+    /// 'https://picsum.photos/seed/<seed>/600')`): travel_app's cards had an empty box in its place.
+    #[test]
+    fn an_image_without_a_path_shows_its_sample_photo() {
+        use crate::layout::Mode;
+        let mut p = Project::blank("Pictures");
+        let mut image = Node::new(Kind::Image);
+        image.props.image_path = String::new();
+        image.props.image_seed = 42;
+        p.pages[0].root.children.push(image.clone());
+        let url = super::sample_photo(&image.props);
+        assert_eq!(url, "https://picsum.photos/seed/42/600");
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        assert!(code.contains(&format!("Image.network('{url}'")), "{code}");
+        // The canvas loads that address: here it fails, and the preview shows Flutter's error for it.
+        let rt = crate::canvas::editor_runtime(&p);
+        let ctx = egui::Context::default();
+        crate::media::preset(&ctx, &url, crate::media::ImageState::Error("Could not download image.".into()));
+        crate::media::preset_status(&url, Some(404));
+        let (texts, _, _) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
+        assert_eq!(texts, [format!("HTTP request failed, statusCode: 404, {url}")]);
     }
 
     #[test]
