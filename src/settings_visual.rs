@@ -101,7 +101,7 @@ pub fn asset_picker(app: &mut FlowApp, ui: &mut Ui, key: &str, label: &str, help
                 });
             ui.horizontal(|ui| {
                 if ui.button("Upload Image").clicked() {
-                    if let Some(path) = rfd::FileDialog::new()
+                    if let Some(path) = crate::file_dialog::FileDialog::new()
                         .add_filter(
                             "Images",
                             &["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp"],

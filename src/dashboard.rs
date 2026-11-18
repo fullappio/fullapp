@@ -608,7 +608,7 @@ fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         ui.ctx().open_url(egui::OpenUrl::new_tab("https://marketplace.flutterflow.io/"));
     }
     if button(ui, "Import from FlutterFlow…", "A project you exported from your FlutterFlow account: Developer Menu › Download Project YAMLs (the _yamls.zip file, or its unzipped folder).") {
-        if let Some(path) = rfd::FileDialog::new().set_title("Choose a FlutterFlow \"Download Project YAMLs\" archive").add_filter("FlutterFlow YAMLs", &["zip"]).pick_file() {
+        if let Some(path) = crate::file_dialog::FileDialog::new().set_title("Choose a FlutterFlow \"Download Project YAMLs\" archive").add_filter("FlutterFlow YAMLs", &["zip"]).pick_file() {
             match market::import_flutterflow(&path) {
                 Ok(done) => {
                     let r = done.report;
@@ -621,14 +621,14 @@ fn templates_page(app: &mut FlowApp, ui: &mut Ui, p: Palette) {
         }
     }
     if button(ui, "Import template file…", "A template file exported from this app.") {
-        if let Some(path) = rfd::FileDialog::new().add_filter("Templates", &["json"]).pick_file() {
+        if let Some(path) = crate::file_dialog::FileDialog::new().add_filter("Templates", &["json"]).pick_file() {
             match market::import_file_into(&market::library_file(), &path) { Ok(n) => app.toast(format!("Imported {n} templates")), Err(e) => app.toast(e) }
         }
     }
     if button(ui, "Export my templates…", "Saves the templates you made and imported into one file to share.") {
         let mine: Vec<_> = market::load_library(&market::library_file());
         if mine.is_empty() { app.toast("You have no templates of your own yet"); }
-        else if let Some(path) = rfd::FileDialog::new().set_file_name("templates.json").save_file() {
+        else if let Some(path) = crate::file_dialog::FileDialog::new().set_file_name("templates.json").save_file() {
             match market::export_to(&path, &mine) { Ok(n) => app.toast(format!("Exported {n} templates")), Err(e) => app.toast(e) }
         }
     }

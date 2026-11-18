@@ -984,7 +984,34 @@ pub fn remap_references(node: &mut Node, ids: &std::collections::HashMap<u64,u64
         for value in binding.args.values_mut() { input(value,ids); }
     }
     fn input(value: &mut Input, ids:&std::collections::HashMap<u64,u64>) {if let Some(b)=value.variable.as_mut(){binding(b,ids);}}
+    // An action's widget (Validate Form's Form, Set Form Field's field…): the copy's own when it was copied with it,
+    // as FlutterFlow's paste and Duplicate (shots/chasse-bugs/ff2, D1); a widget outside the copy stays the original.
+    fn actions(list: &mut [crate::model::Action], ids: &std::collections::HashMap<u64,u64>) {
+        use crate::model::Action;
+        for action in list {
+            match action {
+                Action::Do(call) => {
+                    let widget_params: Vec<&str> = crate::actions::def(&call.kind).map(|d| d.params.iter().filter(|p| matches!(p.kind, crate::actions::P::Widget(_))).map(|p| p.key).collect()).unwrap_or_default();
+                    for key in widget_params {
+                        if let Some(value) = call.params.get_mut(key) {
+                            if let Some(new) = value.trim().parse::<u64>().ok().and_then(|id| ids.get(&id)) { *value = new.to_string(); }
+                        }
+                    }
+                }
+                Action::Conditional { then, else_ifs, otherwise, .. } => {
+                    actions(then, ids);
+                    for branch in else_ifs { actions(&mut branch.actions, ids); }
+                    actions(otherwise, ids);
+                }
+                Action::Loop { body, .. } => actions(body, ids),
+                Action::Parallel { branches } => for branch in branches { actions(branch, ids); },
+                Action::TryCatch { body, catch } => { actions(body, ids); actions(catch, ids); }
+                _ => {}
+            }
+        }
+    }
     node.walk_mut(&mut |node| {
+        for flow in &mut node.flows { actions(&mut flow.actions, ids); }
         for b in node.props.bindings.values_mut(){binding(b,ids);}
         if let Some(dynamic)=node.inspector.dynamic.as_mut(){if let Some(b)=dynamic.value.as_mut(){binding(b,ids);}}
         for value in node.inspector.component_arguments.values_mut(){input(value,ids);}

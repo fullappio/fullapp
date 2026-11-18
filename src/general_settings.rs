@@ -344,7 +344,7 @@ fn asset_row(app: &mut FlowApp, ui: &mut Ui, key: &str, label: &str) {
         ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, '\u{e19e}'.to_string(),
             egui::FontId::new(13.0, egui::FontFamily::Name("lucide-light".into())), MUTED);
         if upload.on_hover_text("Upload Image").clicked() {
-            if let Some(path) = rfd::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp"]).pick_file() {
+            if let Some(path) = crate::file_dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp"]).pick_file() {
                 match crate::media::import_file(&path, &crate::media::storage_dir(app.path.as_deref())) {
                     Ok(source) => {
                         if !app.project.assets.contains(&source) { app.project.assets.push(source.clone()); }

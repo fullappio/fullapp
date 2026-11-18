@@ -162,6 +162,17 @@ fn a_pasted_copy_refers_to_its_own_widgets() {
     });
     assert_eq!(targets.len(), 2, "{targets:?}");
     assert!(targets.contains(&form_id.to_string()) && targets.contains(&copy.to_string()), "the copy's button validates {targets:?}, its Form is #{copy}");
+    // The button copied alone keeps validating the original Form, as FlutterFlow's (ff2/D1-12, D1-13).
+    let button = app.project.pages[0].root.find(form_id).unwrap().children.iter().find(|n| n.kind == Kind::Button && !n.flows.is_empty()).unwrap().id;
+    app.selected = Some(button);
+    press(&ctx, &mut app, Key::C, CMD);
+    app.selected = Some(column_id);
+    press(&ctx, &mut app, Key::V, CMD);
+    let mut targets = vec![];
+    app.project.pages[0].root.walk(&mut |n| if n.kind == Kind::Button {
+        for f in &n.flows { crate::actions::walk(&f.actions, &mut |a| if let crate::model::Action::Do(c) = a { targets.push(c.get("widget").to_string()) }); }
+    });
+    assert_eq!(targets.iter().filter(|t| **t == form_id.to_string()).count(), 2, "{targets:?}");
 }
 
 /// Pages: add, duplicate, delete, each undone and redone; the page being edited stays one that exists.

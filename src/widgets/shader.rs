@@ -267,7 +267,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             let name = std::path::Path::new(&s.asset).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Unset".into());
             ui.label(name);
             if ui.button("…").on_hover_text(&s.asset).clicked() {
-                if let Some(file) = rfd::FileDialog::new().add_filter("Fragment shader", &["frag"]).pick_file() {
+                if let Some(file) = crate::file_dialog::FileDialog::new().add_filter("Fragment shader", &["frag"]).pick_file() {
                     s.asset = file.to_string_lossy().to_string();
                 }
             }

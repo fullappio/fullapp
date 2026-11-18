@@ -198,6 +198,27 @@ fn strip_sections(path: &str, mut source: String) -> String {
     source
 }
 
+/// A project with a Google Map gives its Maps SDK the keys of Settings › Google Maps, as FlutterFlow's
+/// (androidManifestContentForGoogleMaps, iosAppDelegateContentForGoogleMaps): the manifest's
+/// `com.google.android.geo.API_KEY` meta-data, `import GoogleMaps` and `GMSServices.provideAPIKey("…")` in the
+/// AppDelegate. Without them the map stopped the app on Android ("API key not found") and on iOS (the SDK must be
+/// given a key before a map is made).
+fn with_google_maps(project: &Project, path: &str, mut settings: FileSettings) -> FileSettings {
+    if !crate::codegen::used_package_names(project).iter().any(|n| n == "google_maps_flutter") { return settings; }
+    let key = |field: &str| crate::settings::get(project, field, "").trim().to_string();
+    match path {
+        "android/app/src/main/AndroidManifest.xml" if !settings.entries.iter().any(|e| e.kind == "Metadata" && e.name == "com.google.android.geo.API_KEY") =>
+            settings.entries.push(FileEntry { kind: "Metadata".into(), name: "com.google.android.geo.API_KEY".into(), value: key("maps.android") }),
+        "ios/Runner/AppDelegate.swift" => {
+            settings.entries.push(FileEntry { kind: "import".into(), name: String::new(), value: "import GoogleMaps".into() });
+            let swift = key("maps.ios").replace('\\', "\\\\").replace('"', "\\\"");
+            settings.entries.push(FileEntry { kind: "snippet".into(), name: String::new(), value: format!("    GMSServices.provideAPIKey(\"{swift}\")") });
+        }
+        _ => {}
+    }
+    settings
+}
+
 /// A file variable set from a Constant or an Environment Value (its ⚙), resolved to the value it
 /// stands for; others are kept as written.
 fn resolve_variables(project: &Project, settings: &FileSettings) -> FileSettings {
@@ -653,7 +674,7 @@ pub fn render(project: &Project, path: &str, settings: &FileSettings) -> String 
         store(&mut clean,&c);
         return main_with_settings(&crate::codegen::main_file(&clean).text, &resolve_variables(project, settings));
     }
-    let settings=&resolve_variables(project,settings);
+    let settings=&with_google_maps(project,path,resolve_variables(project,settings));
     let mut source=settings.source.clone().unwrap_or_else(||template(project,path));
     for entry in settings.entries.iter().filter(|e|!sections(path).iter().any(|s|s.kind==e.kind)) {
         let end=if entry.kind=="Metadata" { "</application>" } else if path.ends_with(".xml") { "</manifest>" } else { "</dict>" };
@@ -789,7 +810,7 @@ pub fn for_export(project: &Project, dir: &std::path::Path, files: &[CodeFile]) 
             return Some(CodeFile{path:file.path.clone(),text:file.text.clone()});
         };
         // Remove only this editor's own prior blocks, never user content.
-        let settings=resolve_variables(project,&settings);
+        let settings=with_google_maps(project,path,resolve_variables(project,&settings));
         source=strip_sections(path,source);
         for block in ["root","application"] {
             let start=format!("<!-- FLOWCRAFT FILE SETTINGS {block} -->");

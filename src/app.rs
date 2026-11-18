@@ -2044,7 +2044,7 @@ impl FlowApp {
     }
 
     pub fn download_code_now(&mut self) {
-        if let Some(dir) = rfd::FileDialog::new().set_title("Choose where to save the Flutter project").pick_folder() {
+        if let Some(dir) = crate::file_dialog::FileDialog::new().set_title("Choose where to save the Flutter project").pick_folder() {
             let dir = dir.join(&self.project.package_name);
             match crate::codegen::export(&self.project, &dir) {
                 Ok(n) => self.toast(format!("Saved {n} files to {}", dir.display())),

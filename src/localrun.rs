@@ -1914,7 +1914,7 @@ fn setup_step(app: &mut FlowApp, ui: &mut Ui) {
         ui.label("Custom Flutter SDK folder");
         ui.add(egui::TextEdit::singleline(&mut lr.custom_sdk).hint_text("/path/to/flutter").desired_width(300.0));
         if ui.button("Browse…").clicked() {
-            if let Some(d) = rfd::FileDialog::new().set_title("Choose the Flutter SDK folder").pick_folder() {
+            if let Some(d) = crate::file_dialog::FileDialog::new().set_title("Choose the Flutter SDK folder").pick_folder() {
                 lr.custom_sdk = d.display().to_string();
                 lr.refresh_detection();
             }
@@ -2031,7 +2031,7 @@ fn export_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
             ui.label("Project folder");
             ui.add(egui::TextEdit::singleline(&mut lr.export_dir).desired_width(420.0));
             if ui.button("Browse…").clicked() {
-                if let Some(d) = rfd::FileDialog::new().set_title("Choose where Local Run exports the project").pick_folder() {
+                if let Some(d) = crate::file_dialog::FileDialog::new().set_title("Choose where Local Run exports the project").pick_folder() {
                     lr.export_dir = d.display().to_string();
                 }
             }
