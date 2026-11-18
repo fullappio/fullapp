@@ -1,32 +1,75 @@
-# Props par type (phase 4, fin) : inventaire et étape de format 4
+# Props par type (fin de la phase 4) : mémoire et format 5
 
-Préparation du point 3 de la fin de la phase 4 (`PLAN_MIGRATION.md`, « Étape suivante, séparée : supprimer le `Props`
-commun en mémoire ») : à faire **après** la fusion de `fusion-ab` (suppression de `render.rs`, `extra.rs`,
-`layout/legacy/`, gros lecteurs de `Props`). Ce document ne change rien au code ; les deux mesures qu'il cite sont des
-tests ignorés de `src/baseline.rs`.
+Point 3 de la fin de la phase 4 (`PLAN_MIGRATION.md`, « supprimer le `Props` commun en mémoire »), fait après la
+fusion de `fusion-ab` (ancien dessin du canevas supprimé). Deux étapes :
 
-## Mesures de départ (18/11, `main` 4e6f0fd + phase4-fin)
+- **A, en mémoire** (`65a85f9`) : les groupes de `Props` propres à certains types (`form`, `chips`, `data_table`,
+  `tab_bar`, `list_tile`, `shader`, `button`, `text_field`, `list_view`, `page_view`, `container`) sont des
+  `model::Own<T>` : absents (8 o) tant que le widget garde leurs défauts, alloués à la première écriture. Lecture par
+  `Deref` vers les défauts du groupe, écriture par `DerefMut` : les accès existants (`p.form.check_color`) ne changent
+  pas ; enregistrés et comparés comme le groupe entier, comme avant (fichiers, export, vue de l'agent identiques).
+- **B, les champs de chaque type et le format 5** (`f370307`, renuméroté à la fusion de `main` qui avait pris le
+  format 4 pour la PaginatedDataTable) : le registre dit les champs stockés de chaque type, un widget ne garde que ceux-là.
 
-`cargo test widget_weight -- --ignored --nocapture` (mémoire : octets alloués en copiant les arbres de widgets, plus
-le `Node` des racines ; fichier : arbres compacts du format 3, JSON indenté) :
+Les champs plats (`text`, `hint`, `options`, `spec`…) restent dans `Props` ; vides hors de leurs types, ils
+n'allouent rien. La variante « props par nom Flutter » (`BTreeMap<&str, Value>`) n'a pas été retenue : elle réécrit
+chaque lecture de `n.props.<champ>` ; elle peut se faire type par type sur cette base.
 
-`size_of::<Node>()` = 5 096 o, dont `size_of::<Props>()` = 4 024 o, réservés dans chaque widget quel que soit son type.
-Groupes de `Props` (en ligne) : form 800 o, chips 528, data_table 352, tab_bar 328, list_tile 288, shader 256,
-button 232, text_field 144, list_view 128, page_view 120, opacity 104, container 72, carousel 28 : 3,4 Ko sur 4 Ko.
+## Les champs d'un type (`widgets::own_fields`)
 
-| projet | widgets | mémoire par widget | fichier par widget |
-|---|---|---|---|
-| kitchen_sink | 153 | 6 700 o | 454 o |
-| ai_small | 12 | 6 980 o | 616 o |
-| medica | 1 155 | 6 139 o | 1 777 o |
-| online_actions | 33 | 7 901 o | 822 o |
-| rendez_vous | 135 | 6 226 o | 1 153 o |
-| tasks | 19 | 6 893 o | 699 o |
-| tiny | 3 | 10 354 o | 684 o |
-| travel_app | 86 | 6 355 o | 1 019 o |
-| vocostar | 484 | 6 701 o | 438 o |
+- communs à tous (`widgets::COMMON_FIELDS`) : `bindings`, `widget_theme`, `width(_mode)`, `height(_mode)`, `padding`,
+  `flex`, `flexible`, `visible`, `visible_if`, `responsive_visibility`, `opacity`, `show_in_builder` ; entrées de spec
+  communes (`COMMON_SPEC`) : `align_self`, `width_unit`, `height_unit` ;
+- ceux de ses props du registre (`PropSpec::fields`), ses lignes de spec (`WidgetSpec::rows`), et ce qu'un widget neuf
+  du type pose ;
+- `WidgetSpec::stored` : les champs que son code lit sans prop du registre, trouvés par les tests ci-dessous :
+  Chart `hint` (type d'un ancien graphique), LottieAnimation et RiveAnimation `label` (chemin d'un ancien projet),
+  CountController `limit`, `min`, `max` (anciennes limites), Image et CircleImage `image_seed` (photo d'exemple sans
+  chemin), et les champs que les conversions faites à l'ouverture (`extra::upgrade_*`) lisent : RichText `options`,
+  `color`, `style`, TabBar et PaginatedDataTable `options`, SlidableListTile `icon`, `color`.
 
-## Inventaire des champs par type
+## Étape de format 5
+
+`PROJECT_FORMAT = 5`. À la lecture d'un fichier de format 1 à 4 (`model::upgrade_keeping_trees`, après l'étape 4 des
+tables) : `storage::strip_foreign_props` sur chaque widget, un champ d'un autre type prend la valeur d'un widget neuf
+de son type, une entrée de spec d'un autre type part. À l'écriture (`storage::compact_own_with`) et dans la vue de
+l'agent (`agent_props`), même règle : un widget n'écrit et ne montre que ses champs. Aucun défaut ne change
+(`golden/templates/` identique).
+
+Tests (`src/widgets/stored_tests.rs`) :
+- `a_kind_reads_only_its_own_fields` : sur des widgets de chaque type (neuf et ceux des projets de test), chaque champ
+  et entrée de spec qui n'est pas au type, mis aux valeurs des fichiers de test ou à une valeur faite de la sienne,
+  ne change ni le code exporté, ni les diagnostics, ni les props du registre, ni la mise en page (boîtes et peinture du
+  moteur exact) ; `painted_parts_read_their_kinds_fields` pour ce que `paint_part` lit au dessin ;
+  `module_reads` (ignoré) : lecture statique des modules, revue à la main ;
+- `the_props_step_changes_nothing_the_app_shows` : chaque fichier de `golden/projects`, `golden/format2`,
+  `golden/format3` et `golden/format4` lu avec et sans l'étape donne le même export (tous les fichiers) et, widget
+  par widget, les mêmes champs communs, code, diagnostics, props du registre et mise en page ; réenregistré, il se
+  relit à l'identique et deux enregistrements donnent les mêmes octets ;
+- `format_3_and_4_files_open_as_the_files_they_were_saved_from` (témoins enregistrés par la version précédente) ;
+- `old_fields_read_when_opening_survive_the_format_step` : un projet de format 1 aux onglets, spans, colonnes et action
+  de tuile rangés dans les anciens champs les retrouve à l'ouverture ;
+- `widgets_read_hold_only_their_kinds_fields` : après lecture, aucun widget ne garde un champ d'un autre type ni n'a
+  un groupe qui n'est pas le sien alloué.
+
+## Mesures (`cargo test widget_weight -- --ignored --nocapture`, `format_2_sizes`)
+
+`size_of::<Props>()` : 4 024 o → 864 o ; `size_of::<Node>()` : 5 096 o → 1 936 o.
+
+| projet | widgets | mémoire par widget avant → après | fichier par widget avant → après | fichier enregistré avant → après |
+|---|---|---|---|---|
+| ai_small | 12 | 6 980 → 2 401 o | 616 → 457 o | 18 → 16 Ko |
+| medica | 1 155 | 6 139 → 2 050 o | 1 777 → 715 o | 2 356 → 977 Ko |
+| rendez_vous | 135 | 6 226 → 2 082 o | 1 153 → 348 o | 197 → 73 Ko |
+| tasks | 19 | 6 893 → 2 340 o | 699 → 225 o | 28 → 17 Ko |
+| tiny | 3 | 10 354 → 4 193 o | 684 → 684 o | 12 → 12 Ko |
+| travel_app | 86 | 6 355 → 2 130 o | 1 019 → 339 o | 120 → 51 Ko |
+| vocostar | 484 | 6 701 → 2 384 o | 438 → 437 o | 298 → 297 Ko |
+
+(Avant : `main` 4e6f0fd, format 3 ; le kitchen_sink et online_actions ont changé entre-temps par d'autres chantiers.)
+Le reste d'un widget en mémoire est surtout hors de `Props` (`Node` : inspecteur, flux d'actions, animations).
+
+## Inventaire de départ (avant l'étape)
 
 `cargo test props_inventory -- --ignored --nocapture` : pour chaque type, le nombre de champs stockés de ses props du
 registre (`PropSpec::fields`), ses lignes de spec (`WidgetSpec::rows`), puis les champs que les projets de test et un
@@ -147,52 +190,6 @@ Premières lectures de la colonne « à attribuer » (à confirmer dans le code 
 - `max_lines` (TextField), `max` (CountController, Transform), `columns`, `fill`, `radius` (tableaux), `style`
   (SlidableListTile, depuis le format 3), `border_*`/`radius` (PinCode, Signature) : lus par leur code, à déclarer.
 
-## Conception
 
-### En mémoire
-
-`Props` garde seulement ce qui est commun à tous les widgets (les champs « communs » ci-dessus, lus par les
-enveloppes de `Gen::node`, le canevas et le panneau commun). Tout le reste devient la part propre au type, que le
-registre décrit :
-
-- `WidgetSpec::stored` : les champs et groupes stockés du type (dérivés de `PropSpec::fields` et `rows`, plus les champs
-  propres déclarés, comme `image_seed`). Un test vérifie que chaque champ couvert par une prop du type y est.
-- Chaque groupe (`form`, `chips`, `data_table`, `tab_bar`, `list_tile`, `shader`, `button`, `text_field`, `list_view`,
-  `page_view`, `container`, `carousel`, `scroll`) devient un `Own<T>` : absent (`None`, 8 o) tant que le widget garde le
-  défaut, alloué au premier changement. La lecture passe par `Deref` vers le défaut (`p.form.check_color` ne change
-  pas), l'écriture par `DerefMut` (`p.form.check_color = …`, `&mut p.form` vers un éditeur). Les milliers d'accès
-  existants restent donc tels quels ; seuls les types des champs et `Props::default` changent.
-- Un widget n'a jamais de groupe qui n'appartient pas à son type : la lecture d'un fichier les enlève (étape 4), et
-  `commands` / l'agent ne peuvent écrire que les props du type (déjà le cas par le registre).
-
-Gain attendu : `Props` en ligne passe d'environ 4 Ko à moins de 700 o (13 groupes × 8 o au lieu de 3,4 Ko), un Text de
-≈ 6,5 Ko à ≈ 1,5 Ko en mémoire. Les champs plats propres à quelques types (`text`, `hint`, `options`, `custom_args`,
-`spec`…) restent en ligne mais vides (sans allocation) hors de leurs types ; ils passeront dans la part propre dans un
-second temps si la mesure le justifie.
-
-Variante écartée pour cette étape : props en `BTreeMap<&str, Value>` par nom Flutter (conception de la phase 3). Elle
-réécrit chaque lecture de `n.props.<champ>` (≈ 4 000 accès dans ≈ 90 fichiers, avant la suppression de l'ancien
-dessin) en lecture typée par le registre ; elle se fait mieux type par type, sur la base de la présente étape.
-
-### Étape de format 4
-
-`PROJECT_FORMAT = 4`, sur le modèle du format 3 (`model::upgrade_keeping_trees`, une étape par format sur le JSON tel
-qu'enregistré, avant de remplir les arbres) :
-
-1. `upgrade_to_format_4`, appliquée à chaque widget (`storage::each_widget`) d'un fichier de format 1 à 3 : enlève de
-   `props` les champs et groupes qui ne sont ni communs ni dans `WidgetSpec::stored` du type.
-2. Écriture : inchangée (compacte, format 2), mais un widget n'écrit plus que ses champs ; `golden/templates/` ne bouge
-   pas (aucun défaut ne change ; s'il le fallait, l'étape écrirait l'ancien défaut d'abord).
-3. Un fichier de format 4 relu par une version précédente est refusé (« format plus récent ») : déjà en place.
-
-### Vérifications (porte 6 et règles)
-
-- Chaque projet de `golden/projects/` (format 1), `golden/format2/*.json` et un fichier de format 3 enregistré par la
-  version actuelle (`golden/format3/…`, à ajouter avant l'étape) : ouvert, puis enregistré au format 4, puis relu,
-  donne le même projet (égalité de `Project`) et les mêmes octets au second enregistrement.
-- « Le même projet » qu'avant l'étape : pour chaque widget, la valeur de chaque prop du registre (`PropSpec::get`) et
-  chaque champ commun sont identiques avant et après l'étape ; T5 identique (l'export ne lit aucun reste) ; signatures
-  de panneaux T4 identiques ; boîtes T6 et `layout::dump` des projets de test identiques.
-- La vue de l'agent (`compact_node`) ne montre plus les restes : les tests de relecture de l'agent
-  (`compact_widgets_read_back_the_same`…) passent sans changement.
-- Mesures `widget_weight` avant / après dans le plan.
+Ces premières lectures ont été tranchées par les tests de l'étape (ci-dessus) : ce que le code d'un type lit est à lui
+(par une prop du registre, une ligne de spec, un widget neuf ou `stored`) ; le reste n'était lu par rien et part.

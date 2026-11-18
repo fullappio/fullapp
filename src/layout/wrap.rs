@@ -1,4 +1,4 @@
-//! The common wrappers of `Gen::node_inner` (codegen.rs:480-623), in the same order from the outside in
+//! The common wrappers of `Gen::node_inner` (codegen/tree.rs), in the same order from the outside in
 //! (conception § 3.5): backend query, `FFAnimatedWidget`, opacity, `KeyedSubtree`, `Semantics` (proxies), visibility,
 //! `Expanded` / `Flexible` (parent data), a size bound to a variable (`SizedBox`), the tap wrapper (proxy), the
 //! widget's own `Align`, its `Padding`, then the widget (`spec.build`).
