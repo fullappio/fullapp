@@ -1220,7 +1220,6 @@ mod tests {
         let device = device(size);
         let mut rt = crate::canvas::editor_runtime(project);
         rt.text_scale = Some(1.0);
-        rt.exact_canvas |= exact;
         let mut textures: HashMap<egui::TextureId, egui::ColorImage> = HashMap::new();
         let mut last = None;
         // Fonts set in one pass apply from the next.
@@ -1552,8 +1551,8 @@ mod tests {
         "slider", "rating_bar", "count_controller", "choice_chips", "checkbox_group", "text_field", "drop_down", "credit_card_form", "signature"];
 
     /// The canvas draws emoji in colour with the platform's emoji font (the system's, else google_fonts' Noto Color
-    /// Emoji), as the app does: the Language Selector's flag (it was a grey mark with the country's letters) in both
-    /// renderers, and a Text's emoji in the exact one (the old one draws texts with egui).
+    /// Emoji), as the app does: the Language Selector's flag (it was a grey mark with the country's letters) and a
+    /// Text's emoji.
     #[test]
     fn emoji_and_flags_are_drawn_in_colour() {
         // The pixels of a saturated red, blue and yellow (the Union Jack's red and blue, the emoji's yellow).
@@ -1567,12 +1566,12 @@ mod tests {
             }
             n
         };
-        let draw = |root: Node, exact: bool| {
+        let draw = |root: Node| {
             let mut project = Project::blank("Emoji");
             project.pages[0].app_bar = None;
             project.pages[0].safe_area = false;
             project.pages[0].root = layout(Kind::Column, vec![root], |_| {});
-            count(&render_with(&project, &project.pages[0], [240.0, 120.0], exact).0)
+            count(&render(&project, &project.pages[0], [240.0, 120.0]))
         };
         let selector = |hide: &str| {
             let mut n = Node::new(Kind::LanguageSelector);
@@ -1580,14 +1579,12 @@ mod tests {
             n.props.spec.insert("hide_flags".into(), hide.into());
             n
         };
-        for exact in [false, true] {
-            let [red, blue, _] = draw(selector("false"), exact);
-            assert!(red > 40 && blue > 40, "exact {exact}: the flag's red {red} and blue {blue}");
-            assert_eq!(draw(selector("true"), exact)[..2], [0, 0], "exact {exact}: no flag");
-        }
-        let [_, _, yellow] = draw(text("Party \u{1F389}\u{1F600}", "Title Large"), true);
+        let [red, blue, _] = draw(selector("false"));
+        assert!(red > 40 && blue > 40, "the flag's red {red} and blue {blue}");
+        assert_eq!(draw(selector("true"))[..2], [0, 0], "no flag");
+        let [_, _, yellow] = draw(text("Party \u{1F389}\u{1F600}", "Title Large"));
         assert!(yellow > 40, "the emoji's yellow {yellow}");
-        assert_eq!(draw(text("Party", "Title Large"), true)[2], 0);
+        assert_eq!(draw(text("Party", "Title Large"))[2], 0);
     }
 
     #[test]
