@@ -48,7 +48,7 @@ static PANEL: [Row; 4] = [
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
     let p = &n.props;
-    let f = &p.form;
+    let f = p.form();
     let line = super::divider::line_box(cx, n, false);
     let centered = compose::center(&mut cx.tree, Some(line));
     let divider = compose::sized_box(&mut cx.tree, Some(f.line_width.unwrap_or(16.0) as f64), None, Some(centered));
@@ -59,12 +59,12 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 /// `SizedBox(height: …, child: VerticalDivider(width: …, thickness: …, color: …))`.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let f = &p.form;
+    let f = p.form();
     let divider = styled(p, "VerticalDivider", "StyledVerticalDivider", |mut divider| {
         if let Some(w) = f.line_width { divider = divider.arg("width", format!("{w:.1}")); }
         if let Some(v) = f.indent { divider = divider.arg("indent", format!("{v:.1}")); }
         if let Some(v) = f.end_indent { divider = divider.arg("endIndent", format!("{v:.1}")); }
-        divider.arg("thickness", format!("{:.1}", g.number(p, "border_width", p.border_width))).arg("color", g.bound_color(p, "color", &p.color))
+        divider.arg("thickness", format!("{:.1}", g.number(p, "border_width", p.border_width()))).arg("color", g.bound_color(p, "color", p.color()))
     });
     Call::new("SizedBox").one_line().arg("height", format!("{:.1}", g.number(p, "height", p.height))).child_inline(divider)
 }
@@ -92,7 +92,7 @@ mod tests {
         let set = serde_json::json!({ "lineWidth": 20, "indent": 4, "height": 60, "color": "Primary" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.form.line_width, n.props.form.indent, n.props.height, n.props.width), (Some(20.0), Some(4.0), 60.0, 2.0));
+        assert_eq!((n.props.form().line_width, n.props.form().indent, n.props.height, n.props.width), (Some(20.0), Some(4.0), 60.0, 2.0));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("SizedBox(height: 60.0, child: VerticalDivider(width: 20.0, indent: 4.0, thickness: 2.0, color: FlutterFlowTheme.of(context).primary)),"), "{code}");
     }

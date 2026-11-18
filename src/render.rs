@@ -326,7 +326,7 @@ impl<'a> Renderer<'a> {
     }
 
     /// A property-sheet colour (widget_specs), its default when unset.
-    pub fn sc(&self, p: &Props, k: Kind, key: &str) -> Color32 {
+    pub fn sc(&self, p: &WidgetProps, k: Kind, key: &str) -> Color32 {
         self.color(&crate::widget_specs::color(p, k, key))
     }
 
@@ -362,8 +362,8 @@ impl<'a> Renderer<'a> {
     }
 
     /// "Preview in UI Builder" of … Disable Options: the disabled colour in `slot` when it is set.
-    pub(crate) fn preview_disabled(&self, p: &Props, slot: usize) -> Option<Color32> {
-        let f = &p.form;
+    pub(crate) fn preview_disabled(&self, p: &WidgetProps, slot: usize) -> Option<Color32> {
+        let f = p.form();
         (f.disable_options && f.disable_preview && f.disabled_colors[slot] != ColorRef::None).then(|| self.color(&f.disabled_colors[slot]))
     }
 
@@ -457,7 +457,7 @@ impl<'a> Renderer<'a> {
             }
             Hint::Corners => vec2(wf, 17.0 * s),
             Hint::Grid => vec2(wf, (129.0 * 2.0 + 12.0) * s),
-            Hint::Lines(_, _, _) if n.kind == Kind::AspectRatio => vec2(wf, wf / n.props.aspect.max(0.1)),
+            Hint::Lines(_, _, _) if n.kind == Kind::AspectRatio => vec2(wf, wf / n.props.aspect().max(0.1)),
             Hint::Lines(..) => Vec2::splat(100.0 * s),
         })
     }

@@ -34,18 +34,18 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 static PROPS: [PropSpec; 6] = [
     PropSpec { name: "sigmaX", label: "Sigma X", ty: PropType::Number, optional: false, help: "ImageFilter.blur's horizontal sigma", binding: Some("value"), fields: &["value"],
-        get: |p| json!(p.value), set: |p, v| { p.value = from("sigmaX", v)?; Ok(()) } },
+        get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("sigmaX", v)?; Ok(()) } },
     PropSpec { name: "sigmaY", label: "Sigma Y", ty: PropType::Number, optional: true, help: "the vertical sigma; null: sigmaX (its variable too)", binding: Some("sigma_y"), fields: &["form.sigma_y"],
-        get: |p| json!(p.form.sigma_y), set: |p, v| { p.form.sigma_y = from("sigmaY", v)?; Ok(()) } },
+        get: |p| json!(p.form().sigma_y), set: |p, v| { p.form_mut().sigma_y = from("sigmaY", v)?; Ok(()) } },
     PropSpec { name: "applyBlur", label: "Should Apply Blur", ty: PropType::Bool, optional: false, help: "false: the child isn't blurred; from a variable, the filter's enabled", binding: Some("apply_blur"), fields: &["form.apply_blur"],
-        get: |p| json!(p.form.apply_blur), set: |p, v| { p.form.apply_blur = from("applyBlur", v)?; Ok(()) } },
+        get: |p| json!(p.form().apply_blur), set: |p, v| { p.form_mut().apply_blur = from("applyBlur", v)?; Ok(()) } },
     PropSpec { name: "backdrop", label: "Backdrop", ty: PropType::Bool, optional: false, help: "blur what is behind the widget (BackdropFilter) instead of its child", binding: None, fields: &["form.backdrop"],
-        get: |p| json!(p.form.backdrop), set: |p, v| { p.form.backdrop = from("backdrop", v)?; Ok(()) } },
+        get: |p| json!(p.form().backdrop), set: |p, v| { p.form_mut().backdrop = from("backdrop", v)?; Ok(()) } },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "the corners of the backdrop's ClipRRect (shown with Backdrop)", binding: Some("radius"), fields: &["radius"],
-        get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
+        get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) } },
     // Not `color`: the stored `color` (a text's colour) is another field, as for Container.
     PropSpec { name: "fillColor", label: "Color", ty: PropType::Color, optional: true, help: "the tint over the backdrop (its Container's color; shown with Backdrop)", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
 ];
 
 /// The Blur Properties section (right/blur): Sigma X ⚙ | Sigma Y ⚙, Should Apply Blur ⚙, Backdrop; with Backdrop, the
@@ -56,7 +56,9 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
-    let (value, f) = (&mut p.value, &mut p.form);
+    // Edited as copies (several of the kind's values at once), written back when changed.
+    let (mut value_v, mut form_v) = (p.value(), p.form().clone());
+    let (value, f) = (&mut value_v, &mut form_v);
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Sigma X", id, "value", VarType::Double, bindings, choices, |ui| { value_box(ui, ("blur-x", id), value); });
         let mut y = f.sigma_y.unwrap_or(*value);
@@ -64,12 +66,18 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
     crate::bindings::row_inline(ui, "Should Apply Blur", id, "apply_blur", VarType::Boolean, bindings, choices, |ui| { toggle(ui, &mut f.apply_blur); });
     switch_line(ui, "Backdrop", false, &mut f.backdrop);
-    if f.backdrop {
-        let (radius, fill) = (&mut p.radius, &mut p.fill);
+    let backdrop = f.backdrop;
+    if value_v != p.value() { *p.value_mut() = value_v; }
+    if form_v != *p.form() { *p.form_mut() = form_v; }
+    if backdrop {
+        let (mut radius_v, mut fill_v) = (p.radius(), p.fill().clone());
+        let (radius, fill) = (&mut radius_v, &mut fill_v);
         ui.columns(2, |cols| {
             crate::bindings::row_keyed(&mut cols[0], "Border Radius", id, "radius", VarType::Double, bindings, choices, |ui| { value_box(ui, ("blur-radius", id), radius); });
             crate::bindings::row_keyed(&mut cols[1], "Color", id, "fill", VarType::Color, bindings, choices, |ui| color_chip(ui, ("blur-fill", id), fill, theme, ColorRef::None));
         });
+        if radius_v != p.radius() { *p.radius_mut() = radius_v; }
+        if fill_v != *p.fill() { *p.fill_mut() = fill_v; }
     }
 }
 
@@ -80,7 +88,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     // Should Apply Blur from a variable (its ⚙): the filter is there, `enabled` by the variable.
     let enabled = crate::bindings::dart_value(g.project, p, "apply_blur");
-    if !p.form.apply_blur && enabled.is_none() {
+    if !p.form().apply_blur && enabled.is_none() {
         // The child as it is, as one expression: `[child][0],` (`const SizedBox()` without one).
         let child = g.block(ind + 1, |g, at| match n.children.first() {
             Some(c) => g.node(c, at),
@@ -89,25 +97,25 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         return Call::picked(child, "0".into());
     }
     // Sigma Y: its own value or variable, else Sigma X's (its variable too).
-    let sigma_x = g.number(p, "value", p.value).to_string();
-    let sigma_x = if p.bindings.contains_key("value") { sigma_x } else { format!("{:.1}", p.value) };
-    let sigma_y = match (crate::bindings::dart_value(g.project, p, "sigma_y"), p.form.sigma_y) {
+    let sigma_x = g.number(p, "value", p.value()).to_string();
+    let sigma_x = if p.bindings.contains_key("value") { sigma_x } else { format!("{:.1}", p.value()) };
+    let sigma_y = match (crate::bindings::dart_value(g.project, p, "sigma_y"), p.form().sigma_y) {
         (Some(v), _) => format!("({v}).toDouble()"),
         (None, Some(y)) => format!("{y:.1}"),
         (None, None) => sigma_x.clone(),
     };
     let blur = format!("ImageFilter.blur(sigmaX: {sigma_x}, sigmaY: {sigma_y})");
-    if !p.form.backdrop {
+    if !p.form().backdrop {
         // Should Apply Blur without Backdrop: the child itself is blurred.
         let c = Call::new("ImageFiltered");
         let c = match &enabled { Some(e) => c.inline(format!("enabled: {e}")), None => c };
         return c.inline(format!("imageFilter: {blur}")).children(g.one_child_block(n, ind));
     }
-    let tint = Call::new("Container").inline(format!("color: {}", g.bound_color(p, "fill", &p.fill))).children(g.one_child_block(n, ind + 1));
+    let tint = Call::new("Container").inline(format!("color: {}", g.bound_color(p, "fill", p.fill()))).children(g.one_child_block(n, ind + 1));
     let filter = Call::new("BackdropFilter");
     let filter = match &enabled { Some(e) => filter.arg("enabled", e.clone()), None => filter };
     let filter = filter.arg("filter", blur).arg_call("child", tint);
-    Call::new("ClipRRect").inline(format!("borderRadius: BorderRadius.circular({:.1})", g.number(p, "radius", p.radius))).child_open(filter)
+    Call::new("ClipRRect").inline(format!("borderRadius: BorderRadius.circular({:.1})", g.number(p, "radius", p.radius()))).child_open(filter)
 }
 
 /// Blur as the export writes it: off, the child itself (no box of its own); without Backdrop,
@@ -118,16 +126,16 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::tree::Paint;
     let p = &n.props;
     let child = super::aspect_ratio::one_child(cx, n);
-    if !p.form.apply_blur && !p.bindings.contains_key("apply_blur") {
+    if !p.form().apply_blur && !p.bindings.contains_key("apply_blur") {
         return child;
     }
-    if !p.form.backdrop {
+    if !p.form().backdrop {
         return compose::proxy(&mut cx.tree, Paint::None, Some(child), "ImageFiltered");
     }
-    let fill = cx.color(&p.fill);
+    let fill = cx.color(p.fill());
     let tint = compose::container(&mut cx.tree, compose::ContainerSpec { color: Some(fill), child: Some(child), ..Default::default() });
     let filter = compose::proxy(&mut cx.tree, Paint::None, Some(tint), "BackdropFilter");
-    compose::proxy(&mut cx.tree, Paint::Clip { radius: Some([p.radius as f64; 4]), oval: false }, Some(filter), "ClipRRect")
+    compose::proxy(&mut cx.tree, Paint::Clip { radius: Some([p.radius() as f64; 4]), oval: false }, Some(filter), "ClipRRect")
 }
 
 #[cfg(test)]
@@ -152,7 +160,7 @@ mod tests {
         let mut p = Project::blank("Blur");
         let mut blur = Node::new(Kind::Blur);
         let mut text = Node::new(Kind::Text);
-        text.props.text = "Behind".into();
+        *text.props.text_mut() = "Behind".into();
         blur.children.push(text);
         let id = blur.id;
         p.pages[0].root.children.push(blur);
@@ -168,7 +176,7 @@ mod tests {
 ";
         assert!(code.contains(expected), "{code}");
         let stored = &p.pages[0].root.find(id).unwrap().props;
-        assert_eq!((stored.value, stored.form.sigma_y, stored.radius, &stored.fill), (8.0, Some(2.0), 6.0, &ColorRef::theme("Primary")));
+        assert_eq!((stored.value(), stored.form().sigma_y, stored.radius(), stored.fill()), (8.0, Some(2.0), 6.0, &ColorRef::theme("Primary")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["sigmaX"], &view["props"]["sigmaY"], &view["props"]["backdrop"]), (&json!(8.0), &json!(2.0), &json!(true)));
         assert!(!view["props"].as_object().unwrap().contains_key("form") && !view["props"].as_object().unwrap().contains_key("value"), "{view}");
@@ -185,7 +193,7 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
         p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
         let mut blur = Node::new(Kind::Blur);
-        blur.props.form.apply_blur = false;
+        blur.props.form_mut().apply_blur = false;
         blur.props.bindings.insert("value".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": "Double" })).unwrap());
         blur.props.bindings.insert("apply_blur".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.push(blur);

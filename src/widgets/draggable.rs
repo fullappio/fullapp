@@ -148,7 +148,7 @@ mod tests {
         let id = drag.id;
         for t in ["Card", "Ghost", "Flying"] {
             let mut c = Node::new(Kind::Text);
-            c.props.text = t.into();
+            *c.props.text_mut() = t.into();
             drag.children.push(c);
         }
         p.pages[0].root.children.push(drag);

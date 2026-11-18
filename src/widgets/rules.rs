@@ -71,7 +71,7 @@ pub fn missing_action(n: &Node, page: &str) -> Option<(u8, String)> {
 /// scrollable primary Column, or a list or grid whose Additional Properties set Primary.
 pub fn is_primary_scroll(n: &Node) -> bool {
     match n.kind {
-        Kind::Column => n.props.scroll.scrollable && n.props.scroll.primary,
+        Kind::Column => n.props.scroll().scrollable && n.props.scroll().primary,
         Kind::ListView | Kind::GridView => n.inspector.widget_fields.get("primary").is_some_and(|input| input.value == "true"),
         _ => false,
     }

@@ -33,29 +33,29 @@ static PROPS: [PropSpec; 9] = [
     // Not `value`: Flutter's name for the starting rating.
     PropSpec { name: "initialRating", label: "Initial Rating", ty: PropType::Number, optional: false,
         help: "the rating at the start (and in the editor) when it has no variable; the page then keeps the person's rating",
-        binding: Some("value"), fields: &["value"], get: |p| json!(p.value), set: |p, v| { p.value = from("initialRating", v)?; Ok(()) } },
+        binding: Some("value"), fields: &["value"], get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("initialRating", v)?; Ok(()) } },
     PropSpec { name: "ignoreGestures", label: "Interactive", ty: PropType::Bool, optional: false, help: "the panel's Interactive turned off: the rating can't be changed",
-        binding: None, fields: &["form.interactive"], get: |p| json!(!p.form.interactive), set: |p, v| { p.form.interactive = !from::<bool>("ignoreGestures", v)?; Ok(()) } },
+        binding: None, fields: &["form.interactive"], get: |p| json!(!p.form().interactive), set: |p, v| { p.form_mut().interactive = !from::<bool>("ignoreGestures", v)?; Ok(()) } },
     // Not `max`: the stored `max` holds the icon count here.
     PropSpec { name: "itemCount", label: "Icon Count", ty: PropType::Integer, optional: false, help: "how many icons", binding: Some("max"), fields: &["max"],
-        get: |p| value::whole(p.max), set: |p, v| { p.max = from("itemCount", v)?; Ok(()) } },
+        get: |p| value::whole(p.max()), set: |p, v| { *p.max_mut() = from("itemCount", v)?; Ok(()) } },
     PropSpec { name: "itemSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "each icon's size", binding: Some("icon_size"), fields: &["icon_size"],
-        get: |p| json!(p.icon_size), set: |p, v| { p.icon_size = from("itemSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("itemSize", v)?; Ok(()) } },
     PropSpec { name: "icon", label: "Icon Selector", ty: PropType::Text, optional: false, help: "empty for star_rounded; else as an Icon's icon: a Material icon's name (\"arrow_back\"), \"fa:<name>\" for Font Awesome, or a project icon as the icon picker writes it",
-        binding: None, fields: &["icon"], get: |p| json!(p.icon), set: |p, v| { p.icon = from("icon", v)?; Ok(()) } },
+        binding: None, fields: &["icon"], get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
     // Not `color`: the stored `color` is this widget's rated colour.
     PropSpec { name: "ratedColor", label: "Rated Color", ty: PropType::Color, optional: true, help: "the rated icons (and the glow)", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("ratedColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("ratedColor", v)?; Ok(()) } },
     PropSpec { name: "unratedColor", label: "Unrated Color", ty: PropType::Color, optional: true, help: "", binding: Some("unrated_color"), fields: &["form.unrated_color"],
-        get: |p| color_value(&p.form.unrated_color), set: |p, v| { p.form.unrated_color = color_from("unratedColor", v)?; Ok(()) } },
+        get: |p| color_value(&p.form().unrated_color), set: |p, v| { p.form_mut().unrated_color = color_from("unratedColor", v)?; Ok(()) } },
     // Not `padding`: the stored `padding` is around the widget.
     PropSpec { name: "itemPadding", label: "Icon Padding", ty: PropType::Object, optional: false, help: "around each icon: [start, top, end, bottom]", binding: None, fields: &["form.icon_padding"],
-        get: |p| json!(p.form.icon_padding), set: |p, v| { p.form.icon_padding = from("itemPadding", v)?; Ok(()) } },
+        get: |p| json!(p.form().icon_padding), set: |p, v| { p.form_mut().icon_padding = from("itemPadding", v)?; Ok(()) } },
     PropSpec { name: "direction", label: "Axis", ty: PropType::Choice(DIRECTIONS), optional: false, help: "", binding: None, fields: &["form.vertical"],
-        get: |p| json!(DIRECTIONS[usize::from(p.form.vertical)]),
+        get: |p| json!(DIRECTIONS[usize::from(p.form().vertical)]),
         set: |p, v| {
             let s: String = from("direction", v)?;
-            p.form.vertical = match s.as_str() { "horizontal" => false, "vertical" => true, _ => return Err(format!("\"direction\" is one of {}", DIRECTIONS.join(", "))) };
+            p.form_mut().vertical = match s.as_str() { "horizontal" => false, "vertical" => true, _ => return Err(format!("\"direction\" is one of {}", DIRECTIONS.join(", "))) };
             Ok(())
         } },
 ];
@@ -71,12 +71,12 @@ static PANEL: [Row; 7] = [
         Cell::bound("Rated Color", "color", VarType::Color, Editor::Color("ratedColor", "rc", "")),
         Cell::bound("Unrated Color", "unrated_color", VarType::Color, Editor::Color("unratedColor", "ruc", "")),
     ]),
-    Row::Editor(Editor::Custom(|ui, ctx| crate::right::padding_editor_labeled(ui, Some("Icon\nPadding"), &mut ctx.props.form.icon_padding, ctx.spacing_tokens))),
+    Row::Editor(Editor::Custom(|ui, ctx| crate::right::padding_editor_labeled(ui, Some("Icon\nPadding"), &mut ctx.props.form_mut().icon_padding, ctx.spacing_tokens))),
     Row::Labeled("Axis", "", Editor::Choice("direction", &[("Horizontal", "horizontal"), ("Vertical", "vertical")])),
 ];
 
 fn interactive(ui: &mut Ui, ctx: &mut PanelCtx) {
-    switch_line(ui, "Interactive", false, &mut ctx.props.form.interactive);
+    switch_line(ui, "Interactive", false, &mut ctx.props.form_mut().interactive);
 }
 
 /// Icon Count ⚙ (a whole number, at least 1) | Icon Size ⚙.
@@ -84,30 +84,33 @@ fn count_size(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let (max, icon_size) = (&mut p.max, &mut p.icon_size);
+    // Edited as copies (two of the kind's values at once), written back when changed.
+    let (mut max, mut icon_size) = (p.max(), p.icon_size());
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Icon Count", id, "max", VarType::Integer, b, ch, |ui| {
             let mut count = max.round() as i64;
-            if number_box(ui, ("rb-count", id), &mut count) { *max = count.max(1) as f32; }
+            if number_box(ui, ("rb-count", id), &mut count) { max = count.max(1) as f32; }
         });
-        crate::bindings::row_keyed(&mut cols[1], "Icon Size", id, "icon_size", VarType::Double, b, ch, |ui| { number_box(ui, ("rb-size", id), icon_size); });
+        crate::bindings::row_keyed(&mut cols[1], "Icon Size", id, "icon_size", VarType::Double, b, ch, |ui| { number_box(ui, ("rb-size", id), &mut icon_size); });
     });
+    if max != p.max() { *p.max_mut() = max; }
+    if icon_size != p.icon_size() { *p.icon_size_mut() = icon_size; }
 }
 
 /// The icon picker, showing the star while no icon is chosen.
 fn icon_selector(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    let mut glyph = if p.icon.is_empty() { "star_rounded".to_string() } else { p.icon.clone() };
-    if crate::icon_picker::button(ui, ("rating-icon", ctx.id), &mut glyph, ctx.custom_icons) { p.icon = glyph; }
+    let mut glyph = if p.icon().is_empty() { "star_rounded".to_string() } else { p.icon().clone() };
+    if crate::icon_picker::button(ui, ("rating-icon", ctx.id), &mut glyph, ctx.custom_icons) { *p.icon_mut() = glyph; }
 }
 
 /// RatingBar.builder on one line (right/ratingbar, round19/code/RatingBar.dart), a comma after its last argument as
 /// the export has always written it.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let f = &p.form;
-    let glyph = if p.icon.is_empty() { "Icons.star_rounded".to_string() } else { icon(&p.icon) };
-    let rated = g.bound_color(p, "color", &p.color);
+    let f = p.form();
+    let glyph = if p.icon().is_empty() { "Icons.star_rounded".to_string() } else { icon(p.icon()) };
+    let rated = g.bound_color(p, "color", p.color());
     let (head, body) = value::on_changed(g, n, "v");
     Call::new("RatingBar.builder").one_line().trailing_comma()
         .arg_callback("onRatingUpdate", head, body)
@@ -115,8 +118,8 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("direction", if f.vertical { "Axis.vertical" } else { "Axis.horizontal" })
         .arg("initialRating", value::double(g, n))
         .arg("unratedColor", g.bound_color(p, "unrated_color", &f.unrated_color))
-        .arg("itemCount", g.integer(p, "max", p.max as i32))
-        .arg("itemSize", format!("{:.1}", g.number(p, "icon_size", p.icon_size)))
+        .arg("itemCount", g.integer(p, "max", p.max() as i32))
+        .arg("itemSize", format!("{:.1}", g.number(p, "icon_size", p.icon_size())))
         .arg("glowColor", rated)
         .arg_if(!f.interactive, "ignoreGestures", || "true".into())
         .arg_if(f.icon_padding.iter().any(|v| *v > 0.0), "itemPadding", || edge(&f.icon_padding))
@@ -151,7 +154,7 @@ mod tests {
             "itemPadding": [4, 0, 4, 0], "direction": "vertical" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.max, n.props.form.interactive, n.props.form.vertical), (7.0, false, true));
+        assert_eq!((n.props.max(), n.props.form().interactive, n.props.form().vertical), (7.0, false, true));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("RatingBar.builder(onRatingUpdate: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}, itemBuilder: (context, index) => Icon(Icons.favorite, color: Color(0xFFFF5722)), direction: Axis.vertical, initialRating: ((_ffValues['{id}'] as num?)?.toDouble() ?? 2.5), unratedColor: FlutterFlowTheme.of(context).alternate, itemCount: 7, itemSize: 32.0, glowColor: Color(0xFFFF5722), ignoreGestures: true, itemPadding: EdgeInsetsDirectional.fromSTEB(4.0, 0.0, 4.0, 0.0),),");
         assert!(code.contains(&expected), "{code}");
@@ -178,8 +181,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 /// The cells of a RatingBar in its box: `itemCount` equal ones along its direction (each `itemSize` plus
 /// `itemPadding`), vertical or not.
 pub fn cells(n: &Node, rect: egui::Rect) -> Vec<egui::Rect> {
-    let count = n.props.max.max(1.0) as usize;
-    let vertical = n.props.form.vertical;
+    let count = n.props.max().max(1.0) as usize;
+    let vertical = n.props.form().vertical;
     (0..count)
         .map(|i| {
             if vertical {
@@ -198,12 +201,12 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect)
     use egui::{pos2, Align2};
     let p = &n.props;
     let s = r.s;
-    let v = r.rt(n.id).and_then(|v| v.num).unwrap_or(p.value);
-    let name = if p.icon.is_empty() { "star_rounded" } else { p.icon.as_str() };
+    let v = r.rt(n.id).and_then(|v| v.num).unwrap_or(p.value());
+    let name = if p.icon().is_empty() { "star_rounded" } else { p.icon().as_str() };
     // Each icon centred in its cell (its size plus the item padding), along the bar's direction.
     for (i, cell) in cells(n, rect).into_iter().enumerate() {
         let c = pos2(cell.center().x, cell.center().y);
         let on = (i as f32) < v;
-        r.painter.text(c, Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::icon_picker::font(name, p.icon_size * s), if on { r.color(&p.color) } else { r.tc("Accent 1") });
+        r.painter.text(c, Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::icon_picker::font(name, p.icon_size() * s), if on { r.color(p.color()) } else { r.tc("Accent 1") });
     }
 }

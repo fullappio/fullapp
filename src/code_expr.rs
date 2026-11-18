@@ -341,7 +341,7 @@ mod tests {
         tasks.is_list = true;
         p.app_state.push(tasks);
         let mut list = Node::new(Kind::ListView);
-        list.props.list_view.reorderable = true;
+        list.props.list_view_mut().reorderable = true;
         list.props.height_mode = crate::model::SizeMode::Fixed;
         list.props.height = 300.0;
         list.children = vec![Node::new(Kind::Text)];

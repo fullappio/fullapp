@@ -1,11 +1,11 @@
 //! Settings of the specialised widgets, as the live captures of the test page "My App ›
 //! ModulesTest" show them (evidence/original-screens20261113/right/<widget>/, read with
 //! page-view-deep20261113/ocr_sections.py: labels in order, the values shown by default, switch
-//! states). Each row is drawn by right.rs (`spec_ui`) and its value kept in `Props.spec` as text;
+//! states). Each row is drawn by right.rs (`spec_ui`) and its value kept in `WidgetProps::spec` as text;
 //! the export reads the values back with the accessors below. Defaults are the captures' unless a
 //! row says it is estimated.
 
-use crate::model::{ColorRef, Kind, Props};
+use crate::model::{ColorRef, Kind, WidgetProps};
 
 /// What a row edits.
 #[derive(Clone, Copy, Debug)]
@@ -39,7 +39,7 @@ pub enum F {
     Size,
     /// The widget's shared text block, under this heading ("" for none).
     TextBlock,
-    /// The widget's main text (Props.text) in a one-line field.
+    /// The widget's main text (`WidgetProps::text`) in a one-line field.
     MainText,
     /// Muted help text.
     Note,
@@ -116,11 +116,11 @@ pub const PLAIN_HALF: &[(&str, &str)] = &[("LottieAnimation", "frame_rate"), ("V
 pub fn plain_half(kind: Kind, key: &str) -> bool { PLAIN_HALF.iter().any(|(k, c)| *k == kind.label() && *c == key) }
 pub fn variable_switch(kind: Kind, label: &str) -> bool { VARIABLE_SWITCHES.iter().any(|(k, l)| *k == kind.label() && *l == label) }
 
-pub fn raw(p: &Props, kind: Kind, key: &str) -> String {
+pub fn raw(p: &WidgetProps, kind: Kind, key: &str) -> String {
     if let Some(v) = p.spec.get(key) { return v.clone(); }
     // An old chart keeps its type in the stored hint (Bar, Pie; another one is a line) until Chart Type is chosen.
-    if kind == Kind::Chart && key == "type" && !p.hint.is_empty() {
-        return if matches!(p.hint.as_str(), "Bar" | "Pie") { p.hint.clone() } else { "Line".into() };
+    if kind == Kind::Chart && key == "type" && !p.hint().is_empty() {
+        return if matches!(p.hint().as_str(), "Bar" | "Pie") { p.hint().clone() } else { "Line".into() };
     }
     // A chart's extra series ("values@1"...) default to the first series' rows.
     let key = key.split_once('@').map(|(base, _)| base).unwrap_or(key);
@@ -136,10 +136,10 @@ pub fn raw(p: &Props, kind: Kind, key: &str) -> String {
     }
 }
 
-pub fn on(p: &Props, kind: Kind, key: &str) -> bool { raw(p, kind, key) == "true" }
-pub fn num(p: &Props, kind: Kind, key: &str) -> f32 { raw(p, kind, key).trim().parse().unwrap_or(0.0) }
+pub fn on(p: &WidgetProps, kind: Kind, key: &str) -> bool { raw(p, kind, key) == "true" }
+pub fn num(p: &WidgetProps, kind: Kind, key: &str) -> f32 { raw(p, kind, key).trim().parse().unwrap_or(0.0) }
 /// A width or height as Dart: double.infinity for ∞, a share of the screen in % mode, else the number.
-pub fn dim(p: &Props, kind: Kind, key: &str) -> String {
+pub fn dim(p: &WidgetProps, kind: Kind, key: &str) -> String {
     let v = num(p, kind, key);
     let axis = if key.starts_with('w') { "width" } else { "height" };
     if v.is_infinite() { "double.infinity".into() }
@@ -148,18 +148,18 @@ pub fn dim(p: &Props, kind: Kind, key: &str) -> String {
 }
 /// `dim` with the variable on the row's ⚙ (a double), or None while the field is emptied (the argument is left out,
 /// as FlutterFlow leaves out a size it isn't given).
-pub fn bound_dim(project: &crate::model::Project, p: &Props, kind: Kind, key: &str) -> Option<String> {
+pub fn bound_dim(project: &crate::model::Project, p: &WidgetProps, kind: Kind, key: &str) -> Option<String> {
     if let Some(v) = crate::bindings::dart_value(project, p, key) { return Some(format!("({v}).toDouble()")); }
     if raw(p, kind, key).trim().is_empty() { return None; }
     Some(dim(p, kind, key))
 }
-pub fn opt(p: &Props, kind: Kind, key: &str) -> Option<f32> { raw(p, kind, key).trim().parse().ok().filter(|v: &f32| v.is_finite()) }
-pub fn text(p: &Props, kind: Kind, key: &str) -> String { raw(p, kind, key) }
-pub fn pad(p: &Props, kind: Kind, key: &str) -> [f32; 4] {
+pub fn opt(p: &WidgetProps, kind: Kind, key: &str) -> Option<f32> { raw(p, kind, key).trim().parse().ok().filter(|v: &f32| v.is_finite()) }
+pub fn text(p: &WidgetProps, kind: Kind, key: &str) -> String { raw(p, kind, key) }
+pub fn pad(p: &WidgetProps, kind: Kind, key: &str) -> [f32; 4] {
     let v: Vec<f32> = raw(p, kind, key).split(',').map(|s| s.trim().parse().unwrap_or(0.0)).collect();
     [v.first().copied().unwrap_or(0.0), v.get(1).copied().unwrap_or(0.0), v.get(2).copied().unwrap_or(0.0), v.get(3).copied().unwrap_or(0.0)]
 }
-pub fn color(p: &Props, kind: Kind, key: &str) -> ColorRef { decode_color(&raw(p, kind, key)) }
+pub fn color(p: &WidgetProps, kind: Kind, key: &str) -> ColorRef { decode_color(&raw(p, kind, key)) }
 
 pub fn decode_color(s: &str) -> ColorRef {
     let s = s.trim();
@@ -181,7 +181,7 @@ pub fn encode_color(c: &ColorRef) -> String {
 
 /// Whether a row shows, given its `when`: "key" (on), "key=value", "key!=value", several joined
 /// by "&" (all of them).
-pub fn visible(p: &Props, kind: Kind, row: &R) -> bool {
+pub fn visible(p: &WidgetProps, kind: Kind, row: &R) -> bool {
     if row.when.is_empty() { return true; }
     row.when.split('&').all(|condition| {
         if let Some((key, value)) = condition.split_once("!=") { return raw(p, kind, key) != value; }

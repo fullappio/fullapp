@@ -28,7 +28,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             // The original's builder: its own sentence, centred in Primary ("Placeholder for " … ". Compile & Preview in
             // the code editor to preview it." in its binary; VocoStar SettingsTicket capture, 2026-11-15).
             painter.rect_filled(rect, 0.0, BUILDER_PLACEHOLDER_BACKGROUND);
-            let text = format!("Placeholder for {}. Compile & Preview in the code editor to preview it.", p.custom_name);
+            let text = format!("Placeholder for {}. Compile & Preview in the code editor to preview it.", p.custom_name());
             let mut job = egui::text::LayoutJob::simple(text, FontId::new(13.0 * s, bold_family()), BUILDER_PLACEHOLDER_BLUE, (rect.width() - 16.0 * s).max(10.0));
             job.halign = egui::Align::Center;
             let g = painter.layout_job(job);
@@ -85,7 +85,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                     fit: crate::codegen::fit_dart(&ws::text(p, n.kind, "fit")),
                 };
                 // The export's path: the stored label of an old project while no Path is typed (animation.rs `path`).
-                let source = if !p.spec.contains_key("path") && !p.label.is_empty() { p.label.clone() } else { path };
+                let source = if !p.spec.contains_key("path") && !p.label().is_empty() { p.label().to_string() } else { path };
                 let elapsed = (r.preview || preview_animations).then_some(run);
                 if crate::rive_paint::paint(&painter, rect, s, &source, &spec, elapsed) { painter.ctx().request_repaint(); }
             }
@@ -95,8 +95,8 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             let k = Kind::MediaDisplay;
             // The sheet's Border Radius (8 until set, as the export), Media Path and UI Builder View (Image or Video) once set.
             let radius = ws::num(p, k, "radius");
-            let path = if p.spec.contains_key("path") { ws::text(p, k, "path") } else { p.label.clone() };
-            let seed = if p.spec.contains_key("path") { path.bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619)) } else { p.image_seed };
+            let path = if p.spec.contains_key("path") { ws::text(p, k, "path") } else { p.label().clone() };
+            let seed = if p.spec.contains_key("path") { path.bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619)) } else { p.image_seed() };
             let video = if p.spec.contains_key("view") { ws::text(p, k, "view") == "Video" } else { path.ends_with(".mp4") };
             let hue = (seed.wrapping_mul(2654435761) >> 8) % 360;
             if video {
@@ -117,8 +117,8 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                 crate::media::paint_on_canvas(&painter, r.rt.resolve(&path).trim(), rect, fit, radius * s);
             }
         }
-        Kind::ShaderFill if !p.shader.custom && crate::shaders::preset(&p.shader.preset).is_some_and(|pr| crate::shader_canvas::supported(pr.frag)) && {
-            let sh = &p.shader;
+        Kind::ShaderFill if !p.shader().custom && crate::shaders::preset(&p.shader().preset).is_some_and(|pr| crate::shader_canvas::supported(pr.frag)) && {
+            let sh = p.shader();
             let frag = crate::shaders::preset(&sh.preset).map(|pr| pr.frag).unwrap_or_default();
             let colors: Vec<(String, [f32; 4])> = sh.colors.iter().map(|(k, c)| {
                 let c = r.color(c).to_srgba_unmultiplied();
@@ -152,7 +152,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             let auto = ws::on(p, k, "autoplay");
             let playing = rt.on.unwrap_or(auto) && r.preview;
             let looping = ws::on(p, k, "loop");
-            painter.rect_filled(rect, rr(r, p.radius), Color32::BLACK);
+            painter.rect_filled(rect, rr(r, p.radius()), Color32::BLACK);
             let (texture, played) = if playing {
                 crate::video::playing_frame(painter.ctx(), n.id, &video_source(p), looping, &poster).unwrap_or((poster.texture.clone(), 0.0))
             } else { (poster.texture.clone(), 0.0) };
@@ -163,7 +163,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             painter.with_clip_rect(rect.intersect(painter.clip_rect())).image(texture.id(), pic, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             if ws::on(p, k, "controls") && !playing {
                 // Paused: the picture dimmed, a play button in the middle, the bar and row below.
-                painter.rect_filled(rect, rr(r, p.radius), Color32::from_black_alpha(70));
+                painter.rect_filled(rect, rr(r, p.radius()), Color32::from_black_alpha(70));
                 painter.circle_filled(rect.center(), 27.0 * s, Color32::from_black_alpha(120));
                 painter.text(rect.center(), Align2::CENTER_CENTER, crate::render::icon_glyph("play_arrow"), crate::nav_icons::font(30.0 * s), Color32::WHITE);
             }
@@ -191,7 +191,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             // While the video is read, or without ffmpeg, or for a stream that won't open: the
             // player's dark box (no picture of our own).
             if k == Kind::VideoPlayer { let _ = crate::video::poster(painter.ctx(), &video_source(p)); }
-            painter.rect_filled(rect, rr(r, p.radius), Color32::from_rgb(0x12, 0x14, 0x18));
+            painter.rect_filled(rect, rr(r, p.radius()), Color32::from_rgb(0x12, 0x14, 0x18));
             // Auto Play starts it in a preview; without Loop Video it stops at the end.
             let auto = k == Kind::VideoPlayer && ws::on(p, k, "autoplay");
             let playing = rt.on.unwrap_or(auto) && r.preview;
@@ -253,7 +253,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
             let k = Kind::WebView;
             // Load content from HTML: its text shown (tags left out); else the Webview URL once set.
             let html = ws::on(p, k, "html_on");
-            let address = if html { "about:blank".to_string() } else if p.spec.contains_key("url") { ws::text(p, k, "url") } else { p.label.clone() };
+            let address = if html { "about:blank".to_string() } else if p.spec.contains_key("url") { ws::text(p, k, "url") } else { p.label().clone() };
             painter.text(url.left_center() + vec2(10.0 * s, 0.0), Align2::LEFT_CENTER, format!("🔒 {address}"), FontId::proportional(12.0 * s), sub);
             painter.text(bar.left_center() + vec2(18.0 * s, 0.0), Align2::CENTER_CENTER, "⟳", FontId::proportional(14.0 * s), sub);
             let body = Rect::from_min_max(pos2(rect.left(), bar.bottom()), rect.max).shrink(16.0 * s);
@@ -332,12 +332,12 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                 _ => [0xece8df, 0xc8e6c0, 0xaad3f0, 0xffffff, 0xf6cf65],
             }.map(rgb);
             // A static map's own Border Radius once set.
-            let radius = if !google && p.spec.contains_key("radius") { ws::num(p, k, "radius") } else { p.radius };
+            let radius = if !google && p.spec.contains_key("radius") { ws::num(p, k, "radius") } else { p.radius() };
             painter.rect_filled(rect, rr(r, radius), land);
             let clip = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
             // Where and how close: the centre moves the streets, the zoom spaces them, a static map's
             // Rotation turns them and its Tilt flattens them.
-            let zoom = rt.num.unwrap_or_else(|| if p.spec.contains_key("zoom") || p.value == 0.0 { ws::num(p, k, "zoom") } else { p.value });
+            let zoom = rt.num.unwrap_or_else(|| if p.spec.contains_key("zoom") || p.value() == 0.0 { ws::num(p, k, "zoom") } else { p.value() });
             let scale = 2f32.powf(((zoom - 12.0) * 0.5).clamp(-3.0, 3.0));
             let step = 46.0 * s * scale;
             let (lat, lng) = (ws::text(p, k, "lat").trim().parse::<f32>().unwrap_or(0.0), ws::text(p, k, "lng").trim().parse::<f32>().unwrap_or(0.0));
@@ -382,7 +382,7 @@ pub fn paint(r: &mut Renderer, n: &Node, part: u8, rect: Rect) {
                     hsv(hue, 0.85, 0.9)
                 })
             } else {
-                Some(match ws::color(p, k, "marker_color") { ColorRef::None => r.color(&p.color), colour => r.color(&colour) })
+                Some(match ws::color(p, k, "marker_color") { ColorRef::None => r.color(p.color()), colour => r.color(&colour) })
             };
             if let Some(col) = marker {
                 let pin = rect.center();
@@ -458,9 +458,9 @@ fn video_controls(r: &Renderer, rect: Rect, playing: bool, progress: f32, speed:
 
 /// The Video Player's source: its Path (the original's sample video for a new one), an asset
 /// imported from a project, or the legacy label.
-fn video_source(p: &Props) -> String {
+fn video_source(p: &WidgetProps) -> String {
     if p.spec.contains_key("path") { crate::widget_specs::text(p, Kind::VideoPlayer, "path") }
-    else if (p.label.starts_with("http") || std::path::Path::new(&p.label).exists()) && !p.label.contains("example.com") { p.label.clone() }
+    else if (p.label().starts_with("http") || std::path::Path::new(p.label()).exists()) && !p.label().contains("example.com") { p.label().clone() }
     else { crate::widget_specs::text(p, Kind::VideoPlayer, "path") }
 }
 

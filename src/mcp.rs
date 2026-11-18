@@ -118,7 +118,7 @@ fn widget(v: &Value, page_root: bool) -> Result<Node, String> {
 }
 
 pub(crate) fn outline(n: &Node, depth: usize, out: &mut String) {
-    let label = if n.props.text.is_empty() { String::new() } else { format!(" \"{}\"", n.props.text.chars().take(40).collect::<String>()) };
+    let label = if n.props.text().is_empty() { String::new() } else { format!(" \"{}\"", n.props.text().chars().take(40).collect::<String>()) };
     out.push_str(&format!("{}- {:?} #{}{}{}\n", "  ".repeat(depth), n.kind, n.id, if n.name.is_empty() { String::new() } else { format!(" ({})", n.name) }, label));
     for c in &n.children {
         outline(c, depth + 1, out);
@@ -348,7 +348,7 @@ mod tests {
         let q = load(&dir).unwrap();
         let pg = q.pages.iter().find(|x| x.name == "Booking").unwrap();
         assert_eq!(q.initial_page, pg.id);
-        assert_eq!(pg.root.children[0].props.text, "Book");
+        assert_eq!(pg.root.children[0].props.text(), "Book");
         let t = call(&dir, "insert_widget", &json!({ "page": "Booking", "widget": { "kind": "Button", "props": { "text": "Save" } } })).unwrap();
         assert!(t.starts_with("Inserted widget #"));
         call(&dir, "update_app_state", &json!({ "name": "bookings", "type": "String", "is_list": true })).unwrap();
@@ -363,7 +363,7 @@ mod tests {
         call(&dir, "set_props", &json!({ "page": "Booking", "widget_id": button, "props": { "text": "Book now" } })).unwrap();
         let after = load(&dir).unwrap();
         let b = after.pages.iter().find(|x| x.name == "Booking").unwrap().root.find(button).unwrap().clone();
-        assert_eq!(b.props.text, "Book now");
+        assert_eq!(b.props.text(), "Book now");
         assert!(call(&dir, "set_props", &json!({ "page": "Booking", "widget_id": button, "props": { "txt": "x" } })).unwrap_err().contains("did you mean \"text\"?"));
         let schema = call(&dir, "get_schema", &json!({ "kind": "Text" })).unwrap();
         assert!(schema.contains("\"fontSize\"") && schema.contains("\"textAlign\""), "{schema}");
@@ -382,7 +382,7 @@ mod tests {
         assert!(saved.contains(&format!("\"format_version\": {}", crate::model::PROJECT_FORMAT)) && saved.len() < serde_json::to_string_pretty(&after).unwrap().len() / 5);
         let loaded = crate::ai_builder::load_agent_project(&saved, &p).unwrap();
         assert!(loaded == load(&dir).unwrap());
-        assert_eq!(loaded.pages.iter().find(|x| x.name == "Booking").unwrap().root.find(button).unwrap().props.text, "Book now");
+        assert_eq!(loaded.pages.iter().find(|x| x.name == "Booking").unwrap().root.find(button).unwrap().props.text(), "Book now");
     }
 
     /// A widget inserted or replacing another is completed from a new widget of its own kind, a page's root from a new
@@ -406,10 +406,10 @@ mod tests {
         assert!(page.root.props == crate::model::Page::new("Own").root.props);
         let text = &page.root.children[0];
         let mut expected = own(Kind::Text);
-        expected.text = "Hi".into();
+        *expected.text_mut() = "Hi".into();
         assert!(text.props == expected, "{:?} / {:?}: {:?}", text.props.width_mode, text.props.height_mode, crate::ai_builder::compact_node(text));
         assert!(page.root.children[1].props == own(Kind::Column) && page.root.children[1].children[0].props == own(Kind::Container));
-        assert!(page.root.children[2].props.list_tile.dense);
+        assert!(page.root.children[2].props.list_tile().dense);
         // Replacing a widget: its own kind too; replacing the page's root: a new page's root.
         let tid = text.id;
         call(&dir, "replace_widget", &json!({ "page": "Own", "widget_id": tid, "widget": { "kind": "Icon" } })).unwrap();
@@ -443,14 +443,14 @@ mod tests {
         assert!(std::fs::read(file(&dir)).unwrap() == saved, "a refused text changed the project");
         let page = before.pages.iter().find(|pg| pg.name == "TasksPage").unwrap();
         let mut text = None;
-        page.root.walk(&mut |n| if n.kind == crate::model::Kind::Text && text.is_none() { text = Some((n.id, n.props.text.clone())) });
+        page.root.walk(&mut |n| if n.kind == crate::model::Kind::Text && text.is_none() { text = Some((n.id, n.props.text().clone())) });
         let (text_id, old) = text.unwrap();
         let edited = dart.replacen(&format!("text: {}", crate::dsl::string(&old)), "text: 'Edited with MCP'", 1);
         let out = call(&dir, "apply_page_dart", &json!({ "page": "TasksPage", "dart": edited })).unwrap();
         assert!(out.starts_with(&format!("Replaced page TasksPage (id {}). ", page.id)) && out.contains("\nDiagnostics:\nOK: 2 pages"), "{out}");
         let after = load(&dir).unwrap();
         let changed = after.pages.iter().find(|pg| pg.id == page.id).unwrap();
-        assert_eq!(changed.root.find(text_id).unwrap().props.text, "Edited with MCP");
+        assert_eq!(changed.root.find(text_id).unwrap().props.text(), "Edited with MCP");
         let mut expected = before.clone();
         *expected.pages.iter_mut().find(|pg| pg.id == page.id).unwrap() = changed.clone();
         assert!(after == expected, "more than the page changed");

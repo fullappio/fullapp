@@ -27,9 +27,9 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 static PROPS: [PropSpec; 3] = [
     // Not Flutter's `color`: the stored `color` (a text's colour) is another field, as for Container.
     PropSpec { name: "fillColor", label: "Color", ty: PropType::Color, optional: true, help: "the Card's color (Flutter's `color`)", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the Card's Material elevation (its shadow)", binding: Some("elevation"), fields: &["elevation"],
-        get: |p| json!(p.elevation), set: |p, v| { p.elevation = from("elevation", v)?; Ok(()) } },
+        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
     super::container::BORDER_RADIUS,
 ];
 
@@ -49,8 +49,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
     let c = Call::new("Card")
         .arg("clipBehavior", "Clip.antiAliasWithSaveLayer")
-        .arg("color", g.bound_color(p, "fill", &p.fill))
-        .arg("elevation", format!("{:.1}", g.number(p, "elevation", p.elevation)))
+        .arg("color", g.bound_color(p, "fill", p.fill()))
+        .arg("elevation", format!("{:.1}", g.number(p, "elevation", p.elevation())))
         .arg("shape", format!("RoundedRectangleBorder(borderRadius: {})", g.radius_code(p)));
     match g.padded_child_block(n, ind, &p.padding) {
         Some(child) => c.children(child),
@@ -73,9 +73,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         None if cx.mode == crate::layout::Mode::Builder => Some(compose::leaf(&mut cx.tree, crate::layout::prim::LeafRule::Fixed(crate::layout::Size::new(100.0, 100.0)))),
         None => None,
     };
-    let fill = cx.color(&p.fill);
+    let fill = cx.color(p.fill());
     let radius = Some(super::container::radii(p));
-    let material = compose::material(&mut cx.tree, MaterialSpec { color: fill, elevation: p.elevation as f64, radius, clip: true, ..MaterialSpec::default() }, child);
+    let material = compose::material(&mut cx.tree, MaterialSpec { color: fill, elevation: p.elevation() as f64, radius, clip: true, ..MaterialSpec::default() }, child);
     let b = compose::padding(&mut cx.tree, crate::layout::Edges::all(4.0), Some(material));
     cx.tree.node_mut(b).origin.flutter = "Card";
     b
@@ -106,15 +106,15 @@ mod tests {
         let mut card = Node::new(Kind::Card);
         card.props.padding = [8.0; 4];
         let mut text = Node::new(Kind::Text);
-        text.props.text = "Inside".into();
+        *text.props.text_mut() = "Inside".into();
         card.children.push(text);
         let id = card.id;
         p.pages[0].root.children.push(card);
         let set = |p: &mut Project, props: serde_json::Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "fillColor": "#FF5722", "elevation": 4, "borderRadius": { "topLeft": 4, "topRight": 8, "bottomLeft": 12, "bottomRight": 16 } })).unwrap();
         let stored = p.pages[0].root.find(id).unwrap().props.clone();
-        assert_eq!((stored.fill, stored.elevation), (ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]), 4.0));
-        assert_eq!((stored.radius, stored.spec.get("radii").map(String::as_str)), (16.0, Some("4,8,12,16")));
+        assert_eq!((stored.fill().clone(), stored.elevation()), (ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]), 4.0));
+        assert_eq!((stored.radius(), stored.spec.get("radii").map(String::as_str)), (16.0, Some("4,8,12,16")));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = "            Card(
               clipBehavior: Clip.antiAliasWithSaveLayer,

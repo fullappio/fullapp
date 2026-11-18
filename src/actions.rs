@@ -86,7 +86,7 @@ pub fn action_inputs(n: &Node, trigger: Trigger) -> Vec<(&'static str, &'static 
         return vec![];
     }
     match trigger {
-        Trigger::OnReorder if n.props.list_view.reorderable => vec![
+        Trigger::OnReorder if n.props.list_view().reorderable => vec![
             ("Reorderable ListView", "Old Index", "reorderableOldIndex"),
             ("Reorderable ListView", "New Index", "reorderableNewIndex"),
         ],
@@ -112,7 +112,7 @@ pub fn action_input_errors(n: &Node) -> Vec<&'static str> {
             errors.push("Scroll direction is only available for the On Scroll Direction Changed trigger");
         }
         if uses("reorderableOldIndex") || uses("reorderableNewIndex") {
-            if n.kind == Kind::ListView && !n.props.list_view.reorderable {
+            if n.kind == Kind::ListView && !n.props.list_view().reorderable {
                 errors.push("ListView must be reorderable to use this action input");
             } else if n.kind != Kind::ListView || flow.trigger != Trigger::OnReorder {
                 errors.push("Action input not valid for the current trigger type");
@@ -133,7 +133,7 @@ pub fn supports_item_branch(n: &Node) -> bool {
     n.kind == Kind::ListView
         && n.inspector.dynamic.as_ref().is_some_and(|d| d.value.is_some())
         && !n.inspector.backend.as_ref().is_some_and(|q| q.infinite_scroll)
-        && !n.props.list_view.reorderable
+        && !n.props.list_view().reorderable
 }
 
 /// nodeUsesPositionedList (0x408994): the list's scroll branch (0x4089dc) is "item", which a
@@ -153,7 +153,7 @@ pub fn uses_positioned_list(project: &Project, n: &Node) -> bool {
 /// binding on its scroll offset (nodeReadsPixelScrollState 0x3f0fcc).
 fn needs_pixel_scrolling(project: &Project, n: &Node) -> bool {
     scroll_targets(project).contains(&n.id.to_string())
-        || n.props.list_view.start_at_end
+        || n.props.list_view().start_at_end
         || crate::variable_sources::list_reads(project, n.id, &crate::variable_sources::PIXEL_STATES)
 }
 
@@ -213,10 +213,10 @@ pub fn scroll_to_index_error(c: &ActionCall, project: &Project, owner: &Node) ->
     if list.inspector.backend.as_ref().is_some_and(|q| q.infinite_scroll) {
         return Some("Scroll To Index isn't supported on infinite-scroll lists.");
     }
-    if list.props.list_view.reorderable {
+    if list.props.list_view().reorderable {
         return Some("Scroll To Index isn't supported on reorderable lists.");
     }
-    if list.props.list_view.start_at_end {
+    if list.props.list_view().start_at_end {
         return Some("A list can't use both Start at End and Scroll To Index.");
     }
     if scroll_targets(project).contains(&list.id.to_string()) {
@@ -1076,7 +1076,7 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
         }
         "timer" => {
             if let Some(id) = widget {
-                let start = crate::app::find_node(project, id).map(|n| n.props.value).unwrap_or(0.0);
+                let start = crate::app::find_node(project, id).map(|n| n.props.value()).unwrap_or(0.0);
                 let v = pv.rt.vals.entry(id).or_default();
                 match c.get("action") {
                     "Start" => {
@@ -1103,7 +1103,7 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
         }
         "set_form_field" => {
             if let Some(id) = widget {
-                let kind = crate::app::find_node(project, id).map(|n| (n.kind, n.props.options.clone()));
+                let kind = crate::app::find_node(project, id).map(|n| (n.kind, n.props.options().clone()));
                 let val = pv.rt.resolve(c.get("value"));
                 let v = pv.rt.vals.entry(id).or_default();
                 match kind {
@@ -1173,7 +1173,7 @@ pub fn run_call(c: &ActionCall, pv: &mut Preview, project: &Project, ctx: &egui:
         }
         "multiselect" => {
             if let Some(id) = widget {
-                let n = crate::app::find_node(project, id).map(|n| n.props.options.len()).unwrap_or(0);
+                let n = crate::app::find_node(project, id).map(|n| n.props.options().len()).unwrap_or(0);
                 let v = pv.rt.vals.entry(id).or_default();
                 v.multi = if c.get("action") == "Clear All" { vec![] } else { (0..n).collect() };
             }
@@ -3472,13 +3472,13 @@ mod tests {
             if !value.is_empty() {
                 call.params.insert("value".into(), if op == StateOp::AddToList { "{{position}}" } else { "7" }.into());
             }
-            let button = Node::new(Kind::Button).with(|b| b.text = op.label().into()).on_tap(short);
-            let mut other = Node::new(Kind::Button).with(|b| b.text = format!("{} (ids)", op.label()));
+            let button = Node::new(Kind::Button).with(|b| *b.text_mut() = op.label().into()).on_tap(short);
+            let mut other = Node::new(Kind::Button).with(|b| *b.text_mut() = format!("{} (ids)", op.label()));
             other.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![Action::Do(call)] });
             p.pages[0].root.children.extend([button, other]);
         }
         let mut list = Node::new(Kind::ListView);
-        list.props.list_view.reorderable = true;
+        list.props.list_view_mut().reorderable = true;
         list.children.push(Node::new(Kind::Text));
         list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(crate::bindings::Binding::new(crate::bindings::Source::AppState, "ids")), max_items: 0 });
         list.flows.push(ActionFlow { trigger: Trigger::OnReorder, actions: vec![
@@ -3600,7 +3600,7 @@ mod tests {
         assert!(problems(&Action::Do(clear), &project)[0].starts_with("Clear Signatures action for {owner} is trying to clear"));
         let mut sig = Node::new(Kind::Signature);
         assert_eq!(crate::model::signature_pen_width(&sig.props), 2.0);
-        sig.props.pen_stroke_width = 3.5;
+        *sig.props.pen_stroke_width_mut() = 3.5;
         assert_eq!(crate::model::signature_pen_width(&sig.props), 3.5);
         assert!(lines("start_periodic_action", &[("start_immediately", "false")]).contains("InstantTimer.periodic(duration: Duration(milliseconds: 1000)") );
         assert!(lines("start_periodic_action", &[("start_immediately", "false")]).contains("startImmediately: false,"));
@@ -3665,10 +3665,10 @@ mod tests {
         project.pages[0].root.children.push(signature);
         // Phase B widgets also go through T2.
         let mut row_flex = Node::new(Kind::Flex);
-        row_flex.props.flex_horizontal = true;
+        *row_flex.props.flex_horizontal_mut() = true;
         row_flex.children.push(Node::new(Kind::Text));
         row_flex.children.push(Node::new(Kind::Text));
-        row_flex.props.spacing = 8.0;
+        *row_flex.props.spacing_mut() = 8.0;
         project.pages[0].root.children.push(row_flex);
         let mut column_flex = Node::new(Kind::Flex);
         column_flex.children.push(Node::new(Kind::Text));
@@ -3676,40 +3676,40 @@ mod tests {
         // Icon picker sources: Font Awesome (solid and regular), a custom font and a toggle.
         for icon in ["fa:house", "fa:addressBook", "custom:MyIcons:e800:rocket"] {
             let mut node = Node::new(Kind::Icon);
-            node.props.icon = icon.into();
+            *node.props.icon_mut() = icon.into();
             project.pages[0].root.children.push(node);
         }
         let mut toggle = Node::new(Kind::ToggleIcon);
-        toggle.props.icon = "fa:star".into();
+        *toggle.props.icon_mut() = "fa:star".into();
         project.pages[0].root.children.push(toggle);
         let mut button = Node::new(Kind::Button);
-        button.props.icon = "fa:solidStar".into();
-        button.props.button.icon_trailing = true;
+        *button.props.icon_mut() = "fa:solidStar".into();
+        button.props.button_mut().icon_trailing = true;
         project.pages[0].root.children.push(button);
         // Row / Column start and end spacing, Main Axis Size, TextField decoration, ChoiceChips
         // looks, the AppBar's heights and an Empty List Widget (captures of 13 November 2026).
         let mut row = Node::new(Kind::Row);
-        row.props.spacing = 8.0;
-        row.props.list_view.apply_to_start_end = true;
+        *row.props.spacing_mut() = 8.0;
+        row.props.list_view_mut().apply_to_start_end = true;
         row.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
         row.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(row);
         let mut column = Node::new(Kind::Column);
-        column.props.list_view.start_spacing = Some(4.0);
-        column.props.list_view.end_spacing = Some(12.0);
+        column.props.list_view_mut().start_spacing = Some(4.0);
+        column.props.list_view_mut().end_spacing = Some(12.0);
         column.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(column);
         let mut field = Node::new(Kind::TextField);
-        *field.props.text_field = crate::model::TextFieldExtras { initial_value: "Marie".into(), align_label_with_hint: true, border_type: "Underline".into(), not_filled: true,
+        *field.props.text_field_mut() = crate::model::TextFieldExtras { initial_value: "Marie".into(), align_label_with_hint: true, border_type: "Underline".into(), not_filled: true,
             focus_border_color: ColorRef::theme("Primary"), error_border_color: ColorRef::theme("Error"), hover_color: ColorRef::theme("Alternate"), content_padding: [12.0, 8.0, 12.0, 8.0], dense: true };
-        field.props.text_align = crate::model::TextAlignment::Center;
-        field.props.button.letter_spacing = 0.5;
+        *field.props.text_align_mut() = crate::model::TextAlignment::Center;
+        field.props.button_mut().letter_spacing = 0.5;
         project.pages[0].root.children.push(field);
         let mut chips = Node::new(Kind::ChoiceChips);
-        chips.props.chips.multiselect = true;
-        chips.props.chips.initial_option = chips.props.options.first().cloned().unwrap_or_default();
-        chips.props.chips.alignment = "Center".into();
-        chips.props.chips.selected.icon_size = Some(18.0);
+        chips.props.chips_mut().multiselect = true;
+        chips.props.chips_mut().initial_option = chips.props.options().first().cloned().unwrap_or_default();
+        chips.props.chips_mut().alignment = "Center".into();
+        chips.props.chips_mut().selected.icon_size = Some(18.0);
         project.pages[0].root.children.push(chips);
         if let Some(bar) = project.pages[0].app_bar.as_mut() { bar.appbar_height = Some(72.0); bar.toolbar_height = Some(60.0); bar.back_button = true; bar.button_color = ColorRef::theme("Primary Text"); }
         let empty = crate::model::Component { id: crate::model::new_id(), name: "EmptyState".into(), root: Node::new(Kind::Column) };
@@ -3723,84 +3723,84 @@ mod tests {
         let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "names");
         value.ty = Some(VarType::String);
         list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "name".into(), value: Some(value), max_items: 0 });
-        list.props.list_view.show_empty = true;
-        list.props.list_view.empty_component = empty_id;
-        list.props.list_view.empty_center = true;
+        list.props.list_view_mut().show_empty = true;
+        list.props.list_view_mut().empty_component = empty_id;
+        list.props.list_view_mut().empty_center = true;
         list.props.height = 200.0;
         list.props.height_mode = SizeMode::Fixed;
         project.pages[0].root.children.push(list);
         // The widgets captured on the test page ModulesTest, with their settings changed.
         let mut image = Node::new(Kind::Image);
-        image.props.image_path = "https://picsum.photos/seed/818/600".into();
-        image.props.image_fit = crate::model::ImageFit::ScaleDown;
-        image.props.form.cached = true;
-        image.props.form.hero = true;
-        image.props.form.expandable = true;
-        image.props.form.error_image = true;
-        image.props.form.image_align = crate::model::Align9 { x: -1, y: 1 };
+        *image.props.image_path_mut() = "https://picsum.photos/seed/818/600".into();
+        *image.props.image_fit_mut() = crate::model::ImageFit::ScaleDown;
+        image.props.form_mut().cached = true;
+        image.props.form_mut().hero = true;
+        image.props.form_mut().expandable = true;
+        image.props.form_mut().error_image = true;
+        image.props.form_mut().image_align = crate::model::Align9 { x: -1, y: 1 };
         project.pages[0].root.children.push(image);
         let mut icon_button = Node::new(Kind::IconButton);
-        icon_button.props.border_color = ColorRef::theme("Alternate");
-        icon_button.props.border_width = 1.0;
-        icon_button.props.form.loading = true;
-        icon_button.props.button.hover_style = true;
-        icon_button.props.button.hover_color = ColorRef::theme("Accent 1");
+        *icon_button.props.border_color_mut() = ColorRef::theme("Alternate");
+        *icon_button.props.border_width_mut() = 1.0;
+        icon_button.props.form_mut().loading = true;
+        icon_button.props.button_mut().hover_style = true;
+        icon_button.props.button_mut().hover_color = ColorRef::theme("Accent 1");
         project.pages[0].root.children.push(icon_button);
         let mut divider = Node::new(Kind::Divider);
-        divider.props.form.indent = Some(8.0);
-        divider.props.form.end_indent = Some(8.0);
-        divider.props.form.line_width = Some(120.0);
+        divider.props.form_mut().indent = Some(8.0);
+        divider.props.form_mut().end_indent = Some(8.0);
+        divider.props.form_mut().line_width = Some(120.0);
         project.pages[0].root.children.push(divider);
         let mut progress = Node::new(Kind::ProgressBar);
-        progress.props.form.start_angle = Some(90.0);
+        progress.props.form_mut().start_angle = Some(90.0);
         project.pages[0].root.children.push(progress);
         let mut checkbox = Node::new(Kind::Checkbox);
-        checkbox.props.form.circular_check = true;
-        checkbox.props.form.density = "Standard".into();
+        checkbox.props.form_mut().circular_check = true;
+        checkbox.props.form_mut().density = "Standard".into();
         project.pages[0].root.children.push(checkbox);
         project.pages[0].root.children.push(Node::new(Kind::Switch));
         let mut slider = Node::new(Kind::Slider);
-        slider.props.form.step = Some(1.0);
-        slider.props.form.show_value = true;
+        slider.props.form_mut().step = Some(1.0);
+        slider.props.form_mut().show_value = true;
         project.pages[0].root.children.push(slider);
         let mut dropdown = Node::new(Kind::DropDown);
-        dropdown.props.form.initial_option = "Option 1".into();
-        dropdown.props.form.disabled = true;
+        dropdown.props.form_mut().initial_option = "Option 1".into();
+        dropdown.props.form_mut().disabled = true;
         project.pages[0].root.children.push(dropdown);
         let mut radio = Node::new(Kind::RadioButton);
-        radio.props.form.initial_option = "Option 2".into();
+        radio.props.form_mut().initial_option = "Option 2".into();
         project.pages[0].root.children.push(radio);
         for kind in [Kind::RatingBar, Kind::CountController, Kind::Badge, Kind::Timer, Kind::ToggleIcon, Kind::ListTile, Kind::CheckboxListTile, Kind::SwitchListTile] {
             let mut node = Node::new(kind);
-            node.props.form.vertical = true;
-            node.props.form.count_min = Some(0.0);
-            node.props.form.count_up = true;
-            node.props.form.timer_format = "HH:mm:ss".into();
-            node.props.form.off_icon = "star_border".into();
-            node.props.button.letter_spacing = 1.0;
+            node.props.form_mut().vertical = true;
+            node.props.form_mut().count_min = Some(0.0);
+            node.props.form_mut().count_up = true;
+            node.props.form_mut().timer_format = "HH:mm:ss".into();
+            node.props.form_mut().off_icon = "star_border".into();
+            node.props.button_mut().letter_spacing = 1.0;
             project.pages[0].root.children.push(node);
         }
         let mut wrap = Node::new(Kind::Wrap);
-        wrap.props.form.wrap_alignment = "Space Between".into();
-        wrap.props.form.clip = "Anti Alias".into();
-        wrap.props.form.vertical_up = true;
+        wrap.props.form_mut().wrap_alignment = "Space Between".into();
+        wrap.props.form_mut().clip = "Anti Alias".into();
+        wrap.props.form_mut().vertical_up = true;
         wrap.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(wrap);
         let mut grid = Node::new(Kind::GridView);
-        grid.props.form.main_spacing = Some(4.0);
-        grid.props.list_view.start_spacing = Some(8.0);
+        grid.props.form_mut().main_spacing = Some(4.0);
+        grid.props.list_view_mut().start_spacing = Some(8.0);
         grid.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(grid);
         let mut blur = Node::new(Kind::Blur);
-        blur.props.form.sigma_y = Some(3.0);
+        blur.props.form_mut().sigma_y = Some(3.0);
         blur.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(blur);
         let mut tip = Node::new(Kind::Tooltip);
-        tip.props.form.tooltip_trigger = "Long Press".into();
+        tip.props.form_mut().tooltip_trigger = "Long Press".into();
         tip.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(tip);
         let mut markdown = Node::new(Kind::Markdown);
-        markdown.props.form.selectable = true;
+        markdown.props.form_mut().selectable = true;
         project.pages[0].root.children.push(markdown);
         // The specialised widgets (widget_specs.rs) with some settings changed.
         let specs: &[(Kind, &[(&str, &str)])] = &[
@@ -3851,15 +3851,15 @@ mod tests {
             let mut locked = crate::bindings::Binding::new(crate::bindings::Source::AppState, "formLocked");
             locked.ty = Some(crate::model::VarType::Boolean);
             node.props.bindings.insert("disabled".into(), locked);
-            node.props.form.disable_options = true;
-            node.props.form.disabled_colors = [crate::model::ColorRef::theme("Alternate"), crate::model::ColorRef::theme("Secondary Text"), crate::model::ColorRef::None, crate::model::ColorRef::theme("Accent 1")];
-            node.props.list_tile.leading = true;
-            node.props.list_tile.dense = true;
-            node.props.list_tile.radius = Some([8.0, 8.0, 0.0, 0.0]);
-            node.props.list_tile.title.weight = 700;
-            node.props.list_tile.title.italic = true;
-            node.props.list_tile.subtitle.overflow = Some(crate::model::TextOverflowMode::Ellipsis);
-            node.props.list_tile.subtitle.align = crate::model::TextAlignment::Center;
+            node.props.form_mut().disable_options = true;
+            node.props.form_mut().disabled_colors = [crate::model::ColorRef::theme("Alternate"), crate::model::ColorRef::theme("Secondary Text"), crate::model::ColorRef::None, crate::model::ColorRef::theme("Accent 1")];
+            node.props.list_tile_mut().leading = true;
+            node.props.list_tile_mut().dense = true;
+            node.props.list_tile_mut().radius = Some([8.0, 8.0, 0.0, 0.0]);
+            node.props.list_tile_mut().title.weight = 700;
+            node.props.list_tile_mut().title.italic = true;
+            node.props.list_tile_mut().subtitle.overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+            node.props.list_tile_mut().subtitle.align = crate::model::TextAlignment::Center;
             project.pages[0].root.children.push(node);
         }
         // Button Disable Options (condition, colours) and Hover Style (border, elevation); an
@@ -3868,15 +3868,15 @@ mod tests {
         let mut locked = crate::bindings::Binding::new(crate::bindings::Source::AppState, "formLocked");
         locked.ty = Some(crate::model::VarType::Boolean);
         guarded.props.bindings.insert("disabled".into(), locked);
-        guarded.props.button.disable_options = true;
-        guarded.props.button.disabled_color = crate::model::ColorRef::theme("Alternate");
-        guarded.props.button.hover_style = true;
-        guarded.props.button.hover_border_color = crate::model::ColorRef::theme("Primary");
-        guarded.props.button.hover_elevation = Some(3.0);
+        guarded.props.button_mut().disable_options = true;
+        guarded.props.button_mut().disabled_color = crate::model::ColorRef::theme("Alternate");
+        guarded.props.button_mut().hover_style = true;
+        guarded.props.button_mut().hover_border_color = crate::model::ColorRef::theme("Primary");
+        guarded.props.button_mut().hover_elevation = Some(3.0);
         project.pages[0].root.children.push(guarded);
         for kind in [Kind::Slider, Kind::Switch, Kind::SwitchListTile] {
             let mut node = Node::new(kind);
-            node.props.form.platform_android = true;
+            node.props.form_mut().platform_android = true;
             project.pages[0].root.children.push(node);
         }
         // Theme › Scrollbar exported as ScrollbarThemeData.
@@ -3884,35 +3884,35 @@ mod tests {
         project.settings.insert("theme.scrollbar.thickness".into(), "6".into());
         project.settings.insert("theme.scrollbar.always".into(), "true".into());
         let mut styled_tabs = Node::new(Kind::TabBar);
-        styled_tabs.props.tab_bar.unselected_size = 14.0;
-        styled_tabs.props.tab_bar.unselected_weight = 400;
-        styled_tabs.props.tab_bar.unselected_shadows = vec![[1.0, 1.0, 2.0]];
-        styled_tabs.props.font_size = 16.0;
-        styled_tabs.props.tab_bar.padding = [4.0; 4];
+        styled_tabs.props.tab_bar_mut().unselected_size = 14.0;
+        styled_tabs.props.tab_bar_mut().unselected_weight = 400;
+        styled_tabs.props.tab_bar_mut().unselected_shadows = vec![[1.0, 1.0, 2.0]];
+        *styled_tabs.props.font_size_mut() = 16.0;
+        styled_tabs.props.tab_bar_mut().padding = [4.0; 4];
         project.pages[0].root.children.push(styled_tabs);
         // Tab Bars: indicator style with an icon and a tappable tab, and a toggle-button
         // style placed under its pages.
         let mut tabs = Node::new(Kind::TabBar);
-        tabs.children[0].props.icon = "home".into();
-        tabs.children[2].props.icon = "star".into();
-        tabs.children[2].props.icon_inline = true;
+        *tabs.children[0].props.icon_mut() = "home".into();
+        *tabs.children[2].props.icon_mut() = "star".into();
+        *tabs.children[2].props.icon_inline_mut() = true;
         tabs.children[4] = tabs.children[4].clone().on_tap(Action::ShowSnackBar { message: "third".into(), millis: 4000 });
         tabs.props.height_mode = crate::model::SizeMode::Fixed;
         tabs.props.height = 300.0;
         project.pages[0].root.children.push(tabs);
         let mut toggle_tabs = Node::new(Kind::TabBar);
-        toggle_tabs.props.tab_bar.style = crate::model::TabBarStyle::ToggleButton;
-        toggle_tabs.props.tab_bar.at_bottom = true;
-        toggle_tabs.props.tab_bar.prevent_swipe = true;
-        toggle_tabs.props.tab_bar.scrollable = true;
-        toggle_tabs.props.tab_bar.keep_alive = true;
+        toggle_tabs.props.tab_bar_mut().style = crate::model::TabBarStyle::ToggleButton;
+        toggle_tabs.props.tab_bar_mut().at_bottom = true;
+        toggle_tabs.props.tab_bar_mut().prevent_swipe = true;
+        toggle_tabs.props.tab_bar_mut().scrollable = true;
+        toggle_tabs.props.tab_bar_mut().keep_alive = true;
         project.pages[0].root.children.push(toggle_tabs);
         // Scrollable Column (not primary, bouncing, intrinsic width), Row and Flex.
         let mut scroll_column = Node::new(Kind::Column);
-        scroll_column.props.scroll.scrollable = true;
-        scroll_column.props.scroll.primary = false;
-        scroll_column.props.scroll.physics = crate::model::ScrollPhysics::Bouncing;
-        scroll_column.props.scroll.intrinsic = true;
+        scroll_column.props.scroll_mut().scrollable = true;
+        scroll_column.props.scroll_mut().primary = false;
+        scroll_column.props.scroll_mut().physics = crate::model::ScrollPhysics::Bouncing;
+        scroll_column.props.scroll_mut().intrinsic = true;
         scroll_column.children.push(Node::new(Kind::Text));
         let scroll_target = scroll_column.id.to_string();
         // A generated ListView moved by Scroll To Index (built as a ScrollablePositionedList).
@@ -3921,7 +3921,7 @@ mod tests {
         project.app_state.push(index_items);
         let mut index_list = Node::new(Kind::ListView);
         index_list.children.push(Node::new(Kind::Text));
-        index_list.props.spacing = 8.0;
+        *index_list.props.spacing_mut() = 8.0;
         let mut index_value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "indexItems");
         index_value.ty = Some(crate::model::VarType::String);
         index_list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "indexItem".into(), value: Some(index_value), max_items: 0 });
@@ -3965,17 +3965,17 @@ mod tests {
         shader_wrapper.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(shader_wrapper);
         let mut tappable_shader = Node::new(Kind::ShaderWrapper);
-        tappable_shader.props.shader.preset = "TAPPABLE_SMOKE".into();
-        tappable_shader.props.shader.animation_mode = crate::shaders::AnimationMode::Explicit;
-        tappable_shader.props.shader.curve = Some("Ease In".into());
-        tappable_shader.props.shader.looping = true;
-        tappable_shader.props.shader.range_end = Some(0.8);
-        tappable_shader.props.shader.persist_taps = Some(true);
+        tappable_shader.props.shader_mut().preset = "TAPPABLE_SMOKE".into();
+        tappable_shader.props.shader_mut().animation_mode = crate::shaders::AnimationMode::Explicit;
+        tappable_shader.props.shader_mut().curve = Some("Ease In".into());
+        tappable_shader.props.shader_mut().looping = true;
+        tappable_shader.props.shader_mut().range_end = Some(0.8);
+        tappable_shader.props.shader_mut().persist_taps = Some(true);
         // Tap Animation (generateShaderTapConfigProp 0x471d68).
-        tappable_shader.props.shader.tap.duration_ms = Some(800.0);
-        tappable_shader.props.shader.tap.curve = Some("Ease In Out".into());
-        tappable_shader.props.shader.tap.reverse = Some(true);
-        tappable_shader.props.shader.tap.range_end = Some(0.9);
+        tappable_shader.props.shader_mut().tap.duration_ms = Some(800.0);
+        tappable_shader.props.shader_mut().tap.curve = Some("Ease In Out".into());
+        tappable_shader.props.shader_mut().tap.reverse = Some(true);
+        tappable_shader.props.shader_mut().tap.range_end = Some(0.9);
         tappable_shader.children.push(Node::new(Kind::Container));
         project.pages[0].root.children.push(tappable_shader);
         project.pages[0].root.children.push(Node::new(Kind::ShaderFill));
@@ -3984,13 +3984,13 @@ mod tests {
         let _ = std::fs::create_dir_all(frag.parent().unwrap());
         let _ = std::fs::write(&frag, "#version 460 core\n#include <flutter/runtime_effect.glsl>\nuniform vec2 uSize;\nuniform float uTime;\nuniform float uGlow;\nout vec4 fragColor;\nvoid main() {\n  vec2 p = FlutterFragCoord().xy / uSize;\n  fragColor = vec4(p.x, p.y, 0.5 + 0.5 * sin(uTime * uGlow), 1.0);\n}\n");
         let mut custom_fill = Node::new(Kind::ShaderFill);
-        custom_fill.props.shader.custom = true;
-        custom_fill.props.shader.asset = frag.to_string_lossy().to_string();
-        custom_fill.props.shader.uniforms = vec![1.5];
+        custom_fill.props.shader_mut().custom = true;
+        custom_fill.props.shader_mut().asset = frag.to_string_lossy().to_string();
+        custom_fill.props.shader_mut().uniforms = vec![1.5];
         project.pages[0].root.children.push(custom_fill);
         let mut custom_wrap = Node::new(Kind::ShaderWrapper);
-        custom_wrap.props.shader.custom = true;
-        custom_wrap.props.shader.asset = frag.to_string_lossy().to_string();
+        custom_wrap.props.shader_mut().custom = true;
+        custom_wrap.props.shader_mut().asset = frag.to_string_lossy().to_string();
         custom_wrap.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(custom_wrap);
         // Buttons with a keyboard focus border, solid and dashed (FFFocusIndicator, 0x1fb460).
@@ -4021,25 +4021,25 @@ mod tests {
         project.pages[0].root.children.push(focus_rich);
         // A selectable text (SelectionArea, textCodeBuild 0x41c35c).
         let mut selectable = Node::new(Kind::Text);
-        selectable.props.selectable = true;
+        *selectable.props.selectable_mut() = true;
         project.pages[0].root.children.push(selectable);
         // A text whose style changes are animated (AnimatedDefaultTextStyle, 0x41ccc4).
         let mut animated = Node::new(Kind::Text);
-        animated.props.text_animation = Some(crate::model::TextAnimation { duration_ms: 600.0, curve: Some("Ease In Out".into()) });
+        *animated.props.text_animation_mut() = Some(crate::model::TextAnimation { duration_ms: 600.0, curve: Some("Ease In Out".into()) });
         project.pages[0].root.children.push(animated);
         // Text gradients (GradientText, linear and radial) and auto size (AutoSizeText), 0x41c35c.
         let mut gradient_text = Node::new(Kind::Text);
-        gradient_text.props.text_gradient = Some(crate::model::TextGradient::default());
+        *gradient_text.props.text_gradient_mut() = Some(crate::model::TextGradient::default());
         project.pages[0].root.children.push(gradient_text);
         let mut radial_text = Node::new(Kind::Text);
-        radial_text.props.text_gradient = Some(crate::model::TextGradient { radial: true, radius: 0.8, ..Default::default() });
+        *radial_text.props.text_gradient_mut() = Some(crate::model::TextGradient { radial: true, radius: 0.8, ..Default::default() });
         project.pages[0].root.children.push(radial_text);
         let mut auto_text = Node::new(Kind::Text);
-        auto_text.props.auto_size = true;
-        auto_text.props.min_font_size = Some(10.0);
-        auto_text.props.max_lines = 1;
+        *auto_text.props.auto_size_mut() = true;
+        *auto_text.props.min_font_size_mut() = Some(10.0);
+        *auto_text.props.max_lines_mut() = 1;
         // Text Overflow Replacement (0x41d310).
-        auto_text.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        *auto_text.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         project.pages[0].root.children.push(auto_text);
         // Texts bound to list values (ListViewCodeGen.stateVariables 0x4907fc): the visible items
         // of a generated list and the scroll offset and direction of the Start at End log list.
@@ -4083,17 +4083,17 @@ mod tests {
             let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "indexItems");
             value.ty = Some(crate::model::VarType::String);
             list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "reorderItem".into(), value: Some(value), max_items: 0 });
-            list.props.list_view.reorderable = true;
-            list.props.list_view.drag_handle = handle;
-            list.props.list_view.drag_component = grip_id;
-            list.props.list_view.start_at_end = handle == crate::model::DragHandle::EntireItem;
+            list.props.list_view_mut().reorderable = true;
+            list.props.list_view_mut().drag_handle = handle;
+            list.props.list_view_mut().drag_component = grip_id;
+            list.props.list_view_mut().start_at_end = handle == crate::model::DragHandle::EntireItem;
             list.flows.push(crate::model::ActionFlow { trigger: crate::model::Trigger::OnReorder, actions: vec![Action::ShowSnackBar { message: "Moved {{reorderableOldIndex}} to {{reorderableNewIndex}}".into(), millis: 4000 }] });
             project.pages[0].root.children.push(list);
         }
         // A plain list that opens at its end.
         let mut log = Node::new(Kind::ListView);
         log.children.push(Node::new(Kind::Text));
-        log.props.list_view.start_at_end = true;
+        log.props.list_view_mut().start_at_end = true;
         // On Scrolled To End / Start and On Scroll Direction Changed (_wrapInScrollNotificationListener 0x45d174).
         for trigger in [crate::model::Trigger::OnScrolledToEnd, crate::model::Trigger::OnScrolledToStart, crate::model::Trigger::OnScrollDirectionChanged] {
             let message = if trigger == crate::model::Trigger::OnScrollDirectionChanged { "Now {{scrollDirection}}".to_string() } else { format!("{} at {{{{scrollPixels}}}} of {{{{scrollMaxExtent}}}}", trigger.label()) };
@@ -4114,25 +4114,25 @@ mod tests {
         // A component between the items, with start / end spacing, then spacing on both ends.
         let mut separated = Node::new(Kind::ListView);
         separated.children = vec![Node::new(Kind::Text), Node::new(Kind::Text)];
-        separated.props.list_view.separator = crate::model::SeparatorType::Component;
-        separated.props.list_view.separator_component = grip_id;
-        separated.props.list_view.separator_height = Some(12.0);
-        separated.props.list_view.start_spacing = Some(16.0);
-        separated.props.list_view.end_spacing = Some(24.0);
+        separated.props.list_view_mut().separator = crate::model::SeparatorType::Component;
+        separated.props.list_view_mut().separator_component = grip_id;
+        separated.props.list_view_mut().separator_height = Some(12.0);
+        separated.props.list_view_mut().start_spacing = Some(16.0);
+        separated.props.list_view_mut().end_spacing = Some(24.0);
         project.pages[0].root.children.push(separated);
         let mut padded = Node::new(Kind::ListView);
         padded.children = vec![Node::new(Kind::Text), Node::new(Kind::Text)];
-        padded.props.spacing = 8.0;
-        padded.props.list_view.apply_to_start_end = true;
+        *padded.props.spacing_mut() = 8.0;
+        padded.props.list_view_mut().apply_to_start_end = true;
         project.pages[0].root.children.push(padded);
         project.pages[0].root.children.push(scroll_column);
         let mut scroll_row = Node::new(Kind::Row);
-        scroll_row.props.scroll.scrollable = true;
+        scroll_row.props.scroll_mut().scrollable = true;
         scroll_row.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(scroll_row);
         let mut scroll_flex = Node::new(Kind::Flex);
-        scroll_flex.props.scroll.scrollable = true;
-        scroll_flex.props.scroll.physics = crate::model::ScrollPhysics::Clamping;
+        scroll_flex.props.scroll_mut().scrollable = true;
+        scroll_flex.props.scroll_mut().physics = crate::model::ScrollPhysics::Clamping;
         project.pages[0].root.children.push(scroll_flex);
         // A PageView and a Carousel with their default PlaceholderWidget pages.
         project.pages[0].root.children.push(Node::new(Kind::PageView));
@@ -4141,9 +4141,9 @@ mod tests {
         let mut shell = crate::model::Component { id: crate::model::new_id(), name: "SlotShell".into(), root: Node::new(Kind::Column) };
         shell.root.inspector.component_parameters.push(crate::model::Variable::new("content", crate::model::VarType::ChildWidget, ""));
         let mut child_slot = Node::new(Kind::ChildSlot);
-        child_slot.props.label = "content".into();
+        *child_slot.props.label_mut() = "content".into();
         shell.root.children.push(child_slot);
-        let mut instance = Node::new(Kind::ComponentRef).with(|p| p.component = shell.id);
+        let mut instance = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = shell.id);
         let mut filled = Node::new(Kind::PlaceholderWidget);
         filled.name = "content".into();
         filled.children.push(Node::new(Kind::Text));
@@ -4157,26 +4157,26 @@ mod tests {
         // A Paginated Data Table: sortable header, fixed-width header, selectable rows,
         // vertical dividers.
         let mut table = Node::new(Kind::PaginatedDataTable);
-        table.children[0].props.sortable = true;
+        *table.children[0].props.sortable_mut() = true;
         table.children[1].props.width_mode = crate::model::SizeMode::Fixed;
         table.children[1].props.width = 140.0;
-        table.props.data_table.selectable = true;
-        table.props.data_table.add_vertical_dividers = true;
+        table.props.data_table_mut().selectable = true;
+        table.props.data_table_mut().add_vertical_dividers = true;
         project.pages[0].root.children.push(table);
         // RichText with its seven default spans, one of them tappable.
         let mut rich = Node::new(Kind::RichText);
-        rich.props.text_align = crate::model::TextAlignment::Center;
-        rich.props.max_lines = 3;
+        *rich.props.text_align_mut() = crate::model::TextAlignment::Center;
+        *rich.props.max_lines_mut() = 3;
         rich.children[1] = rich.children[1].clone().on_tap(Action::ShowSnackBar { message: "bold".into(), millis: 4000 });
-        rich.children[3].props.color = crate::model::ColorRef::theme("Primary");
-        rich.children[3].props.font_size = 18.0;
+        *rich.children[3].props.color_mut() = crate::model::ColorRef::theme("Primary");
+        *rich.children[3].props.font_size_mut() = 18.0;
         project.pages[0].root.children.push(rich);
         // Password fields with the eye icon (0x47f494), one whose icon has a focus border (0x4805f8).
         for focused in [false, true] {
             let mut password = Node::new(Kind::TextField);
-            password.props.obscure = true;
-            password.props.password_toggle = true;
-            password.props.password_icon_traversal = focused;
+            *password.props.obscure_mut() = true;
+            *password.props.password_toggle_mut() = true;
+            *password.props.password_icon_traversal_mut() = focused;
             if focused {
                 let mut focus = crate::inspector::FocusBorder::default();
                 focus.show = true;

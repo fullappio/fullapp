@@ -812,18 +812,18 @@ pub fn create_nav_bar_component(project: &mut Project) -> Result<u64, String> {
         let mut call = crate::actions::new_call(crate::actions::def("execute_callback").expect("execute_callback"));
         call.params.insert("name".into(), "onItemTapped".into());
         call.params.insert("arg:index".into(), i.to_string());
-        let mut icon_node = Node::new(Kind::Icon).with(|p| { p.icon = icon.clone(); p.icon_size = 24.0; });
+        let mut icon_node = Node::new(Kind::Icon).with(|p| { *p.icon_mut() = icon.clone(); *p.icon_size_mut() = 24.0; });
         icon_node.props.bindings.insert("color".into(), tint(i));
-        let mut text = Node::new(Kind::Text).with(|p| { p.text = label.clone(); p.style = "Label Small".into(); p.font_size = 12.0; });
+        let mut text = Node::new(Kind::Text).with(|p| { *p.text_mut() = label.clone(); *p.style_mut() = "Label Small".into(); *p.font_size_mut() = 12.0; });
         text.props.bindings.insert("color".into(), tint(i));
         // round17/navbar-tab-column.png: padding 12 / 8, not expanded, minimum size, centred.
-        let mut tab = Node::new(Kind::Column).with(|p| { p.flex = 0; p.padding = [12.0, 8.0, 12.0, 8.0]; p.main_axis = MainAxis::Center; p.cross_axis = CrossAxis::Center; }).kids(vec![icon_node, text]);
+        let mut tab = Node::new(Kind::Column).with(|p| { p.flex = 0; p.padding = [12.0, 8.0, 12.0, 8.0]; *p.main_axis_mut() = MainAxis::Center; *p.cross_axis_mut() = CrossAxis::Center; }).kids(vec![icon_node, text]);
         tab.inspector.widget_fields.insert("mainAxisSize".into(), crate::bindings::Input::literal(VarType::String, "min"));
         tab.on_tap(Action::Do(call))
     }).collect();
     // round17/navbar-row.png: the Row spaces its tabs around, centred.
-    let row = Node::new(Kind::Row).with(|p| { p.main_axis = MainAxis::SpaceAround; p.cross_axis = CrossAxis::Center; }).kids(tabs);
-    let root = Node::new(Kind::Container).with(|p| { p.fill = ColorRef::theme("Secondary Background"); p.width_mode = SizeMode::Fill; p.height_mode = SizeMode::Auto; }).kids(vec![row]);
+    let row = Node::new(Kind::Row).with(|p| { *p.main_axis_mut() = MainAxis::SpaceAround; *p.cross_axis_mut() = CrossAxis::Center; }).kids(tabs);
+    let root = Node::new(Kind::Container).with(|p| { *p.fill_mut() = ColorRef::theme("Secondary Background"); p.width_mode = SizeMode::Fill; p.height_mode = SizeMode::Auto; }).kids(vec![row]);
     let mut component = Component { id, name, root };
     let mut index = Variable::new("selectedIndex", VarType::Integer, "0");
     index.required = true;

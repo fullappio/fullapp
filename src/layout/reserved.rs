@@ -10,7 +10,7 @@ use super::compose;
 use super::geom::{Constraints, Size};
 use super::prim::{CustomBox, Intrinsic, LeafRule, Prim};
 use super::tree::BoxId;
-use crate::model::{Kind, Node, Props};
+use crate::model::{Kind, Node, WidgetProps};
 use std::rc::Rc;
 
 /// The node as its widget's `paint` reads it in the box the new engine placed: its padding, opacity and page-load
@@ -73,7 +73,7 @@ pub fn one_or(cx: &mut BuildCx, child: Option<&Node>, fallback: impl FnOnce(&mut
 /// A size of a widget's own sheet (`widget_specs::dim`, Chart / Barcode / Lottie / Rive / Place Picker «w», «h»): the
 /// number, `double.infinity` for ∞, or a share of the screen (`MediaQuery.sizeOf(context).width * 0.50`). `None`
 /// when the field is emptied (`widget_specs::bound_dim` leaves the argument out).
-pub fn sheet_dim(cx: &BuildCx, p: &Props, kind: Kind, key: &str) -> Option<f64> {
+pub fn sheet_dim(cx: &BuildCx, p: &WidgetProps, kind: Kind, key: &str) -> Option<f64> {
     use crate::widget_specs as ws;
     if ws::raw(p, kind, key).trim().is_empty() {
         return None;
@@ -82,7 +82,7 @@ pub fn sheet_dim(cx: &BuildCx, p: &Props, kind: Kind, key: &str) -> Option<f64> 
 }
 
 /// `place_picker::spec_dim`: the sheet's size, its default when emptied.
-pub fn sheet_dim_or_default(cx: &BuildCx, p: &Props, kind: Kind, key: &str) -> f64 {
+pub fn sheet_dim_or_default(cx: &BuildCx, p: &WidgetProps, kind: Kind, key: &str) -> f64 {
     use crate::widget_specs as ws;
     if ws::raw(p, kind, key).trim().is_empty() {
         let mut unset = p.clone();
@@ -92,7 +92,7 @@ pub fn sheet_dim_or_default(cx: &BuildCx, p: &Props, kind: Kind, key: &str) -> f
     sheet_value(cx, p, kind, key)
 }
 
-fn sheet_value(cx: &BuildCx, p: &Props, kind: Kind, key: &str) -> f64 {
+fn sheet_value(cx: &BuildCx, p: &WidgetProps, kind: Kind, key: &str) -> f64 {
     use crate::widget_specs as ws;
     let v = ws::num(p, kind, key) as f64;
     if v.is_infinite() {
@@ -108,7 +108,7 @@ fn sheet_value(cx: &BuildCx, p: &Props, kind: Kind, key: &str) -> f64 {
 }
 
 /// The panel's Width / Height (`Gen::dimension`), `None` when automatic.
-pub fn dims(cx: &BuildCx, p: &Props) -> (Option<f64>, Option<f64>) {
+pub fn dims(cx: &BuildCx, p: &WidgetProps) -> (Option<f64>, Option<f64>) {
     (cx.dimension(p, "width", p.width_mode, p.width), cx.dimension(p, "height", p.height_mode, p.height))
 }
 
@@ -239,10 +239,10 @@ impl CustomBox for RuleBox {
 
 /// The paragraph spec of a text in a theme style with a widget's text settings (`style::span`), as `Text(…)` lays
 /// it out.
-pub fn paragraph_spec(cx: &BuildCx, p: &Props, text: String) -> super::text::ParagraphSpec {
+pub fn paragraph_spec(cx: &BuildCx, p: &WidgetProps, text: String) -> super::text::ParagraphSpec {
     use super::text::{ParagraphSpec, TextAlign};
     let mut spec = ParagraphSpec::new(vec![super::style::span(cx, p, text)]);
-    spec.align = match p.text_align {
+    spec.align = match p.text_align() {
         crate::model::TextAlignment::Start => TextAlign::Start,
         crate::model::TextAlignment::Center => TextAlign::Center,
         crate::model::TextAlignment::End => TextAlign::End,
@@ -253,10 +253,10 @@ pub fn paragraph_spec(cx: &BuildCx, p: &Props, text: String) -> super::text::Par
 }
 
 /// `Text(text, style: …)`: a paragraph box (painted by the new engine).
-pub fn text(cx: &mut BuildCx, p: &Props, text: String) -> BoxId {
+pub fn text(cx: &mut BuildCx, p: &WidgetProps, text: String) -> BoxId {
     use super::prim::{ParagraphBox, TextOverflow, TextWidthBasis};
     let spec = paragraph_spec(cx, p, text);
-    let overflow = match p.text_overflow {
+    let overflow = match p.text_overflow() {
         None | Some(crate::model::TextOverflowMode::Clip) => TextOverflow::Clip,
         Some(crate::model::TextOverflowMode::Ellipsis) => TextOverflow::Ellipsis,
         Some(crate::model::TextOverflowMode::Fade) => TextOverflow::Fade,
@@ -283,8 +283,10 @@ pub fn span_text(cx: &mut BuildCx, span: super::text::Span, align: super::text::
 }
 
 /// The props of a theme style alone (`FlutterFlowTheme.of(context).titleMedium`, no override).
-pub fn style_props(style: &str) -> Props {
-    Props { style: style.into(), ..Props::default() }
+pub fn style_props(style: &str) -> WidgetProps {
+    let mut p = WidgetProps::default();
+    *p.style_mut() = style.into();
+    p
 }
 
 #[cfg(test)]
@@ -359,8 +361,8 @@ mod tests {
         let mut audio = sized(Kind::AudioPlayer, None, None);
         audio.props.spec.insert("title".into(), String::new());
         let mut preview = sized(Kind::ChatPreview, None, None);
-        preview.props.text = "Ann".into();
-        preview.props.label = "Hi".into();
+        *preview.props.text_mut() = "Ann".into();
+        *preview.props.label_mut() = "Hi".into();
         let ids = [audio.id, preview.id];
         let rows = boxes(vec![audio, preview], [240.0, 400.0]);
         assert_eq!(rect(&rows, ids[0]), [0.0, 0.0, 240.0, 80.0]);

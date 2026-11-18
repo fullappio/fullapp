@@ -99,9 +99,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("obscureNumber", g.spec_on(p, k, "obscure_number"))
         .arg("obscureCvv", g.spec_on(p, k, "obscure_cvv"))
         .arg("spacing", format!("{:.1}", g.number(p, "spacing", ws::num(p, k, "spacing"))))
-        .arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style }))
+        .arg("textStyle", g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() }))
         // Text Style's Text Align, on each field.
-        .arg_if(p.text_align != TextAlignment::Start, "textAlign", || format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::End => "end", _ => "justify" }))
+        .arg_if(p.text_align() != TextAlignment::Start, "textAlign", || format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::End => "end", _ => "justify" }))
         .arg("borderType", g.spec_text(p, k, "border_type"))
         .arg("filled", g.spec_on(p, k, "filled"))
         .arg_if(border.is_some(), "borderColor", || border.clone().unwrap_or_default())
@@ -148,7 +148,7 @@ mod tests {
             "borderWidth": 2, "borderRadius": 12.5, "contentPadding": [8, 4, 8, 4], "dense": true, "themeStyle": "Body Small", "fontSize": 15 });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.spec.get("spacing").map(String::as_str), n.props.spec.get("border_type").map(String::as_str), n.props.spacing), (Some("16"), Some("Underline"), Node::new(Kind::CreditCardForm).props.spacing));
+        assert_eq!((n.props.spec.get("spacing").map(String::as_str), n.props.spec.get("border_type").map(String::as_str), n.props.spacing()), (Some("16"), Some("Underline"), Node::new(Kind::CreditCardForm).props.spacing()));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = "            FFCreditCardForm(obscureNumber: false, obscureCvv: true, spacing: 16.0, textStyle: FlutterFlowTheme.of(context).bodySmall.override(fontSize: 15.0), borderType: 'Underline', filled: false, borderColor: Color(0xFFFF5722), borderWidth: 2.0, borderRadius: 12.5, contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0), dense: true),\n";
         assert!(code.contains(expected), "{code}");
@@ -163,7 +163,7 @@ mod tests {
     fn text_align_is_exported() {
         let mut p = Project::blank("Bugs");
         let mut card = Node::new(Kind::CreditCardForm);
-        card.props.text_align = crate::model::TextAlignment::Center;
+        *card.props.text_align_mut() = crate::model::TextAlignment::Center;
         p.pages[0].root.children = vec![card, Node::new(Kind::CreditCardForm)];
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert_eq!(code.matches("textAlign: ").count(), 1, "{code}");

@@ -96,14 +96,14 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         ui.horizontal(|ui| {
             ui.allocate_ui(vec2(ui.available_width() - 30.0, 32.0), |ui| {
                 let current = value.clone();
-                dropdown(ui, &current, |ui| { for o in &p.options { if ui.selectable_label(current == *o, o).clicked() { *value = o.clone(); ui.close(); } } });
+                dropdown(ui, &current, |ui| { for o in p.options() { if ui.selectable_label(current == *o, o).clicked() { *value = o.clone(); ui.close(); } } });
             });
             if ui.add(egui::Button::new(lucide_text(LUCIDE_X, 13.0).color(MUTED)).frame(false)).clicked() { drop = Some(i); }
         });
     }
     if let Some(i) = drop { picked.remove(i); }
     if ui.add(egui::Label::new(RichText::new("Add Selected").font(FontId::new(13.5, crate::render::bold_family())).color(accent)).sense(Sense::click())).clicked() {
-        if let Some(first) = p.options.iter().find(|o| !picked.contains(o)) { picked.push(first.clone()); }
+        if let Some(first) = p.options().iter().find(|o| !picked.contains(o)) { picked.push(first.clone()); }
     }
     if picked != before { p.spec.insert("initial".into(), picked.join("\n")); }
     ui.separator();
@@ -124,7 +124,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("itemPadding", edge(&ws::pad(p, k, "item_pad")))
         .arg("labelPadding", edge(&ws::pad(p, k, "label_pad")))
         .arg("borderRadius", format!("{:.1}", g.number(p, "radius", ws::num(p, k, "radius"))))
-        .arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style }))
+        .arg("textStyle", g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() }))
         .arg("uncheckedTextStyle", g.spec_style(p, k, "unchecked"));
     for (key, arg) in [("checked", "activeColor"), ("border", "checkboxBorderColor"), ("check", "checkColor")] {
         if let Some(color) = g.spec_color(p, k, key) { c = c.arg(arg, color); }
@@ -187,7 +187,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::forms::{self as f, Dart};
     use crate::layout::geom::Edges;
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options.clone());
+    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options().clone());
     let initial = d.get("initiallySelected").and_then(f::dart_strings).unwrap_or_default();
     let item_padding = d.get("itemPadding").and_then(f::dart_edges).unwrap_or(Edges::ZERO);
     let label_padding = d.get("labelPadding").and_then(f::dart_edges).unwrap_or(Edges::ZERO);
@@ -216,7 +216,7 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) 
     let k = Kind::CheckboxGroup;
     let s = r.s;
     let initial: Vec<String> = ws::text(p, k, "initial").lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
-    let on = ticked(r.rt(n.id), &initial, &p.options, part as usize);
+    let on = ticked(r.rt(n.id), &initial, p.options(), part as usize);
     let dim = if ws::on(p, k, "disabled") { 0.45 } else { 1.0 };
     let cr = CornerRadius::same((ws::num(p, k, "radius") * s).clamp(0.0, 255.0) as u8);
     let b = egui::Rect::from_center_size(rect.center(), Vec2::splat(20.0 * s));

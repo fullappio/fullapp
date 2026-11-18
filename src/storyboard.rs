@@ -528,7 +528,7 @@ pub fn board(app: &mut FlowApp, ui: &mut Ui) {
                     let r = ui.add(egui::Button::new("View").frame(false));
                     egui::Popup::menu(&r).show(|ui| {
                         // Components, Unused components (n), Unused pages (n), Descriptions (n) (panels/04-storyboard/01-view-menu).
-                        let used: HashSet<u64> = app.project.pages.iter().flat_map(|p| { let mut v = vec![]; p.root.walk(&mut |n| if n.kind == Kind::ComponentRef { v.push(n.props.component); }); v }).collect();
+                        let used: HashSet<u64> = app.project.pages.iter().flat_map(|p| { let mut v = vec![]; p.root.walk(&mut |n| if n.kind == Kind::ComponentRef { v.push(n.props.component()); }); v }).collect();
                         let unused_components = app.project.components.iter().filter(|c| !used.contains(&c.id)).count();
                         let linked = edges(&app.project, true, false);
                         let unused_pages = app.project.pages.iter().filter(|p| p.id != app.project.initial_page && !linked.iter().any(|e| e.from == p.id || e.to == p.id)).count();
@@ -1246,7 +1246,7 @@ mod tests {
         app.left = LeftTab::Storyboard;
         let page = app.project.pages.iter_mut().find(|page| page.id != app.project.initial_page).unwrap();
         let mut text = Node::new(Kind::Text);
-        text.props.text = "Real destination content".into();
+        *text.props.text_mut() = "Real destination content".into();
         page.root.children = vec![text];
         let mut output = None;
         for _ in 0..4 { output = Some(crate::audit::ui_test::frame(&ctx, &mut app, [1100.0, 700.0], vec![])); }

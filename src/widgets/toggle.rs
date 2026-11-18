@@ -8,17 +8,17 @@ use super::panel::PanelCtx;
 use super::{color_from, color_value, from, PropSpec, PropType};
 use crate::app::{MUTED, TEXT};
 use crate::codegen::Gen;
-use crate::model::{ColorRef, Node, Props, Trigger, VarType};
+use crate::model::{ColorRef, Node, WidgetProps, Trigger, VarType};
 use crate::right::{color_chip, switch_line};
 use egui::{RichText, Ui};
 use serde_json::{json, Value};
 
-fn get_checked(p: &Props) -> Value {
-    json!(p.checked)
+fn get_checked(p: &WidgetProps) -> Value {
+    json!(p.checked())
 }
 
-fn set_checked(p: &mut Props, v: Value) -> Result<(), String> {
-    p.checked = from("initialValue", v)?;
+fn set_checked(p: &mut WidgetProps, v: Value) -> Result<(), String> {
+    *p.checked_mut() = from("initialValue", v)?;
     Ok(())
 }
 
@@ -34,18 +34,18 @@ pub(super) const fn disable_options(label: &'static str) -> PropSpec {
     PropSpec { name: "disableOptions", label, ty: PropType::Bool, optional: false,
         help: "the widget is disabled (onChanged null, its disabled colours) while the condition bound to \"disabled\" holds",
         binding: Some("disabled"), fields: &["form.disable_options"],
-        get: |p| json!(p.form.disable_options), set: |p, v| { p.form.disable_options = from("disableOptions", v)?; Ok(()) } }
+        get: |p| json!(p.form().disable_options), set: |p, v| { p.form_mut().disable_options = from("disableOptions", v)?; Ok(()) } }
 }
 
 pub(super) const DISABLE_PREVIEW: PropSpec = PropSpec { name: "disablePreview", label: "Preview in UI Builder", ty: PropType::Bool, optional: false,
     help: "the canvas shows the widget disabled (not exported)", binding: None, fields: &["form.disable_preview"],
-    get: |p| json!(p.form.disable_preview), set: |p, v| { p.form.disable_preview = from("disablePreview", v)?; Ok(()) } };
+    get: |p| json!(p.form().disable_preview), set: |p, v| { p.form_mut().disable_preview = from("disablePreview", v)?; Ok(()) } };
 
 /// A disabled colour: slot `$slot` of `form.disabled_colors`, with Disable Options (no ⚙).
 macro_rules! disabled_color {
     ($name:literal, $label:literal, $help:literal, $slot:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: None, fields: &["form.disabled_colors"],
-            get: |p| color_value(&p.form.disabled_colors[$slot]), set: |p, v| { p.form.disabled_colors[$slot] = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.form().disabled_colors[$slot]), set: |p, v| { p.form_mut().disabled_colors[$slot] = color_from($name, v)?; Ok(()) } }
     };
 }
 pub(super) use disabled_color;
@@ -61,16 +61,16 @@ pub(super) const DISABLED_INACTIVE_THUMB_COLOR: PropSpec = disabled_color!("disa
 /// "Platform Type" of a Switch and its list tile: Adaptive (Switch.adaptive) or Android (Material).
 pub(super) const PLATFORM_TYPE: PropSpec = PropSpec { name: "platformType", label: "Platform Type", ty: PropType::Choice(&["adaptive", "android"]), optional: false,
     help: "adaptive: the platform's own switch (.adaptive); android: Material's everywhere", binding: None, fields: &["form.platform_android"],
-    get: |p| json!(if p.form.platform_android { "android" } else { "adaptive" }),
+    get: |p| json!(if p.form().platform_android { "android" } else { "adaptive" }),
     set: |p, v| {
         let s: String = from("platformType", v)?;
-        p.form.platform_android = match s.as_str() { "android" | "Android" => true, "adaptive" | "Adaptive" => false, _ => return Err("\"platformType\" is one of adaptive, android".into()) };
+        p.form_mut().platform_android = match s.as_str() { "android" | "Android" => true, "adaptive" | "Adaptive" => false, _ => return Err("\"platformType\" is one of adaptive, android".into()) };
         Ok(())
     } };
 
 /// "… Initial Value ⚙" with the original's square check (right/strips/checkbox, switch, switchlisttile).
 pub(super) fn initial_value_row(ui: &mut Ui, ctx: &mut PanelCtx, label: &str) {
-    let checked = &mut ctx.props.checked;
+    let checked = ctx.props.checked_mut();
     crate::bindings::row_keyed(ui, label, ctx.id, "checked", VarType::Boolean, ctx.bindings, ctx.choices, |ui| { crate::right::square_check(ui, checked, label, TEXT); });
 }
 
@@ -88,7 +88,7 @@ pub(super) const CHECK_DISABLE: DisableSpec = ("Checkbox Disable Options", "Turn
 /// Boolean is bound), "Preview in UI Builder" and the disabled colours.
 pub(super) fn disable_block(ui: &mut Ui, ctx: &mut PanelCtx, spec: DisableSpec) {
     let (id, theme) = (ctx.id, ctx.theme);
-    let f = &mut *ctx.props.form;
+    let f = ctx.props.form_mut();
     let (title, tip, colors) = spec;
     ui.separator();
     switch_line(ui, title, true, &mut f.disable_options).on_hover_text(tip);
@@ -105,7 +105,7 @@ pub(super) fn disable_block(ui: &mut Ui, ctx: &mut PanelCtx, spec: DisableSpec) 
 
 /// The widget's value: Initial Value's variable, or the one the page keeps in `_ffValues`.
 pub(super) fn value(g: &Gen, n: &Node) -> String {
-    crate::bindings::dart_value(g.project, &n.props, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, n.props.checked))
+    crate::bindings::dart_value(g.project, &n.props, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, n.props.checked()))
 }
 
 /// onChanged as `Arg::Callback`: its head (null first while Disable Options' condition holds) and its body, which
@@ -114,7 +114,7 @@ pub(super) fn value(g: &Gen, n: &Node) -> String {
 pub(super) fn on_changed(g: &Gen, n: &Node) -> (String, Vec<String>) {
     let p = &n.props;
     let head = "(v) async {";
-    let condition = if p.form.disable_options { crate::bindings::dart_value(g.project, p, "disabled") } else { None };
+    let condition = if p.form().disable_options { crate::bindings::dart_value(g.project, p, "disabled") } else { None };
     let head = match condition {
         Some(condition) => format!("({condition}) ? null : {head}"),
         None => head.to_string(),

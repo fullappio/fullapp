@@ -106,7 +106,7 @@ mod counting {
 fn widget_weight() {
     use crate::model::*;
     use std::mem::size_of;
-    println!("size_of::<Node>() = {} o, size_of::<Props>() = {} o", size_of::<Node>(), size_of::<Props>());
+    println!("size_of::<Node>() = {} o, size_of::<WidgetProps>() = {} o", size_of::<Node>(), size_of::<WidgetProps>());
     println!("groupes : button {} o, container {}, tab_bar {}, data_table {}, shader {}, page_view {}, carousel {}, scroll {}, list_view {}, text_field {}, chips {}, form {}, list_tile {}, opacity {}, responsive_visibility {}",
         size_of::<ButtonExtras>(), size_of::<ContainerExtras>(), size_of::<TabBarSettings>(), size_of::<DataTableSettings>(), size_of::<crate::shaders::ShaderSettings>(),
         size_of::<PageViewSettings>(), size_of::<CarouselSettings>(), size_of::<ScrollSettings>(), size_of::<ListViewSettings>(), size_of::<TextFieldExtras>(),
@@ -127,9 +127,9 @@ fn widget_weight() {
     }
 }
 
-/// The stored fields of `Props` by widget kind, for the props by kind (PLAN_MIGRATION.md, phase 4): the fields its
+/// The stored fields of `WidgetProps` by widget kind, for the props by kind (PLAN_MIGRATION.md, phase 4): the fields its
 /// registry props are stored in (`PropSpec::fields`), its spec rows (`WidgetSpec::rows`), and the fields the test
-/// projects and a new widget of the kind set (different from `Props::default`) that no registry prop covers.
+/// projects and a new widget of the kind set (different from `WidgetProps::default`) that no registry prop covers.
 ///
 ///     cargo test props_inventory -- --ignored --nocapture
 #[test]
@@ -150,7 +150,7 @@ fn props_inventory() {
             _ => {}
         }
     }
-    let default = serde_json::to_value(crate::model::Props::default()).unwrap();
+    let default = serde_json::to_value(crate::model::WidgetProps::default()).unwrap();
     let mut seen: std::collections::HashMap<crate::model::Kind, BTreeSet<String>> = Default::default();
     for spec in crate::widgets::ALL.iter() {
         let mut s = BTreeSet::new();

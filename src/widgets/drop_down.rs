@@ -59,11 +59,11 @@ static PROPS: [PropSpec; 38] = [
         get: |p| spec_lines(p, "option_label_list"), set: |p, v| set_spec_lines(p, "option_label_list", "optionLabels", v) },
     PropSpec { name: "initialOption", label: "Initial Option Value", ty: PropType::Text, optional: false, help: "the option chosen at the start; empty for none",
         binding: Some("initial_option"), fields: &["form.initial_option"],
-        get: |p| json!(p.form.initial_option), set: |p, v| { p.form.initial_option = from("initialOption", v)?; Ok(()) } },
+        get: |p| json!(p.form().initial_option), set: |p, v| { p.form_mut().initial_option = from("initialOption", v)?; Ok(()) } },
     PropSpec { name: "hintText", label: "Hint Text", ty: PropType::Text, optional: false, help: "shown while nothing is chosen", binding: Some("hint"), fields: &["hint"],
-        get: |p| json!(p.hint), set: |p, v| { p.hint = from("hintText", v)?; Ok(()) } },
+        get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) } },
     PropSpec { name: "disabled", label: "Disable Dropdown", ty: PropType::Bool, optional: false, help: "", binding: None, fields: &["form.disabled"],
-        get: |p| json!(p.form.disabled), set: |p, v| { p.form.disabled = from("disabled", v)?; Ok(()) } },
+        get: |p| json!(p.form().disabled), set: |p, v| { p.form_mut().disabled = from("disabled", v)?; Ok(()) } },
     spec_prop!("multiSelect", "Allow Multi Select", PropType::Bool, SpecValue::Bool, "multi", None, "several options can be chosen (onMultiChanged); null: off"),
     spec_prop!("searchable", "Is Searchable", PropType::Bool, SpecValue::Bool, "search", None, "a search field in the menu; null: off"),
     spec_prop!("searchHintText", "Search Hint Text", PropType::Text, SpecValue::Text, "search_hint", Some("search_hint"), "with searchable; null: \"Search...\""),
@@ -85,10 +85,10 @@ static PROPS: [PropSpec; 38] = [
     // Not `elevation`: the stored `elevation` is another field (a widget's shadow).
     spec_prop!("menuElevation", "Menu Elevation", PropType::Number, SpecValue::Number, "elevation", Some("elevation"), "Flutter's elevation: the open menu's shadow; null: 2"),
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| super::color_value(&p.border_color), set: |p, v| { p.border_color = super::color_from("borderColor", v)?; Ok(()) } },
+        get: |p| super::color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = super::color_from("borderColor", v)?; Ok(()) } },
     spec_prop!("borderWidth", "Border Width", PropType::Number, SpecValue::Number, "border_w", Some("border_w"), "null: 0"),
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "", binding: Some("radius"), fields: &["radius"],
-        get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
+        get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) } },
     spec_prop!("focusBorderColor", "Focus Border Color", PropType::Color, SpecValue::Color, "focus_border", Some("focus_border"), "the border while focused; null or \"\": none"),
     spec_prop!("margin", "Margin", PropType::Object, SpecValue::Padding, "margin", None, "[start, top, end, bottom] inside the field; null: [12, 0, 12, 0]"),
     spec_prop!("hidesUnderline", "Hides Underline", PropType::Bool, SpecValue::Bool, "hides_underline", Some("hides_underline"), "null: off"),
@@ -125,7 +125,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut remove = None;
     let labels_on = ctx.props.spec.get("option_labels").is_some_and(|v| v == "true");
     let mut option_labels: Vec<String> = ctx.props.spec.get("option_label_list").map(|s| s.split('\n').map(str::to_string).collect()).unwrap_or_default();
-    for i in 0..if from_variable { 0 } else { ctx.props.options.len() } {
+    for i in 0..if from_variable { 0 } else { ctx.props.options().len() } {
         if options::option_field(ui, ctx, i) { remove = Some(i); }
         if labels_on {
             while option_labels.len() <= i { option_labels.push(String::new()); }
@@ -136,19 +136,19 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (theme, custom_icons, tokens) = (ctx.theme, ctx.custom_icons, ctx.spacing_tokens);
     let (bindings, choices) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    if let Some(i) = remove { p.options.remove(i); if i < option_labels.len() { option_labels.remove(i); } }
+    if let Some(i) = remove { p.options_mut().remove(i); if i < option_labels.len() { option_labels.remove(i); } }
     if !from_variable && options::add_option_clicked(ui) { options::add_option(p); }
     let mut on = labels_on;
     if switch_line(ui, "Add Option Labels", false, &mut on).changed() { p.spec.insert("option_labels".into(), on.to_string()); }
     if labels_on { p.spec.insert("option_label_list".into(), option_labels.join("\n")); }
     if sub_section(ui, "", "Initial Configuration") {
-        let f = &mut *p.form;
+        let f = p.form_mut();
         options::text_with_translate_labeled(ui, id, "Initial Option Value", "initial_option", bindings, choices, &mut f.initial_option);
-        options::text_with_translate_labeled(ui, id, "Hint Text", "hint", bindings, choices, &mut p.hint);
+        options::text_with_translate_labeled(ui, id, "Hint Text", "hint", bindings, choices, p.hint_mut());
     }
     ui.add_space(2.0);
     ui.separator();
-    switch_line(ui, "Disable Dropdown", true, &mut p.form.disabled);
+    switch_line(ui, "Disable Dropdown", true, &mut p.form_mut().disabled);
     spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 0..5);
     if sub_section(ui, "", "DropDown Text Style") {
         text_look(ui, id, p, theme, bindings, choices);
@@ -170,11 +170,11 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     if sub_section(ui, "", "DropDown Style") {
         spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 6..8);
         ui.columns(2, |cols| {
-            crate::bindings::row_keyed(&mut cols[0], "Border Color", id, "border_color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("dd-border", id), &mut p.border_color, theme, ColorRef::None));
+            crate::bindings::row_keyed(&mut cols[0], "Border Color", id, "border_color", VarType::Color, bindings, choices, |ui| color_chip(ui, ("dd-border", id), p.border_color_mut(), theme, ColorRef::None));
             spec_cell(&mut cols[1], k, id, p, theme, bindings, choices, custom_icons, tokens, &ROWS[8]);
         });
         ui.columns(2, |cols| {
-            crate::bindings::row_keyed(&mut cols[0], "Border Radius", id, "radius", VarType::Double, bindings, choices, |ui| { value_box(ui, ("dd-radius", id), &mut p.radius); });
+            crate::bindings::row_keyed(&mut cols[0], "Border Radius", id, "radius", VarType::Double, bindings, choices, |ui| { value_box(ui, ("dd-radius", id), p.radius_mut()); });
             spec_cell(&mut cols[1], k, id, p, theme, bindings, choices, custom_icons, tokens, &ROWS[9]);
         });
         spec_ui(ui, k, id, p, theme, bindings, choices, custom_icons, tokens, 10..12);
@@ -192,13 +192,13 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// The DropDown's text style (right/strips/dropdown): no Styling or Text Align, the weight full width; an empty
 /// theme style shows as Body Medium (the export's) and stays empty until one is picked; Shadows (each one's x / y /
 /// blur with ×, then "Add Shadow") and Text Overflow Replacement as the text block's (right::text_block).
-fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::Props, theme: &crate::model::Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
+fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::WidgetProps, theme: &crate::model::Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
     ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
-    let mut style = if p.style.is_empty() { "Body Medium".to_string() } else { p.style.clone() };
+    let mut style = if p.style().is_empty() { "Body Medium".to_string() } else { p.style().clone() };
     let shown = style.clone();
     style_combo(ui, ("dd-style", id), &mut style, theme);
-    if style != shown { p.style = style; }
-    let b = &mut *p.button;
+    if style != shown { *p.style_mut() = style; }
+    let b = p.button_mut();
     ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
     let family = if b.font_family.is_empty() { "Secondary Family".to_string() } else { b.font_family.clone() };
     dropdown(ui, &family, |ui| {
@@ -206,31 +206,31 @@ fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::Props, theme: &crate::m
         for name in crate::left::FONTS { if ui.selectable_label(b.font_family == *name, *name).clicked() { b.font_family = name.to_string(); ui.close(); } }
     });
     ui.label(RichText::new("Font Weight").color(MUTED).size(12.5));
-    let weight = if p.bold { 600 } else if p.button.font_weight == 0 { 400 } else { p.button.font_weight };
+    let weight = if p.bold() { 600 } else if p.button().font_weight == 0 { 400 } else { p.button().font_weight };
     dropdown(ui, &font_weight_label(weight), |ui| {
-        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_label(weight == w, font_weight_label(w)).clicked() { p.bold = false; p.button.font_weight = w; ui.close(); } }
+        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_label(weight == w, font_weight_label(w)).clicked() { *p.bold_mut() = false; p.button_mut().font_weight = w; ui.close(); } }
     });
-    let def_size = theme.styles.iter().find(|s| s.name == p.style).map(|s| s.size).unwrap_or(14.0);
+    let def_size = theme.styles.iter().find(|s| s.name == *p.style()).map(|s| s.size).unwrap_or(14.0);
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Font Size", id, "font_size", VarType::Double, bindings, choices, |ui| {
-            let mut size = if p.font_size > 0.0 { p.font_size } else { def_size };
-            if value_box(ui, ("dd-size", id), &mut size) { p.font_size = size; }
+            let mut size = if p.font_size() > 0.0 { p.font_size() } else { def_size };
+            if value_box(ui, ("dd-size", id), &mut size) { *p.font_size_mut() = size; }
         });
         crate::bindings::row_keyed(&mut cols[1], "Text Color", id, "text_color", VarType::Color, bindings, choices, |ui| {
             ui.data_mut(|d| d.insert_temp(egui::Id::new("color_chip_inherit"), true));
             let default = ColorRef::theme("Primary Text");
-            let mut colour = if p.color == ColorRef::None { default.clone() } else { p.color.clone() };
+            let mut colour = if *p.color() == ColorRef::None { default.clone() } else { p.color().clone() };
             color_chip(ui, ("dd-color", id), &mut colour, theme, default.clone());
-            if colour != default || p.color != ColorRef::None { p.color = colour; }
+            if colour != default || *p.color() != ColorRef::None { *p.color_mut() = colour; }
             ui.data_mut(|d| d.remove::<bool>(egui::Id::new("color_chip_inherit")));
         });
     });
     ui.columns(2, |cols| {
-        crate::bindings::row_keyed(&mut cols[0], "Line Height", id, "line_height", VarType::Double, bindings, choices, |ui| { number_box(ui, ("dd-lh", id), &mut p.button.line_height); });
-        crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("dd-ls", id), &mut p.button.letter_spacing); });
+        crate::bindings::row_keyed(&mut cols[0], "Line Height", id, "line_height", VarType::Double, bindings, choices, |ui| { number_box(ui, ("dd-lh", id), &mut p.button_mut().line_height); });
+        crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("dd-ls", id), &mut p.button_mut().letter_spacing); });
     });
     ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-    let b = &mut *p.button;
+    let b = p.button_mut();
     let mut remove = None;
     for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
         ui.horizontal(|ui| {
@@ -244,10 +244,10 @@ fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::Props, theme: &crate::m
     if let Some(i) = remove { b.text_shadows.remove(i); }
     if crate::settings_ui::add_animated(ui, "Add Shadow", true).clicked() { b.text_shadows.push([2.0, 2.0, 4.0]); }
     ui.label(RichText::new("Text Overflow Replacement").color(MUTED).size(12.5));
-    let shown = p.text_overflow.map(|m| m.label()).unwrap_or("Unspecified");
+    let shown = p.text_overflow().map(|m| m.label()).unwrap_or("Unspecified");
     dropdown(ui, shown, |ui| {
-        if ui.selectable_label(p.text_overflow.is_none(), "Unspecified").clicked() { p.text_overflow = None; ui.close(); }
-        for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow == Some(mode), mode.label()).clicked() { p.text_overflow = Some(mode); ui.close(); } }
+        if ui.selectable_label(p.text_overflow().is_none(), "Unspecified").clicked() { *p.text_overflow_mut() = None; ui.close(); }
+        for mode in TextOverflowMode::ALL { if ui.selectable_label(p.text_overflow() == Some(mode), mode.label()).clicked() { *p.text_overflow_mut() = Some(mode); ui.close(); } }
     });
 }
 
@@ -260,7 +260,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let k = n.kind;
     let bound = |key: &str| p.bindings.contains_key(key);
     let (head, body) = options::on_changed(g, n);
-    let fill = if p.spec.contains_key("fill") { g.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into()) } else { g.bound_color(p, "fill", &p.fill) };
+    let fill = if p.spec.contains_key("fill") { g.spec_color(p, k, "fill").unwrap_or_else(|| "Colors.transparent".into()) } else { g.bound_color(p, "fill", p.fill()) };
     let margin = if p.spec.contains_key("margin") { ws::pad(p, k, "margin") } else { [12.0, 0.0, 12.0, 0.0] };
     let icon_name = ws::text(p, k, "icon");
     let offset = ws::opt(p, k, "offset_x").is_some() || ws::opt(p, k, "offset_y").is_some();
@@ -283,14 +283,14 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("options", options::options_code(g, p, &options::written(g, p)))
         .arg_callback("onChanged", head, body)
         .arg_if(width.is_some(), "width", || width.clone().unwrap_or_default())
-        .arg("hintText", g.bound_text(p, "hint", &p.hint))
+        .arg("hintText", g.bound_text(p, "hint", p.hint()))
         .arg("fillColor", fill)
-        .arg("borderColor", g.bound_color(p, "border_color", &p.border_color))
-        .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius)))
-        .arg_if(!p.form.initial_option.trim().is_empty() || bound("initial_option"), "initialOption", || {
-            crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(p.form.initial_option.trim()))
+        .arg("borderColor", g.bound_color(p, "border_color", p.border_color()))
+        .arg("borderRadius", format!("{:.1}", g.number(p, "radius", p.radius())))
+        .arg_if(!p.form().initial_option.trim().is_empty() || bound("initial_option"), "initialOption", || {
+            crate::bindings::dart_value(g.project, p, "initial_option").unwrap_or_else(|| dart_str(p.form().initial_option.trim()))
         })
-        .arg_if(p.form.disabled, "disabled", || "true".into())
+        .arg_if(p.form().disabled, "disabled", || "true".into())
         .arg_if(multi, "multiSelect", || "true".into())
         .arg_if(multi && !multi_actions, "onMultiChanged", || format!("(vals) => safeSetState(() {{ _ffValues['{}'] = vals; }})", n.id));
     if multi && multi_actions {
@@ -313,16 +313,16 @@ pub fn code(g: &Gen, n: &Node) -> Call {
             let labels: Vec<String> = p.spec.get("option_label_list").map(|s| s.split('\n').map(|l| g.text(l)).collect()).unwrap_or_default();
             format!("[{}]", labels.join(", "))
         })
-        .arg_if(p.text_overflow.is_some(), "textOverflow", || p.text_overflow.map(|m| m.dart()).unwrap_or_default().to_string())
-        .arg("textStyle", g.text_style_code(&text_props(g, p), if p.style.is_empty() { "Body Medium" } else { &p.style }))
+        .arg_if(p.text_overflow().is_some(), "textOverflow", || p.text_overflow().map(|m| m.dart()).unwrap_or_default().to_string())
+        .arg("textStyle", g.text_style_code(&text_props(g, p), if p.style().is_empty() { "Body Medium" } else { p.style() }))
 }
 
 /// The props the text style is written from: Text Color's variable as the panel keeps it ("text_color", the agent's
 /// "color" first), "Primary Family" as the theme's primary font.
-fn text_props(g: &Gen, p: &crate::model::Props) -> crate::model::Props {
+fn text_props(g: &Gen, p: &crate::model::WidgetProps) -> crate::model::WidgetProps {
     let mut look = p.clone();
     if let Some(b) = p.bindings.get("text_color").filter(|_| !p.bindings.contains_key("color")) { look.bindings.insert("color".into(), b.clone()); }
-    if look.button.font_family == "Primary Family" { look.button.font_family = g.project.theme.heading_font.clone(); }
+    if look.button().font_family == "Primary Family" { look.button_mut().font_family = g.project.theme.heading_font.clone(); }
     look
 }
 
@@ -448,7 +448,7 @@ mod tests {
     }
 
     /// One frame of the DropDown's text style in the panel, the font set up as the editor's.
-    fn look_frame(ctx: &egui::Context, props: &mut crate::model::Props, events: Vec<egui::Event>) -> egui::FullOutput {
+    fn look_frame(ctx: &egui::Context, props: &mut crate::model::WidgetProps, events: Vec<egui::Event>) -> egui::FullOutput {
         let theme = Project::blank("Look").theme;
         let mut bindings = crate::bindings::Bindings::new();
         ctx.run(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 1400.0))), events, ..Default::default() }, |ctx| {
@@ -473,13 +473,13 @@ mod tests {
     #[test]
     fn primary_family_is_the_themes_and_the_panel_writes_nothing_when_drawn() {
         let mut drop = Node::new(Kind::DropDown);
-        drop.props.button.font_family = "Primary Family".into();
+        drop.props.button_mut().font_family = "Primary Family".into();
         let code = bug_project(vec![drop]);
         assert!(code.contains("fontFamily: 'Inter Tight'") && !code.contains("Primary Family"), "{code}");
         let ctx = egui::Context::default();
         let _app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         let mut props = Node::new(Kind::DropDown).props;
-        props.style.clear();
+        props.style_mut().clear();
         let before = props.clone();
         for _ in 0..3 { look_frame(&ctx, &mut props, vec![]); }
         assert_eq!(props, before);
@@ -496,8 +496,8 @@ mod tests {
         let at = find_text(&look_frame(&ctx, &mut props, vec![]), "Add Shadow").expect("Add Shadow");
         look_frame(&ctx, &mut props, vec![egui::Event::PointerMoved(at), egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE }]);
         look_frame(&ctx, &mut props, vec![egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE }]);
-        assert_eq!(props.button.text_shadows.len(), 1);
-        props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        assert_eq!(props.button().text_shadows.len(), 1);
+        *props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         assert!(find_text(&look_frame(&ctx, &mut props, vec![]), "Ellipsis").is_some());
         let mut drop = Node::new(Kind::DropDown);
         drop.props = props;
@@ -519,7 +519,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::{StackFit, StackSpec};
     use crate::layout::tree::BorderSide;
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
-    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options.clone());
+    let options = d.get("options").and_then(f::dart_strings).unwrap_or_else(|| n.props.options().clone());
     let picked = f::rt_val(cx, n).and_then(|v| v.sel).or_else(|| {
         let initial = d.get("initialOption").and_then(f::dart_string)?;
         options.iter().position(|o| *o == initial)

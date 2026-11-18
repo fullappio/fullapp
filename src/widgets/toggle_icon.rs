@@ -32,19 +32,19 @@ static PROPS: [PropSpec; 7] = [
     // Not Flutter's `value`: the stored `value` is another field (a number).
     PropSpec { name: "initialValue", label: "Display Value (in UI Builder)", ty: PropType::Bool, optional: false, help: "Flutter's value: on or off at the start (and in the editor) when Toggle Value has no variable",
         binding: Some("checked"), fields: &["checked"],
-        get: |p| json!(p.checked), set: |p, v| { p.checked = from("initialValue", v)?; Ok(()) } },
+        get: |p| json!(p.checked()), set: |p, v| { *p.checked_mut() = from("initialValue", v)?; Ok(()) } },
     PropSpec { name: "onIcon", label: "On Icon Properties › Icon", ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some("icon"), fields: &["icon"],
-        get: |p| json!(p.icon), set: |p, v| { p.icon = from("onIcon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("onIcon", v)?; Ok(()) } },
     PropSpec { name: "onIconSize", label: "On Icon Properties › Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
-        get: |p| json!(p.icon_size), set: |p, v| { p.icon_size = from("onIconSize", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("onIconSize", v)?; Ok(()) } },
     PropSpec { name: "onIconColor", label: "On Icon Properties › Icon Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("onIconColor", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("onIconColor", v)?; Ok(()) } },
     PropSpec { name: "offIcon", label: "Off Icon Properties › Icon", ty: PropType::Text, optional: false, help: "as onIcon; empty for the on icon's outlined form (star → star_border)", binding: Some("off_icon"), fields: &["form.off_icon"],
-        get: |p| json!(p.form.off_icon), set: |p, v| { p.form.off_icon = from("offIcon", v)?; Ok(()) } },
+        get: |p| json!(p.form().off_icon), set: |p, v| { p.form_mut().off_icon = from("offIcon", v)?; Ok(()) } },
     PropSpec { name: "offIconSize", label: "Off Icon Properties › Icon Size", ty: PropType::Number, optional: true, help: "null for onIconSize", binding: Some("off_icon_size"), fields: &["form.off_icon_size"],
-        get: |p| json!(p.form.off_icon_size), set: |p, v| { p.form.off_icon_size = from("offIconSize", v)?; Ok(()) } },
+        get: |p| json!(p.form().off_icon_size), set: |p, v| { p.form_mut().off_icon_size = from("offIconSize", v)?; Ok(()) } },
     PropSpec { name: "offIconColor", label: "Off Icon Properties › Icon Color", ty: PropType::Color, optional: true, help: "", binding: Some("off_icon_color"), fields: &["form.off_icon_color"],
-        get: |p| color_value(&p.form.off_icon_color), set: |p, v| { p.form.off_icon_color = color_from("offIconColor", v)?; Ok(()) } },
+        get: |p| color_value(&p.form().off_icon_color), set: |p, v| { p.form_mut().off_icon_color = color_from("offIconColor", v)?; Ok(()) } },
 ];
 
 /// right/strips/toggleicon, a block without a title: Toggle Value ⚙ ("Unset" in red until a variable is set),
@@ -99,10 +99,11 @@ fn off_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, custom_icons) = (ctx.id, ctx.theme, ctx.custom_icons);
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let f = &mut *p.form;
-    let mut off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&p.icon) } else { f.off_icon.clone() };
+    let (icon, icon_size) = (p.icon().clone(), p.icon_size());
+    let f = p.form_mut();
+    let mut off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&icon) } else { f.off_icon.clone() };
     if crate::icon_picker::button(ui, ("off-icon", id), &mut off, custom_icons) { f.off_icon = off; }
-    let mut size = f.off_icon_size.unwrap_or(p.icon_size);
+    let mut size = f.off_icon_size.unwrap_or(icon_size);
     let off_color = &mut f.off_icon_color;
     let mut size_changed = false;
     ui.columns(2, |cols| {
@@ -116,14 +117,14 @@ fn off_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// onPressed flipping the kept value then running the On Toggle actions, the on and off icons.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let f = &p.form;
-    let value = crate::bindings::dart_value(g.project, p, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, p.checked));
+    let f = p.form();
+    let value = crate::bindings::dart_value(g.project, p, "checked").unwrap_or_else(|| format!("(_ffValues['{}'] as bool? ?? {})", n.id, p.checked()));
     // Toggle Value from an app, page or component state variable: the tap toggles that variable, which `value`
     // reads (the original: "ToggleIcon requires its value to be set from a Firestore or Local State variable.").
     let toggled = p.bindings.get("checked")
         .filter(|b| matches!(b.source, Source::AppState | Source::PageState | Source::ComponentState) && b.operation.is_empty())
         .map(|_| format!("safeSetState(() => {value} = !{value});"))
-        .unwrap_or_else(|| format!("safeSetState(() {{ _ffValues['{}'] = !(_ffValues['{}'] as bool? ?? {}); }});", n.id, n.id, p.checked));
+        .unwrap_or_else(|| format!("safeSetState(() {{ _ffValues['{}'] = !(_ffValues['{}'] as bool? ?? {}); }});", n.id, n.id, p.checked()));
     let actions: Vec<crate::model::Action> = n.flows.iter().filter(|f| f.trigger == Trigger::OnToggle).flat_map(|f| f.actions.clone()).collect();
     let on_pressed = g.block(ind + 1, |g, at| {
         g.line(at, "onPressed: () async {");
@@ -132,11 +133,11 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         g.line(at, "},");
     });
     // An off icon from a String variable keeps the icon set, as the on icon's (Gen::icon_code).
-    let off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&p.icon) } else { f.off_icon.clone() };
+    let off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(p.icon()) } else { f.off_icon.clone() };
     let off_icon = Call::new("Icon").one_line()
         .inline(g.bound_icon(p, "off_icon", &off))
         .arg("color", g.bound_color(p, "off_icon_color", &f.off_icon_color))
-        .arg("size", format!("{:.1}", g.number(p, "off_icon_size", f.off_icon_size.unwrap_or(p.icon_size))));
+        .arg("size", format!("{:.1}", g.number(p, "off_icon_size", f.off_icon_size.unwrap_or(p.icon_size()))));
     Call::new("ToggleIcon")
         .arg("value", value)
         .arg_block(on_pressed)
@@ -153,14 +154,14 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::geom::{Alignment, Edges, Size};
     use crate::layout::tree::Paint;
     let p = &n.props;
-    let f = &p.form;
-    let on = cx.rt.vals.get(&n.id).and_then(|r| r.on).unwrap_or(p.checked);
+    let f = p.form();
+    let on = cx.rt.vals.get(&n.id).and_then(|r| r.on).unwrap_or(p.checked());
     let (icon, color, size) = if on {
-        (p.icon.clone(), super::icon::icon_color(cx, &p.color), p.icon_size)
+        (p.icon().clone(), super::icon::icon_color(cx, p.color()), p.icon_size())
     } else {
-        let off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&p.icon) } else { f.off_icon.clone() };
+        let off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(p.icon()) } else { f.off_icon.clone() };
         let color = if f.off_icon_color == crate::model::ColorRef::None { cx.theme_color("Secondary Text") } else { cx.color(&f.off_icon_color) };
-        (off, color, f.off_icon_size.unwrap_or(p.icon_size))
+        (off, color, f.off_icon_size.unwrap_or(p.icon_size()))
     };
     let icon = super::icon::icon_box(cx, &icon, size as f64, color);
     let align = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), Some(1.0), Some(icon));
@@ -197,7 +198,7 @@ mod tests {
         let set = serde_json::json!({ "initialValue": true, "onIcon": "favorite", "onIconColor": "#FF5722", "offIcon": "", "offIconSize": 18, "offIconColor": null });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.checked, n.props.form.off_icon.as_str(), n.props.form.off_icon_size), (true, "", Some(18.0)));
+        assert_eq!((n.props.checked(), n.props.form().off_icon.as_str(), n.props.form().off_icon_size), (true, "", Some(18.0)));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("ToggleIcon(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onPressed: () async {{\n                safeSetState(() {{ _ffValues['{id}'] = !(_ffValues['{id}'] as bool? ?? true); }});\n              }},\n              onIcon: Icon(Icons.favorite, color: Color(0xFFFF5722), size: 24.0),\n              offIcon: Icon(Icons.favorite_border, color: Colors.transparent, size: 18.0),\n            ),");
         assert!(code.contains(&expected), "{code}");

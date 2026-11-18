@@ -49,14 +49,14 @@ pub const PAGE_INDICATOR_IMPORT: &str = "import 'package:smooth_page_indicator/s
 
 /// Whether a tree holds a PageView showing its indicator (package smooth_page_indicator).
 pub fn uses_page_indicator(root: &Node) -> bool {
-    root.any(&|n| n.kind == Kind::PageView && n.props.page_view.show_indicator)
+    root.any(&|n| n.kind == Kind::PageView && n.props.page_view().show_indicator)
 }
 
 /// A switch, a number or a list of the PageView's settings (`page_view.<field>`).
 macro_rules! view_value {
     ($name:literal, $label:literal, $ty:expr, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: false, help: $help, binding: $binding, fields: &[concat!("page_view.", stringify!($field))],
-            get: |p| json!(p.page_view.$field), set: |p, v| { p.page_view.$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.page_view().$field), set: |p, v| { p.page_view_mut().$field = from($name, v)?; Ok(()) } }
     };
 }
 
@@ -64,7 +64,7 @@ macro_rules! view_value {
 macro_rules! view_color {
     ($name:literal, $label:literal, $field:ident, $binding:expr, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: $binding, fields: &[concat!("page_view.", stringify!($field))],
-            get: |p| color_value(&p.page_view.$field), set: |p, v| { p.page_view.$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.page_view().$field), set: |p, v| { p.page_view_mut().$field = color_from($name, v)?; Ok(()) } }
     };
 }
 
@@ -89,7 +89,7 @@ pub(super) const ACTIVE_PAGE: PropSpec = spec_prop!("activePage", "Active Page",
 // Not `spacing` / `radius`: those stored fields are a layout's spacing and the widget's corner radius.
 static PROPS: [PropSpec; 18] = [
     PropSpec { name: "scrollDirection", label: "Axis", ty: PropType::Choice(&["horizontal", "vertical"]), optional: false, help: "the pages' axis (and the dots')", binding: None,
-        fields: &["page_view.vertical"], get: |p| axis_value(p.page_view.vertical), set: |p, v| { p.page_view.vertical = axis_from("scrollDirection", v)?; Ok(()) } },
+        fields: &["page_view.vertical"], get: |p| axis_value(p.page_view().vertical), set: |p, v| { p.page_view_mut().vertical = axis_from("scrollDirection", v)?; Ok(()) } },
     view_value!("allowSwipe", "Allow swipe scrolling", PropType::Bool, allow_swipe, None, "false: the pages don't swipe (physics: const NeverScrollableScrollPhysics())"),
     view_value!("keepAlive", "Keep Page State Alive", PropType::Bool, keep_alive, None, "each page keeps its state off-screen (KeepAliveWidgetWrapper)"),
     view_value!("updateOnSwipe", "Update Page on Swipe", PropType::Bool, update_on_swipe, None, "the page rebuilds when the page changes (onPageChanged: (_) => safeSetState(() {})); On Page Swipe actions do it anyway"),
@@ -99,7 +99,7 @@ static PROPS: [PropSpec; 18] = [
     PropSpec { name: "indicatorAlignment", label: "Indicator Alignment", ty: PropType::Choice(super::stack::ALIGNMENTS), optional: false,
         help: "where the dots sit (an AlignmentDirectional); {\"x\": …, \"y\": …} for another point", binding: None, fields: &["page_view.indicator_x", "page_view.indicator_y"],
         get: |p| {
-            let (x, y) = (p.page_view.indicator_x, p.page_view.indicator_y);
+            let (x, y) = (p.page_view().indicator_x, p.page_view().indicator_y);
             let grid = |v: f32| [-1.0, 0.0, 1.0].contains(&v);
             if grid(x) && grid(y) { json!(super::stack::ALIGNMENTS[((y + 1.0) * 3.0 + x + 1.0) as usize]) } else { json!({ "x": x, "y": y }) }
         },
@@ -116,8 +116,8 @@ static PROPS: [PropSpec; 18] = [
                     (point.x, point.y)
                 }
             };
-            p.page_view.indicator_x = x;
-            p.page_view.indicator_y = y;
+            p.page_view_mut().indicator_x = x;
+            p.page_view_mut().indicator_y = y;
             Ok(())
         } },
     view_value!("indicatorPadding", "Padding", PropType::Object, indicator_padding, None, "[start, top, end, bottom] around the dots"),
@@ -129,10 +129,10 @@ static PROPS: [PropSpec; 18] = [
     view_value!("expansionFactor", "Expansion Factor", PropType::Number, expansion_factor, Some("expansion_factor"), "above 1: ExpandingDotsEffect, the current dot that much wider; else SlideEffect (from a variable: chosen when the app runs)"),
     view_value!("dotRadius", "Border Radius", PropType::Number, radius, Some("dot_radius"), "the dots' corner radius (the effect's radius)"),
     PropSpec { name: "paintStyle", label: "Outline", ty: PropType::Choice(&["fill", "stroke"]), optional: false, help: "stroke: the dots drawn as outlines (the Outline switch)", binding: None,
-        fields: &["page_view.outline"], get: |p| json!(if p.page_view.outline { "stroke" } else { "fill" }),
+        fields: &["page_view.outline"], get: |p| json!(if p.page_view().outline { "stroke" } else { "fill" }),
         set: |p, v| {
             let s: String = from("paintStyle", v)?;
-            p.page_view.outline = match s.as_str() { "fill" => false, "stroke" => true, _ => return Err("\"paintStyle\" is one of fill, stroke".into()) };
+            p.page_view_mut().outline = match s.as_str() { "fill" => false, "stroke" => true, _ => return Err("\"paintStyle\" is one of fill, stroke".into()) };
             Ok(())
         } },
     ACTIVE_PAGE,
@@ -163,7 +163,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
     size_pair(ui, k, id, p, bindings, choices);
-    let v = &mut *p.page_view;
+    let v = p.page_view_mut();
     ui.label(RichText::new("Axis").color(MUTED).size(12.5));
     dropdown(ui, if v.vertical { "Vertical" } else { "Horizontal" }, |ui| {
         for (vert, t) in [(false, "Horizontal"), (true, "Vertical")] { if ui.selectable_label(v.vertical == vert, t).clicked() { v.vertical = vert; ui.close(); } }
@@ -215,7 +215,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// above an expansion factor of 1, else SlideEffect.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let v = &p.page_view;
+    let v = p.page_view();
     let count = n.children.len().max(1);
     let controller = format!("_ffPageControllers['{}']", n.id);
     // Pages generated from a list (Generate Dynamic Children): the list, whose length is the dots' count.
@@ -314,7 +314,7 @@ pub fn shown_page(cx: &crate::layout::BuildCx, n: &Node, initial: usize, count: 
 fn indicator(cx: &mut crate::layout::BuildCx, n: &Node, count: usize, page: usize) -> crate::layout::BoxId {
     use crate::layout::compose;
     use crate::layout::tree::{Border, BorderSide, Decoration, Paint, Positioned};
-    let v = &n.props.page_view;
+    let v = n.props.page_view();
     let (w, h, gap) = (v.dot_width as f64, v.dot_height as f64, v.spacing as f64);
     let expanding = v.expansion_factor > 1.0;
     let factor = v.expansion_factor as f64;
@@ -364,7 +364,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::geom::{Alignment, Axis, Edges};
     use crate::layout::prim::{ScrollOffset, SliverLayout, StackSpec, ViewportSpec};
     let p = &n.props;
-    let v = &p.page_view;
+    let v = p.page_view();
     let edges = |e: [f32; 4]| Edges::ltrb(e[0] as f64, e[1] as f64, e[2] as f64, e[3] as f64);
     let pages: Vec<_> = if n.inspector.dynamic.is_some() { cx.children(n) } else { n.children.iter().map(|c| cx.child(c)).collect() };
     let count = pages.len();
@@ -431,7 +431,7 @@ mod tests {
             "indicatorAlignment": "topStart", "indicatorPadding": [1, 2, 3, 4], "dotColor": "#123456", "activeDotColor": "Secondary", "dotWidth": 12, "dotHeight": 6,
             "dotSpacing": 4.5, "expansionFactor": 3, "dotRadius": 2, "paintStyle": "stroke", "activePage": 1 })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        let v = &n.props.page_view;
+        let v = n.props.page_view();
         assert!(v.vertical && !v.allow_swipe && v.keep_alive && v.update_on_swipe && v.outline);
         assert_eq!((v.indicator_x, v.indicator_y, v.inactive_color.clone()), (-1.0, -1.0, ColorRef::Custom([0x12, 0x34, 0x56, 0xFF])));
         assert_eq!(n.props.spec.get("active_page").map(String::as_str), Some("1"));
@@ -450,7 +450,7 @@ mod tests {
         // A point off the grid, no indicator, no margin.
         set(&mut p, id, json!({ "indicatorAlignment": { "x": 0.5, "y": 1 }, "showIndicator": false, "margin": [0, 0, 0, 0], "activePage": null })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.page_view.indicator_x, n.props.spec.get("active_page")), (0.5, None));
+        assert_eq!((n.props.page_view().indicator_x, n.props.spec.get("active_page")), (0.5, None));
         let view = crate::ai_builder::compact_node(n);
         assert_eq!(view["props"]["indicatorAlignment"], json!({ "x": 0.5, "y": 1.0 }));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;

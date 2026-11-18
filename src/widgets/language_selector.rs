@@ -127,14 +127,14 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let h = g.dimension(p, "height", p.height_mode, p.height).unwrap_or_else(|| "null".into());
     let bg = g.spec_color(p, k, "background").unwrap_or_else(|| "null".into());
     let border = g.spec_color(p, k, "border").unwrap_or_else(|| "Colors.transparent".into());
-    let text_style = g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style });
+    let text_style = g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() });
     // The language's Text with the text block's Text Align and Text Overflow Replacement.
     // Its name as FlutterFlow's selector shows it (ffLanguageName: « français », not « fr »).
     let mut language = Call::new("Text").inline("ffLanguageName(locale)");
-    if p.text_align != TextAlignment::Start {
-        language = language.arg("textAlign", format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
+    if p.text_align() != TextAlignment::Start {
+        language = language.arg("textAlign", format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }));
     }
-    if let Some(mode) = p.text_overflow { language = language.arg("overflow", mode.dart()); }
+    if let Some(mode) = p.text_overflow() { language = language.arg("overflow", mode.dart()); }
     let language = language.flat();
     // Hide Flags, or its variable (⚙): the flags shown while it's false.
     let hide = crate::bindings::dart_value(g.project, p, "hide_flags");
@@ -193,12 +193,12 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let picked = crate::layout::forms::rt_val(cx, n).and_then(|v| v.sel).filter(|_| cx.preview()).and_then(|i| codes.get(i).cloned());
     let code = picked.or_else(|| [preview, default].into_iter().find(|c| codes.contains(c))).unwrap_or_else(|| codes[0].clone());
     let g = crate::codegen::Gen::new(cx.project);
-    let text_style = g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style });
+    let text_style = g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() });
     let mut span = style::dart_span(cx, &text_style, language_name(&code), style::NOTHING);
     if span.color.is_none() {
         span.color = Some(style::M3_ON_SURFACE);
     }
-    let align = match p.text_align {
+    let align = match p.text_align() {
         crate::model::TextAlignment::Center => TextAlign::Center,
         crate::model::TextAlignment::End => TextAlign::End,
         crate::model::TextAlignment::Justify => TextAlign::Justify,
@@ -336,8 +336,8 @@ mod tests {
         for (key, name) in [("flag", "value"), ("gap", "value"), ("hide_flags", "flag")] {
             selector.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name })).unwrap());
         }
-        selector.props.text_align = TextAlignment::End;
-        selector.props.text_overflow = Some(TextOverflowMode::Fade);
+        *selector.props.text_align_mut() = TextAlignment::End;
+        *selector.props.text_overflow_mut() = Some(TextOverflowMode::Fade);
         p.pages[0].root.children.push(selector);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("final flag = ffLanguageFlag(locale, (FFAppState().value).toDouble());") && code.contains("children: [if (!(FFAppState().flag) && flag != null) ...[flag, \

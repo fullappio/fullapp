@@ -1440,7 +1440,7 @@ pub fn sample_project() -> Project {
     let button = |id: u64, label: &str, actions: Vec<Action>| {
         let mut b = Node::new(Kind::Button);
         b.id = id;
-        b.props.text = label.into();
+        *b.props.text_mut() = label.into();
         b.flows.push(ActionFlow { trigger: Trigger::OnTap, actions });
         b
     };
@@ -1520,12 +1520,12 @@ fn add_all_actions(p: &mut Project) {
     let button = |id: u64, label: &str, actions: Vec<Action>| {
         let mut b = Node::new(Kind::Button);
         b.id = id;
-        b.props.text = label.into();
+        *b.props.text_mut() = label.into();
         b.flows.push(ActionFlow { trigger: Trigger::OnTap, actions });
         b
     };
     let mut boxes = with_id(Kind::CheckboxGroup, 9402);
-    boxes.props.options = vec!["One".into(), "Two".into()];
+    *boxes.props.options_mut() = vec!["One".into(), "Two".into()];
     let mut list = with_id(Kind::ListView, 9405);
     list.inspector.backend = Some(crate::inspector::BackendQuery { kind: crate::inspector::QueryKind::Api, source: "GetNotes".into(), ..Default::default() });
     list.children.push(Node::new(Kind::Text));
