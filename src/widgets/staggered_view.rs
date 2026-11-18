@@ -1,7 +1,7 @@
 //! StaggeredView in the widget registry (PLAN_MIGRATION.md, phase 4, family 4): its children in columns of their own
 //! height, flutter_staggered_grid_view's `MasonryGridView.count` returned by a Builder that first lists them
 //! (`final children = [...];`, or the generated list: crate::inspector's Generate Dynamic Children). The package
-//! (flutter_staggered_grid_view) stays in codegen::PACKAGES. It shares GridView's props (crate::widgets::grid_view:
+//! (flutter_staggered_grid_view) is named in its registry entry (`WidgetSpec::packages`). It shares GridView's props (crate::widgets::grid_view:
 //! crossAxisCount, crossAxisSpacing, mainAxisSpacing, the same stored fields) and Start / End Spacing (Row's, Column's,
 //! ListView's); Shrink Wrap and Scrollable are entries of its spec (`spec.shrink_wrap`, `spec.scrollable`). It is
 //! always vertical and has no Additional Properties fields. The panel's ⚙ keep their variables under their own keys

@@ -1,8 +1,8 @@
 //! VideoPlayer and MediaDisplay in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a video from the network
 //! or the app's assets in FFVideoPlayer (a helper class of flutter_flow_widgets.dart over video_player and chewie), and
 //! a media path shown as a picture (ClipRRect and Image.network) or, for a video file (.mp4, .mov, .webm, .m3u8), in the
-//! same FFVideoPlayer. The helper class, its imports and the packages (video_player, chewie) stay in codegen.rs
-//! (`PACKAGES`, `widgets_file`), written only when the project has one of the two. Their rows are spec rows (`ROWS`,
+//! same FFVideoPlayer. The helper class, its imports and the packages (video_player, chewie) come from
+//! the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one of the two. Their rows are spec rows (`ROWS`,
 //! `MEDIA_ROWS`); Width and Height are the widget's own stored `width` / `height` (the size pair, its % unit in spec
 //! "width_unit" / "height_unit", ⚙ "width" / "height"), common stored fields.
 //!

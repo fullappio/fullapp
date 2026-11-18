@@ -143,7 +143,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     c.arg_block(on_pressed)
 }
 
-/// FlutterFlowIconButton's `build` (codegen.rs, `_FlutterFlowIconButtonState`): `Material(color: fill, shape:
+/// FlutterFlowIconButton's `build` (widgets/support.rs, `_FlutterFlowIconButtonState`): `Material(color: fill, shape:
 /// RoundedRectangleBorder(radius, side), clipBehavior: antiAlias)` › `InkWell` › `SizedBox(buttonSize, buttonSize)` ›
 /// `Center` › the icon.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {

@@ -1,7 +1,7 @@
 //! Tooltip in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): aligned_tooltip's AlignedTooltip around its
 //! one child, its message styled by the text block (the props shared with Text, crate::widgets::text, and the editor
-//! right::text_block). Show Tooltip on Focus puts it in FFTooltipOnFocus (codegen_helpers.rs), whose controller follows
-//! the child's focus. The package (aligned_tooltip) and the helper class stay in codegen.rs (PACKAGES, `widgets_file`).
+//! right::text_block). Show Tooltip on Focus puts it in FFTooltipOnFocus (widgets/dart_helpers.rs), whose controller follows
+//! the child's focus. The package (aligned_tooltip) and the helper class come from the registry entry (`packages`) and crate::widgets::support (`helpers`).
 //! Its bubble's settings are spec rows (`ROWS`).
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): Text Align and Text Overflow Replacement are the message's (they were shown, never

@@ -113,7 +113,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// The text a FlutterFlowTimer shows (`_FlutterFlowTimerState._text`, codegen.rs): its initial time (or the time the
+/// The text a FlutterFlowTimer shows (`_FlutterFlowTimerState._text`, widgets/support.rs): its initial time (or the time the
 /// preview runs at), whole seconds, in its Format.
 pub fn timer_text(seconds: f64, format: &str) -> String {
     let s = (seconds.max(0.0) * 1000.0) as i64 / 1000;
@@ -125,7 +125,7 @@ pub fn timer_text(seconds: f64, format: &str) -> String {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FlutterFlowTimer's `GestureDetector ›
-/// Text(_text(), style:, textAlign:, overflow:)` (codegen.rs), the style Headline Small unless set.
+/// Text(_text(), style:, textAlign:, overflow:)` (widgets/support.rs), the style Headline Small unless set.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{compose, reserved, tree::Paint};
     let mut p = n.props.clone();

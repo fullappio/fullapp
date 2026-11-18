@@ -1,5 +1,5 @@
 //! SwipeableStack in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): FFSwipeableStack (a class of
-//! flutter_flow_widgets.dart, codegen.rs) showing its children as a stack of cards swiped away one by one (three Cards
+//! flutter_flow_widgets.dart, widgets/support.rs) showing its children as a stack of cards swiped away one by one (three Cards
 //! with a photo on a new one, extra::default_children), or cards generated from a list. Its rows are spec rows
 //! (`ROWS`); the card the canvas shows is the "Active Page" selector above Visibility, shared with PageView
 //! (`page_view::active_page`, spec "active_page"). The Swipeable Stack actions are in actions.rs.
@@ -100,7 +100,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         .children(cards)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFSwipeableStack (codegen.rs) is
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFSwipeableStack (widgets/support.rs) is
 /// `SizedBox(height:) › Padding(symmetric(horizontal: 20, vertical: 25)) › LayoutBuilder › Stack` of the cards shown
 /// (the top one and up to Card Display Count − 1 behind it, the last drawn on top), each `Positioned.fill ›
 /// Padding(cardPadding)`; `SizedBox(height:)` alone once the cards are gone. The cards behind are moved and scaled by

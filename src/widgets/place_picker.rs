@@ -2,7 +2,7 @@
 //! FFButtonOptions (size or its ⚙, colours, elevation, border, radius, the icon's padding, Max Lines, Text Align, Text
 //! Overflow Replacement), its text in the text block (props of crate::widgets::text, editor right::text_block without
 //! Styling, Max Lines beside Text Align) and its icon (the Material icon's name, "" for none, its size and colour). As
-//! the original's FlutterFlowPlacePicker (round19/code/PlacePicker.dart): FFPlacePicker (codegen_helpers::
+//! the original's FlutterFlowPlacePicker (round19/code/PlacePicker.dart): FFPlacePicker (widgets::dart_helpers::
 //! PLACE_PICKER_HELPER, with http) takes the project's Google Maps API keys (`maps.*`), the button's text, icon and
 //! options; a tap searches Google's Places API (New) from the app, the place chosen (an FFPlace) is kept in `_ffValues`
 //! (the widget's value, a GooglePlace) and its name becomes the button's text. Without a key, a warning (`rules`) and,

@@ -1,6 +1,6 @@
 //! Markdown and HtmlView in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a text shown formatted,
 //! flutter_markdown's MarkdownBody (Markdown) or flutter_widget_from_html_core's HtmlWidget (HtmlView), the text from
-//! the stored `text` or a variable. The packages (exported by flutter_flow_widgets.dart) stay in codegen::PACKAGES. A
+//! the stored `text` or a variable. The packages (exported by flutter_flow_widgets.dart) are named in its registry entry (`WidgetSpec::packages`). A
 //! new Markdown is exported in Expanded (its stored flex, model::Node::new).
 //!
 //! Fixed (PLAN_MIGRATION.md, bugs): the ⚙ of Markdown's Selectable is exported (it was shown and saved only).

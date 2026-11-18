@@ -6,7 +6,7 @@
 //! Auth users, the `chats` and `chat_messages` Firestore collections, their streams and the "chat" actions), GenUIChat's
 //! FFGenUIChat on an agent of Firebase AI Logic (genui / genui_firebase_ai, a model with function calling, its catalog
 //! of components and tools generated from action blocks). None of that is written. What the export writes is the
-//! chat's look, the same as the canvas draws: `FFChat` (codegen_helpers::CHAT_HELPER in flutter_flow_widgets.dart) of
+//! chat's look, the same as the canvas draws: `FFChat` (widgets::dart_helpers::CHAT_HELPER in flutter_flow_widgets.dart) of
 //! the stored height, two sample bubbles, the user's in Bubble Color, the message input with the Input hint and a send
 //! button in Bubble Color, a GenUI Chat's "✦ AI assistant" header; both settings can come from a variable (⚙). A
 //! message sent with the input joins the bubbles on the device only (nothing is sent anywhere).
@@ -15,7 +15,7 @@
 //! message, the time. The original's FFChatPreview reads all of them from the online chat record (its lastMessageTime
 //! formatted by `formattedDate`); here they are settings, each with its ⚙: Name, Last message, Time (a text, "12:30"
 //! until set, or a DateTime variable formatted as the original's `formattedDate`: `ffChatTime`,
-//! codegen_helpers::CHAT_TIME_HELPER), Tile Color. The initial follows the name's variable.
+//! widgets::dart_helpers::CHAT_TIME_HELPER), Tile Color. The initial follows the name's variable.
 
 use super::panel::{Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};

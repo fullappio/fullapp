@@ -2,7 +2,7 @@
 //! FlutterFlow puts over a child (`<Preset>ShaderWrap`) or across an area (`<Preset>ShaderFill` in a LayoutBuilder for its
 //! size), or a custom shader from a project .frag file (ShaderWrap / ShaderFill with its float uniforms). The preset table,
 //! the settings and their defaults stay in crate::shaders (the canvas reads them too); the package (material_palette,
-//! `codegen::PACKAGES`), the `shaders:` list of pubspec.yaml (`codegen::pubspec`) and the custom shader files
+//! `WidgetSpec::packages`), the `shaders:` list of pubspec.yaml (`codegen::pubspec`) and the custom shader files
 //! (`media::sources`) stay where they were; the import is `IMPORT`, written by `page_file` / `component_file` when the tree
 //! has a shader (`uses_shaders`). The Shader Animation action (start, stop, reset: the shader's running flag in
 //! `_ffShaderAnimRunning`) stays in actions.rs and variable_sources.rs.

@@ -1,6 +1,6 @@
 //! WebView in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a web page, or HTML, in FFWebView (a helper
 //! class of flutter_flow_widgets.dart over webview_flutter). The helper class, its imports and the package stay in
-//! codegen.rs (`PACKAGES`, `widgets_file`), written only when the project has one. Its rows are spec rows (`ROWS`);
+//! the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one. Its rows are spec rows (`ROWS`);
 //! Width and Height are the widget's own stored `width` / `height` (the size pair, without ∞), common stored fields.
 //!
 //! Kept as it was (PLAN_MIGRATION.md, bugs): the stored `label` of a new WebView has no row and is never exported.

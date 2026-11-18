@@ -2648,7 +2648,7 @@ pub fn draw(r: &mut Renderer, n: &Node, rect: Rect, inner: Rect, depth: usize) {
             painter.text(rect.center(), Align2::CENTER_CENTER, "AdMob Banner", FontId::proportional(14.0 * s), Color32::from_gray(0x14));
         }
         // ------------------------------------------------ chat
-        // FFChat (crate::widgets::chat, codegen_helpers::CHAT_HELPER), drawn as the export lays it out: a GenUI Chat's
+        // FFChat (crate::widgets::chat, widgets::dart_helpers::CHAT_HELPER), drawn as the export lays it out: a GenUI Chat's
         // header, the bubbles in the list above the input (clipped there, as the ListView), the input with the Input
         // hint and the send button in Bubble Color.
         Kind::ChatPage | Kind::GenUIChat => {

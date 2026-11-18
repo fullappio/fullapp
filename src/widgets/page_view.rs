@@ -3,8 +3,8 @@
 //! A PageView is PageViewCodeGen.internalGenerateCode (0x463644): a Container sized like the widget (width / height,
 //! the common stored fields) holding a Stack of the PageView, in a Padding for its margin, and the
 //! smooth_page_indicator dots in an Align (the import `smooth_page_indicator` prefixed, `PAGE_INDICATOR_IMPORT`, which
-//! page_file / component_file add; the package stays in codegen::PACKAGES). Its PageController lives in the page
-//! state (`_ffPageControllers`, crate::variable_sources), shared with the dots and with the Control Page View action
+//! page_file / component_file add through crate::widgets::support; the package is named in its registry entry). Its
+//! PageController lives in the page state (`_ffPageControllers`, crate::variable_sources), shared with the dots and with the Control Page View action
 //! (actions.rs). Its children are its pages: each a PlaceholderWidget ("PageView Page") holding a Column (three on a
 //! new PageView, extra::default_children; the last page can't be deleted, FlowApp), written in a
 //! KeepAliveWidgetWrapper with Keep Page State Alive. The On Page Swipe actions are onPageChanged, on the first line

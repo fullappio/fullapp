@@ -2,8 +2,8 @@
 //! app's assets in FFAudioPlayer (a helper class of flutter_flow_widgets.dart over FlutterFlow's fork of
 //! assets_audio_player), with its title in the Title Text Style (the text block: props of crate::widgets::text, editor
 //! right::text_block, without Styling), its colours and elevation, and the playback duration's own style. The helper
-//! class, its import and the packages (assets_audio_player, assets_audio_player_web) stay in codegen.rs (`PACKAGES`,
-//! `widgets_file`), written only when the project has one; the Play Sound / Stop Sound actions (just_audio) are in
+//! class, its import and the packages (assets_audio_player, assets_audio_player_web) come from
+//! the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one; the Play Sound / Stop Sound actions (just_audio) are in
 //! actions.rs. Its rows are spec rows (`ROWS`).
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): the stored `text`, `label`, `fill` and `radius` of a new player (Audio
@@ -130,7 +130,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFAudioPlayer (codegen_helpers.rs) is
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFAudioPlayer (widgets/dart_helpers.rs) is
 /// `Material › Padding(12) › Column(min, start)` of its title (when set) and a `Row` (as wide as the room) of an
 /// `IconButton(iconSize: 40)` (56 square) and the slider: the room's width, 12 + title + 56 + 12 high. Reserved.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {

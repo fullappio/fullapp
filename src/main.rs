@@ -46,7 +46,6 @@ mod widget_specs;
 mod rive_file;
 mod lottie;
 mod video;
-mod codegen_helpers;
 mod gen_cache;
 mod widget_templates;
 mod marketplace;

@@ -2,7 +2,7 @@
 //! in FFPdfViewer (a helper class of flutter_flow_widgets.dart over pdfx and internet_file), a network file fetched
 //! through a CORS proxy on the web: the custom one, else FlutterFlow's proxy of the app user's region, chosen by the app
 //! (it was chosen from the exporting computer's time zone, so two computers exported two codes). The
-//! helper class, its imports and the packages stay in codegen.rs (`PACKAGES`, `widgets_file`), written only when the
+//! helper class, its imports and the packages come from the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the
 //! project has one. Its rows are spec rows (`ROWS`); Width and Height are the widget's own stored `width` / `height`
 //! (the size pair), common stored fields.
 //!

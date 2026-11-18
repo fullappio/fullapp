@@ -1,7 +1,6 @@
 //! Card in the widget registry (PLAN_MIGRATION.md, phase 4, family 2): a Material card with its colour, elevation
 //! and corners, one child inside the padding. It shares with Container the corner editor (`Editor::Radius`), the
-//! "Border Radius" prop and `Gen::radius_code` / `Gen::bound_color`; Tooltip, which used to share its branch of
-//! `Gen::widget`, keeps it until its turn.
+//! "Border Radius" prop and `Gen::radius_code` / `Gen::bound_color`.
 
 use super::panel::{Cell, Editor, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};

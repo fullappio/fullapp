@@ -6,7 +6,7 @@
 //! its text look; the legend is a box over the top-right corner, as large as its entries (FlutterFlowChartLegendWidget's
 //! look: a swatch and the Legend Name per series drawn). Every ⚙ of the rows is exported; an emptied Width or Height is the
 //! row's default, an emptied font size the style's own, an emptied Label Interval or Reserved Size fl_chart's own. The
-//! package (fl_chart, `PACKAGES`) stays in codegen.rs. Its rows are spec rows (`ROWS`), drawn by `series_panel`: the rows
+//! package (fl_chart) is named in its registry entry (`packages`). Its rows are spec rows (`ROWS`), drawn by `series_panel`: the rows
 //! before Chart Data, a framed block per series, Add Data, then the rest; deleting a series moves the later ones' settings
 //! and variables up. An old chart keeps its type in the stored `hint` (widget_specs::raw reads it, the panel and the export
 //! alike) and its points in the stored `options` (a new chart's sample points), read while `chartType` / `values` are

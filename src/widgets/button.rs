@@ -382,7 +382,7 @@ fn text_style(g: &Gen, n: &Node) -> String {
     format!("{}.override(color: {}{extra})", style(&p.style), g.bound_color(p, "color", &p.color))
 }
 
-/// FFButtonWidget's `build` (codegen.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:
+/// FFButtonWidget's `build` (widgets/support.rs, `_FFButtonWidgetState`) at rest: `SizedBox(width: options.width, height:
 /// options.height)` › `ElevatedButton` / `ElevatedButton.icon`, a `ButtonStyleButton` (button_style_button.dart:473-600)
 /// with the M3 defaults of `_ElevatedButtonDefaultsM3`: `_InputPadding(48 × 48 on a phone)` › `ConstrainedBox(min
 /// 64 × 40 + density)` › `Material(color, elevation, RoundedRectangleBorder(radius, side))` › `InkWell` ›

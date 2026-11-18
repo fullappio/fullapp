@@ -1,6 +1,6 @@
 //! YoutubePlayer in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): a YouTube video in FFYoutubePlayer (a
 //! helper class of flutter_flow_widgets.dart over youtube_player_iframe). The helper class, its import and the package
-//! stay in codegen.rs (`PACKAGES`, `widgets_file`), written only when the project has one. Its rows are spec rows
+//! come from the registry entry (`packages`) and crate::widgets::support (`helpers`), written only when the project has one. Its rows are spec rows
 //! (`ROWS`); Width and Height are the widget's own stored `width` / `height` (the size pair), common stored fields.
 //!
 //! Kept as they were (PLAN_MIGRATION.md, bugs): the stored `label` and `radius` of a new player have no row and are never

@@ -1,0 +1,164 @@
+//! `lib/app_state.dart` (the App State and its persisted values) and the data types' structs.
+
+use super::*;
+
+pub(super) fn state_decode(ty: VarType, value: &str) -> String {
+    match ty {
+        VarType::Integer => format!("({value} as num).toInt()"),
+        VarType::Double => format!("({value} as num).toDouble()"),
+        VarType::Boolean => format!("{value} as bool"),
+        VarType::Color => format!("Color(({value} as num).toInt())"),
+        VarType::DateTime => format!("DateTime.parse({value} as String)"),
+        VarType::DataType => value.into(),
+        VarType::LatLng => format!("ffLatLngOf({value}) ?? const LatLng(0.0, 0.0)"),
+        _ => format!("{value} as String"),
+    }
+}
+
+pub(super) fn state_encode(ty: VarType, value: &str) -> String {
+    match ty {
+        VarType::Color => format!("{value}.toARGB32()"),
+        VarType::DateTime => format!("{value}.toIso8601String()"),
+        VarType::DataType => format!("({value} == null || {value} is Map ? {value} : {value}.toMap())"),
+        VarType::LatLng => format!("'${{{value}.latitude}},${{{value}.longitude}}'"),
+        _ => value.into(),
+    }
+}
+
+pub fn app_state_file(project: &Project) -> CodeFile {
+    let secure = crate::settings::get(project, "state.secure_persisted", "false") == "true";
+    let mut t = String::from("import 'dart:convert';\nimport 'package:flutter/material.dart';\nimport 'package:shared_preferences/shared_preferences.dart';\n");
+    if secure {
+        t.push_str("import 'package:flutter_secure_storage/flutter_secure_storage.dart';\n");
+    }
+    if project.app_state.iter().chain(project.constants.iter()).any(|v| v.ty == VarType::LatLng) {
+        t.push_str("import 'flutter_flow/lat_lng.dart';\n");
+    }
+    t.push_str("\nclass FFAppState extends ChangeNotifier {\n  static FFAppState _instance = FFAppState._internal();\n  factory FFAppState() => _instance;\n  FFAppState._internal();\n\n  late SharedPreferences prefs;\n");
+    if secure {
+        t.push_str("  final _secureStorage = const FlutterSecureStorage();\n  Future<void> _persistQueue = Future<void>.value();\n\n  void _persistSecure(String key, String value) {\n    _persistQueue = _persistQueue.then((_) => _secureStorage.write(key: key, value: value)).catchError((Object error, StackTrace stack) {\n      FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack, library: 'app state persistence'));\n    });\n  }\n");
+    }
+    t.push_str("\n  Future initializePersistedState() async {\n    prefs = await SharedPreferences.getInstance();\n");
+    for v in project.app_state.iter().filter(|v| v.persisted) {
+        let name = camel(&v.name);
+        let structured = v.is_list || matches!(v.ty, VarType::Color | VarType::DateTime | VarType::DataType);
+        let read = if secure {
+            format!("await _secureStorage.read(key: 'ff_{name}')")
+        } else {
+            format!("prefs.get('ff_{name}')")
+        };
+        let decoded = if v.is_list {
+            format!("(value as List).map((item) => {}).toList()", state_decode(v.ty, "item"))
+        } else { state_decode(v.ty, "value") };
+        t.push_str(&format!("    try {{\n      final stored = {read};\n      if (stored != null) {{\n"));
+        if secure {
+            t.push_str("        final dynamic value = jsonDecode(stored);\n");
+        } else if structured {
+            t.push_str("        final dynamic value = jsonDecode(stored as String);\n");
+        } else { t.push_str("        final dynamic value = stored;\n"); }
+        t.push_str(&format!("        _{name} = {decoded};\n      }}\n    }} catch (error, stack) {{\n      FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack, library: 'app state persistence'));\n    }}\n"));
+    }
+    t.push_str("  }\n\n  void update(VoidCallback callback) {\n    callback();\n    notifyListeners();\n  }\n");
+    for v in &project.app_state {
+        let n = camel(&v.name);
+        let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
+        let init = if v.is_list {
+            let values = serde_json::from_str::<Vec<serde_json::Value>>(&v.default).unwrap_or_default();
+            let items = values.iter().map(|item| {
+                let text = item.as_str().map(str::to_string).unwrap_or_else(|| item.to_string());
+                state_literal(v.ty, &text)
+            }).collect::<Vec<_>>();
+            format!("[{}]", items.join(", "))
+        } else { state_literal(v.ty, &v.default) };
+        t.push_str(&format!("\n  {ty} _{n} = {init};\n  {ty} get {n} => _{n};\n  set {n}({ty} value) {{\n    _{n} = value;\n"));
+        if v.persisted {
+            let encoded = if v.is_list {
+                format!("value.map((item) => {}).toList()", state_encode(v.ty, "item"))
+            } else { state_encode(v.ty, "value") };
+            if secure {
+                t.push_str(&format!("    _persistSecure('ff_{n}', jsonEncode({encoded}));\n"));
+            } else {
+                let setter = match v.ty {
+                    VarType::Integer => "setInt",
+                    VarType::Double => "setDouble",
+                    VarType::Boolean => "setBool",
+                    _ => "setString",
+                };
+                let (setter, encoded) = if v.is_list || matches!(v.ty, VarType::Color | VarType::DateTime | VarType::DataType) {
+                    ("setString", format!("jsonEncode({encoded})"))
+                } else { (setter, encoded) };
+                t.push_str(&format!("    prefs.{setter}('ff_{n}', {encoded});\n"));
+            }
+        }
+        t.push_str("  }\n");
+    }
+    for v in &project.constants {
+        let n = camel(&v.name);
+        let ty = if v.is_list { format!("List<{}>", v.ty.dart()) } else { v.ty.dart().to_string() };
+        let init = if v.is_list {
+            let values = serde_json::from_str::<Vec<serde_json::Value>>(&v.default).unwrap_or_default();
+            let items = values.iter().map(|item| {
+                let text = item.as_str().map(str::to_string).unwrap_or_else(|| item.to_string());
+                state_literal(v.ty, &text)
+            }).collect::<Vec<_>>();
+            format!("List<{}>.unmodifiable([{}])", v.ty.dart(), items.join(", "))
+        } else { state_literal(v.ty, &v.default) };
+        t.push_str(&format!("\n  {ty} get {n} => {init};\n"));
+    }
+    t.push_str("}\n");
+    CodeFile { path: "lib/app_state.dart".into(), text: t }
+}
+
+pub fn struct_file(dt: &DataType) -> CodeFile {
+    let class = format!("{}Struct", pascal(&dt.name));
+    let mut t = String::from("import 'package:flutter/material.dart';\n");
+    if dt.fields.iter().any(|f| f.ty == VarType::LatLng) { t.push_str("import '/flutter_flow/lat_lng.dart';\n"); }
+    t.push('\n');
+    t.push_str(&format!("class {class} {{\n"));
+    // FlutterFlow's struct API (the code written against it, e.g. VocoStar's custom widgets,
+    // reads `vocal.id` as a String): private nullable fields, getters with a default, setters
+    // taking null, and hasX().
+    let ty_of = |f: &Variable| if f.is_list { format!("List<{}>", f.ty.dart()) } else { f.ty.dart().to_string() };
+    let default_of = |f: &Variable| -> Option<&'static str> {
+        if f.is_list { return Some("const []"); }
+        match f.ty { VarType::String | VarType::ImagePath | VarType::VideoPath | VarType::AudioPath => Some("''"), VarType::Integer => Some("0"), VarType::Double => Some("0.0"), VarType::Boolean => Some("false"), _ => None }
+    };
+    if dt.fields.is_empty() {
+        t.push_str(&format!("  {class}();\n\n"));
+    } else {
+        let params: Vec<String> = dt.fields.iter().map(|f| format!("{}? {}", ty_of(f), camel(&f.name))).collect();
+        let inits: Vec<String> = dt.fields.iter().map(|f| format!("_{n} = {n}", n = camel(&f.name))).collect();
+        t.push_str(&format!("  {class}({{\n    {},\n  }}) : {};\n\n", params.join(",\n    "), inits.join(",\n        ")));
+    }
+    for f in &dt.fields {
+        let ty = ty_of(f);
+        let n = camel(&f.name);
+        // By character: a field name may be empty or start with a letter of several bytes (« été »).
+        let mut chars = n.chars();
+        let has = format!("has{}{}", chars.next().map(|c| c.to_uppercase().to_string()).unwrap_or_default(), chars.as_str());
+        t.push_str(&format!("  {ty}? _{n};\n"));
+        match default_of(f) {
+            Some(d) => t.push_str(&format!("  {ty} get {n} => _{n} ?? {d};\n")),
+            None => t.push_str(&format!("  {ty}? get {n} => _{n};\n")),
+        }
+        t.push_str(&format!("  set {n}({ty}? val) => _{n} = val;\n  bool {has}() => _{n} != null;\n\n"));
+    }
+    t.push_str(&format!("\n  static {class} fromMap(Map<String, dynamic> data) => {class}(\n"));
+    for f in &dt.fields {
+        if f.ty == VarType::LatLng && !f.is_list {
+            t.push_str(&format!("        {n}: ffLatLngOf(data[{key}]),\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
+            continue;
+        }
+        t.push_str(&format!("        {n}: data[{key}],\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
+    }
+    t.push_str("      );\n\n  Map<String, dynamic> toMap() => {\n");
+    for f in &dt.fields {
+        if f.ty == VarType::LatLng && !f.is_list {
+            t.push_str(&format!("        {key}: _{n} == null ? null : '${{_{n}!.latitude}},${{_{n}!.longitude}}',\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
+            continue;
+        }
+        t.push_str(&format!("        {key}: _{n},\n", n = camel(&f.name),key=crate::localization::dart_string(&f.name)));
+    }
+    t.push_str("      };\n}\n");
+    CodeFile { path: format!("lib/backend/schema/structs/{}_struct.dart", snake(&dt.name)), text: t }
+}

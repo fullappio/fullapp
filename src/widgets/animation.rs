@@ -1,6 +1,6 @@
 //! LottieAnimation and RiveAnimation in the widget registry (PLAN_MIGRATION.md, phase 4, family 6): an animation file
 //! from the network or the app's assets, lottie's Lottie or rive's RiveAnimation (in a Container of its size). The
-//! packages (lottie, rive, exported by flutter_flow_widgets.dart) stay in codegen::PACKAGES; the Lottie Animation and
+//! packages (lottie, rive, exported by flutter_flow_widgets.dart) are named in its registry entry (`WidgetSpec::packages`); the Lottie Animation and
 //! Rive Animation actions are in actions.rs; a Rive file's artboards and animations are read by crate::rive_file, a
 //! Lottie's frames for the canvas by crate::lottie. Their rows are spec rows (`LOTTIE_ROWS`, `RIVE_ROWS`); the stored
 //! `label` (the path of old projects) stays a stored field, still read by the export while no Path is typed.

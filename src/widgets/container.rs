@@ -1,7 +1,7 @@
 //! Container in the widget registry (PLAN_MIGRATION.md, phase 4, family 1): a box with its decoration (colour or
 //! gradient, border, corners, shadow, background image), size limits, padding and one child placed by alignment.
 //! Card (crate::widgets::card) shares `Gen::radius_code`, `Gen::bound_color`, the "Border Radius" prop and its editor
-//! (`Editor::Radius`); Tooltip still goes through codegen.rs and right.rs.
+//! (`Editor::Radius`).
 
 use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{choice_from, choice_value, color_from, color_value, from, PropSpec, PropType, WidgetSpec};

@@ -1,6 +1,6 @@
 //! The exported app's fonts.
 //!
-//! The export styles its text with `GoogleFonts.<method>(…)` (codegen.rs `theme_file`) and, for another weight, style
+//! The export styles its text with `GoogleFonts.<method>(…)` (codegen/theme.rs `theme_file`) and, for another weight, style
 //! or family, `GoogleFonts.getFont(family)` with any family of `GoogleFonts.asMap()`, from the `google_fonts` package
 //! pinned in pubspec.yaml (6.3.3, project_settings.rs). At run time that package picks the closest variant of the
 //! family (`_closestMatch`), downloads `https://fonts.gstatic.com/s/a/<sha256>.ttf`, checks its length and SHA-256,

@@ -2,13 +2,13 @@
 //!
 //! MuxBroadcast is a widget of an online service (Mux's live streaming) that the export can't reproduce offline
 //! (RESTE_A_FAIRE.md, « Impossible hors ligne »): it is written as the stand-in FFEmbed of flutter_flow_widgets.dart (a
-//! dark box naming what it is, always there: codegen::WIDGETS_BODY), of its height (fixed, a share of the screen, its
+//! dark box naming what it is, always there: widgets::support::WIDGETS_BODY), of its height (fixed, a share of the screen, its
 //! variable, filling; 16:9 of the width while unset, as the canvas). The Mux tokens of the settings (`mux.*`) aren't
 //! read by the export.
 //!
 //! AdBanner is exported as the original does (AdBannerCodeGen, flutter_flow_ad_banner_template.dart): a
 //! `FlutterFlowAdBanner(width:, height:, showsTestAd:, iOSAdUnitID:, androidAdUnitID:)` on the google_mobile_ads package
-//! (codegen_helpers::AD_BANNER_HELPER in flutter_flow_widgets.dart, the package in pubspec.yaml), AdMob not being a
+//! (widgets::dart_helpers::AD_BANNER_HELPER in flutter_flow_widgets.dart, the package in pubspec.yaml), AdMob not being a
 //! FlutterFlow service but Google's SDK in the app. Its settings: the widget's iOS / Android Ad Unit ID (the original's
 //! panel rows), Settings › AdMob's Show Test Ads (`admob.test_ads`: Google's test banner, the unit IDs may then stay
 //! empty), the app keys (`admob.android_app`, `admob.ios_app`: AndroidManifest.xml's APPLICATION_ID and Info.plist's
@@ -175,7 +175,7 @@ pub fn ad_code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// `FFEmbed(width:, height:)` (codegen.rs): `Container(width, height, decoration) › Center › Column(min, [Text])` —
+/// `FFEmbed(width:, height:)` (widgets/support.rs): `Container(width, height, decoration) › Center › Column(min, [Text])` —
 /// as big as the room on a side it doesn't set (the `Center`), reserved (the old drawing of the stand-in). The text's
 /// own width, met only in unbounded room, is not measured.
 pub fn stand_in_layout(cx: &mut crate::layout::BuildCx, n: &Node, width: Option<f64>, height: Option<f64>) -> crate::layout::BoxId {

@@ -3,7 +3,7 @@
 //! one date or a range, week view, Monday first, week numbers, outside days, fixed weeks, navigation, booked (reserved)
 //! dates struck through, the months shown, the row height, the cells' radius, the colours and the seven text styles.
 //! The page keeps the dates picked (`_ffValues`, its Widget State value, crate::variable_sources). The helper class is
-//! always in flutter_flow_widgets.dart (codegen.rs, `widgets_file`). Its rows are spec rows (`ROWS`); the stored
+//! always in flutter_flow_widgets.dart (crate::widgets::support::body). Its rows are spec rows (`ROWS`); the stored
 //! `color`, `fill` and `radius` of a new calendar have no row and are never exported. Today's date is the app's, at run
 //! time (the export doesn't depend on it).
 //!
@@ -242,7 +242,7 @@ fn weeks(year: i64, month: i64, monday: bool, fixed: bool, week_view: bool) -> i
     }
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFCalendar (codegen_helpers.rs) is a
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFCalendar (widgets/dart_helpers.rs) is a
 /// `Column(min)` of months, each a `Column(min)` of the header `Row` (the title, between two `IconButton`s of 48 on
 /// the first month), the days of the week (`Expanded(Center(Text))`) and a `Row` per week of `Container(height:
 /// rowHeight, margin: all(2))`: as wide as the room (the rows are `Row`s), that high. The calendar is reserved.

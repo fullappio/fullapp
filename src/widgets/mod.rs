@@ -33,12 +33,14 @@ pub mod checkbox;
 pub mod checkbox_group;
 pub mod child_slot;
 pub mod choice_chips;
+pub mod code;
 pub mod component_ref;
 pub mod conditional_builder;
 pub mod container;
 pub mod count_controller;
 pub mod credit_card_form;
 pub mod custom_widget;
+pub mod dart_helpers;
 pub mod data_table;
 pub mod divider;
 pub mod drag_target;
@@ -81,6 +83,7 @@ pub mod staggered_view;
 pub mod static_map;
 pub mod sticky_header;
 pub mod swipeable_stack;
+pub mod support;
 pub mod switch;
 pub mod tab_bar;
 pub mod text;
@@ -96,6 +99,9 @@ pub mod video_player;
 pub mod web_view;
 pub mod wrap;
 pub mod youtube_player;
+
+#[cfg(test)]
+mod export_tests;
 
 use crate::model::{ColorRef, Kind, Node, Project, Props};
 use serde_json::{json, Map, Value};
@@ -247,6 +253,46 @@ pub fn own_bound_size(kind: Kind) -> (bool, bool) {
         Kind::Divider | Kind::VerticalDivider | Kind::ProgressBar | Kind::DragTarget | Kind::MuxBroadcast | Kind::SwipeableStack => (false, true),
         _ => (false, false),
     }
+}
+
+/// What a widget's own code writes of the wrappers common to every widget (`Gen::node`), which then leave it out.
+#[derive(Clone, Copy, Default)]
+pub struct OwnWrappers {
+    /// Its On Tap actions (its onPressed): no InkWell around it (Button, IconButton).
+    pub tap: bool,
+    /// Its flex (a Spacer's `Spacer(flex:)`): no Expanded around it.
+    pub flex: bool,
+    /// Its padding (inside its box): no Padding around it (Container, Card, Button).
+    pub padding: bool,
+    /// Its focus border (TextField's decoration, RadioButton's options): no FFFocusIndicator around it.
+    pub focus_border: bool,
+    /// Its focus border drawn by an FFFocusIndicator around it even without gestures, as it keeps its onPressed (Button).
+    pub focus_indicator: bool,
+}
+
+pub fn own_wrappers(kind: Kind) -> OwnWrappers {
+    OwnWrappers {
+        tap: matches!(kind, Kind::Button | Kind::IconButton),
+        flex: kind == Kind::Spacer,
+        padding: matches!(kind, Kind::Container | Kind::Card | Kind::Button),
+        focus_border: matches!(kind, Kind::TextField | Kind::RadioButton),
+        focus_indicator: kind == Kind::Button,
+    }
+}
+
+/// The padding around the widget besides the common one, inside it (a Button's, spec "outer_padding": its `padding` is
+/// FFButtonOptions' own).
+pub fn outer_padding(n: &Node) -> Option<[f32; 4]> {
+    let outer = n.props.spec.get("outer_padding").filter(|_| n.kind == Kind::Button)?;
+    let v: Vec<f32> = outer.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+    (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
+}
+
+/// The widget's code with its Additional Properties (crate::inspector) put in: a TextField's go into its own
+/// TextFormField (crate::widgets::text_field::insert_advanced).
+pub fn insert_additional(code: &str, n: &Node) -> String {
+    if n.kind == Kind::TextField { text_field::insert_advanced(code, n.id, &n.inspector.additional_properties) }
+    else { crate::inspector::insert_additional(code, n.kind, &n.inspector.additional_properties) }
 }
 
 /// The kinds the registry describes, for the agent: "Text, Divider, …".

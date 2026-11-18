@@ -1,7 +1,7 @@
 //! Badge in the widget registry (PLAN_MIGRATION.md, phase 4, family 2): the badges package's Badge, as the original's
 //! BadgeCodeGen writes it (round19/code/Badge.dart), with its label, the text block's props shared with Text
 //! (crate::widgets::text) and the text block editor (right::text_block). The package (badges, the original's 2.0.2)
-//! stays in codegen::PACKAGES; pages and components import it with the `badges` prefix (`IMPORT`), as Material has a
+//! is named in its registry entry (`WidgetSpec::packages`); pages and components import it with the `badges` prefix (`IMPORT`), as Material has a
 //! Badge too.
 
 use super::panel::{Cell, Editor, PanelCtx, Row};

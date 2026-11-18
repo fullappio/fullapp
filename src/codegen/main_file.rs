@@ -1,0 +1,168 @@
+//! `lib/main.dart`: the app, its routes, theme mode, localisation and navigation bar.
+
+use super::*;
+
+/// App Details "Enable Text Selection" (projectHasAppWideTextSelection 0x41d0a4).
+pub fn app_text_selection(project: &Project) -> bool {
+    crate::settings::get(project, "app.text_selection", "false") == "true"
+}
+
+pub fn main_file(project: &Project) -> CodeFile {
+    let mut t = String::from("import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'app_state.dart';\nimport 'flutter_flow/flutter_flow_theme.dart';\nimport 'flutter_flow/flutter_flow_util.dart';\n");
+    for p in &project.pages {
+        t.push_str(&format!("import 'pages/{s}/{s}_widget.dart';\n", s = snake(&p.name)));
+    }
+    // The Custom Nav Bar Component the nav bar shows.
+    if let Some(component) = crate::general_settings::nav_bar_component(project) {
+        t.push_str(&format!("import 'components/{}_widget.dart';\n", snake(&component.name)));
+    }
+    t.push_str("import 'package:flutter_localizations/flutter_localizations.dart';\nimport 'flutter_flow/internationalization.dart';\n");
+    if crate::settings::get(project,"supabase.enabled","false")=="true" {t.push_str("import 'backend/supabase/supabase.dart';\n");}
+    let initial = project.page(project.initial_page).or(project.pages.first()).map(|p| pascal(&p.name)).unwrap_or("HomePage".into());
+    t.push_str("\nvoid main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  final appState = FFAppState();\n  await appState.initializePersistedState();\n  runApp(ChangeNotifierProvider(create: (context) => appState, child: MyApp()));\n}\n\n");
+    t = t.replace("  final appState = FFAppState();", "  await FFLocalizations.initialize();\n  await ffVariableServices.initialize();\n  final appState = FFAppState();");
+    // Trigger Push Notification: the device's token is kept for the signed-in user (crate::action_exports).
+    if let Some(users) = crate::action_exports::push_users_collection(project) {
+        t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'backend/push_notifications/push_notifications_util.dart';\n")
+            .replace("  final appState = FFAppState();", &format!("  registerPushNotificationToken({});\n  final appState = FFAppState();", dart_str(&users)));
+    }
+    if crate::settings::get(project,"supabase.enabled","false")=="true" {t=t.replace("  await FFLocalizations.initialize();","  await SupaFlow.initialize();\n  await FFLocalizations.initialize();");}
+    // An AdBanner starts the Mobile Ads SDK (crate::widgets::embed::admob_initialize).
+    if let Some(init) = crate::widgets::embed::admob_initialize(project) {
+        t = t.replacen("import 'flutter_flow/flutter_flow_util.dart';\n", "import 'flutter_flow/flutter_flow_util.dart';\nimport 'flutter_flow/flutter_flow_widgets.dart' show ffAdMobInitialize;\n", 1);
+        t = t.replacen("  WidgetsFlutterBinding.ensureInitialized();\n", &format!("  WidgetsFlutterBinding.ensureInitialized();\n  {init};\n"), 1);
+    }
+    t.push_str("class MyApp extends StatefulWidget {\n  @override\n  State<MyApp> createState() => _MyAppState();\n}\n\n");
+    t.push_str("class _MyAppState extends State<MyApp> {\n  @override\n  Widget build(BuildContext context) {\n    return ValueListenableBuilder<ThemeMode>(\n      valueListenable: themeModeNotifier,\n      builder: (context, mode, _) => ValueListenableBuilder<Locale?>(\n      valueListenable: FFLocalizations.localeNotifier,\n      builder: (context, locale, _) => MaterialApp(\n      locale: locale,\n      navigatorObservers: [ffRouteObserver],\n      supportedLocales: FFLocalizations.supportedLocales,\n      localeResolutionCallback: (device, supported) => FFLocalizations.parseLocale(FFLocalizations.resolveCode(device)),\n      localizationsDelegates: [FFLocalizations.delegate, FFMaterialDelegate(), FFCupertinoDelegate(), FFWidgetsDelegate()],\n");
+    // Update Text Scaling Factor: the factor the action set scales the app's text (crate::action_exports).
+    if crate::action_exports::uses_text_scale(project) {
+        t = t.replace("import 'app_state.dart';\n", "import 'app_state.dart';\nimport 'flutter_flow/action_utils.dart';\n");
+        t.push_str("      builder: (context, child) => ValueListenableBuilder<double?>(valueListenable: textScaleFactorNotifier, builder: (context, factor, _) => factor == null ? child! : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(factor)), child: child!)),\n");
+    }
+    t.push_str(&format!("      title: '{}',\n", esc(&project.name)));
+    t.push_str(&format!("      themeMode: {},\n", if project.theme.dark_mode_supported { "mode" } else { "ThemeMode.light" }));
+    match (scrollbar_theme(project, false), scrollbar_theme(project, true)) {
+        (Some(light), Some(dark)) => t.push_str(&format!("      theme: ThemeData(brightness: Brightness.light, scrollbarTheme: {light}),\n      darkTheme: ThemeData(brightness: Brightness.dark, scrollbarTheme: {dark}),\n")),
+        _ => t.push_str("      theme: ThemeData(brightness: Brightness.light),\n      darkTheme: ThemeData(brightness: Brightness.dark),\n"),
+    }
+    t.push_str(&format!("      initialRoute: {initial}Widget.routeName,\n      routes: {{\n"));
+    let nav = crate::settings_visual::nav_pages(project);
+    let uses_nav = project.show_nav_bar && nav.len() >= 2;
+    let home_uses_nav = uses_nav && project.page(project.initial_page).map(|p| p.nav_item.is_some()).unwrap_or(false);
+    if home_uses_nav {
+        let resize = if project.page(project.initial_page).is_some_and(|p| p.disable_resize_to_avoid_bottom_inset) { ", disableResizeToAvoidBottomInset: true" } else { "" };
+        t.push_str(&format!("        '/': (context) => NavBarPage(initialPage: '{initial}'{resize}),\n"));
+    } else if app_text_selection(project) {
+        // _wrapPageInSelectionAreaCode (0xf81834).
+        t.push_str(&format!("        '/': (context) => SelectionArea(child: {initial}Widget()),\n"));
+    } else {
+        t.push_str(&format!("        '/': (context) => {initial}Widget(),\n"));
+    }
+    for p in &project.pages {
+        let c = pascal(&p.name);
+        if uses_nav && p.nav_item.is_some() {
+            let resize = if p.disable_resize_to_avoid_bottom_inset { ", disableResizeToAvoidBottomInset: true" } else { "" };
+            t.push_str(&format!("        {c}Widget.routeName: (context) => NavBarPage(initialPage: '{c}'{resize}),\n"));
+        } else if app_text_selection(project) {
+            t.push_str(&format!("        {c}Widget.routeName: (context) => SelectionArea(child: {c}Widget()),\n"));
+        } else {
+            t.push_str(&format!("        {c}Widget.routeName: (context) => {c}Widget(),\n"));
+        }
+    }
+    t.push_str("      },\n      ),\n      ),\n    );\n  }\n}\n");
+    if uses_nav {
+        t.push_str("\nclass NavBarPage extends StatefulWidget {\n  NavBarPage({Key? key, this.initialPage, this.disableResizeToAvoidBottomInset = false}) : super(key: key);\n  final String? initialPage;\n  final bool disableResizeToAvoidBottomInset;\n\n  @override\n  _NavBarPageState createState() => _NavBarPageState();\n}\n\n");
+        t.push_str("class _NavBarPageState extends State<NavBarPage> {\n  late String _currentPageName = widget.initialPage ?? '");
+        t.push_str(&pascal(&nav[0].name));
+        t.push_str("';\n\n  @override\n  Widget build(BuildContext context) {\n    final tabs = {\n");
+        for p in &nav {
+            t.push_str(&format!("      '{c}': {c}Widget(),\n", c = pascal(&p.name)));
+        }
+        // A custom nav bar component floats over the page body (extendBody).
+        let extend = if crate::general_settings::nav_bar_component(project).is_some() { "\n      extendBody: true," } else { "" };
+        t.push_str(&format!("    }};\n    return Scaffold(\n      resizeToAvoidBottomInset: !widget.disableResizeToAvoidBottomInset,{extend}\n      body: tabs[_currentPageName],\n      bottomNavigationBar: "));
+        let bar = match crate::general_settings::nav_bar_component(project) {
+            // The original's custom nav bar template: the component in a Container, given the
+            // current tab's index and a bounds-checked callback that switches tabs.
+            Some(component) => {
+                // CONTAINER STYLING: margin, padding, background and radius around the component.
+                let sides = |key: &str| crate::general_settings::nav_component_sides(project, key);
+                let background = crate::settings::get(project, "navbar.component_background", "");
+                let background = if background.trim().is_empty() { "null".to_string() } else { color(&ColorRef::Custom(crate::settings_visual::color(project, "navbar.component_background", "").to_srgba_unmultiplied())) };
+                let radius = crate::settings::get(project, "navbar.component_radius", "").trim().parse::<f32>().ok().filter(|r| r.is_finite() && *r > 0.0);
+                let radius = radius.map(|r| format!(", borderRadius: BorderRadius.circular({r:.1})")).unwrap_or_default();
+                format!("Container(margin: {}, padding: {}, decoration: BoxDecoration(color: {background}{radius}), child: {}Widget(selectedIndex: tabs.keys.toList().indexOf(_currentPageName), onItemTapped: (i) async {{ if (i < 0 || i >= tabs.length) return; safeSetState(() {{ _currentPageName = tabs.keys.toList()[i]; }}); }}))",
+                    edge(&sides("navbar.component_margin")), edge(&sides("navbar.component_padding")), pascal(&component.name))
+            }
+            None => navigation_bar_code(project, &nav),
+        };
+        t.push_str(&format!("{} ? {} : null", crate::general_settings::nav_visibility(project).dart(), bar));
+        t.push_str(",\n    );\n  }\n}\n");
+    }
+    CodeFile { path: "lib/main.dart".into(), text: crate::file_editor::decorate_main(project, t) }
+}
+
+pub(super) fn navigation_bar_code(project: &Project, pages: &[&Page]) -> String {
+    use crate::settings_visual::{color as c, number};
+    let dart_color = |key, default| color(&ColorRef::Custom(c(project, key, default).to_srgba_unmultiplied()));
+    let style = crate::settings::get(project, "navbar.style", "Flutter Default Nav Bar");
+    let labels = crate::settings::get(project, "navbar.labels", "false") == "true";
+    let floating = matches!(style.as_str(), "Floating" | "Floating Nav Bar");
+    let background = dart_color("navbar.background", "Primary Background");
+    let selected = dart_color("navbar.selected", "Primary");
+    let unselected = dart_color("navbar.unselected", "Secondary Text");
+    let indicator = dart_color("navbar.indicator", "#E8E4FF");
+    let border = dart_color("navbar.border", "#EEEEEE");
+    let height = number(project,"navbar.height",60.0,48.0,120.0);
+    let icon_size = number(project,"navbar.icon_size",24.0,10.0,48.0);
+    let font_size = number(project,"navbar.label_size",12.0,8.0,24.0);
+    let elevation = number(project,"navbar.elevation",0.0,0.0,24.0);
+    // A custom nav bar whose component is missing or breaks the contract falls back to the default bar.
+    if matches!(style.as_str(), "Flutter Default Nav Bar" | "Custom Nav Bar Component") {
+        let selected_labels = crate::settings::get(project, "navbar.labels_selected", if labels { "true" } else { "false" });
+        let unselected_labels = crate::settings::get(project, "navbar.labels_unselected", if labels { "true" } else { "false" });
+        let names = pages.iter().map(|p| format!("'{}'", esc(&pascal(&p.name)))).collect::<Vec<_>>().join(", ");
+        let items = pages.iter().map(|p| {
+            let item = p.nav_item.as_ref().unwrap();
+            format!("BottomNavigationBarItem(icon: Icon(Icons.{}), label: {})", item.icon, crate::localization::expression(project, &item.label))
+        }).collect::<Vec<_>>().join(", ");
+        return format!("BottomNavigationBar(type: BottomNavigationBarType.fixed, currentIndex: [{names}].indexOf(_currentPageName).clamp(0, {}), onTap: (index) => safeSetState(() => _currentPageName = [{names}][index]), backgroundColor: {background}, selectedItemColor: {selected}, unselectedItemColor: {unselected}, showSelectedLabels: {selected_labels}, showUnselectedLabels: {unselected_labels}, iconSize: {icon_size:.1}, selectedFontSize: {font_size:.1}, unselectedFontSize: {font_size:.1}, elevation: {elevation:.1}, items: [{items}])", pages.len() - 1);
+    }
+    let google = style == "Google Nav Bar";
+    let radius = if floating { number(project, "navbar.radius", 22.0, 0.0, 100.0) } else { 0.0 };
+    let button_radius = number(project, "navbar.button_radius", if google { 10.0 } else { 16.0 }, 0.0, 100.0);
+    let padding = number(project, "navbar.button_padding", if google { 8.0 } else { 0.0 }, 0.0, 32.0);
+    let margin = number(project, "navbar.button_margin", 5.0, 0.0, 20.0);
+    let gap = number(project, "navbar.gap", 8.0, 0.0, 32.0);
+    let duration = number(project, "navbar.animation_ms", 50.0, 0.0, 5000.0) as u32;
+    let feedback = crate::settings::get(project, "navbar.haptic", "false") == "true";
+    let border_width = number(project, "navbar.border_width", 2.0, 0.0, 8.0);
+    let alignment = match crate::settings::get(project, "navbar.alignment", "Space Between").as_str() {
+        "Start" => "start", "End" => "end", "Center" => "center", "Space Around" => "spaceAround", "Space Evenly" => "spaceEvenly", _ => "spaceBetween",
+    };
+    let width = crate::settings::get(project, "navbar.width", "").parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0)
+        .map(|v| format!("width: {v:.1}, ")).unwrap_or_default();
+    let mut text = format!("SafeArea(top: false, child: Container(\n        {width}height: {height:.1},\n        margin: EdgeInsets.symmetric(horizontal: {}, vertical: {}),\n        decoration: BoxDecoration(color: {background}, borderRadius: BorderRadius.circular({radius:.1}), border: Border.all(color: {border}), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: {:.1}, offset: Offset(0, -{elevation:.1}))]),\n        child: Row(mainAxisAlignment: MainAxisAlignment.{alignment}, children: [\n", if floating {12} else {0}, if floating {5} else {0}, elevation * 3.0);
+    for page in pages {
+        let item = page.nav_item.as_ref().unwrap();
+        let name = pascal(&page.name);
+        let active = format!("_currentPageName == '{}'", esc(&name));
+        let tint = format!("({active} ? {selected} : {unselected})");
+        let fill = if matches!(style.as_str(), "Cupertino" | "Material 3") { "Colors.transparent".into() }
+            else { format!("({active} ? {indicator} : Colors.transparent)") };
+        let icon_fill = if style == "Material 3" { format!("({active} ? {indicator} : Colors.transparent)") } else { "Colors.transparent".into() };
+        let border_visible = crate::settings::get(project, "navbar.unselected_border", "true") == "true";
+        let border_color = if border_visible { border.clone() } else { format!("({active} ? {border} : Colors.transparent)") };
+        let border_decoration = if google { format!(", border: Border.all(color: {border_color}, width: {border_width:.1})") } else { String::new() };
+        text.push_str(&format!("Expanded(child: InkWell(enableFeedback: {feedback}, onTap: () => safeSetState(() => _currentPageName = '{}'), child: AnimatedContainer(duration: Duration(milliseconds: {duration}), margin: EdgeInsets.all({margin:.1}), padding: EdgeInsets.all({padding:.1}), decoration: BoxDecoration(color: {fill}, borderRadius: BorderRadius.circular({button_radius:.1}){border_decoration}), child: {}(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: {}, vertical: 2), decoration: BoxDecoration(color: {icon_fill}, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.{}, size: {icon_size:.1}, color: {tint})),", esc(&name), if google { "Row" } else { "Column" }, if google { 0 } else { 16 }, item.icon));
+        if labels || google {
+            let label = crate::localization::expression(project, &item.label);
+            let widget = format!("Text({label}, overflow: TextOverflow.ellipsis, style: TextStyle(color: {tint}, fontSize: {font_size:.1}))");
+            if google { text.push_str(&format!("if ({active}) SizedBox(width: {gap:.1}), if ({active}) Flexible(child: {widget}),")); }
+            else { text.push_str(&format!("{widget},")); }
+        }
+        text.push_str("]))),),\n");
+    }
+    text.push_str("        ]),\n      ))");
+    text
+}

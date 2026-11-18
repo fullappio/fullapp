@@ -269,8 +269,8 @@ pub const GRADIENT_IMPORT: &str = "package:simple_gradient_text/simple_gradient_
 /// auto_size_text is pinned as in round16/deps; simple_gradient_text's version is estimated (not in that table).
 pub fn packages(p: &crate::model::Project) -> Vec<(&'static str, &'static str, &'static str)> {
     let mut v = vec![];
-    if crate::codegen::project_uses_text(p, |t| t.auto_size && t.text_gradient.is_none()) { v.push(("auto_size_text", "3.0.0", "Text Auto Size")); }
-    if crate::codegen::project_uses_text(p, |t| t.text_gradient.is_some()) { v.push(("simple_gradient_text", "^1.3.0", "Text Gradient")); }
+    if crate::widgets::code::project_uses_text(p, |t| t.auto_size && t.text_gradient.is_none()) { v.push(("auto_size_text", "3.0.0", "Text Auto Size")); }
+    if crate::widgets::code::project_uses_text(p, |t| t.text_gradient.is_some()) { v.push(("simple_gradient_text", "^1.3.0", "Text Gradient")); }
     v
 }
 

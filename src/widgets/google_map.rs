@@ -3,7 +3,7 @@
 //! type and style (the original's styles, `kFFMapStyles`), the centre, the zoom, the gestures and controls, and the
 //! markers: LatLngs typed ("lat, lng" per line), an app state LatLng variable or list, or an app state data type
 //! variable (or list) read through its first LatLng field (`ffLatLngOf` of lat_lng.dart). The helper class, its imports,
-//! the package and lat_lng.dart stay in codegen.rs (`PACKAGES`, `widgets_file`, `all_files`); the Google Map action is
+//! the package and lat_lng.dart come from the registry entry (`packages`) and crate::widgets::support (`helpers`) and codegen::all_files; the Google Map action is
 //! in actions.rs; the API keys (`maps.*` settings) aren't read by the export. Its rows are spec rows (`ROWS`); the
 //! widget's Width and Height are its stored `width` / `height` (the size pair, ⚙ "width" / "height"), common stored
 //! fields with no row in this section.
@@ -587,7 +587,7 @@ mod tests {
     /// with them, and still refuses what isn't a point.
     #[test]
     fn lat_lng_of_reads_a_firestore_geopoint() {
-        let file = crate::codegen_helpers::LAT_LNG_FILE;
+        let file = crate::widgets::dart_helpers::LAT_LNG_FILE;
         assert!(file.contains("  try {\n    final lat = value.latitude;\n    final lng = value.longitude;\n    if (lat is num && lng is num) return LatLng(lat.toDouble(), lng.toDouble());\n  } on NoSuchMethodError {"), "{file}");
         assert!(file.contains("if (value is num || value is bool || value is Iterable) return null;"));
     }
