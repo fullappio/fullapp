@@ -1859,8 +1859,10 @@ mod tests {
         ] {
             assert!(messages.iter().any(|m| m == expected), "{expected} missing from {messages:?}");
         }
-        // Problems are listed under the page's name.
-        assert!(problems_of(&p).iter().any(|m| m == "Upload signature action for HomePage requires Firebase authentication to be enabled."));
+        // Problems name the widget whose action it is, as FlutterFlow's ("Alert Dialog action for Button…", 7.2.41:
+        // shots/chasse-bugs/ff/C4-1); they named the page.
+        let names: Vec<String> = [9301u64, 9302, 9303, 9304, 9305, 9306].iter().filter_map(|id| p.pages[0].root.find(*id).map(|n| n.display_name())).collect();
+        assert!(problems_of(&p).iter().any(|m| names.iter().any(|n| *m == format!("Upload signature action for {n} requires Firebase authentication to be enabled."))), "{:?}", problems_of(&p));
     }
 
     #[test]

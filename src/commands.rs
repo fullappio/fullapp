@@ -62,6 +62,7 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
         }
         Command::InsertWidget { page, parent_id, index, widget } => {
             let id = widget.id;
+            let p_is_page = p.pages.iter().any(|pg| pg.name.eq_ignore_ascii_case(&page) || pg.id.to_string() == page);
             let root = root_mut(p, &page)?;
             let parent = match parent_id {
                 Some(pid) => find_mut(root, pid).ok_or(format!("no widget #{pid} on that page"))?,
@@ -71,6 +72,9 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
             // export left such a child out without a word.
             if let Some(why) = parent.refusal(widget.kind) {
                 return Err(format!("Nothing was changed: #{} ({:?}) can't hold a {:?}: {why}", parent.id, parent.kind, widget.kind));
+            }
+            if widget.kind == crate::model::Kind::ChildSlot && p_is_page {
+                return Err("Nothing was changed: a ChildSlot shows a component's Child Widget parameter: it goes in a component, not on a page".into());
             }
             let i = index.map(|i| i.min(parent.children.len())).unwrap_or(parent.children.len());
             parent.children.insert(i, widget);
@@ -122,8 +126,10 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
             Ok(format!("Set {} on widget #{widget_id}", keys.join(", ")))
         }
         Command::SetAppState(v) => {
-            if let Some(problem) = crate::diagnostics::variable_name_problem(&v.name) {
-                return Err(format!("Nothing was changed: App State{problem}"));
+            // FlutterFlow's check of the name (its App State dialog refuses what fails it: shots/chasse-bugs/ff/C8);
+            // changing an existing variable keeps its name.
+            if let Some(error) = crate::inspector::variable_name_error(&v.name, &[]) {
+                return Err(format!("Nothing was changed: App State « {} »: {error}", v.name));
             }
             let name = v.name.clone();
             match p.app_state.iter_mut().find(|x| x.name == name) {
@@ -172,17 +178,18 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
             }
         }
         Command::SetDataType(d) => {
-            if d.name.trim().is_empty() {
-                return Err("Nothing was changed: a data type needs a name".into());
+            if let Some(error) = crate::inspector::variable_name_error(&d.name, &[]) {
+                return Err(format!("Nothing was changed: data type « {} »: {error}", d.name));
             }
-            let mut fields = std::collections::HashSet::new();
+            if d.fields.is_empty() {
+                return Err(format!("Nothing was changed: Data Type \"{}\" currently has no fields.", d.name));
+            }
+            let mut fields: Vec<&str> = vec![];
             for f in &d.fields {
-                if let Some(problem) = crate::diagnostics::variable_name_problem(&f.name) {
-                    return Err(format!("Nothing was changed: field{problem}"));
+                if let Some(error) = crate::inspector::variable_name_error(&f.name, &fields) {
+                    return Err(format!("Nothing was changed: field « {} »: {error}", f.name));
                 }
-                if !fields.insert(crate::codegen::camel(&f.name)) {
-                    return Err(format!("Nothing was changed: two fields are named « {} »", f.name));
-                }
+                fields.push(&f.name);
             }
             let name = d.name.clone();
             match p.data_types.iter_mut().find(|x| x.name == name) {

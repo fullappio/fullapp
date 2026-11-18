@@ -547,7 +547,7 @@ pub fn template(project: &Project, path: &str) -> String {
         MAIN => crate::codegen::main_file(project).text,
         "android/app/src/main/AndroidManifest.xml" => format!(r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:label="{}" android:name="${{applicationName}}" android:icon="@mipmap/ic_launcher">
+    <application android:label="@string/app_name" android:name="${{applicationName}}" android:icon="@mipmap/ic_launcher">
         <activity android:name="{package}.MainActivity" android:exported="true" android:launchMode="singleTop" android:theme="@style/LaunchTheme" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize">
             <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/NormalTheme" />
             <intent-filter>
@@ -559,7 +559,7 @@ pub fn template(project: &Project, path: &str) -> String {
     </application>
     <queries><intent><action android:name="android.intent.action.PROCESS_TEXT" /><data android:mimeType="text/plain" /></intent></queries>
 </manifest>
-"#,xml(&crate::settings::get(project,"app.display_name",&project.name))),
+"#),
         "android/app/proguard-rules.pro" => "# Custom ProGuard rules\n-keep class io.flutter.** { *; }\n-keep class io.flutter.plugins.** { *; }\n".into(),
         "android/app/build.gradle" => format!(r#"plugins {{
     id 'com.android.application'
@@ -743,8 +743,16 @@ pub fn project_errors(project: &Project) -> Vec<String> {
 }
 pub fn export_files(project: &Project) -> Vec<CodeFile> {
     let c=configuration(project);
-    FILES.iter().filter(|f|f.2!=MAIN).map(|(_,_,path)|CodeFile {path:(*path).into(),text:render(project,path,c.files.get(*path).unwrap_or(&FileSettings::default()))}).collect()
+    let mut files: Vec<CodeFile>=FILES.iter().filter(|f|f.2!=MAIN).map(|(_,_,path)|CodeFile {path:(*path).into(),text:render(project,path,c.files.get(*path).unwrap_or(&FileSettings::default()))}).collect();
+    // The manifest's label names this resource, as FlutterFlow's (res/values/strings.xml, escapeForAndroidStringResource):
+    // the name written in the manifest's attribute broke the build with `${…}` (the merger's placeholders).
+    files.push(CodeFile { path: ANDROID_STRINGS.into(), text: format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">{}</string>\n</resources>\n",
+        crate::platform_scaffold::android_string(&crate::settings::get(project,"app.display_name",&project.name))) });
+    files
 }
+
+/// The Android app's name, as a string resource the manifest names (`@string/app_name`).
+pub const ANDROID_STRINGS: &str = "android/app/src/main/res/values/strings.xml";
 
 /// Preserve a platform scaffold already created by Flutter. Explicit source
 /// overrides remain authoritative; structured additions are applied to the
@@ -1605,7 +1613,7 @@ mod tests {
     }
     #[test]
     fn all_reference_files_exist_and_bad_xml_or_duplicate_keys_cannot_save() {
-        let p=fixture();assert_eq!(export_files(&p).len(),8);
+        let p=fixture();assert_eq!(export_files(&p).len(),9); // the 8 reference files and res/values/strings.xml
         for (_,_,path) in FILES {assert!(errors_for(&p,path,&FileSettings::default()).is_empty(),"{path}");}
         let path="ios/Runner/Info.plist";
         let mut cfg=FileSettings{entries:vec![FileEntry{kind:"String".into(),name:"NSCameraUsageDescription".into(),value:"Scan & attach <photos>".into()}],..Default::default()};

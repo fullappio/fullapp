@@ -204,8 +204,24 @@ fn details(app: &mut FlowApp, ui: &mut Ui, s: &Section) {
     ui.spacing_mut().interact_size.y = 20.0;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 16.0;
-        let mut name = app.project.name.clone();
-        if labelled(ui, COLUMN, "Project Name", true, &mut name, "") { app.project.name = name; }
+        // As FlutterFlow (7.2.41, shots/chasse-bugs/ff/C9): the name typed is checked as it is typed and kept only
+        // while valid (an invalid one shows its message, and the field gets the last valid name back when left); the
+        // pubspec's name follows it (`model::package_for`: "FlowCraft chasse bugs" → flow_craft_chasse_bugs).
+        let draft_id = egui::Id::new("app-details-project-name");
+        let mut name = ui.data(|d| d.get_temp::<String>(draft_id)).unwrap_or_else(|| app.project.name.clone());
+        let mut error = crate::model::project_name_error(&name);
+        ui.vertical(|ui| {
+            if labelled(ui, COLUMN, "Project Name", true, &mut name, "") {
+                error = crate::model::project_name_error(&name);
+                if error.is_none() {
+                    app.project.name = name.clone();
+                    app.project.package_name = crate::model::package_for(&name);
+                }
+            }
+            if let Some(error) = error { ui.label(RichText::new(error).size(12.0).color(RED)); }
+        });
+        // Kept while it is typed into: the field has the focus or the text differs from the project's name.
+        if name != app.project.name && ui.memory(|m| m.focused().is_some()) { ui.data_mut(|d| d.insert_temp(draft_id, name)); } else { ui.data_mut(|d| d.remove::<String>(draft_id)); }
         let mut description = get(&app.project, "app.description", "");
         let rest = (ui.available_width()).max(120.0);
         if labelled(ui, rest, "Project Description", false, &mut description, "") { app.project.settings.insert("app.description".into(), description); }

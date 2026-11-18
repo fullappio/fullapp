@@ -148,8 +148,7 @@ fn the_properties_panel_survives_odd_input_on_every_widget() {
     for page in &p.pages {
         page.root.walk(&mut |n| if seen.insert(n.kind) { targets.push((n.kind, n.id, page.id)) });
     }
-    let quiet = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
+    let _quiet = crate::fuzz_tests::QuietPanics::here();
     let mut failures = vec![];
     let mut done = vec![];
     let count = targets.len();
@@ -157,7 +156,6 @@ fn the_properties_panel_survives_odd_input_on_every_widget() {
         let mut r = Rng(0x9E37_79B9_7F4A_7C15 ^ (i as u64 + 1));
         failures.extend(drive(&p, kind, id, page, steps, &mut r, &mut done));
     }
-    std::panic::set_hook(quiet);
     // The test reaches the panels: most widgets have fields to change.
     let kinds: std::collections::HashSet<&str> = done.iter().map(|d| d.split(':').next().unwrap_or("")).collect();
     if std::env::var_os("FLOWCRAFT_MONKEY_SHOW").is_some() { println!("{} changes on {} of {count} widgets:\n{}", done.len(), kinds.len(), done.join("\n")); }
@@ -177,8 +175,7 @@ fn every_left_tab_survives_odd_input() {
     let tabs = [LeftTab::Palette, LeftTab::Pages, LeftTab::Search, LeftTab::Components, LeftTab::DataTypes, LeftTab::Firestore, LeftTab::CloudFunctions,
         LeftTab::CustomCode, LeftTab::AppState, LeftTab::Media, LeftTab::Theme, LeftTab::Settings, LeftTab::ApiCalls, LeftTab::AppEvents, LeftTab::AiAgents,
         LeftTab::TestPilot];
-    let quiet = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
+    let _quiet = crate::fuzz_tests::QuietPanics::here();
     let mut failures = vec![];
     let mut reached = 0;
     for (i, tab) in tabs.into_iter().enumerate() {
@@ -236,7 +233,6 @@ fn every_left_tab_survives_odd_input() {
         }
         if touched { reached += 1; }
     }
-    std::panic::set_hook(quiet);
     assert!(reached * 2 > tabs.len(), "only {reached} tabs had controls");
     assert!(failures.is_empty(), "{} problems:\n{}", failures.len(), failures.join("\n"));
 }

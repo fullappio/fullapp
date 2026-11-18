@@ -105,11 +105,15 @@ mod theme;
 mod theme_presets;
 mod text_engine;
 mod theme_widgets;
+mod platform_scaffold;
+mod platform_scaffold_files;
 mod test_pilot;
 #[cfg(test)]
 mod fuzz_tests;
 #[cfg(test)]
 mod panel_monkey_tests;
+#[cfg(test)]
+mod edit_tests;
 mod versions;
 mod sources;
 mod custom;
@@ -251,28 +255,43 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     }
     if let Some(dir) = args.iter().position(|a| a == "--build-dart-preview").and_then(|i| args.get(i + 1)) {
-        let sdk = args.iter().position(|a| a == "--flutter-sdk").and_then(|i| args.get(i + 1))
-            .map(PathBuf::from).or_else(|| crate::localrun::detect_sdks("").first().map(|s| s.path.clone()))
-            .expect("Flutter SDK not found");
-        let project = args.iter().position(|a| a == "--project").and_then(|i| args.get(i + 1))
-            .and_then(|p| std::fs::read_to_string(p).ok()).map(|text| serde_json::from_str(&text).expect("Invalid project"))
-            .unwrap_or_else(custom::sample_project);
+        let Some(sdk) = args.iter().position(|a| a == "--flutter-sdk").and_then(|i| args.get(i + 1))
+            .map(PathBuf::from).or_else(|| crate::localrun::detect_sdks("").first().map(|s| s.path.clone())) else {
+            eprintln!("Flutter SDK not found: install Flutter or give it with --flutter-sdk <folder>");
+            std::process::exit(1);
+        };
+        // Read as every project file is (format steps, compact widget trees): a saved project read as raw JSON was
+        // missing what its widgets left out, and a damaged file panicked ("Invalid project").
+        let project = match args.iter().position(|a| a == "--project").and_then(|i| args.get(i + 1)) {
+            Some(f) => match std::fs::read_to_string(f).map_err(|e| e.to_string()).and_then(|text| model::project_from_json(&text)) {
+                Ok(p) => p,
+                Err(e) => { eprintln!("can't read {f}: {e}"); std::process::exit(1); }
+            },
+            None => custom::sample_project(),
+        };
         if let Err(error) = dart_preview::build(&project, &sdk, std::path::Path::new(dir), &std::sync::atomic::AtomicBool::new(false), &mut |line| println!("{line}")) {
             eprintln!("{error}"); std::process::exit(1);
         }
         return Ok(());
     }
     if let Some(dir) = args.iter().position(|a| a == "--serve-dart-preview").and_then(|i| args.get(i + 1)) {
-        let server = dart_preview::PreviewServer::start(std::path::Path::new(dir)).expect("Cannot serve preview");
+        let server = match dart_preview::PreviewServer::start(std::path::Path::new(dir)) {
+            Ok(server) => server,
+            Err(e) => { eprintln!("Cannot serve the preview from {dir}: {e}"); std::process::exit(1); }
+        };
         println!("{}", server.url);
         loop { std::thread::sleep(std::time::Duration::from_secs(1)); }
     }
     // --export-yamls <zip> [--project <project.json>]: the archive "Download Project YAMLs" writes.
     if let Some(out) = args.iter().position(|a| a == "--export-yamls").and_then(|i| args.get(i + 1)) {
-        let project = args.iter().position(|a| a == "--project").and_then(|i| args.get(i + 1))
-            .and_then(|p| std::fs::read_to_string(p).ok()).map(|text| serde_json::from_str(&text).expect("Invalid project"))
-            .unwrap_or_else(|| model::project_from_template("Travel App", "My App"));
-        std::fs::write(out, project_yaml::zip(&project_yaml::files(&project))).expect("Cannot write the archive");
+        let project = match args.iter().position(|a| a == "--project").and_then(|i| args.get(i + 1)) {
+            Some(f) => match std::fs::read_to_string(f).map_err(|e| e.to_string()).and_then(|text| model::project_from_json(&text)) {
+                Ok(p) => p,
+                Err(e) => { eprintln!("can't read {f}: {e}"); std::process::exit(1); }
+            },
+            None => model::project_from_template("Travel App", "My App"),
+        };
+        if let Err(e) = std::fs::write(out, project_yaml::zip(&project_yaml::files(&project))) { eprintln!("can't write {out}: {e}"); std::process::exit(1); }
         return Ok(());
     }
     // --dump-flutterflow <archive> <page or component>: its imported widget tree, one widget a line.

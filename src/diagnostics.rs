@@ -29,6 +29,9 @@ pub fn export_groups(p: &Project) -> Vec<Vec<String>> {
     groups
 }
 
+/// The place of `inspector::project_errors` in `blocking_groups`.
+const INSPECTOR_GROUP: usize = 2;
+
 /// `export_groups` but the references (`reference_errors`, which `of_project` lists with their place).
 fn blocking_groups(p: &Project) -> Vec<Vec<String>> {
     vec![
@@ -58,16 +61,20 @@ pub fn missing_media(p: &Project) -> Vec<String> {
 /// Every problem of the project: what blocks the export, then the editor's own checks (FlowApp::project_issues).
 /// A message both give is listed once.
 pub fn of_project(p: &Project) -> Vec<Diagnostic> {
-    let mut v: Vec<Diagnostic> = blocking_groups(p)
+    let mut groups = blocking_groups(p);
+    // The widgets' own problems are listed at their widget (the export's report says them with their page).
+    groups.remove(INSPECTOR_GROUP);
+    let mut v: Vec<Diagnostic> = groups
         .into_iter()
         .flatten()
         .chain(missing_media(p))
         .map(|message| Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true })
+        .chain(crate::inspector::widget_errors(p).into_iter().map(|(owner, node, message)| Diagnostic { severity: Severity::Error, message, at: Some((owner, node)), blocks_export: true }))
         .collect();
     v.extend(reference_errors(p));
     for (severity, message, at) in crate::app::FlowApp::project_issues(p) {
         // The same message on another widget is another problem: only an export check without a place merges.
-        if let Some(d) = v.iter_mut().find(|d| d.blocks_export && d.at.is_none() && d.message == message) {
+        if let Some(d) = v.iter_mut().find(|d| d.blocks_export && (d.at.is_none() || d.at == at) && d.message == message) {
             d.at = at;
             continue;
         }
@@ -90,6 +97,7 @@ pub fn reference_errors(p: &Project) -> Vec<Diagnostic> {
     v.extend(missing_variable_errors(p));
     v.extend(unknown_icon_errors(p));
     v.extend(variable_name_errors(p));
+    v.extend(generation_failures(p));
     let error = package_name_error(&p.package_name)
         .or_else(|| {
             // The dependencies the app needs (the generator leaves out one named like the package, whose imports
@@ -120,6 +128,36 @@ pub fn package_name_error(name: &str) -> Option<&'static str> {
     }
 }
 
+/// The actions FlutterFlow can't generate (7.2.41, seen: shots/chasse-bugs/ff/C3-7, C6-8): with one, « Download
+/// Code » fails ("Error generating code for the project… Failing widget: HomePage --> … Button") and Test Mode
+/// refuses to run. A Conditional whose check is unset, a Navigate To a page that doesn't exist. They were warnings
+/// here: the export went on with a constant for the check, a comment for the navigation.
+fn generation_failures(p: &Project) -> Vec<Diagnostic> {
+    use crate::model::Action;
+    let mut v = vec![];
+    let mut check = |actions: &[Action], owner: u64, node: u64, name: &str| {
+        crate::actions::walk(actions, &mut |a| {
+            let message = match a {
+                Action::Conditional { condition, else_ifs, .. } if condition.left.is_empty() || condition.extra.iter().any(|x| x.left.is_empty()) || else_ifs.iter().any(|e| e.condition.left.is_empty()) =>
+                    "Conditional execution for action is improperly set.".to_string(),
+                Action::NavigateTo { page } if p.page(*page).is_none() => format!("Navigate action for {name} set to page that doesn't exist."),
+                Action::Do(c) if c.kind == "navigate_to" && !c.disabled && p.page(c.get("page").parse().unwrap_or(0)).is_none() =>
+                    format!("Navigate action for {name} set to page that doesn't exist."),
+                _ => return,
+            };
+            v.push(Diagnostic { severity: Severity::Error, message, at: Some((owner, node)), blocks_export: true });
+        });
+    };
+    for pg in &p.pages {
+        check(&pg.on_load, pg.id, 0, &pg.name);
+        pg.root.walk(&mut |n| for f in &n.flows { check(&f.actions, pg.id, n.id, &n.display_name()) });
+    }
+    for c in &p.components {
+        c.root.walk(&mut |n| for f in &n.flows { check(&f.actions, c.id, n.id, &n.display_name()) });
+    }
+    v
+}
+
 /// Dart's reserved words: no field, getter or parameter may take one of them.
 const DART_RESERVED: &[&str] = &["assert", "break", "case", "catch", "class", "const", "continue", "default", "do", "else", "enum",
     "extends", "false", "final", "finally", "for", "if", "in", "is", "new", "null", "rethrow", "return", "super", "switch", "this",
@@ -128,13 +166,15 @@ const DART_RESERVED: &[&str] = &["assert", "break", "case", "catch", "class", "c
 /// What is wrong with a variable's name for the generated code, after where it is (" « x »: … ", ": …"); None when it
 /// can be used.
 pub fn variable_name_problem(name: &str) -> Option<String> {
+    // FlutterFlow's messages (variableNameValidator, 7.2.41: shots/chasse-bugs/ff/C8), for the names the generated
+    // code can't use; FlutterFlow refuses these as they are typed, they come here from a file or an import.
     let dart = crate::codegen::camel(name);
     if dart.is_empty() {
-        Some(": a variable has no name: name it (letters, digits, _)".into())
+        Some(": Name cannot be empty".into())
     } else if dart.starts_with(|c: char| c.is_ascii_digit()) {
-        Some(format!(" « {name} »: a name can't start with a digit: rename it"))
+        Some(format!(" « {name} »: First character can't be number."))
     } else if DART_RESERVED.contains(&dart.as_str()) {
-        Some(format!(" « {name} »: « {dart} » is a word Dart keeps for itself: rename it"))
+        Some(format!(" « {name} »: Cannot use \"{name}\" as it is a reserved keyword in Dart or already used by an existing library."))
     } else {
         None
     }
@@ -154,7 +194,7 @@ fn variable_name_errors(p: &Project) -> Vec<Diagnostic> {
             let message = if let Some(problem) = variable_name_problem(&var.name) {
                 format!("{what}{problem}")
             } else if !seen.insert(dart.clone()) {
-                format!("{what} « {} »: another one has the same name in the code (« {dart} »): rename one of them", var.name)
+                format!("{what} « {} »: Name \"{}\" already in use.", var.name, var.name)
             } else {
                 continue;
             };
@@ -175,7 +215,7 @@ fn variable_name_errors(p: &Project) -> Vec<Diagnostic> {
     for d in &p.data_types {
         let dart = crate::codegen::pascal(&d.name);
         if d.name.trim().is_empty() || !types.insert(dart.clone()) {
-            let message = if d.name.trim().is_empty() { "Data Types: a data type has no name: name it".to_string() } else { format!("Data Types « {} »: another one has the same name in the code (« {dart} »): rename one of them", d.name) };
+            let message = if d.name.trim().is_empty() { "Data Types: Name cannot be empty".to_string() } else { format!("Data Types « {} »: Name \"{}\" already in use.", d.name, d.name) };
             v.push(Diagnostic { severity: Severity::Error, message, at: None, blocks_export: true });
         }
         check(&mut v, &format!("Data type {} › field", d.name), &d.fields, None);
@@ -290,10 +330,20 @@ mod tests {
             let groups = export_groups(&p);
             assert!(groups.iter().flatten().any(|e| e.starts_with(&format!("Package name « {name} »"))), "{name}: {groups:?}");
         }
+        // FlutterFlow's messages for the project's name, from which the pubspec's comes (7.2.41: shots/chasse-bugs/ff/C9).
+        use crate::model::project_name_error as e;
+        assert_eq!(e("class").as_deref(), Some("Project name invalid as it is a reserved keyword in Dart."));
+        assert_eq!(e("123abc").as_deref(), Some("Project name has to start with a letter."));
+        assert_eq!(e("My-App"), None);
+        assert_eq!(e("FlowCraft chasse bugs"), None);
+        assert_eq!(e("abc").as_deref(), Some("Project name must be at least 4 characters long."));
+        assert_eq!(e("").as_deref(), Some("Project name cannot be empty."));
+        assert_eq!(e("Mon été").as_deref(), Some("Name can only have letters, numbers or hyphens."));
+        assert_eq!(e("Flutter").as_deref(), Some("Project name cannot be \"Flutter\""));
         let mut p = crate::model::Project::blank("Package");
         p.package_name = "my_shop_2".into();
         assert!(export_groups(&p).iter().all(|g| g.is_empty()));
-        for (project, package) in [("123 Shop", "app_123_shop"), ("Class", "class_app"), ("Flutter", "flutter_app"), ("Été 2026", "t__2026"), ("My Shop", "my_shop")] {
+        for (project, package) in [("123 Shop", "app_123_shop"), ("Class", "class_app"), ("Flutter", "flutter_app"), ("Été 2026", "t_2026"), ("My Shop", "my_shop"), ("FlowCraft chasse bugs", "flow_craft_chasse_bugs"), ("HTMLParser", "html_parser")] {
             assert_eq!(crate::model::package_for(project), package);
             assert!(package_name_error(package).is_none(), "{package}");
         }
