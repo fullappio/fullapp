@@ -53,6 +53,9 @@ fn base64(text: &str) -> Option<Vec<u8>> {
 }
 
 fn read(source: &str) -> Option<Arc<Anim>> {
+    if let Some(file) = crate::media::test_network_file(source) {
+        return parse(&std::fs::read_to_string(file).ok()?);
+    }
     if source.starts_with("http://") || source.starts_with("https://") {
         let o = std::process::Command::new("curl")
             .args(["--fail", "--silent", "--location", "--proto", "=http,https", "--proto-redir", "=http,https",
@@ -61,6 +64,28 @@ fn read(source: &str) -> Option<Arc<Anim>> {
         return o.status.success().then(|| parse(&String::from_utf8_lossy(&o.stdout))).flatten();
     }
     parse(&std::fs::read_to_string(source).ok()?)
+}
+
+/// The sources that couldn't be read (as opposed to a download still running).
+fn failures() -> &'static Mutex<std::collections::HashSet<String>> {
+    static FAILED: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    FAILED.get_or_init(Default::default)
+}
+
+/// Whether `source` was read and isn't a Lottie file (or couldn't be downloaded): the app's `LottieBuilder` shows its
+/// error then.
+pub fn failed(source: &str) -> bool {
+    failures().lock().is_ok_and(|f| f.contains(source.trim()))
+}
+
+fn read_or_fail(source: &str) -> Option<Arc<Anim>> {
+    let anim = read(source);
+    if anim.is_none() {
+        if let Ok(mut f) = failures().lock() {
+            f.insert(source.to_string());
+        }
+    }
+    anim
 }
 
 fn cache() -> &'static Mutex<HashMap<String, Option<Arc<Anim>>>> {
@@ -75,17 +100,17 @@ pub fn load(ctx: &egui::Context, source: &str) -> Option<Arc<Anim>> {
     if source.is_empty() { return None; }
     let mut entries = cache().lock().ok()?;
     if let Some(hit) = entries.get(source) { return hit.clone(); }
-    if source.starts_with("http") && std::env::var_os("FLOWCRAFT_SYNC_MEDIA").is_none() {
+    if source.starts_with("http") && std::env::var_os("FLOWCRAFT_SYNC_MEDIA").is_none() && crate::media::test_network_file(source).is_none() {
         entries.insert(source.into(), None);
         let (source, ctx) = (source.to_owned(), ctx.clone());
         std::thread::spawn(move || {
-            let anim = read(&source);
+            let anim = read_or_fail(&source);
             if let Ok(mut c) = cache().lock() { c.insert(source, anim); }
             ctx.request_repaint();
         });
         return None;
     }
-    let anim = read(source);
+    let anim = read_or_fail(source);
     entries.insert(source.into(), anim.clone());
     anim
 }

@@ -136,6 +136,9 @@ pub struct Strut {
     pub font_weight: Option<u16>,
     pub font_style: Option<FontStyle>,
     pub force_strut_height: bool,
+    /// `StrutStyle.leadingDistribution`; `None`: the paragraph's (`TextHeightBehavior.leadingDistribution`), as
+    /// `dart:ui`'s `ParagraphBuilder` encodes it.
+    pub leading_distribution: Option<LeadingDistribution>,
 }
 
 /// `ui.TextHeightBehavior`.

@@ -243,19 +243,114 @@ fn civil(days: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(month <= 2), month, day)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a ChatPage's or GenUIChat's FFChat,
-/// `Container(height:) › Column(stretch)`: as wide as the room, its stored height; the same box as a stand-in's
-/// `Container(height:) › Center` (`embed::stand_in_layout`), its content reserved (the canvas' drawing of the chat).
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a ChatPage's or GenUIChat's `FFChat`
+/// (codegen_helpers.rs) at rest: `Container(height:, decoration: primaryBackground, radius 12) › Column(stretch)` of
+/// the GenUI Chat's header (`Padding(14, 14, 14, 0) › SizedBox(16) › Text('✦ AI assistant', primary 14 bold)`), the
+/// two sample messages in `Expanded(LayoutBuilder › ListView(padding: 12, 14, 12, 0))` (each `Padding(bottom: 10) ›
+/// Align(left | right) › Container(maxWidth: box.maxWidth × 0.62 + 24, padding: 12, 8, radius 14) › Text(14)`), and
+/// the input `Padding(10, 0, 10, 10) › Container(height: 44, radius 22) › Row` (the hint, the round send button in the
+/// Bubble Color with `Icons.send`).
 pub fn build_chat(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    super::embed::stand_in_layout(cx, n, None, Some(n.props.height as f64))
+    use crate::layout::geom::{Alignment, Axis, Constraints, Edges};
+    use crate::layout::prim::{ConstraintsRule, CrossAxisAlignment, FlexSpec, Prim};
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::{BoxShape, Decoration};
+    use crate::layout::{compose, reserved, style};
+    use std::rc::Rc;
+    let p = &n.props;
+    let ai = n.kind == Kind::GenUIChat;
+    let t = |name: &str| cx.theme_color(name);
+    let (background, card, primary, text_color, secondary) = (t("Primary Background"), t("Secondary Background"), t("Primary"), t("Primary Text"), t("Secondary Text"));
+    let bubble = if p.fill == crate::model::ColorRef::None { 0 } else { cx.color(&p.fill) };
+    let span = |text: &str, size: f64, weight: u16, color: u32| style::material_span(text.into(), style::BODY_MEDIUM, Some(size), weight, Some(color));
+    let mut rows = Vec::new();
+    if ai {
+        let header = reserved::span_text(cx, span("✦ AI assistant", 14.0, 700, primary), TextAlign::Start, None);
+        let header = compose::sized_box(&mut cx.tree, None, Some(16.0), Some(header));
+        rows.push(compose::padding(&mut cx.tree, Edges::ltrb(14.0, 14.0, 14.0, 0.0), Some(header)));
+    }
+    let mut messages = Vec::new();
+    for (mine, text) in [(false, "Hi! How can I help?"), (true, "Show me something nice.")] {
+        let label = reserved::span_text(cx, span(text, 14.0, 400, if mine { 0xFFFF_FFFF } else { text_color }), TextAlign::Start, None);
+        let padded = compose::padding(&mut cx.tree, Edges::symmetric(12.0, 8.0), Some(label));
+        let decorated = compose::decorated_box(&mut cx.tree, Decoration { color: Some(if mine { bubble } else { card }), border_radius: Some([14.0; 4]), ..Decoration::default() }, Some(padded));
+        // `BoxConstraints(maxWidth: box.maxWidth * 0.62 + 24)`: the list's room plus its 12 + 12 of padding.
+        let rule = ConstraintsRule(Rc::new(|c: Constraints| Constraints { min_w: 0.0, max_w: (c.max_w + 24.0) * 0.62 + 24.0, min_h: 0.0, max_h: f64::INFINITY }));
+        let bubble_box = compose::single(&mut cx.tree, Prim::ConstrainedBy(rule), Some(decorated), "Container");
+        let aligned = compose::align(&mut cx.tree, if mine { Alignment::CENTER_RIGHT } else { Alignment::CENTER_LEFT }, Some(bubble_box));
+        messages.push(compose::padding(&mut cx.tree, Edges::ltrb(0.0, 0.0, 0.0, 10.0), Some(aligned)));
+    }
+    let list = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: crate::layout::prim::MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() }, &messages);
+    let list = compose::padding(&mut cx.tree, Edges::ltrb(12.0, 14.0, 12.0, 0.0), Some(list));
+    let list = compose::scroll_view(&mut cx.tree, Axis::Vertical, 0.0, Some(list));
+    cx.tree.node_mut(list).origin.flutter = "ListView";
+    rows.push(compose::expanded(&mut cx.tree, 1, list));
+    let hint = crate::render::resolve_text(cx.project, cx.rt, &p.hint);
+    // The InputDecorator's hint: one line, `TextOverflow.ellipsis`.
+    let hint = crate::layout::forms::text(cx, style::material_span(hint, style::BODY_LARGE, Some(14.0), 400, Some(secondary)), TextAlign::Start, Some(1), true, crate::layout::prim::TextOverflow::Ellipsis);
+    let hint = compose::expanded(&mut cx.tree, 1, hint);
+    let send = super::icon::icon_box(cx, "send", 16.0, 0xFFFF_FFFF);
+    let send = compose::center(&mut cx.tree, Some(send));
+    let send = compose::container(&mut cx.tree, compose::ContainerSpec { width: Some(32.0), height: Some(32.0), decoration: Some(Decoration { color: Some(bubble), shape: BoxShape::Circle, ..Decoration::default() }), child: Some(send), ..Default::default() });
+    let gap16 = compose::sized_box(&mut cx.tree, Some(16.0), None, None);
+    let gap6 = compose::sized_box(&mut cx.tree, Some(6.0), None, None);
+    let row = compose::flex(&mut cx.tree, FlexSpec { cross_axis_alignment: CrossAxisAlignment::Center, ..FlexSpec::default() }, &[gap16, hint, send, gap6]);
+    let input = compose::container(&mut cx.tree, compose::ContainerSpec { height: Some(44.0), decoration: Some(Decoration { color: Some(card), border_radius: Some([22.0; 4]), ..Decoration::default() }), child: Some(row), ..Default::default() });
+    rows.push(compose::padding(&mut cx.tree, Edges::ltrb(10.0, 0.0, 10.0, 10.0), Some(input)));
+    let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() }, &rows);
+    let decoration = Decoration { color: Some(background), border_radius: Some([12.0; 4]), ..Decoration::default() };
+    compose::container(&mut cx.tree, compose::ContainerSpec { height: Some(p.height as f64), decoration: Some(decoration), child: Some(column), ..Default::default() })
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `ListTile(leading:, title:, subtitle:,
-/// trailing:)`, a two-line tile: as wide as the room, 72 high (material/list_tile.dart `_defaultTileHeight`, Material
-/// 3, standard density); reserved.
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `ListTile(leading: CircleAvatar(child:
+/// Text(initial)), title: Text(name, style: titleMedium), subtitle: Text(message), trailing: Text(time),
+/// tileColor:)`, a two-line tile of Material 3 (`layout::forms::list_tile`, 72 high): the title in `bodyLarge` under
+/// its theme style, the subtitle in `bodyMedium` and the trailing text in `labelSmall`, both `onSurfaceVariant`
+/// (`_LisTileDefaultsM3`); the avatar a 40 circle of `primaryContainer`, its letter in `primaryTextTheme.titleMedium`
+/// of `onPrimaryContainer` (`CircleAvatar.build`).
 pub fn build_preview(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::reserved::{self, Dim};
-    reserved::rule(cx, n, Dim::Max, Dim::Fixed(72.0))
+    use crate::layout::forms::{self, ON_SURFACE_VARIANT};
+    use crate::layout::geom::Constraints;
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::{BoxShape, Decoration, DecorationPosition, Paint};
+    use crate::layout::{compose, reserved, style};
+    let p = &n.props;
+    let name = crate::render::resolve_text(cx.project, cx.rt, &p.text);
+    let message = crate::render::resolve_text(cx.project, cx.rt, &p.label);
+    let initial: String = name.chars().next().map(|c| c.to_string()).unwrap_or_default();
+    // CircleAvatar: `AnimatedContainer(constraints: 40 × 40, decoration: circle) › Center › DefaultTextStyle › child`.
+    let letter = style::material_span(initial, style::TITLE_MEDIUM, None, 500, Some(0xFF4F_378B));
+    let letter = reserved::span_text(cx, letter, TextAlign::Start, None);
+    let letter = compose::center(&mut cx.tree, Some(letter));
+    let avatar = compose::constrained_box(&mut cx.tree, Constraints::tight(crate::layout::Size::new(40.0, 40.0)), Some(letter));
+    let disc = Decoration { color: Some(0xFFEA_DDFF), shape: BoxShape::Circle, ..Decoration::default() };
+    let avatar = compose::proxy(&mut cx.tree, Paint::Decoration(disc, DecorationPosition::Background), Some(avatar), "CircleAvatar");
+    let title = style::dart_span(cx, &style("Title Medium"), name, style::BODY_LARGE);
+    let title = reserved::span_text(cx, title, TextAlign::Start, None);
+    let subtitle = style::material_span(message, style::BODY_MEDIUM, None, 400, Some(ON_SURFACE_VARIANT));
+    let subtitle = reserved::span_text(cx, subtitle, TextAlign::Start, None);
+    // The time `code()` writes: typed, or its variable's value (`ffChatTime` of a DateTime: the editor shows the value).
+    let shown_time = match p.bindings.get("chat_time") {
+        Some(b) => crate::variable_sources::evaluate(b, Some(cx.project), cx.rt, cx.viewport(), cx.dark).unwrap_or_default(),
+        None => time(p).to_string(),
+    };
+    let trailing = style::material_span(shown_time, style::LABEL_SMALL, None, 500, Some(ON_SURFACE_VARIANT));
+    let trailing = reserved::span_text(cx, trailing, TextAlign::Start, None);
+    let color = match p.fill {
+        crate::model::ColorRef::None => None,
+        ref c => Some(cx.color(c)),
+    };
+    forms::list_tile(cx, forms::Tile {
+        leading: Some(avatar),
+        title,
+        subtitle: Some(subtitle),
+        trailing: Some(trailing),
+        dense: false,
+        density: (0.0, 0.0),
+        padding: None,
+        color,
+        radius: None,
+    })
 }
 
 #[cfg(test)]

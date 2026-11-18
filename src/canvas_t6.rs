@@ -799,6 +799,196 @@ mod tests {
         ]
     }
 
+    /// The rest of step 7, block 700 (conception § 3.18, contenu réservé): the content of the package widgets drawn
+    /// by the new engine. Same helpers as [`rest_cases`].
+    fn reserved_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let kids = |mut n: Node, children: Vec<Node>| {
+            n.children = children;
+            n
+        };
+        let s = [240.0, 160.0];
+        let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
+        let w = |kind: Kind, f: &dyn Fn(&mut crate::model::Props)| {
+            let mut n = Node::new(kind);
+            f(&mut n.props);
+            n.children.clear();
+            n
+        };
+        let spec = |p: &mut crate::model::Props, pairs: &[(&str, &str)]| {
+            for (k, v) in pairs {
+                p.spec.insert((*k).into(), (*v).into());
+            }
+        };
+        vec![
+            // The new widget's texts: the subtitle wraps beside the trailing time, the tile grows past 72.
+            c("chat", "preview_wraps", s, col(vec![w(Kind::ChatPreview, &|_| {})])),
+            // barcode 2.2.9's codes, the bars where the package puts them (barcode_codes.rs); a 1D code's text in the
+            // Material bodyMedium (Roboto: the test font).
+            c("barcode", "code128_text", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("dims", "1D Barcode"), ("type1", "Code 128"), ("value", "FlowCraft-128"), ("w", "220"), ("h", "100")]))])),
+            c("barcode", "ean13_text", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("dims", "1D Barcode"), ("type1", "EAN-13"), ("value", "590123412345"), ("w", "200"), ("h", "90"), ("fg", "Primary")]))])),
+            c("barcode", "data_matrix", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "Data Matrix"), ("w", "110"), ("h", "110")]))])),
+            c("barcode", "pdf417", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "PDF417"), ("w", "230"), ("h", "100"), ("bg", "Secondary Background")]))])),
+            c("barcode", "aztec", s, col(vec![w(Kind::Barcode, &|p| spec(p, &[("type", "Aztec"), ("w", "130"), ("h", "150")]))])),
+            // The cards behind the top one, moved by backCardOffset × k and scaled by nextCardScale ^ k (at rest).
+            c("swipeable_stack", "three_cards", [240.0, 220.0], col(vec![kids(w(Kind::SwipeableStack, &|p| { p.flex = 0; p.height = 200.0; spec(p, &[("offset_y", "20")]); }),
+                vec![boxed(100.0, 60.0, "Primary"), boxed(100.0, 60.0, "Secondary"), boxed(100.0, 60.0, "Tertiary")])])),
+            // The back face at rest, edge-on (rotateY(pi / 2)): a box without width at the card's centre.
+            c("flippable_card", "both_faces", s, col(vec![kids(w(Kind::FlippableCard, &|p| { p.width_mode = SizeMode::Fixed; p.width = 160.0; p.height_mode = SizeMode::Fixed; p.height = 100.0; }),
+                vec![fill("Primary"), fill("Secondary")])])),
+            // fl_chart 1.0.0: bars, a pie, a straight dashed line with its dots, grid and border, axis names, a legend.
+            c("chart", "bar", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("type", "Bar"), ("w", "220"), ("h", "140")]))])),
+            c("chart", "pie", [240.0, 200.0], col(vec![w(Kind::Chart, &|p| spec(p, &[("type", "Pie"), ("w", "200"), ("h", "180")]))])),
+            c("chart", "line_grid", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "140"), ("grid", "true"), ("border", "true"),
+                ("curved", "false"), ("dashed", "true"), ("dots", "true"), ("fill_below", "false")]))])),
+            c("chart", "titles", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "150"), ("x_title", "Days"), ("y_title", "Sales")]))])),
+            c("chart", "legend", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "140"), ("legend_on", "true"), ("legend", "Sales")]))])),
+            c("chart", "labels", s, col(vec![w(Kind::Chart, &|p| spec(p, &[("w", "220"), ("h", "150"), ("x_labels", "true"), ("x_interval", "1"), ("y_labels", "true"),
+                ("y_interval", "2"), ("y_reserved", "28"), ("x_reserved", "22")]))])),
+            // The bench's network (golden/canvas/test/canvas_test.dart `_T6HttpOverrides`, media::set_test_network):
+            // a picture and a Lottie file served from golden/canvas/images/.
+            c("media", "network_image", s, col(vec![w(Kind::MediaDisplay, &|p| { p.width_mode = SizeMode::Fixed; p.width = 150.0; p.height_mode = SizeMode::Fixed; p.height = 100.0;
+                spec(p, &[("path", "https://t6.flowcraft.test/t6_wide.png"), ("radius", "12"), ("fit", "Contain")]); })])),
+            c("lottie", "network_file", s, col(vec![w(Kind::LottieAnimation, &|p| spec(p, &[("path", "https://t6.flowcraft.test/t6_lottie.json"), ("w", "120"), ("h", "120"), ("auto", "false")]))])),
+            c("audio", "default", [360.0, 160.0], col(vec![w(Kind::AudioPlayer, &|p| spec(p, &[("title", "Song"), ("path", "https://t6.flowcraft.test/none.mp3")]))])),
+        ]
+    }
+
+    /// Calendar, DataTable and PaginatedDataTable drawn by the new engine, block 900 (conception § 3.18, contenu
+    /// réservé): FFCalendar's settings (months always fixed by an Initial Date: no today mark), Material's DataTable,
+    /// data_table_2's PaginatedDataTable2 with the project's headers and cells.
+    fn table_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
+        let stretch = |kids: Vec<Node>| column(MainAxis::Start, CrossAxis::Stretch, kids);
+        let calendar = |pairs: &[(&str, &str)]| {
+            let mut n = Node::new(Kind::Calendar);
+            n.children.clear();
+            for (k, v) in pairs {
+                n.props.spec.insert((*k).into(), (*v).into());
+            }
+            n
+        };
+        let data_table = |labels: &[&str], rows: u32| {
+            let mut n = Node::new(Kind::DataTable);
+            n.children.clear();
+            n.props.options = labels.iter().map(|l| l.to_string()).collect();
+            n.props.columns = rows;
+            n
+        };
+        // A PaginatedDataTable as the palette adds it (three headers, three cells), in a bounded height.
+        let paginated = |height: f32, f: &dyn Fn(&mut Node)| {
+            let mut n = Node::new(Kind::PaginatedDataTable);
+            n.props.data_table.table_height = Some(height);
+            f(&mut n);
+            n
+        };
+        let cal = [300.0, 360.0];
+        vec![
+            c("calendar", "monday", cal, col(vec![calendar(&[("initial", "2020-03-01"), ("monday", "true")])])),
+            c("calendar", "no_navigation", cal, col(vec![calendar(&[("initial", "2021-06-15"), ("nav", "false")])])),
+            c("calendar", "outside_hidden", cal, col(vec![calendar(&[("initial", "2020-02-01"), ("outside", "false"), ("fixed", "true")])])),
+            c("calendar", "week_view", [300.0, 160.0], col(vec![calendar(&[("initial", "2020-02-12"), ("week", "true")])])),
+            c("calendar", "two_months", [300.0, 480.0], col(vec![calendar(&[("initial", "2019-12-01"), ("months", "2"), ("row_h", "24")])])),
+            // 2021-01-01 is in the ISO week 53 of 2020.
+            c("calendar", "week_numbers", cal, col(vec![calendar(&[("initial", "2021-01-01"), ("week_numbers", "true"), ("monday", "true")])])),
+            c("calendar", "booked_styles", cal, col(vec![calendar(&[("initial", "2020-02-01"), ("booked", "2020-02-10, 2020-02-11"), ("booked_style", "Title Large"),
+                ("title_style", "Headline Small"), ("dow_style", "Body Small"), ("inactive_style", "Label Small"), ("header", "Label"), ("style", "Classic")])])),
+            c("calendar", "header_hidden", [300.0, 300.0], col(vec![calendar(&[("initial", "2020-02-01"), ("header", "Hidden"), ("row_h", "32")])])),
+            // Material's DataTable: intrinsic columns of different widths (a long label in a heading that doesn't wrap),
+            // and a single column (its flex fills the room).
+            c("data_table", "widths", [560.0, 220.0], col(vec![data_table(&["ID", "Longer column", "Qty"], 2)])),
+            c("data_table", "one_column", [240.0, 220.0], stretch(vec![data_table(&["Name"], 2)])),
+            // data_table_2: the palette's table, selectable rows (a fixed and a sortable column), the pages of 120 rows,
+            // the dividers, a table wider than its room, one not paginated.
+            c("paginated_data_table", "default", [400.0, 320.0], col(vec![paginated(300.0, &|_| {})])),
+            c("paginated_data_table", "selectable", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
+                n.props.data_table.selectable = true;
+                n.props.data_table.builder_rows = 3;
+                n.children[0].props.width_mode = SizeMode::Fixed;
+                n.children[0].props.width = 120.0;
+                n.children[1].props.sortable = true;
+            })])),
+            c("paginated_data_table", "pages", [480.0, 420.0], col(vec![paginated(400.0, &|n| {
+                n.props.data_table.num_rows = Some(120);
+                n.props.data_table.show_first_last = true;
+            })])),
+            c("paginated_data_table", "dividers", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
+                let t = &mut n.props.data_table;
+                t.builder_rows = 2;
+                t.hide_default_dividers = false;
+                t.add_vertical_dividers = true;
+                t.vertical_divider_color = ColorRef::theme("Primary");
+                t.add_bottom_divider = true;
+                t.horizontal_divider_color = ColorRef::theme("Tertiary");
+                t.horizontal_divider_thickness = 2.0;
+                t.heading_row_color = ColorRef::theme("Accent 1");
+            })])),
+            c("paginated_data_table", "min_width", [320.0, 260.0], col(vec![paginated(240.0, &|n| {
+                n.props.data_table.builder_rows = 2;
+                n.props.data_table.min_width = Some(480.0);
+            })])),
+            c("paginated_data_table", "not_paginated", [400.0, 260.0], col(vec![paginated(240.0, &|n| {
+                n.props.data_table.builder_rows = 3;
+                n.props.data_table.paginated = false;
+            })])),
+        ]
+    }
+
+    /// Markdown and HtmlView drawn by the new engine, block 800 (conception § 3.18, contenu réservé): every construction
+    /// of flutter_markdown's MarkdownBody and flutter_widget_from_html_core's HtmlWidget the canvas lays out, in a
+    /// column that stretches them and lets them take their own height (no Expanded: the box measures the content), the
+    /// texts long enough to wrap.
+    fn markdown_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let stretch = |kids: Vec<Node>| column(MainAxis::Start, CrossAxis::Stretch, kids);
+        let md = |text: &str, selectable: bool| {
+            let mut n = Node::new(Kind::Markdown);
+            n.children.clear();
+            n.props.flex = 0;
+            n.props.text = text.into();
+            n.props.form.selectable = selectable;
+            stretch(vec![n])
+        };
+        let html = |text: &str| {
+            let mut n = Node::new(Kind::HtmlView);
+            n.children.clear();
+            n.props.flex = 0;
+            n.props.text = text.into();
+            stretch(vec![n])
+        };
+        vec![
+            c("markdown", "headings", [240.0, 320.0], md("# Heading one wraps\n## Heading two\n### Heading three\n#### Heading four\n##### Heading five\n###### Heading six\nSetext two\n---", true)),
+            c("markdown", "inline", [240.0, 320.0], md(concat!(
+                "Plain, *italic*, **bold**, ***both***, ~~struck~~ and `inline code` with a [link](https://flutter.dev) ",
+                "and www.example.com in a paragraph that wraps.\nSoft break here,  \nhard break there.",
+            ), true)),
+            c("markdown", "lists", [240.0, 360.0], md(concat!(
+                "- First item that wraps onto a second line\n- Second\n  - Nested one\n  - Nested two\n    1. Deep ordered\n- Third\n\n",
+                "3. Three\n4. Four is a longer item",
+            ), true)),
+            c("markdown", "blocks", [240.0, 360.0], md(concat!(
+                "> A quote that is long enough to wrap\n> over lines\n\n```\nfn main() {}\nlet wide_value = 1;\n```\n\n---\n\n",
+                "After the rule.\n\n    indented code",
+            ), true)),
+            c("markdown", "plain", [240.0, 320.0], md("## Not selectable\nSome *mixed* **text** that wraps in the body.\n\n- One\n  - Nested\n\n1. First", false)),
+            c("html", "headings", [240.0, 360.0], html("<h1>Heading one wraps</h1><h2>Heading two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>")),
+            c("html", "inline", [240.0, 320.0], html(concat!(
+                "<p>Plain, <i>italic</i>, <b>bold</b>, <u>under</u>, <s>struck</s>, <code>code</code> and ",
+                "<a href=\"https://flutter.dev\">a link</a> in a paragraph that wraps.</p>",
+                "<div>Line<br>break, <em>em</em> <strong>strong</strong> <del>del</del>  and   spaces.</div><span>tail &amp; end</span>",
+            ))),
+            c("html", "lists", [240.0, 360.0], html(concat!(
+                "<ul><li>First item that wraps onto two lines</li><li>Second<ul><li>Nested</li><li>Nested two<ul><li>Deep</li></ul></li></ul></li></ul>",
+                "<ol><li>One</li><li>Two</li></ol><ol type=\"a\" start=\"3\"><li>Alpha</li></ol><ol type=\"i\"><li>Roman</li><li>Two</li></ol>",
+            ))),
+            c("html", "blocks", [240.0, 320.0], html(concat!(
+                "<blockquote>A quote that is long enough to wrap</blockquote><hr><pre>\npre text\n  indented</pre>",
+                "<div><p>Inner paragraph</p></div><p>After</p>",
+            ))),
+        ]
+    }
+
     /// The components the step-7 cases place (ids out of every case's block).
     const REST_COMPONENT: u64 = 599_000;
     const REST_SLOT_COMPONENT: u64 = 599_100;
@@ -881,7 +1071,7 @@ mod tests {
 
     /// The sets of cases with the block of ids each starts at.
     fn case_sets() -> Vec<(u64, Vec<Case>)> {
-        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases())]
+        vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases()), (800, markdown_cases()), (900, table_cases())]
     }
 
     /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from
@@ -972,8 +1162,17 @@ mod tests {
             // A component instance's slots aren't widgets of their own (component_ref::code writes what fills them).
             let slots: Vec<u64> = nodes.iter().filter(|n| n.kind == Kind::ComponentRef)
                 .flat_map(|n| n.children.iter().filter(|c| c.kind == Kind::PlaceholderWidget).map(|c| c.id)).collect();
+            // A paginated table's cells are built once per row shown (each row's cell has the key): no single box.
+            let mut repeated: Vec<&Node> = vec![];
+            for table in nodes.iter().filter(|n| n.kind == Kind::PaginatedDataTable && n.props.data_table.num_rows.unwrap_or(n.props.data_table.builder_rows) > 1) {
+                for cell in table.children.iter().filter(|c| c.kind != Kind::DataTableHeader) {
+                    walk(cell, &mut repeated);
+                }
+            }
+            let repeated: Vec<u64> = repeated.iter().map(|n| n.id).collect();
             let nodes: Vec<String> = nodes.iter()
-                .filter(|n| n.kind != Kind::RichTextSpan && file.text.contains(&format!("ValueKey('{}')", n.id)) && !unbuilt.contains(&n.id) && !slots.contains(&n.id))
+                .filter(|n| n.kind != Kind::RichTextSpan && file.text.contains(&format!("ValueKey('{}')", n.id)) && !unbuilt.contains(&n.id) && !slots.contains(&n.id)
+                    && !repeated.contains(&n.id))
                 .map(|n| format!("{}: '{:?}'", n.id, n.kind)).collect();
             list.push_str(&format!("  T6Case('{}', '{}', {:.1}, {:.1}, {}, {{{}}}, () => {class}()),\n",
                 case.widget, case.name, case.size[0], case.size[1], platform(&device(case.size)), nodes.join(", ")));
@@ -1328,9 +1527,9 @@ mod tests {
 
     /// The widgets of step 7 (the rest: packages, media, components…), gated together whatever their text. `form` and
     /// `placeholder` (steps 4 and 5) and `signature` (step 6) stay with their step.
-    const REST: [&str; 20] = ["progress_bar", "timer", "barcode", "chart", "calendar", "place_picker", "embed", "chat", "conditional_builder",
+    const REST: [&str; 23] = ["progress_bar", "timer", "barcode", "chart", "calendar", "place_picker", "embed", "chat", "conditional_builder",
         "flippable_card", "sticky_header", "expandable", "swipeable_stack", "markdown", "html", "component", "custom_widget", "lottie",
-        "language_selector", "data_table"];
+        "language_selector", "data_table", "paginated_data_table", "media", "audio"];
 
     /// The widgets of step 6 (forms and tiles), gated together whatever their text.
     const FORMS: [&str; 16] = ["list_tile", "checkbox_list_tile", "switch_list_tile", "slidable_list_tile", "checkbox", "switch", "radio_button",
@@ -1404,6 +1603,8 @@ mod tests {
     #[test]
     #[ignore]
     fn canvas_t6() {
+        crate::layout::text::app::set_test_fonts(true);
+        crate::media::set_test_network(Some(golden_dir().join("images")));
         let (project, cases) = project();
         let refs = golden_dir().join("refs");
         let out = out_dir();
@@ -1411,7 +1612,12 @@ mod tests {
         let background = [background[0], background[1], background[2]];
         let mut rows: Vec<Row> = vec![];
         let mut missing = vec![];
+        // `T6_ONLY=markdown,html`: those widgets' cases only (while working on them).
+        let only: Option<Vec<String>> = std::env::var("T6_ONLY").ok().filter(|v| !v.is_empty()).map(|v| v.split(',').map(|w| w.trim().to_string()).collect());
         for (case, page) in cases.iter().zip(&project.pages) {
+            if only.as_ref().is_some_and(|o| !o.iter().any(|w| w == case.widget)) {
+                continue;
+            }
             let canvas = render(&project, page, case.size);
             let file = format!("{}/{}.png", case.widget, case.name);
             std::fs::create_dir_all(out.join("canvas").join(case.widget)).unwrap();

@@ -91,7 +91,7 @@ fn line_shapes(rect: egui::Rect, horizontal: bool, stroke: egui::Stroke, p: &Pro
 
 /// The line's Container: solid, Divider's (`height` / `width` the thickness, the indents as margin, the border on the
 /// bottom / left edge); styled, styled_divider's (1.0.6, styled_divider.dart:299): half as thick, a margin of the other
-/// half after it, its box reserved (drawn by `paint_line`, DottedDecoration's stroke along that edge).
+/// half after it, its box painted with DottedDecoration's stroke along that edge (`layout::sketch`).
 pub(super) fn line_box(cx: &mut crate::layout::BuildCx, n: &Node, horizontal: bool) -> crate::layout::BoxId {
     use crate::layout::compose::{self, ContainerSpec};
     use crate::layout::geom::Edges;
@@ -120,9 +120,18 @@ pub(super) fn line_box(cx: &mut crate::layout::BuildCx, n: &Node, horizontal: bo
         false => ((Some(half), None), Edges::ltrb(half, indent, 0.0, end)),
     };
     let line = compose::container(&mut cx.tree, ContainerSpec { width: extent.0, height: extent.1, margin: Some(margin), ..ContainerSpec::default() });
-    // The box inside the margin (the Container's ConstrainedBox) is the line's: drawn by the old renderer.
+    // The box inside the margin (the Container's ConstrainedBox) is the line's: DottedDecoration's stroke along its
+    // bottom (left) edge, `thickness` wide, in the dashes of `dash_pattern` (`layout::sketch`, drawn by Skia).
     if let Some(&inner) = cx.tree.children(line).first() {
-        crate::layout::reserved::content(cx, n, inner);
+        use crate::layout::geom::{Offset, Rect};
+        use crate::layout::sketch::{self, Cap, SketchPaint};
+        let color = cx.color(&p.color);
+        let dash: Option<Vec<f64>> = dash_pattern(p).map(|d| d.iter().map(|v| *v as f64).collect());
+        let painter: sketch::SketchFn = std::rc::Rc::new(move |r: Rect| {
+            let (a, b) = if horizontal { (Offset::new(r.x, r.bottom()), Offset::new(r.right(), r.bottom())) } else { (Offset::new(r.x, r.y), Offset::new(r.x, r.bottom())) };
+            vec![sketch::line(a, b, SketchPaint::stroke(color, thickness, Cap::Butt).with_dash(dash.clone()))]
+        });
+        cx.special.insert(inner, crate::layout::build::Special::Sketch(painter));
     }
     line
 }

@@ -22,6 +22,9 @@ pub struct AppTextEngine {
     families: RefCell<HashMap<(String, u16, bool), Option<(String, Vec<String>)>>>,
     /// The `fonts::generation` the families were resolved at.
     generation: Cell<u64>,
+    /// `FlutterTest` is registered (`set_test_fonts`).
+    #[cfg_attr(not(test), allow(dead_code))]
+    test_font_registered: Cell<bool>,
 }
 
 thread_local! {
@@ -30,6 +33,7 @@ thread_local! {
         store: FontStore::default(),
         families: RefCell::new(HashMap::new()),
         generation: Cell::new(0),
+        test_font_registered: Cell::new(false),
     });
 }
 
@@ -59,14 +63,57 @@ impl AppTextEngine {
     }
 }
 
+thread_local! {
+    /// The T6 bench (`canvas_t6`): the fonts `flutter test` has (`set_test_fonts`).
+    static TEST_FONTS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The families the T6 bench's Flutter test loads (google_fonts from `golden/canvas/test_fonts/`).
+const TEST_FAMILIES: [&str; 2] = ["Inter", "Inter Tight"];
+
+/// The T6 bench draws text as `flutter test` does: a family the test doesn't load (Roboto, the Material default; a
+/// platform font) is `FlutterTest`, the test font every unknown family resolves to (`txt::TestFontManager`), embedded
+/// in the engine (`runtime/test_font_data.cc`, copied to `golden/canvas/FlutterTest.ttf`); no system fallback
+/// (`FontCollection::DisableFontFallback`). The app keeps its fonts.
+#[cfg(test)]
+pub fn set_test_fonts(on: bool) {
+    TEST_FONTS.with(|t| t.set(on));
+    if on {
+        let e = engine();
+        if !e.test_font_registered.get() {
+            e.skia.register_font("FlutterTest", include_bytes!("../../../golden/canvas/FlutterTest.ttf")).expect("the test font");
+            e.test_font_registered.set(true);
+        }
+    }
+}
+
 impl TextEngine for AppTextEngine {
     fn shape(&self, spec: &ParagraphSpec) -> Arc<dyn ShapedText> {
         let mut spec = spec.clone();
+        let test_fonts = TEST_FONTS.with(|t| t.get());
         for span in spec.spans.iter_mut().chain(spec.root.iter_mut()) {
+            if test_fonts && !TEST_FAMILIES.contains(&span.font_family.as_str()) {
+                span.font_family = "FlutterTest".into();
+                span.font_family_fallback.clear();
+                continue;
+            }
             let italic = span.font_style == super::FontStyle::Italic;
             if let Some((family, fallback)) = self.family(&span.font_family, span.font_weight, italic) {
                 span.font_family = family;
                 span.font_family_fallback = fallback;
+            }
+        }
+        // A strut's family resolves like a span's (EditableText's strut is its style's: SelectableText, Markdown).
+        if let Some(strut) = spec.strut.as_mut() {
+            if let Some(family) = strut.font_family.as_mut() {
+                if test_fonts && !TEST_FAMILIES.contains(&family.as_str()) {
+                    *family = "FlutterTest".into();
+                } else {
+                    let italic = strut.font_style == Some(super::FontStyle::Italic);
+                    if let Some((first, _)) = self.family(family, strut.font_weight.unwrap_or(400), italic) {
+                        *family = first;
+                    }
+                }
             }
         }
         self.skia.shape(&spec)

@@ -118,17 +118,90 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Container(width:, height:, padding:
-/// symmetric(horizontal: 12), decoration: … Border.all(…))` (the border adds 1 all round) › `DropdownButton
-/// (isExpanded: true)`: as wide as the room, `kMinInteractiveDimension` (48) high. The whole selector is reserved.
+/// symmetric(horizontal: 12), decoration: BoxDecoration(color:, borderRadius:, border: Border.all(color:)))` (the border
+/// adds 1 all round) › `DropdownButton<String>(isExpanded: true, style:)` without its underline (dropdown.dart
+/// `_DropdownButtonState.build`): `DefaultTextStyle(style)` › `Row(spaceBetween, min)` of `Expanded(IndexedStack(centerStart,
+/// [SizedBox(height: 48) › DropdownMenuItem]))` and `Icon(Icons.arrow_drop_down, 24)` in `iconEnabledColor`
+/// (`Colors.grey.shade700` unset); the item shown is the app's language (the preview language, else the default),
+/// `ConstrainedBox(minHeight: 48) › Align(centerStart)` › its flag (a country code's emoji, `TextStyle(fontSize:)`) and
+/// gap unless Hide Flags, then `Text(locale.toString())`. The style replaces the inherited one (`DefaultTextStyle`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::reserved::{self, Dim};
-    use crate::layout::{compose, geom::Edges};
-    let (width, height) = reserved::dims(cx, &n.props);
-    let rule = reserved::RuleBox { w: Dim::Max, h: Dim::Fixed(48.0) };
-    let dropdown = compose::single(&mut cx.tree, crate::layout::prim::Prim::Custom(std::rc::Rc::new(rule)), None, "DropdownButton");
-    let spec = compose::ContainerSpec { width, height, padding: Some(Edges::symmetric(13.0, 1.0)), child: Some(dropdown), ..Default::default() };
-    let b = compose::container(&mut cx.tree, spec);
-    reserved::content(cx, n, b)
+    use crate::layout::geom::{Alignment, Axis, Constraints, Edges};
+    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisAlignment, MainAxisSize, StackSpec};
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::{Border, Decoration};
+    use crate::layout::{compose, reserved, style};
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let (width, height) = reserved::dims(cx, p);
+    let codes = crate::localization::codes(cx.project);
+    let default = crate::settings::get(cx.project, "lang.default", "en").replace('-', "_");
+    let preview = crate::settings::get(cx.project, "lang.preview", &default).replace('-', "_");
+    let code = [preview, default].into_iter().find(|c| codes.contains(c)).unwrap_or_else(|| codes[0].clone());
+    let g = crate::codegen::Gen::new(cx.project);
+    let text_style = g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style });
+    let mut span = style::dart_span(cx, &text_style, code.clone(), style::NOTHING);
+    if span.color.is_none() {
+        span.color = Some(style::M3_ON_SURFACE);
+    }
+    let align = match p.text_align {
+        crate::model::TextAlignment::Center => TextAlign::Center,
+        crate::model::TextAlignment::End => TextAlign::End,
+        crate::model::TextAlignment::Justify => TextAlign::Justify,
+        crate::model::TextAlignment::Start => TextAlign::Start,
+    };
+    let language = reserved::span_text(cx, span.clone(), align, None);
+    // `(locale.countryCode ?? '').toUpperCase()`: the regional indicators of a two-letter country.
+    let region: String = code.split('_').skip(1).filter(|part| part.len() != 4).last().unwrap_or("").to_uppercase();
+    let flag: String = if region.len() == 2 && region.chars().all(|c| c.is_ascii_uppercase()) {
+        region.chars().map(|c| char::from_u32(c as u32 + 127397).unwrap_or(c)).collect()
+    } else {
+        String::new()
+    };
+    let item = if ws::on(p, k, "hide_flags") || flag.is_empty() {
+        language
+    } else {
+        let mut flag_span = span.clone();
+        flag_span.text = flag;
+        flag_span.font_size = ws::num(p, k, "flag") as f64;
+        let flag = reserved::span_text(cx, flag_span, TextAlign::Start, None);
+        let gap = compose::sized_box(&mut cx.tree, Some(ws::opt(p, k, "gap").unwrap_or(8.0) as f64), None, None);
+        let row = FlexSpec { direction: Axis::Horizontal, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() };
+        compose::flex(&mut cx.tree, row, &[flag, gap, language])
+    };
+    let item = compose::align(&mut cx.tree, Alignment::CENTER_LEFT, Some(item));
+    let item = compose::constrained_box(&mut cx.tree, Constraints { min_w: 0.0, max_w: f64::INFINITY, min_h: 48.0, max_h: f64::INFINITY }, Some(item));
+    let item = compose::sized_box(&mut cx.tree, None, Some(48.0), Some(item));
+    let stack = compose::stack(&mut cx.tree, StackSpec { alignment: Alignment::CENTER_LEFT, ..StackSpec::default() }, &[item]);
+    cx.tree.node_mut(stack).origin.flutter = "IndexedStack";
+    let expanded = compose::expanded(&mut cx.tree, 1, stack);
+    let icon_color = match ws::color(p, k, "icon") {
+        crate::model::ColorRef::None => 0xFF61_6161,
+        c => cx.color(&c),
+    };
+    let icon = super::icon::icon_box(cx, "arrow_drop_down", 24.0, icon_color);
+    let row = FlexSpec {
+        direction: Axis::Horizontal,
+        main_axis_size: MainAxisSize::Min,
+        main_axis_alignment: MainAxisAlignment::SpaceBetween,
+        cross_axis_alignment: CrossAxisAlignment::Center,
+        ..FlexSpec::default()
+    };
+    let dropdown = compose::flex(&mut cx.tree, row, &[expanded, icon]);
+    cx.tree.node_mut(dropdown).origin.flutter = "DropdownButton";
+    let border = match ws::color(p, k, "border") {
+        crate::model::ColorRef::None => 0,
+        c => cx.color(&c),
+    };
+    let background = match ws::color(p, k, "background") {
+        crate::model::ColorRef::None => None,
+        c => Some(cx.color(&c)),
+    };
+    let radius = ws::num(p, k, "radius") as f64;
+    let decoration = Decoration { color: background, border: Some(Border::all(1.0, border)), border_radius: Some([radius; 4]), ..Decoration::default() };
+    let spec = compose::ContainerSpec { width, height, padding: Some(Edges::symmetric(12.0, 0.0)), decoration: Some(decoration), child: Some(dropdown), ..Default::default() };
+    compose::container(&mut cx.tree, spec)
 }
 
 #[cfg(test)]

@@ -100,11 +100,13 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 /// `SizedBox(height:) › Padding(symmetric(horizontal: 20, vertical: 25)) › LayoutBuilder › Stack` of the cards shown
 /// (the top one and up to Card Display Count − 1 behind it, the last drawn on top), each `Positioned.fill ›
 /// Padding(cardPadding)`; `SizedBox(height:)` alone once the cards are gone. The cards behind are moved and scaled by
-/// their `Transform` (`backCardOffset × k`, `nextCardScale ^ k`), which only paints in Flutter and isn't drawn here.
+/// their `Transform`s (`Transform.translate(backCardOffset × k) › Transform.scale(nextCardScale ^ k)`, at rest), which
+/// paint them and move their boxes as `getRect` measures them.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::geom::Edges;
     use crate::layout::prim::StackSpec;
-    use crate::layout::tree::{Paint, Positioned};
+    use crate::layout::geom::Alignment;
+    use crate::layout::tree::{Paint, Positioned, Transform};
     use crate::layout::{compose, editor};
     use crate::widget_specs as ws;
     let p = &n.props;
@@ -125,11 +127,21 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     holder.props.spec.remove("generator");
     holder.children = (0..shown).rev().map(|i| cards[(top + i) % count].clone()).collect();
     let built = cx.children(&holder);
+    // `backCardOffset × k` then `nextCardScale ^ k` (about the card's centre) for the k-th card behind the top one.
+    let scale = (ws::num(p, k, "scale") as f64 * 100.0).round() / 100.0;
+    let offset = |key: &str, unset: f64| ws::opt(p, k, key).map_or(unset, |v| (v as f64 * 10.0).round() / 10.0);
+    let (dx, dy) = (offset("offset_x", 0.0), offset("offset_y", 40.0));
     let mut layers = Vec::with_capacity(built.len());
     for (j, card) in built.into_iter().enumerate() {
         let card = compose::padding(&mut cx.tree, Edges::ltrb(pad[0] as f64, pad[1] as f64, pad[2] as f64, pad[3] as f64), Some(card));
-        let behind = j + 1 < shown;
-        let card = if behind { compose::proxy(&mut cx.tree, Paint::None, Some(card), "Transform") } else { card };
+        let behind = shown - 1 - j;
+        let card = if behind > 0 {
+            let factor = scale.powi(behind as i32);
+            let scaled = compose::proxy(&mut cx.tree, Paint::Transform(Transform::scale(factor, factor, Alignment::CENTER)), Some(card), "Transform");
+            compose::proxy(&mut cx.tree, Paint::Transform(Transform::translate(dx * behind as f64, dy * behind as f64)), Some(scaled), "Transform")
+        } else {
+            card
+        };
         layers.push(compose::positioned(&mut cx.tree, Positioned::FILL, card));
     }
     let stack = compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &layers);

@@ -77,9 +77,9 @@ pub enum Special {
     /// A part of a widget it draws itself (a Checkbox's box, a Switch, a star of a RatingBar…): `widgets::<w>::paint`
     /// with the box's rectangle (conception § 3.7). The `u8` says which part.
     Paint(Rc<Node>, u8),
-    /// The content of a widget whose box the new engine sizes and whose drawing stays the old renderer's (a package
-    /// widget: map, video, chart…, conception § 3.5 last row), with its depth in the widget tree (`layout::reserved`).
-    Reserved(Rc<Node>, usize),
+    /// What a widget paints itself (a `CustomPainter`, a package's render object): its ops from the box's rectangle,
+    /// at paint (`layout::sketch`).
+    Sketch(super::sketch::SketchFn),
 }
 
 /// A component instance being lowered (`ComponentRef`): its component and the instance's filled slots
@@ -130,10 +130,17 @@ pub struct BuildCx<'a> {
     pub scrolls: HashMap<u64, BoxId>,
     /// The parts of a node the preview hits (a chip, a radio, a star…), in the order of their index: `part`.
     pub parts: Vec<(u64, BoxId)>,
+    /// The parts of a widget a tap of the preview acts on, by value (a calendar's day, a table's page step): node id,
+    /// value, box (`RootOut::hits`).
+    pub hits: Vec<(u64, i64, BoxId)>,
     pub(crate) depth: usize,
     pub(crate) in_component: Option<u64>,
     /// The component instances being lowered, the innermost last (`widgets::component_ref`).
     pub(crate) components: Vec<ComponentScope>,
+    /// What a `Text` of the project inherits from the `DefaultTextStyle` above it (`style::span`): Material 3's
+    /// `bodyMedium` under the page's `Material`, another style inside a widget that sets its own (a data table's
+    /// heading row: `titleSmall`).
+    pub text_inherit: super::style::Inherited,
 }
 
 impl<'a> BuildCx<'a> {
@@ -141,8 +148,8 @@ impl<'a> BuildCx<'a> {
     pub fn new(project: &'a Project, rt: &'a Runtime, media: Media, platform: Platform, mode: Mode, dark: bool, text: &'a dyn TextEngine, ctx: egui::Context) -> BuildCx<'a> {
         BuildCx {
             project, rt, media, platform, mode, dark, time: 0.0, anim_t0: 0.0, text, ctx,
-            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), scrolls: HashMap::new(), parts: Vec::new(), depth: 0,
-            in_component: None, components: Vec::new(),
+            tree: BoxTree::new(), nodes: Vec::new(), special: HashMap::new(), scrolls: HashMap::new(), parts: Vec::new(), hits: Vec::new(), depth: 0,
+            in_component: None, components: Vec::new(), text_inherit: super::style::BODY_MEDIUM,
         }
     }
 

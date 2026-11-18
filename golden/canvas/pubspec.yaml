@@ -12,10 +12,20 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   aligned_tooltip: 0.0.1
+  assets_audio_player:
+    git:
+      url: https://github.com/FlutterFlow/Flutter-AssetsAudioPlayer.git
+      ref: 243f9533279b73fa9dae345cc96e5d7d84cac0ac
+  assets_audio_player_web:
+    git:
+      url: https://github.com/FlutterFlow/Flutter-AssetsAudioPlayerWeb.git
+      ref: cae7ceb6af99f4da1ec27136d312d0ef045c83d9
   auto_size_text: 3.0.0
   badges: 2.0.2
   barcode_widget: 2.0.3
   carousel_slider: 5.0.0
+  chewie: 1.11.3
+  data_table_2: 2.5.10
   expandable: 5.0.1
   fl_chart: 1.0.0
   flip_card: 0.7.0
@@ -26,6 +36,7 @@ dependencies:
   flutter_staggered_grid_view: 0.7.0
   flutter_widget_from_html_core: ^0.16.0
   google_fonts: 6.3.3
+  google_mobile_ads: 8.0.0
   http: ^1.2.2
   intl: any
   lottie: 3.1.2
@@ -37,6 +48,7 @@ dependencies:
   smooth_page_indicator: 1.1.0
   sticky_headers: 0.3.0+2
   url_launcher: 6.3.1
+  video_player: 2.10.0
 
 dev_dependencies:
   flutter_test:

@@ -1496,13 +1496,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
     }
-    // A chip's box, a calendar's days: the exact engine's parts of the widget (`Placed::parts`).
+    // A chip's box: the exact engine's parts of the widget (`Placed::parts`).
     let chip_layout: Vec<(u64, Vec<Rect>)> = out.placed.iter().filter(|p| p.kind == Kind::ChoiceChips).map(|p| (p.id, p.parts.clone())).collect();
-    let renderer_for_days = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
-    let calendar_layout: Vec<(u64, Vec<(u32, Rect)>)> = out.placed.iter().filter(|p| p.kind == Kind::Calendar)
-        .map(|p| (p.id, crate::layout::legacy::paint::calendar_days_for(&renderer_for_days, p.parts.first().copied().unwrap_or(p.rect), crate::app::find_node(&app.project, p.id).map(|n| &n.props))))
-        .collect();
-    drop(renderer_for_days);
 
     let mut to_run: Vec<Action> = vec![];
     let pointer = ui.input(|i| i.pointer.interact_pos());
@@ -1892,7 +1887,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::Calendar => {
                 if resp.clicked() {
-                    if let (Some(q), Some((_, days))) = (pointer, calendar_layout.iter().find(|c| c.0 == pl.id)) {
+                    // The day cells the exact canvas built (`BuildCx::hits`).
+                    let days: Vec<(u32, Rect)> = out.hits.iter().filter(|h| h.0 == pl.id && h.1 >= 1).map(|h| (h.1 as u32, h.2)).collect();
+                    if let Some(q) = pointer {
                         if let Some((d, _)) = days.iter().find(|(_, r)| r.contains(q)) {
                             // Date Range: the first tap starts the range, the next later day ends it.
                             let range = crate::widget_specs::text(p, k, "selection") == "Date Range";
@@ -1905,9 +1902,17 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                     }
                 }
             }
-            Kind::PaginatedDataTable | Kind::PdfViewer => {
+            Kind::PaginatedDataTable => {
+                // The page buttons of the exact canvas's footer.
+                if let (true, Some(q)) = (resp.clicked(), pointer) {
+                    if let Some(h) = out.hits.iter().find(|h| h.0 == pl.id && h.2.contains(q)) {
+                        v.sel = Some(h.1.max(0) as usize);
+                    }
+                }
+            }
+            Kind::PdfViewer => {
                 if resp.clicked() {
-                    let pages = if k == Kind::PdfViewer { 3 } else { 4 };
+                    let pages = 3;
                     v.sel = Some((v.sel.unwrap_or(0) + 1) % pages);
                 }
             }

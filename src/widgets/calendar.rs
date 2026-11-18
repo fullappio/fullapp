@@ -185,90 +185,331 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c.arg("onChange", format!("(range) => safeSetState(() {{ _ffValues['{}'] = range; }})", n.id))
 }
 
-/// Days from 1970-01-01 to a civil date (Howard Hinnant's `days_from_civil`).
+/// Days from 1970-01-01 to a civil date (Howard Hinnant's `days_from_civil`). Like Dart's `DateTime(y, m, d)`, a
+/// month or a day out of range rolls over (`DateTime(2020, 13, 0)` is 2020-12-31).
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let (y, m) = (y + (m - 1).div_euclid(12), (m - 1).rem_euclid(12) + 1);
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146097 + doe - 719468
+    era * 146097 + doe - 719468 + d - 1
 }
 
-/// The civil date of a day count from 1970-01-01.
-fn civil_from_days(z: i64) -> (i64, i64) {
+/// The civil date (year, month, day) of a day count from 1970-01-01.
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let z = z + 719468;
     let era = z.div_euclid(146097);
     let doe = z - era * 146097;
     let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (yoe + era * 400 + i64::from(m <= 2), m)
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// The month FFCalendar opens on: the Initial Date's (`DateTime.tryParse`), else today's.
-fn focused_month(initial: &str) -> (i64, i64) {
-    let t = initial.trim();
-    let parsed = (t.len() >= 10).then(|| (t[0..4].parse::<i64>().ok(), t[5..7].parse::<i64>().ok())).and_then(|(y, m)| Some((y?, m?)));
-    match parsed.filter(|(_, m)| (1..=12).contains(m)) {
-        Some(ym) => ym,
-        None => {
-            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-            civil_from_days(now.div_euclid(86400))
-        }
+/// Dart's `weekday` of a day count: Monday 1 … Sunday 7 (1970-01-01 was a Thursday).
+fn weekday(days: i64) -> i64 {
+    (days + 3).rem_euclid(7) + 1
+}
+
+/// Today, as a day count (`DateTime.now()`: the system clock's date).
+fn today() -> i64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    now.div_euclid(86400)
+}
+
+/// `DateTime.tryParse` of a date as the panel or the agent types it (`2026-11-13`, optionally followed by a time):
+/// its day count, `None` for anything else.
+fn parse_date(t: &str) -> Option<i64> {
+    let t = t.trim();
+    let b = t.as_bytes();
+    if b.len() < 10 || b[4] != b'-' || b[7] != b'-' || (b.len() > 10 && !matches!(b[10], b'T' | b't' | b' ')) {
+        return None;
     }
+    let (y, m, d) = (t[0..4].parse::<i64>().ok()?, t[5..7].parse::<i64>().ok()?, t[8..10].parse::<i64>().ok()?);
+    ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| days_from_civil(y, m, d))
 }
 
-/// The weeks `_FFCalendarState._month` lays out for a month: from the first day's column (Sunday or Monday first) to
-/// the last day, 6 with Fixed Weeks, 1 in Week View.
-fn weeks(year: i64, month: i64, monday: bool, fixed: bool, week_view: bool) -> i64 {
-    let (ny, nm) = if month == 12 { (year + 1, 1) } else { (year, month + 1) };
+/// `_FFCalendarState._week`: the ISO 8601 week of a day.
+fn iso_week(days: i64) -> i64 {
+    let thursday = days + 4 - weekday(days);
+    let (y, _, _) = civil_from_days(thursday);
+    let first = days_from_civil(y, 1, 4);
+    1 + (thursday - (first + 4 - weekday(first))) / 7
+}
+
+/// The cells FFCalendar lays out for month `(year, month)` (`_FFCalendarState._month`): `(offset, start cell,
+/// weeks)`, the first day's column (Sunday or Monday first), the first cell shown (Week View: the focused day's
+/// week) and the weeks (6 with Fixed Weeks, 1 in Week View).
+fn month_grid(year: i64, month: i64, monday: bool, fixed: bool, week_view: bool, focused_day: i64) -> (i64, i64, i64) {
     let first = days_from_civil(year, month, 1);
-    let count = days_from_civil(ny, nm, 1) - first;
-    // Dart's weekday: Monday 1 … Sunday 7; 1970-01-01 was a Thursday.
-    let weekday = (first + 3).rem_euclid(7) + 1;
-    let offset = if monday { (weekday + 6) % 7 } else { weekday % 7 };
-    if week_view {
-        1
-    } else if fixed {
-        6
-    } else {
-        (offset + count + 6) / 7
+    let count = days_from_civil(year, month + 1, 1) - first;
+    let wd = weekday(first);
+    let offset = if monday { (wd + 6) % 7 } else { wd % 7 };
+    let mut weeks = (offset + count + 6) / 7;
+    if fixed {
+        weeks = 6;
     }
+    let mut start_cell = 0;
+    if week_view {
+        start_cell = ((focused_day - 1 + offset) / 7) * 7;
+        weeks = 1;
+    }
+    (offset, start_cell, weeks)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFCalendar (codegen_helpers.rs) is a
-/// `Column(min)` of months, each a `Column(min)` of the header `Row` (the title, between two `IconButton`s of 48 on
-/// the first month), the days of the week (`Expanded(Center(Text))`) and a `Row` per week of `Container(height:
-/// rowHeight, margin: all(2))`: as wide as the room (the rows are `Row`s), that high. The calendar is reserved.
+/// Material 3's `IconButton(icon: Icon(icon, color:), padding:)` (icon_button.dart `_IconButtonM3`, a
+/// `ButtonStyleButton`): `_InputPadding(48 × 48 on a phone)` › `ConstrainedBox(min 40 × 40)` › `Material(transparent)`
+/// › `InkWell` › `Padding(padding)` › `Align(center, widthFactor: 1, heightFactor: 1)` › the 24 dp icon.
+pub(super) fn icon_button(cx: &mut crate::layout::BuildCx, icon: &str, color: u32, padding: f64) -> crate::layout::BoxId {
+    use crate::layout::compose::{self, MaterialSpec};
+    use crate::layout::geom::{Alignment, Edges, Size};
+    use crate::layout::tree::Paint;
+    let icon = super::icon::icon_box(cx, icon, 24.0, color);
+    let align = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), Some(1.0), Some(icon));
+    let padded = compose::padding(&mut cx.tree, Edges::all(padding), Some(align));
+    let ink = compose::proxy(&mut cx.tree, Paint::None, Some(padded), "InkWell");
+    let material = compose::material(&mut cx.tree, MaterialSpec::default(), Some(ink));
+    let constrained = compose::constrained_box(&mut cx.tree, cx.platform.button_constraints(Size::new(40.0, 40.0)), Some(material));
+    let b = compose::input_padding(&mut cx.tree, cx.platform.tap_target(), Some(constrained));
+    cx.tree.node_mut(b).origin.flutter = "IconButton";
+    b
+}
+
+/// `Color.withOpacity`: the alpha replaced by `opacity` (on 8 bits).
+pub(super) fn with_opacity(c: u32, opacity: f64) -> u32 {
+    ((255.0 * opacity).round() as u32) << 24 | (c & 0x00FF_FFFF)
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.18): FFCalendar as codegen_helpers.rs writes it
+/// (`CALENDAR_HELPER`), with the arguments `code()` writes. A `Column(min)` of the months shown (from the focused
+/// month: the Initial Date's, else today's), each `_month` a `Column(min)` of
+/// - the header `Row` (unless hidden): `IconButton(icon: Icon(Icons.chevron_left, color: iconColor))`,
+///   `Expanded(Text('<Month> <year>', textAlign: center, style: titleStyle))`, the right `IconButton`; the buttons
+///   on the first month only, with Show Navigation;
+/// - the days of the week: `Row([SizedBox(width: 28) with week numbers, Expanded(Center(Text('S'…, style:
+///   dayOfWeekStyle))) × 7])`, Monday first when set;
+/// - a `Row` per week (6 with Fixed Weeks, the focused day's alone in Week View): the ISO week in `SizedBox(width:
+///   28) › Center › Text`, then 7 `Expanded` cells, `Container(height: rowHeight, margin: all(2), decoration:
+///   BoxDecoration(…)) › Center › Text(day)`, or `SizedBox(height: rowHeight)` for a day out of the month when the
+///   outside days are hidden.
+///
+/// A cell's decoration and text style are the helper's: a picked range's ends filled with Color and their day in
+/// the Selected Date Style (white), the days between on Color at 25 %, today framed by Color (Modern) or on Color at
+/// 45 % (Classic: circles); out of the month the Inactive Date Style, a booked day the Booked Date Style, today the
+/// Today Date Style. Today is the system's date (the app's `DateTime.now()`); the days picked are the preview's
+/// (`RtVal.sel`, `.num`: days of the first month shown, as the canvas's taps keep them).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::reserved::{self, Dim};
+    use crate::codegen::style;
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::{Axis, Edges};
+    use crate::layout::prim::{FlexSpec, MainAxisSize};
+    use crate::layout::reserved;
+    use crate::layout::style::{dart_span, BODY_MEDIUM};
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::{Border, BoxShape, Decoration, Paint};
+    use crate::layout::{BoxId, BuildCx};
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
+    let on = |key: &str| ws::on(p, k, key);
     let row_h = ws::num(p, k, "row_h") as f64;
     let months = (ws::num(p, k, "months").round() as i64).max(1);
-    let line = |cx: &crate::layout::BuildCx, key: &str| reserved::text_height(cx, &reserved::style_props(&ws::text(p, k, key)), "Mon 1".into(), f64::INFINITY);
-    let (title, days) = (line(cx, "title_style"), line(cx, "dow_style"));
-    let (year, month) = focused_month(&ws::text(p, k, "initial"));
-    let mut height = 0.0;
+    let cell_radius = ws::num(p, k, "cell_radius") as f64;
+    let classic = ws::text(p, k, "style") == "Classic";
+    let (monday, fixed, week_view, outside, week_numbers) = (on("monday"), on("fixed"), on("week"), on("outside"), on("week_numbers"));
+    let (show_header, navigation) = (ws::text(p, k, "header") != "Hidden", on("nav"));
+    let range = ws::text(p, k, "selection") == "Date Range";
+    let spec_color = |cx: &BuildCx, key: &str| match ws::color(p, k, key) {
+        crate::model::ColorRef::None => None,
+        c => Some(cx.color(&c)),
+    };
+    // `widget.color`, `Colors.blue` where the helper falls back to it.
+    let color = spec_color(cx, "color");
+    let tint = color.unwrap_or(0xFF21_96F3);
+    // `Icon(color: iconColor)`, else the IconButton's foreground (`_IconButtonDefaultsM3`: onSurfaceVariant).
+    let icon_color = spec_color(cx, "icon_color").unwrap_or(crate::layout::forms::ON_SURFACE_VARIANT);
+    let text_style = |key: &str| style(&ws::text(p, k, key));
+    let selected_style = format!("{}.override(color: Colors.white)", text_style("selected_style"));
+    let booked: Vec<i64> = ws::text(p, k, "booked").split(['\n', ',']).filter_map(parse_date).collect();
+    // The focused day: the Initial Date (else today), then the last day picked (`_tap`: `focused = d`).
+    let initial = parse_date(&ws::text(p, k, "initial")).unwrap_or_else(today);
+    let (iy, im, _) = civil_from_days(initial);
+    let picked = |v: Option<i64>| v.filter(|d| *d >= 1).map(|d| days_from_civil(iy, im, d));
+    let rt = crate::layout::forms::rt_val(cx, n);
+    let start = picked(rt.and_then(|v| v.sel).map(|d| d as i64));
+    let end = if range { picked(rt.and_then(|v| v.num).map(|d| d as i64)).filter(|_| start.is_some()) } else { None };
+    let (fy, fm, fd) = civil_from_days(end.or(start).unwrap_or(initial));
+    let now = today();
+    let column_min = |cx: &mut BuildCx, kids: &[BoxId]| {
+        compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() }, kids)
+    };
+    let text = |cx: &mut BuildCx, style: &str, s: String, align: TextAlign| {
+        let span = dart_span(cx, style, s, BODY_MEDIUM);
+        reserved::span_text(cx, span, align, None)
+    };
+    const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    let labels: [&str; 7] = if monday { ["M", "T", "W", "T", "F", "S", "S"] } else { ["S", "M", "T", "W", "T", "F", "S"] };
+    let mut blocks = Vec::new();
     for m in 0..months {
-        let total = month - 1 + m;
-        let (y, mo) = (year + total.div_euclid(12), total.rem_euclid(12) + 1);
-        if ws::text(p, k, "header") != "Hidden" {
-            height += if ws::on(p, k, "nav") && m == 0 { title.max(48.0) } else { title };
+        let (year, month, _) = civil_from_days(days_from_civil(fy, fm + m, 1));
+        let first = m == 0;
+        let mut rows = Vec::new();
+        if show_header {
+            let mut kids = Vec::new();
+            if navigation && first {
+                kids.push(icon_button(cx, "chevron_left", icon_color, 8.0));
+            }
+            let title = text(cx, &text_style("title_style"), format!("{} {year}", MONTHS[(month - 1) as usize]), TextAlign::Center);
+            kids.push(compose::expanded(&mut cx.tree, 1, title));
+            if navigation && first {
+                kids.push(icon_button(cx, "chevron_right", icon_color, 8.0));
+            }
+            rows.push(compose::flex(&mut cx.tree, FlexSpec::default(), &kids));
         }
-        height += days;
-        height += weeks(y, mo, ws::on(p, k, "monday"), ws::on(p, k, "fixed"), ws::on(p, k, "week")) as f64 * (row_h + 4.0);
+        let mut kids = Vec::new();
+        if week_numbers {
+            kids.push(compose::sized_box(&mut cx.tree, Some(28.0), None, None));
+        }
+        for l in labels {
+            let t = text(cx, &text_style("dow_style"), l.to_string(), TextAlign::Start);
+            let c = compose::center(&mut cx.tree, Some(t));
+            kids.push(compose::expanded(&mut cx.tree, 1, c));
+        }
+        rows.push(compose::flex(&mut cx.tree, FlexSpec::default(), &kids));
+        let (offset, start_cell, weeks) = month_grid(year, month, monday, fixed, week_view, fd);
+        let first_day = days_from_civil(year, month, 1);
+        for w in 0..weeks {
+            let mut kids = Vec::new();
+            if week_numbers {
+                let number = iso_week(first_day + start_cell + w * 7 - offset + 3);
+                let t = text(cx, &text_style("dow_style"), number.to_string(), TextAlign::Start);
+                let c = compose::center(&mut cx.tree, Some(t));
+                kids.push(compose::sized_box(&mut cx.tree, Some(28.0), None, Some(c)));
+            }
+            for i in 0..7 {
+                let day = first_day + start_cell + w * 7 + i - offset;
+                let (_, day_month, day_of_month) = civil_from_days(day);
+                let in_month = day_month == month;
+                let cell = if !in_month && !outside {
+                    compose::sized_box(&mut cx.tree, None, Some(row_h), None)
+                } else {
+                    let edge = start == Some(day) || end == Some(day);
+                    let selected = edge || matches!((start, end), (Some(a), Some(b)) if day > a && day < b);
+                    let is_today = day == now;
+                    let is_booked = booked.contains(&day);
+                    let fill = if edge {
+                        color
+                    } else if selected {
+                        Some(with_opacity(tint, 0.25))
+                    } else if classic && is_today {
+                        Some(with_opacity(tint, 0.45))
+                    } else {
+                        None
+                    };
+                    let decoration = Decoration {
+                        color: fill,
+                        border: (!classic && is_today && !selected).then(|| Border::all(1.0, tint)),
+                        shape: if classic { BoxShape::Circle } else { BoxShape::Rectangle },
+                        border_radius: (!classic).then_some([cell_radius; 4]),
+                        ..Decoration::default()
+                    };
+                    let style = if is_booked {
+                        text_style("booked_style")
+                    } else if edge {
+                        selected_style.clone()
+                    } else if !in_month {
+                        text_style("inactive_style")
+                    } else if is_today {
+                        text_style("today_style")
+                    } else {
+                        text_style("date_style")
+                    };
+                    let t = text(cx, &style, day_of_month.to_string(), TextAlign::Start);
+                    let c = compose::center(&mut cx.tree, Some(t));
+                    let b = compose::container(&mut cx.tree, ContainerSpec {
+                        height: Some(row_h),
+                        margin: Some(Edges::all(2.0)),
+                        decoration: Some(decoration),
+                        child: Some(c),
+                        ..ContainerSpec::default()
+                    });
+                    let tap = compose::proxy(&mut cx.tree, Paint::None, Some(b), "GestureDetector");
+                    // A tap picks the day (`RtVal.sel` / `.num`: a day of the first month shown, as `picked` reads it).
+                    let relative = day - days_from_civil(iy, im, 1) + 1;
+                    if relative >= 1 {
+                        cx.hits.push((n.id, relative, tap));
+                    }
+                    tap
+                };
+                kids.push(compose::expanded(&mut cx.tree, 1, cell));
+            }
+            rows.push(compose::flex(&mut cx.tree, FlexSpec::default(), &kids));
+        }
+        blocks.push(column_min(cx, &rows));
     }
-    reserved::rule(cx, n, Dim::Max, Dim::Fixed(height))
+    let b = column_min(cx, &blocks);
+    cx.tree.node_mut(b).origin.flutter = "FFCalendar";
+    b
 }
 
 #[cfg(test)]
 mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
+
+    /// The dates FFCalendar computes with Dart's `DateTime`: rolled-over months and days, weekdays, ISO weeks (2021-01-01
+    /// is in week 53 of 2020, 2020-12-31 too, 2021-01-04 in week 1), `DateTime.tryParse` of the panel's dates.
+    #[test]
+    fn dates_follow_dart() {
+        use super::{civil_from_days, days_from_civil, iso_week, month_grid, parse_date, weekday};
+        assert_eq!(civil_from_days(days_from_civil(2020, 13, 0)), (2020, 12, 31));
+        assert_eq!(civil_from_days(days_from_civil(2020, 3, 0)), (2020, 2, 29));
+        assert_eq!(weekday(days_from_civil(2020, 2, 1)), 6);
+        assert_eq!([iso_week(days_from_civil(2021, 1, 1)), iso_week(days_from_civil(2020, 12, 31)), iso_week(days_from_civil(2021, 1, 4))], [53, 53, 1]);
+        assert_eq!(iso_week(days_from_civil(2026, 7, 15)), 29);
+        assert_eq!(parse_date(" 2026-11-20 "), Some(days_from_civil(2026, 11, 20)));
+        assert_eq!(parse_date("2026-11-20T10:00:00"), Some(days_from_civil(2026, 11, 20)));
+        assert_eq!((parse_date("it's"), parse_date("2026-13-01"), parse_date("2026-11-20x")), (None, None, None));
+        // February 2020 starts on a Saturday: 6 cells before it (Sunday first), 5 (Monday first); 5 weeks, 6 fixed, the
+        // 12th's week alone in Week View (cells 14 to 20).
+        assert_eq!(month_grid(2020, 2, false, false, false, 1), (6, 0, 5));
+        assert_eq!(month_grid(2020, 2, true, true, false, 1), (5, 0, 6));
+        assert_eq!(month_grid(2020, 2, false, false, true, 12), (6, 14, 1));
+    }
+
+    /// The calendar's box (`Column(min)` of its months): the room's width; a month's header row as high as its
+    /// IconButtons (48), the days of the week, each week `rowHeight + 4` (the cells' margin); the second month's header
+    /// without buttons is the title's line; a week whose days are all hidden is `rowHeight` high.
+    #[test]
+    fn the_calendar_box_follows_ffcalendar() {
+        let calendar = |pairs: &[(&str, &str)]| {
+            let mut n = Node::new(Kind::Calendar);
+            for (k, v) in pairs {
+                n.props.spec.insert((*k).into(), (*v).into());
+            }
+            n
+        };
+        let mut p = Project::blank("Dates");
+        let fixed = calendar(&[("initial", "2020-02-01"), ("fixed", "true"), ("row_h", "30")]);
+        let hidden = calendar(&[("initial", "2020-02-01"), ("fixed", "true"), ("row_h", "30"), ("outside", "false"), ("header", "Hidden")]);
+        let ids = [fixed.id, hidden.id];
+        p.pages[0].root.children = vec![fixed, hidden];
+        p.pages[0].app_bar = None;
+        p.pages[0].safe_area = false;
+        let device = crate::screen::Device { name: "T", w: 300.0, h: 900.0, kind: crate::screen::DeviceKind::Desktop, island: false };
+        let rows = crate::layout::dump::page_on(&p, &p.pages[0], &device).unwrap();
+        let rect = |id: u64| rows.iter().find(|r| r.id == id && r.role == "outer").unwrap().rect;
+        let first = rect(ids[0]);
+        // T6 calendar/fixed_weeks: 272 = 48 + the days of the week (Label Medium) + 6 × 34.
+        assert_eq!((first[2], first[3]), (300.0, 272.0));
+        let second = rect(ids[1]);
+        // Without header: the days of the week, five weeks of 34 and the sixth (all in March, hidden) of 30.
+        assert_eq!(second[3], 272.0 - 48.0 - 4.0);
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {
@@ -342,5 +583,34 @@ mod tests {
             DateTime.tryParse(e.toString())).whereType<DateTime>().toList(),") && code.contains("initialDate: FFAppState().day,"), "{code}");
         assert!(code.contains("bookedDates: [DateTime.parse('2026-11-20'), DateTime.tryParse('it\\'s')].whereType<DateTime>().toList(),"), "{code}");
         assert!(code.contains(&format!("onChange: (range) async {{\nsafeSetState(() {{ _ffValues['{id}'] = range; }});\n")) && code.contains("Picked"), "{code}");
+    }
+
+    /// The day cells the new engine lays out are the preview's tap regions (`BuildCx::hits`, read by canvas.rs): one
+    /// per day shown, in order, each the cell's box.
+    #[test]
+    fn day_cells_are_the_tap_regions() {
+        use crate::layout::{BuildCx, Constraints, Edges, Media, Mode, Platform, Size};
+        let mut p = Project::blank("Calendar");
+        let mut cal = Node::new(Kind::Calendar);
+        for (k, v) in [("initial", "2020-02-01"), ("fixed", "true"), ("row_h", "30")] {
+            cal.props.spec.insert(k.into(), v.into());
+        }
+        let id = cal.id;
+        p.pages[0].root.children.push(cal);
+        let rt = crate::canvas::editor_runtime(&p);
+        let engine = crate::layout::text::fixed::FixedTextEngine;
+        let media = Media { size: Size::new(300.0, 600.0), padding: Edges::ZERO, text_scale: 1.0 };
+        let mut cx = BuildCx::new(&p, &rt, media, Platform::Android, Mode::Exact, false, &engine, egui::Context::default());
+        let root = crate::layout::wrap::node(&mut cx, &p.pages[0].root, false).unwrap();
+        crate::layout::layout_root(&mut cx.tree, root, Constraints::loose(Size::new(300.0, 600.0)));
+        let days: Vec<i64> = cx.hits.iter().filter(|h| h.0 == id).map(|h| h.1).collect();
+        // February 2020 (29 days) then the first days of March in the six weeks.
+        assert_eq!(&days[..29], &(1..=29).collect::<Vec<_>>()[..]);
+        // 2020-02-01 is a Saturday (the last column), the 2nd a Sunday (the first column of the next week), the 3rd a
+        // Monday; each cell is `Container(height: 30, margin: 2)` in a seventh of the width.
+        let cell = |d: i64| cx.tree.global_rect(cx.hits.iter().find(|h| h.0 == id && h.1 == d).unwrap().2);
+        let (sat, sun, mon) = (cell(1), cell(2), cell(3));
+        assert!((sat.x - 6.0 * 300.0 / 7.0).abs() < 0.01 && sun.x == 0.0 && (mon.x - 300.0 / 7.0).abs() < 0.01, "{sat:?} {sun:?} {mon:?}");
+        assert!(sun.y > sat.y && sun.y == mon.y, "{sat:?} {sun:?}");
     }
 }

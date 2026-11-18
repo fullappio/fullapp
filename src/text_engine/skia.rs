@@ -347,7 +347,9 @@ fn paragraph_style(spec: &ParagraphSpec, p: &TxtParagraph, settings: &FlutterSet
     strut.set_font_size(s.font_size.map(|v| (spec.text_scale * v) as f32).unwrap_or(14.0));
     strut.set_height(s.height.map(|v| v as f32).unwrap_or(1.0));
     strut.set_height_override(s.height.is_some());
-    strut.set_half_leading(false);
+    // `_NativeParagraphBuilder`: the strut's leading distribution, else the paragraph's.
+    let distribution = s.leading_distribution.unwrap_or(spec.height_behavior.leading_distribution);
+    strut.set_half_leading(enabled && distribution == LeadingDistribution::Even);
     // Disabled: no families (StrutStyle's default; skia-safe can't pass an empty list). Enabled without a family:
     // "" (the platform default font).
     if enabled {

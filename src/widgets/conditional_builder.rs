@@ -190,7 +190,10 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         conditions.iter().position(|c| c.is_empty() || holds(c)).unwrap_or_else(|| else_branch(conditions.len(), n.children.len()))
     };
     match n.children.get(index) {
-        Some(c) if builder && c.kind == Kind::PlaceholderWidget && c.children.is_empty() => reserved::rule(cx, n, Dim::Max, Dim::Fixed(40.0)),
+        Some(c) if builder && c.kind == Kind::PlaceholderWidget && c.children.is_empty() => {
+            let line = crate::layout::compose::single(&mut cx.tree, crate::layout::prim::Prim::Custom(std::rc::Rc::new(reserved::RuleBox { w: Dim::Max, h: Dim::Fixed(40.0) })), None, "RenderBox");
+            reserved::painted(cx, n, line, index.min(255) as u8)
+        }
         Some(c) => {
             let c = c.clone();
             cx.child(&c)

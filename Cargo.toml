@@ -26,6 +26,8 @@ sha2 = "0.10"
 # Text engine (phase 5): SkParagraph from Skia m143, the Skia of Flutter 3.38.9. The default features + textlayout are
 # a prebuilt combination (no Skia build, which needs ninja); offline: docs/phase5/moteur_texte.md.
 skia-safe = { version = "=0.91.0", features = ["textlayout"] }
+# Markdown widget (phase 5, contenu réservé): the CommonMark + GFM parse of flutter_markdown's package:markdown.
+pulldown-cmark = { version = "0.13", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"

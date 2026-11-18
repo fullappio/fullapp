@@ -249,7 +249,7 @@ pub fn media_code(g: &Gen, n: &Node) -> Call {
 pub fn build_video(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{prim::LeafRule, reserved};
     let (w, h) = reserved::dims(cx, &n.props);
-    reserved::sized(cx, n, w, h, LeafRule::Biggest)
+    reserved::painted_sized(cx, n, w, h, LeafRule::Biggest)
 }
 
 /// A Media Display: a video path is an `FFVideoPlayer` ([`build_video`]); a picture `ClipRRect › Image.network(…,
@@ -264,7 +264,10 @@ pub fn build_media(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::
     }
     let written = if path.trim().is_empty() { media_sample(p) } else { path.trim().to_string() };
     let (w, h) = crate::layout::reserved::dims(cx, p);
-    crate::layout::reserved::image(cx, n, &written, w, h)
+    let fit_name = crate::codegen::fit_dart(&ws::text(p, n.kind, "fit"));
+    use crate::model::ImageFit as Fit;
+    let fit = [Fit::Cover, Fit::Contain, Fit::Fill, Fit::FitWidth, Fit::FitHeight, Fit::None, Fit::ScaleDown].into_iter().find(|f| f.dart() == fit_name).unwrap_or(Fit::Cover);
+    crate::layout::reserved::image(cx, &written, w, h, fit, ws::num(p, n.kind, "radius") as f64)
 }
 
 #[cfg(test)]

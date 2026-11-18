@@ -44,9 +44,6 @@ pub enum Op {
     /// `ShaderMaskLayer` (blend mode `modulate`): the ops up to its pop, then the gradient over `rect`.
     ShaderMaskPush { rect: Rect, gradient: ShaderGradient },
     ShaderMaskPop,
-    /// The content of a widget the new engine sized, drawn by the old canvas in its box (`layout::reserved`,
-    /// `layout::legacy::paint`).
-    Reserved { node: Rc<Node>, rect: Rect, depth: usize },
     Hint { node: Rc<Node>, rect: Rect },
     EmptyRoot { node: Rc<Node>, rect: Rect },
     Dim { rect: Rect },
@@ -60,6 +57,8 @@ pub enum Op {
     Glyph { rect: Rect, icon: String, size: f64, color: u32 },
     /// A picture fitted in `rect`, its corners rounded by `radius` (infinite: a circle).
     Image { rect: Rect, source: String, fit: crate::model::ImageFit, radius: f64 },
+    /// `Canvas.drawPath` (`layout::sketch`), always drawn by Skia.
+    Path { path: Rc<super::sketch::Path>, paint: super::sketch::SketchPaint },
 }
 
 #[derive(Default, Clone)]
@@ -168,7 +167,7 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, errors: &HashMap<BoxId, ()>, o
         Some(Special::Glyph { icon, size, color }) => out.ops.push(Op::Glyph { rect, icon: icon.clone(), size: *size, color: *color }),
         Some(Special::Image { source, fit, radius }) => out.ops.push(Op::Image { rect, source: source.clone(), fit: *fit, radius: *radius }),
         Some(Special::Paint(n, part)) => out.ops.push(Op::Widget { node: n.clone(), part: *part, rect }),
-        Some(Special::Reserved(n, d)) => out.ops.push(Op::Reserved { node: n.clone(), rect, depth: *d }),
+        Some(Special::Sketch(f)) => out.ops.extend(f(rect)),
         _ => {}
     }
     for c in &b.children {
@@ -322,6 +321,13 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 continue;
             }
         }
+        if let Op::Path { .. } = op {
+            // Paths are Skia's: a run of them is one texture.
+            let end = i + ops[i..].iter().take_while(|o| matches!(o, Op::Path { .. })).count();
+            super::paint_skia::layer(&ops[i..end], &r.painter, origin, s);
+            i = end;
+            continue;
+        }
         i += 1;
         // A leaf entirely outside what the painter shows (a PageView's next pages, what a list scrolled away) is not
         // drawn: egui would cull it at tessellation anyway, after its text and textures were made.
@@ -419,16 +425,6 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 }
                 Some(Frame::None) | None => {}
             },
-            Op::Reserved { node, rect, depth } => {
-                // The `Placed` of the children it draws (a table's cells) are cut to the clips around it (a table
-                // scrolled out of its list's view).
-                let before = r.out.len();
-                super::legacy::paint::draw_reserved(r, node, to_screen(*rect), *depth);
-                let clip = r.painter.clip_rect();
-                for p in &mut r.out[before..] {
-                    p.rect = p.rect.intersect(clip);
-                }
-            }
             Op::Hint { node, rect } => {
                 r.draw_hint(node, to_screen(*rect));
             }
@@ -446,6 +442,7 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 let font = crate::icon_picker::font(icon, *size as f32 * s);
                 painter.text(to_screen(*rect).center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(icon), font, argb(*color));
             }
+            Op::Path { .. } => {}
             Op::Image { rect, source, fit, radius } => {
                 let rc = to_screen(*rect);
                 let radius = if radius.is_finite() { *radius as f32 * s } else { rc.width().min(rc.height()) / 2.0 };
@@ -612,25 +609,15 @@ fn hatch(painter: &egui::Painter, rc: egui::Rect, s: f32) {
     painter.rect_stroke(rc, CornerRadius::ZERO, Stroke::new(1.5, red), StrokeKind::Inside);
 }
 
-/// The `Placed` of the nodes the engine built (a reserved content adds those of the children it draws), `origin` being the
-/// root's top left on the screen. Each takes its box under the `Align` (§ 3.5), cut to the scroll views around it
+/// The `Placed` of the nodes the engine built, `origin` being the root's top left on the screen. Each takes its box under the `Align` (§ 3.5), cut to the scroll views around it
 /// (what is scrolled out of view can't be hovered or picked), and its own scroll view's extent and axis.
 pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Vec<Placed> {
     let to_screen = |r: Rect| egui::Rect::from_min_size(origin + vec2(r.x as f32 * s, r.y as f32 * s), vec2(r.w as f32 * s, r.h as f32 * s));
-    // A reserved content's box is its widget's only part (where the old drawing puts what the preview hits: a
-    // calendar's days, a player's controls).
-    let reserved: HashMap<u64, BoxId> = cx.special.iter().filter_map(|(b, sp)| match sp {
-        Special::Reserved(n, _) => Some((n.id, *b)),
-        _ => None,
-    }).collect();
     cx.nodes
         .iter()
         .map(|n| {
             let rect = screen_rect(cx, n.placed, &to_screen);
-            let parts = match (n.parts.is_empty(), reserved.get(&n.id)) {
-                (true, Some(b)) => vec![screen_rect(cx, *b, &to_screen)],
-                _ => n.parts.iter().map(|b| screen_rect(cx, *b, &to_screen)).collect(),
-            };
+            let parts = n.parts.iter().map(|b| screen_rect(cx, *b, &to_screen)).collect();
             let (extent, horizontal) = scroll_of(cx, n.id, n.own);
             Placed {
                 id: n.id,

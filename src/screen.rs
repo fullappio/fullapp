@@ -205,6 +205,8 @@ pub struct ScreenOut {
     /// The T6 rows of the body's boxes (crate::layout::dump) and Flutter's constraint errors met laying it out.
     pub rows: Vec<crate::layout::dump::Row>,
     pub errors: Vec<crate::layout::LayoutError>,
+    /// The parts a tap of the preview acts on (`RootOut::hits`: a calendar's days, a paginated table's page buttons).
+    pub hits: Vec<(u64, i64, Rect)>,
 }
 
 #[derive(Clone, Copy)]
@@ -236,7 +238,7 @@ pub struct ScreenArgs<'a> {
 /// Paint one app screen (a page, or a component on its own) into `screen`.
 pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut {
     let s = a.s;
-    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, rows: vec![], errors: vec![] };
+    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, rows: vec![], errors: vec![], hits: vec![] };
     let theme_color = |n: &str| crate::render::c32(a.project.theme.color(n, a.dark));
     let resolve = |c: &ColorRef| match c {
         ColorRef::Theme(n) => theme_color(n),
@@ -489,6 +491,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         out.placed = root_out.placed;
         out.rows = root_out.rows;
         out.errors = root_out.errors;
+        out.hits = root_out.hits;
     }
 
     // Home indicator and dynamic island
