@@ -36,7 +36,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 macro_rules! limit {
     ($name:literal, $label:literal, $key:literal, $field:ident) => {
         PropSpec { name: $name, label: $label, ty: PropType::Number, optional: true, help: "null for none", binding: Some($key), fields: &[concat!("form.", stringify!($field))],
-            get: |p| json!(p.form.$field), set: |p, v| { p.form.$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.form().$field), set: |p, v| { p.form_mut().$field = from($name, v)?; Ok(()) } }
     };
 }
 
@@ -44,7 +44,7 @@ macro_rules! limit {
 macro_rules! button_icon {
     ($name:literal, $label:literal, $key:literal, $field:ident) => {
         PropSpec { name: $name, label: $label, ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some($key), fields: &[concat!("form.", stringify!($field))],
-            get: |p| json!(p.form.$field), set: |p, v| { p.form.$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.form().$field), set: |p, v| { p.form_mut().$field = from($name, v)?; Ok(()) } }
     };
 }
 
@@ -52,7 +52,7 @@ macro_rules! button_icon {
 macro_rules! button_color {
     ($name:literal, $label:literal, $help:literal, $key:literal, $field:ident) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: Some($key), fields: &[concat!("form.", stringify!($field))],
-            get: |p| color_value(&p.form.$field), set: |p, v| { p.form.$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.form().$field), set: |p, v| { p.form_mut().$field = color_from($name, v)?; Ok(()) } }
     };
 }
 
@@ -60,16 +60,16 @@ static PROPS: [PropSpec; 30] = [
     // Not `value`: Flutter's name for the count.
     PropSpec { name: "count", label: "Initial Count", ty: PropType::Number, optional: false,
         help: "Flutter's count: the count at the start (and in the editor) when it has no variable; the page then keeps it (a whole number)",
-        binding: Some("value"), fields: &["value"], get: |p| json!(p.value), set: |p, v| { p.value = from("count", v)?; Ok(()) } },
+        binding: Some("value"), fields: &["value"], get: |p| json!(p.value()), set: |p, v| { *p.value_mut() = from("count", v)?; Ok(()) } },
     // Not `step`: the name Flutter gives it.
     PropSpec { name: "stepSize", label: "Step Size", ty: PropType::Integer, optional: false, help: "a whole number; less than 1 counts by 1", binding: None, fields: &["step"],
-        get: |p| value::whole(p.step), set: |p, v| { p.step = from("stepSize", v)?; Ok(()) } },
+        get: |p| value::whole(p.step()), set: |p, v| { *p.step_mut() = from("stepSize", v)?; Ok(()) } },
     limit!("minimum", "Minimum", "count_min", count_min),
     limit!("maximum", "Maximum", "count_max", count_max),
     button_icon!("decrementIcon", "Decrement Icon", "decrement_icon", decrement_icon),
     button_icon!("incrementIcon", "Increment Icon", "increment_icon", increment_icon),
     PropSpec { name: "iconSize", label: "Icon Size", ty: PropType::Number, optional: false, help: "both icons' size", binding: Some("control_icon_size"), fields: &["form.control_icon_size"],
-        get: |p| json!(p.form.control_icon_size), set: |p, v| { p.form.control_icon_size = from("iconSize", v)?; Ok(()) } },
+        get: |p| json!(p.form().control_icon_size), set: |p, v| { p.form_mut().control_icon_size = from("iconSize", v)?; Ok(()) } },
     button_color!("decrementColor", "Decrement Icon › Icon Color", "", "decrement_color", decrement_color),
     button_color!("incrementColor", "Increment Icon › Icon Color", "", "increment_color", increment_color),
     button_color!("disabledColor", "Disabled Icon Color", "an icon at its limit", "disabled_icon_color", disabled_icon_color),
@@ -88,19 +88,19 @@ static PROPS: [PropSpec; 30] = [
     PropSpec { help: "the count's overflow (overflow)", ..OVERFLOW },
     SHADOWS,
     PropSpec { name: "contentPadding", label: "Content Padding", ty: PropType::Object, optional: false, help: "around the count, between the buttons: [start, top, end, bottom]", binding: None,
-        fields: &["form.content_padding"], get: |p| json!(p.form.content_padding), set: |p, v| { p.form.content_padding = from("contentPadding", v)?; Ok(()) } },
+        fields: &["form.content_padding"], get: |p| json!(p.form().content_padding), set: |p, v| { p.form_mut().content_padding = from("contentPadding", v)?; Ok(()) } },
     // Container Properties. Not `fill`, `border_color`, `border_width` nor `radius`: Flutter's names (the box's
     // BoxDecoration).
     PropSpec { name: "fillColor", label: "Fill Color", ty: PropType::Color, optional: true, help: "the box's colour; null for Secondary Background", binding: Some("fill"), fields: &["fill"],
-        get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("fillColor", v)?; Ok(()) } },
+        get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("fillColor", v)?; Ok(()) } },
     PropSpec { name: "borderColor", label: "Border Color", ty: PropType::Color, optional: true, help: "null for none", binding: Some("border_color"), fields: &["border_color"],
-        get: |p| color_value(&p.border_color), set: |p, v| { p.border_color = color_from("borderColor", v)?; Ok(()) } },
+        get: |p| color_value(p.border_color()), set: |p, v| { *p.border_color_mut() = color_from("borderColor", v)?; Ok(()) } },
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "", binding: None, fields: &["border_width"],
-        get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("borderWidth", v)?; Ok(()) } },
+        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "every corner", binding: None, fields: &["radius"],
-        get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
+        get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) } },
     PropSpec { name: "elevation", label: "Elevation", ty: PropType::Number, optional: false, help: "the box's shadow", binding: Some("elevation"), fields: &["elevation"],
-        get: |p| json!(p.elevation), set: |p, v| { p.elevation = from("elevation", v)?; Ok(()) } },
+        get: |p| json!(p.elevation()), set: |p, v| { *p.elevation_mut() = from("elevation", v)?; Ok(()) } },
 ];
 
 /// right/counterbutton (right/strips/counterbutton): Initial Count ⚙ | Step Size, Minimum ⚙ | Maximum ⚙; the Style
@@ -111,7 +111,7 @@ static PANEL: [Row; 4] = [
     Row::Editor(Editor::Custom(style_properties)),
     Row::Editor(Editor::Custom(|ui, ctx| {
         crate::right::text_block(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, Some("Count Text Style"));
-        crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut ctx.props.form.content_padding, ctx.spacing_tokens);
+        crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut ctx.props.form_mut().content_padding, ctx.spacing_tokens);
     })),
     Row::Editor(Editor::Custom(container)),
 ];
@@ -123,9 +123,9 @@ static CONTAINER_ROWS: [Row; 5] = [
     Row::Columns([Cell::property("Fill Color", Editor::Color("fillColor", "cc-fill", "")), Cell::property("Border Color", Editor::Color("borderColor", "cc-border", ""))]),
     Row::Editor(Editor::Custom(|ui, ctx| {
         let p = &mut *ctx.props;
-        let mut radius = Some([p.radius; 4]);
+        let mut radius = Some([p.radius(); 4]);
         crate::right::corner_radius_editor(ui, ("cc-radius", ctx.id), &mut radius);
-        p.radius = radius.map(|r| r[0]).unwrap_or(0.0);
+        *p.radius_mut() = radius.map(|r| r[0]).unwrap_or(0.0);
     })),
     Row::Columns([Cell::property("Elevation", Editor::Value("elevation", "cc-elev")), Cell::property("Border Width", Editor::Value("borderWidth", "cc-bw"))]),
     Row::Editor(Editor::Custom(|ui, _| {
@@ -139,21 +139,25 @@ fn count_limits(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let f = &mut *p.form;
-    let (value, step) = (&mut p.value, &mut p.step);
+    // Edited as copies (several of the kind's values at once), written back when changed.
+    let (mut form_v, mut value_v, mut step_v) = (p.form().clone(), p.value(), p.step());
+    let (f, value, step) = (&mut form_v, &mut value_v, &mut step_v);
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Initial Count", id, "value", VarType::Integer, b, ch, |ui| { int_box(ui, ("cc-count", id), value); });
         cols[1].label(RichText::new("Step Size").color(MUTED).size(12.5));
         int_box(&mut cols[1], ("cc-step", id), step);
     });
-    let legacy = p.limit && f.count_min.is_none() && f.count_max.is_none();
-    let (mut min, mut max) = if legacy { (Some(p.min), Some(p.max)) } else { (f.count_min, f.count_max) };
+    let legacy = p.limit() && f.count_min.is_none() && f.count_max.is_none();
+    let (mut min, mut max) = if legacy { (Some(p.min()), Some(p.max())) } else { (f.count_min, f.count_max) };
     let before = (min, max);
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Minimum", id, "count_min", VarType::Integer, b, ch, |ui| optional_box(ui, ("cc-min", id), &mut min));
         crate::bindings::row_keyed(&mut cols[1], "Maximum", id, "count_max", VarType::Integer, b, ch, |ui| optional_box(ui, ("cc-max", id), &mut max));
     });
-    if (min, max) != before { f.count_min = min; f.count_max = max; p.limit = false; }
+    if (min, max) != before { f.count_min = min; f.count_max = max; *p.limit_mut() = false; }
+    if form_v != *p.form() { *p.form_mut() = form_v; }
+    if value_v != p.value() { *p.value_mut() = value_v; }
+    if step_v != p.step() { *p.step_mut() = step_v; }
 }
 
 /// "Style Properties": each icon ⚙ (clearable) with Icon Size ⚙ | Icon Color ⚙, then Disabled Icon Color ⚙.
@@ -161,7 +165,7 @@ fn style_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !sub_section(ui, ctx.query, "Style Properties") { return; }
     let (id, theme, custom_icons) = (ctx.id, ctx.theme, ctx.custom_icons);
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
-    let f = &mut *ctx.props.form;
+    let f = ctx.props.form_mut();
     for (title, icon, color, salt, icon_key, color_key) in [("Decrement Icon", &mut f.decrement_icon, &mut f.decrement_color, "dec", "decrement_icon", "decrement_color"), ("Increment Icon", &mut f.increment_icon, &mut f.increment_color, "inc", "increment_icon", "increment_color")] {
         crate::bindings::row_keyed(ui, title, id, icon_key, VarType::String, b, ch, |ui| { crate::icon_picker::button_clearable(ui, ("cc-icon", salt, id), icon, custom_icons); });
         let size = &mut f.control_icon_size;
@@ -197,17 +201,17 @@ fn int_box(ui: &mut Ui, id: impl std::hash::Hash, value: &mut f32) -> bool {
 /// colours, the text style, the content padding), then `),`.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let f = &p.form;
+    let f = p.form();
     let bound = |key: &str| crate::bindings::dart_value(g.project, p, key);
-    let count = bound("value").map(|v| format!("({v}).toInt()")).unwrap_or_else(|| format!("(_ffValues['{}'] as int?) ?? {}", n.id, p.value as i64));
+    let count = bound("value").map(|v| format!("({v}).toInt()")).unwrap_or_else(|| format!("(_ffValues['{}'] as int?) ?? {}", n.id, p.value() as i64));
     let (head, body) = value::on_changed(g, n, "c");
     // Minimum / Maximum, or their variables, or the older projects' limits.
-    let minimum = bound("count_min").or_else(|| f.count_min.or(p.limit.then_some(p.min)).map(|v| (v as i64).to_string()));
-    let maximum = bound("count_max").or_else(|| f.count_max.or(p.limit.then_some(p.max)).map(|v| (v as i64).to_string()));
+    let minimum = bound("count_min").or_else(|| f.count_min.or(p.limit().then_some(p.min())).map(|v| (v as i64).to_string()));
+    let maximum = bound("count_max").or_else(|| f.count_max.or(p.limit().then_some(p.max())).map(|v| (v as i64).to_string()));
     let mut counter = Call::new("FlutterFlowCountController").one_line()
         .arg("count", count)
         .arg_callback("updateCount", head, body)
-        .arg("stepSize", (p.step.max(1.0) as i64).to_string());
+        .arg("stepSize", (p.step().max(1.0) as i64).to_string());
     if let Some(v) = minimum { counter = counter.arg("minimum", v); }
     if let Some(v) = maximum { counter = counter.arg("maximum", v); }
     let counter = counter
@@ -218,26 +222,26 @@ pub fn code(g: &Gen, n: &Node) -> Call {
         .arg("decrementColor", g.bound_color(p, "decrement_color", &f.decrement_color))
         .arg("incrementColor", g.bound_color(p, "increment_color", &f.increment_color))
         .arg("disabledColor", g.bound_color(p, "disabled_icon_color", &f.disabled_icon_color))
-        .arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Title Large" } else { &p.style }))
+        .arg("textStyle", g.text_style_code(p, if p.style().is_empty() { "Title Large" } else { p.style() }))
         // Count Text Style's Text Align and Text Overflow Replacement, on the count's Text.
-        .arg_if(p.text_align != TextAlignment::Start, "textAlign", || format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::End => "end", _ => "justify" }))
-        .arg_if(p.text_overflow.is_some(), "overflow", || p.text_overflow.map(|m| m.dart()).unwrap_or_default().to_string())
+        .arg_if(p.text_align() != TextAlignment::Start, "textAlign", || format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::End => "end", _ => "justify" }))
+        .arg_if(p.text_overflow().is_some(), "overflow", || p.text_overflow().map(|m| m.dart()).unwrap_or_default().to_string())
         .arg("contentPadding", edge(&f.content_padding));
     // Container Properties (right/strips/counterbutton): the box around the controller, Border Color and Elevation
     // from their variables when they have some.
-    let fill = if p.fill == ColorRef::None { color(&ColorRef::theme("Secondary Background")) } else { g.bound_color(p, "fill", &p.fill) };
-    let border = if p.border_color == ColorRef::None && !p.bindings.contains_key("border_color") { "Colors.transparent".to_string() } else { g.bound_color(p, "border_color", &p.border_color) };
+    let fill = if *p.fill() == ColorRef::None { color(&ColorRef::theme("Secondary Background")) } else { g.bound_color(p, "fill", p.fill()) };
+    let border = if *p.border_color() == ColorRef::None && !p.bindings.contains_key("border_color") { "Colors.transparent".to_string() } else { g.bound_color(p, "border_color", p.border_color()) };
     let shadow = match crate::bindings::dart_value(g.project, p, "elevation") {
         Some(_) => {
-            let e = g.number(p, "elevation", p.elevation);
+            let e = g.number(p, "elevation", p.elevation());
             Some(format!("[BoxShadow(blurRadius: {e} * 2, color: Color(0x33000000), offset: Offset(0, {e}))]"))
         }
-        None => (p.elevation > 0.0).then(|| format!("[BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0, {:.1}))]", p.elevation * 2.0, p.elevation)),
+        None => (p.elevation() > 0.0).then(|| format!("[BoxShadow(blurRadius: {:.1}, color: Color(0x33000000), offset: Offset(0, {:.1}))]", p.elevation() * 2.0, p.elevation())),
     };
     let decoration = Call::new("BoxDecoration")
         .arg("color", fill)
-        .arg("borderRadius", format!("BorderRadius.circular({:.1})", p.radius))
-        .arg("border", format!("Border.all(color: {border}, width: {:.1})", p.border_width))
+        .arg("borderRadius", format!("BorderRadius.circular({:.1})", p.radius()))
+        .arg("border", format!("Border.all(color: {border}, width: {:.1})", p.border_width()))
         .arg_if(shadow.is_some(), "boxShadow", || shadow.clone().unwrap_or_default());
     Call::new("Container")
         .inline(format!("width: {}", g.dimension(p, "width", p.width_mode, p.width).unwrap_or("120.0".into())))
@@ -278,7 +282,7 @@ mod tests {
             "borderWidth": 1.5, "borderRadius": 12, "elevation": 3 });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.step, n.props.form.count_min, n.props.radius), (2.0, Some(1.0), 12.0));
+        assert_eq!((n.props.step(), n.props.form().count_min, n.props.radius()), (2.0, Some(1.0), 12.0));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("            Container(width: 120.0, height: 40.0, decoration: BoxDecoration(color: FlutterFlowTheme.of(context).secondaryBackground, borderRadius: BorderRadius.circular(12.0), border: Border.all(color: FlutterFlowTheme.of(context).primary, width: 1.5), boxShadow: [BoxShadow(blurRadius: 6.0, color: Color(0x33000000), offset: Offset(0, 3.0))]), child:\n              FlutterFlowCountController(count: (_ffValues['{id}'] as int?) ?? 3, updateCount: (c) async {{\nsafeSetState(() {{ _ffValues['{id}'] = c; }});\n}}, stepSize: 2, minimum: 1, maximum: 9, decrementIcon: Icons.arrow_back, incrementIcon: Icons.arrow_forward, iconSize: 18.0, decrementColor: Color(0xFFFF5722), incrementColor: FlutterFlowTheme.of(context).secondary, disabledColor: Colors.transparent, textStyle: FlutterFlowTheme.of(context).titleMedium.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0, fontWeight: FontWeight.w600), contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 2.0, 8.0, 2.0)),\n            ),\n");
         assert!(code.contains(&expected), "{code}");
@@ -309,8 +313,8 @@ mod tests {
     #[test]
     fn the_counts_text_align_and_overflow_are_exported() {
         let mut counter = Node::new(Kind::CountController);
-        counter.props.text_align = crate::model::TextAlignment::Center;
-        counter.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis);
+        *counter.props.text_align_mut() = crate::model::TextAlignment::Center;
+        *counter.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis);
         let (code, widgets) = bug_code(vec![counter]);
         assert!(code.contains("textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,"), "{code}");
         assert!(widgets.contains("Text('$count', style: widget.textStyle, textAlign: widget.textAlign, overflow: widget.overflow)"), "{widgets}");
@@ -325,7 +329,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::forms::{self as f, Dart};
     let d = Dart::parse(&code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
     let counter = d.child().unwrap_or_default();
-    let count = f::rt_val(cx, n).and_then(|v| v.num).unwrap_or(n.props.value) as i64;
+    let count = f::rt_val(cx, n).and_then(|v| v.num).unwrap_or(n.props.value()) as i64;
     let icon = counter.num("iconSize").unwrap_or(24.0);
     let size = f::icon_button_size(cx, icon);
     let minus = f::painted_leaf(cx, n, size, 0, "IconButton");
@@ -349,7 +353,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 
 /// The decrement (part 0) or increment (part 1) icon of a CountController, centred in its IconButton.
 pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) {
-    let f = &n.props.form;
+    let f = n.props.form();
     let (name, color) = if part == 0 { (&f.decrement_icon, &f.decrement_color) } else { (&f.increment_icon, &f.increment_color) };
     let size = f.control_icon_size.max(1.0) * r.s;
     let at = egui::Rect::from_center_size(rect.center(), egui::vec2(size, size));

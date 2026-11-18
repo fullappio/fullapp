@@ -43,18 +43,18 @@ pub static LIST_TILE: WidgetSpec = WidgetSpec {
 const DENSITIES: &[(&str, &str)] = &[("Standard", "standard"), ("Dense", "compact")];
 
 const ACTIVE_COLOR: PropSpec = PropSpec { name: "activeColor", label: "Checked Color", ty: PropType::Color, optional: true, help: "the box's fill when checked", binding: Some("color"), fields: &["color"],
-    get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("activeColor", v)?; Ok(()) } };
+    get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("activeColor", v)?; Ok(()) } };
 // Not `color`: the stored `color` is this widget's checked colour (activeColor).
 const BORDER_COLOR: PropSpec = PropSpec { name: "borderColor", label: "Check Border Color", ty: PropType::Color, optional: true, help: "the box's outline (Flutter's side); Unchecked Color on the list tile",
     binding: Some("check_border"), fields: &["form.check_border_color"],
-    get: |p| color_value(&p.form.check_border_color), set: |p, v| { p.form.check_border_color = color_from("borderColor", v)?; Ok(()) } };
+    get: |p| color_value(&p.form().check_border_color), set: |p, v| { p.form_mut().check_border_color = color_from("borderColor", v)?; Ok(()) } };
 const CHECK_COLOR: PropSpec = PropSpec { name: "checkColor", label: "Check Color", ty: PropType::Color, optional: true, help: "the tick's colour", binding: Some("check_color"), fields: &["form.check_color"],
-    get: |p| color_value(&p.form.check_color), set: |p, v| { p.form.check_color = color_from("checkColor", v)?; Ok(()) } };
+    get: |p| color_value(&p.form().check_color), set: |p, v| { p.form_mut().check_color = color_from("checkColor", v)?; Ok(()) } };
 // Not `circular`: the stored `circular` is a ProgressBar's.
 const CIRCULAR_CHECK: PropSpec = PropSpec { name: "circularCheck", label: "Circular Check", ty: PropType::Bool, optional: false, help: "a round box (CircleBorder) instead of the radius", binding: None, fields: &["form.circular_check"],
-    get: |p| json!(p.form.circular_check), set: |p, v| { p.form.circular_check = from("circularCheck", v)?; Ok(()) } };
+    get: |p| json!(p.form().circular_check), set: |p, v| { p.form_mut().circular_check = from("circularCheck", v)?; Ok(()) } };
 const VISUAL_DENSITY: PropSpec = PropSpec { name: "visualDensity", label: "Density", ty: PropType::Choice(&["standard", "compact"]), optional: false, help: "", binding: None, fields: &["form.density"],
-    get: |p| choice_value(DENSITIES, &p.form.density), set: |p, v| { p.form.density = choice_from("visualDensity", DENSITIES, v)?; Ok(()) } };
+    get: |p| choice_value(DENSITIES, &p.form().density), set: |p, v| { p.form_mut().density = choice_from("visualDensity", DENSITIES, v)?; Ok(()) } };
 
 static PROPS: [PropSpec; 10] = [
     toggle::initial_value("Checkbox Initial Value"),
@@ -147,12 +147,12 @@ fn check_corners(p: &Props) -> [f32; 4] {
     p.spec.get("check_radii").and_then(|s| {
         let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
-    }).unwrap_or([p.form.check_radius; 4])
+    }).unwrap_or([p.form().check_radius; 4])
 }
 
 /// Keep the corners: Border Radius the top left one, spec "check_radii" all four while they differ.
 fn set_check_corners(p: &mut Props, r: [f32; 4]) {
-    p.form.check_radius = r[0];
+    p.form_mut().check_radius = r[0];
     if r.iter().all(|v| *v == r[0]) { p.spec.remove("check_radii"); } else { p.spec.insert("check_radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3])); }
 }
 
@@ -164,9 +164,9 @@ fn density(f: &crate::model::FormExtras) -> &'static str {
 /// WidgetStateProperty with Disable Options' colour), outline, shape and density.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let f = &p.form;
+    let f = p.form();
     let (head, body) = toggle::on_changed(g, n);
-    let active = g.bound_color(p, "color", &p.color);
+    let active = g.bound_color(p, "color", p.color());
     // Each corner (they differ, or one comes from a variable), else every corner or its variable.
     let corners = check_corners(p);
     let k = crate::right::RADIUS_KEYS;
@@ -194,9 +194,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 /// `form.check_radius` is unused), density and, with Disable Options' colour, its fill.
 pub fn tile_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let f = &p.form;
+    let f = p.form();
     list_tile::code(g, n, "CheckboxListTile", |c| {
-        let active = g.bound_color(p, "color", &p.color);
+        let active = g.bound_color(p, "color", p.color());
         c.arg("activeColor", active.clone())
             .arg("checkColor", g.bound_color(p, "check_color", &f.check_color))
             .arg("side", format!("BorderSide(width: 2, color: {})", g.bound_color(p, "check_border", &f.check_border_color)))
@@ -233,8 +233,8 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, part: u8, rect: egui::Rect) 
     if part != 0 {
         return list_tile::paint(r, n, part, rect);
     }
-    let on = r.rt(n.id).and_then(|v| v.on).unwrap_or(p.checked);
-    r.draw_check_with(rect.center(), on, r.preview_disabled(p, 0).unwrap_or_else(|| r.color(&p.color)), Some(&p.form));
+    let on = r.rt(n.id).and_then(|v| v.on).unwrap_or(p.checked());
+    r.draw_check_with(rect.center(), on, r.preview_disabled(p, 0).unwrap_or_else(|| r.color(p.color())), Some(p.form()));
 }
 
 #[cfg(test)]
@@ -277,7 +277,7 @@ mod tests {
             "visualDensity": "standard", "disableOptions": true, "disabledCheckColor": "Alternate" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.checked, n.props.form.density.as_str(), n.props.form.check_radius), (false, "Standard", 6.0));
+        assert_eq!((n.props.checked(), n.props.form().density.as_str(), n.props.form().check_radius), (false, "Standard", 6.0));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("Checkbox(value: (_ffValues['{id}'] as bool? ?? false), onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}}, activeColor: Color(0xFFFF5722), fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? FlutterFlowTheme.of(context).alternate : states.contains(WidgetState.selected) ? Color(0xFFFF5722) : null), checkColor: FlutterFlowTheme.of(context).primaryText, side: BorderSide(width: 2, color: FlutterFlowTheme.of(context).secondary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)), visualDensity: VisualDensity.standard, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),");
         assert!(code.contains(&expected), "{code}");
@@ -296,7 +296,7 @@ mod tests {
             "circularCheck": false, "borderRadius": { "topLeft": 4, "bottomRight": 4 }, "contentPadding": null, "dense": true, "controlAffinity": "leading" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.list_tile.radius, n.props.list_tile.leading, n.props.list_tile.title.style.as_str()), (Some([4.0, 0.0, 0.0, 4.0]), true, "Title Large"));
+        assert_eq!((n.props.list_tile().radius, n.props.list_tile().leading, n.props.list_tile().title.style.as_str()), (Some([4.0, 0.0, 0.0, 4.0]), true, "Title Large"));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("            Material(color: Colors.transparent, child:\n            CheckboxListTile(\n              value: (_ffValues['{id}'] as bool? ?? true),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              title: Text('Accept', style: FlutterFlowTheme.of(context).titleLarge.override(color: FlutterFlowTheme.of(context).primary, fontSize: 18.0), textAlign: TextAlign.center, overflow: TextOverflow.fade),\n              activeColor: FlutterFlowTheme.of(context).primary,\n              checkColor: FlutterFlowTheme.of(context).info,\n              side: BorderSide(width: 2, color: FlutterFlowTheme.of(context).alternate),\n              visualDensity: VisualDensity.compact,\n              dense: true,\n              controlAffinity: ListTileControlAffinity.leading,\n              shape: RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(4.0), topRight: Radius.circular(0.0), bottomLeft: Radius.circular(0.0), bottomRight: Radius.circular(4.0))),\n            )),\n");
         assert!(code.contains(&expected), "{code}");
@@ -314,9 +314,9 @@ mod tests {
         let mut p = Project::blank("CheckboxListTile");
         let plain = Node::new(Kind::CheckboxListTile);
         let mut circular = Node::new(Kind::CheckboxListTile);
-        circular.props.form.circular_check = true;
+        circular.props.form_mut().circular_check = true;
         let mut radius = Node::new(Kind::CheckboxListTile);
-        radius.props.form.check_radius = 9.0;
+        radius.props.form_mut().check_radius = 9.0;
         let id = plain.id;
         p.pages[0].root.children = vec![plain, circular, radius];
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;

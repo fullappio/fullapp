@@ -57,16 +57,26 @@ pub(crate) static ROWS: &[R] = &[
 const BORDER_TYPES: &[(&str, &str)] = &[("Outline", "outline"), ("Underline", "underline"), ("None", "none")];
 
 macro_rules! color_prop {
-    ($name:literal, $label:literal, $binding:literal, $help:literal, $($field:ident).+) => {
-        PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: Some($binding), fields: &[stringify!($($field).+)],
-            get: |p| color_value(&p.$($field).+), set: |p, v| { p.$($field).+ = color_from($name, v)?; Ok(()) } }
+    ($name:literal, $label:literal, $binding:literal, $help:literal, $top:ident / $top_mut:ident) => {
+        PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: Some($binding), fields: &[stringify!($top)],
+            get: |p| color_value(p.$top()), set: |p, v| { *p.$top_mut() = color_from($name, v)?; Ok(()) } }
+    };
+    ($name:literal, $label:literal, $binding:literal, $help:literal, $top:ident / $top_mut:ident . $sub:ident) => {
+        PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: Some($binding),
+            fields: &[concat!(stringify!($top), ".", stringify!($sub))],
+            get: |p| color_value(&p.$top().$sub), set: |p, v| { p.$top_mut().$sub = color_from($name, v)?; Ok(()) } }
     };
 }
 
 macro_rules! bool_prop {
-    ($name:literal, $label:literal, $help:literal, $($field:ident).+) => {
-        PropSpec { name: $name, label: $label, ty: PropType::Bool, optional: false, help: $help, binding: None, fields: &[stringify!($($field).+)],
-            get: |p| json!(p.$($field).+), set: |p, v| { p.$($field).+ = from($name, v)?; Ok(()) } }
+    ($name:literal, $label:literal, $help:literal, $top:ident / $top_mut:ident) => {
+        PropSpec { name: $name, label: $label, ty: PropType::Bool, optional: false, help: $help, binding: None, fields: &[stringify!($top)],
+            get: |p| json!(p.$top()), set: |p, v| { *p.$top_mut() = from($name, v)?; Ok(()) } }
+    };
+    ($name:literal, $label:literal, $help:literal, $top:ident / $top_mut:ident . $sub:ident) => {
+        PropSpec { name: $name, label: $label, ty: PropType::Bool, optional: false, help: $help, binding: None,
+            fields: &[concat!(stringify!($top), ".", stringify!($sub))],
+            get: |p| json!(p.$top().$sub), set: |p, v| { p.$top_mut().$sub = from($name, v)?; Ok(()) } }
     };
 }
 
@@ -75,7 +85,7 @@ static PROPS: [PropSpec; 45] = [
     PropSpec { name: "initialValue", label: "Initial Value", ty: PropType::Text, optional: false,
         help: "Flutter's initialValue: the text at the start, until the person types (the page keeps it); its ⚙ is binding \"value\"",
         binding: Some("value"), fields: &["text_field.initial_value"],
-        get: |p| json!(p.text_field.initial_value), set: |p, v| { p.text_field.initial_value = from("initialValue", v)?; Ok(()) } },
+        get: |p| json!(p.text_field().initial_value), set: |p, v| { p.text_field_mut().initial_value = from("initialValue", v)?; Ok(()) } },
     PropSpec { help: "a theme text style; empty for Body Medium", ..THEME_STYLE },
     FONT_FAMILY,
     FONT_WEIGHT,
@@ -92,15 +102,15 @@ static PROPS: [PropSpec; 45] = [
     SHADOWS,
     // Not `label`: the stored `label` is the field it is kept in, under the name Flutter's InputDecoration gives it.
     PropSpec { name: "labelText", label: "Label Text", ty: PropType::Text, optional: false, help: "InputDecoration's labelText (binding \"label\": no ⚙ in the panel)", binding: Some("label"),
-        fields: &["label"], get: |p| json!(p.label), set: |p, v| { p.label = from("labelText", v)?; Ok(()) } },
-    bool_prop!("alignLabelWithHint", "Align Label With Hint", "", text_field.align_label_with_hint),
+        fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("labelText", v)?; Ok(()) } },
+    bool_prop!("alignLabelWithHint", "Align Label With Hint", "", text_field/text_field_mut.align_label_with_hint),
     spec_prop!("customLabelStyle", "Custom Label Style", PropType::Bool, SpecValue::Bool, "label.custom", None, "labelStyle from the three props below while on; null: off (Label Medium)"),
     spec_prop!("labelThemeStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "label.style", None, "with customLabelStyle: a theme text style; null: Label Medium"),
     spec_prop!("labelFontSize", "Font Size", PropType::Number, SpecValue::Number, "label.size", Some("label.size"), "with customLabelStyle; null or \"\": the style's"),
     spec_prop!("labelColor", "Text Color", PropType::Color, SpecValue::Color, "label.color", Some("label.color"), "with customLabelStyle; null or \"\": the style's"),
     // Not `hint`: the stored `hint` is the field it is kept in.
     PropSpec { name: "hintText", label: "Hint Text", ty: PropType::Text, optional: false, help: "InputDecoration's hintText, shown while empty; \"\" for none", binding: Some("hint"),
-        fields: &["hint"], get: |p| json!(p.hint), set: |p, v| { p.hint = from("hintText", v)?; Ok(()) } },
+        fields: &["hint"], get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) } },
     spec_prop!("customHintStyle", "Custom Hint Style", PropType::Bool, SpecValue::Bool, "hint.custom", None, "hintStyle from the three props below while on; null: off"),
     spec_prop!("hintThemeStyle", "Theme Text Style", PropType::Text, SpecValue::Text, "hint.style", None, "with customHintStyle: a theme text style; null: Label Medium"),
     spec_prop!("hintFontSize", "Font Size", PropType::Number, SpecValue::Number, "hint.size", Some("hint.size"), "with customHintStyle; null or \"\": the style's"),
@@ -111,32 +121,32 @@ static PROPS: [PropSpec; 45] = [
     spec_prop!("errorColor", "Text Color", PropType::Color, SpecValue::Color, "error.color", Some("error.color"), "with customErrorStyle; null: Error; \"\": the style's"),
     PropSpec { name: "borderType", label: "Input Border Type", ty: PropType::Choice(&["outline", "underline", "none"]), optional: true,
         help: "the enabled, focused and error borders: OutlineInputBorder, UnderlineInputBorder or InputBorder.none; null: outline", binding: None, fields: &["text_field.border_type"],
-        get: |p| if p.text_field.border_type.is_empty() { Value::Null } else { choice_value(BORDER_TYPES, &p.text_field.border_type) },
+        get: |p| if p.text_field().border_type.is_empty() { Value::Null } else { choice_value(BORDER_TYPES, &p.text_field().border_type) },
         set: |p, v| {
-            p.text_field.border_type = if v.is_null() { String::new() } else { choice_from("borderType", BORDER_TYPES, v)? };
+            p.text_field_mut().border_type = if v.is_null() { String::new() } else { choice_from("borderType", BORDER_TYPES, v)? };
             Ok(())
         } },
     PropSpec { name: "filled", label: "Filled", ty: PropType::Bool, optional: false, help: "the field is filled with fillColor", binding: None, fields: &["text_field.not_filled"],
-        get: |p| json!(!p.text_field.not_filled), set: |p, v| { p.text_field.not_filled = !from::<bool>("filled", v)?; Ok(()) } },
-    color_prop!("borderColor", "Border Color", "border_color", "the enabled border's colour", border_color),
-    color_prop!("fillColor", "Fill Color", "fill", "with filled", fill),
-    color_prop!("focusBorderColor", "Focus Border Color", "focus_border_color", "the focused border's colour; null: Primary (its binding is read only while a colour is set)", text_field.focus_border_color),
-    color_prop!("errorBorderColor", "Error Border Color", "error_border_color", "the error and focused error borders' colour; null: none written", text_field.error_border_color),
+        get: |p| json!(!p.text_field().not_filled), set: |p, v| { p.text_field_mut().not_filled = !from::<bool>("filled", v)?; Ok(()) } },
+    color_prop!("borderColor", "Border Color", "border_color", "the enabled border's colour", border_color/border_color_mut),
+    color_prop!("fillColor", "Fill Color", "fill", "with filled", fill/fill_mut),
+    color_prop!("focusBorderColor", "Focus Border Color", "focus_border_color", "the focused border's colour; null: Primary (its binding is read only while a colour is set)", text_field/text_field_mut.focus_border_color),
+    color_prop!("errorBorderColor", "Error Border Color", "error_border_color", "the error and focused error borders' colour; null: none written", text_field/text_field_mut.error_border_color),
     PropSpec { name: "borderWidth", label: "Border Width", ty: PropType::Number, optional: false, help: "every border's width", binding: Some("border_width"), fields: &["border_width"],
-        get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("borderWidth", v)?; Ok(()) } },
+        get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("borderWidth", v)?; Ok(()) } },
     PropSpec { name: "borderRadius", label: "Border Radius", ty: PropType::Number, optional: false, help: "every border's radius", binding: Some("radius"), fields: &["radius"],
-        get: |p| json!(p.radius), set: |p, v| { p.radius = from("borderRadius", v)?; Ok(()) } },
-    color_prop!("hoverColor", "Hover Color", "hover_color", "null: none written", text_field.hover_color),
+        get: |p| json!(p.radius()), set: |p, v| { *p.radius_mut() = from("borderRadius", v)?; Ok(()) } },
+    color_prop!("hoverColor", "Hover Color", "hover_color", "null: none written", text_field/text_field_mut.hover_color),
     PropSpec { name: "contentPadding", label: "Content Padding", ty: PropType::Object, optional: false, help: "[start, top, end, bottom]; all 0 keeps Flutter's", binding: None,
         fields: &["text_field.content_padding"],
-        get: |p| json!(p.text_field.content_padding), set: |p, v| { p.text_field.content_padding = from("contentPadding", v)?; Ok(()) } },
-    bool_prop!("isDense", "Dense", "", text_field.dense),
+        get: |p| json!(p.text_field().content_padding), set: |p, v| { p.text_field_mut().content_padding = from("contentPadding", v)?; Ok(()) } },
+    bool_prop!("isDense", "Dense", "", text_field/text_field_mut.dense),
     PropSpec { name: "prefixIcon", label: "Prefix Icon", ty: PropType::Text, optional: false, help: "a Material icon name; \"\" or \"star\" (a new field's) for none", binding: None,
-        fields: &["icon"], get: |p| json!(p.icon), set: |p, v| { p.icon = from("prefixIcon", v)?; Ok(()) } },
+        fields: &["icon"], get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("prefixIcon", v)?; Ok(()) } },
     // Not `obscure`: the stored field it is kept in.
-    bool_prop!("obscureText", "Password Field", "a password: the text is hidden", obscure),
-    bool_prop!("showPasswordToggle", "Toggle Hide Password Icon", "with obscureText: an eye icon (suffixIcon) shows or hides the text", password_toggle),
-    bool_prop!("passwordIconAllowKeyboardTraversal", "Allow Keyboard Traversal", "with showPasswordToggle: the eye icon can take keyboard focus (and then a focus border)", password_icon_traversal),
+    bool_prop!("obscureText", "Password Field", "a password: the text is hidden", obscure/obscure_mut),
+    bool_prop!("showPasswordToggle", "Toggle Hide Password Icon", "with obscureText: an eye icon (suffixIcon) shows or hides the text", password_toggle/password_toggle_mut),
+    bool_prop!("passwordIconAllowKeyboardTraversal", "Allow Keyboard Traversal", "with showPasswordToggle: the eye icon can take keyboard focus (and then a focus border)", password_icon_traversal/password_icon_traversal_mut),
 ];
 
 /// Width and Min / Max Lines in an untitled group before the panel (tf-0.png), drawn by right.rs.
@@ -202,7 +212,7 @@ fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme, choices, tokens) = (ctx.kind, ctx.id, ctx.theme, ctx.choices, ctx.spacing_tokens);
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
-    let tf = &mut *p.text_field;
+    let tf = p.text_field_mut();
     ui.label(RichText::new("Input Border Type").color(MUTED).size(12.5));
     let shown = if tf.border_type.is_empty() { "Outline".to_string() } else { tf.border_type.clone() };
     dropdown(ui, &shown, |ui| {
@@ -211,10 +221,10 @@ fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let mut filled = !tf.not_filled;
     if switch_line(ui, "Filled", false, &mut filled).changed() { tf.not_filled = !filled; }
     ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Border Color", k, id, bindings, choices, |ui| color_chip(ui, ("tfb", id), &mut p.border_color, theme, ColorRef::None));
-        crate::bindings::row(&mut cols[1], "Fill Color", k, id, bindings, choices, |ui| color_chip(ui, ("tff", id), &mut p.fill, theme, ColorRef::None));
+        crate::bindings::row(&mut cols[0], "Border Color", k, id, bindings, choices, |ui| color_chip(ui, ("tfb", id), p.border_color_mut(), theme, ColorRef::None));
+        crate::bindings::row(&mut cols[1], "Fill Color", k, id, bindings, choices, |ui| color_chip(ui, ("tff", id), p.fill_mut(), theme, ColorRef::None));
     });
-    let tf = &mut *p.text_field;
+    let tf = p.text_field_mut();
     ui.columns(2, |cols| {
         cols[0].label(RichText::new("Focus Border Color").color(MUTED).size(12.5));
         color_chip(&mut cols[0], ("tffb", id), &mut tf.focus_border_color, theme, ColorRef::None);
@@ -224,10 +234,10 @@ fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         color_chip(&mut cols[0], ("tfeb", id), &mut tf.error_border_color, theme, ColorRef::None);
     });
     ui.columns(2, |cols| {
-        crate::bindings::row(&mut cols[0], "Border Width", k, id, bindings, choices, |ui| { number_box(ui, ("tf-border-width", id), &mut p.border_width); });
-        crate::bindings::row(&mut cols[1], "Border Radius", k, id, bindings, choices, |ui| { number_box(ui, ("tf-radius", id), &mut p.radius); });
+        crate::bindings::row(&mut cols[0], "Border Width", k, id, bindings, choices, |ui| { number_box(ui, ("tf-border-width", id), p.border_width_mut()); });
+        crate::bindings::row(&mut cols[1], "Border Radius", k, id, bindings, choices, |ui| { number_box(ui, ("tf-radius", id), p.radius_mut()); });
     });
-    let tf = &mut *p.text_field;
+    let tf = p.text_field_mut();
     ui.columns(2, |cols| {
         cols[0].label(RichText::new("Hover Color").color(MUTED).size(12.5));
         color_chip(&mut cols[0], ("tfh", id), &mut tf.hover_color, theme, ColorRef::None);
@@ -240,16 +250,16 @@ fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// "Remove Icon" under the picker while an icon is chosen ("star", a new field's, included).
 fn remove_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    if !p.icon.is_empty() && crate::settings_ui::add_animated(ui, "Remove Icon", true).clicked() { p.icon.clear(); }
+    if !p.icon().is_empty() && crate::settings_ui::add_animated(ui, "Remove Icon", true).clicked() { p.icon_mut().clear(); }
 }
 
 /// "Password Field", then "Toggle Hide Password Icon" and its "Allow Keyboard Traversal", among the Additional
 /// Properties before Show Clear Field Icon (right/strips/textfield; crate::inspector::advanced_ui).
 pub fn password_rows(ui: &mut Ui, p: &mut Props) {
-    crate::inspector::toggle(ui, "Password Field", &mut p.obscure);
-    if p.obscure {
-        crate::inspector::toggle(ui, "Toggle Hide Password Icon", &mut p.password_toggle);
-        if p.password_toggle { crate::inspector::toggle(ui, "Allow Keyboard Traversal", &mut p.password_icon_traversal); }
+    crate::inspector::toggle(ui, "Password Field", p.obscure_mut());
+    if p.obscure() {
+        crate::inspector::toggle(ui, "Toggle Hide Password Icon", p.password_toggle_mut());
+        if p.password_toggle() { crate::inspector::toggle(ui, "Allow Keyboard Traversal", p.password_icon_traversal_mut()); }
     }
 }
 
@@ -265,23 +275,23 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     }
     // The eye icon flips a visibility flag.
     let visible = format!("(_ffValues['{}_visibility'] as bool? ?? false)", n.id);
-    let eye = p.obscure && p.password_toggle;
+    let eye = p.obscure() && p.password_toggle();
     let changed = g.callback_body(n, &[Trigger::OnChanged, Trigger::OnSelected, Trigger::OnToggledOn, Trigger::OnToggledOff], "v");
-    let base = if p.style.is_empty() { "Body Medium".to_string() } else { p.style.clone() };
-    let align = match p.text_align {
+    let base = if p.style().is_empty() { "Body Medium".to_string() } else { p.style().clone() };
+    let align = match p.text_align() {
         TextAlignment::Center => Some("TextAlign.center"),
         TextAlignment::End => Some("TextAlign.end"),
         TextAlignment::Justify => Some("TextAlign.justify"),
         TextAlignment::Start => None,
     };
     // Initial Value, or its variable (⚙ "value").
-    let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(&p.text_field.initial_value));
+    let initial = crate::bindings::dart_value(g.project, p, "value").unwrap_or_else(|| dart_str(&p.text_field().initial_value));
     // A field an action clears, sets or resets: its key follows the value (crate::action_exports).
     let field = call.arg_if(crate::action_exports::text_field_is_reset(g.project, n.id), "key", || format!("ValueKey('{}-${{_ffValues['{}#'] ?? 0}}')", n.id, n.id))
         .arg("initialValue", format!("(_ffValues['{}'] ?? {initial}).toString()", n.id))
         .arg("focusNode", format!("_ffFocus['{}']", n.id))
         .arg_callback("onChanged", "(v) async {".into(), changed.lines().map(String::from).collect())
-        .arg("obscureText", if eye { format!("!{visible}") } else { p.obscure.to_string() })
+        .arg("obscureText", if eye { format!("!{visible}") } else { p.obscure().to_string() })
         .arg_call("decoration", decoration(g, n, eye.then_some(visible.as_str())))
         .arg("style", g.text_style_code(p, &base))
         .arg_if(align.is_some(), "textAlign", || align.unwrap_or_default().to_string());
@@ -298,7 +308,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
     use crate::widget_specs as ws;
     let p = &n.props;
     let k = n.kind;
-    let tf = &p.text_field;
+    let tf = p.text_field();
     let mut call = Call::new("InputDecoration");
     if let Some(visible) = visible {
         let flip = format!("() async {{ safeSetState(() => _ffValues['{}_visibility'] = !{visible}); }}", n.id);
@@ -306,7 +316,7 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         let icon = match n.inspector.focus_border.as_ref().filter(|_| crate::inspector::shows_focus_border(n)) {
             // wrapWithFocusIndicator at 0x4805f8.
             Some(focus) => Call::new("FFFocusIndicator").arg("onTap", flip).arg_block(focus_border_props(focus).into_iter().map(|line| (Some(0), line)).collect()),
-            None => Call::new("InkWell").arg("onTap", flip).arg("focusNode", format!("FocusNode(skipTraversal: !({}))", p.password_icon_traversal)),
+            None => Call::new("InkWell").arg("onTap", flip).arg("focusNode", format!("FocusNode(skipTraversal: !({}))", p.password_icon_traversal())),
         };
         call = call.arg_call("suffixIcon", icon.arg("child", eye));
     }
@@ -314,8 +324,8 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
     let label_style = if ws::on(p, k, "label.custom") { g.spec_style(p, k, "label") } else { style("Label Medium") };
     // Input Decoration Properties (right/textfield): border type, the enabled, focused and error borders, filled,
     // hover colour, content padding, dense.
-    let width = g.number(p, "border_width", p.border_width);
-    let radius = g.number(p, "radius", p.radius);
+    let width = g.number(p, "border_width", p.border_width());
+    let radius = g.number(p, "radius", p.radius());
     let border = |color: String| match tf.border_type.as_str() {
         "None" => "InputBorder.none".to_string(),
         "Underline" => format!("UnderlineInputBorder(borderSide: BorderSide(color: {color}, width: {width:.1}), borderRadius: BorderRadius.circular({radius:.1}))"),
@@ -323,12 +333,12 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
     };
     let focus = if tf.focus_border_color == ColorRef::None { "FlutterFlowTheme.of(context).primary".to_string() } else { g.bound_color(p, "focus_border_color", &tf.focus_border_color) };
     let error = (tf.error_border_color != ColorRef::None).then(|| border(g.bound_color(p, "error_border_color", &tf.error_border_color)));
-    call.arg_if(!p.label.is_empty() || p.bindings.contains_key("label"), "labelText", || g.bound_text(p, "label", &p.label))
+    call.arg_if(!p.label().is_empty() || p.bindings.contains_key("label"), "labelText", || g.bound_text(p, "label", p.label()))
         .arg("labelStyle", label_style)
         .arg_if(ws::on(p, k, "hint.custom"), "hintStyle", || g.spec_style(p, k, "hint"))
         .arg_if(ws::on(p, k, "error.custom"), "errorStyle", || g.spec_style(p, k, "error"))
-        .arg_if(!p.hint.is_empty() || p.bindings.contains_key("hint"), "hintText", || g.bound_text(p, "hint", &p.hint))
-        .arg("enabledBorder", border(g.bound_color(p, "border_color", &p.border_color)))
+        .arg_if(!p.hint().is_empty() || p.bindings.contains_key("hint"), "hintText", || g.bound_text(p, "hint", p.hint()))
+        .arg("enabledBorder", border(g.bound_color(p, "border_color", p.border_color())))
         .arg("focusedBorder", border(focus))
         .arg_if(error.is_some(), "errorBorder", || error.clone().unwrap_or_default())
         .arg_if(error.is_some(), "focusedErrorBorder", || error.clone().unwrap_or_default())
@@ -337,9 +347,9 @@ fn decoration(g: &Gen, n: &Node, visible: Option<&str>) -> Call {
         .arg_if(tf.dense, "isDense", || "true".into())
         .arg_if(tf.align_label_with_hint, "alignLabelWithHint", || "true".into())
         .arg("filled", (!tf.not_filled).to_string())
-        .arg("fillColor", g.bound_color(p, "fill", &p.fill))
+        .arg("fillColor", g.bound_color(p, "fill", p.fill()))
         // A new field's "star" is no icon.
-        .arg_if(!p.icon.is_empty() && p.icon != "star", "prefixIcon", || format!("Icon({})", icon(&p.icon)))
+        .arg_if(!p.icon().is_empty() && p.icon() != "star", "prefixIcon", || format!("Icon({})", icon(p.icon())))
 }
 
 /// The Additional Properties of a TextField (key, label, type, default, options "value|Label", prefix: a Dart type,
@@ -453,7 +463,7 @@ mod tests {
             "prefixIcon": "person", "obscureText": true, "showPasswordToggle": true, "passwordIconAllowKeyboardTraversal": false, "fontSize": 15, "themeStyle": "Body Large", "textAlign": "center" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.text_field.border_type.as_str(), n.props.text_field.not_filled, n.props.spec.get("label.size").map(String::as_str)), ("Underline", true, Some("12")));
+        assert_eq!((n.props.text_field().border_type.as_str(), n.props.text_field().not_filled, n.props.spec.get("label.size").map(String::as_str)), ("Underline", true, Some("12")));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("            TextFormField(\n              initialValue: (_ffValues['{id}'] ?? 'Ada').toString(),\n              focusNode: _ffFocus['{id}'],\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n              obscureText: !(_ffValues['{id}_visibility'] as bool? ?? false),\n              decoration: InputDecoration(\n                suffixIcon: InkWell(\n                  onTap: () async {{ safeSetState(() => _ffValues['{id}_visibility'] = !(_ffValues['{id}_visibility'] as bool? ?? false)); }},\n                  focusNode: FocusNode(skipTraversal: !(false)),\n                  child: Icon((_ffValues['{id}_visibility'] as bool? ?? false) ? Icons.visibility_outlined : Icons.visibility_off_outlined,),\n                ),\n                labelText: 'Name',\n                labelStyle: FlutterFlowTheme.of(context).labelMedium.override(fontSize: 12.0, color: FlutterFlowTheme.of(context).primary),\n                hintStyle: FlutterFlowTheme.of(context).bodySmall,\n                hintText: 'Your name',\n                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF5722), width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).secondary, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                focusedErrorBorder: UnderlineInputBorder(borderSide: BorderSide(color: FlutterFlowTheme.of(context).error, width: 1.0), borderRadius: BorderRadius.circular(4.0)),\n                hoverColor: Color(0x80112233),\n                contentPadding: EdgeInsetsDirectional.fromSTEB(8.0, 4.0, 8.0, 4.0),\n                isDense: true,\n                alignLabelWithHint: true,\n                filled: false,\n                fillColor: Colors.transparent,\n                prefixIcon: Icon(Icons.person),\n              ),\n              style: FlutterFlowTheme.of(context).bodyLarge.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 15.0),\n              textAlign: TextAlign.center,\n            ),\n");
         assert!(code.contains(&expected), "{code}");
@@ -509,7 +519,7 @@ mod tests {
     fn the_initial_value_variable_is_exported() {
         let mut p = bug_project();
         let mut field = Node::new(Kind::TextField);
-        field.props.text_field.initial_value = "typed".into();
+        field.props.text_field_mut().initial_value = "typed".into();
         bind(&mut field, "value", "name", "String");
         let id = field.id;
         let mut number = Node::new(Kind::TextField);
@@ -549,9 +559,9 @@ mod tests {
     fn an_empty_label_writes_no_label_text() {
         let mut p = bug_project();
         let mut field = Node::new(Kind::TextField);
-        field.props.label.clear();
+        field.props.label_mut().clear();
         let mut bound = Node::new(Kind::TextField);
-        bound.props.label.clear();
+        bound.props.label_mut().clear();
         bind(&mut bound, "label", "name", "String");
         p.pages[0].root.children = vec![field, bound];
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
@@ -567,7 +577,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let field = call.find("TextFormField").unwrap_or_default();
     let value = match f::rt_val(cx, n) {
         Some(v) => v.text.clone(),
-        None => crate::render::resolve_text(cx.project, cx.rt, &n.props.text_field.initial_value),
+        None => crate::render::resolve_text(cx.project, cx.rt, &n.props.text_field().initial_value),
     };
     // A field that failed Validate Form in the preview shows the message under it until typed in.
     let error = cx.rt.constants.get(&format!("error.{}", n.id)).cloned();

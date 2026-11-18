@@ -83,7 +83,7 @@ const fn not_exported(p: PropSpec) -> PropSpec {
 static PROPS: [PropSpec; 45] = [
     // Not `columns`: Flutter's name (the stored `columns` is where Pin Length is kept).
     PropSpec { name: "length", label: "Pin Length", ty: PropType::Integer, optional: false, help: "the number of boxes", binding: Some("columns"), fields: &["columns"],
-        get: |p| json!(p.columns), set: |p, v| { p.columns = from("length", v)?; Ok(()) } },
+        get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("length", v)?; Ok(()) } },
     spec_prop!("keyboardType", "Keyboard Type", PropType::Choice(&["number", "text", "phone", "emailAddress"]), SpecValue::Choice(KEYBOARDS), "keyboard", None, "TextInputType; null: number"),
     spec_prop!("animationType", "Animation", PropType::Choice(&["slide", "fade", "scale", "none"]), SpecValue::Choice(ANIMATIONS), "animation", None, "AnimationType; null: slide"),
     spec_prop!("animationCurve", "Animation Curve", PropType::Choice(&["unset", "linear", "ease", "easeIn", "easeOut", "easeInOut", "fastOutSlowIn", "bounceIn", "bounceOut", "elasticIn", "elasticOut"]),
@@ -143,7 +143,7 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id) = (Kind::PinCode, ctx.id);
     let p = &mut *ctx.props;
-    crate::bindings::row_keyed(ui, "Pin Length", id, "columns", VarType::Integer, ctx.bindings, ctx.choices, |ui| { number_box(ui, ("pin-length", id), &mut p.columns); });
+    crate::bindings::row_keyed(ui, "Pin Length", id, "columns", VarType::Integer, ctx.bindings, ctx.choices, |ui| { number_box(ui, ("pin-length", id), p.columns_mut()); });
     spec_ui(ui, k, id, p, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);
 }
 
@@ -182,9 +182,9 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     let (head, body) = value::on_changed(g, n, "v");
     call.arg("appContext", "context")
         .arg("focusNode", format!("_ffFocus['{}']", n.id))
-        .arg("length", g.number(p, "columns", p.columns).to_string())
+        .arg("length", g.number(p, "columns", p.columns()).to_string())
         // Pin Code Text Style (round19/code/PinCode.dart; Body Medium while unset, as the other text blocks).
-        .arg("textStyle", g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style }))
+        .arg("textStyle", g.text_style_code(p, if p.style().is_empty() { "Body Medium" } else { p.style() }))
         .arg("keyboardType", keyboard)
         .arg("animationType", format!("AnimationType.{animation}"))
         .arg_if(curve.is_some(), "animationCurve", || curve.unwrap_or_default().to_string())
@@ -248,7 +248,7 @@ mod tests {
             "errorBorderColor": "Error", "readOnly": true, "enableActiveFill": true, "showCursor": true, "cursorColor": "Primary", "fontSize": 20 });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.columns, n.props.spec.get("keyboard").map(String::as_str), n.props.spec.get("active").map(String::as_str), n.props.font_size), (4, Some("Phone"), Some("#ff5722ff"), 20.0));
+        assert_eq!((n.props.columns(), n.props.spec.get("keyboard").map(String::as_str), n.props.spec.get("active").map(String::as_str), n.props.font_size()), (4, Some("Phone"), Some("#ff5722ff"), 20.0));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = format!("            PinCodeTextField(\n              appContext: context,\n              focusNode: _ffFocus['{id}'],\n              length: 4,\n              textStyle: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 20.0),\n              keyboardType: TextInputType.phone,\n              animationType: AnimationType.fade,\n              animationCurve: Curves.easeIn,\n              animationDuration: const Duration(milliseconds: 300),\n              obscureText: true,\n              obscuringCharacter: '•',\n              blinkWhenObscuring: false,\n              blinkDuration: const Duration(milliseconds: 500),\n              autoFocus: false,\n              enablePinAutofill: false,\n              mainAxisAlignment: MainAxisAlignment.center,\n              readOnly: true,\n              useHapticFeedback: false,\n              enableActiveFill: true,\n              showCursor: true,\n              cursorColor: FlutterFlowTheme.of(context).primary,\n              errorTextSpace: 16.0,\n              pinTheme: PinTheme(shape: PinCodeFieldShape.circle, fieldHeight: 56.0, fieldWidth: 48.5, borderRadius: BorderRadius.circular(8.0), borderWidth: 1.5, activeColor: Color(0xFFFF5722), inactiveColor: FlutterFlowTheme.of(context).secondary, errorBorderColor: FlutterFlowTheme.of(context).error, activeFillColor: FlutterFlowTheme.of(context).accent1, inactiveFillColor: FlutterFlowTheme.of(context).accent1, selectedFillColor: FlutterFlowTheme.of(context).accent1, errorBorderWidth: 3.0),\n              onChanged: (v) async {{\nsafeSetState(() {{ _ffValues['{id}'] = v; }});\n}},\n            ),\n");
         assert!(code.contains(&expected), "{code}");
@@ -277,10 +277,10 @@ mod tests {
     fn the_pin_code_text_style_is_exported() {
         let plain = Node::new(Kind::PinCode);
         let mut styled = Node::new(Kind::PinCode);
-        styled.props.style = "Title Medium".into();
-        styled.props.button.font_weight = 700;
-        styled.props.italic = true;
-        styled.props.font_size = 18.0;
+        *styled.props.style_mut() = "Title Medium".into();
+        styled.props.button_mut().font_weight = 700;
+        *styled.props.italic_mut() = true;
+        *styled.props.font_size_mut() = 18.0;
         let mut bound = Node::new(Kind::PinCode);
         bind(&mut bound, "font_size", "value", "Double");
         bind(&mut bound, "color", "tint", "Color");
@@ -334,7 +334,7 @@ pub fn paint(this: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Re
         use crate::widget_specs as ws;
         let k = Kind::PinCode;
         let typed = this.rt(n.id).map(|r| r.text.clone()).unwrap_or_default();
-        let count = p.columns.max(1) as usize;
+        let count = p.columns().max(1) as usize;
         let (fw, fh) = (ws::num(p, k, "field_w").max(8.0) * s, ws::num(p, k, "field_h").max(8.0) * s);
         let bw = ws::num(p, k, "border_w").max(0.0) * s;
         let radius = CornerRadius::same((ws::num(p, k, "radius") * s).clamp(0.0, 255.0) as u8);
@@ -351,8 +351,8 @@ pub fn paint(this: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Re
             _ => (free / (count as f32 + 1.0), free / (count as f32 + 1.0)),
         };
         let background = ws::color(p, k, "background");
-        let font_px = if p.font_size > 0.0 { p.font_size } else { 20.0 } * s;
-        let text_col = if p.color == ColorRef::None { this.tc("Primary Text") } else { this.color(&p.color) };
+        let font_px = if p.font_size() > 0.0 { p.font_size() } else { 20.0 } * s;
+        let text_col = if *p.color() == ColorRef::None { this.tc("Primary Text") } else { this.color(p.color()) };
         for i in 0..count {
             let r = Rect::from_min_size(pos2(rect.left() + start.max(0.0) + i as f32 * (fw + gap), rect.top()), vec2(fw, fh));
             let ch = typed.chars().nth(i);
