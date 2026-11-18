@@ -112,7 +112,7 @@ fn set_size_value(p: &mut Props, key: &str, name: &str, v: Value) -> Result<Opti
 macro_rules! table_color {
     ($name:literal, $label:literal, $field:ident, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Color, optional: true, help: $help, binding: None, fields: &[concat!("data_table.", stringify!($field))],
-            get: |p| color_value(&p.data_table.$field), set: |p, v| { p.data_table.$field = color_from($name, v)?; Ok(()) } }
+            get: |p| color_value(&p.data_table().$field), set: |p, v| { p.data_table_mut().$field = color_from($name, v)?; Ok(()) } }
     };
 }
 
@@ -120,7 +120,7 @@ macro_rules! table_color {
 macro_rules! table_value {
     ($name:literal, $label:literal, $ty:expr, $optional:literal, $field:ident, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: $ty, optional: $optional, help: $help, binding: None, fields: &[concat!("data_table.", stringify!($field))],
-            get: |p| json!(p.data_table.$field), set: |p, v| { p.data_table.$field = from($name, v)?; Ok(()) } }
+            get: |p| json!(p.data_table().$field), set: |p, v| { p.data_table_mut().$field = from($name, v)?; Ok(()) } }
     };
 }
 
@@ -129,8 +129,8 @@ macro_rules! table_size {
     ($name:literal, $label:literal, $field:ident, $help:literal) => {
         PropSpec { name: $name, label: $label, ty: PropType::Text, optional: true, help: $help, binding: None,
             fields: &[concat!("data_table.", stringify!($field)), concat!("spec.", stringify!($field), "_unit")],
-            get: |p| size_value(p, p.data_table.$field, stringify!($field)),
-            set: |p, v| { p.data_table.$field = set_size_value(p, stringify!($field), $name, v)?; Ok(()) } }
+            get: |p| size_value(p, p.data_table().$field, stringify!($field)),
+            set: |p, v| { p.data_table_mut().$field = set_size_value(p, stringify!($field), $name, v)?; Ok(()) } }
     };
 }
 
@@ -190,16 +190,16 @@ static HEADER_PROPS: [PropSpec; 3] = [
         fields: &["width"], get: |p| json!(p.width), set: |p, v| { p.width = from("fixedWidth", v)?; Ok(()) } },
     PropSpec { name: "sortable", label: "Sortable", ty: PropType::Bool, optional: false,
         help: "a sort button on the column (onSort: onSortChanged); the sorting itself is left to the app", binding: None, fields: &["sortable"],
-        get: |p| json!(p.sortable), set: |p, v| { p.sortable = from("sortable", v)?; Ok(()) } },
+        get: |p| json!(p.sortable()), set: |p, v| { *p.sortable_mut() = from("sortable", v)?; Ok(()) } },
 ];
 
 // Not `columns` / `rows`: the stored `columns` is the row count here.
 static DATA_TABLE_PROPS: [PropSpec; 2] = [
     PropSpec { name: "columnLabels", label: "Columns", ty: PropType::Object, optional: false, help: "the columns' labels, a list of texts", binding: None, fields: &["options"],
-        get: |p| json!(p.options), set: |p, v| { p.options = from("columnLabels", v)?; Ok(()) } },
+        get: |p| json!(p.options()), set: |p, v| { *p.options_mut() = from("columnLabels", v)?; Ok(()) } },
     PropSpec { name: "rowCount", label: "Rows", ty: PropType::Integer, optional: false,
         help: "the number of sample rows (at least 1 written); from a variable with the binding \"columns\"", binding: Some("columns"), fields: &["columns"],
-        get: |p| json!(p.columns), set: |p, v| { p.columns = from("rowCount", v)?; Ok(()) } },
+        get: |p| json!(p.columns()), set: |p, v| { *p.columns_mut() = from("rowCount", v)?; Ok(()) } },
 ];
 
 /// The sections after Value Key (right/strips/datatable): Paginated Data Table Properties, Layout Properties, Style
@@ -208,7 +208,7 @@ static SECTIONS: [Section; 4] = [
     Section::Titled("Paginated Data Table Properties", "columns rows paginated selectable paginator", &[Row::Editor(Editor::Custom(table_properties))]),
     Section::Titled("Layout Properties", "width height row spacing", &[Row::Editor(Editor::Custom(layout))]),
     Section::Titled("Style Properties", "color row divider radius sort", &[Row::Editor(Editor::Custom(style))]),
-    Section::When(|p| p.data_table.selectable, &[Section::Titled("Selectable Checkbox Properties", "checkbox fill border check", &[Row::Editor(Editor::Custom(checkbox_colors))])]),
+    Section::When(|p| p.data_table().selectable, &[Section::Titled("Selectable Checkbox Properties", "checkbox fill border check", &[Row::Editor(Editor::Custom(checkbox_colors))])]),
 ];
 
 /// Number of Columns ⚙ (the headers' count; a change is applied to the children once the panel is drawn:
@@ -226,7 +226,7 @@ fn table_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
             .response.on_hover_text("If the number of Columns is set from a variable, this Data Table will generate its columns dynamically. Simply edit the first column in this Data Table to set how each column will look.\n\nTip: Use the \"Dynamic Column Index\" variable to show the right information for the given column.");
     });
     let dynamic = ctx.bindings.contains_key("num_columns");
-    let t = &mut *ctx.props.data_table;
+    let t = ctx.props.data_table_mut();
     ui.add_space(4.0);
     ui.label(RichText::new("Number of Rows (Optional)").color(MUTED).size(12.5))
         .on_hover_text("Specify the total number of rows in order to indicate that more should be loaded. Otherwise, the total number of rows will be assumed to be the generated list length.");
@@ -274,7 +274,9 @@ fn table_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let p = &mut *ctx.props;
-    let (t, spec) = (&mut p.data_table, &mut p.spec);
+    // The table's group edited as a copy next to the spec table, written back when changed.
+    let mut table = p.data_table().clone();
+    let (t, spec) = (&mut table, &mut p.spec);
     let unit = |spec: &std::collections::BTreeMap<String, String>, key: &str| spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%");
     let (mut pa, mut pb, mut pm) = (unit(spec, "table_width"), unit(spec, "table_height"), unit(spec, "min_width"));
     ui.columns(2, |cols| {
@@ -291,13 +293,14 @@ fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
         row(&mut cols[1], "Data Row Height", |ui| { value_box(ui, ("dt-drh", id), &mut t.data_row_height); });
     });
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| { row(ui, "Column Spacing", |ui| { value_box(ui, ("dt-cs", id), &mut t.column_spacing); }); });
+    if table != *p.data_table() { *p.data_table_mut() = table; }
 }
 
 /// The row colours, Border Radius (one value for every corner), then the dividers: their switches, the colour and
 /// thickness of each kind while it is on.
 fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
-    let t = &mut *ctx.props.data_table;
+    let t = ctx.props.data_table_mut();
     ui.columns(2, |cols| {
         row(&mut cols[0], "Header Row Color", |ui| color_chip(ui, ("dt-head", id), &mut t.heading_row_color, theme, ColorRef::None));
         row(&mut cols[1], "Row Color", |ui| color_chip(ui, ("dt-row", id), &mut t.row_color, theme, ColorRef::None));
@@ -330,7 +333,7 @@ fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// The checkbox colours, each a colour field.
 fn checkbox_colors(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
-    let t = &mut *ctx.props.data_table;
+    let t = ctx.props.data_table_mut();
     row(ui, "Selected Fill Color", |ui| color_field(ui, ("dt-cbsf", id), &mut t.checkbox_selected_fill, theme, false));
     row(ui, "Unselected Fill Color", |ui| color_field(ui, ("dt-cbuf", id), &mut t.checkbox_unselected_fill, theme, false));
     row(ui, "Unselected Border Color", |ui| color_field(ui, ("dt-cbub", id), &mut t.checkbox_unselected_border, theme, false));
@@ -361,7 +364,7 @@ fn header_width(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn header_sortable(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     row(ui, "Sortable", |ui| {
-        toggle(ui, &mut p.sortable).on_hover_text("Whether this column is sortable. If so, it will display a sort icon next to it.\nNOTE: You must handle sorting on your own by using the \"On Sort Changed\" action on the data table. This will not be taken care of automatically.");
+        toggle(ui, p.sortable_mut()).on_hover_text("Whether this column is sortable. If so, it will display a sort icon next to it.\nNOTE: You must handle sorting on your own by using the \"On Sort Changed\" action on the data table. This will not be taken care of automatically.");
     });
 }
 
@@ -385,9 +388,9 @@ static DATA_TABLE_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(columns_and_rows
 fn columns_and_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     ui.label(RichText::new("Columns").color(MUTED).size(12.0));
-    crate::right::options_editor(ui, &mut p.options);
+    crate::right::options_editor(ui, p.options_mut());
     crate::bindings::row(ui, "Rows", ctx.kind, ctx.id, ctx.bindings, ctx.choices, |ui| {
-        ui.add(egui::Slider::new(&mut p.columns, 1..=12));
+        ui.add(egui::Slider::new(p.columns_mut(), 1..=12));
     });
 }
 
@@ -419,7 +422,7 @@ pub fn issues(n: &Node) -> Vec<(u8, String)> {
 /// the colours (null while unset), the dividers, the checkbox colours while selectable.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let t: &DataTableSettings = &p.data_table;
+    let t: &DataTableSettings = p.data_table();
     let (headers, cells) = crate::model::data_table_parts(n);
     let rows = t.num_rows.unwrap_or(t.builder_rows).max(1);
     let optional = |c: &ColorRef| if *c == ColorRef::None { "null".to_string() } else { color(c) };
@@ -484,7 +487,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
         // ∞ fills whatever the unit (the PX | % switch stays on % with ∞).
         if v.is_infinite() { "double.infinity".into() } else if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") { format!("MediaQuery.sizeOf(context).{axis} * {:.4}", v / 100.0) } else { format!("{v:.1}") }
     };
-    let sortable = headers.iter().any(|h| h.props.sortable);
+    let sortable = headers.iter().any(|h| h.props.sortable());
     Call::new("FlutterFlowDataTable<dynamic>")
         .arg("controller", format!("_ffDataTableControllers['{}'] ??= FlutterFlowDataTableController<dynamic>()", n.id))
         .arg("data", data)
@@ -535,20 +538,20 @@ fn column(g: &mut Gen, header: &Node, ind: usize, prefix: &str) -> Call {
     Call::new(&format!("{prefix}DataColumn2"))
         .arg_call("label", Call::new("DefaultTextStyle.merge").arg("softWrap", "true").arg_block(label))
         .arg_if(hp.width_mode == SizeMode::Fixed, "fixedWidth", || format!("{:.1}", hp.width))
-        .arg_if(hp.sortable, "onSort", || "onSortChanged".into())
+        .arg_if(hp.sortable(), "onSort", || "onSortChanged".into())
 }
 
 /// `DataTable(`: a DataColumn per label, then List.generate of the row count (at least 1, or its variable) sample
 /// rows. Without any column (DataTable asserts some) the table is an empty `const SizedBox()`.
 pub fn data_table_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    if p.options.is_empty() {
+    if p.options().is_empty() {
         return Call::new("const SizedBox").one_line();
     }
-    let cols: Vec<String> = p.options.iter().map(|c| format!("DataColumn(label: Text({}))", g.text(c))).collect();
+    let cols: Vec<String> = p.options().iter().map(|c| format!("DataColumn(label: Text({}))", g.text(c))).collect();
     Call::new("DataTable")
         .arg("columns", format!("[{}]", cols.join(", ")))
-        .arg("rows", format!("List.generate({}, (i) => DataRow(cells: List.generate({}, (j) => DataCell(Text(j == 0 ? 'Row ${{i + 1}}' : 'Value $j')))))", g.integer(p, "columns", p.columns.max(1)), p.options.len()))
+        .arg("rows", format!("List.generate({}, (i) => DataRow(cells: List.generate({}, (j) => DataCell(Text(j == 0 ? 'Row ${{i + 1}}' : 'Value $j')))))", g.integer(p, "columns", p.columns().max(1)), p.options().len()))
 }
 
 /// One side of a `TableBorder` (`BorderSide`): width and colour, `None` for `BorderSide.none`.
@@ -804,7 +807,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::{reserved, BuildCx, Mode};
     use std::rc::Rc;
     let p = &n.props;
-    let t = &p.data_table;
+    let t = p.data_table();
     let opt = |cx: &BuildCx, c: &ColorRef| (*c != ColorRef::None).then(|| cx.color(c));
     // A number, ∞, or `MediaQuery.sizeOf(context).width * {v / 100:.4}`.
     let size = |key: &str, v: Option<f32>, screen: f64| {
@@ -887,13 +890,13 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     if selectable {
         heading.push(checkbox_cell(cx, Some(false), heading_h));
     }
-    let sort_color = headers.iter().any(|h| h.props.sortable).then(|| opt(cx, &t.sort_icon_color)).flatten();
+    let sort_color = headers.iter().any(|h| h.props.sortable()).then(|| opt(cx, &t.sort_icon_color)).flatten();
     for (i, header) in headers.iter().enumerate() {
         let inherit = std::mem::replace(&mut cx.text_inherit, TITLE_SMALL);
         let label = cx.child(header);
         cx.text_inherit = inherit;
         let mut kids = vec![compose::flexible(&mut cx.tree, 1, label)];
-        if header.props.sortable {
+        if header.props.sortable() {
             // `sortArrowBuilder` (a sort icon colour): nothing until sorted; else `_SortArrow`, hidden (opacity 0).
             kids.push(if sort_color.is_some() { compose::sized_box_shrink(&mut cx.tree, None) } else { compose::sized_box(&mut cx.tree, Some(16.0), Some(16.0), None) });
             kids.push(compose::sized_box(&mut cx.tree, Some(2.0), None, None));
@@ -1073,14 +1076,14 @@ pub fn build_table(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::
     use crate::layout::text::TextAlign;
     use crate::layout::tree::{Border, BorderSide, Decoration, Paint};
     let p = &n.props;
-    if p.options.is_empty() {
+    if p.options().is_empty() {
         return compose::sized_box(&mut cx.tree, None, None, None);
     }
-    let columns = p.options.len();
-    let rows = p.columns.max(1) as usize;
+    let columns = p.options().len();
+    let rows = p.columns().max(1) as usize;
     let padding = |i: usize| Edges::ltrb(if i == 0 { 24.0 } else { 28.0 }, 0.0, if i + 1 == columns { 24.0 } else { 28.0 }, 0.0);
     let mut cells = Vec::new();
-    for (i, label) in p.options.iter().enumerate() {
+    for (i, label) in p.options().iter().enumerate() {
         let span = style::material_span(label.clone(), TITLE_SMALL, None, 500, None);
         let text = crate::layout::forms::text(cx, span, TextAlign::Start, None, false, TextOverflow::Clip);
         let row = compose::flex(&mut cx.tree, FlexSpec::default(), &[text]);
@@ -1151,7 +1154,7 @@ mod tests {
     fn a_new_table_is_expanded_and_lays_out_without_error() {
         let mut p = Project::blank("Tables");
         let table = Node::new(Kind::PaginatedDataTable);
-        assert_eq!((table.props.flex, table.props.data_table.table_height), (1, None));
+        assert_eq!((table.props.flex, table.props.data_table().table_height), (1, None));
         p.pages[0].root.children.push(table);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let at = code.find("FlutterFlowDataTable<").expect("the table");
@@ -1214,7 +1217,7 @@ mod tests {
             "headingRowColor": "#123456", "rowColor": "Primary Background", "alternateRowColor": null, "borderRadius": 0, "addHorizontalDivider": false,
             "addTopAndBottomDivider": true, "hideDefaultHorizontalDivider": false, "addVerticalDivider": true, "verticalDividerColor": "Alternate",
             "verticalDividerThickness": 2, "checkboxCheckColor": "Primary", "checkboxUnselectedFillColor": null })).unwrap();
-        let t = &p.pages[0].root.find(id).unwrap().props.data_table;
+        let t = p.pages[0].root.find(id).unwrap().props.data_table();
         assert_eq!((t.num_rows, t.selectable, t.table_width, t.table_height, t.min_width), (Some(12), true, Some(50.0), Some(300.0), Some(f32::INFINITY)));
         assert_eq!((t.alternate_row_color.clone(), t.checkbox_check.clone()), (ColorRef::None, ColorRef::theme("Primary")));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
@@ -1235,7 +1238,7 @@ mod tests {
         set(&mut p, id, json!({ "tableWidth": null, "tableHeight": "25%" })).unwrap();
         set(&mut p, id, json!({ "tableHeight": 200 })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.data_table.table_width, n.props.data_table.table_height), (None, Some(200.0)));
+        assert_eq!((n.props.data_table().table_width, n.props.data_table().table_height), (None, Some(200.0)));
         assert!(!n.props.spec.contains_key("table_width_unit") && !n.props.spec.contains_key("table_height_unit"));
         for wrong in [json!("wide"), json!(true), json!("-inf")] {
             let e = set(&mut p, id, json!({ "tableWidth": wrong })).unwrap_err();
@@ -1271,7 +1274,7 @@ mod tests {
         p.pages[0].root.children.push(table);
         set(&mut p, header, json!({ "widthMode": "fixed", "fixedWidth": 120.5, "sortable": true })).unwrap();
         let h = p.pages[0].root.find(header).unwrap();
-        assert_eq!((h.props.width_mode, h.props.width, h.props.sortable), (SizeMode::Fixed, 120.5, true));
+        assert_eq!((h.props.width_mode, h.props.width, h.props.sortable()), (SizeMode::Fixed, 120.5, true));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("fixedWidth: 120.5,\n") && code.contains("onSort: onSortChanged,\n") && code.contains("sortIconColor: FlutterFlowTheme.of(context).primary,"), "{code}");
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(header).unwrap());
@@ -1311,10 +1314,10 @@ mod tests {
         let mut p = Project::blank("Tables");
         p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "3"));
         let mut bound = Node::new(Kind::DataTable);
-        bound.props.options = vec!["Id".into()];
+        *bound.props.options_mut() = vec!["Id".into()];
         bind(&mut bound, "columns");
         let mut empty = Node::new(Kind::DataTable);
-        empty.props.options.clear();
+        empty.props.options_mut().clear();
         p.pages[0].root.children = vec![bound, empty];
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("rows: List.generate((FFAppState().count).toInt(), (i) => DataRow(cells: List.generate(1,"), "{code}");
@@ -1328,7 +1331,7 @@ mod tests {
         let mut p = Project::blank("Tables");
         p.app_state.push(crate::model::Variable::new("count", crate::model::VarType::Integer, "3"));
         let mut table = Node::new(Kind::PaginatedDataTable);
-        table.props.data_table.num_rows = Some(40);
+        table.props.data_table_mut().num_rows = Some(40);
         table.children.retain(|c| c.kind == Kind::DataTableHeader);
         let headers = table.children.len();
         bind(&mut table, "num_columns");
@@ -1380,13 +1383,13 @@ mod layout_tests {
     #[test]
     fn table_boxes() {
         let mut one = Node::new(Kind::DataTable);
-        one.props.options = vec!["Name".into()];
-        one.props.columns = 2;
+        *one.props.options_mut() = vec!["Name".into()];
+        *one.props.columns_mut() = 2;
         let mut paginated = Node::new(Kind::PaginatedDataTable);
-        paginated.props.data_table.table_height = Some(240.0);
+        paginated.props.data_table_mut().table_height = Some(240.0);
         // Not Expanded (a new table is): its own height.
         paginated.props.flex = 0;
-        paginated.props.data_table.builder_rows = 1;
+        paginated.props.data_table_mut().builder_rows = 1;
         let label = paginated.children[0].children[0].id;
         let cell = paginated.children[3].id;
         let ids = [one.id, paginated.id];

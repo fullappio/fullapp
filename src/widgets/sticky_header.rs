@@ -128,11 +128,11 @@ mod tests {
         let mut p = Project::blank("Sticky");
         let sticky = Node::new(Kind::StickyHeader);
         let id = sticky.id;
-        p.pages[0].root.props.scroll.scrollable = false;
+        p.pages[0].root.props.scroll_mut().scrollable = false;
         p.pages[0].root.children.push(sticky);
         let errors = crate::layout::diagnose(&p);
         assert!(errors.iter().any(|(_, n, m)| *n == id && m.starts_with("Scrollable.of() was called")), "{errors:?}");
-        p.pages[0].root.props.scroll.scrollable = true;
+        p.pages[0].root.props.scroll_mut().scrollable = true;
         let errors = crate::layout::diagnose(&p);
         assert!(!errors.iter().any(|(_, n, _)| *n == id), "{errors:?}");
     }
