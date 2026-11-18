@@ -2,22 +2,19 @@
 //! list's separator or drag handle), Flutter's implicit padding of a `BoxScrollView`, the field switches of the
 //! Additional Properties.
 
-use super::build::{BuildCx, Special};
+use super::build::BuildCx;
 use super::compose;
 use super::geom::{Axis, Edges};
-use super::prim::Prim;
 use super::tree::BoxId;
 use crate::model::{Kind, Node};
-use std::rc::Rc;
 
-/// A component the export writes as `<Name>Widget()` without a node of its own (a separator, a drag handle): drawn
-/// by the old renderer, with no `Placed` of the new engine (it can't be selected).
+/// A component the export writes as `<Name>Widget()` without a node of its own (a separator, a drag handle): its
+/// tree built in place as an instance's (`widgets::component_ref::build`), without a box of the instance (it can't be
+/// selected; its nodes are inside a component, as an instance's are).
 pub fn component_leaf(cx: &mut BuildCx, component: u64) -> BoxId {
     let mut n = Node::new(Kind::ComponentRef);
     n.props.component = component;
-    let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(super::legacy::LegacyBox::new(&n))), None, "Legacy");
-    cx.special.insert(b, Special::Legacy(Rc::new(n)));
-    b
+    crate::widgets::component_ref::build(cx, &n)
 }
 
 /// `BoxScrollView.build` without a padding: the `MediaQuery.padding` of its axis (conception § 2.7), removed for

@@ -130,30 +130,80 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFAudioPlayer (widgets/dart_helpers.rs) is
-/// `Material › Padding(12) › Column(min, start)` of its title (when set) and a `Row` (as wide as the room) of an
-/// `IconButton(iconSize: 40)` (56 square) and the slider: the room's width, 12 + title + 56 + 12 high. Reserved.
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): FFAudioPlayer (widgets/dart_helpers.rs) before
+/// the audio plays: `Material(color: fill, elevation:, borderRadius: 8) › Padding(12) › Column(min, start)` of its title
+/// (when set: `Text(title, style: titleStyle, textAlign:, overflow:)`) and a `Row` of `IconButton(iconSize: 40,
+/// Icons.play_circle_fill in the playback colour)` (56 square) and `Expanded(Row([Expanded(Slider(value: 0)),
+/// Text('00:00 / 00:00', style: durationTextStyle)]))` — the duration of a file the editor doesn't load.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::reserved::{self, Dim};
+    use crate::layout::compose::{self, MaterialSpec};
+    use crate::layout::geom::{Axis, Edges};
+    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisSize};
+    use crate::layout::{reserved, style};
     use crate::widget_specs as ws;
     let p = &n.props;
-    let title = ws::text(p, n.kind, "title");
-    let title_h = if title.is_empty() {
-        0.0
-    } else {
-        let mut style = p.clone();
-        if style.style.is_empty() {
-            style.style = "Title Large".into();
+    let k = n.kind;
+    let g = crate::codegen::Gen::new(cx.project);
+    let call = crate::layout::forms::Dart::parse(&code(&g, n).flat()).unwrap_or_default();
+    let mut kids = Vec::new();
+    let title = cx.rt.resolve(&ws::text(p, k, "title"));
+    if !title.is_empty() {
+        let mut props = p.clone();
+        (props.italic, props.underline, props.button.strikethrough) = (false, false, false);
+        if props.style.is_empty() {
+            props.style = "Title Large".into();
         }
-        reserved::text_height(cx, &style, title, f64::INFINITY)
+        kids.push(reserved::text(cx, &props, title));
+    }
+    let color = |key: &str| match ws::color(p, k, key) {
+        crate::model::ColorRef::None => None,
+        c => Some(c),
     };
-    reserved::rule(cx, n, Dim::Max, Dim::Fixed(24.0 + title_h + 56.0))
+    let button_color = color("button").map_or(crate::layout::forms::ON_SURFACE_VARIANT, |c| cx.color(&c));
+    // `playing ? Icons.pause_circle_filled : Icons.play_circle_fill`: playing once tapped in the preview (`RtVal.on`).
+    let playing = cx.preview() && crate::layout::forms::rt_val(cx, n).and_then(|v| v.on).unwrap_or(false);
+    let icon = super::icon::icon_box(cx, if playing { "pause_circle_filled" } else { "play_circle_fill" }, 40.0, button_color);
+    let icon = compose::padding(&mut cx.tree, Edges::all(8.0), Some(icon));
+    let icon = compose::constrained_box(&mut cx.tree, crate::layout::Constraints { min_w: 48.0, max_w: f64::INFINITY, min_h: 48.0, max_h: f64::INFINITY }, Some(icon));
+    // Slider(value: 0, activeColor:, inactiveColor:): the Slider of the registry, at its start.
+    let mut slider = Node::new(crate::model::Kind::Slider);
+    slider.id = n.id;
+    slider.children.clear();
+    (slider.props.min, slider.props.max, slider.props.value) = (0.0, 1.0, 0.0);
+    slider.props.color = color("active").unwrap_or(crate::model::ColorRef::Custom([0x67, 0x50, 0xA4, 0xFF]));
+    slider.props.form.inactive_color = color("inactive").unwrap_or(crate::model::ColorRef::Custom([0xE8, 0xDE, 0xF8, 0xFF]));
+    let slider = super::slider::build(cx, &slider);
+    let slider = compose::expanded(&mut cx.tree, 1, slider);
+    let span = style::dart_span(cx, call.get("durationTextStyle").unwrap_or(""), "00:00 / 00:00".into(), style::BODY_MEDIUM);
+    let duration = reserved::span_text(cx, span, crate::layout::text::TextAlign::Start, None);
+    let row = FlexSpec { cross_axis_alignment: CrossAxisAlignment::Center, ..FlexSpec::default() };
+    let inner = compose::flex(&mut cx.tree, row.clone(), &[slider, duration]);
+    let inner = compose::expanded(&mut cx.tree, 1, inner);
+    kids.push(compose::flex(&mut cx.tree, row, &[icon, inner]));
+    let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Start, ..FlexSpec::default() }, &kids);
+    let padded = compose::padding(&mut cx.tree, Edges::all(12.0), Some(column));
+    let fill = color("fill").map_or(0, |c| cx.color(&c));
+    compose::material(&mut cx.tree, MaterialSpec { color: fill, elevation: ws::num(p, k, "elevation") as f64, radius: Some([8.0; 4]), ..MaterialSpec::default() }, Some(padded))
 }
 
 #[cfg(test)]
 mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
+
+    /// FFAudioPlayer's button is `pause_circle_filled` while playing (a tap in the preview: `RtVal.on`).
+    #[test]
+    fn the_preview_plays_and_pauses() {
+        let mut p = Project::blank("Audio");
+        let player = Node::new(Kind::AudioPlayer);
+        let id = player.id;
+        p.pages[0].root.children.push(player);
+        let mut rt = crate::canvas::editor_runtime(&p);
+        let icons = |rt: &crate::render::Runtime| crate::layout::built_texts_and_icons(&p, rt, crate::layout::Mode::Exact).1;
+        assert!(icons(&rt).iter().any(|i| i == "play_circle_fill"), "{:?}", icons(&rt));
+        rt.vals.entry(id).or_default().on = Some(true);
+        assert!(icons(&rt).iter().any(|i| i == "pause_circle_filled"), "{:?}", icons(&rt));
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

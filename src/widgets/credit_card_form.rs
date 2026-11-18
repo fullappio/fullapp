@@ -198,7 +198,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             d.get("dense").unwrap_or("false"),
         );
         let tff = Dart::parse(&format!("TextFormField(obscureText: {obscure}, style: {style}, textAlign: {align}, decoration: {decoration})")).unwrap_or_default();
-        f::text_form_field(cx, &tff, "")
+        f::text_form_field(cx, &tff, "", None, None)
     };
     let number = field(cx, "Card number", d.flag("obscureNumber").unwrap_or(true));
     let gap = compose::sized_box(&mut cx.tree, None, Some(spacing), None);

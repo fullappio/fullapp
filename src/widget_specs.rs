@@ -101,9 +101,6 @@ pub fn title(kind: Kind) -> Option<&'static str> {
     crate::widgets::spec(kind).and_then(|s| s.title)
 }
 
-/// Whether the widget's property sheet has a row for this key.
-pub fn has_row(kind: Kind, key: &str) -> bool { row(kind, key).is_some() }
-
 fn row(kind: Kind, key: &str) -> Option<&'static R> {
     // A head_var carries the key for its ⚙ only; the default is on the row under it.
     rows(kind).iter().find(|r| r.key == key && !matches!(r.f, F::Head))

@@ -160,11 +160,6 @@ thread_local! {
     static READY_FONTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// The egui family of a theme text font once loaded ("Rubik", bold or not).
-pub fn text_family(family: &str, bold: bool) -> Option<FontFamily> {
-    font_loaded(&format!("text:{family}")).then(|| FontFamily::Name(format!("text-{family}{}", if bold { "-bold" } else { "" }).into()))
-}
-
 fn font_loaded(key: &str) -> bool { READY_FONTS.with(|r| r.borrow().iter().any(|f| f == key)) }
 
 /// The system's Unicode font (macOS Arial Unicode), read once and kept for every text family.

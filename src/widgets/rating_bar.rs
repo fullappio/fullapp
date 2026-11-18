@@ -169,7 +169,27 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let pad = d.get("itemPadding").and_then(f::dart_edges).unwrap_or(Edges::ZERO);
     let (w, h) = (size + pad.horizontal(), size + pad.vertical());
     let total = if d.get("direction") == Some("Axis.vertical") { Size::new(w, h * count) } else { Size::new(w * count, h) };
-    f::painted_leaf(cx, n, total, 0, "RatingBar")
+    let b = f::painted_leaf(cx, n, total, 0, "RatingBar");
+    cx.part(n.id, b);
+    b
+}
+
+/// The cells of a RatingBar in its box: `itemCount` equal ones along its direction (each `itemSize` plus
+/// `itemPadding`), vertical or not.
+pub fn cells(n: &Node, rect: egui::Rect) -> Vec<egui::Rect> {
+    let count = n.props.max.max(1.0) as usize;
+    let vertical = n.props.form.vertical;
+    (0..count)
+        .map(|i| {
+            if vertical {
+                let h = rect.height() / count as f32;
+                egui::Rect::from_min_size(rect.min + egui::vec2(0.0, h * i as f32), egui::vec2(rect.width(), h))
+            } else {
+                let w = rect.width() / count as f32;
+                egui::Rect::from_min_size(rect.min + egui::vec2(w * i as f32, 0.0), egui::vec2(w, rect.height()))
+            }
+        })
+        .collect()
 }
 
 /// The RatingBar in its rectangle (moved from render.rs): its icon, rated in its colour, the rest in Accent 1.
@@ -178,10 +198,10 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect)
     let p = &n.props;
     let s = r.s;
     let v = r.rt(n.id).and_then(|v| v.num).unwrap_or(p.value);
-    let step = p.icon_size * s;
     let name = if p.icon.is_empty() { "star_rounded" } else { p.icon.as_str() };
-    for i in 0..(p.max.max(1.0) as usize) {
-        let c = pos2(rect.left() + step * (i as f32 + 0.5), rect.center().y);
+    // Each icon centred in its cell (its size plus the item padding), along the bar's direction.
+    for (i, cell) in cells(n, rect).into_iter().enumerate() {
+        let c = pos2(cell.center().x, cell.center().y);
         let on = (i as f32) < v;
         r.painter.text(c, Align2::CENTER_CENTER, crate::render::icon_glyph(name), crate::icon_picker::font(name, p.icon_size * s), if on { r.color(&p.color) } else { r.tc("Accent 1") });
     }

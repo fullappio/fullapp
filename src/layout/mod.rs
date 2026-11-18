@@ -3,8 +3,8 @@
 //! (`prim`), the text engine interface and its test double (`text`), and the compositions of Flutter's own widgets
 //! (`compose`). Step 3, the canvas: the lowering of the registry's widgets (`build`, the common wrappers `wrap`, the
 //! editor's substitutions `editor`, the widgets' `build` next to their `code()`), the paint step (`paint`), the
-//! bridge with the old renderer both ways (`legacy`, `canvas`), the T6 rows (`dump`), behind the `exact_canvas`
-//! switch (`canvas::enabled`), off by default.
+//! canvas's entry points (`canvas`), the T6 rows (`dump`). Since step 8 it is the canvas's only layout engine, and it
+//! builds and draws the content of package widgets too (`reserved`, `markdown`, `html`, `sketch`).
 //!
 //! The protocol is Flutter's: a parent gives constraints to each child (`prim::layout`), the child picks a size that
 //! satisfies them, the parent writes the child's offset. Logical pixels (dp), `f64`; the zoom only exists at paint.
@@ -17,12 +17,15 @@ pub mod dump;
 pub mod editor;
 pub mod forms;
 pub mod geom;
-pub mod legacy;
+pub mod hint;
+pub mod html;
+pub mod markdown;
 pub mod paint;
 pub mod paint_skia;
 pub mod prim;
 pub mod scrolling;
 pub mod reserved;
+pub mod sketch;
 pub mod style;
 pub mod text;
 pub mod tree;
@@ -77,13 +80,33 @@ pub fn fill_origins(t: &mut BoxTree, root: BoxId) {
 }
 
 /// The constraint errors of every page as the app would lay it out (Exact mode, a phone of the device menu, the
-/// test text engine, widgets not migrated yet left empty): (page id, node id, message) — `diagnostics.rs`.
+/// test text engine, pictures at the size they have when already loaded): (page id, node id, message) —
+/// `diagnostics.rs`, which the status bar asks for on every frame. Kept until the project changes (its fingerprint),
+/// laid out in a context of this thread that never loads a picture (`media::set_offline`: a fresh context would
+/// download every remote picture of the project again, each time).
 pub fn diagnose(project: &crate::model::Project) -> Vec<(u64, u64, String)> {
+    thread_local! {
+        static CTX: egui::Context = {
+            let ctx = egui::Context::default();
+            crate::media::set_offline(&ctx);
+            ctx
+        };
+        static LAST: std::cell::RefCell<Option<(u128, Vec<(u64, u64, String)>)>> = const { std::cell::RefCell::new(None) };
+    }
+    let key = crate::gen_cache::project_fingerprint(project);
+    if let Some(found) = LAST.with(|l| l.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v.clone())) {
+        return found;
+    }
+    let found = CTX.with(|ctx| diagnose_in(project, ctx));
+    LAST.with(|l| *l.borrow_mut() = Some((key, found.clone())));
+    found
+}
+
+fn diagnose_in(project: &crate::model::Project, ctx: &egui::Context) -> Vec<(u64, u64, String)> {
     let device = crate::screen::DEVICES[0];
     let size = Size::new(device.w as f64, device.h as f64);
     let engine = text::fixed::FixedTextEngine;
     let rt = crate::canvas::editor_runtime(project);
-    let ctx = egui::Context::default();
     let mut out = Vec::new();
     for page in &project.pages {
         let media = Media { size, padding: Edges::ZERO, text_scale: 1.0 };
@@ -95,12 +118,31 @@ pub fn diagnose(project: &crate::model::Project) -> Vec<(u64, u64, String)> {
         layout_root(&mut cx.tree, root, Constraints::loose(Size::new(size.w, (size.h - top).max(0.0))));
         for e in &cx.tree.errors {
             if let Some(node) = e.node {
-                let message = e.summary();
-                if !out.iter().any(|(p, n, m)| *p == page.id && *n == node && *m == message) {
-                    out.push((page.id, node, message));
+                // The first error of a widget (a box of its composition given an infinite size is often followed by
+                // its wrapper's): Flutter, too, reports the first one and paints the rest as it can.
+                if !out.iter().any(|(p, n, _)| *p == page.id && *n == node) {
+                    out.push((page.id, node, e.summary()));
                 }
             }
         }
     }
     out
+}
+
+/// Tests: the first page of `project` built and laid out in `mode` (300 × 800, Android, the test font) with the
+/// preview's values of `rt`: the text of its paragraphs and the icons it draws, in box order.
+#[cfg(test)]
+pub fn built_texts_and_icons(project: &crate::model::Project, rt: &crate::render::Runtime, mode: Mode) -> (Vec<String>, Vec<String>) {
+    let engine = text::fixed::FixedTextEngine;
+    let media = Media { size: Size::new(300.0, 800.0), padding: Edges::ZERO, text_scale: 1.0 };
+    let mut cx = BuildCx::new(project, rt, media, Platform::Android, mode, false, &engine, egui::Context::default());
+    let root = project.pages[0].root.clone();
+    let top = wrap::node(&mut cx, &root, false).expect("a root is always lowered");
+    layout_root(&mut cx.tree, top, Constraints::loose(Size::new(300.0, 800.0)));
+    let mut glyphs: Vec<(BoxId, String)> = cx.special.iter().filter_map(|(b, s)| match s {
+        build::Special::Glyph { icon, .. } => Some((*b, icon.clone())),
+        _ => None,
+    }).collect();
+    glyphs.sort_by_key(|g| g.0.index());
+    (text::fixed::texts(&cx.tree), glyphs.into_iter().map(|g| g.1).collect())
 }

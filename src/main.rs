@@ -94,7 +94,8 @@ mod diagnostics;
 mod commands;
 mod dart;
 mod widgets;
-// Phase 5 layout engine (docs/phase5/conception_mise_en_page.md), behind the exact canvas switch (step 3).
+// Phase 5 layout engine (docs/phase5/conception_mise_en_page.md): the canvas (step 8). Some of Flutter's API it ports is
+// not used yet.
 #[allow(dead_code, unused_imports)]
 mod layout;
 mod panel_fingerprint;

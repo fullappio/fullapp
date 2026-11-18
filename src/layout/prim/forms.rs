@@ -170,8 +170,8 @@ pub fn list_tile_baseline(t: &mut BoxTree, id: BoxId, s: &ListTileSpec, which: T
 // InputDecorator
 
 /// `_Decoration`'s settings for the layout (the children are `[container, input?, label?, hint?, prefixIcon?,
-/// suffixIcon?]`; no icon, prefix / suffix text, helper, error or counter yet — the export writes none of them on
-/// the canvas's fields).
+/// suffixIcon?, helperError?]`; no icon, prefix / suffix text, helper or counter yet — the export writes none of them
+/// on the canvas's fields; the error is the message of a field that failed Validate Form in the preview).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct DecoratorSpec {
     /// Start, top, end, bottom (LTR).
@@ -193,10 +193,12 @@ pub struct DecoratorSpec {
     pub hint: bool,
     pub prefix_icon: bool,
     pub suffix_icon: bool,
+    /// `_HelperError` with an error text (its `Text`).
+    pub helper_error: bool,
 }
 
 impl DecoratorSpec {
-    fn slots(&self, kids: &[BoxId]) -> [Option<BoxId>; 6] {
+    fn slots(&self, kids: &[BoxId]) -> [Option<BoxId>; 7] {
         let mut it = kids.iter().copied();
         let container = it.next();
         let input = if self.input { it.next() } else { None };
@@ -204,7 +206,8 @@ impl DecoratorSpec {
         let hint = if self.hint { it.next() } else { None };
         let prefix = if self.prefix_icon { it.next() } else { None };
         let suffix = if self.suffix_icon { it.next() } else { None };
-        [container, input, label, hint, prefix, suffix]
+        let helper_error = if self.helper_error { it.next() } else { None };
+        [container, input, label, hint, prefix, suffix, helper_error]
     }
     /// `TextAlignVertical.center` for an outline, `top` otherwise (`_defaultTextAlignVertical`), as -1..1.
     fn text_align_vertical(&self) -> f64 {
@@ -226,16 +229,23 @@ pub struct DecoratorLayout {
 const ICON_GAP: f64 = 4.0;
 /// `kMinInteractiveDimension`.
 const MIN_INTERACTIVE: f64 = 48.0;
+/// `_RenderDecoration.subtextGap` (Material 3).
+const SUBTEXT_GAP: f64 = 4.0;
 
 /// `_RenderDecoration._layout` then `performLayout`'s positions.
 pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Constraints, dry: bool) -> Size {
     let kids = children(t, id);
-    let [container, input, label, hint, prefix_icon, suffix_icon] = s.slots(&kids);
+    let [container, input, label, hint, prefix_icon, suffix_icon, helper_error] = s.slots(&kids);
     let p = s.content_padding;
     let bc = c.loosen();
     let container_c = bc;
     let content_c = container_c.deflate(Edges::ltrb(p.left + s.input_gap, 0.0, p.right + s.input_gap, 0.0));
-    let _ = content_c;
+    // `_computeSubtextSizes`: the error under the container (no counter).
+    let subtext = helper_error.and_then(|b| {
+        let size = lay(t, b, content_c, dry);
+        (size.h > 0.0).then(|| (base(t, b, content_c, dry).unwrap_or(size.h) + SUBTEXT_GAP, size.h + SUBTEXT_GAP))
+    });
+    let (subtext_ascent, subtext_h) = subtext.unwrap_or((0.0, 0.0));
     let prefix_size = prefix_icon.map_or(Size::ZERO, |b| lay(t, b, container_c, dry));
     let suffix_size = suffix_icon.map_or(Size::ZERO, |b| lay(t, b, container_c, dry));
     let start_inset = if prefix_icon.is_none() { p.left + s.input_gap } else { prefix_size.w + ICON_GAP };
@@ -260,7 +270,7 @@ pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Const
         }
         None => 0.0,
     };
-    let bottom_height = 0.0;
+    let bottom_height = subtext_h;
     let input_c = bc.deflate(Edges::ltrb(0.0, p.top + p.bottom + top_height + bottom_height + s.density_dy, 0.0, 0.0)).tighten(Some(input_w), None);
     let hint_c = bc.tighten(Some(input_w), None);
     let input_size = input.map_or(Size::ZERO, |b| lay(t, b, input_c, dry));
@@ -293,7 +303,7 @@ pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Const
     } else {
         top_input_baseline + max_vertical_offset * tav_factor
     };
-    let size = c.constrain(Size::new(c.max_w, container_h));
+    let size = c.constrain(Size::new(c.max_w, container_h + subtext_h));
     if dry {
         return size;
     }
@@ -339,6 +349,10 @@ pub fn decorator_perform(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, c: Const
         let w = t.nodes[b.index()].size.w;
         center(t, b, end + p.right - w);
     }
+    if let Some(b) = helper_error.filter(|_| subtext.is_some()) {
+        let d = super::distance_to_baseline(t, b, TextBaseline::Alphabetic, false).unwrap_or(0.0);
+        t.nodes[b.index()].offset = Offset::new(p.left + s.input_gap, container_h + subtext_ascent - d);
+    }
     t.nodes[id.index()].scroll_extent = 0.0;
     size
 }
@@ -349,7 +363,7 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
 
 pub fn decorator_intrinsic(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, dim: Intrinsic, extent: f64) -> f64 {
     let kids = children(t, id);
-    let [_, input, label, hint, prefix_icon, suffix_icon] = s.slots(&kids);
+    let [_, input, label, hint, prefix_icon, suffix_icon, helper_error] = s.slots(&kids);
     let p = s.content_padding;
     let mut get = |b: Option<BoxId>, d: Intrinsic, e: f64| b.map_or(0.0, |b| intrinsic(t, b, d, e));
     match dim {
@@ -368,7 +382,9 @@ pub fn decorator_intrinsic(t: &mut BoxTree, id: BoxId, s: &DecoratorSpec, dim: I
             let content = label_h + p.top + input_h + p.bottom + s.density_dy;
             let icons = get(prefix_icon, Intrinsic::MinHeight, extent).max(get(suffix_icon, Intrinsic::MinHeight, extent));
             let min = if s.is_dense || s.is_collapsed { 0.0 } else { MIN_INTERACTIVE };
-            content.max(icons).max(min)
+            let width = (extent - p.left - p.right - 2.0 * s.input_gap).max(0.0);
+            let error = get(helper_error, Intrinsic::MinHeight, width);
+            content.max(icons).max(min) + if error > 0.0 { error + SUBTEXT_GAP } else { 0.0 }
         }
     }
 }

@@ -41,7 +41,7 @@ export '/backend/gemini/gemini.dart';
 export '/backend/ai_agents/ai_agent.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:flutter/foundation.dart' show Factory, kIsWeb;
+import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 export 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;
@@ -913,10 +913,11 @@ class _FFCalendarState extends State<FFCalendar> {
 
   bool _booked(DateTime d) => widget.bookedDates.any((b) => _same(d, b));
 
-  /// ISO 8601 week number.
+  /// ISO 8601 week number, on UTC days (a local date's daylight saving hour would cut a day off `inDays`).
   int _week(DateTime d) {
-    final thursday = d.add(Duration(days: 4 - d.weekday));
-    final firstThursday = DateTime(thursday.year, 1, 4);
+    final day = DateTime.utc(d.year, d.month, d.day);
+    final thursday = day.add(Duration(days: 4 - day.weekday));
+    final firstThursday = DateTime.utc(thursday.year, 1, 4);
     return 1 + thursday.difference(firstThursday.add(Duration(days: 4 - firstThursday.weekday))).inDays ~/ 7;
   }
 

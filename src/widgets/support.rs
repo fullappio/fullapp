@@ -134,7 +134,8 @@ pub fn helpers(project: &Project, kinds: &HashSet<Kind>, head: &mut String, body
         body.push_str(super::dart_helpers::YOUTUBE_HELPER);
     }
     if kinds.contains(&Kind::WebView) || kinds.contains(&Kind::GoogleMap) {
-        head.push_str("import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n");
+        // kIsWeb: the WebView's proxy only (the map's helper doesn't read it).
+        head.push_str(if kinds.contains(&Kind::WebView) { "import 'package:flutter/foundation.dart' show Factory, kIsWeb;\nimport 'package:flutter/gestures.dart';\n" } else { "import 'package:flutter/foundation.dart' show Factory;\nimport 'package:flutter/gestures.dart';\n" });
     }
     // The Language Selector's flags (crate::widgets::language_selector).
     if kinds.contains(&Kind::LanguageSelector) {

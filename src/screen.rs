@@ -2,7 +2,7 @@
 
 use crate::model::*;
 use crate::render::{bold_family, icon_glyph, Placed, Renderer, Runtime};
-use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Painter, Rect, Stroke, StrokeKind, Vec2};
+use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Painter, Rect, Stroke, Vec2};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum DeviceKind {
@@ -202,10 +202,11 @@ pub struct ScreenOut {
     pub app_bar: Option<Rect>,
     pub drawer_button: Option<Rect>,
     pub end_drawer_button: Option<Rect>,
-    /// With the exact canvas on: the T6 rows of the body's boxes (crate::layout::dump) and Flutter's constraint
-    /// errors met laying it out.
-    pub exact_rows: Option<Vec<crate::layout::dump::Row>>,
-    pub exact_errors: Vec<crate::layout::LayoutError>,
+    /// The T6 rows of the body's boxes (crate::layout::dump) and Flutter's constraint errors met laying it out.
+    pub rows: Vec<crate::layout::dump::Row>,
+    pub errors: Vec<crate::layout::LayoutError>,
+    /// The parts a tap of the preview acts on (`RootOut::hits`: a calendar's days, a paginated table's page buttons).
+    pub hits: Vec<(u64, i64, Rect)>,
 }
 
 #[derive(Clone, Copy)]
@@ -237,7 +238,7 @@ pub struct ScreenArgs<'a> {
 /// Paint one app screen (a page, or a component on its own) into `screen`.
 pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut {
     let s = a.s;
-    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, exact_rows: None, exact_errors: vec![] };
+    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, rows: vec![], errors: vec![], hits: vec![] };
     let theme_color = |n: &str| crate::render::c32(a.project.theme.color(n, a.dark));
     let resolve = |c: &ColorRef| match c {
         ColorRef::Theme(n) => theme_color(n),
@@ -395,7 +396,21 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         runtime.constants.insert(format!("component.{}.parameter.selectedIndex", component.id), index.to_string());
         let mut r = Renderer::new(a.project, &runtime, clip.clone(), a.dark, s, a.preview, a.time);
         r.viewport = a.viewport;
-        let size = r.size(&component.root, screen.width(), 240.0 * s);
+        // Laid out by the exact engine at the screen's width, at most 240 high, then drawn at that size.
+        use crate::layout::{Constraints, Size};
+        let dp = |v: f32| v as f64 / s as f64;
+        let root_args = |constraints: Constraints, origin: egui::Pos2, paint: bool| crate::layout::canvas::RootArgs {
+            constraints,
+            media: crate::layout::Media { size: Size::new(a.viewport.x as f64, a.viewport.y as f64), padding: crate::layout::Edges::ZERO, text_scale: runtime.text_scale.unwrap_or(1.0) as f64 },
+            platform: crate::layout::Platform::of_device(a.device.name),
+            mode: if a.preview { crate::layout::Mode::Exact } else { crate::layout::Mode::Builder },
+            depth: 0,
+            origin,
+            screen: screen.min,
+            paint,
+        };
+        let measured = crate::layout::canvas::draw_root(&mut r, &component.root, &root_args(Constraints::loose(Size::new(dp(screen.width()), 240.0)), screen.min, false)).size;
+        let size = vec2(measured.w as f32 * s, measured.h as f32 * s);
         let h = size.y + inset * s;
         let bar = Rect::from_min_max(pos2(screen.left(), screen.bottom() - h), screen.max);
         let mut corners = CornerRadius::ZERO;
@@ -405,7 +420,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
             clip.rect_filled(bar, corners, crate::settings_visual::color(a.project, "navbar.component_background", ""));
         }
         let content = Rect::from_min_size(bar.min, vec2(screen.width(), size.y));
-        r.draw(&component.root, content, 0);
+        crate::layout::canvas::draw_root(&mut r, &component.root, &root_args(Constraints::tight(Size::new(dp(content.width()), measured.h)), content.min, true));
         let cell = content.width() / nav_pages.len() as f32;
         out.nav = nav_pages.iter().enumerate()
             .map(|(i, p)| (p.id, Rect::from_min_size(pos2(content.left() + i as f32 * cell, content.top()), vec2(cell, content.height()))))
@@ -444,8 +459,8 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     let mut r = Renderer::new(a.project, &runtime, body_painter, a.dark, s, a.preview, a.time);
     r.viewport = a.viewport;
     r.anim_t0 = a.anim_t0;
-    if crate::layout::canvas::enabled(&runtime) {
-        // The exact canvas (docs/phase5/conception_mise_en_page.md § 3.8): a page's body gets the Scaffold's loose
+    {
+        // The exact engine (docs/phase5/conception_mise_en_page.md § 3.8): a page's body gets the Scaffold's loose
         // constraints and never scrolls (what doesn't fit overflows, as in the app); a component on its own gets the
         // device's width and an unbounded height, its frame scrolling when taller than the window.
         use crate::layout::{Constraints, Edges, Size};
@@ -474,20 +489,9 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         });
         out.content_h = if a.page.is_some() { body.height() } else { root_out.size.h as f32 * s };
         out.placed = root_out.placed;
-        out.exact_rows = Some(root_out.rows);
-        out.exact_errors = root_out.errors;
-    } else {
-    let size = r.size(a.root, body.width(), body.height());
-    let size = vec2(size.x, size.y);
-    let origin = body.min - vec2(0.0, a.scroll);
-    let root_rect = if a.page.is_some() {
-        Rect::from_min_size(origin, size)
-    } else {
-        Rect::from_center_size(body.center(), size)
-    };
-    r.draw(a.root, root_rect, 0);
-    out.content_h = size.y;
-    out.placed = std::mem::take(&mut r.out);
+        out.rows = root_out.rows;
+        out.errors = root_out.errors;
+        out.hits = root_out.hits;
     }
 
     // Home indicator and dynamic island

@@ -168,6 +168,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     };
     let row = compose::flex(&mut cx.tree, FlexSpec { cross_axis_alignment: cross, ..FlexSpec::default() }, &row);
     let row = compose::proxy(&mut cx.tree, Paint::None, Some(row), "InkWell");
+    // The header a tap toggles in the preview (Tap Header to Toggle).
+    cx.part(n.id, row);
     // The body: both children are in the tree, the hidden one positioned and invisible.
     let open = cx.rt.vals.get(&n.id).and_then(|v| v.on).filter(|_| cx.preview()).unwrap_or_else(|| ws::on(p, k, "initial"));
     let collapsed = compose::container(&mut cx.tree, compose::ContainerSpec::default());

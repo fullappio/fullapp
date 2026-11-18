@@ -172,17 +172,27 @@ pub fn dimension_error(node: &Node) -> Option<&'static str> {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `custom_widgets.<Name>(width:, height:,
-/// …)` runs the project's own code, which the canvas can't lay out: its size is the old canvas' (its Width and Height,
-/// else 220 × 100) within the constraints, the drawing the old placeholder (reserved). Enforce Width and Height puts
+/// …)` runs the project's own code, which the canvas can't run: its Width and Height (Fill: the room; automatic: 220 ×
+/// 100) within the constraints, painted as the original's builder placeholder (`platform_paint`). Enforce Width and Height puts
 /// it in `Container(width:, height:)` (`custom_widget::enforced_size`, inside its padding); a widget left out of
 /// compilation or without definition is `const SizedBox.shrink()`.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
+    use crate::layout::reserved::Dim;
+    use crate::model::SizeMode;
     use crate::layout::{compose, reserved};
     let p = &n.props;
     if crate::custom::find(cx.project, "Widgets", &p.custom_name).filter(|f| !f.exclude).is_none() && cx.mode == crate::layout::Mode::Exact {
         return compose::sized_box_shrink(&mut cx.tree, None);
     }
-    let widget = reserved::measured(cx, n);
+    let s = |mode: SizeMode, value: f32, key: &str, auto: f64| match mode {
+        SizeMode::Fixed if p.spec.get(key).is_some_and(|u| u == "%") => Dim::Fixed((if key.starts_with('w') { cx.media.size.w } else { cx.media.size.h }) * value as f64 / 100.0),
+        SizeMode::Fixed => Dim::Fixed(value as f64),
+        SizeMode::Fill => Dim::Max,
+        SizeMode::Auto => Dim::Fixed(auto),
+    };
+    let rule = reserved::RuleBox { w: s(p.width_mode, p.width, "width_unit", 220.0), h: s(p.height_mode, p.height, "height_unit", 100.0) };
+    let widget = compose::single(&mut cx.tree, crate::layout::prim::Prim::Custom(std::rc::Rc::new(rule)), None, "RenderBox");
+    let widget = reserved::painted(cx, n, widget, 0);
     if !p.enforce_custom_widget_dimensions {
         return widget;
     }

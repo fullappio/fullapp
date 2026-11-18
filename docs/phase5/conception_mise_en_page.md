@@ -933,20 +933,15 @@ PaginatedDataTable, DataTableHeader, DataTable, ComponentRef, ChildSlot, CustomW
 spans d'un RichText (`RichTextSpan`, des `TextSpan` du paragraphe, pas des widgets), les onglets d'un TabBar (`Tab`)
 et les actions d'une SlidableListTile (`SlidableActionWidget`, non mises en page volet fermé). Aucun widget ne passe
 donc plus par `LegacyBox` comme nœud de page (test `reserved::every_widget_has_its_lowering`) ; `Special::Legacy`
-reste pour les composants écrits sans nœud (séparateur, poignée d'une liste, étape 5) et le pont dans l'autre sens
-(ancien → nouveau) pour les enfants qu'un contenu réservé dessine. T6 : 26 cas dans `rest_cases()` (bloc 500), famille
+et le pont restaient pour les composants écrits sans nœud (séparateur, poignée d'une liste, étape 5) et pour les
+enfants qu'un contenu réservé dessinait : tous retirés depuis (« Contenu réservé » plus bas, § 3.19). T6 : 26 cas dans `rest_cases()` (bloc 500), famille
 « 7 (the rest) » du rapport, voir golden/canvas/README.md « Étape 7 ».
 
-- **Emplacement réservé** (`layout/reserved.rs`) : pas de primitive `Custom(node, rect, fn)` dans la liste de dessin
-  mais `Special::Reserved(node, profondeur)` sur la boîte qui porte le contenu, et `paint::Op::Reserved`, dessinée par
-  `Renderer::draw_reserved` : l'ancien dessin du widget dans le rectangle donné par le nouveau moteur (padding,
-  opacité, animations et `align_self` retirés du nœud : ce sont les enveloppes de `layout/wrap.rs`). Le pont ne doit
-  pas renvoyer ce nœud au nouveau moteur : `canvas::unrouted(id, …)` (pile `thread_local`) rend `routes` faux pour lui
-  seul ; ses `Placed` sont retirés (le nouveau moteur donne le sien), ceux des enfants qu'il dessine (en-têtes et
-  cellules d'une table, qui reviennent au nouveau moteur par `bridge_draw`, contraintes serrées à la cellule) restent,
-  coupés aux clips comme ceux d'un `Op::Legacy`. Dans un calque Skia (§ 3.14), un contenu réservé est capturé comme
-  un widget de l'ancien moteur. Le test du pont de `canvas.rs` (un Timer et un StickyHeader, non migrés jusque-là)
-  devient `reserved_content_crosses_the_bridge_both_ways` : une PaginatedDataTable et le Text de son en-tête.
+- **Emplacement réservé** (`layout/reserved.rs`), *remplacé depuis* (voir « Contenu réservé » plus bas) : au départ,
+  `Special::Reserved(node, profondeur)` sur la boîte du contenu et `paint::Op::Reserved`, dessinée par
+  `Renderer::draw_reserved` (l'ancien dessin dans le rectangle du nouveau moteur). Tout cela est retiré : plus aucun
+  contenu n'est dessiné ni mesuré par l'ancien canevas (`canvas::unrouted`, `reserved::{content, leaf, sized, measured,
+  rule}` supprimés).
 - **Règles de taille des paquets**, lues dans les sources du cache pub (version de `codegen::PACKAGES`) : vues de
   plate-forme (WebView, `height ?? 500` ; GoogleMap), PdfViewPinch chargé, chewie, fl_chart, Rive → la place donnée
   (`Biggest` dans le `SizedBox` / `Container` de l'aide FlutterFlow ; une place non bornée est une erreur de
@@ -969,8 +964,9 @@ reste pour les composants écrits sans nœud (séparateur, poignée d'une liste,
   que les deux, ou que le contenu avec Overlap Headers ; sans `Scrollable` au-dessus l'app lève une erreur que le
   canevas ne montre pas), Timer (le `Text` de `_text()`, Headline Small par défaut, dans un `GestureDetector`),
   ShaderWrapper (proxy autour de son enfant), DataTableHeader (son enfant).
-- **Texte non analysé** (Markdown, HtmlView, DataTable, CustomWidget) : `reserved::measured`, la mesure de l'ancien
-  moteur dans les contraintes (sans mesureur, dans les diagnostics, une feuille vide). Calendar et AudioPlayer :
+- **Texte non analysé** (Markdown, HtmlView, DataTable, CustomWidget), *remplacé depuis* : au départ
+  `reserved::measured`, la mesure de l'ancien moteur ; Markdown, HtmlView et DataTable sont désormais composés par le
+  nouveau moteur (« Contenu réservé »), le CustomWidget est la boîte de ses dimensions. Calendar et AudioPlayer :
   hauteur calculée (lignes de texte par le moteur de texte, mois affichés et semaines du mois, `IconButton` de 48 /
   56), largeur = la place. ChatPreview : la tuile de deux lignes de Material 3 (72). Le texte d'un `FFEmbed` (AdBanner,
   MuxBroadcast, ChatPage, GenUIChat) en place non bornée n'est pas mesuré (0).
@@ -978,14 +974,190 @@ reste pour les composants écrits sans nœud (séparateur, poignée d'une liste,
   copie du runtime où les paramètres ont la valeur de l'instance (comme `Renderer::with_component`) ;
   `BuildCx.components` (pile de `ComponentScope`) donne aux `ChildSlot` les emplacements remplis de l'instance (un
   `ChildSlot` vide : rien dans l'app, sa taille d'aperçu réservée dans l'éditeur). Composant supprimé ou récursif :
-  `SizedBox.shrink` (dans l'éditeur, l'ancienne boîte « Missing component », 120 × 40). Écart : le contenu réservé
-  d'un widget de paquet **dans** un composant est dessiné par l'ancien moteur avec le runtime de la page, pas celui de
-  l'instance (ses valeurs liées sont déjà résolues par le nouveau moteur, pas celles que l'ancien dessin relit).
-- **Banc** : les cas des paquets qui ne se dessinent pas sous `flutter test` (vues de plate-forme, FFI, réseau,
-  fichiers de shader : VideoPlayer, YoutubePlayer, WebView, GoogleMap, PdfViewer — pdfx lève
-  `PlatformNotSupportedException` sous Linux —, images réseau, Rive, shaders, AudioPlayer) ont leurs boîtes en tests
-  unitaires de `layout/reserved.rs` au lieu de cas T6. Les cas de l'agent précédent qui doublaient ceux des étapes 4 à
-  6 (MouseRegion, Draggable, DragTarget, Signature) ont été retirés : ces widgets gardent leur `build` de ces étapes.
+  `SizedBox.shrink` (dans l'éditeur, l'ancienne boîte « Missing component », 120 × 40). Le contenu d'un widget de paquet dans
+  un composant est construit et peint avec le nœud résolu dans le runtime de l'instance (test
+  `component_ref::painted_content_reads_the_instance_runtime`).
+- **Banc** : les cas des paquets qui ne se dessinent pas sous `flutter test` gardent leurs boîtes en tests unitaires
+  de `layout/reserved.rs` ; une partie est désormais au banc (voir « Contenu réservé », banc). Les cas de l'agent
+  précédent qui doublaient ceux des étapes 4 à 6 (MouseRegion, Draggable, DragTarget, Signature) ont été retirés.
+
+#### Contenu réservé (suite de l'étape 7) : le contenu dessiné par le nouveau moteur
+
+Plus rien du contenu des widgets de paquets n'est dessiné par l'ancien canevas. Trois moyens :
+
+- **Composition** (boîtes, paragraphes SkParagraph) quand le paquet ou le helper généré est fait de widgets :
+  FFEmbed (Mux : `Container › Center › Column › Text`), AdBanner (`FlutterFlowAdBanner` du chantier C sur le téléphone
+  émulé, avant l'annonce : `SizedBox › Container(noir, centre) › Padding(8) › Text(10, blanc)` du texte de chargement ;
+  dans l'éditeur, la bande grise « AdMob Banner » de l'original), ChatPage et GenUIChat (`FFChat` : en-tête de l'IA,
+  deux messages d'exemple dans la liste, bulles de largeur maximale `maxWidth × 0,62 + 24` — primitive
+  `Prim::ConstrainedBy`, contraintes fonction de la place reçue —, champ « collapsed » à points de suspension, bouton
+  d'envoi), Divider et VerticalDivider stylés (styled_divider : trait de `DottedDecoration` en tirets, par `sketch`),
+  ChatPreview (ListTile de
+  Material 3 : CircleAvatar, titre, sous-titre, heure — tapée ou de sa variable — en `labelSmall`), PlacePicker (le `FFButtonWidget` construit comme
+  un Button ; un Button sans couleur de texte prend celle du style du thème), LanguageSelector (`Container ›
+  DropdownButton(isExpanded)` de Material : élément choisi = langue de l'aperçu, drapeau emoji, `arrow_drop_down`),
+  AudioPlayer (`FFAudioPlayer` : Material, titre, `IconButton(iconSize: 40)`, Slider à 0, « 00:00 / 00:00 »), Chart
+  (légende, titres d'axes de `SideTitlesWidget` : nom de l'axe dans sa bande, `RotatedBox(3)` à gauche — nouvelle
+  primitive `Prim::RotatedBox` —, libellés `formattedValue` à chaque intervalle), Markdown, HtmlView, Calendar,
+  DataTable et PaginatedDataTable (paragraphes ci-dessous).
+- **Tracés** (`layout/sketch.rs`) : `ui.Path` / `ui.Paint` en dp (`Op::Path`, toujours dessinés par Skia : anticrénelage,
+  extrémités, jonctions, arcs et tirets de Flutter), portés par `Special::Sketch`, une fonction du rectangle de la boîte
+  au moment du dessin. ProgressBar (`_CirclePainter`, `_LinearPainter` de percent_indicator 4.2.2, arc de
+  `startAngle - 90°`, barre coupée à son fond arrondi), Barcode (barcode 2.2.9 et qr 3.0.3 portés ligne à ligne dans
+  `widgets/barcode_codes.rs` — QR, Data Matrix, PDF417, Aztec, Code 128/39/93, EAN-13/8, UPC-A, ITF, Reed-Solomon —,
+  vérifiés contre le paquet Dart ; `RenderBarcode.paint` : un `drawRect` par barre, textes d'un code 1D, `RenderErrorBox`
+  de debug pour une donnée invalide), Chart (fl_chart 1.0.0 : fond, grille en tirets [8, 4] à `getEfficientInterval`,
+  aire sous la ligne, ligne cubique de `curveSmoothness` 0,35 ou droite, en tirets [6, 4], points de rayon 4, barres
+  `spaceEvenly` arrondies, sections d'un camembert espacées de 2 autour du centre libre et leurs titres), et l'erreur
+  d'un Lottie qui ne charge pas (`SizedBox › ErrorWidget` de debug de `LottieBuilder`).
+- **Peinture du widget** (`widgets/platform_paint.rs`, `Special::Paint`) pour ce que seule l'app a : vidéo (premier
+  image et contrôles de Chewie relevés sur FlutterFlow), YouTube et WebView (pages web : pas de moteur de navigateur
+  dans l'éditeur), PDF (pas de moteur PDF), Google Map (tuiles d'un service en ligne), cadres d'un fichier Lottie
+  (`crate::lottie`), shader (`crate::shader_canvas`), vidéo d'un Media Display ; et les aperçus de l'éditeur (slot
+  Child Widget vide, composant manquant, branche vide d'un Conditional Builder, widget personnalisé). Le nœud peint est
+  celui que reçoit `build` (valeurs liées résolues dans le runtime de sa portée). Rive : rien n'est dessiné (le canevas
+  n'a pas de runtime Rive). Media Display (image) et Static Map : `RenderImage` du moteur (`Special::Image`), la Static
+  Map chargeant l'URL Mapbox que l'export écrit.
+
+Transformations au repos : les cartes de derrière d'une SwipeableStack (`Transform.translate(backCardOffset × k) ›
+Transform.scale(nextCardScale ^ k)`) ; la face qui tourne le dos d'une FlippableCard, `rotateY(pi / 2)` sous la
+perspective `setEntry(3, 2, 0.001)` : `Transform` porte la rangée de perspective `[g, h]`, utilisée pour les boîtes que
+mesure `getRect` (`BoxTree::global_rect` projette les deux coins), la peinture gardant la partie affine (la face est de
+largeur nulle). Une StickyHeader sans `Scrollable` au-dessus est l'erreur de l'app (`Scrollable.of() was called with a
+context that does not contain a Scrollable widget.`), hachurée et dans les diagnostics (`prim/sticky.rs`).
+
+Aperçu : un tap sur un Calendar ou sur les boutons de page d'un PaginatedDataTable agit sur les cellules et boutons du
+nouveau moteur (`BuildCx::hits` → `RootOut::hits` → `ScreenOut::hits`), plus sur l'ancienne géométrie. Les états de
+l'aperçu que l'ancien dessin lisait sont lus par les `build` (fusion avec l'étape 8) : la ligne de saisie d'un
+ChatPage / GenUIChat est la place de son champ (`BuildCx::part`), l'indice s'efface pendant la saisie et le message
+envoyé devient la dernière bulle (`messages.add` de l'`FFChat`) ; le PlacePicker touché montre le nom choisi ; le
+bouton de l'AudioPlayer en lecture est `pause_circle_filled` ; le LanguageSelector montre la langue choisie dans son
+menu, qui liste les langues de l'app (`localization::codes`, plus les `options` stockées et jamais exportées) ;
+l'heure d'une variable DateTime d'un ChatPreview est celle de `ffChatTime` (`chat::time_label`).
+
+*Calendrier et tableaux* (agent du 17/11). Calendar porte le helper `FFCalendar` généré : un `Column(min)` des mois
+montrés, chaque mois avec son en-tête (`Row` de deux `IconButton` de Material 3 autour du titre, sur le premier mois),
+les jours de la semaine, puis une `Row` par semaine de `Container(height: rowHeight, margin: 2)` ; jours hors mois
+masqués en `SizedBox`, semaine ISO dans un `SizedBox(28)`, décorations et styles du helper. DataTable est le
+`DataTable` de Material 3 sur une primitive `Prim::Table` (`RenderTable`, `IntrinsicColumnWidth`) : en-tête 56
+(titleSmall), lignes 48, marges 24 / 28, séparateurs `outlineVariant`. PaginatedDataTable est `FlutterFlowDataTable ›
+PaginatedDataTable2` de data_table_2 2.5.10 (largeurs de `DataTable2` lues dans les contraintes d'une primitive
+`Prim::LayoutBuilder`, en-tête figé, lignes, cases à cocher M3, pied de 56 : « Rows per page: », « 1–10 of N », boutons
+à 54 %) ; en-têtes et cellules sont les widgets du projet construits dans leurs cellules (`BuildCx.text_inherit` :
+`titleSmall` hérité). Écarts : la ligne « indicateur de progression » de data_table_2 n'est pas dessinée ; jour choisi
+et « aujourd'hui » ne sont pas au banc (pas de sélection initiale, `DateTime.now()`).
+
+*Markdown et HTML* (agent du 17/11). `layout/markdown.rs` : analyse pulldown-cmark (CommonMark, barré, liens
+automatiques GFM) en éléments de package:markdown, `MarkdownBuilder` de flutter_markdown 0.7.3+1 (blocs en
+`Column(min, start)` espacés de 8, texte en `Wrap` › `SelectableText.rich` ou `Text.rich`, puces en `Row(baseline)` de
+28, citation, bloc de code, règle) avec `MarkdownStyleSheet.fromTheme(ThemeData())` de Material 3 ; `SelectableText` =
+`Padding(droite 3)` › paragraphe avec le strut de son style. `layout/html.rs` : analyseur HTML tolérant, `CoreBuildTree`
+et `Flattener` de flutter_widget_from_html_core 0.16 (blancs, spans), opérations dans leur ordre (CssBlock, padding des
+listes, bordure de hr, marges en `HeightPlaceholder` qui fusionnent, `HtmlListItem` et marqueurs), `buildBodyWidget`.
+Le moteur de texte gagne la répartition de l'interlignage du strut (`Strut.leading_distribution`) et la résolution de
+sa famille.
+
+Banc T6 : polices de `flutter test` (une famille que le test ne charge pas, Roboto…, est dessinée avec `FlutterTest`,
+`golden/canvas/FlutterTest.ttf`, extraite de `runtime/test_font_data.cc` ; `layout::text::app::set_test_fonts`) ; réseau
+factice (`HttpOverrides` dans `canvas_test.dart`, `media::set_test_network` côté canevas : `https://t6.flowcraft.test/<f>`
+sert `golden/canvas/images/<f>`, toute autre adresse répond 404). Au banc grâce à lui : images réseau (Media Display),
+Lottie réseau ; l'AudioPlayer se dessine sous `flutter test` sans plugin. Restent hors banc, faute de pouvoir les
+dessiner sous `flutter test` comme dans l'app : VideoPlayer et vidéo d'un Media Display (une `VideoPlayerPlatform`
+factice donnerait la boîte et les contrôles de Chewie mais pas l'image : `Texture` ne se rend pas dans une capture de
+test, et le canevas dessine les contrôles relevés sur FlutterFlow, pas un portage des `MaterialControls` de chewie),
+YouTube et WebView (vues de plate-forme d'un navigateur : une `WebViewPlatform` factice ne montrerait qu'une boîte
+vide, la page n'existant ni dans le test ni dans l'éditeur), Google Map (vue de plate-forme, tuiles d'un service en
+ligne avec clé), PdfViewer (pdfx rend les pages par la plate-forme, `PlatformNotSupportedException` sous Linux ; le
+canevas n'a pas de moteur PDF), Rive (`rive_common` charge une bibliothèque native par FFI, absente de `flutter_tester` ;
+le canevas n'a pas de runtime Rive), shaders (`FragmentProgram.fromAsset` exige des shaders compilés par impellerc
+pour la cible du test ; le canevas les exécute par `shader_canvas`). Leurs boîtes restent vérifiées par les tests
+unitaires de `layout/reserved.rs`.
+
+### 3.19 Étape 8 réalisée (bascule et nettoyage) : ce qui diffère de cette conception
+
+Le moteur exact est **le** canevas : éditeur (mode Builder), aperçu (mode Exact), captures (`--screenshot`), vignettes
+(storyboard, modèles, aperçu d'un composant, thèmes), `--layout-dump` et T6. Supprimés : Canvas Settings › Exact Layout
+(`CanvasSettings.exact_layout`), `Runtime.exact_canvas`, `FLOWCRAFT_EXACT_CANVAS`, `canvas::enabled` /
+`enabled_anywhere` / `set_setting`. T6 lit toujours le dump : **boîtes 100 % (857/857) sur 256 cas**, références
+inchangées. `src/` de la branche : −4 079 / +2 650 lignes ; `render.rs` 2 220 → 637, `extra.rs` 2 711 → 704.
+**Fusion avec le contenu réservé** (§ 3.18) : T6 **boîtes 100 % (964/964) sur 298 cas** (les 42 nouveaux compris),
+pixels 99,5 ; ancien dessin supprimé : −1 945 / +306 lignes dans `src/` (dont les 1 795 de `layout/legacy/`, 70
+gardées dans `layout/hint.rs`), `render.rs` 637 → 595.
+
+- **Ancien moteur retiré** (liste du § 3.11, point 8) : `Renderer::size` (l'ancien), `content_size`, `column_sizes`,
+  `row_sizes`, `draw_column`, `draw_row`, `flow_size`, `flow_rects`, `padding_outside`, `extra::content_size`, et avec
+  eux `Renderer::draw` (l'ancien), `draw_inner`, `animate`, `builder_copies`, `with_component`, `list_layout`, les
+  dessins des widgets que le registre construit, `chip_rects` et `tab_bar_geometry` (la géométrie que l'aperçu
+  devinait), le chemin de l'ancien canevas dans `screen::draw_screen`, `Placed.accepts`. **Le pont** : `routes`,
+  `bridge_size`, `bridge_draw`, `Special::Legacy`, `Op::Legacy`, `NodeBoxes.legacy`. Les trois kinds sans `build`
+  (spans, onglets, actions, construits par leur parent) donnent un `SizedBox.shrink` s'ils se trouvent seuls ; le
+  séparateur et la poignée composants d'une liste sont construits par `component_ref::build` (plus par l'ancien
+  moteur).
+- **Plus rien de l'ancien canevas** (fusion avec le contenu réservé, § 3.18) : le contenu des widgets de paquets
+  étant construit et dessiné par le nouveau moteur, l'ancien dessin que l'étape 8 avait gardé dans `src/layout/legacy/`
+  (`paint.rs` : `draw_reserved` et les dessins des widgets réservés ; `measure.rs` : l'ancienne mesure de Markdown,
+  HtmlView, DataTable et CustomWidget ; `LegacyBox`) est supprimé, avec `Op::Reserved`, `Special::Reserved`,
+  `canvas::unrouted`, la boîte réservée comme partie de `Placed`, `legacy::paint::calendar_days_for` (l'aperçu prend
+  les jours dans `ScreenOut::hits`) et les aides qui ne servaient qu'à lui (`Renderer::font`, `spec_text_look`,
+  `is_visible` — la règle est `layout::wrap::shown` —, `icon_picker::text_family`, `divider::paint_line`). Reste
+  `layout/hint.rs` : l'indice d'un widget vide (« Example ↓ Column »…, aide de l'éditeur, `HintBox`), mesuré par le
+  `Renderer` de l'image (`with_measurer`, `Renderer::hint_size`) et dessiné par `Renderer::draw_hint`.
+- **`Renderer`** n'est plus qu'un contexte de dessin (peintre, zoom, thème, dessins propres, indices, bande de
+  débordement) ; `Renderer::size` / `draw` passent par le moteur exact (`canvas::measure` en contraintes lâches,
+  `canvas::draw_in` serrées), Android, `MediaQuery` de la taille logique ; un composant édité seul et la barre de
+  navigation composant prennent la plateforme de l'appareil.
+- **Show Overflows** : la bande de débordement est dessinée dans l'éditeur seulement avec ce réglage (comme l'ancien
+  canevas et FlutterFlow : « as they will appear in Test Mode »), toujours dans l'aperçu (l'app en mode test) et T6 ;
+  le § 3.13 la dessinait toujours.
+- **Diagnostics** toujours actifs (avertissements « Layout: » dans la barre d'état et la liste des problèmes), un par
+  widget (sa première erreur), gardés tant que l'empreinte du projet (`gen_cache::project_fingerprint`) ne change pas,
+  et calculés dans un contexte egui du fil qui ne charge aucune image (`media::set_offline`).
+- **Dessin** : une opération feuille entièrement hors de ce que montre le peintre n'est pas dessinée ; un texte ou un
+  calque plus grand que la texture maximale du GPU est tramé à l'échelle la plus grande qui tient (egui paniquait).
+- **Aperçu interactif** : chaque `build` désigne les boîtes que l'aperçu touche (`BuildCx::part` → `Placed::parts`) :
+  options d'un RadioButton et d'un CheckboxGroup, boutons d'un CountController, boîte d'un Slider (et sa piste,
+  `slider::track`, la même qu'au dessin), cellules d'un RatingBar (`rating_bar::cells`, axe vertical compris), en-tête
+  d'un Expandable, zone d'une Signature, ligne de saisie d'un TextField, puces d'un ChoiceChips, actions d'une
+  SlidableListTile ouverte, place du champ d'un chat ; les jours d'un calendrier et les boutons de page d'une
+  PaginatedDataTable sont des `hits` (§ 3.18). Les
+  onglets d'un TabBar sont leurs propres boîtes. La boîte de texte vivante d'un TextField se pose sur la ligne de saisie
+  et le canevas dessine le champ sans son texte (`Runtime.live_inputs`). **Erreur d'un champ** (Validate Form) :
+  `_HelperError` de `_RenderDecoration` (écart 4 de Material 3, `bodySmall` en `colorScheme.error`, ou l'`errorStyle`
+  exporté). **SlidableListTile** : nouvelle primitive `Prim::Slidable` (le `Stack` de flutter_slidable avec
+  `ScrollMotion` : le contenu glisse de la partie ouverte du volet, le volet entre par la droite, découpé), le volet
+  (`Row` de `SlidableAction`) n'étant construit qu'ouvert : aperçu (tap ou glissé) et Open Slidable de l'éditeur.
+  **Scroll To Index** fait défiler la liste (plus la page, qui ne défile plus : `pv.scroll`, `scroll_fraction` et
+  `scrollables` supprimés) à partir des boîtes entières des éléments (lignes du dump) ; Scroll To sur une cible qui
+  n'est pas une vue défilante ne bouge rien, comme l'app. La poignée par défaut d'une liste réordonnable est l'élément
+  entier (téléphone).
+- **Polices** : depuis le § 3.14 rien ne bloque une image ; vérifié dans l'application (Xvfb) avec un cache de polices
+  vide et un thème en Lobster / Pacifico : téléchargées en arrière-plan, appliquées avant la 118ᵉ image, même durée
+  qu'avec le cache plein.
+- **Tests** : `layout::paint::painted_texts` (tests seulement) rend les paragraphes peints (le texte du canevas est une
+  texture) ; les `Placed` de la dernière image sont dans les données du contexte (`canvas_placed`). Nouveaux :
+  `preview_gestures_hit_the_exact_boxes`, `preview_tabs_and_scroll_to_index_follow_the_exact_layout`,
+  `a_palette_widget_dropped_on_the_canvas_is_inserted_at_the_pointer`, `hover_wheel_and_zoom_follow_the_exact_canvas`.
+  T4 : seules la barre d'état (compteur d'avertissements), le canevas visible sous le panneau dans la fenêtre de
+  9 000 px des cas (indices de colonnes vides) et les formes vides d'un calque capturé changent.
+- **Bugs trouvés et corrigés** : `diagnose` créait un `egui::Context` à chaque appel (chaque image, par la barre
+  d'état) : toutes les images distantes du projet étaient téléchargées de nouveau à chaque image et leurs textures
+  jamais libérées (18 Go en tests), 10 à 300 ms par image ; textures de plus de 2 048 px (panique d'egui) ; le
+  `ComponentRef` ne passait pas `anim_t0` ni les vues défilantes enregistrées (`scrolls`) au contexte de son arbre ;
+  le curseur du Slider (10 dp au lieu des 24 de la piste dessinée) ; les étoiles d'un RatingBar (pas de taille + 4
+  au toucher, de taille au dessin, axe vertical ignoré) ; les onglets touchés d'après l'ancienne géométrie ; le volet
+  d'une SlidableListTile et la ligne d'erreur d'un champ non dessinés par le moteur exact ; Scroll To Index sans effet.
+- **T4 après la fusion** (31 références, aucune ligne de panneau) : le canevas visible sous le panneau suit le contenu
+  réservé du nouveau moteur. StickyHeader : « 1 Warning » dans la barre d'état (sans `Scrollable` au-dessus, l'erreur
+  de l'app, § 3.18) ; PaginatedDataTable sans Table Height : les hachures de l'erreur de Flutter (l'export écrit
+  `SizedBox(height: null)` et la `Column` de la page donne une hauteur non bornée au `Column` à `Expanded` de
+  `PaginatedDataTable2`) ; StaticMap : plus le repère dessiné par l'ancien canevas (l'image Mapbox, non chargée au
+  banc) ; Chart, ProgressBar, SwipeableStack, DataTableHeader : le nombre de formes vides des calques capturés.
+  Ces écarts ne dépendent pas de la plate-forme : appliqués aussi aux références de macOS (à confirmer sur le Mac).
+- **Bugs de la fusion trouvés et corrigés** : l'heure d'une variable DateTime d'un ChatPreview n'était plus formatée
+  comme `ffChatTime` ; la ligne de saisie d'un chat dans l'aperçu se posait d'après la boîte réservée (supprimée),
+  l'indice restait sous le texte tapé et le message envoyé n'apparaissait plus ; le PlacePicker touché ne montrait
+  plus le lieu choisi, l'AudioPlayer en lecture plus son bouton pause ; le menu d'aperçu d'un LanguageSelector listait
+  les `options` stockées (jamais exportées) et le choix n'était pas montré (§ 3.18, « Aperçu »).
 
 ---
 

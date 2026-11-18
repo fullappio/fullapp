@@ -168,7 +168,10 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let label = f::dart_text(cx, &st, o, BODY_MEDIUM);
         let button = f::painted_leaf(cx, n, radio, i.min(254) as u8, "Radio");
         let row = f::row_min(cx, &if right { [label, button] } else { [button, label] });
-        items.push(compose::sized_box(&mut cx.tree, d.num("optionWidth"), d.num("optionHeight"), Some(row)));
+        let item = compose::sized_box(&mut cx.tree, d.num("optionWidth"), d.num("optionHeight"), Some(row));
+        // The option a tap picks in the preview.
+        cx.part(n.id, item);
+        items.push(item);
     }
     let spacing = d.num("spacing").unwrap_or(0.0);
     let wrap = f::wrap(cx, d.get("direction") != Some("Axis.horizontal"), d.get("alignment").unwrap_or(""), spacing, spacing, &items);

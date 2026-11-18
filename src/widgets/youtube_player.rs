@@ -90,13 +90,13 @@ impl crate::layout::prim::CustomBox for YoutubeBox {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFYoutubePlayer` = `SizedBox(width:,
-/// height:) › YoutubePlayer(aspectRatio: 16 / 9)`, the player reserved.
+/// height:) › YoutubePlayer(aspectRatio: 16 / 9)`, the player painted (`platform_paint`: YouTube's page needs a browser).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{compose, prim::Prim, reserved};
     let (w, h) = reserved::dims(cx, &n.props);
     let screen = cx.media.size.w / cx.media.size.h.max(1.0);
     let player = compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(YoutubeBox { screen })), None, "AspectRatio");
-    let player = reserved::content(cx, n, player);
+    let player = reserved::painted(cx, n, player, 0);
     compose::sized_box(&mut cx.tree, w, h, Some(player))
 }
 

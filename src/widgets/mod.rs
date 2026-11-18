@@ -22,6 +22,7 @@ pub mod aspect_ratio;
 pub mod audio_player;
 pub mod badge;
 pub mod barcode;
+pub mod barcode_codes;
 pub mod blur;
 pub mod button;
 pub mod calendar;
@@ -67,6 +68,7 @@ pub mod page_view;
 pub mod panel;
 pub mod pin_code;
 pub mod place_picker;
+pub mod platform_paint;
 pub mod placeholder_widget;
 pub mod progress_bar;
 pub mod radio_button;
@@ -172,8 +174,8 @@ pub struct WidgetSpec {
     /// The sections drawn after its own (IconButton's Icon Properties…), in order.
     pub sections: &'static [panel::Section],
     /// Its lowering into the exact layout engine's boxes (docs/phase5/conception_mise_en_page.md § 3.5), read next
-    /// to `code()`: `None` while the widget isn't migrated (the engine then measures and draws it with the old
-    /// renderer, `layout::legacy`).
+    /// to `code()`: `None` for a kind only its parent builds (a RichText's spans, a TabBar's tabs, a SlidableListTile's
+    /// actions), a `SizedBox.shrink` on its own.
     pub build: Option<crate::layout::BuildFn>,
 }
 
@@ -209,6 +211,10 @@ pub fn paint_part(r: &mut crate::render::Renderer, n: &Node, part: u8, rect: egu
         Kind::DropDown => drop_down::paint(r, n, part, rect),
         Kind::PinCode => pin_code::paint(r, n, part, rect),
         Kind::Signature => signature::paint(r, n, part, rect),
+        Kind::CustomWidget | Kind::ComponentRef | Kind::ChildSlot | Kind::ConditionalBuilder | Kind::LottieAnimation | Kind::MediaDisplay
+        | Kind::ShaderFill | Kind::YoutubePlayer | Kind::VideoPlayer | Kind::WebView | Kind::PdfViewer | Kind::GoogleMap | Kind::StaticMap => {
+            platform_paint::paint(r, n, part, rect)
+        }
         _ => {}
     }
 }
@@ -1335,7 +1341,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, _)| format!("{severity} {message}")).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, _)| format!("{severity} {message}")).collect();
         // The page's root Column warns too (its children hold the nested levels).
         let expected = [
             "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children.",
@@ -2354,7 +2361,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "2 Everything: Select an existing data source. None",
             "2 Deep: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
@@ -2524,7 +2532,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "2 DeepGrid: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
             "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
@@ -2732,7 +2741,8 @@ mod tests {
         app.open_project(p, None);
         // Opening gives a table without headers one column (extra::upgrade_data_tables): its children go afterwards.
         app.root_mut().unwrap().find_mut(9961).unwrap().children.clear();
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "1 Visibility uses an unknown variable \"missing\" Some(9961)",
             "2 Data Table must have at least 1 header. Some(9961)",
@@ -2922,7 +2932,8 @@ mod tests {
         app.open_project(p, None);
         // Opening gives a bar without tabs one tab (extra::upgrade_tab_bars): its children go afterwards.
         app.root_mut().unwrap().find_mut(9861).unwrap().children.clear();
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "1 Visibility uses an unknown variable \"missing\" Some(9861)",
             "2 TabBar has no tabs Some(9861)",
@@ -3166,7 +3177,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "2 Column: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
             "2 PageView: choose a list, a valid variable name and a child template for Generate Dynamic Children. None",
@@ -3431,7 +3443,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
             "2 Navigate To has no page selected Some(8701)",
             "1 Visibility uses an unknown variable \"missing\" Some(8701)",
@@ -3664,7 +3677,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate To has no page selected Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
@@ -3902,7 +3916,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate To has no page selected Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
@@ -4178,7 +4193,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate To has no page selected Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
@@ -4469,7 +4485,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(full, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // Document markers unset (17/11: a variable only, "Unset" in red as the original's): an error each
         // (crate::widgets::google_map's rule).
         let mut expected: Vec<String> = vec![
@@ -4500,7 +4517,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate To has no page selected Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
@@ -4692,7 +4710,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(full, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         assert_eq!(got, [] as [String; 0], "\n{got:#?}");
         let mut p = chart_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
@@ -4707,7 +4726,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate To has no page selected Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
@@ -4839,7 +4859,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(specialised_g_project(), None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         assert_eq!(got, [] as [String; 0], "\n{got:#?}");
         let mut p = specialised_g_project();
         p.settings.insert(crate::inspector::SEMANTIC_WARNINGS.into(), "true".into());
@@ -4858,7 +4879,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate To has no page selected Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
@@ -5097,7 +5119,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(shaders_project(), None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // The custom shaders' files are missing (a check of the project's media, not of the shaders).
         let expected = [
         "2 Wave Lines.frag: Shader unavailable (no file at /flowcraft-missing/Wave Lines.frag) None",
@@ -5122,7 +5145,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         let expected = [
         "2 Navigate To has no page selected Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
@@ -5349,7 +5373,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(components_project(), None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // A custom widget without a definition or a size (crate::custom's checks, sorted), the orphaned ChildSlot, the
         // instance's slot whose parameter is gone, the deleted component.
         let expected = [
@@ -5381,7 +5406,8 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.open_project(p, None);
-        let got: Vec<String> = app.issues().iter().map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
+        // The registry's issues; the exact engine's « Layout: » warnings are checked with the canvas (canvas.rs).
+        let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // A new custom widget has no size (crate::custom's check, first), then the same checks on each kind.
         let expected = [
         "2 CustomWidgetOne: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",

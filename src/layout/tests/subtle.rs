@@ -375,7 +375,7 @@ fn a_rotated_child_spans_its_two_mapped_corners() {
     let mut t = BoxTree::new();
     let child = square(&mut t, 60.0, 40.0);
     let a = 30f64.to_radians();
-    let tr = Transform { matrix: [a.cos(), a.sin(), -a.sin(), a.cos(), 0.0, 0.0], origin: Offset::ZERO, alignment: Some(Alignment::CENTER) };
+    let tr = Transform { matrix: [a.cos(), a.sin(), -a.sin(), a.cos(), 0.0, 0.0], origin: Offset::ZERO, alignment: Some(Alignment::CENTER), perspective: [0.0; 2] };
     let rotated = compose::transform(&mut t, tr, Some(child));
     let padded = compose::padding(&mut t, Edges::ltrb(0.0, 60.0, 0.0, 0.0), Some(rotated));
     root_in(&mut t, padded, Constraints::loose(Size::new(300.0, 300.0)));

@@ -175,19 +175,30 @@ pub fn ad_code(g: &Gen, n: &Node) -> Call {
     c
 }
 
-/// `FFEmbed(width:, height:)` (widgets/support.rs): `Container(width, height, decoration) › Center › Column(min, [Text])` —
-/// as big as the room on a side it doesn't set (the `Center`), reserved (the old drawing of the stand-in). The text's
-/// own width, met only in unbounded room, is not measured.
+/// `FFEmbed(kind:, url: '', width:, height:)` (widgets/support.rs `FFEmbed`): `Container(width:, height:, decoration:
+/// BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)), child: Center(child: Column(mainAxisSize:
+/// min, children: [Text(kind, style: TextStyle(color: Colors.white, fontSize: 16))])))`, the text in the Material's
+/// `bodyMedium`; the url is always empty (no « Open » button).
 pub fn stand_in_layout(cx: &mut crate::layout::BuildCx, n: &Node, width: Option<f64>, height: Option<f64>) -> crate::layout::BoxId {
-    use crate::layout::{compose, prim::LeafRule, reserved};
-    let label = compose::leaf(&mut cx.tree, LeafRule::Smallest);
-    let center = compose::center(&mut cx.tree, Some(label));
-    let b = compose::container(&mut cx.tree, compose::ContainerSpec { width, height, child: Some(center), ..Default::default() });
-    reserved::content(cx, n, b)
+    use crate::layout::geom::Axis;
+    use crate::layout::prim::{FlexSpec, MainAxisSize};
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::Decoration;
+    use crate::layout::{compose, reserved, style};
+    let kind = match n.kind {
+        Kind::MuxBroadcast => "Live broadcast",
+        Kind::AdBanner => "Ad banner",
+        Kind::ChatPage => "Chat",
+        _ => "AI chat",
+    };
+    let span = style::material_span(kind.into(), style::BODY_MEDIUM, Some(16.0), 400, Some(0xFFFF_FFFF));
+    let label = reserved::span_text(cx, span, TextAlign::Start, None);
+    let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() }, &[label]);
+    let center = compose::center(&mut cx.tree, Some(column));
+    let decoration = Decoration { color: Some(0xDD00_0000), border_radius: Some([8.0; 4]), ..Decoration::default() };
+    compose::container(&mut cx.tree, compose::ContainerSpec { width, height, decoration: Some(decoration), child: Some(center), ..Default::default() })
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): a MuxBroadcast's stand-in of its height,
-/// or `AspectRatio(16 / 9)` around it without one.
 pub fn build_mux(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     let p = &n.props;
     match cx.dimension(p, "height", p.height_mode, p.height) {
@@ -199,12 +210,35 @@ pub fn build_mux(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::Bo
     }
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): an AdBanner of its width and height. On
-/// Android and iOS, FlutterFlowAdBanner is `SizedBox(width, height) › Container(alignment: center, …)` while loading
-/// (as big as the room on a side it doesn't set): the same box as the stand-in's `Container › Center`.
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FlutterFlowAdBanner` (widgets/dart_helpers.rs)
+/// on the emulated phone before its ad arrives (the ad itself is Google's, online): `SizedBox(width:, height:) ›
+/// Container(color: black, alignment: center) › Padding(8) › Text(loadingText, TextStyle(fontSize: 10, color: white))`,
+/// the text the helper picks (no ad unit for the platform, test ads, or « Ad Loading... »). The editor shows the
+/// original builder's grey « AdMob Banner » band instead.
 pub fn build_ad(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    let (w, h) = crate::layout::reserved::dims(cx, &n.props);
-    stand_in_layout(cx, n, w, h)
+    use crate::layout::text::TextAlign;
+    use crate::layout::{compose, geom::Alignment, reserved, style};
+    let (w, h) = reserved::dims(cx, &n.props);
+    let (color, text, size, ink) = if cx.mode == crate::layout::Mode::Builder {
+        (0xFFA2_A2A2, "AdMob Banner".to_string(), 14.0, 0xFF14_1414)
+    } else {
+        let call = crate::layout::forms::Dart::parse(&ad_code(&Gen::new(cx.project), n).flat()).unwrap_or_default();
+        let ios = cx.platform == crate::layout::Platform::Ios;
+        let unit = call.get(if ios { "iOSAdUnitID" } else { "androidAdUnitID" }).is_some();
+        let test = call.flag("showsTestAd") == Some(true);
+        let mut text = "Ad Loading... \n\n".to_string();
+        if !test && !unit {
+            text = format!("Set the {} Ad Unit ID of this AdBanner, or turn on Show Test Ads in Settings > AdMob.", if ios { "iOS" } else { "Android" });
+        } else if test {
+            text.push_str("If this takes a long time, you may have to check whether the ad is being covered from a parent widget. For example, a larger width than the device screen size or a large border radius encompassing the ad banner may stop ads from loading.\n\nIf a full-width banner is desired for your app, leave the width and height of the AdBanner widget empty. AdBanner will automatically match the size of the banner to the device screen.");
+        }
+        (0xFF00_0000, text, 10.0, 0xFFFF_FFFF)
+    };
+    let span = style::material_span(text, style::BODY_MEDIUM, Some(size), 400, Some(ink));
+    let label = reserved::span_text(cx, span, TextAlign::Start, None);
+    let padded = compose::padding(&mut cx.tree, crate::layout::geom::Edges::all(8.0), Some(label));
+    let filled = compose::container(&mut cx.tree, compose::ContainerSpec { color: Some(color), alignment: Some(Alignment::CENTER), child: Some(padded), ..Default::default() });
+    compose::sized_box(&mut cx.tree, w, h, Some(filled))
 }
 
 #[cfg(test)]

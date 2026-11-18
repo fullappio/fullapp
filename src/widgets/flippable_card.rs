@@ -85,14 +85,18 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::geom::Alignment;
     use crate::layout::prim::{StackFit, StackSpec};
-    use crate::layout::{compose, reserved, tree::Paint};
+    use crate::layout::tree::{Paint, Transform};
+    use crate::layout::{compose, reserved};
     let p = &n.props;
     let flipped = cx.preview() && cx.rt.vals.get(&n.id).and_then(|v| v.on).unwrap_or(false);
+    let vertical = crate::widget_specs::text(p, n.kind, "direction") == "Vertical";
     let mut faces = Vec::with_capacity(2);
     for i in 0..2 {
         let face = reserved::one_or(cx, n.children.get(i), |cx| compose::sized_box(&mut cx.tree, None, None, None));
+        // At rest the face turned away is `rotateY(pi / 2)` (`rotateX` flipping vertically) under the perspective of
+        // `setEntry(3, 2, 0.001)`, about its centre: edge-on, a line without width (height).
         let away = (i == 1) != flipped;
-        let paint = if away { Paint::Opacity(0.0) } else { Paint::None };
+        let paint = if away { Paint::Transform(Transform::turn(std::f64::consts::FRAC_PI_2, 0.001, vertical, Alignment::CENTER)) } else { Paint::None };
         faces.push(compose::proxy(&mut cx.tree, paint, Some(face), "Transform"));
     }
     let spec = StackSpec { alignment: Alignment::CENTER, fit: StackFit::Passthrough, clip: false };

@@ -1,6 +1,7 @@
 // Gate T6 (PLAN_MIGRATION.md, phase 5): each case's page as Flutter draws it, the reference for the canvas.
 // `flutter test --update-goldens` writes refs/<widget>/<case>.png and refs/<widget>/<case>.boxes.json (each node's
 // box); see README.md (run.sh does every step).
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,9 @@ import 'package:t6_canvas/t6_cases.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // Network pictures and files (Image.network, Lottie.network…) of the host `t6.flowcraft.test` are the files of
+  // images/ (the canvas reads the same ones: media::set_test_network); any other host answers 404.
+  HttpOverrides.global = _T6HttpOverrides();
   // The theme's GoogleFonts.inter / interTight come from test_fonts/ (the files google_fonts would download),
   // never from the network and never as the test font.
   GoogleFonts.config.allowRuntimeFetching = false;
@@ -23,6 +27,14 @@ void main() {
   setUpAll(() async {
     final loader = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await loader.load();
+    // Emoji: flutter_test has no system fallback, where the app finds its colour emoji font. The bench's emoji font
+    // (test_fonts/TwemojiMozilla.ttf from run.sh: COLRv0, drawn in colour by CoreText and FreeType alike) is loaded
+    // under the fallback names of GoogleFonts.inter() / interTight() (`fontFamilyFallback: ['Inter']`), so a theme
+    // text's emoji are drawn with it; the canvas names the same file after those families
+    // (layout::text::app::set_test_fonts).
+    for (final family in ['Inter', 'InterTight']) {
+      await (FontLoader(family)..addFont(rootBundle.load('test_fonts/TwemojiMozilla.ttf'))).load();
+    }
   });
 
   for (final c in t6Cases) {
@@ -101,4 +113,109 @@ Future<void> render(WidgetTester tester, T6Case c) async {
   final image = await tester.runAsync(() => boundary.toImage(pixelRatio: t6Dpr));
   await expectLater(image!, matchesGoldenFile('../refs/${c.widget}/${c.name}.png'));
   image.dispose();
+}
+
+/// The bench's network: `https://t6.flowcraft.test/<file>` is `images/<file>`.
+class _T6HttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _T6Client();
+}
+
+class _T6Client implements HttpClient {
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _T6Request(url);
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async => _T6Request(url);
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _T6Headers implements HttpHeaders {
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  void forEach(void Function(String name, List<String> values) action) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _T6Request implements HttpClientRequest {
+  _T6Request(this.uri);
+
+  @override
+  final Uri uri;
+
+  @override
+  final HttpHeaders headers = _T6Headers();
+
+  @override
+  bool followRedirects = true;
+
+  @override
+  int maxRedirects = 5;
+
+  @override
+  int contentLength = -1;
+
+  @override
+  bool persistentConnection = true;
+
+  @override
+  Future<void> addStream(Stream<List<int>> stream) => stream.drain<void>();
+
+  @override
+  Future<HttpClientResponse> close() async {
+    final file = File('images/${uri.pathSegments.join('/')}');
+    final found = uri.host == 't6.flowcraft.test' && file.existsSync();
+    return _T6Response(found ? file.readAsBytesSync() : <int>[], found ? 200 : 404);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _T6Response extends StreamView<List<int>> implements HttpClientResponse {
+  _T6Response(this.bytes, this.statusCode) : super(Stream<List<int>>.value(bytes));
+
+  final List<int> bytes;
+
+  @override
+  final int statusCode;
+
+  @override
+  String get reasonPhrase => statusCode == 200 ? 'OK' : 'Not Found';
+
+  @override
+  int get contentLength => bytes.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  bool get isRedirect => false;
+
+  @override
+  bool get persistentConnection => false;
+
+  @override
+  List<RedirectInfo> get redirects => const [];
+
+  @override
+  final HttpHeaders headers = _T6Headers();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }

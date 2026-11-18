@@ -536,8 +536,9 @@ mod tests {
         click(&ctx, &mut app, size, "App State");
         click(&ctx, &mut app, size, "buttonCaption");
         assert_eq!(app.selected_node().unwrap().props.bindings.get("text"), Some(&bind(Source::AppState, "buttonCaption")));
-        let output = frame(&ctx, &mut app, size, vec![]);
-        assert!(output.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.job.text == "Dynamic caption")));
+        frame(&ctx, &mut app, size, vec![]);
+        // The button's text on the canvas (SkParagraph, painted as a texture).
+        assert!(crate::layout::paint::painted_texts(&ctx).iter().any(|(t, _)| t == "Dynamic caption"));
         let restored: Project = serde_json::from_str(&serde_json::to_string(&app.project).unwrap()).unwrap();
         assert_eq!(restored.pages[0].root.children[0].props.bindings, app.selected_node().unwrap().props.bindings);
         let dart = crate::codegen::page_file(&restored, &restored.pages[0]).text;

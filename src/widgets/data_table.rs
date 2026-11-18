@@ -548,15 +548,261 @@ pub fn data_table_code(g: &Gen, n: &Node) -> Call {
         .arg("rows", format!("List.generate({}, (i) => DataRow(cells: List.generate({}, (j) => DataCell(Text(j == 0 ? 'Row ${{i + 1}}' : 'Value $j')))))", g.integer(p, "columns", p.columns.max(1)), p.options.len()))
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FlutterFlowDataTable`
-/// (flutter_flow_data_table.dart:166-232) is `ClipRRect › SizedBox(width:, height:) › PaginatedDataTable2`, which
-/// fills its room (data_table_2 2.5.10, paginated_data_table_2.dart:935-981: a `Column(stretch, max)` with a tight
-/// `Flexible`; an unbounded height is a constraint error, as in the app). The table is reserved (its headers and
-/// cells drawn by the old renderer inside it).
+/// One side of a `TableBorder` (`BorderSide`): width and colour, `None` for `BorderSide.none`.
+type Side = Option<(f64, u32)>;
+
+/// `TableBorder(top:, right:, bottom:, left:, horizontalInside:, verticalInside:)` (square corners).
+#[derive(Clone, Copy, Default)]
+struct TableBorder {
+    top: Side,
+    right: Side,
+    bottom: Side,
+    left: Side,
+    horizontal_inside: Side,
+    vertical_inside: Side,
+}
+
+/// `TableBorder.paint` (rendering/table_border.dart): the inside verticals then horizontals stroked across the
+/// table's rectangle (`_tableWidth` × the rows' height), then the outer sides filled inside it (`paintBorder`).
+fn table_border_ops(border: TableBorder, rect: crate::layout::geom::Rect, g: &crate::layout::prim::TableGeometry) -> Vec<crate::layout::paint::Op> {
+    use crate::layout::geom::Rect;
+    use crate::layout::sketch::{self, Cap, Path, SketchPaint};
+    let mut ops = Vec::new();
+    let height = g.row_tops.last().copied().unwrap_or(0.0);
+    let r = Rect::new(rect.x, rect.y, g.width, height);
+    if let Some((w, c)) = border.vertical_inside {
+        let mut p = Path::new();
+        for x in g.column_lefts.iter().skip(1) {
+            p.move_to(r.x + x, r.y).line_to(r.x + x, r.bottom());
+        }
+        if !p.is_empty() {
+            ops.push(sketch::path(p, SketchPaint::stroke(c, w, Cap::Butt)));
+        }
+    }
+    if let Some((w, c)) = border.horizontal_inside {
+        let mut p = Path::new();
+        let inner = g.row_tops.len().saturating_sub(1);
+        for y in g.row_tops.iter().take(inner).skip(1) {
+            p.move_to(r.x, r.y + y).line_to(r.right(), r.y + y);
+        }
+        if !p.is_empty() {
+            ops.push(sketch::path(p, SketchPaint::stroke(c, w, Cap::Butt)));
+        }
+    }
+    let width = |s: Side| s.map_or(0.0, |s| s.0);
+    if let Some((w, c)) = border.top {
+        ops.push(sketch::rect(Rect::new(r.x, r.y, r.w, w), c));
+    }
+    if let Some((w, c)) = border.bottom {
+        ops.push(sketch::rect(Rect::new(r.x, r.bottom() - w, r.w, w), c));
+    }
+    if let Some((w, c)) = border.left {
+        ops.push(sketch::rect(Rect::new(r.x, r.y + width(border.top), w, r.h - width(border.top) - width(border.bottom)), c));
+    }
+    if let Some((w, c)) = border.right {
+        ops.push(sketch::rect(Rect::new(r.right() - w, r.y + width(border.top), w, r.h - width(border.top) - width(border.bottom)), c));
+    }
+    ops
+}
+
+/// `Table(columnWidths:, children: rows, border:)`: the cells row by row, each row's `TableRow.decoration`, the
+/// border painted over the cells.
+fn table(
+    cx: &mut crate::layout::BuildCx,
+    columns: usize,
+    cells: Vec<crate::layout::BoxId>,
+    widths: Vec<crate::layout::prim::ColumnWidth>,
+    align: Vec<crate::layout::prim::CellAlign>,
+    decorations: Vec<Option<crate::layout::tree::Decoration>>,
+    border: Option<TableBorder>,
+) -> crate::layout::BoxId {
+    use crate::layout::build::Special;
+    use crate::layout::compose;
+    use crate::layout::prim::{LeafRule, Prim, TableSpec};
+    use crate::layout::tree::{DecorationPosition, Paint};
+    use std::rc::Rc;
+    let rows = cells.len().checked_div(columns).unwrap_or(0);
+    let mut spec = TableSpec::new(rows, columns, widths, align);
+    let mut kids = Vec::new();
+    if decorations.iter().any(Option::is_some) {
+        spec.decorated = true;
+        for y in 0..rows {
+            let b = compose::leaf(&mut cx.tree, LeafRule::Smallest);
+            if let Some(Some(d)) = decorations.get(y) {
+                cx.tree.node_mut(b).paint = Paint::Decoration(d.clone(), DecorationPosition::Background);
+            }
+            cx.tree.node_mut(b).origin.flutter = "TableRow.decoration";
+            kids.push(b);
+        }
+    }
+    kids.extend(cells);
+    let geometry = spec.geometry.clone();
+    if let Some(border) = border {
+        spec.overlay = true;
+        let b = compose::leaf(&mut cx.tree, LeafRule::Smallest);
+        cx.tree.node_mut(b).origin.flutter = "TableBorder";
+        cx.special.insert(b, Special::Sketch(Rc::new(move |rect| table_border_ops(border, rect, &geometry.borrow()))));
+        kids.push(b);
+    }
+    compose::multi(&mut cx.tree, Prim::Table(Rc::new(spec)), &kids, "Table")
+}
+
+/// `Divider.createBorderSide(context, width:)` of Material 3: `colorScheme.outlineVariant` (`ThemeData()`'s, the
+/// export's theme doesn't set it).
+const OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;
+
+/// `colorScheme.primary` and `onPrimary` of `ThemeData()` (seed 0xFF6750A4): a checkbox's defaults.
+const M3_PRIMARY: u32 = 0xFF67_50A4;
+const M3_ON_PRIMARY: u32 = 0xFFFF_FFFF;
+
+/// A `Checkbox(value:, tristate:)` of Material 3 at rest in the `CheckboxThemeData` FlutterFlowDataTable gives the
+/// table (flutter_flow_data_table.dart: fill colours, check colour, a 2 dp side): `CustomPaint(size: 48 × 48)` (padded
+/// on a phone), its `_CheckboxPainter` drawing the 18 dp box (`RoundedRectangleBorder(radius 2)`) centred, the box
+/// filled then its side inside it, a check (`true`) or a dash (`null`) stroked 2 dp wide.
+fn checkbox(cx: &mut crate::layout::BuildCx, value: Option<bool>, colors: CheckboxColors) -> crate::layout::BoxId {
+    use crate::layout::build::Special;
+    use crate::layout::geom::{Offset, Rect, Size};
+    use crate::layout::prim::LeafRule;
+    use crate::layout::sketch::{self, Cap, Path, SketchPaint};
+    use std::rc::Rc;
+    let side = if crate::layout::forms::tap_target_padded(cx) { 48.0 } else { 40.0 };
+    let b = crate::layout::compose::leaf(&mut cx.tree, LeafRule::Fixed(Size::new(side, side)));
+    cx.tree.node_mut(b).origin.flutter = "Checkbox";
+    let active = value != Some(false);
+    let fill = if active { colors.selected_fill.unwrap_or(M3_PRIMARY) } else { colors.unselected_fill.unwrap_or(0) };
+    let border = if active { colors.selected_border } else { colors.unselected_border };
+    let check = colors.check.unwrap_or(M3_ON_PRIMARY);
+    cx.special.insert(b, Special::Sketch(Rc::new(move |rect: Rect| {
+        const EDGE: f64 = 18.0;
+        let o = Offset::new(rect.x + rect.w / 2.0 - EDGE / 2.0, rect.y + rect.h / 2.0 - EDGE / 2.0);
+        let outer = Rect::new(o.x, o.y, EDGE, EDGE);
+        let mut ops = Vec::new();
+        let mut shape = Path::new();
+        shape.add_rrect(outer, [2.0; 4]);
+        ops.push(sketch::path(shape, SketchPaint::fill(fill)));
+        // `RoundedRectangleBorder.paint`: `drawDRRect(rrect, rrect.deflate(2))`.
+        let mut ring = Path::new();
+        ring.add_rrect(outer, [2.0; 4]).add_rect(Rect::new(o.x + 2.0, o.y + 2.0, EDGE - 4.0, EDGE - 4.0));
+        ring.even_odd = true;
+        ops.push(sketch::path(ring, SketchPaint::fill(border)));
+        let mut mark = Path::new();
+        match value {
+            Some(true) => {
+                mark.move_to(o.x + EDGE * 0.15, o.y + EDGE * 0.45).line_to(o.x + EDGE * 0.4, o.y + EDGE * 0.7).line_to(o.x + EDGE * 0.85, o.y + EDGE * 0.25);
+            }
+            None => {
+                mark.move_to(o.x + EDGE * 0.2, o.y + EDGE * 0.5).line_to(o.x + EDGE * 0.8, o.y + EDGE * 0.5);
+            }
+            Some(false) => {}
+        }
+        if !mark.is_empty() {
+            ops.push(sketch::path(mark, SketchPaint::stroke(check, 2.0, Cap::Butt)));
+        }
+        ops
+    })));
+    b
+}
+
+/// The checkbox colours FlutterFlowDataTable writes (`null`: Material's default; a side without colour is
+/// transparent).
+#[derive(Clone, Copy, Default)]
+struct CheckboxColors {
+    selected_fill: Option<u32>,
+    unselected_fill: Option<u32>,
+    selected_border: u32,
+    unselected_border: u32,
+    check: Option<u32>,
+}
+
+/// data_table_2's `DataTable2._calculateDataColumnSizes` (data_table_2.dart:1229), run by the `LayoutBuilder` of
+/// `DataTable2.build` with its constraints: the room (at least `minWidth`) less the checkbox column and the side
+/// margins shared by the columns (all `ColumnSize.M`), a `fixedWidth` kept, the margins added to the side columns.
+struct Table2Widths {
+    out: std::rc::Rc<std::cell::RefCell<Vec<f64>>>,
+    fixed: Vec<Option<f64>>,
+    checkbox: f64,
+    margin: f64,
+    min_width: Option<f64>,
+}
+
+impl crate::layout::prim::LayoutHook for Table2Widths {
+    fn constraints(&self, c: crate::layout::geom::Constraints) {
+        let n = self.fixed.len();
+        let mut available = c.max_w;
+        if let Some(m) = self.min_width.filter(|m| available < *m) {
+            available = m;
+        }
+        let side = if self.checkbox > 0.0 { self.margin / 2.0 } else { self.margin };
+        available -= self.checkbox + self.margin + side;
+        let column = available / n as f64;
+        let total_fixed: f64 = self.fixed.iter().flatten().sum();
+        let available = (available - total_fixed).max(0.0);
+        let mut calculated = 0.0;
+        let mut widths: Vec<f64> = self
+            .fixed
+            .iter()
+            .map(|f| match f {
+                Some(w) => *w,
+                None => {
+                    calculated += column;
+                    column
+                }
+            })
+            .collect();
+        let ratio = available / calculated;
+        for (w, f) in widths.iter_mut().zip(&self.fixed) {
+            if f.is_none() {
+                *w *= ratio;
+            }
+        }
+        if n == 1 {
+            widths[0] = (widths[0] + self.margin + side).max(0.0);
+        } else if n > 1 {
+            widths[0] = (widths[0] + side).max(0.0);
+            widths[n - 1] = (widths[n - 1] + self.margin).max(0.0);
+        }
+        *self.out.borrow_mut() = widths;
+    }
+}
+
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.18): FlutterFlowDataTable
+/// (flutter_flow_data_table.dart) is `ClipRRect(borderRadius) › SizedBox(width:, height:) › PaginatedDataTable2`
+/// (data_table_2 2.5.10, `wrapInCard: false`, `renderEmptyRowsInTheEnd: false`), ported:
+/// - `PaginatedDataTable2.build` (paginated_data_table_2.dart:935): `LayoutBuilder › Column(stretch)` of the table
+///   (`Flexible(tight) › ConstrainedBox(minWidth) › DataTable2`) and the footer unless hidden;
+/// - `DataTable2.build` (data_table_2.dart:232): `LayoutBuilder` (the column widths from its constraints,
+///   [`Table2Widths`]) › `Container › Material › Row(start)[Flexible(tight) › Scrollbar › Column(min)[horizontal
+///   SingleChildScrollView › the heading row's Table, Flexible(tight) › Scrollbar › vertical and horizontal
+///   SingleChildScrollViews › the rows' Table]]` (`fixedTopRows: 1`); without rows, the heading's Table over a
+///   `Flexible(tight) › SizedBox()`;
+/// - the heading cells: `InkWell › Container(padding, height: headingRowHeight, alignment: centerStart) ›
+///   AnimatedDefaultTextStyle(titleSmall, softWrap: false) › Row[Flexible(label), the sort arrow, SizedBox(2)]`, the
+///   label `DefaultTextStyle.merge(softWrap: true) ›` the DataTableHeader's widget, built by the new engine in the
+///   `titleSmall` it inherits;
+/// - the data cells: `Container(padding, constraints: dataRowHeight, alignment: centerStart) ›
+///   DefaultTextStyle(bodyMedium) ›` the cell widget; the checkbox column (`selectable`) `FixedColumnWidth(24 + 18 +
+///   12)` of `Container(alignment: center, constraints: the row's height, padding: (24, 12)) › Checkbox`;
+/// - the rows' decorations: the heading row's colour, each row's colour (alternating) with its bottom divider unless
+///   hidden (`dividerThickness: 0`); the `TableBorder` of the dividers painted over the cells;
+/// - the footer (`_getFooter`): `DefaultTextStyle(bodySmall) › SizedBox(height: 56) › SingleChildScrollView(reverse)
+///   › Row[14, 'Rows per page:', ConstrainedBox(minWidth: 64) › Align(centerEnd) › DropdownButton('10'), 32,
+///   '<first>–<last> of <count>', 32, IconButtons (first, previous, next, last), 14]`, the reversed scroll view as
+///   a `Stack` holding the row by its right side.
+///
+/// The rows are the page's (`rowsPerPage` 10, the page the preview shows: `RtVal.sel`), from the list of Generate
+/// Dynamic Children, else `List.generate(numRows ?? UI Builder rows)`.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{compose, prim::LeafRule, reserved, tree::Paint};
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::{Alignment, Axis, Constraints, Edges};
+    use crate::layout::prim::{CellAlign, ColumnWidth, CrossAxisAlignment, FlexSpec, MainAxisSize, Prim, StackSpec};
+    use crate::layout::style::{self, BODY_SMALL, TITLE_SMALL};
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::{Border, BorderSide, Decoration, Paint, Positioned};
+    use crate::layout::{reserved, BuildCx, Mode};
+    use std::rc::Rc;
     let p = &n.props;
     let t = &p.data_table;
+    let opt = |cx: &BuildCx, c: &ColorRef| (*c != ColorRef::None).then(|| cx.color(c));
     // A number, ∞, or `MediaQuery.sizeOf(context).width * {v / 100:.4}`.
     let size = |key: &str, v: Option<f32>, screen: f64| {
         v.map(|v| {
@@ -571,27 +817,293 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         })
     };
     let (w, h) = (size("table_width", t.table_width, cx.media.size.w), size("table_height", t.table_height, cx.media.size.h));
-    let table = reserved::sized(cx, n, w, h, LeafRule::Biggest);
-    compose::proxy(&mut cx.tree, Paint::Clip { radius: None, oval: false }, Some(table), "ClipRRect")
+    let min_width = size("min_width", t.min_width, cx.media.size.w);
+    // The columns: one per header, or the first header and cell repeated (Number of Columns from a variable).
+    let (all_headers, all_cells) = crate::model::data_table_parts(n);
+    let dynamic_columns = crate::model::data_table_columns_dynamic(n) && !all_headers.is_empty() && !all_cells.is_empty();
+    let (headers, cells): (Vec<Node>, Vec<Option<Node>>) = if dynamic_columns {
+        let count = if cx.mode == Mode::Exact { t.variable_columns.unwrap_or(0).min(1000) } else { crate::model::builder_column_count(t) } as usize;
+        (0..count).map(|i| (crate::inspector::bind_column(all_headers[0], n.id, i), Some(crate::inspector::bind_column(all_cells[0], n.id, i)))).unzip()
+    } else {
+        (all_headers.iter().map(|h| (*h).clone()).collect(), (0..all_headers.len()).map(|i| all_cells.get(i).map(|c| (*c).clone())).collect())
+    };
+    let columns = headers.len();
+    // The data: the list's items, else `List.generate(numRows ?? UI Builder rows)`.
+    let items = n.inspector.dynamic.as_ref().filter(|d| crate::inspector::dynamic_name_error(&d.variable).is_none()).map(|d| {
+        (d.variable.clone(), crate::inspector::list_values(d, cx.project, cx.rt))
+    });
+    let (data, variable): (usize, Option<(String, Vec<serde_json::Value>)>) = match items {
+        Some((variable, Some(values))) => (values.len().min(1000), Some((variable, values))),
+        Some((_, None)) if cx.mode == Mode::Exact => (0, None),
+        _ => (t.num_rows.unwrap_or(t.builder_rows).max(1) as usize, None),
+    };
+    let row_count = t.num_rows.map_or(data, |r| r as usize);
+    let rows_per_page = if t.paginated { 10 } else { row_count.max(1) };
+    let pages = row_count.div_ceil(rows_per_page).max(1);
+    let page = crate::layout::forms::rt_val(cx, n).and_then(|v| v.sel).unwrap_or(0) % pages;
+    let first_row = page * rows_per_page;
+    let shown: Vec<usize> = (first_row..(first_row + rows_per_page).min(row_count).min(data)).collect();
+    let selectable = t.selectable && !shown.is_empty();
+    let margin = 24.0;
+    let spacing = t.column_spacing as f64;
+    let (heading_h, row_h) = (t.heading_row_height as f64, t.data_row_height as f64);
+    let checkbox_w = if selectable { margin + 18.0 + margin / 2.0 } else { 0.0 };
+    let colors = CheckboxColors {
+        selected_fill: opt(cx, &t.checkbox_selected_fill),
+        unselected_fill: opt(cx, &t.checkbox_unselected_fill),
+        selected_border: opt(cx, &t.checkbox_selected_border).unwrap_or(0),
+        unselected_border: opt(cx, &t.checkbox_unselected_border).unwrap_or(0),
+        check: opt(cx, &t.checkbox_check),
+    };
+    // The cells' paddings.
+    let padding = |i: usize| {
+        let start = if i == 0 { if selectable { margin / 2.0 } else { margin } } else { spacing / 2.0 };
+        let end = if i + 1 == columns { margin } else { spacing / 2.0 };
+        Edges::ltrb(start, 0.0, end, 0.0)
+    };
+    let checkbox_cell = |cx: &mut BuildCx, value: Option<bool>, height: f64| {
+        let b = checkbox(cx, value, colors);
+        compose::container(&mut cx.tree, ContainerSpec {
+            alignment: Some(Alignment::CENTER),
+            constraints: Some(Constraints { min_w: 0.0, max_w: f64::INFINITY, min_h: height, max_h: height }),
+            padding: Some(Edges::ltrb(margin, 0.0, margin / 2.0, 0.0)),
+            child: Some(b),
+            ..ContainerSpec::default()
+        })
+    };
+    // The column widths, shared by both tables.
+    let shared = Rc::new(std::cell::RefCell::new(vec![0.0; columns]));
+    let mut widths = Vec::new();
+    if selectable {
+        widths.push(ColumnWidth::Fixed(checkbox_w));
+    }
+    widths.extend((0..columns).map(|i| ColumnWidth::Shared(shared.clone(), i)));
+    let display_columns = widths.len();
+    // The heading row.
+    let mut heading = Vec::new();
+    if selectable {
+        heading.push(checkbox_cell(cx, Some(false), heading_h));
+    }
+    let sort_color = headers.iter().any(|h| h.props.sortable).then(|| opt(cx, &t.sort_icon_color)).flatten();
+    for (i, header) in headers.iter().enumerate() {
+        let inherit = std::mem::replace(&mut cx.text_inherit, TITLE_SMALL);
+        let label = cx.child(header);
+        cx.text_inherit = inherit;
+        let mut kids = vec![compose::flexible(&mut cx.tree, 1, label)];
+        if header.props.sortable {
+            // `sortArrowBuilder` (a sort icon colour): nothing until sorted; else `_SortArrow`, hidden (opacity 0).
+            kids.push(if sort_color.is_some() { compose::sized_box_shrink(&mut cx.tree, None) } else { compose::sized_box(&mut cx.tree, Some(16.0), Some(16.0), None) });
+            kids.push(compose::sized_box(&mut cx.tree, Some(2.0), None, None));
+        }
+        let row = compose::flex(&mut cx.tree, FlexSpec::default(), &kids);
+        let b = compose::container(&mut cx.tree, ContainerSpec {
+            alignment: Some(Alignment::new(-1.0, 0.0)),
+            padding: Some(padding(i)),
+            height: Some(heading_h),
+            child: Some(row),
+            ..ContainerSpec::default()
+        });
+        heading.push(compose::proxy(&mut cx.tree, Paint::None, Some(b), "InkWell"));
+    }
+    let heading_decoration = opt(cx, &t.heading_row_color).map(|c| Decoration { color: Some(c), ..Decoration::default() });
+    let side = |cx: &BuildCx, add: bool, c: &ColorRef, w: f32| add.then(|| (w as f64, opt(cx, c).unwrap_or(OUTLINE_VARIANT)));
+    let horizontal = side(cx, t.add_horizontal_dividers, &t.horizontal_divider_color, t.horizontal_divider_thickness);
+    let vertical = side(cx, t.add_vertical_dividers, &t.vertical_divider_color, t.vertical_divider_thickness);
+    let edge = if t.add_bottom_divider { horizontal } else { None };
+    let border = TableBorder { top: edge, bottom: edge, horizontal_inside: horizontal, vertical_inside: vertical, ..TableBorder::default() };
+    let heading_table = table(cx, display_columns, heading, widths.clone(), vec![CellAlign::Top; display_columns], vec![heading_decoration], Some(border));
+    let heading_scroll = compose::scroll_view(&mut cx.tree, Axis::Horizontal, 0.0, Some(heading_table));
+    // The rows.
+    let body = if shown.is_empty() {
+        let empty = compose::sized_box(&mut cx.tree, None, None, None);
+        let empty = compose::expanded(&mut cx.tree, 1, empty);
+        compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, ..FlexSpec::default() }, &[heading_scroll, empty])
+    } else {
+        let mut row_cells = Vec::new();
+        let mut decorations = Vec::new();
+        let row_color = opt(cx, &t.row_color).unwrap_or(0);
+        let alternate = if t.alternate_row_color == ColorRef::None { row_color } else { cx.color(&t.alternate_row_color) };
+        for &index in &shown {
+            if selectable {
+                row_cells.push(checkbox_cell(cx, Some(false), row_h));
+            }
+            for (i, cell) in cells.iter().enumerate() {
+                let label = match cell {
+                    Some(c) => {
+                        let c = match &variable {
+                            Some((name, values)) => crate::inspector::bind_item(c, n.id, name, index, &values[index]),
+                            None => c.clone(),
+                        };
+                        cx.child(&c)
+                    }
+                    None => compose::sized_box(&mut cx.tree, None, None, None),
+                };
+                let b = compose::container(&mut cx.tree, ContainerSpec {
+                    alignment: Some(Alignment::new(-1.0, 0.0)),
+                    padding: Some(padding(i)),
+                    constraints: Some(Constraints { min_w: 0.0, max_w: f64::INFINITY, min_h: row_h, max_h: row_h }),
+                    child: Some(label),
+                    ..ContainerSpec::default()
+                });
+                row_cells.push(if selectable { compose::proxy(&mut cx.tree, Paint::None, Some(b), "TableRowInkWell") } else { b });
+            }
+            // `DataRow(color: index % 2 == 0 ? rowColor : alternate)`, its bottom divider unless hidden.
+            let divider = (!t.hide_default_dividers).then(|| Border { bottom: BorderSide::solid(1.0, OUTLINE_VARIANT), ..Border::default() });
+            decorations.push(Some(Decoration { color: Some(if index % 2 == 0 { row_color } else { alternate }), border: divider, ..Decoration::default() }));
+        }
+        let core_border = TableBorder { top: None, ..border };
+        let core = table(cx, display_columns, row_cells, widths, vec![CellAlign::Top; display_columns * shown.len()], decorations, Some(core_border));
+        let core = compose::scroll_view(&mut cx.tree, Axis::Horizontal, 0.0, Some(core));
+        let core = compose::scroll_view(&mut cx.tree, Axis::Vertical, 0.0, Some(core));
+        let core = compose::proxy(&mut cx.tree, Paint::None, Some(core), "Scrollbar");
+        let core = compose::expanded(&mut cx.tree, 1, core);
+        let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() }, &[heading_scroll, core]);
+        let column = compose::proxy(&mut cx.tree, Paint::None, Some(column), "Scrollbar");
+        let column = compose::expanded(&mut cx.tree, 1, column);
+        compose::flex(&mut cx.tree, FlexSpec { cross_axis_alignment: CrossAxisAlignment::Start, ..FlexSpec::default() }, &[column])
+    };
+    let material = compose::material(&mut cx.tree, compose::MaterialSpec::default(), Some(body));
+    let container = compose::container(&mut cx.tree, ContainerSpec { decoration: Some(Decoration::default()), child: Some(material), ..ContainerSpec::default() });
+    let hook = Table2Widths {
+        out: shared,
+        fixed: headers.iter().map(|h| (h.props.width_mode == crate::model::SizeMode::Fixed).then_some(h.props.width as f64)).collect(),
+        checkbox: checkbox_w,
+        margin,
+        min_width,
+    };
+    let data_table = compose::single(&mut cx.tree, Prim::LayoutBuilder(Rc::new(hook)), Some(container), "DataTable2");
+    let data_table = compose::proxy(&mut cx.tree, Paint::None, Some(data_table), "ConstrainedBox");
+    let mut kids = vec![compose::expanded(&mut cx.tree, 1, data_table)];
+    // The footer.
+    if t.paginated && !t.hide_paginator {
+        let footer_text = |cx: &mut BuildCx, s: String| reserved::span_text(cx, style::material_span(s, BODY_SMALL, None, 400, None), TextAlign::Start, None);
+        let gap = |cx: &mut BuildCx, w: f64| compose::container(&mut cx.tree, ContainerSpec { width: Some(w), ..ContainerSpec::default() });
+        let mut row = vec![gap(cx, 14.0), footer_text(cx, "Rows per page:".into())];
+        // `DropdownButton<int>(value: 10, items: [10], style: bodySmall, iconSize: 24)` under DropdownButtonHideUnderline:
+        // `InkWell › DefaultTextStyle › Padding(zero) › Row(min, spaceBetween)[IndexedStack(centerStart)[SizedBox(height:
+        // itemHeight 48) › DropdownMenuItem: ConstrainedBox(minHeight: 48) › Align(centerStart) › Text('10')],
+        // Icon(arrow_drop_down, 24, grey 700)]`.
+        // The items: `availableRowsPerPage` (10, 20, 50, 100) up to the row count, and the value; the IndexedStack is as
+        // big as the biggest and paints the value's alone.
+        let mut items = Vec::new();
+        for value in [10, 20, 50, 100].into_iter().filter(|v| *v <= row_count || *v == rows_per_page) {
+            let item = footer_text(cx, value.to_string());
+            let item = compose::align(&mut cx.tree, Alignment::new(-1.0, 0.0), Some(item));
+            let item = compose::constrained_box(&mut cx.tree, Constraints { min_w: 0.0, max_w: f64::INFINITY, min_h: 48.0, max_h: f64::INFINITY }, Some(item));
+            let item = compose::sized_box(&mut cx.tree, None, Some(48.0), Some(item));
+            items.push(if value == rows_per_page { item } else { compose::opacity(&mut cx.tree, 0.0, Some(item)) });
+        }
+        let item = compose::stack(&mut cx.tree, StackSpec { alignment: Alignment::new(-1.0, 0.0), ..StackSpec::default() }, &items);
+        cx.tree.node_mut(item).origin.flutter = "IndexedStack";
+        let arrow = super::icon::icon_box(cx, "arrow_drop_down", 24.0, 0xFF61_6161);
+        let dropdown = compose::flex(&mut cx.tree, FlexSpec { main_axis_size: MainAxisSize::Min, main_axis_alignment: crate::layout::prim::MainAxisAlignment::SpaceBetween, ..FlexSpec::default() }, &[item, arrow]);
+        let dropdown = compose::padding(&mut cx.tree, Edges::ZERO, Some(dropdown));
+        let dropdown = compose::proxy(&mut cx.tree, Paint::None, Some(dropdown), "DropdownButton");
+        let dropdown = compose::align(&mut cx.tree, Alignment::new(1.0, 0.0), Some(dropdown));
+        row.push(compose::constrained_box(&mut cx.tree, Constraints { min_w: 64.0, max_w: f64::INFINITY, min_h: 0.0, max_h: f64::INFINITY }, Some(dropdown)));
+        row.push(gap(cx, 32.0));
+        let last = (first_row + rows_per_page).min(row_count);
+        row.push(footer_text(cx, format!("{}–{last} of {row_count}", first_row + 1)));
+        row.push(gap(cx, 32.0));
+        // `IconButton(padding: zero)` in `IconTheme.merge(opacity: 0.54)`: onSurfaceVariant, onSurface at 38 % when
+        // disabled.
+        let button = |cx: &mut BuildCx, icon: &str, enabled: bool| {
+            let color = if enabled { super::calendar::with_opacity(crate::layout::forms::ON_SURFACE_VARIANT, 0.54) } else { super::calendar::with_opacity(style::M3_ON_SURFACE, 0.38 * 0.54) };
+            super::calendar::icon_button(cx, icon, color, 0.0)
+        };
+        let (back, next) = (first_row > 0, first_row + rows_per_page < row_count);
+        // A tap of the preview turns the page (`RtVal.sel`): the value is the page it goes to.
+        let last_page = pages as i64 - 1;
+        let hit = |cx: &mut BuildCx, b: crate::layout::BoxId, enabled: bool, to: i64| {
+            if enabled {
+                cx.hits.push((n.id, to, b));
+            }
+            b
+        };
+        if t.show_first_last {
+            let b = button(cx, "skip_previous", back);
+            row.push(hit(cx, b, back, 0));
+        }
+        let b = button(cx, "chevron_left", back);
+        row.push(hit(cx, b, back, page as i64 - 1));
+        row.push(gap(cx, 24.0));
+        let b = button(cx, "chevron_right", next);
+        row.push(hit(cx, b, next, page as i64 + 1));
+        if t.show_first_last {
+            let b = button(cx, "skip_next", next);
+            row.push(hit(cx, b, next, last_page));
+        }
+        row.push(gap(cx, 14.0));
+        let row = compose::flex(&mut cx.tree, FlexSpec::default(), &row);
+        // `SingleChildScrollView(horizontal, reverse: true)`: the row unbounded, held by its right side.
+        let row = compose::positioned(&mut cx.tree, Positioned { right: Some(0.0), top: Some(0.0), bottom: Some(0.0), ..Positioned::default() }, row);
+        let scroll = compose::stack(&mut cx.tree, StackSpec::default(), &[row]);
+        cx.tree.node_mut(scroll).origin.flutter = "SingleChildScrollView";
+        kids.push(compose::sized_box(&mut cx.tree, None, Some(56.0), Some(scroll)));
+    }
+    let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, cross_axis_alignment: CrossAxisAlignment::Stretch, ..FlexSpec::default() }, &kids);
+    let paginated = compose::proxy(&mut cx.tree, Paint::None, Some(column), "PaginatedDataTable2");
+    let sized = compose::sized_box(&mut cx.tree, w, h, Some(paginated));
+    let radius = t.border_radius as f64;
+    compose::proxy(&mut cx.tree, Paint::Clip { radius: (radius > 0.0).then_some([radius; 4]), oval: false }, Some(sized), "ClipRRect")
 }
 
-/// A DataTableHeader: the widget it holds (its column's label), or nothing (`const SizedBox()`).
+/// A DataTableHeader: the widget it holds (its column's label), or nothing (`const SizedBox()`), built by its table in
+/// its heading cell.
 pub fn build_header(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     crate::layout::reserved::one_child(cx, n)
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `const SizedBox` without columns; else
-/// Material's `DataTable`: a heading row of 56 and a row of 48 per data row (`dataRowMinHeight`, Material 3), as wide
-/// as its columns' texts (the old renderer's measure) within the constraints. Reserved.
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.18): `const SizedBox` without columns; else Material's
+/// `DataTable` (material/data_table.dart:1032): `Material(transparency) › Table(columnWidths: IntrinsicColumnWidth
+/// (flex: 1 for the only text column), defaultVerticalAlignment: middle)`, the heading row (`TableRow` without
+/// decoration) of `InkWell › Container(padding, height: 56, alignment: centerStart) › AnimatedDefaultTextStyle(titleSmall,
+/// softWrap: false) › Row[Text(label)]`, then a row per sample row (`TableRow(decoration: BoxDecoration(border:
+/// Border(top: Divider.createBorderSide)))`) of `TableCell › Container(padding, constraints: 48 high, alignment:
+/// centerStart) › DefaultTextStyle(bodyMedium) › Text('Row <i>' | 'Value <j>')`. The paddings: 24 at the table's
+/// sides, `columnSpacing / 2` (28) between columns.
 pub fn build_table(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{compose, reserved};
+    use crate::layout::compose::{self, ContainerSpec};
+    use crate::layout::geom::{Alignment, Constraints, Edges};
+    use crate::layout::prim::{CellAlign, ColumnWidth, FlexSpec, TextOverflow};
+    use crate::layout::style::{self, BODY_MEDIUM, TITLE_SMALL};
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::{Border, BorderSide, Decoration, Paint};
     let p = &n.props;
     if p.options.is_empty() {
         return compose::sized_box(&mut cx.tree, None, None, None);
     }
-    let height = 56.0 + 48.0 * p.columns.max(1) as f64;
-    let table = reserved::measured(cx, n);
-    compose::sized_box(&mut cx.tree, None, Some(height), Some(table))
+    let columns = p.options.len();
+    let rows = p.columns.max(1) as usize;
+    let padding = |i: usize| Edges::ltrb(if i == 0 { 24.0 } else { 28.0 }, 0.0, if i + 1 == columns { 24.0 } else { 28.0 }, 0.0);
+    let mut cells = Vec::new();
+    for (i, label) in p.options.iter().enumerate() {
+        let span = style::material_span(label.clone(), TITLE_SMALL, None, 500, None);
+        let text = crate::layout::forms::text(cx, span, TextAlign::Start, None, false, TextOverflow::Clip);
+        let row = compose::flex(&mut cx.tree, FlexSpec::default(), &[text]);
+        let b = compose::container(&mut cx.tree, ContainerSpec { alignment: Some(Alignment::new(-1.0, 0.0)), padding: Some(padding(i)), height: Some(56.0), child: Some(row), ..ContainerSpec::default() });
+        cells.push(compose::proxy(&mut cx.tree, Paint::None, Some(b), "InkWell"));
+    }
+    for r in 0..rows {
+        for j in 0..columns {
+            let s = if j == 0 { format!("Row {}", r + 1) } else { format!("Value {j}") };
+            let text = crate::layout::reserved::span_text(cx, style::material_span(s, BODY_MEDIUM, None, 400, None), TextAlign::Start, None);
+            cells.push(compose::container(&mut cx.tree, ContainerSpec {
+                alignment: Some(Alignment::new(-1.0, 0.0)),
+                padding: Some(padding(j)),
+                constraints: Some(Constraints { min_w: 0.0, max_w: f64::INFINITY, min_h: 48.0, max_h: 48.0 }),
+                child: Some(text),
+                ..ContainerSpec::default()
+            }));
+        }
+    }
+    let widths = vec![ColumnWidth::Intrinsic { flex: (columns == 1).then_some(1.0) }; columns];
+    let divider = Decoration { border: Some(Border { top: BorderSide::solid(1.0, OUTLINE_VARIANT), ..Border::default() }), ..Decoration::default() };
+    let decorations = std::iter::once(None).chain((0..rows).map(|_| Some(divider.clone()))).collect();
+    let t = table(cx, columns, cells, widths, vec![CellAlign::Middle; columns * (rows + 1)], decorations, None);
+    let material = compose::material(&mut cx.tree, compose::MaterialSpec::default(), Some(t));
+    cx.tree.node_mut(material).origin.flutter = "DataTable";
+    material
 }
 
 #[cfg(test)]
@@ -773,5 +1285,65 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("numRows: 40,\n"), "{code}");
         assert!(!code.contains("cells: [].map") && code.matches("const SizedBox(),").count() >= headers, "{code}");
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use crate::layout::geom::{Constraints, Size};
+    use crate::layout::prim::LayoutHook;
+    use crate::model::{Kind, Node, Project};
+
+    /// The outer boxes `[x, y, w, h]` of a page's nodes on a frameless screen.
+    fn boxes(children: Vec<Node>, size: [f32; 2]) -> Vec<(u64, [f64; 4])> {
+        let mut p = Project::blank("Tables");
+        p.pages[0].root.children = children;
+        p.pages[0].app_bar = None;
+        p.pages[0].safe_area = false;
+        let device = crate::screen::Device { name: "T", w: size[0], h: size[1], kind: crate::screen::DeviceKind::Desktop, island: false };
+        let rows = crate::layout::dump::page_on(&p, &p.pages[0], &device).expect("laid out");
+        rows.into_iter().filter(|r| r.role == "outer").map(|r| (r.id, r.rect)).collect()
+    }
+
+    fn rect(rows: &[(u64, [f64; 4])], id: u64) -> [f64; 4] {
+        rows.iter().find(|r| r.0 == id).map(|r| r.1).unwrap_or_else(|| panic!("no box for {id}"))
+    }
+
+    /// data_table_2's column widths: the room less the margins (24 each side, 12 after a checkbox column of 54)
+    /// shared by the columns, a fixed width kept, at least `minWidth`.
+    #[test]
+    fn data_table_2_shares_the_room() {
+        let out = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let widths = |fixed: Vec<Option<f64>>, checkbox: f64, min_width: Option<f64>, room: f64| {
+            super::Table2Widths { out: out.clone(), fixed, checkbox, margin: 24.0, min_width }.constraints(Constraints::tight(Size::new(room, 300.0)));
+            out.borrow().iter().map(|w| (w * 1000.0).round() / 1000.0).collect::<Vec<f64>>()
+        };
+        assert_eq!(widths(vec![None; 3], 0.0, None, 384.0), vec![136.0, 112.0, 136.0]);
+        assert_eq!(widths(vec![Some(120.0), None, None], 54.0, None, 400.0), vec![132.0, 95.0, 119.0]);
+        assert_eq!(widths(vec![None, None], 0.0, Some(480.0), 320.0), vec![240.0, 240.0]);
+    }
+
+    /// Material's DataTable: a heading row of 56 and a row of 48 per sample row; a PaginatedDataTable fills its
+    /// SizedBox, its header's label and the cell of its single row in their cells (24 from the table's side, the
+    /// label in the 56 heading row, the cell in the 48 row under it).
+    #[test]
+    fn table_boxes() {
+        let mut one = Node::new(Kind::DataTable);
+        one.props.options = vec!["Name".into()];
+        one.props.columns = 2;
+        let mut paginated = Node::new(Kind::PaginatedDataTable);
+        paginated.props.data_table.table_height = Some(240.0);
+        paginated.props.data_table.builder_rows = 1;
+        let label = paginated.children[0].children[0].id;
+        let cell = paginated.children[3].id;
+        let ids = [one.id, paginated.id];
+        let rows = boxes(vec![one, paginated], [400.0, 800.0]);
+        assert_eq!(rect(&rows, ids[0])[3], 56.0 + 2.0 * 48.0);
+        let table = rect(&rows, ids[1]);
+        assert_eq!((table[1], table[3]), (152.0, 240.0));
+        let (l, c) = (rect(&rows, label), rect(&rows, cell));
+        assert!((l[0] - 24.0).abs() < 1e-9 && (c[0] - 24.0).abs() < 1e-9, "{l:?} {c:?}");
+        assert!(l[1] > 152.0 && l[1] + l[3] < 152.0 + 56.0, "{l:?}");
+        assert!(c[1] >= 152.0 + 56.0 && c[1] + c[3] <= 152.0 + 56.0 + 48.0, "{c:?}");
     }
 }

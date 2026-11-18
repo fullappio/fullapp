@@ -157,6 +157,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let (mw, mh) = (w.unwrap_or(f64::INFINITY), h.unwrap_or(f64::INFINITY));
     let pad = compose::constrained_box(&mut cx.tree, Constraints::new(mw, mw, mh, mh), None);
     cx.special.insert(pad, crate::layout::build::Special::Paint(std::rc::Rc::new(n.clone()), 0));
+    // Where the preview's strokes are drawn (their points in 0..1 of this box).
+    cx.part(n.id, pad);
     let mut b = pad;
     if w.is_some() || h.is_some() {
         b = compose::limited_box(&mut cx.tree, mw, mh, Some(b));

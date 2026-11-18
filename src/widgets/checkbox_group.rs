@@ -199,6 +199,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let label = f::dart_text(cx, style.unwrap_or(""), o, crate::layout::style::BODY_MEDIUM);
         let label = compose::padding(&mut cx.tree, label_padding, Some(label));
         let row = f::row_min(cx, &[check, label]);
+        // The option a tap ticks in the preview (the Checkbox and its label).
+        cx.part(n.id, row);
         items.push(compose::padding(&mut cx.tree, item_padding, Some(row)));
     }
     f::column_min(cx, &items)

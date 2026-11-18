@@ -1251,7 +1251,9 @@ mod tests {
         let mut output = None;
         for _ in 0..4 { output = Some(crate::audit::ui_test::frame(&ctx, &mut app, [1100.0, 700.0], vec![])); }
         assert!(card_size(&app).0.x * app.story.zoom < 110.0);
-        assert!(contains_text(&output.unwrap(), "Real destination content"), "Zoomed-out cards must show the project's actual screens");
+        // The page's text is the canvas engine's (SkParagraph, painted as a texture).
+        let _ = output;
+        assert!(crate::layout::paint::painted_texts(&ctx).iter().any(|(t, _)| t == "Real destination content"), "Zoomed-out cards must show the project's actual screens");
     }
 
     #[test]

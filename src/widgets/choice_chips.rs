@@ -363,7 +363,10 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let inset = compose::padding(&mut cx.tree, Edges::all(side.map_or(1.0, |s| s.width)), Some(chip));
         let ink = compose::proxy(&mut cx.tree, Paint::Decoration(decoration, DecorationPosition::Background), Some(inset), "Ink");
         let centered = compose::align_factors(&mut cx.tree, Alignment::CENTER, Some(1.0), Some(1.0), Some(ink));
-        chips.push(compose::constrained_box(&mut cx.tree, Constraints::new(min, f64::INFINITY, min, f64::INFINITY), Some(centered)));
+        let chip = compose::constrained_box(&mut cx.tree, Constraints::new(min, f64::INFINITY, min, f64::INFINITY), Some(centered));
+        // The chip the preview's tap picks (its tap target).
+        cx.part(n.id, chip);
+        chips.push(chip);
     }
     f::wrap(cx, false, d.get("alignment").unwrap_or(""), d.num("chipSpacing").unwrap_or(8.0), d.num("rowSpacing").unwrap_or(8.0), &chips)
 }

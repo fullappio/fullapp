@@ -180,19 +180,37 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     if p.circular { c } else { c.arg("barRadius", format!("Radius.circular({radius})")).arg("padding", "EdgeInsets.zero") }
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7), percent_indicator 4.2.2:
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7), percent_indicator 4.2.2, at rest (the
+/// animation settled on `percent`):
 /// - circular (circular_percent_indicator.dart:237-317): `Material › Container › Column(min, center, center) ›
-///   Container(width: 2r, height: 2r)`: the ring's square (the stroke is drawn inside it);
-/// - linear (linear_percent_indicator.dart:238-313): `Material › Container › Row(max, center) › Expanded(Container(width:
-///   ∞, height: lineHeight))`: the room's width, the line's height.
-///
-/// The ring or the bar is the reserved content (drawn as before).
+///   Container(width: 2r, height: 2r) › Stack › CustomPaint(_CirclePainter, child: Center(Text) or SizedBox.expand)`:
+///   the background circle and the progress arc from `startAngle - 90°`, both stroked `lineWidth` wide on the radius
+///   `r - lineWidth / 2` (butt caps);
+/// - linear (linear_percent_indicator.dart:238-417): `Material › Container › Row(max, center) › Expanded(Container(width:
+///   ∞, height: lineHeight) › Stack › CustomPaint(_LinearPainter, child: Center(Text) or Container()))`: the background
+///   rounded by `barRadius`, then the progress `percent` of the width, clipped to it (a progress of 0 is transparent).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::geom::Axis;
-    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, LeafRule, MainAxisAlignment, MainAxisSize};
-    use crate::layout::{compose, reserved, tree::Paint};
+    use crate::layout::geom::{Axis, Offset, Rect};
+    use crate::layout::paint::Op;
+    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisAlignment, MainAxisSize};
+    use crate::layout::sketch::{self, Cap, Path, SketchPaint};
+    use crate::layout::{build::Special, compose, reserved, tree::Paint};
+    use std::rc::Rc;
     let p = &n.props;
     let f = &p.form;
+    let percent = ((p.value as f64 * 100.0).round() / 100.0).clamp(0.0, 1.0);
+    let (progress, background) = (cx.color(&p.color), cx.color(&p.fill));
+    // `center: Text(…, style: <theme style>.override(color: <the text's own colour>))`.
+    let center = (!p.text.is_empty()).then(|| {
+        let mut text_props = p.clone();
+        text_props.color = crate::widget_specs::decode_color(p.spec.get("text_color").map(String::as_str).unwrap_or(""));
+        if text_props.style.is_empty() {
+            text_props.style = "Headline Small".into();
+        }
+        let text = cx.rt.resolve(&p.text);
+        let t = reserved::text(cx, &text_props, text);
+        compose::center(&mut cx.tree, Some(t))
+    });
     let body = if p.circular {
         // `radius`: the Diameter / 2, or `MediaQuery.sizeOf(context).width * {diameter / 200:.4}`.
         let r = if p.spec.get("diameter_unit").is_some_and(|u| u == "%") {
@@ -200,8 +218,21 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         } else {
             f.diameter as f64 / 2.0
         };
-        let ring = reserved::leaf(cx, n, LeafRule::Smallest);
-        let square = compose::sized_box(&mut cx.tree, Some(2.0 * r), Some(2.0 * r), Some(ring));
+        let line_width = ((p.height as f64) * 10.0).round() / 10.0;
+        let start = f.start_angle.unwrap_or(0.0) as f64;
+        let child = center.unwrap_or_else(|| compose::sized_box_expand(&mut cx.tree, None));
+        let square = compose::sized_box(&mut cx.tree, Some(2.0 * r), Some(2.0 * r), Some(child));
+        let painter: sketch::SketchFn = Rc::new(move |rect: Rect| {
+            let c = Offset::new(rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+            let radius = r - line_width / 2.0;
+            let oval = Rect::new(c.x - radius, c.y - radius, 2.0 * radius, 2.0 * radius);
+            let mut circle = Path::new();
+            circle.add_oval(oval);
+            let mut arc = Path::new();
+            arc.add_arc(oval, (start - 90.0).to_radians(), (percent * 360.0).to_radians());
+            vec![sketch::path(circle, SketchPaint::stroke(background, line_width, Cap::Butt)), sketch::path(arc, SketchPaint::stroke(progress, line_width, Cap::Butt))]
+        });
+        cx.special.insert(square, Special::Sketch(painter));
         let spec = FlexSpec {
             direction: Axis::Vertical,
             main_axis_size: MainAxisSize::Min,
@@ -211,8 +242,25 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         };
         compose::flex(&mut cx.tree, spec, &[square])
     } else {
-        let bar = reserved::leaf(cx, n, LeafRule::Smallest);
-        let line = compose::sized_box(&mut cx.tree, Some(f64::INFINITY), Some(p.height as f64), Some(bar));
+        let bar_radius = p.height as f64 / 2.0;
+        let child = center.unwrap_or_else(|| compose::sized_box_shrink(&mut cx.tree, None));
+        let line = compose::sized_box(&mut cx.tree, Some(f64::INFINITY), Some(p.height as f64), Some(child));
+        let painter: sketch::SketchFn = Rc::new(move |rect: Rect| {
+            let radius = [bar_radius.min(rect.h / 2.0).min(rect.w / 2.0); 4];
+            let mut back = Path::new();
+            back.add_rrect(rect, radius);
+            let mut ops = vec![sketch::path(back, SketchPaint::fill(background))];
+            if percent > 0.0 {
+                let w = rect.w * percent;
+                let mut bar = Path::new();
+                bar.add_rrect(Rect::new(rect.x, rect.y, w, rect.h), [bar_radius.min(rect.h / 2.0).min(w / 2.0); 4]);
+                ops.push(Op::ClipRRect { rect, radius, oval: false });
+                ops.push(sketch::path(bar, SketchPaint::fill(progress)));
+                ops.push(Op::ClipPop);
+            }
+            ops
+        });
+        cx.special.insert(line, Special::Sketch(painter));
         let line = compose::expanded(&mut cx.tree, 1, line);
         let spec = FlexSpec { cross_axis_alignment: CrossAxisAlignment::Center, ..FlexSpec::default() };
         compose::flex(&mut cx.tree, spec, &[line])

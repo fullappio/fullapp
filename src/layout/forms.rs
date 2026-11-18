@@ -307,6 +307,8 @@ pub struct Field {
     pub fill: Option<u32>,
     pub border: FieldBorder,
     pub is_empty: bool,
+    /// The message of a field that failed Validate Form (`errorText`), in its style.
+    pub error: Option<Span>,
 }
 
 /// `InputDecorator.build` (Material 3): the content padding, floating label height and input gap of its border,
@@ -350,6 +352,8 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
         text(cx, s, TextAlign::Start, Some(1), true, TextOverflow::Ellipsis)
     });
     let hint = f.hint.filter(|_| f.is_empty).map(|s| text(cx, s, TextAlign::Start, None, true, TextOverflow::Clip));
+    // `_HelperError._buildError`: `Text(errorText, style: errorStyle, overflow: ellipsis)`.
+    let error = f.error.map(|s| text(cx, s, TextAlign::Start, None, true, TextOverflow::Ellipsis));
     let spec = DecoratorSpec {
         content_padding,
         input_gap,
@@ -368,8 +372,9 @@ pub fn input_decorator(cx: &mut BuildCx, f: Field) -> BoxId {
         hint: hint.is_some(),
         prefix_icon: false,
         suffix_icon: f.suffix_icon.is_some(),
+        helper_error: error.is_some(),
     };
-    let kids: Vec<BoxId> = [Some(container), f.input, label, hint, f.suffix_icon].into_iter().flatten().collect();
+    let kids: Vec<BoxId> = [Some(container), f.input, label, hint, f.suffix_icon, error].into_iter().flatten().collect();
     compose::multi(&mut cx.tree, Prim::InputDecorator(spec), &kids, "InputDecorator")
 }
 
@@ -499,7 +504,9 @@ pub fn rt_val<'a>(cx: &'a BuildCx, n: &Node) -> Option<&'a crate::render::RtVal>
 /// input is its EditableText, one line as high as a line of that style (`preferredLineHeight`, a space when empty).
 /// The inline label is `titleMedium` ⊕ base ⊕ Material 3's `bodyLarge` ⊕ `labelStyle`, height 1
 /// (`_getInlineLabelStyle`); the hint `bodyLarge` ⊕ base in `onSurfaceVariant` ⊕ `hintStyle`.
-pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str) -> BoxId {
+/// `TextFormField(…)` with `value` typed in; `error` the message of a failed Validate Form; the input's box is a part
+/// of node `part_of` (where the preview puts its live text box).
+pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str, error: Option<String>, part_of: Option<u64>) -> BoxId {
     use super::style::{dart_color, BODY_LARGE};
     let style = field.get("style").unwrap_or("FlutterFlowTheme.of(context).bodyLarge").to_string();
     let base = dart_span(cx, &style, String::new(), BODY_LARGE);
@@ -513,8 +520,30 @@ pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str) -> BoxId {
     };
     let mut input_span = base.clone();
     input_span.text = if shown.is_empty() { " ".into() } else { shown };
+    // The preview edits the text in a live text box over the field: the canvas draws everything but the text.
+    if cx.rt.live_inputs && cx.preview() {
+        input_span.color = Some(0);
+    }
     let input = text(cx, input_span, align, Some(1), false, TextOverflow::Clip);
+    if let Some(id) = part_of {
+        cx.part(id, input);
+    }
     let deco = field.call("decoration").unwrap_or_default();
+    let error = error.map(|message| match deco.get("errorStyle") {
+        Some(es) => dart_span(cx, es, message, super::style::BODY_SMALL),
+        // Material 3's `errorStyle`: the theme's `bodySmall` (Roboto 12) in `colorScheme.error`.
+        None => {
+            let mut s = base.clone();
+            s.text = message;
+            s.font_family = "Roboto".into();
+            s.font_size = 12.0;
+            s.font_weight = 400;
+            s.letter_spacing = Some(0.4);
+            s.height = Some(16.0 / 12.0);
+            s.color = Some(ERROR);
+            s
+        }
+    });
     let label = deco.get("labelText").and_then(dart_string).map(|t| {
         let mut s = match deco.get("labelStyle") {
             // `bodyLarge` (16) comes after the base style: a label style without a size keeps 16.
@@ -555,8 +584,12 @@ pub fn text_form_field(cx: &mut BuildCx, field: &Dart, value: &str) -> BoxId {
         fill: deco.get("fillColor").and_then(|c| dart_color(cx, c)),
         border,
         is_empty: value.is_empty(),
+        error,
     })
 }
+
+/// The color scheme's `error` of `ThemeData()` (Material 3's baseline).
+pub const ERROR: u32 = 0xFFB3_261E;
 
 /// The color scheme's `onSurfaceVariant` of `ThemeData()` (Material 3's seed colour 0xFF6750A4): hints and inline
 /// labels the style doesn't colour.

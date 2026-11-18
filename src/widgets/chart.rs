@@ -667,15 +667,480 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Container(width:, height:, color:)`
-/// (its sheet's size, always written) › fl_chart 1.0.0's chart, which takes the room it is given
-/// (render_base_chart.dart:113-121); a legend is a `Stack` over it of the same size. The chart is reserved.
+/// (its sheet's size, always written) › fl_chart 1.0.0's chart as `code()` writes it, at rest (no animation, no
+/// touch), with a legend `Stack` over it. A line or bar chart is `AxisChartScaffoldWidget` (axis_chart_scaffold_widget
+/// .dart:199-323): a `Stack` of `Container(margin: titles' padding, decoration: BoxDecoration(border:
+/// Border.all()))` › the chart's render box (the room left), and the side titles (`SideTitlesWidget`: the axis name in
+/// its band, the labels at each interval); painted as `LineChartPainter` / `BarChartPainter` do (`drawBackground`,
+/// `drawGrid`: blue-grey 0.4 lines dashed [8, 4] every `getEfficientInterval`, then the area below each line, the line
+/// — cubic with `curveSmoothness` 0.35 when curved, dashed [6, 4] — and its dots, radius 4; the bars as rounded rects
+/// spread evenly). A pie is `PieChartPainter`'s: sections of radius 40 from 3 o'clock, 2 apart, around the free
+/// centre, each titled with its value in the `DefaultTextStyle`.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{compose, prim::LeafRule, reserved};
+    use crate::layout::geom::{Alignment, Axis, Edges, Offset, Rect};
+    use crate::layout::paint::Op;
+    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, LeafRule, MainAxisSize, StackSpec};
+    use crate::layout::sketch::{self, Cap, Path, SketchPaint};
+    use crate::layout::text::{ParagraphSpec, ShapedText, TextAlign};
+    use crate::layout::tree::{Border, Decoration};
+    use crate::layout::{build::Special, compose, reserved, style};
+    use crate::widget_specs as ws;
+    use std::rc::Rc;
+    use std::sync::Arc;
     let p = &n.props;
-    let (width, height) = (reserved::sheet_dim_or_default(cx, p, n.kind, "w"), reserved::sheet_dim_or_default(cx, p, n.kind, "h"));
-    let chart = compose::leaf(&mut cx.tree, LeafRule::Biggest);
-    let b = compose::container(&mut cx.tree, compose::ContainerSpec { width: Some(width), height: Some(height), child: Some(chart), ..Default::default() });
-    reserved::content(cx, n, b)
+    let k = n.kind;
+    let (width, height) = (reserved::sheet_dim_or_default(cx, p, k, "w"), reserved::sheet_dim_or_default(cx, p, k, "h"));
+    let kind = ws::text(p, k, "type");
+    let color_or = |c: crate::model::ColorRef, unset: u32| if c == crate::model::ColorRef::None { unset } else { cx.color(&c) };
+    const INDIGO: u32 = 0xFF3F_51B5;
+    // A series' points: a list variable's values, its typed points, or the first series'.
+    let list_points = |key: &str| -> Option<Vec<f64>> {
+        let b = p.bindings.get(key)?;
+        let v = crate::variable_sources::evaluate(b, Some(cx.project), cx.rt, cx.viewport(), cx.dark)?;
+        Some(points(v.trim_start_matches('[').trim_end_matches(']')))
+    };
+    let raw_values = if p.spec.contains_key("values") || p.options.is_empty() { ws::text(p, k, "values") } else { p.options.join(",") };
+    let first = list_points("values").unwrap_or_else(|| points(&raw_values));
+    let series = |i: usize| -> Vec<f64> {
+        if i == 0 {
+            return first.clone();
+        }
+        let typed = list_points(&skey("values", i)).unwrap_or_else(|| points(&ws::text(p, k, &skey("values", i))));
+        if typed.is_empty() { first.clone() } else { typed }
+    };
+    let colour = |i: usize| color_or(ws::color(p, k, &skey("color", i)), INDIGO);
+    let drawn = if kind == "Pie" { 1 } else { series_count(p) };
+    let colours: Vec<u32> = (0..drawn).map(colour).collect();
+    let background = color_or(ws::color(p, k, "background"), 0);
+    let bound = |key: &str| ws::opt(p, k, key).map(|v| v as f64);
+    let body = if kind == "Pie" {
+        // PieChartPainter: sections from 0° clockwise, `sectionsSpace` 2 cut along each edge, titles at mid-radius.
+        let values = first.clone();
+        let line = colour(0);
+        let base = style::material_span(String::new(), style::BODY_MEDIUM, None, 400, None);
+        let titles: Vec<Arc<dyn ShapedText>> = values.iter().map(|v| {
+            let mut spec = ParagraphSpec::new(vec![crate::layout::text::Span { text: format!("{v}"), ..base.clone() }]);
+            spec.align = TextAlign::Center;
+            spec.text_scale = cx.media.text_scale;
+            cx.text.shape(&spec)
+        }).collect();
+        let painter: sketch::SketchFn = Rc::new(move |rect: Rect| {
+            let mut ops = Vec::new();
+            let total: f64 = values.iter().sum();
+            if values.is_empty() || total <= 0.0 {
+                return ops;
+            }
+            let radius = 40.0;
+            let center_radius = (rect.w.min(rect.h) - radius * 2.0) / 2.0;
+            let c = Offset::new(rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+            let space = 2.0;
+            let mut start = 0.0f64;
+            for (i, v) in values.iter().enumerate() {
+                let sweep = v / total * 360.0;
+                let colour = (line & 0x00FF_FFFF) | ((255 - (i as u32 * 30).min(200)) << 24);
+                let (outer, inner) = (center_radius + radius, center_radius.max(0.0));
+                let mut path = Path::new();
+                let (a0, a1) = (start.to_radians(), (start + sweep).to_radians());
+                if values.len() == 1 || sweep >= 360.0 {
+                    path.add_circle(c, outer);
+                    if inner > 0.0 {
+                        path.add_circle(c, inner);
+                        path.even_odd = true;
+                    }
+                } else {
+                    // The wedge less a strip `space` wide along each of its two edges.
+                    let d = space / 2.0;
+                    let shift = |r: f64| if r > d { (d / r).asin() } else { std::f64::consts::FRAC_PI_2 };
+                    let oval = |r: f64| Rect::new(c.x - r, c.y - r, 2.0 * r, 2.0 * r);
+                    let (o0, o1) = (a0 + shift(outer), a1 - shift(outer));
+                    if o1 > o0 {
+                        path.arc_to(oval(outer), o0, o1 - o0, true);
+                        if inner > d {
+                            let (i0, i1) = (a0 + shift(inner), a1 - shift(inner));
+                            if i1 > i0 {
+                                path.arc_to(oval(inner), i1, -(i1 - i0), false);
+                            } else {
+                                let m = (a0 + a1) / 2.0;
+                                let r = d / ((a1 - a0) / 2.0).sin();
+                                path.line_to(c.x + r * m.cos(), c.y + r * m.sin());
+                            }
+                        } else {
+                            let m = (a0 + a1) / 2.0;
+                            let r = d / ((a1 - a0) / 2.0).sin().max(1e-9);
+                            path.line_to(c.x + r * m.cos(), c.y + r * m.sin());
+                        }
+                        path.close();
+                    }
+                }
+                ops.push(sketch::path(path, SketchPaint::fill(colour)));
+                start += sweep;
+            }
+            // Titles over every section, at `centerRadius + radius × 0.5` along each section's middle.
+            let mut start = 0.0f64;
+            for (i, v) in values.iter().enumerate() {
+                let sweep = v / total * 360.0;
+                let m = (start + sweep / 2.0).to_radians();
+                let at = Offset::new(c.x + (center_radius + radius * 0.5) * m.cos(), c.y + (center_radius + radius * 0.5) * m.sin());
+                // TextPainter.layout(): the title's own width.
+                let lines = titles[i].layout(titles[i].max_intrinsic_width());
+                ops.push(Op::Text { origin: Offset::new(at.x - lines.longest_line() / 2.0, at.y - lines.height() / 2.0), lines });
+                start += sweep;
+            }
+            ops
+        });
+        let pie = compose::leaf(&mut cx.tree, LeafRule::Biggest);
+        cx.special.insert(pie, Special::Sketch(painter));
+        pie
+    } else {
+        let bar = kind == "Bar";
+        let all: Vec<Vec<f64>> = (0..drawn).map(series).collect();
+        // The axes' extent: a line's spots (x the index), a bar's rods from 0; Axis Bounds when set.
+        let ys = all.iter().flatten().copied();
+        let (mut min_y, mut max_y) = ys.clone().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+        if bar {
+            min_y = min_y.min(0.0);
+            max_y = max_y.max(0.0);
+        }
+        if !min_y.is_finite() {
+            (min_y, max_y) = (0.0, 0.0);
+        }
+        let longest = all.iter().map(Vec::len).max().unwrap_or(0);
+        let (mut min_x, mut max_x) = (0.0, (longest.max(1) - 1) as f64);
+        if !bar {
+            min_x = bound("min_x").unwrap_or(min_x);
+            max_x = bound("max_x").unwrap_or(max_x);
+        }
+        min_y = bound("min_y").unwrap_or(min_y);
+        max_y = bound("max_y").unwrap_or(max_y);
+        let grid = ws::on(p, k, "grid");
+        struct Line {
+            spots: Vec<f64>,
+            colour: u32,
+            width: f64,
+            curved: bool,
+            overshoot: bool,
+            dashed: bool,
+            dots: bool,
+            below: Option<u32>,
+        }
+        let lines: Vec<Line> = (0..drawn).map(|i| Line {
+            spots: all[i].clone(),
+            colour: colour(i),
+            width: ws::num(p, k, &skey("thickness", i)) as f64,
+            curved: ws::on(p, k, &skey("curved", i)),
+            overshoot: ws::on(p, k, &skey("overshoot", i)),
+            dashed: ws::on(p, k, &skey("dashed", i)),
+            dots: ws::on(p, k, &skey("dots", i)),
+            below: ws::on(p, k, &skey("fill_below", i)).then(|| color_or(ws::color(p, k, &skey("fill", i)), 0)),
+        }).collect();
+        let painter: sketch::SketchFn = Rc::new(move |rect: Rect| {
+            let mut ops = Vec::new();
+            if background >> 24 != 0 {
+                ops.push(sketch::rect(rect, background));
+            }
+            let px = |x: f64| if max_x - min_x == 0.0 { rect.x } else { rect.x + (x - min_x) / (max_x - min_x) * rect.w };
+            let py = |y: f64| if max_y - min_y == 0.0 { rect.y + rect.h } else { rect.y + rect.h - (y - min_y) / (max_y - min_y) * rect.h };
+            if grid {
+                let grid_paint = || SketchPaint::stroke(0xFF60_7D8B, 0.4, Cap::Butt).with_dash(Some(vec![8.0, 4.0]));
+                if !bar {
+                    for x in axis_values(min_x, max_x, efficient_interval(rect.w, max_x - min_x), false) {
+                        ops.push(sketch::line(Offset::new(px(x), rect.y), Offset::new(px(x), rect.y + rect.h), grid_paint()));
+                    }
+                }
+                for y in axis_values(min_y, max_y, efficient_interval(rect.h, max_y - min_y), false) {
+                    ops.push(sketch::line(Offset::new(rect.x, py(y)), Offset::new(rect.x + rect.w, py(y)), grid_paint()));
+                }
+            }
+            if bar {
+                // calculateGroupsX (spaceEvenly) and drawBars: rods 2 apart in a group, rounded by half their width.
+                let widths: Vec<f64> = lines.iter().map(|l| (l.width * 6.0).max(4.0)).collect();
+                let groups: Vec<Vec<usize>> = (0..longest).map(|x| (0..lines.len()).filter(|i| lines[*i].spots.get(x).is_some()).collect()).collect();
+                let group_w = |g: &[usize]| g.iter().map(|i| widths[*i]).sum::<f64>() + 2.0 * (g.len().max(1) - 1) as f64;
+                let sum: f64 = groups.iter().map(|g| group_w(g)).sum();
+                let each = (rect.w - sum) / (groups.len() + 1) as f64;
+                let mut x = 0.0;
+                for (gx, g) in groups.iter().enumerate() {
+                    let gw = group_w(g);
+                    x += each;
+                    let mut left = rect.x + x;
+                    for &i in g {
+                        let w = widths[i];
+                        let v = lines[i].spots[gx];
+                        let r = w / 2.0;
+                        let (top, bottom) = if v >= 0.0 {
+                            let bottom = py(min_y.max(0.0));
+                            ((py(v)).min(bottom - 2.0 * r), bottom)
+                        } else {
+                            let top = py(max_y.min(0.0));
+                            (top, py(v).max(top + 2.0 * r))
+                        };
+                        let mut path = Path::new();
+                        path.add_rrect(Rect::new(left, top, w, bottom - top), [r; 4]);
+                        if v != 0.0 {
+                            ops.push(sketch::path(path, SketchPaint::fill(lines[i].colour)));
+                        }
+                        left += w + 2.0;
+                    }
+                    x += gw;
+                }
+                return ops;
+            }
+            for l in &lines {
+                if l.spots.is_empty() {
+                    continue;
+                }
+                // generateNormalBarPath.
+                let pts: Vec<Offset> = l.spots.iter().enumerate().map(|(x, y)| Offset::new(px(x as f64), py(*y))).collect();
+                let mut path = Path::new();
+                path.move_to(pts[0].x, pts[0].y);
+                if pts.len() == 1 {
+                    path.line_to(pts[0].x, pts[0].y);
+                }
+                let mut temp = Offset::ZERO;
+                for i in 1..pts.len() {
+                    let (current, previous, next) = (pts[i], pts[i - 1], pts[(i + 1).min(pts.len() - 1)]);
+                    let c1 = previous.plus(temp);
+                    let smooth = if l.curved { 0.35 } else { 0.0 };
+                    temp = Offset::new((next.x - previous.x) / 2.0 * smooth, (next.y - previous.y) / 2.0 * smooth);
+                    if l.overshoot {
+                        if next.y - current.y <= 10.0 || current.y - previous.y <= 10.0 {
+                            temp = Offset::new(temp.x, 0.0);
+                        }
+                        if next.x - current.x <= 10.0 || current.x - previous.x <= 10.0 {
+                            temp = Offset::new(0.0, temp.y);
+                        }
+                    }
+                    let c2 = Offset::new(current.x - temp.x, current.y - temp.y);
+                    path.cubic_to(c1.x, c1.y, c2.x, c2.y, current.x, current.y);
+                }
+                if let Some(fill) = l.below {
+                    let mut area = path.clone();
+                    let last = pts[pts.len() - 1];
+                    area.line_to(last.x, rect.y + rect.h).line_to(pts[0].x, rect.y + rect.h).line_to(pts[0].x, pts[0].y).close();
+                    ops.push(sketch::path(area, SketchPaint::fill(fill)));
+                }
+                if l.width > 0.0 {
+                    let dash = l.dashed.then(|| vec![6.0, 4.0]);
+                    ops.push(sketch::path(path, SketchPaint::stroke(l.colour, l.width, Cap::Butt).with_dash(dash)));
+                }
+                if l.dots {
+                    for p in &pts {
+                        let mut dot = Path::new();
+                        dot.add_circle(*p, 4.0);
+                        ops.push(sketch::path(dot, SketchPaint::fill(l.colour)));
+                    }
+                }
+            }
+            ops
+        });
+        let chart = compose::leaf(&mut cx.tree, LeafRule::Biggest);
+        cx.special.insert(chart, Special::Sketch(painter));
+        // The titles: each side shown (`SideTitlesWidget`) is `Align(centerLeft | bottomCenter) › Flex(min)` of its axis
+        // name (`SizedBox(axisNameSize across the whole side) › Center › RotatedBox(3 on the left)`) and its labels
+        // (`Container(reservedSize, margin: the other bands)` › `SideTitlesFlex`: `meta.formattedValue` centred on each
+        // value of the interval); the chart keeps the room left (`Container(margin: allSidesPadding)`).
+        struct Side {
+            name: Option<(crate::layout::BoxId, f64)>,
+            labels: Option<(f64, f64)>,
+        }
+        let g = crate::codegen::Gen::new(cx.project);
+        let side = |cx: &mut crate::layout::BuildCx, a: &str| -> Side {
+            let key = |s: &str| format!("{a}_{s}");
+            let call = crate::layout::forms::Dart::parse(&axis_code(&g, p, a).flat()).unwrap_or_default();
+            let name = call.get("axisNameWidget").and_then(crate::layout::forms::Dart::parse).map(|t| {
+                let span = style::dart_span(cx, t.get("style").unwrap_or(""), ws::text(p, k, &key("title")).trim().to_string(), style::BODY_MEDIUM);
+                let text = reserved::span_text(cx, span, TextAlign::Start, None);
+                (text, call.num("axisNameSize").unwrap_or(16.0))
+            });
+            let labels = call.call("sideTitles").filter(|t| t.flag("showTitles") == Some(true)).map(|t| (t.num("reservedSize").unwrap_or(22.0), t.num("interval").unwrap_or(0.0)));
+            Side { name, labels }
+        };
+        let (bottom, left) = (side(cx, "x"), side(cx, "y"));
+        let band = |s: &Side| s.name.map_or(0.0, |n| n.1) + s.labels.map_or(0.0, |l| l.0);
+        let (bottom_band, left_band) = (band(&bottom), band(&left));
+        let border = ws::on(p, k, "border");
+        let decoration = border.then(|| Decoration { border: Some(Border::all(1.0, 0xFF00_0000)), ..Decoration::default() });
+        let framed = compose::container(&mut cx.tree, compose::ContainerSpec {
+            margin: Some(Edges::ltrb(left_band, 0.0, 0.0, bottom_band)),
+            decoration,
+            child: Some(chart),
+            ..Default::default()
+        });
+        let mut layers = vec![framed];
+        let inset = if border { 1.0 } else { 0.0 };
+        let label_style = |cx: &crate::layout::BuildCx, a: &str| {
+            let call = crate::layout::forms::Dart::parse(&axis_code(&g, p, a).flat()).unwrap_or_default();
+            let text = call.call("sideTitles").and_then(|t| t.get("getTitlesWidget").map(str::to_string)).unwrap_or_default();
+            let style_code = text.split_once("=> ").and_then(|(_, t)| crate::layout::forms::Dart::parse(t)).and_then(|t| t.get("style").map(str::to_string)).unwrap_or_default();
+            style::dart_span(cx, &style_code, String::new(), style::BODY_MEDIUM)
+        };
+        for (a, s, horizontal) in [("x", &bottom, true), ("y", &left, false)] {
+            if s.name.is_none() && s.labels.is_none() {
+                continue;
+            }
+            let mut kids = Vec::new();
+            if let Some((reserved_size, interval)) = s.labels {
+                // The values from the axis's minimum to its maximum, both included, the formatted text of each.
+                let (min, max) = if horizontal { (min_x, max_x) } else { (min_y, max_y) };
+                let view = if horizontal { width - left_band } else { height - bottom_band };
+                let interval = if interval > 0.0 { interval } else { efficient_interval(view, max - min) };
+                let base = label_style(cx, a);
+                let values: Vec<(f64, Arc<dyn ShapedText>)> = axis_values(min, max, interval, true).into_iter().map(|v| {
+                    let mut spec = ParagraphSpec::new(vec![crate::layout::text::Span { text: format_number(min, max, v), ..base.clone() }]);
+                    spec.text_scale = cx.media.text_scale;
+                    (v, cx.text.shape(&spec))
+                }).collect();
+                let painter: sketch::SketchFn = Rc::new(move |rect: Rect| {
+                    let mut ops = Vec::new();
+                    for (v, shaped) in &values {
+                        let lines = shaped.layout(f64::INFINITY);
+                        let (w, h) = (lines.max_intrinsic_line_extent(), lines.height());
+                        let at = if horizontal {
+                            let x = if max - min == 0.0 { rect.x + inset } else { rect.x + inset + (v - min) / (max - min) * (rect.w - 2.0 * inset) };
+                            Offset::new(x - w / 2.0, rect.y)
+                        } else {
+                            let y = if max - min == 0.0 { rect.bottom() - inset } else { rect.bottom() - inset - (v - min) / (max - min) * (rect.h - 2.0 * inset) };
+                            Offset::new(rect.x, y - h / 2.0)
+                        };
+                        ops.push(Op::Text { origin: at, lines });
+                    }
+                    ops
+                });
+                let strip = compose::leaf(&mut cx.tree, LeafRule::Biggest);
+                cx.special.insert(strip, Special::Sketch(painter));
+                let margin = if horizontal { Edges::ltrb(left_band, 0.0, 0.0, 0.0) } else { Edges::ltrb(0.0, 0.0, 0.0, bottom_band) };
+                let (w, h) = if horizontal { (Some(f64::INFINITY), Some(reserved_size)) } else { (Some(reserved_size), Some(f64::INFINITY)) };
+                kids.push(compose::container(&mut cx.tree, compose::ContainerSpec { width: w, height: h, margin: Some(margin), child: Some(strip), ..Default::default() }));
+            }
+            if let Some((text, size)) = s.name {
+                let turned = if horizontal { text } else { compose::rotated_box(&mut cx.tree, 3, Some(text)) };
+                let centered = compose::center(&mut cx.tree, Some(turned));
+                let (w, h) = if horizontal { (Some(f64::INFINITY), Some(size)) } else { (Some(size), Some(f64::INFINITY)) };
+                let name = compose::sized_box(&mut cx.tree, w, h, Some(centered));
+                // The left side's name comes first, the bottom side's last.
+                if horizontal { kids.push(name) } else { kids.insert(0, name) }
+            }
+            let flex = FlexSpec { direction: if horizontal { Axis::Vertical } else { Axis::Horizontal }, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() };
+            let flex = compose::flex(&mut cx.tree, flex, &kids);
+            layers.push(compose::align(&mut cx.tree, if horizontal { Alignment::BOTTOM_CENTER } else { Alignment::CENTER_LEFT }, Some(flex)));
+        }
+        compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &layers)
+    };
+    // Show Legend: `Align(1, -1) › Container(padding: 5, border: black 1) › Column(min, start)` of the series' rows.
+    let body = if ws::on(p, k, "legend_on") {
+        let mut rows = Vec::new();
+        for i in 0..drawn {
+            let swatch = compose::container(&mut cx.tree, compose::ContainerSpec { width: Some(10.0), height: Some(10.0), color: Some(colours[i]), ..Default::default() });
+            let name = ws::text(p, k, &skey("legend", i)).trim().to_string();
+            let span = style::material_span(name, style::BODY_MEDIUM, None, 400, None);
+            let text = reserved::span_text(cx, span, TextAlign::Start, None);
+            let text = compose::padding(&mut cx.tree, Edges::ltrb(5.0, 0.0, 0.0, 0.0), Some(text));
+            rows.push(compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Horizontal, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() }, &[swatch, text]));
+        }
+        let column = compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, main_axis_size: MainAxisSize::Min, cross_axis_alignment: CrossAxisAlignment::Start, ..FlexSpec::default() }, &rows);
+        let frame = Decoration { border: Some(Border::all(1.0, 0xFF00_0000)), ..Decoration::default() };
+        let legend = compose::container(&mut cx.tree, compose::ContainerSpec { padding: Some(Edges::all(5.0)), decoration: Some(frame), child: Some(column), ..Default::default() });
+        let legend = compose::align(&mut cx.tree, Alignment::TOP_RIGHT, Some(legend));
+        compose::stack(&mut cx.tree, StackSpec { clip: false, ..StackSpec::default() }, &[body, legend])
+    } else {
+        body
+    };
+    let box_colour = if kind == "Pie" && background >> 24 != 0 { Some(background) } else { None };
+    compose::container(&mut cx.tree, compose::ContainerSpec { width: Some(width), height: Some(height), color: box_colour, child: Some(body), ..Default::default() })
+}
+
+/// `Utils.formatNumber(axisMin, axisMax, axisValue)` (`meta.formattedValue`): K, M, B past a thousand, else the
+/// fraction digits of the axis's span, without a trailing `.0`.
+fn format_number(min: f64, max: f64, value: f64) -> String {
+    let negative = value < 0.0;
+    let v = value.abs();
+    let (mut s, symbol) = if v >= 1e9 {
+        (format!("{:.1}", v / 1e9), "B")
+    } else if v >= 1e6 {
+        (format!("{:.1}", v / 1e6), "M")
+    } else if v >= 1e3 {
+        (format!("{:.1}", v / 1e3), "K")
+    } else {
+        let diff = (min - max).abs();
+        let digits = if diff >= 1.0 { 1 } else { (1..=10).find(|d| diff >= 10f64.powi(-*d)).map_or(1, |d| d as usize + 1) };
+        (format!("{v:.digits$}"), "")
+    };
+    if s.ends_with(".0") {
+        s.truncate(s.len() - 2);
+    }
+    format!("{}{s}{symbol}", if negative { "-" } else { "" })
+}
+
+/// `Utils.getEfficientInterval(axisViewSize, diffInAxis)` (40 px a step, rounded to 1, 2, 5 or 10 × 10ⁿ).
+fn efficient_interval(view: f64, diff: f64) -> f64 {
+    let allowed = ((view / 40.0).floor() as i64).max(1);
+    if diff == 0.0 {
+        return 1.0;
+    }
+    let accurate = diff / allowed as f64;
+    if allowed <= 2 {
+        return accurate;
+    }
+    round_interval(accurate)
+}
+
+fn round_interval(input: f64) -> f64 {
+    if input < 1.0 {
+        if input < 0.000001 {
+            return input;
+        }
+        // _roundIntervalBelowOne: two significant digits, then rounded as above one.
+        let digits = (-input.log10()).floor() as i32 + 2;
+        let pow = 10f64.powi(digits);
+        return round_interval((input * pow).max(1.0)) / pow;
+    }
+    let decimals = (input.trunc() as i64).to_string().len() as i32 - 1;
+    let mut v = input / 10f64.powi(decimals);
+    if v >= 10.0 {
+        v = v.round() / 10.0;
+    }
+    let p = 10f64.powi(decimals);
+    if v >= 7.6 {
+        10.0 * p
+    } else if v >= 2.6 {
+        5.0 * p
+    } else if v >= 1.6 {
+        2.0 * p
+    } else {
+        p
+    }
+}
+
+/// `AxisChartHelper.iterateThroughAxis(min, max, minIncluded: included, maxIncluded: included, baseLine: 0, interval)`.
+fn axis_values(min: f64, max: f64, interval: f64, included: bool) -> Vec<f64> {
+    let mut out = Vec::new();
+    if !(interval > 0.0) || !min.is_finite() || !max.is_finite() {
+        return out;
+    }
+    let diff = -min;
+    let m = diff.rem_euclid(interval);
+    let initial = if (max - min).abs() <= m || m == 0.0 { min } else { min + m };
+    let mut seek = initial;
+    let first_is_min = seek == min;
+    if !included && first_is_min {
+        seek += interval;
+    }
+    let count = ((max - min) / interval).trunc();
+    let last = initial + count * interval;
+    let last_is_max = last == max;
+    let end = if !included && last_is_max { max - interval } else { max };
+    let epsilon = interval / 100000.0;
+    if included && !first_is_min {
+        out.push(min);
+    }
+    while seek <= end + epsilon && out.len() < 10_000 {
+        out.push(seek);
+        seek += interval;
+    }
+    if included && !last_is_max {
+        out.push(max);
+    }
+    out
 }
 
 #[cfg(test)]

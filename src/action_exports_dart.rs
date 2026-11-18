@@ -71,8 +71,8 @@ pub fn integration_lines(c: &ActionCall, p: &Project, out: &str) -> Option<Vec<S
             let unit = t("ad_unit");
             vec![
                 format!("admob.loadInterstitialAd({unit}, {unit}, {},);", on(p, "admob.test_ads")),
-                "final interstitialAdSuccess = await admob.showInterstitialAd();".into(),
-                "if (!interstitialAdSuccess) { debugPrint('The interstitial ad could not be shown.'); }".into(),
+                format!("final {out} = await admob.showInterstitialAd();"),
+                format!("if (!{out}) {{ debugPrint('The interstitial ad could not be shown.'); }}"),
             ]
         }
         // OneSignal Add User / Delete User (pool 0x69990…0x69a10): the project's Cloud Functions.

@@ -246,7 +246,14 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::prim::Prim;
     let b = crate::layout::compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(crate::layout::forms::MaxOr { w: 192.0, h: 48.0 })), None, "Slider");
     cx.special.insert(b, crate::layout::build::Special::Paint(std::rc::Rc::new(n.clone()), 0));
+    cx.part(n.id, b);
     b
+}
+
+/// The track's ends in the slider's box (`paint` draws it there; a tap or a drag in the preview maps to it).
+pub fn track(rect: egui::Rect, s: f32) -> (f32, f32) {
+    let inset = (24.0 * s).min(rect.width() / 2.0);
+    (rect.left() + inset, rect.right() - inset)
 }
 
 /// The Slider in its rectangle (moved from render.rs): measured in the original's builder (calendar-0.png), the
@@ -259,9 +266,7 @@ pub fn paint(r: &crate::render::Renderer, n: &Node, _part: u8, rect: egui::Rect)
     let v = r.rt(n.id).and_then(|v| v.num).unwrap_or(p.value);
     let t = ((v - p.min) / (p.max - p.min).max(0.0001)).clamp(0.0, 1.0);
     let y = rect.center().y;
-    let inset = (24.0 * s).min(rect.width() / 2.0);
-    let l = rect.left() + inset;
-    let right = rect.right() - inset;
+    let (l, right) = track(rect, s);
     let col = r.color(&p.color);
     let inactive = if p.form.inactive_color == crate::model::ColorRef::None { col.gamma_multiply(0.3) } else { r.color(&p.form.inactive_color) };
     let x = l + (right - l) * t;

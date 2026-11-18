@@ -52,15 +52,19 @@ mod tests {
         let mut rt = crate::render::Runtime::default();
         rt.constants.insert(format!("error.{}", field.id), "Field is required".into());
         let mut size = egui::Vec2::ZERO;
-        let output = ctx.run(egui::RawInput::default(), |ctx| {
+        let mut plain = egui::Vec2::ZERO;
+        ctx.run(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let mut r = crate::render::Renderer::new(&project, &rt, ui.painter().clone(), false, 1.0, true, 0.0);
                 size = r.size(&field, 380.0, f32::INFINITY);
                 r.draw(&field, egui::Rect::from_min_size(egui::pos2(10.0, 10.0), size), 0);
+                let no_error = crate::render::Runtime::default();
+                plain = crate::render::Renderer::new(&project, &no_error, ui.painter().clone(), false, 1.0, true, 0.0).size(&field, 380.0, f32::INFINITY);
             });
         });
-        assert_eq!(size.y, 72.0);
-        assert!(output.shapes.iter().any(|s| format!("{:?}", s.shape).contains("Field is required")));
+        // `_RenderDecoration`: the error line (Material 3's bodySmall, 16 high) 4 below the container.
+        assert_eq!(size.y, plain.y + 20.0, "{size:?} {plain:?}");
+        assert!(crate::layout::paint::painted_texts(&ctx).iter().any(|(t, _)| t == "Field is required"));
     }
 
     /// Without Loop, a Swipeable Stack has nothing left once every card is swiped.

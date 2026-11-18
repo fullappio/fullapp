@@ -31,17 +31,39 @@ pub struct EngineConfig {
     pub fallback: bool,
     /// `txt::GetDefaultFontFamilies()`: the family of a style without one.
     pub default_families: Vec<String>,
+    /// The colour emoji font the platform's fallback gives the app ([`default_emoji_family`]), named in the family
+    /// list of each style whose text has emoji ([`has_emoji`]), after its own families (after the default ones when
+    /// none of its own is there), so emoji are drawn with it before any other fallback. Part of the fallback: unused
+    /// without `fallback`.
+    pub emoji: Option<String>,
 }
 
 impl Default for EngineConfig {
     fn default() -> Self {
-        Self { fallback: true, default_families: vec![default_family().into()] }
+        Self { fallback: true, default_families: vec![default_family().into()], emoji: Some(default_emoji_family().into()) }
     }
 }
 
 /// platform_mac.mm: `[NSFont systemFontOfSize:14].familyName`; platform.cc elsewhere ("sans-serif" on Android).
 pub fn default_family() -> &'static str {
     if cfg!(target_os = "macos") || cfg!(target_os = "ios") { ".AppleSystemUIFont" } else { "sans-serif" }
+}
+
+/// The font the app's emoji come from: CoreText's fallback gives Apple Color Emoji on iOS and macOS, Android's
+/// (fonts.xml, `und-Zsye`) Noto Color Emoji. On another host (Linux) the system fallback is fontconfig's, whose choice
+/// depends on the fonts installed and their configuration (none in colour without an emoji font): the app's Android
+/// font is named instead (the system's, else google_fonts' file: `layout::text::app`).
+pub fn default_emoji_family() -> &'static str {
+    if cfg!(target_os = "macos") || cfg!(target_os = "ios") { "Apple Color Emoji" } else { "Noto Color Emoji" }
+}
+
+/// Whether the text has a character drawn as an emoji (pictographs, flags' regional indicators, dingbats, the
+/// emoji variation selector, keycaps, tags of the subdivision flags).
+pub fn has_emoji(text: &str) -> bool {
+    text.chars().any(|c| {
+        matches!(c as u32, 0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0x2300..=0x23FF | 0x2B00..=0x2BFF | 0xFE0F | 0x20E3 | 0xE0020..=0xE007F
+            | 0x3030 | 0x303D | 0x3297 | 0x3299)
+    })
 }
 
 /// The three ParagraphStyle settings Flutter imposes (paragraph_builder_skia.cc:136-138). Only the tests change
@@ -87,6 +109,10 @@ pub struct SkiaTextEngine {
     /// Fonts declared in pubspec.yaml.
     asset: RefCell<TypefaceFontProvider>,
     registered: RefCell<HashSet<String>>,
+    /// The emoji family ([`EngineConfig::emoji`], or [`Self::set_emoji_family`]'s); none without fallback.
+    emoji: RefCell<Option<String>>,
+    /// Whether a family is in one of the font managers ([`Self::has_family`]).
+    families: RefCell<HashMap<String, bool>>,
     collection: RefCell<FontCollection>,
     cache: RefCell<HashMap<u64, Vec<(ParagraphSpec, Arc<SkiaShaped>)>>>,
     cache_len: Cell<usize>,
@@ -104,6 +130,7 @@ impl SkiaTextEngine {
         if !config.fallback {
             collection.disable_font_fallback();
         }
+        let emoji = config.emoji.clone().filter(|_| config.fallback);
         Self {
             config,
             settings: FlutterSettings::default(),
@@ -111,6 +138,8 @@ impl SkiaTextEngine {
             dynamic: RefCell::new(dynamic),
             asset: RefCell::new(asset),
             registered: RefCell::new(HashSet::new()),
+            emoji: RefCell::new(emoji),
+            families: RefCell::new(HashMap::new()),
             collection: RefCell::new(collection),
             cache: RefCell::new(HashMap::new()),
             cache_len: Cell::new(0),
@@ -153,27 +182,86 @@ impl SkiaTextEngine {
         let Some((mut families, file)) = google_fonts_families(family, weight, italic) else {
             return GoogleFont::Missing(format!("{family} is not in the google_fonts table"));
         };
-        if !self.registered.borrow().contains(&families[0]) {
-            let bytes = match store.local_bytes(file) {
-                Some(b) => b,
-                None if block => match store.bytes(file) {
-                    Ok(b) => b,
-                    Err(e) => return GoogleFont::Missing(e),
-                },
-                None if store.allow_download && super::fonts::fetch_in_background(store, file) => return GoogleFont::Pending,
-                None => return GoogleFont::Missing(format!("{family}: no font file")),
-            };
-            if let Err(e) = self.register_font(&families[0], &bytes) {
-                return GoogleFont::Missing(e);
-            }
-            self.registered.borrow_mut().insert(families[0].clone());
+        if let Err(not_ready) = self.load_file(store, &families[0], file, block) {
+            return not_ready;
         }
         let first = families.remove(0);
         GoogleFont::Ready(first, families)
     }
 
+    /// A pinned font file ([`super::fonts::NOTO_COLOR_EMOJI`]) registered as `family`, fetched like a Google font.
+    pub fn pinned_font(&self, store: &FontStore, family: &str, file: &'static super::fonts::GoogleFile, block: bool) -> GoogleFont {
+        match self.load_file(store, family, file, block) {
+            Ok(()) => GoogleFont::Ready(family.to_string(), Vec::new()),
+            Err(not_ready) => not_ready,
+        }
+    }
+
+    /// Registers `file` as `family` unless it already is: from disk, else downloaded (blocking with `block`, else in
+    /// the background: `Pending`).
+    fn load_file(&self, store: &FontStore, family: &str, file: &'static super::fonts::GoogleFile, block: bool) -> Result<(), GoogleFont> {
+        if self.registered.borrow().contains(family) {
+            return Ok(());
+        }
+        let bytes = match store.local_bytes(file) {
+            Some(b) => b,
+            None if block => store.bytes(file).map_err(GoogleFont::Missing)?,
+            None if store.allow_download && super::fonts::fetch_in_background(store, file) => return Err(GoogleFont::Pending),
+            None => return Err(GoogleFont::Missing(format!("{family}: no font file"))),
+        };
+        self.register_font(family, &bytes).map_err(GoogleFont::Missing)?;
+        self.registered.borrow_mut().insert(family.to_string());
+        Ok(())
+    }
+
+    /// The family emoji are drawn with ([`EngineConfig::emoji`]); `None`: the system fallback's.
+    pub fn emoji_family(&self) -> Option<String> {
+        self.emoji.borrow().clone()
+    }
+
+    /// Another emoji family (a font registered later: `fonts::NOTO_COLOR_EMOJI`), or none.
+    pub fn set_emoji_family(&self, family: Option<String>) {
+        if *self.emoji.borrow() != family {
+            *self.emoji.borrow_mut() = family;
+            self.fonts_changed();
+        }
+    }
+
+    /// Whether `family` is a family of the FontLoader fonts, the asset fonts or the system's (SkParagraph's
+    /// `FontCollection::matchTypeface` finds it).
+    pub fn has_family(&self, family: &str) -> bool {
+        if family.is_empty() {
+            return false;
+        }
+        if let Some(&known) = self.families.borrow().get(family) {
+            return known;
+        }
+        let found = [FontMgr::from(self.dynamic.borrow().clone()), FontMgr::from(self.asset.borrow().clone()), self.mgr.clone()]
+            .iter()
+            .any(|m| m.match_family(family).count() > 0);
+        self.families.borrow_mut().insert(family.to_string(), found);
+        found
+    }
+
+    /// The families a span's style ends with: the emoji family when its text has emoji, after the default ones when
+    /// none of its own families is there (SkParagraph would have taken the default family only if the list found
+    /// nothing).
+    fn emoji_tail(&self, s: &Span, p: &TxtParagraph) -> Vec<String> {
+        let Some(emoji) = self.emoji.borrow().clone() else { return Vec::new() };
+        if !has_emoji(&s.text) {
+            return Vec::new();
+        }
+        let mut tail = Vec::new();
+        if !span_families(s, p).iter().any(|f| self.has_family(f)) {
+            tail.extend(self.config.default_families.iter().cloned());
+        }
+        tail.push(emoji);
+        tail
+    }
+
     /// New fonts change what earlier paragraphs resolved to.
     fn fonts_changed(&self) {
+        self.families.borrow_mut().clear();
         self.collection.borrow_mut().clear_caches();
         self.cache.borrow_mut().clear();
         self.cache_len.set(0);
@@ -192,7 +280,9 @@ impl SkiaTextEngine {
 
     /// The SkParagraph built for `spec`, before layout.
     pub fn build_paragraph(&self, spec: &ParagraphSpec) -> skt::Paragraph {
-        build(spec, &self.settings, &self.collection.borrow())
+        let p = TxtParagraph::from_spec(spec);
+        let tails: Vec<Vec<String>> = spec.spans.iter().map(|s| self.emoji_tail(s, &p)).collect();
+        build(spec, &self.settings, &self.collection.borrow(), &tails)
     }
 }
 
@@ -261,8 +351,19 @@ impl TxtParagraph {
     }
 }
 
-/// `ParagraphBuilderSkia::TxtToSkia(const TextStyle&)` for a resolved span pushed on the paragraph's base style.
-fn text_style(s: &Span, p: &TxtParagraph, text_scale: f64) -> skt::TextStyle {
+/// dart:ui sends `[fontFamily ?? '', ...fontFamilyFallback]` when either is set; otherwise the style inherits the
+/// paragraph's `[font_family]` (ParagraphStyle::GetTextStyle).
+fn span_families<'a>(s: &'a Span, p: &'a TxtParagraph) -> Vec<&'a str> {
+    if s.font_family.is_empty() && s.font_family_fallback.is_empty() {
+        vec![p.font_family.as_str()]
+    } else {
+        std::iter::once(s.font_family.as_str()).chain(s.font_family_fallback.iter().map(|f| f.as_str())).collect()
+    }
+}
+
+/// `ParagraphBuilderSkia::TxtToSkia(const TextStyle&)` for a resolved span pushed on the paragraph's base style;
+/// `tail`: the families the engine adds after the span's ([`SkiaTextEngine::emoji_tail`]).
+fn text_style(s: &Span, p: &TxtParagraph, text_scale: f64, tail: &[String]) -> skt::TextStyle {
     let mut t = skt::TextStyle::new();
     t.set_color(Color::new(s.color.or_else(|| s.gradient.as_ref().and_then(|g| g.first().copied())).unwrap_or(0xFF00_0000)));
     let d = &s.decoration;
@@ -283,14 +384,9 @@ fn text_style(s: &Span, p: &TxtParagraph, text_scale: f64) -> skt::TextStyle {
     t.set_decoration_thickness_multiplier(d.thickness.unwrap_or(1.0) as f32);
     t.set_font_style(sk_font_style(s.font_weight, s.font_style == FontStyle::Italic));
     t.set_text_baseline(skt::TextBaseline::Alphabetic);
-    // dart:ui sends `[fontFamily ?? '', ...fontFamilyFallback]` when either is set; otherwise the style inherits
-    // the paragraph's `[font_family]` (ParagraphStyle::GetTextStyle).
-    if s.font_family.is_empty() && s.font_family_fallback.is_empty() {
-        t.set_font_families(&[p.font_family.as_str()]);
-    } else {
-        let families: Vec<&str> = std::iter::once(s.font_family.as_str()).chain(s.font_family_fallback.iter().map(|f| f.as_str())).collect();
-        t.set_font_families(&families);
-    }
+    let mut families = span_families(s, p);
+    families.extend(tail.iter().map(String::as_str));
+    t.set_font_families(&families);
     t.set_font_size((text_scale * s.font_size) as f32);
     t.set_letter_spacing(s.letter_spacing.unwrap_or(0.0) as f32);
     t.set_word_spacing(s.word_spacing.unwrap_or(0.0) as f32);
@@ -347,7 +443,9 @@ fn paragraph_style(spec: &ParagraphSpec, p: &TxtParagraph, settings: &FlutterSet
     strut.set_font_size(s.font_size.map(|v| (spec.text_scale * v) as f32).unwrap_or(14.0));
     strut.set_height(s.height.map(|v| v as f32).unwrap_or(1.0));
     strut.set_height_override(s.height.is_some());
-    strut.set_half_leading(false);
+    // `_NativeParagraphBuilder`: the strut's leading distribution, else the paragraph's.
+    let distribution = s.leading_distribution.unwrap_or(spec.height_behavior.leading_distribution);
+    strut.set_half_leading(enabled && distribution == LeadingDistribution::Even);
     // Disabled: no families (StrutStyle's default; skia-safe can't pass an empty list). Enabled without a family:
     // "" (the platform default font).
     if enabled {
@@ -412,15 +510,15 @@ fn placeholder_style(p: &Placeholder) -> PlaceholderStyle {
 
 /// `TextPainter._createParagraph`: `ParagraphBuilder(paragraphStyle)`, then each span's style pushed, its text
 /// (with the placeholders at their `char` index) added, popped; `build()`.
-fn build(spec: &ParagraphSpec, settings: &FlutterSettings, collection: &FontCollection) -> skt::Paragraph {
+fn build(spec: &ParagraphSpec, settings: &FlutterSettings, collection: &FontCollection, tails: &[Vec<String>]) -> skt::Paragraph {
     let p = TxtParagraph::from_spec(spec);
     let mut b = ParagraphBuilder::new(&paragraph_style(spec, &p, settings), collection.clone());
     let mut placeholders: Vec<&Placeholder> = spec.placeholders.iter().collect();
     placeholders.sort_by_key(|ph| ph.index);
     let mut next = placeholders.into_iter().peekable();
     let mut at = 0usize;
-    for span in &spec.spans {
-        b.push_style(&text_style(span, &p, spec.text_scale));
+    for (i, span) in spec.spans.iter().enumerate() {
+        b.push_style(&text_style(span, &p, spec.text_scale, tails.get(i).map(Vec::as_slice).unwrap_or(&[])));
         let mut run = String::new();
         for ch in span.text.chars() {
             while next.peek().is_some_and(|ph| ph.index <= at) {
@@ -450,6 +548,8 @@ fn build(spec: &ParagraphSpec, settings: &FlutterSettings, collection: &FontColl
 struct Inner {
     para: skt::Paragraph,
     laid_out: Option<u32>,
+    /// The paragraph's text (what tests and tools read back from a painted paragraph).
+    text: Arc<str>,
 }
 
 impl Inner {
@@ -482,7 +582,7 @@ impl SkiaShaped {
         }
         let paint_margin = (size * spec.text_scale * 0.5 + shadow).ceil();
         Self {
-            inner: Arc::new(RefCell::new(Inner { para, laid_out: None })),
+            inner: Arc::new(RefCell::new(Inner { para, laid_out: None, text: spec.text().into() })),
             utf16_len: spec.text().encode_utf16().count() + spec.placeholders.len(),
             paint_margin,
             layouts: RefCell::new(HashMap::new()),
@@ -506,6 +606,10 @@ impl SkiaShaped {
 }
 
 impl ShapedText for SkiaShaped {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
     fn layout(&self, width: f64) -> Arc<dyn TextLines> {
         self.layout_lines(width)
     }
@@ -707,6 +811,13 @@ impl SkiaLines {
             return None;
         }
         Some(TextRaster { width: w, height: h, scale, origin, rgba_premultiplied: rgba })
+    }
+}
+
+impl SkiaLines {
+    /// The paragraph's text.
+    pub fn text(&self) -> Arc<str> {
+        self.inner.borrow().text.clone()
     }
 }
 

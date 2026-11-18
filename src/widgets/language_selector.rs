@@ -85,16 +85,32 @@ pub fn language_name(code: &str) -> String {
     names.get(code).or_else(|| names.get(base)).and_then(serde_json::Value::as_str).unwrap_or(code).to_string()
 }
 
-/// A language's flag: Some(country) for an emoji flag ("fr"), Some("") for a picture (a language without a country),
-/// None for none.
-pub fn language_flag(code: &str) -> Option<String> {
+/// A language's flag (ffLanguageFlag).
+#[derive(Clone, Debug, PartialEq)]
+pub enum LanguageFlag {
+    /// Its country's flag emoji ([`flag_emoji`]): the country's code ("fr").
+    Country(String),
+    /// A picture's address (a language without a country: `Image.network(url, width: size, height: size * 20 / 24)`).
+    Picture(String),
+}
+
+/// A language's flag as ffLanguageFlag finds it: the table's country or picture for the locale, then for its
+/// language, else the locale's own country; none for a country code that isn't two letters.
+pub fn language_flag(code: &str) -> Option<LanguageFlag> {
     let flags = &languages_table()["flags"];
     let base = code.split(['_', '-']).next().unwrap_or(code);
-    match flags.get(code).or_else(|| flags.get(base)) {
-        Some(serde_json::Value::String(country)) => Some(country.clone()),
-        Some(_) => Some(String::new()),
-        None => code.split_once(['_', '-']).map(|(_, country)| country.to_lowercase()).filter(|c| c.len() == 2),
-    }
+    let country = match flags.get(code).or_else(|| flags.get(base)) {
+        Some(serde_json::Value::String(country)) => country.clone(),
+        Some(info) => return info["flag"].as_str().map(|url| LanguageFlag::Picture(url.to_string())),
+        None => code.split_once(['_', '-']).map(|(_, country)| country.to_lowercase())?,
+    };
+    (country.chars().count() == 2).then_some(LanguageFlag::Country(country))
+}
+
+/// A country's flag emoji, as ffLanguageFlag writes it: each letter of the code in upper case moved to its regional
+/// indicator symbol (`c + 127397`).
+pub fn flag_emoji(country: &str) -> String {
+    country.to_uppercase().chars().map(|c| char::from_u32(c as u32 + 127397).unwrap_or(c)).collect()
 }
 
 /// The Language Selector section: its rows.
@@ -151,23 +167,120 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `Container(width:, height:, padding:
-/// symmetric(horizontal: 12), decoration: … Border.all(…))` (the border adds 1 all round) › `DropdownButton
-/// (isExpanded: true)`: as wide as the room, `kMinInteractiveDimension` (48) high. The whole selector is reserved.
+/// symmetric(horizontal: 12), decoration: BoxDecoration(color:, borderRadius:, border: Border.all(color:)))` (the border
+/// adds 1 all round) › `DropdownButton<String>(isExpanded: true, style:)` without its underline (dropdown.dart
+/// `_DropdownButtonState.build`): `DefaultTextStyle(style)` › `Row(spaceBetween, min)` of `Expanded(IndexedStack(centerStart,
+/// [SizedBox(height: 48) › DropdownMenuItem]))` and `Icon(Icons.arrow_drop_down, 24)` in `iconEnabledColor`
+/// (`Colors.grey.shade700` unset); the item shown is the app's language (the preview language, else the default),
+/// `ConstrainedBox(minHeight: 48) › Align(centerStart)` › its flag unless Hide Flags (ffLanguageFlag: its country's
+/// emoji in `TextStyle(fontSize:)`, drawn with the platform's colour emoji font, or `Image.network(width:, height:)`)
+/// and the gap, then `Text(ffLanguageName(locale))`. The style replaces the inherited one (`DefaultTextStyle`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::reserved::{self, Dim};
-    use crate::layout::{compose, geom::Edges};
-    let (width, height) = reserved::dims(cx, &n.props);
-    let rule = reserved::RuleBox { w: Dim::Max, h: Dim::Fixed(48.0) };
-    let dropdown = compose::single(&mut cx.tree, crate::layout::prim::Prim::Custom(std::rc::Rc::new(rule)), None, "DropdownButton");
-    let spec = compose::ContainerSpec { width, height, padding: Some(Edges::symmetric(13.0, 1.0)), child: Some(dropdown), ..Default::default() };
-    let b = compose::container(&mut cx.tree, spec);
-    reserved::content(cx, n, b)
+    use crate::layout::geom::{Alignment, Axis, Constraints, Edges};
+    use crate::layout::prim::{CrossAxisAlignment, FlexSpec, MainAxisAlignment, MainAxisSize, StackSpec};
+    use crate::layout::text::TextAlign;
+    use crate::layout::tree::{Border, Decoration};
+    use crate::layout::{compose, reserved, style};
+    use crate::widget_specs as ws;
+    let p = &n.props;
+    let k = n.kind;
+    let (width, height) = reserved::dims(cx, p);
+    let codes = crate::localization::codes(cx.project);
+    let default = crate::settings::get(cx.project, "lang.default", "en").replace('-', "_");
+    let preview = crate::settings::get(cx.project, "lang.preview", &default).replace('-', "_");
+    // The language picked in the preview's menu (`RtVal.sel`, an index of `codes`), else the Display Language.
+    let picked = crate::layout::forms::rt_val(cx, n).and_then(|v| v.sel).filter(|_| cx.preview()).and_then(|i| codes.get(i).cloned());
+    let code = picked.or_else(|| [preview, default].into_iter().find(|c| codes.contains(c))).unwrap_or_else(|| codes[0].clone());
+    let g = crate::codegen::Gen::new(cx.project);
+    let text_style = g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style });
+    let mut span = style::dart_span(cx, &text_style, language_name(&code), style::NOTHING);
+    if span.color.is_none() {
+        span.color = Some(style::M3_ON_SURFACE);
+    }
+    let align = match p.text_align {
+        crate::model::TextAlignment::Center => TextAlign::Center,
+        crate::model::TextAlignment::End => TextAlign::End,
+        crate::model::TextAlignment::Justify => TextAlign::Justify,
+        crate::model::TextAlignment::Start => TextAlign::Start,
+    };
+    let language = reserved::span_text(cx, span.clone(), align, None);
+    let flag = if ws::on(p, k, "hide_flags") { None } else { language_flag(&code) };
+    let item = if let Some(flag) = flag {
+        let size = ws::num(p, k, "flag") as f64;
+        let flag = match flag {
+            // `Text(emoji, style: TextStyle(fontSize: size))` under the dropdown's DefaultTextStyle.
+            LanguageFlag::Country(country) => {
+                let mut flag_span = span.clone();
+                flag_span.text = flag_emoji(&country);
+                flag_span.font_size = size;
+                reserved::span_text(cx, flag_span, TextAlign::Start, None)
+            }
+            LanguageFlag::Picture(url) => reserved::image(cx, &url, Some(size), Some(size * 20.0 / 24.0), crate::model::ImageFit::ScaleDown, 0.0),
+        };
+        let gap = compose::sized_box(&mut cx.tree, Some(ws::opt(p, k, "gap").unwrap_or(8.0) as f64), None, None);
+        let row = FlexSpec { direction: Axis::Horizontal, main_axis_size: MainAxisSize::Min, ..FlexSpec::default() };
+        compose::flex(&mut cx.tree, row, &[flag, gap, language])
+    } else {
+        language
+    };
+    let item = compose::align(&mut cx.tree, Alignment::CENTER_LEFT, Some(item));
+    let item = compose::constrained_box(&mut cx.tree, Constraints { min_w: 0.0, max_w: f64::INFINITY, min_h: 48.0, max_h: f64::INFINITY }, Some(item));
+    let item = compose::sized_box(&mut cx.tree, None, Some(48.0), Some(item));
+    let stack = compose::stack(&mut cx.tree, StackSpec { alignment: Alignment::CENTER_LEFT, ..StackSpec::default() }, &[item]);
+    cx.tree.node_mut(stack).origin.flutter = "IndexedStack";
+    let expanded = compose::expanded(&mut cx.tree, 1, stack);
+    let icon_color = match ws::color(p, k, "icon") {
+        crate::model::ColorRef::None => 0xFF61_6161,
+        c => cx.color(&c),
+    };
+    let icon = super::icon::icon_box(cx, "arrow_drop_down", 24.0, icon_color);
+    let row = FlexSpec {
+        direction: Axis::Horizontal,
+        main_axis_size: MainAxisSize::Min,
+        main_axis_alignment: MainAxisAlignment::SpaceBetween,
+        cross_axis_alignment: CrossAxisAlignment::Center,
+        ..FlexSpec::default()
+    };
+    let dropdown = compose::flex(&mut cx.tree, row, &[expanded, icon]);
+    cx.tree.node_mut(dropdown).origin.flutter = "DropdownButton";
+    let border = match ws::color(p, k, "border") {
+        crate::model::ColorRef::None => 0,
+        c => cx.color(&c),
+    };
+    let background = match ws::color(p, k, "background") {
+        crate::model::ColorRef::None => None,
+        c => Some(cx.color(&c)),
+    };
+    let radius = ws::num(p, k, "radius") as f64;
+    let decoration = Decoration { color: background, border: Some(Border::all(1.0, border)), border_radius: Some([radius; 4]), ..Decoration::default() };
+    let spec = compose::ContainerSpec { width, height, padding: Some(Edges::symmetric(12.0, 0.0)), decoration: Some(decoration), child: Some(dropdown), ..Default::default() };
+    compose::container(&mut cx.tree, spec)
 }
 
 #[cfg(test)]
 mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
+
+    /// The preview's menu lists the app's languages (`localization::codes`) and the language picked there
+    /// (`RtVal.sel`) is the one the selector shows.
+    #[test]
+    fn the_language_picked_in_the_preview_is_shown() {
+        let mut p = Project::blank("Languages");
+        crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into(), "English".into()], vec!["fr".into(), "French".into()]]);
+        let selector = Node::new(Kind::LanguageSelector);
+        let id = selector.id;
+        p.pages[0].root.children.push(selector);
+        let codes = crate::localization::codes(&p);
+        assert_eq!(codes, ["en", "fr"]);
+        let mut rt = crate::canvas::editor_runtime(&p);
+        let shown = |rt: &crate::render::Runtime| crate::layout::built_texts_and_icons(&p, rt, crate::layout::Mode::Exact).0;
+        // Named as the exported selector names them (ffLanguageName): « English », « français ».
+        let (en, fr) = (super::language_name("en"), super::language_name("fr"));
+        assert!(shown(&rt).contains(&en), "{:?}", shown(&rt));
+        rt.vals.entry(id).or_default().sel = Some(1);
+        assert!(shown(&rt).contains(&fr) && !shown(&rt).contains(&en), "{:?}", shown(&rt));
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {
@@ -235,11 +348,14 @@ mod tests {
     #[test]
     fn languages_are_named_and_flagged_as_the_original() {
         assert_eq!((super::language_name("fr"), super::language_name("en"), super::language_name("xx")), ("français".to_string(), "English".to_string(), "xx".to_string()));
-        assert_eq!(super::language_flag("fr").as_deref(), Some("fr"));
-        assert_eq!(super::language_flag("en").as_deref(), Some("gb"));
-        assert_eq!(super::language_flag("ar").as_deref(), Some(""));
-        assert_eq!(super::language_flag("xx_CA").as_deref(), Some("ca"));
+        use super::LanguageFlag::{Country, Picture};
+        assert_eq!(super::language_flag("fr"), Some(Country("fr".into())));
+        assert_eq!(super::language_flag("en"), Some(Country("gb".into())));
+        assert!(matches!(super::language_flag("ar"), Some(Picture(url)) if url.ends_with("Flag_of_the_Arab_League.svg.png")), "{:?}", super::language_flag("ar"));
+        assert_eq!(super::language_flag("xx_CA"), Some(Country("ca".into())));
         assert_eq!(super::language_flag("xx"), None);
+        assert_eq!(super::language_flag("xx_419"), None);
+        assert_eq!((super::flag_emoji("fr"), super::flag_emoji("gb")), ("\u{1F1EB}\u{1F1F7}".to_string(), "\u{1F1EC}\u{1F1E7}".to_string()));
         let widgets = crate::codegen::widgets_file(&{ let mut p = Project::blank("L"); p.pages[0].root.children.push(Node::new(Kind::LanguageSelector)); p }).text;
         assert!(widgets.contains("  \"fr\": \"français\",\n") && widgets.contains("String ffLanguageName(Locale locale) =>"), "{widgets}");
     }
