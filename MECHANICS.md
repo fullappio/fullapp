@@ -1,3 +1,199 @@
+# The rebuild as it stands after the migration · 18 November 2026
+
+This file is a log, mostly newest first: each dated section records what was read in the original (FlutterFlow
+7.2.41) and what the rebuild did with it *on that day*. The migration of 16–18 November (PLAN_MIGRATION.md: the
+widget registry of phases 3 and 4, the exact canvas of phase 5, steps 1 to 8, the agent's Dart pages of phase 6, and
+the work of 17–18 November) replaced the canvas, the exporter and the project file format underneath many of those
+notes. This section describes the code as it is on `main`; where an older section disagrees with it, this section is
+right (the notes it supersedes are listed at its end and marked where they stand).
+Design records: docs/phase4/props_par_type.md, docs/phase5/conception_mise_en_page.md (§ 3.12–3.19),
+docs/phase5/moteur_texte.md; the gates' baselines: golden/canvas/README.md.
+
+## The widget registry
+
+Every widget type is one module of `src/widgets/` with one `WidgetSpec` (91 in `widgets::ALL`): its props under their
+Flutter names (`PropSpec`: label, type, the variable ⚙ it may take, the stored fields it reads), its spec rows, the
+packages its code needs, its `description` (the agent's schema, `get_schema`), its `rules` (diagnostics), its panel
+(`panel` rows and `sections`, drawn by `widgets/panel.rs`), its `code` (the export) and its `build` (the canvas).
+Three kinds have no `build` of their own — RichTextSpan, Tab and SlidableActionWidget — because their parent builds
+them (alone, they are a `SizedBox.shrink`). The panel, the export, the canvas, the checks and the agent's view all read
+the registry; `Gen::widget`, `extra_widget`, the per-kind panels of `right.rs` (which keeps the common sections and
+the spec rows' editors) and the per-kind drawing of `render.rs` (which keeps the editor's hints) are gone.
+
+## The canvas: the exact engine only
+
+The canvas lays pages out as Flutter does and draws them with Flutter's text engine, without running Flutter
+(`src/layout/`, `src/text_engine/`). It is the only engine: the « Exact Layout (beta) » switch of Canvas Settings,
+`FLOWCRAFT_EXACT_CANVAS`, the old measuring and drawing code (`Renderer::size` / `draw` of the old renderer, the bridge
+between the two engines, 17–18 November) and the old drawing of package widgets (`src/layout/legacy/`, 18 November)
+were deleted.
+
+- **Layout.** Flutter's protocol, ported from the framework's source (Flutter 3.38.9): a parent gives constraints, the
+  child picks its size, the parent places it, in logical pixels (`f64`). ≈ 25 primitive render boxes (`layout/prim/`:
+  flex, stack, wrap, viewport and scrolling, table, paragraph, sticky header, slidable…) and the compositions of
+  Flutter's own widgets (`layout/compose.rs`). Each widget's `build` lowers it into these boxes, reading its values
+  from the very Dart its `code()` writes for the form widgets (`layout/forms.rs`); the wrappers every widget gets
+  (query, animation, opacity, key, semantics, visibility, Expanded / Flexible, bound size, tap, Align, Padding) are
+  `layout/wrap.rs`, in the order `codegen/tree.rs` writes them. Text styles inherit Material 3's `bodyMedium`
+  (height 1.43, letter spacing 0.25) as the exported app's do (`layout/style.rs`); the export is unchanged.
+- **Text.** SkParagraph through skia-safe (the Skia of Flutter 3.38.9's engine), configured like the engine: line
+  breaks, widths, heights and baselines identical to the bit on golden/text (81 cases). Fonts are the exported app's:
+  google_fonts 6.3.3's table (1 709 families), each file downloaded on first use, length and SHA-256 checked, in the
+  background (nothing waits for a font). Emoji and the Language Selector's flags are drawn in colour with the
+  platform's emoji font (Apple Color Emoji on macOS; Noto Color Emoji elsewhere, downloaded once if missing).
+- **Paint.** The laid-out tree becomes a display list in dp (`layout/paint.rs`), drawn by egui at the zoom; what egui
+  can't draw — a transform, a rounded or oval clip, an opacity layer, a shader mask, any path — is rasterized by Skia
+  into a texture (`layout/paint_skia.rs`), as Flutter's engine paints it.
+- **Package widgets** (« contenu réservé »): their outer box comes from the exported code; their content is built by
+  the same engine — as a composition of boxes and paragraphs (Markdown and HTML parsed and laid out as
+  flutter_markdown and flutter_widget_from_html_core do, Calendar, data tables, chats, Chart legend and titles,
+  Language Selector, Audio Player…), as paths (`layout/sketch.rs`: progress bars, barcodes and QR codes ported from
+  the barcode package, chart lines, bars and pies), or, for what only the running app has, as the widget's own paint
+  in its box (`widgets/platform_paint.rs`: a video's first frame and controls, YouTube, WebView, PDF, Google Map,
+  Lottie frames, shaders run with their GLSL, and the editor's placeholders).
+- **Modes.** Builder (the editor) adds the editor's aids, apart from the layout (`layout/editor.rs`: the hint of an
+  empty widget, the blank of an empty Wrap, the copies of a generated list); Exact (Preview, `--screenshot`,
+  `--layout-dump`, gate T6) shows the page as the running app. The overflow band is drawn in the editor only with
+  Canvas Settings › Show Overflows, always in Preview. Layout errors (an unbounded Expanded, an overflow…) are
+  « Layout: » warnings in the status bar and the problems list.
+- **Preview.** Taps, drags and scrolls hit the boxes the engine laid out (`BuildCx::part`, `hits`): radio options,
+  counter buttons, sliders, rating stars, chips, expandable headers, a slidable tile's actions, calendar days, a
+  paginated table's buttons, tabs, text fields' input lines; Scroll To and Scroll To Index scroll the targeted view.
+- **Measured.** Gate T6 (golden/canvas/: the same pages rendered by `flutter test` and by the canvas): boxes 100 %
+  (964 / 964) on 298 cases, pixels 99.5. Not on the bench because `flutter test` can't draw them as the app does:
+  video, YouTube, WebView, Google Map, PDF, Rive, shaders (their boxes are unit-tested).
+- **Not drawn yet.** Rive animations (no Rive runtime in the editor); the Blur, Saturate, Shimmer and Tint animation
+  effects (`layout/anim.rs`: they only paint) and the depth of the flips' and tilt's perspective; data_table_2's
+  progress-indicator row.
+
+## The export: the registry and `src/codegen/`
+
+`codegen.rs` was split on 18 November into `src/codegen/`, one module per file or group of files: `tree.rs` (`Gen`:
+a widget tree, each widget's own code from its `WidgetSpec::code`, inside the common wrappers), `action_code.rs`
+(action flows), `page.rs` (page and component files), `theme.rs`, `app_state.rs`, `main_file.rs`, `pubspec.rs`,
+`files.rs` (every file: `all_files`, app events, constants, action blocks), `support.rs` (the fixed files of
+`lib/flutter_flow/`), `expr.rs`, `names.rs`, `samples.rs`, `write.rs`. What the widgets add besides their own code —
+imports, files of `lib/flutter_flow/`, flutter_flow_widgets.dart, the Dart helpers a project's widgets need — is
+`widgets/support.rs` and `widgets/dart_helpers.rs` (formerly `codegen_helpers.rs`); widget export tests are
+`widgets/export_tests.rs`. A widget's code is built as a Dart call tree (`src/dart.rs`) and printed; three retouches of
+the printed text remain, for phase 7 (`Gen::widget_callbacks` puts the On Changed actions and the focus callback in,
+`inspector::apply_advanced` the Additional Properties fields, `widgets::insert_additional` the free Additional
+Properties). Packages are added only when the project uses the widget or action that needs them
+(`codegen/pubspec.rs`, `project_settings::detected_dependencies`).
+
+- Pages and components are generated again only when what they depend on changed (`src/gen_cache.rs`); the result
+  is byte-identical to a full generation.
+- Written files that someone changed are kept, never overwritten (`.flowcraft/generated.json` remembers what
+  FlowCraft wrote); a changed generated Dart file or pubspec.yaml is reported as an error, since custom code belongs in
+  `lib/custom_code/`; « Lock » gives the generated version back.
+- Gates: T2 (`dart analyze` of the complete exported project: 0 errors) and T5 (the test projects' export compared
+  file by file with golden/code/ and golden/widgets/).
+
+## Project files: formats 1 to 5
+
+`model::PROJECT_FORMAT` is 5. `model::upgrade` refuses a newer file and brings an older one up step by step:
+
+| Format | Since | What changed |
+|---|---|---|
+| 1 | — | every widget written whole |
+| 2 | 16/11 | each widget keeps only what differs from a new widget of its kind (`widgets::template`), plus `id`, `kind`, `children` (`src/storage.rs`) |
+| 3 | 17/11 | a SlidableListTile is a ListTile in a Slidable, with the ListTile's props (`slidable_list_tile::upgrade_to_format_3`) |
+| 4 | 18/11 | a new PaginatedDataTable is Expanded (flex 1) as the original adds it; an older compact one that omitted its flex keeps 0 (`data_table::upgrade_to_format_4`) |
+| 5 | 18/11 | a widget keeps only the stored fields of its own kind (`widgets::own_fields`, `storage::strip_foreign_props`); fields of other kinds in older files are dropped on reading |
+
+Because a compact file relies on the defaults, the templates are part of the format: golden/templates/ pins the 91
+kinds, and changing a default needs a format step. In memory, the groups of `Props` that belong to a few kinds are
+`Own<T>`, absent while they keep their defaults (docs/phase4/props_par_type.md). Every writer goes through
+`model::project_to_json` (save, versions, branches, the agent's project.json).
+
+## Actions: all 94 exported
+
+The original has 94 action classes (INVENTORY.md); all are in the picker, the preview and the Flutter export, and a
+test (`action_exports::every_catalogue_action_exports_code`) keeps every catalogue action writing code.
+`golden/projects/online_actions.json` uses them all; its export passes `flutter analyze`.
+
+- `src/actions.rs`: the catalogue, the editor's flows, the preview, and the generators of the actions done before
+  17 November.
+- `src/online_actions.rs`: the eight that call the project's own services (Custom Cloud Function Call, Supabase Edge
+  Function Call, Supabase Rpc Call, Delete Data, the upload of Upload Signature, streaming API responses with Cancel
+  Streaming Response Subscription, Generate Current Page Link, Group Chat Action). The editor's preview simulates
+  them; the exported app calls the project's Firebase or Supabase with the original's code (« Actions calling online
+  services » below).
+- `src/action_exports.rs`, `action_exports_code.rs`, `action_exports_dart.rs`, `action_exports_files.rs`: the 51 that
+  wrote only a comment until 17 November (Firestore, Supabase, SQLite, searches, authentication, form controls, media,
+  analytics, notifications, payments, AdMob, Gemini, AI agents…), with the helper files and Cloud Functions they
+  need (« The rest of the actions exported » below). An action the project lacks the service for gets the original's
+  error. Only an unconfigured action (no page, no field selected…) still writes a `// …` line in its place.
+- Output names: as the original, a new Cloud Function call, Edge Function call or API call is named `cloudFunction`,
+  `edgeFunction`, `apiResult` plus 3 random characters when added, an RPC `<function>Result`
+  (`actions::new_output_name`, `actions::added`, which also adds the Conditional on `succeeded` after a Cloud Function
+  or API call); getActionOutputVariableName only numbers Stripe, Braintree, Razorpay and AdMob outputs over a flow
+  (`actions::numbered_outputs`). See « Output names » below.
+- **Code Expression** (FlutterFlow's « Code Expression » value source, `src/code_expr.rs`): a value written
+  `{{= expression}}` computes from variables with a small part of Dart (numbers, strings, booleans, arithmetic,
+  comparisons, `&& || !`, `?:`, `list[i]`, `.length`). The export writes it as Dart, the preview evaluates it, and
+  diagnostics report one that doesn't parse. It lets a reorderable list's On Reorder move its item with Update App
+  State alone.
+
+## The agent
+
+The coding agents (Claude Code, Codex, Gemini CLI, Antigravity) edit the builder's project through the
+`flutterflow_ai` MCP server (`flowcraft-studio --mcp-server <folder>`, `src/mcp.rs`) or by editing files:
+`flowcraft/project.json` (format 5, compact) and one Dart file per page and component (`flowcraft/dsl/pages/*.dart`,
+`flowcraft/dsl/components/*.dart`, `src/dsl/`), a Dart expression that reads like Flutter with the registry's prop names, read back
+exactly. Tools: get_project, get_page_dart, apply_page_dart, check_page_dart, get_schema, get_formats (the formats of
+actions, conditions, bindings… generated from the model), get_diagnostics, get_widget_code, delete_page,
+update_app_state, create_data_type; the JSON page tools (get_page, add_page, insert_widget, replace_widget, set_props,
+delete_widget, move_widget) remain, described as deprecated. On the command line: `--check-dart`, `--apply-dart`,
+`--check-project`. The agent's edits go through `src/commands.rs`, and problems through `src/diagnostics.rs` (one list for the
+status bar, the export, `--check-project` and get_diagnostics). « AI Builder » below has the details.
+
+## Developer Menu
+
+`<>` opens the original's Developer Menu (`app.rs`): View Code, Connect GitHub Repo (greyed out), Download Code, Open
+in VS Code, Refactor Project BETA, Project YAMLs, Download Project YAMLs, Download APK (greyed out).
+
+- **Download Project YAMLs** (`src/project_yaml.rs`, `--export-yamls`) writes the whole project since 18 November:
+  every setting of every widget, page and component, every action (one trigger_actions file per action), the theme,
+  state, constants, data types, enums, custom code, API calls and settings, in the original archive's layout and
+  shapes where they are known (the fields `ff_import` reads on a real archive) and its conventions elsewhere. Marked
+  `flowcraftFormat` in app-details.yaml, it reads back to the same project, ids included (`src/project_yaml_read.rs`);
+  an archive of the original goes through `ff_import`.
+- **Project YAMLs** (`src/yaml_edit.rs`) shows these files in a tree, validates an edited one and applies any change
+  to the project. **Refactor Project** → « Create Commit » opens the refactor view (`src/refactor.rs`): search and
+  replace across the files, « Find key references », a commit that applies every draft (or none, naming the file that
+  can't be applied) and keeps a version. The lock that keeps other editors out is FlutterFlow's servers' and isn't
+  rebuilt.
+
+## Language Selector
+
+Exported as a Container holding a DropdownButton of the app's languages (`FFLocalizations.supportedLocales`), each
+named and flagged as FlutterFlow's selector does: names and flags from flutterflow_ui 0.3.1's tables
+(`language_flags.dart`, `ffLanguageName`, `ffLanguageFlag`): the country's flag emoji, or a picture
+(`Image.network`, size × size·20/24) for a language the table gives one; « fr » has the French flag. Hide Flags,
+Flag Size and Flag & Text Gap are exported. The canvas shows the project's language by name with its flag in
+colour; Preview lists the app's languages and shows the one chosen.
+
+## Notes below that this section supersedes
+
+- 12 November, « Function inventory and twelve added actions »: the eleven unintegrated classes and the two signature
+  actions exporting a comment — all exported now.
+- 12 November, « Decompiled action code generators »: Upload Signature's upload « stays a comment » — exported to
+  Firebase Storage (« Actions calling online services »).
+- 12 November, « Decompiled editor chrome »: the Developer Menu's three GitHub / online items « not rebuilt » —
+  Open in VS Code, Refactor Project and Download Project YAMLs are (see above).
+- 13 November, Text and Button: « the canvas doesn't draw weight, spacing, line height or shadows », « the canvas
+  still draws a gradient text in its plain colour »; Shader Wrapper and Shader Fill: « the canvas draws a stand-in
+  instead of the GLSL » — all drawn now.
+- 14 November, « Fifteen steps » § 5: « the canvas still paints the standard bar » — the Custom Nav Bar Component is
+  drawn (« Twenty steps » § 1).
+- 14 November, « Seventeen steps » § 6–8, « Twenty steps » § 12–14, « Fifteen steps » § 10, « Five steps » § 4,
+  « Ten steps » § 7: what Download Project YAMLs wrote then — it writes the whole project now.
+- Earlier references to `codegen.rs`, `codegen_helpers.rs`, `render.rs` as a layout engine, `Renderer::slots`,
+  `with_component` or `right::child_slot_props`: see « The export » and « The canvas » above.
+- The package versions marked estimated for just_audio and local_auth (14 November): read in the original's
+  dependency table on 17 November (0.10.4, 2.3.0; « Package versions of the actions »).
+
 # Right panel on every widget: captured whole, copied and proved · 14 November 2026
 
 The original's right panel was captured whole for 72 widgets, the page and the four other tabs
@@ -73,7 +269,7 @@ animation on an Image); the history ends on "Start of session history", Pixel 9,
    by design (the rebuild's own helper classes): Calendar, Google Map, Chart (FlutterFlowLineChart),
    Media Display, Static Map, Language Selector, Place Picker, Staggered View, Swipeable Stack,
    Expandable, PDF Viewer (the original's FlutterFlowPdfViewer takes networkPath), the Checkbox's
-   Theme wrapper. The Badge is now the original's: the badges package (2.0.2, imported `as badges`)
+   Theme wrapper *(the Expandable is exported as the original's since phase 4, widgets/expandable.rs)*. The Badge is now the original's: the badges package (2.0.2, imported `as badges`)
    with badgeContent, showBadge, shape circle, badgeColor, elevation, padding, position,
    animationType scale and toAnimate (decided 17/11; the padding stays written as the rebuild's
    other EdgeInsets, the label's text without FFLocalizations).
@@ -82,7 +278,8 @@ animation on an Image); the history ends on "Start of session history", Pixel 9,
    NotificationListener<ScrollMetricsNotification>. The rebuild writes the same.
 3. PDF Viewer default proxy: the original maps the continent to a region (Americas → americas, Asia
    and Oceania → asia, the rest → emea); the rebuild takes the continent from the computer's time
-   zone (how the original learns it isn't known).
+   zone (how the original learns it isn't known) *(since: the exported app picks it from the device's time-zone
+   offset, `FFPdfViewer`; widgets/pdf_viewer.rs)*.
 4. Home: at a window 2800 wide the project grid stays 1056 wide (round19/home-wide.png).
 5. Tab Bar button styles (round19/code/TabBar-button.dart): buttonMargin 8 / 0 / 8 / 0, border 2,
    radius 8, elevation 0, Accent 1 / Alternate / Primary colours, and no isScrollable (now left out).
@@ -93,7 +290,7 @@ animation on an Image); the history ends on "Start of session history", Pixel 9,
    block in the action flow editor. Other scopes weren't seen and aren't offered.
 7. Google Map markers: "Set from Variable" lists the app state variables of the marker's type.
    Download Project YAMLs writes each trigger's actions (rootAction / followUpAction, navigate,
-   snackBar) in the original archive's layout.
+   snackBar) in the original archive's layout *(18 November: every action, and the whole project)*.
 8. round20/code: a new Button is height 40, padding 16 / 0 / 16 / 0, iconPadding 0 (always written),
    Primary, Title Small white, elevation 0, radius 8; turning on "Button Hover Style" ("Button style
    when a mouse is hovered over it.") changes nothing in the code until colours are set. A new page's
@@ -121,7 +318,9 @@ just_audio, local_auth, material_palette, scrollable_positioned_list, simple_gra
 flutter_slidable, geolocator, share_plus, permission_handler, supabase_flutter); the alpha byte of
 Accents 2 and 3; how the original learns the continent for the PDF proxy; its helper classes'
 internals; values only seen in the rebuild (preview limits, window widths, timeouts, AI defaults);
-option lists not opened (timer formats, calendar and pin code options).
+option lists not opened (timer formats, calendar and pin code options). *(17 November: just_audio 0.10.4 and
+local_auth 2.3.0 read in the original's dependency table, « Package versions of the actions »; 78 values remain
+marked estimated in mechanics.json on 18 November.)*
 
 The exported project passes `dart analyze` with 0 errors.
 
@@ -148,7 +347,7 @@ Code, was taken back through Edit History; 40 errors, Pixel 9 as before).
    pubspec can't be read. The rebuild asks the same before writing the code.
 4. Download Project YAMLs writes TextField (inputDecoration), ListView (axis, spacing, shrinkWrap,
    physics), ChoiceChips (options) and Tab (text) properties, the expanded block, and uneven padding
-   as FF_PADDING_ONLY, in the original archive's shape.
+   as FF_PADDING_ONLY, in the original archive's shape *(18 November: every setting of every widget)*.
 5. A LatLng variable type (app state, page state, parameters, data type fields): exported as a small
    LatLng class (lib/flutter_flow/lat_lng.dart, written for the rebuild), persisted as "lat,lng"
    text. Google Map markers take typed coordinates, an app state LatLng variable, or an app state
@@ -192,14 +391,17 @@ last marker reset, Pixel 9, 40 errors as before.
    (with its URL field); the rebuild's "CanvasKit CORS Proxy" was wrong.
 10. The Audio Player widget exports with FlutterFlow's Git forks of assets_audio_player (ref
    243f9533…) and assets_audio_player_web (ref cae7ceb6…), as the original's dependency list and
-   snapshot show; just_audio stays for Play / Stop Sound (version estimated, as local_auth's).
+   snapshot show; just_audio stays for Play / Stop Sound (version estimated, as local_auth's). *(17 November:
+   just_audio 0.10.4 and local_auth 2.3.0 read in the original's dependency table, « Package versions of the
+   actions »)*
 11. The Tooltip exports with aligned_tooltip 0.0.1 (AlignedTooltip, AlignedTooltipController for
    "Show Tooltip on Focus"), the original's package.
 12–14. Download Project YAMLs adds languages.yaml (languages, primary and display language from the
    translation settings), material-theme.yaml, web-publishing.yaml, environment-settings.yaml,
    download-code-settings.yaml, tests.yaml, authentication.yaml, push-notifications.yaml,
    firebase-analytics.yaml, ad-mob.yaml, revenue-cat.yaml, sqlite.yaml, and widget properties in the
-   node files of Container, Button, Image, Column, Row and Icon in the original's shape.
+   node files of Container, Button, Image, Column, Row and Icon in the original's shape *(18 November: every widget's
+   settings, and the whole project)*.
 15–16. Languages and Web Deployment pages compared with the original (round17/languages.png,
    web-deployment.png).
 19. Google Maps markers from documents or data types: no LatLng field type exists in the rebuild's
@@ -231,7 +433,8 @@ and a Scrollable change the original itself refused). Scripts in evidence/page-v
    Component" (one tab per Nav Bar page, icon and label coloured by selectedIndex, each tab calling
    onItemTapped with its index) and "Edit Component"; main.dart puts the component in a Container
    with `selectedIndex` and a bounds-checked `onItemTapped`. Estimated: the created component's name
-   ("NavBar") and tab layout; the canvas still paints the standard bar.
+   ("NavBar") and tab layout; the canvas still paints the standard bar *(since « Twenty steps » § 1 it draws the
+   chosen component)*.
 6. Google Map markers (round16/googlemap-*.png): Num Markers lists Multiple, Single, None; Marker
    Type (Document, LatLng, Data Type) and its tooltip; "Marker Document / LatLng / Data Type" for
    Single, the plural for Multiple, "Unset" in red while empty; Marker Color's hover note. LatLng
@@ -265,7 +468,8 @@ and a Scrollable change the original itself refused). Scripts in evidence/page-v
    flutter_barcode_scanner is FlutterFlow's Git fork (snapshot _Dependency@9caaa). internet_file
    1.2.0 needs http 0.13 while the other pins need 1.x: an http override is written (its version is
    estimated; the original's override map isn't dumped). just_audio and local_auth aren't used by
-   the test project: estimated. The original's Tooltip package is aligned_tooltip 0.0.1 (the
+   the test project: estimated. *(17 November: just_audio 0.10.4 and local_auth 2.3.0 read in the original's
+   dependency table, « Package versions of the actions ».)* The original's Tooltip package is aligned_tooltip 0.0.1 (the
    export keeps just_the_tooltip).
 13. Import from Coolors (round16/coolors-dialog.png, coolors-after.png): "Import Palette from
    Coolors", the Object export prefilled with an example; Import adds Custom colours named by the
@@ -307,7 +511,8 @@ without that conversion were corrected: canvas selection #249689 (read #239689),
    original does after the commit isn't known), Download Project YAMLs (`<project>_yamls.zip` in
    Downloads, "YAMLs downloaded!"; the original's layout: folders, app details, app state, data
    structs, pages and components with their widget tree outline and one file per node; other
-   properties, actions, theme and settings files aren't mapped), Download APK (disabled). The
+   properties, actions, theme and settings files aren't mapped *(18 November: the archive holds the whole project and
+   reads back; see the first section)*), Download APK (disabled). The
    FlutterFlow CLI row needs the account's token and isn't shown.
 9. Slidable List Tile: in this version it is the ListTile's "Slidable" switch (round14/slidable);
    on, "Open Slidable" and "Add Action" (accent buttons) and a "Delete" action (Error, delete
@@ -587,7 +792,7 @@ TextAlignment gains Justify (TextAlign.justify); family, weight, strikethrough, 
 letter spacing and shadows are exported in the Text's style override (shared with the Button,
 Props.button). The exported project still passes `dart analyze` with 0 errors.
 Not yet: the canvas doesn't draw weight, spacing, line height or shadows; the Text field sits in
-Text Properties rather than above Visibility.
+Text Properties rather than above Visibility. *(18 November: the exact canvas draws them with SkParagraph.)*
 
 # Phase C, module by module: Button · 13 November 2026
 
@@ -609,7 +814,8 @@ button, README.md there) and the rebuild's Button sections follow it:
   FFButtonWidget(showLoadingIndicator) with a spinner while the action runs. The exported project
   with every action passes `dart analyze` with 0 errors.
 - Not yet: the canvas doesn't draw the new text styling (weight, spacing, shadows) or a trailing
-  icon; the Button's outer Padding section shares the inner padding as before.
+  icon; the Button's outer Padding section shares the inner padding as before. *(18 November: the exact canvas
+  builds the Button from its exported FFButtonWidget, text style and icons included.)*
 
 # Screen-by-screen comparison, round 6: the right panel · 13 November 2026
 
@@ -889,7 +1095,8 @@ Color" with its tooltip; the slider 116 wide. Tests: `overflow_pixels_follow_for
   Overflows" ("Whether to show overflow errors as they will appear in Test Mode.", 0x1e710e0: Flutter's
   black and yellow band, "BOTTOM/RIGHT OVERFLOWED BY n PIXELS"); "Properties panel" → "Keep Common
   Properties Collapsed" (Visibility, Padding, Alignment start folded, 0x1e70fac); "Platform Settings"
-  → "Set Builder to Light Mode ⌘⇧D" (greyed out: the editor has only its dark look). The legacy
+  → "Set Builder to Light Mode ⌘⇧D" (greyed out: the editor has only its dark look *(since 14 November the builder
+  has its light look, « Light Mode » ⌘⇧D in the search bar's commands)*). The legacy
   "Device Preview Settings" rows (safe area, keyboard, bezel, system UI) are the canvas pill.
 - **↗ = Share Project** (NavBarState closure **0x1cb964c**, NewFFIcons 0xe999) opening
   ShareProjectDialog (**0x1d5362c**: "Let others view and clone this project.", Make public / Make
@@ -1187,7 +1394,8 @@ Strings found in the App with `native_strings_find` (ev_aa599a8d…); functions 
 | `requiredImportsInternal` / `requiredPackagesInternal` | 0x40a73c / 0x40c4a0 | `package:auto_size_text/auto_size_text.dart`, `package:simple_gradient_text/simple_gradient_text.dart`; packages auto_size_text and simple_gradient_text. | Same; versions ^3.0.0 / ^1.3.0 estimated. |
 
 Test: `gradient_and_auto_size_text_follow_the_original`; T2 0 errors (auto_size_text 3.0.0,
-simple_gradient_text 1.4.0). The canvas still draws a gradient text in its plain colour.
+simple_gradient_text 1.4.0). The canvas still draws a gradient text in its plain colour *(drawn since 14 November,
+« Seventeen steps » § 2; GradientText in the exact canvas)*.
 
 # Text "Animate Changes" · 13 November 2026
 
@@ -1318,7 +1526,8 @@ dump (class, shader file, category, two flags).
 Test: `shader_widgets_export_like_the_original`, `presets_follow_the_original_table`; T2 0 errors
 (material_palette 1.6.0 resolved). Not rebuilt yet: "Shader Asset" custom shaders (0x473f74,
 0x46ffd8), the per-preset parameters and background colour (0x472a30, 0x4713a4), tap animation
-config (0x471d68), Shader Animation actions; the canvas draws a stand-in instead of the GLSL.
+config (0x471d68), Shader Animation actions; the canvas draws a stand-in instead of the GLSL. *(All rebuilt since:
+see « Custom shaders », « Shader tap animation », « Shader Animation action »; the canvas runs the GLSL.)*
 
 # Paginated Data Table columns from a variable · 13 November 2026
 
@@ -1728,8 +1937,8 @@ generator read with `native_function_pseudocode` (ChildSlotCodeGen ev_4c5cf315�
 | `parameterTypeTitle` / `allowedWidgetClassParametersMap` | 0x111e990 / 0xbcc298 | Parameter type ChildSlotParam is titled "Child Widget" and offered with `includeChildWidget` (component parameters). | `VarType::ChildWidget` ("Child Widget", Dart `Widget`), offered only in Component Parameters (`variables_ui_with`); not bindable, not in instance argument fields. |
 | `PaletteElementWidgetFromChildSlot` / `buildChildSlotNode` | 0x27db888 / 0x27dbbc0 | Inside a component the palette offers each Child Widget parameter (Material 0xe1a9) and builds a ChildSlot node with the default preview size. | "CHILD WIDGETS" section in the component palette; `Kind::ChildSlot` (`label` = parameter). |
 | `FFChildSlotClass.defaultProto` / `defaultChildSlotPlaceholderDimensions` | 0xee2a90 / 0x5560dc | Preview width and height from boxed pool Doubles. | 100 × 100, estimated. |
-| `FFChildSlotClass.internalPropertyEditors` | 0xce0940 | "Preview Dimensions": Width, Height ("Dimensions of the placeholder shown in the component editor"). | `right::child_slot_props`. |
-| `FFChildSlotClass.internalBuild` | 0xb64fb0 | Dotted box (radius 4) reading "Child Widget" at the preview size; in an instance the slot's content. | Canvas, via `Renderer::slots` filled by `with_component`. |
+| `FFChildSlotClass.internalPropertyEditors` | 0xce0940 | "Preview Dimensions": Width, Height ("Dimensions of the placeholder shown in the component editor"). | `child_slot::panel` (formerly `right::child_slot_props`). |
+| `FFChildSlotClass.internalBuild` | 0xb64fb0 | Dotted box (radius 4) reading "Child Widget" at the preview size; in an instance the slot's content. | Canvas: the slot's `build` (`widgets/child_slot.rs`), the instance's content built by `component_ref::build` (formerly `Renderer::slots` / `with_component`, deleted). |
 | `addChildSlotPlaceholders` | 0x54fb74 | A placed component gets one PlaceholderWidget child per child slot. | `FlowApp::add_component`, `extra::sync_child_slots` (on opening and when parameters change). |
 | `ChildSlotCodeGen.internalGenerateCode` / `childSlotNullability` | **0x430ae4** / 0x41a404 | Non-nullable: `widget.<name>`; nullable without default child: `widget.<name> ?? const SizedBox.shrink()`; with a default child: `widget.<name> ?? <child>`. | Nullable form (the rebuild's component parameters are all nullable); default children not modelled. |
 | `childSlotFieldsCode` | 0xb81a3c | `required this.<name>` + `final Widget <name>;` or `this.<name>` + `final Widget? <name>;`. | Nullable form. |
@@ -1820,7 +2029,8 @@ Canvas: Flutter's tab heights (46, 72 with an icon above the label) and the defa
 `tab_bar_exports_like_the_original_generator`, `saved_tab_bars_become_tabs_and_pages`;
 T2 (0 errors) exports an indicator Tab Bar with icons and a tappable tab and a
 toggle-button Tab Bar under its pages. Captures: `evidence/tab-bar-deep20261112/captures/`.
-The same pass fixed a horizontal Flex being measured like a column (render.rs).
+The same pass fixed a horizontal Flex being measured like a column (in the old `render.rs` engine, since replaced by
+the exact canvas).
 
 # Rich Text made of spans · 12 November 2026
 
@@ -1842,9 +2052,9 @@ Rich Text was not in the original and is replaced.
 | `FFRichTextSpanClass.priorityPropertyEditors` | **0xe45090** | "Back to RichText" (Material 0xe092 arrow_back) selects the parent; text editor titled "TextSpan", placeholder "Type something...". | `right::rich_text_span_props`. |
 | `FFRichTextSpanClass.internalPropertyEditors` | 0xd7e40c | "Text Style" ("Change the text style for this text span."), Testing "Value Key". | Same sections. |
 | `shouldAddChildInternal` / `shouldBeAdded` / `allowedParents` | 0xb9e500 / 0xc8d4ac / 0x121c778 | RichText takes only spans: "<Name> does not accept children."; a span only goes in a RichText: "Text span can not be added to other widgets.". | `Node::can_take`, `Node::refusal` (insert, move, duplicate). |
-| `RichTextSpanCodeGen.projectErrorsInternal` | **0x4e1204** | "RichTextSpan can only be used as a child of RichText." (widgetConfiguration); "Text widget cannot have actions when selectable.". | The first is in the issues list; the second needs app-wide text selection, not in the rebuild. |
-| `RichTextCodeGen.textWidgetCode` | **0x46e078** | `RichText(textScaler: MediaQuery.of(context).textScaler, <key> <selection> text: TextSpan(children:[<spans joined by ,>], <style>), <textAlign> <maxLines>)`. | `codegen.rs` RichText export. |
-| `RichTextCodeGen.textSpanCodeBuild` | **0x46e2b4** | `TextSpan(text: …, <style>, <mouseCursor>, <recognizer>)`; with On Tap actions `mouseCursor: SystemMouseCursors.click,` and `recognizer: TapGestureRecognizer()..onTap = <actions>`; a span with field 31 set becomes `WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: Text(…))` wrapped with a focus indicator. | TextSpan path reproduced; the WidgetSpan path is not. |
+| `RichTextSpanCodeGen.projectErrorsInternal` | **0x4e1204** | "RichTextSpan can only be used as a child of RichText." (widgetConfiguration); "Text widget cannot have actions when selectable.". | The first is in the issues list; the second too since « Selectable text » (`widgets/text.rs`). |
+| `RichTextCodeGen.textWidgetCode` | **0x46e078** | `RichText(textScaler: MediaQuery.of(context).textScaler, <key> <selection> text: TextSpan(children:[<spans joined by ,>], <style>), <textAlign> <maxLines>)`. | RichText export (`widgets/rich_text.rs`; formerly `codegen.rs`). |
+| `RichTextCodeGen.textSpanCodeBuild` | **0x46e2b4** | `TextSpan(text: …, <style>, <mouseCursor>, <recognizer>)`; with On Tap actions `mouseCursor: SystemMouseCursors.click,` and `recognizer: TapGestureRecognizer()..onTap = <actions>`; a span with field 31 set becomes `WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: Text(…))` wrapped with a focus indicator. | TextSpan path reproduced; the WidgetSpan path too since (« Rich Text WidgetSpan comes from Focus Border »). |
 | `RichTextCodeGen.requiredImportsInternal` | 0x409edc | `package:flutter/gestures.dart`. | Added to page and component files holding a RichText. |
 | `FFRichTextSpanClass.generateOverlay` | 0xc9a8d8 | A span's selection overlay is drawn on its parent RichText. | The canvas outlines the parent RichText. |
 
@@ -1986,7 +2196,7 @@ from the original bytes with `evidence/editor-chrome-deep20261112/extract.py`
 | `createPeriodicActionCode` | **0x115d9e4** (ev_9444e1dc…) | `<timer> = InstantTimer.periodic(duration: Duration(milliseconds: <ms>), callback: (timer) async { <child actions> }, startImmediately: <bool>)`; `InstantTimer` fires once immediately when asked and counts that tick (`contributeInstantTimerFile` 0x10638ec). | Own `InstantTimer` in the exported util with the same behaviour; "Start immediately" switch (default true, the class default). Child actions are an action block. |
 | `createStopPeriodicActionCode` | **0x115e0e0** | `<timer>?.cancel();` | Same via the named timer. |
 | `createClearSignatureCode` | **0x1141cc0** | `safeSetState(() { <signature>Controller?.clear(); });` | Exported Signatures now keep their controller in the page/component state (`_ffSignatures[<widget id>]`), and Clear Signatures exports `safeSetState(() { _ffSignatures['<id>']?.clear(); });`. |
-| `createUploadSignatureActionCode` | **0x1166948** | `toPngBytes(...)`, "Signature is empty." / "Uploading signature..." / "Success!" / "Failed to upload signature.", `uploadData(getSignatureStoragePath(), …)` — Firebase Storage. | Exports `toPngBytes()` and the "Signature is empty." stop; the upload itself needs the online storage and stays a comment. |
+| `createUploadSignatureActionCode` | **0x1166948** | `toPngBytes(...)`, "Signature is empty." / "Uploading signature..." / "Success!" / "Failed to upload signature.", `uploadData(getSignatureStoragePath(), …)` — Firebase Storage. | Exports `toPngBytes()` and the "Signature is empty." stop; the upload itself needs the online storage and stays a comment *(17 November: exported, `uploadData` to Firebase Storage; « Actions calling online services »)*. |
 | `_createDatePickerCodeMaterial` | **0x114ada4** | `showDatePicker(context, initialDate, firstDate, lastDate, builder)` then optional `showTimePicker(initialTime: TimeOfDay.fromDateTime(...))`, combined into `DateTime(...)`. | Same structure; first/last dates (1900/2050) are *estimated*. |
 
 # The rest of the actions exported, package versions of the actions · 17 November 2026
@@ -2110,7 +2320,7 @@ actions export a comment because the generated Signature has no stored
 controller. Eleven classes remain unintegrated (local app event
 handlers, streaming cancel, group chat, query cache, custom class methods,
 Cloud Function / Supabase Edge Function / RPC calls, Delete Data, current page
-link), as do twelve online-service modules (account sign-in, community,
+link) *(all integrated and exported by 17 November, the signature actions included; see the first section)*, as do twelve online-service modules (account sign-in, community,
 marketplace, content manager, comments, sharing, AI page/component
 generation, plan limits).
 
@@ -2136,7 +2346,7 @@ spans, so the built-in lifter answered; the annotated assembly corroborates).
 | `ProjectErrorsButton::build` | **0x270be84** (ev_02151568…) | Bottom-bar variant: 0 warnings and 0 errors → one item "No issues" + Lucide 0xe226 (modern chrome); otherwise Warnings (0xe193) and Errors (0xe077). A count of exactly one (Smi 2) uses "Warning"/"Error". Warnings > 0 use Color(0xFFFB8C00) (PP+0x1fdb0); errors > 0 use the theme error colour. Tooltips/menu titles "Project Issues", "Project Warnings", "Project Errors". | `status_rules::issue_label` (zero → bare label as the tour frames show), `WARNING_COLOR`. |
 | `_ProjectWarningsButtonState::build` | **0x1d061f8** | Count 1 → "Suggestion", else "Suggestions"; Lucide 0xe1c2; tooltip "Optimizations & Enhancements". | Same. |
 | `_PreviewProjectButtonState::build` | **0x14a0784** (ev_aa981b78…) | Lucide 0xe0ba eye, size **19**; enabled tooltip "Preview App"; without a valid project (callback null; blocking errors from `getProjectErrorsInfo.blockingErrors` in `_NavBarState::_buildV2` 0x18e4690) → "Make sure your project is valid before previewing.". | Eye at 19 px, disabled with that tooltip while the project has errors. |
-| `DeveloperMenuButton::build` → `_buildDeveloperOptionsMenu` | **0x2702f84** → **0x22f4208** | The `<>` button opens "Developer Menu": View Code, Download Code, Open in VS Code, Refactor Project, Download Project YAMLs; the button checks the GitHub plan feature and streams the project's GitHub repos. | `<>` opens "Developer Menu" with View Code and Download Code. The three GitHub/online items are **not rebuilt**. The earlier guess that ↗ meant Download Code is withdrawn and that button removed. |
+| `DeveloperMenuButton::build` → `_buildDeveloperOptionsMenu` | **0x2702f84** → **0x22f4208** | The `<>` button opens "Developer Menu": View Code, Download Code, Open in VS Code, Refactor Project, Download Project YAMLs; the button checks the GitHub plan feature and streams the project's GitHub repos. | `<>` opens "Developer Menu" with View Code and Download Code. The three GitHub/online items are **not rebuilt** *(18 November: Open in VS Code, Refactor Project and Download Project YAMLs are; Connect GitHub Repo and Download APK stay greyed out)*. The earlier guess that ↗ meant Download Code is withdrawn and that button removed. |
 | `_CommandPaletteBar::build` | **0x27042c8** | Placeholder "Search or run a command…" (Unicode ellipsis, PP+0x11d280), compact "Search…", shortcut "⌘K". | Text corrected everywhere. |
 | `SystemUiPainter._paintBar` | **0xff5d60** (ev_3977c6a1…) | Fills the bar colour if its alpha > 0, then paints leading and trailing artwork through `_paintArtwork` 0xff62d8 → `SvgDrawing.paintInto`, swapped for right-to-left, skipping cutouts. No clock or battery text exists in the pool or strings: "5:13" and "76" are fixed vector artwork. | Confirms the constant "5:13" / 76 status bar of the next section. |
 
@@ -3993,7 +4203,7 @@ supersedes the earlier statement that independent Safe Area edges were missing.
 | Flutter SafeArea layout | `0x24f03bc` | `ev_21fcca464459b1cb28e426388e8fb9778da79ce403a789c623fe0d9e0f9232a9` |
 | Scaffold defaults | `0xeea914` | `ev_a71ada621b49164e8f41bbe9ace5639e163758860c0ca647b42dffbf4e667bf3` |
 
-Recovered rules now consumed by `model.rs`, `right.rs`, `codegen.rs` and
+Recovered rules now consumed by `model.rs`, `right.rs`, `codegen.rs` (since split into `src/codegen/`) and
 `screen.rs`:
 
 - An independent mask takes precedence over the uniform Safe Area flag. A mask
@@ -6902,7 +7112,7 @@ tabletLandscape / desktop by strict **`< kBreakpointSmall`**, then
 **`< kBreakpointMedium`**, then **`< kBreakpointLarge`**, else desktop.
 **`isMobileWidth(context)`** uses the same strict Small comparison.
 `src/responsive.rs` now includes the recovered helper intact from
-`evidence/responsive-original-helper.dart`; `src/codegen.rs` emits the three
+`evidence/responsive-original-helper.dart`; `src/codegen.rs` (now `src/codegen/`) emits the three
 normalized project constants once and uses the recovered named call syntax.
 This fixes imported custom code that calls the original API with omitted flags,
 uses `isMobileWidth`, or reads `kBreakpointSmall/Medium/Large`.
@@ -7640,7 +7850,7 @@ blocked by this environment.
 
 ## Custom Code and Action Flow links (2026-11-09)
 
-The requested local workflows are implemented in `src/custom.rs`, `sources.rs`, `actions.rs`, `right.rs`, `left.rs` and `codegen.rs`. These are reconstruction design choices; this change does not establish full FlutterFlow editor parity.
+The requested local workflows are implemented in `src/custom.rs`, `sources.rs`, `actions.rs`, `right.rs`, `left.rs` and `codegen.rs` (now `src/codegen/`). These are reconstruction design choices; this change does not establish full FlutterFlow editor parity.
 
 - Custom Code has its own rail entry, with Custom Actions, Custom Functions and Custom Widgets, creation, code/definition/usage tabs, duplication and guarded deletion.
 - Definitions store typed arguments, list/nullable flags, return type and optional BuildContext. Updating a generated signature preserves the body between CUSTOM CODE markers. Existing unmarked source is kept, with manual signature synchronization.
@@ -8447,7 +8657,8 @@ and the mechanics inventory (161 values, 129 sourced, 32 estimated).
 
   Rebuilt: Preview cards are dragged and go to the next card past half the width. The cards are
   inset 20×25 px, with back cards 40 px lower. The exported helper also rotates the card by up to 30°.
-  The canvas can't rotate drawings, so in Preview the tilt is shown as a lift.
+  The canvas can't rotate drawings, so in Preview the tilt is shown as a lift. *(18 November: the exact canvas
+  doesn't move the dragged card at all; a release past the threshold still shows the next card. RESTE_A_FAIRE.md § 2.)*
 - **Calendar** (0x3d58716): `weekFormat = false, weekStartsMonday = false`, and the selected day starts as
   `initialDate ?? DateTime.now()`. Already rebuilt this way (Sunday first, today selected).
 - **Static map** (0x3d3d744): `borderRadius = BorderRadius.zero, zoom = 12, tilt = 0, rotation = 0`.
@@ -9363,7 +9574,7 @@ the installed main's channel-registration function and 22 application functions.
 All requests returned; none remains pending. These are focused reads of the
 functions behind the recently changed inspector, not decompilation of the whole
 FlutterFlow product. Production changes are in `src/inspector.rs`, `src/right.rs`
-and the generated-child path in `src/codegen.rs`.
+and the generated-child path in `src/codegen.rs` (now `src/codegen/tree.rs`).
 
 ## Targets, names, settings, messages and reference chain
 

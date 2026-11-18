@@ -5931,9 +5931,9 @@
   {
    "name": "language flag for a locale without a country",
    "group": "languageselector",
-   "value": "no flag",
-   "source": "languageToCountryInfo not decoded",
-   "estimated": true
+   "value": "the table's picture (Image.network, size × size·20/24), else the locale's own country, else no flag",
+   "source": "flutterflow_ui 0.3.1 languageToCountryInfo (src/language_flags.dart, widgets::language_selector::language_flag)",
+   "estimated": false
   },
   {
    "name": "accent 4 dark",
@@ -6077,16 +6077,16 @@
   {
    "name": "just_audio version",
    "group": "packages",
-   "value": "^0.9.42",
-   "source": "not used by the test project",
-   "estimated": true
+   "value": "0.10.4",
+   "source": "Original's dependency table (snapshot _Dependency objects, MECHANICS.md « Package versions of the actions », 17 November 2026); src/codegen/pubspec.rs (_Dependency@9ca61)",
+   "estimated": false
   },
   {
    "name": "local_auth version",
    "group": "packages",
-   "value": "^2.3.0",
-   "source": "not used by the test project",
-   "estimated": true
+   "value": "2.3.0",
+   "source": "Original's dependency table (snapshot _Dependency objects, MECHANICS.md « Package versions of the actions », 17 November 2026); src/codegen/pubspec.rs (_Dependency@9ca5e)",
+   "estimated": false
   },
   {
    "name": "pdf default proxy prefix",

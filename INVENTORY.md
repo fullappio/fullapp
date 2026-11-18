@@ -4,7 +4,7 @@ Source : les noms de fonctions du programme original (App.framework, SHA-256 f83
 
 ## Actions (94 dans l'original)
 
-intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 17/11/2026 ; toutes s'exportent en code Flutter, RESTE_A_FAIRE.md § 2)
+intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 18/11/2026). Toutes s'exportent en code Flutter, celui des générateurs de l'original : `src/actions.rs` (catalogue, éditeur, aperçu, générateurs des premières actions), `src/online_actions.rs` (les huit qui appellent les services du projet), `src/action_exports.rs` et `action_exports_code.rs`, `_dart.rs`, `_files.rs` (les 51 qui n'écrivaient qu'un commentaire avant le 17/11) ; le test `every_catalogue_action_exports_code` le garde. Détails : MECHANICS.md, première section.
 
 | Action (original) | Fonction | Dans la reconstruction | Statut | Remarque |
 |---|---|---|---|---|
@@ -125,9 +125,9 @@ hors périmètre : 1 · intégré : 24 · non intégré (service en ligne) : 6
 | firebase_crashlytics | 3 | intégré | Crashlytics → integration_pages.rs, settings.rs |  |
 | firebase_performance_monitoring | 4 | intégré | Performance Monitoring → integration_pages.rs, settings.rs |  |
 | firestore_content_manager | 183 | non intégré (service en ligne) | — | édition des données Firestore hébergées (service en ligne) |
-| flutter_render_page | 546 | intégré | Fit → actions.rs, audit.rs, bindings.rs | rendu du canevas |
+| flutter_render_page | 546 | intégré | Fit → actions.rs, audit.rs, bindings.rs; canevas → canvas.rs, layout/, text_engine/ | rendu du canevas : moteur exact (mise en page de Flutter, texte SkParagraph), seul moteur depuis le 18/11 |
 | local_screenshot | 1 | intégré | Download screenshot → canvas.rs |  |
-| marketplace_page | 25 | non intégré (service en ligne) | — | marketplace FlutterFlow (service en ligne ; la reconstruction n'ouvre que le lien du site) |
+| marketplace_page | 25 | non intégré (service en ligne) | — | marketplace FlutterFlow (service en ligne ; la reconstruction ouvre le site dans le navigateur et garde une bibliothèque locale des projets et modèles de la personne, src/marketplace.rs) |
 | preview | 162 | intégré | Preview → actions.rs, ai_builder.rs, app.rs |  |
 | project_page | 2834 | intégré | Search or run a command → app.rs, audit_browser.rs, dialogs.rs | coque de l'éditeur |
 | restricted_feature_widgets | 116 | non intégré (service en ligne) | — | limites d'offre payante (service en ligne) |
@@ -138,7 +138,7 @@ hors périmètre : 1 · intégré : 24 · non intégré (service en ligne) : 6
 | snapshot | 11 | intégré | Snapshot → versions.rs |  |
 | theme_settings_page | 1184 | intégré | Theme → actions.rs, ai_builder.rs, app.rs |  |
 | training_example_screenshot | 6 | hors périmètre | — | captures pour entraînement interne |
-| view_code | 137 | intégré | View Code → app.rs, codegen.rs |  |
+| view_code | 137 | intégré | View Code → app.rs, codegen/ |  |
 | workspace_page | 5781 | intégré | Widget Tree → audit_browser.rs, canvas.rs, dialogs.rs | détail ci-dessous |
 
 ## Réglages du projet (29 modules)
@@ -150,12 +150,12 @@ intégré : 29
 | admob | 24 | intégré | AdMob → actions.rs, provider_pages.rs, settings.rs |  |
 | algolia | 29 | intégré | Algolia → actions.rs, audit.rs, inspector.rs |  |
 | app_values | 151 | intégré | App Values → app.rs, left.rs, schema.rs; App State → actions.rs, app.rs, audit.rs |  |
-| auth | 36 | intégré | Authentication → actions.rs, audit.rs, codegen.rs |  |
+| auth | 36 | intégré | Authentication → actions.rs, audit.rs, action_exports_files.rs |  |
 | braintree | 26 | intégré | Braintree → actions.rs, audit.rs, provider_pages.rs |  |
 | codemagic | 229 | intégré | Deploy to App Store → deployment_pages.rs, settings.rs; Deploy to Play Store → deployment_pages.rs |  |
 | collaboration | 458 | intégré | Collaboration → audit.rs, project_settings.rs, settings.rs |  |
 | custom_code | 1205 | intégré | Custom Code → actions.rs, audit_browser.rs, bindings.rs |  |
-| dependencies | 387 | intégré | Project Dependencies → audit.rs, codegen.rs, settings.rs; Custom Pub Dependencies → settings.rs, setup_pages.rs |  |
+| dependencies | 387 | intégré | Project Dependencies → audit.rs, codegen/pubspec.rs, project_settings.rs, settings.rs; Custom Pub Dependencies → settings.rs, setup_pages.rs |  |
 | deployment | 39 | intégré | Deployment → audit.rs, deployment_pages.rs, integration_pages.rs |  |
 | dynamic_links | 392 | intégré | Dynamic Links → integration_pages.rs, settings.rs |  |
 | firebase | 539 | intégré | Firebase → actions.rs, audit.rs, bindings.rs |  |
@@ -198,8 +198,8 @@ intégré : 17 · non intégré (service en ligne) : 1
 | project_walkthroughs | 165 | intégré | Walkthrough → actions.rs, audit.rs, general_settings.rs |  |
 | state_management | 126 | intégré | Page State → actions.rs, bindings.rs, inspector.rs; Local State → inspector.rs; Component State → actions.rs, bindings.rs, inspector.rs |  |
 | storyboard_v2 | 330 | intégré | Storyboard → app.rs, audit.rs, dialogs.rs |  |
-| widget_palette_panel | 191 | intégré | Widget Palette → audit_browser.rs, dialogs.rs, left.rs; Layout Elements → codegen.rs, model.rs |  |
-| widget_properties | 935 | intégré | Search properties → right.rs |  |
+| widget_palette_panel | 191 | intégré | Widget Palette → audit_browser.rs, dialogs.rs, left.rs; Layout Elements → model.rs |  |
+| widget_properties | 935 | intégré | Search properties → right.rs; panneaux des widgets → widgets/panel.rs, widgets/<widget>.rs |  |
 | workspace_options_bar | 238 | intégré | Hide keyboard → canvas.rs; Show keyboard → canvas.rs |  |
 
 ## Fonctions du projet (9 modules)
