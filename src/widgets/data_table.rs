@@ -1253,7 +1253,7 @@ mod tests {
         let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "items");
         value.ty = Some(crate::model::VarType::String);
         table.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
-        table.props.data_table.table_height = Some(400.0);
+        table.props.data_table_mut().table_height = Some(400.0);
         table.props.flex = 0;
         p.pages[0].root.children.push(table);
         // The rings, the CustomPaints' sizes, and the checkboxes, on a page.
@@ -1272,11 +1272,11 @@ mod tests {
             (rings, checkboxes)
         };
         assert_eq!(built(&p, None).0, vec![]);
-        p.pages[0].root.children[0].props.data_table.num_rows = Some(25);
+        p.pages[0].root.children[0].props.data_table_mut().num_rows = Some(25);
         let (rings, _) = built(&p, None);
         assert_eq!(rings, vec![Size::new(36.0, 36.0); 3]);
         // The second page (rows 10 to 19) is past the list: the progress row alone; selectable, no checkbox column.
-        p.pages[0].root.children[0].props.data_table.selectable = true;
+        p.pages[0].root.children[0].props.data_table_mut().selectable = true;
         assert_eq!(built(&p, Some(1)), (vec![Size::new(36.0, 36.0); 3], 0));
         // On the first page the data rows have their checkboxes, the progress row its own (and the heading's).
         assert_eq!(built(&p, Some(0)).1, 5);

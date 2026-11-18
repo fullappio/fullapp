@@ -33,7 +33,10 @@
 //! animations the controllers name are applied), data binding, events and audio. A blend mode other than
 //! srcOver blends with what is inside the texture, not with the page under it.
 
+mod constraints;
+
 use crate::rive_file::Prop;
+use constraints::{st, stm};
 use skia_safe::{
     AlphaType, BlendMode, ClipOp, Color, ColorType, ContourMeasureIter, ImageInfo, Matrix, Paint, Path, PathBuilder, PathFillType, Point, Rect,
     Shader, TileMode,
@@ -93,6 +96,7 @@ const SOLO: u64 = 147;
 const KEYFRAME_CALLBACK: u64 = 171;
 const ELASTIC: u64 = 174;
 const LAYOUT_COMPONENT: u64 = 409;
+const MESH: u64 = 109;
 const KEYFRAME_UINT: u64 = 450;
 
 /// The types rive 0.13.20 makes (`RiveCoreContext.makeCoreInstance`, plus Artboard and NestedArtboard which
@@ -819,7 +823,13 @@ struct Scene<'a> {
     parent: Vec<Option<usize>>,
     children: Vec<Vec<usize>>,
     collapsed: Vec<bool>,
+    /// Each transform component's local transform (`transform`; an IK constraint rewrites its chain's).
+    transform: Vec<Mat>,
     world: Vec<Mat>,
+    /// Each follow path constraint's target path in world space (`_worldPath`).
+    follow_paths: HashMap<usize, Path>,
+    /// Each layout component's bounds placed by Yoga (left, top, width, height in its parent's space).
+    layout: HashMap<usize, (f64, f64, f64, f64)>,
     opacity: Vec<f64>,
     /// Each path's own geometry (in its space) when it builds.
     path_geometry: HashMap<usize, Path>,
@@ -852,7 +862,10 @@ impl<'a> Scene<'a> {
             parent,
             children,
             collapsed: vec![false; n],
+            transform: vec![IDENTITY; n],
             world: vec![IDENTITY; n],
+            follow_paths: HashMap::new(),
+            layout: HashMap::new(),
             opacity: vec![1.0; n],
             path_geometry: HashMap::new(),
             shape_paths: HashMap::new(),
@@ -879,9 +892,6 @@ impl<'a> Scene<'a> {
                 stack.push((c, c_collapsed, depth + 1));
             }
         }
-        for &id in &tree {
-            scene.update_transform(id);
-        }
         // Paths of each shape: the first Shape among the path's ancestors (`Path.visitAncestor`), in id order.
         for &id in &tree {
             let Some(kind) = scene.pose.kind(id) else { continue };
@@ -897,13 +907,30 @@ impl<'a> Scene<'a> {
             }
             if let Some(shape) = p {
                 scene.shape_paths.entry(shape).or_default().push(id);
-                if let Some(path) = scene.path_of(id, kind) {
-                    scene.path_geometry.insert(id, path);
-                }
             }
         }
         for v in scene.shape_paths.values_mut() {
             v.sort_unstable();
+        }
+        // updateComponents: the transforms (with their constraints) and the follow paths' world paths in the order of
+        // the dependencies; a collapsed component isn't updated.
+        for node in scene.dependency_order() {
+            if node >= n || scene.collapsed[node] {
+                continue;
+            }
+            match scene.pose.kind(node) {
+                Some(constraints::FOLLOW_PATH_CONSTRAINT) => scene.update_follow_path(node),
+                _ => scene.update_transform(node),
+            }
+        }
+        for &id in &tree {
+            if let Some(kind) = scene.pose.kind(id).filter(|k| PATHS.contains(k)) {
+                if scene.shape_paths.values().any(|v| v.contains(&id)) {
+                    if let Some(path) = scene.path_of(id, kind) {
+                        scene.path_geometry.insert(id, path);
+                    }
+                }
+            }
         }
         scene.order = scene.draw_order();
         scene
@@ -941,28 +968,27 @@ impl<'a> Scene<'a> {
         if !TRANSFORMS.contains(&kind) {
             return;
         }
-        let (x, y) = if NODES.contains(&kind) {
-            (self.pose.num(id, 13, 0.0), self.pose.num(id, 14, 0.0))
-        } else if kind == ROOT_BONE {
-            (self.pose.num(id, 90, 0.0), self.pose.num(id, 91, 0.0))
-        } else {
-            // Bone.x: its parent bone's length; y 0.
-            let len = parent.filter(|p| matches!(self.pose.kind(*p), Some(BONE) | Some(ROOT_BONE))).map_or(0.0, |p| self.pose.num(p, 89, 0.0));
-            (len, 0.0)
-        };
+        let (x, y) = self.local_xy(id);
         let r = self.pose.num(id, 15, 0.0);
         let (sx, sy) = (self.pose.num(id, 16, 1.0), self.pose.num(id, 17, 1.0));
-        let (sin, cos) = if r != 0.0 { r.sin_cos() } else { (0.0, 1.0) };
-        let local = [cos * sx, sin * sx, -sin * sy, cos * sy, x, y];
+        // updateTransform (each value stored in the Mat2D's Float32List).
+        let mut local = if r != 0.0 { stm([r.cos(), r.sin(), -r.sin(), r.cos(), 0.0, 0.0]) } else { IDENTITY };
+        local[4] = st(x);
+        local[5] = st(y);
+        local = stm([local[0] * sx, local[1] * sx, local[2] * sy, local[3] * sy, local[4], local[5]]);
+        self.transform[id] = local;
         let mut opacity = self.pose.num(id, 18, 1.0);
         match parent.filter(|p| self.is_world_transform(*p)) {
             Some(p) => {
                 opacity *= self.child_opacity(p);
-                self.world[id] = mul(self.world[p], local);
+                self.world[id] = stm(mul(self.world[p], local));
             }
             None => self.world[id] = local,
         }
         self.opacity[id] = opacity;
+        for c in self.constraints_of(id) {
+            self.constrain(c, id);
+        }
     }
 
     /// A path's vertices (`vertices` of each path type) built into its geometry.
@@ -2001,6 +2027,19 @@ mod tests {
             let reference = image::open(dir.join(format!("{}.png", f[8]))).unwrap().to_rgba8();
             let elapsed = f.get(9).and_then(|t| t.parse::<f64>().ok());
             let (ours, mean, off) = compare(&riv, &spec, elapsed, &reference);
+            // Side by side on grey: the reference, ours, their difference × 4.
+            let (w, h) = (reference.width(), reference.height());
+            let mut sbs = image::RgbaImage::new(w * 3, h);
+            for (x, y, px) in reference.enumerate_pixels() {
+                let i = ((y * w + x) * 4) as usize;
+                let o = &ours[i..i + 4];
+                let over = |c: &[u8]| -> [u8; 4] { let a = c[3] as u32; [0, 1, 2].map(|k| (c[k] as u32 + 200 * (255 - a) / 255).min(255) as u8).iter().chain([255u8].iter()).copied().collect::<Vec<u8>>().try_into().unwrap() };
+                sbs.put_pixel(x, y, image::Rgba(over(&px.0)));
+                sbs.put_pixel(x + w, y, image::Rgba(over(o)));
+                let d = [0, 1, 2].map(|k| (px.0[k].abs_diff(o[k]).max(px.0[3].abs_diff(o[3])) as u32 * 4).min(255) as u8);
+                sbs.put_pixel(x + 2 * w, y, image::Rgba([d[0], d[1], d[2], 255]));
+            }
+            sbs.save(dir.join("ours").join(format!("sbs_{}.png", f[8]))).unwrap();
             image::RgbaImage::from_raw(reference.width(), reference.height(), ours).unwrap().save(dir.join("ours").join(format!("{}.png", f[8]))).unwrap();
             println!("{:<24} mean {:>6.3}  off {:>6.2} %", f[8], mean, off * 100.0);
         }

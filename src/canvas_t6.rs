@@ -939,7 +939,7 @@ mod tests {
                 let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "t6Rows");
                 value.ty = Some(crate::model::VarType::String);
                 n.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
-                n.props.data_table.num_rows = Some(5);
+                n.props.data_table_mut().num_rows = Some(5);
             })])),
         ]
     }
