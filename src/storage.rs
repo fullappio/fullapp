@@ -355,10 +355,10 @@ mod tests {
     #[test]
     fn a_newer_format_is_refused_with_a_message() {
         let saved = project_to_json(&Project::blank("Later"));
-        let later = saved.replace("\"format_version\": 3", "\"format_version\": 4");
+        let later = saved.replace(&format!("\"format_version\": {PROJECT_FORMAT}"), &format!("\"format_version\": {}", PROJECT_FORMAT + 1));
         assert_eq!(
             project_from_json(&later).unwrap_err(),
-            "This project was saved by a newer FlowCraft Studio (format 4; this one reads up to 3)."
+            format!("This project was saved by a newer FlowCraft Studio (format {}; this one reads up to {PROJECT_FORMAT}).", PROJECT_FORMAT + 1)
         );
     }
 

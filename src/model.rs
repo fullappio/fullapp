@@ -3081,7 +3081,7 @@ impl Theme {
 /// The format of a saved project (PLAN_MIGRATION.md). A file saved before the number existed is format 1.
 /// Format 2 saves each widget compact: only what differs from a new widget of its kind (crate::storage). Format 3: a
 /// SlidableListTile has the ListTile's props (widgets::slidable_list_tile::upgrade_to_format_3).
-pub const PROJECT_FORMAT: u32 = 3;
+pub const PROJECT_FORMAT: u32 = 4;
 
 fn first_format() -> u32 { 1 }
 
@@ -3127,6 +3127,11 @@ pub fn upgrade_keeping_trees(v: &mut serde_json::Value) -> Result<bool, String> 
     // Format 2 → 3: a SlidableListTile takes the ListTile's props (its template is unchanged).
     if format < 3 {
         crate::storage::each_widget(v, &mut crate::widgets::slidable_list_tile::upgrade_to_format_3);
+    }
+    // Format 3 → 4: a new PaginatedDataTable is Expanded (flex 1, as FlutterFlow adds it); an older compact one that
+    // left its flex out had the old default, 0.
+    if (2..4).contains(&format) {
+        crate::storage::each_widget(v, &mut crate::widgets::data_table::upgrade_to_format_4);
     }
     if let Some(o) = v.as_object_mut() { o.insert("format_version".into(), PROJECT_FORMAT.into()); }
     Ok(format >= 2)

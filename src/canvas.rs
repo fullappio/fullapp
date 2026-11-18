@@ -2593,6 +2593,8 @@ mod exact_canvas {
         let above = boxed(60.0, 30.0);
         let mut table = Node::new(Kind::PaginatedDataTable);
         table.props.data_table.table_height = Some(200.0);
+        // Not Expanded (a new table is): its own height.
+        table.props.flex = 0;
         let header = table.children.iter().find(|c| c.kind == Kind::DataTableHeader).expect("a header");
         let label = header.children[0].id;
         let (aid, tid) = (above.id, table.id);
