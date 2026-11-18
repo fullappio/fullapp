@@ -136,7 +136,9 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     let p = &mut *ctx.props;
     icons.truncate(p.options().len());
-    if icons != before { p.spec.insert("option_icons".into(), icons.join("\n")); }
+    // The fields padded with empty icons are no edit: drawing the panel of new chips must not write "\n\n".
+    let set = |v: &[String]| v[..v.iter().rposition(|s| !s.is_empty()).map_or(0, |i| i + 1)].to_vec();
+    if set(&icons) != set(&before) { p.spec.insert("option_icons".into(), icons.join("\n")); }
     ui.separator();
     let c = p.chips_mut();
     options::text_with_translate_labeled(ui, id, "Initial Option", "initial_option", ctx.bindings, ctx.choices, &mut c.initial_option);

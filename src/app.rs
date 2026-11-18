@@ -941,6 +941,24 @@ impl FlowApp {
         self.insert_node(n, target);
     }
 
+    /// Why `id` can't leave its parent for another one (a drag in the tree or on the canvas): what the original's
+    /// deleteChild refuses (delete_selected), and a Tab Bar's tabs and pages, which only its "Active Tab" selector
+    /// adds and removes. Moving them out left a Tab Bar with an odd child, an instance without its child slot, a
+    /// Page View without a page.
+    pub fn leaving_refusal(&self, id: u64) -> Option<String> {
+        let root = self.root()?;
+        let (parent, _) = root.parent_of(id)?;
+        let p = root.find(parent)?;
+        match p.kind {
+            Kind::PageView | Kind::Carousel if p.children.len() == 1 => Some("Cannot delete the only page".into()),
+            Kind::ComponentRef => Some("Can only delete child widgets by navigating inside the component".into()),
+            Kind::SlidableListTile if p.children.len() <= 1 => Some("Cannot delete the only SlidableActionWidget. If you do not want this ListTile to be slidable, uncheck the slidable box in the ListTile \"Slidable Properties\"".into()),
+            Kind::PaginatedDataTable => Some("Cannot delete header or cell data widgets. You are free, however, to modify their contents.".into()),
+            Kind::TabBar => Some("Add a tab in the \"Active Tab\" selector".into()),
+            _ => None,
+        }
+    }
+
     pub fn delete_selected(&mut self) {
         let Some(id) = self.selected else { return };
         let is_root = self.root().map(|r| r.id == id).unwrap_or(false);
@@ -1014,6 +1032,9 @@ impl FlowApp {
     pub fn move_selected(&mut self, delta: i32) {
         let Some(id) = self.selected else { return };
         let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
+        // A Tab Bar alternates tab and page, a data table keeps its headers before their cells: ⌥↑ / ⌥↓ swapped a tab
+        // with a page (or a header with a cell) and broke them.
+        if self.root().and_then(|r| r.find(parent)).is_some_and(|p| matches!(p.kind, Kind::TabBar | Kind::PaginatedDataTable)) { return; }
         if let Some(p) = self.root_mut().and_then(|r| r.find_mut(parent)) {
             let j = i as i32 + delta;
             if j >= 0 && (j as usize) < p.children.len() {
@@ -1035,6 +1056,12 @@ impl FlowApp {
             return;
         }
         let old = root.parent_of(id);
+        if old.is_some_and(|(op, _)| op != parent) {
+            if let Some(why) = self.leaving_refusal(id) {
+                self.toast(why);
+                return;
+            }
+        }
         let Some(root) = self.root_mut() else { return };
         let Some(node) = root.remove(id) else { return };
         let mut idx = idx;
@@ -1062,6 +1089,18 @@ impl FlowApp {
     pub fn wrap_selected(&mut self, kind: Kind) {
         let Some(id) = self.selected else { return };
         let Some((parent, i)) = self.root().and_then(|r| r.parent_of(id)) else { return };
+        // The wrapper takes the widget's place: its parent must take the wrapper (a Tab Bar, a Rich Text, an
+        // instance's slots don't) and the wrapper the widget (a Tab, a span, a header only live in their parent).
+        let refusal = self.root().and_then(|root| {
+            let node = root.find(id)?;
+            let mut p = root.find(parent)?.clone();
+            p.children.retain(|c| c.id != id);
+            p.refusal(kind).or_else(|| Node::new(kind).refusal(node.kind)).or_else(|| crate::model::nests_tab_bar(root, parent, &Node::new(kind).kids(vec![node.clone()])).then(|| "Cannot place a Tab Bar inside another Tab Bar".to_string()))
+        });
+        if let Some(why) = refusal {
+            self.toast(why);
+            return;
+        }
         let Some(root) = self.root_mut() else { return };
         let Some(node) = root.remove(id) else { return };
         let mut w = Node::new(kind);

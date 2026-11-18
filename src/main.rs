@@ -102,6 +102,8 @@ mod widgets;
 mod layout;
 mod panel_fingerprint;
 #[cfg(test)]
+mod canvas_sweep;
+#[cfg(test)]
 mod baseline;
 mod theme;
 mod theme_presets;

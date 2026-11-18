@@ -122,8 +122,12 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let extra: Vec<String> = conditions.iter().skip(1).cloned().collect();
     if extra.is_empty() { p.spec.remove("else_if"); } else { p.spec.insert("else_if".into(), extra.join("\n")); }
     if show == 0 { p.spec.remove("cb_show"); } else { p.spec.insert("cb_show".into(), show.to_string()); }
-    // The structure follows: one child per condition, then the ELSE child.
-    p.spec.insert("cb_branches".into(), (conditions.len() + 1).to_string());
+    // The structure follows: one child per condition, then the ELSE child. Written only when it changes: drawing the
+    // panel of a new Conditional Builder (2 branches, nothing stored) must not edit the project (one more undo step).
+    let branches = conditions.len() + 1;
+    if p.spec.get("cb_branches").and_then(|v| v.parse::<usize>().ok()).unwrap_or(2) != branches {
+        p.spec.insert("cb_branches".into(), branches.to_string());
+    }
 }
 
 /// The children fitted to the branches the panel asked for (spec "cb_branches"), once the panel is drawn: a new Else

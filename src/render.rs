@@ -173,6 +173,15 @@ pub fn c32(c: [u8; 4]) -> Color32 {
     Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3])
 }
 
+/// A font for egui text drawn on the canvas, no larger than egui's font atlas can hold: a glyph wider than the atlas
+/// panics in egui (« Tried to allocate a … wide glyph »), and an Icon Size or a font size typed as 100000 must not
+/// close the builder. What such a glyph would show is far larger than the screen anyway.
+pub fn atlas_safe_font(ctx: &egui::Context, font: egui::FontId) -> egui::FontId {
+    let max = ctx.fonts(|f| f.max_texture_side()) as f32 / ctx.pixels_per_point().max(0.1) / 2.0;
+    let size = if font.size.is_finite() { font.size.clamp(0.0, max) } else { 0.0 };
+    egui::FontId { size, ..font }
+}
+
 /// Glyph used to draw a named icon (Material icon names, drawn with the fonts we ship).
 pub fn icon_glyph(name: &str) -> char {
     crate::icon_picker::glyph(name)

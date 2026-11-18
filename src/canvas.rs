@@ -926,6 +926,27 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
                         Some((parent, if after { i + 1 } else { i }, prect))
                     }
                 });
+                // A target that would refuse the widget (a Container that already has its child, a Tab Bar under a
+                // Tab Bar…) was outlined as a drop target, then the drop only toasted a refusal: the widget goes after
+                // the branch, in the first ancestor that takes it, and that one is outlined.
+                let dropped: Option<Node> = match &*item {
+                    DragItem::New(k) => Some(Node::new(*k)),
+                    DragItem::Component(_) => Some(Node::new(Kind::ComponentRef)),
+                    DragItem::CustomWidget(_) => Some(Node::new(Kind::CustomWidget)),
+                    DragItem::Move(_) => moving.cloned(),
+                    DragItem::PageElement(_) => None,
+                };
+                let target = match (target, dropped, root_now.as_ref()) {
+                    (Some(t), Some(node), Some(root)) => {
+                        let takes = |parent: u64| root.find(parent).is_some_and(|p| p.can_take(node.kind)) && !crate::model::nests_tab_bar(root, parent, &node);
+                        let mut at = Some(t);
+                        while let Some((parent, _, _)) = at.filter(|(parent, _, _)| !takes(*parent)) {
+                            at = root.parent_of(parent).map(|(up, i)| (up, i + 1, out.placed.iter().find(|p| p.id == up).map(|p| p.rect).unwrap_or(t.2)));
+                        }
+                        at
+                    }
+                    (t, _, _) => t,
+                };
                 if let Some((_, _, r)) = target {
                     body_clip.rect_stroke(r, CornerRadius::same(3), Stroke::new(2.0, Color32::from_rgb(0x3C, 0xD6, 0xC0)), StrokeKind::Outside);
                 }

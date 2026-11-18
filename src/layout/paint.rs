@@ -496,7 +496,7 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
             Op::OverflowBand { .. } => {}
             Op::ErrorHatch { rect } => hatch(&painter, to_screen(*rect).expand(0.5), s),
             Op::Glyph { rect, icon, size, color } => {
-                let font = crate::icon_picker::font(icon, *size as f32 * s);
+                let font = crate::render::atlas_safe_font(painter.ctx(), crate::icon_picker::font(icon, *size as f32 * s));
                 painter.text(to_screen(*rect).center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(icon), font, argb(*color));
             }
             Op::Path { .. } => {}

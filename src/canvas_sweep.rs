@@ -1,0 +1,463 @@
+//! Balayages de l'éditeur : chaque widget de la palette posé sur chaque sorte de parent par un vrai glisser-déposer,
+//! sélectionné, réglé, annulé puis rétabli, et montré dans l'aperçu. Rien ne doit paniquer, l'arbre reste cohérent
+//! (identifiants uniques, sélection présente, structures des onglets et des emplacements intactes) et le canevas ne
+//! place aucune boîte aberrante (non finie).
+
+use crate::app::*;
+use crate::audit::ui_test::frame;
+use crate::model::*;
+use egui::{vec2, Pos2};
+
+pub(crate) const SIZE: [f32; 2] = [1600.0, 1000.0];
+
+/// Les widgets de la palette, chacun une fois, dans l'ordre de la palette.
+pub(crate) fn palette_kinds() -> Vec<Kind> {
+    let mut kinds = vec![];
+    for section in PALETTE {
+        for kind in section.kinds {
+            if !kinds.contains(kind) { kinds.push(*kind); }
+        }
+    }
+    kinds
+}
+
+pub(crate) fn app_with(ctx: &egui::Context, children: Vec<Node>) -> FlowApp {
+    let mut app = FlowApp::new_with_context(ctx, Some("unused.png".into()), false);
+    app.screenshot = None;
+    let mut project = Project::blank("Sweep");
+    project.pages[0].root.children = children;
+    app.open_project(project, None);
+    app.left = LeftTab::Pages;
+    app
+}
+
+pub(crate) fn placed(ctx: &egui::Context) -> Vec<crate::render::Placed> {
+    ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default()
+}
+
+/// Ce que l'arbre d'un projet doit toujours respecter.
+pub(crate) fn tree_problems(app: &FlowApp) -> Vec<String> {
+    let mut problems = vec![];
+    let mut ids = std::collections::HashSet::new();
+    let roots: Vec<&Node> = app.project.pages.iter().map(|p| &p.root).chain(app.project.components.iter().map(|c| &c.root)).collect();
+    for root in &roots {
+        root.walk(&mut |n| {
+            if !ids.insert(n.id) { problems.push(format!("identifiant {} en double ({:?})", n.id, n.kind)); }
+            if n.kind.is_single_child() && n.children.len() > 1 { problems.push(format!("{:?} {} a {} enfants", n.kind, n.id, n.children.len())); }
+            if !n.kind.accepts_children() && !n.children.is_empty() && !matches!(n.kind, Kind::TabBar | Kind::RichText | Kind::PaginatedDataTable | Kind::SlidableListTile | Kind::ComponentRef | Kind::Tab | Kind::SlidableActionWidget | Kind::ListTile | Kind::Expandable | Kind::FlippableCard | Kind::StickyHeader | Kind::ConditionalBuilder | Kind::DataTable) {
+                problems.push(format!("{:?} {} ne prend pas d'enfant mais en a {}", n.kind, n.id, n.children.len()));
+            }
+            for (i, c) in n.children.iter().enumerate() {
+                match c.kind {
+                    Kind::Tab if n.kind != Kind::TabBar => problems.push(format!("un Tab hors d'une TabBar (dans {:?})", n.kind)),
+                    Kind::RichTextSpan if n.kind != Kind::RichText => problems.push(format!("un RichTextSpan hors d'un RichText (dans {:?})", n.kind)),
+                    Kind::DataTableHeader if n.kind != Kind::PaginatedDataTable => problems.push(format!("un DataTableHeader hors d'une table (dans {:?})", n.kind)),
+                    Kind::SlidableActionWidget if n.kind != Kind::SlidableListTile => problems.push(format!("un SlidableActionWidget hors d'une tuile (dans {:?})", n.kind)),
+                    _ => {}
+                }
+                if n.kind == Kind::TabBar && (c.kind == Kind::Tab) != (i % 2 == 0) {
+                    problems.push(format!("TabBar {} : enfant {i} {:?} hors de l'alternance onglet / page", n.id, c.kind));
+                }
+            }
+            if n.kind == Kind::TabBar && n.children.len() % 2 != 0 { problems.push(format!("TabBar {} : {} enfants (impair)", n.id, n.children.len())); }
+            if matches!(n.kind, Kind::PageView | Kind::Carousel) && n.children.is_empty() { problems.push(format!("{:?} {} sans page", n.kind, n.id)); }
+        });
+    }
+    if let Some(id) = app.selected {
+        if app.root().and_then(|r| r.find(id)).is_none() { problems.push(format!("sélection {id} absente de l'arbre")); }
+    }
+    problems
+}
+
+/// Quelques images, puis l'arbre et le canevas sont vérifiés.
+/// Là où deux projets diffèrent (le JSON des deux, autour du premier écart).
+pub(crate) fn diff(a: &Project, b: &Project) -> String {
+    let (a, b) = (serde_json::to_string(a).unwrap(), serde_json::to_string(b).unwrap());
+    let at = a.bytes().zip(b.bytes()).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+    let from = a.floor_char_boundary(at.saturating_sub(200));
+    format!("\n  avant : …{}…\n  après : …{}…", &a[from..a.floor_char_boundary((at + 200).min(a.len()))], &b[from..b.floor_char_boundary((at + 200).min(b.len()))])
+}
+
+/// Chaque cas à part : un cas qui échoue n'arrête pas les autres, et tous les échecs sont listés à la fin.
+pub(crate) fn each<T: std::fmt::Debug>(cases: impl IntoIterator<Item = T>, run: impl Fn(&T)) {
+    let mut failures = vec![];
+    for case in cases {
+        if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&case))) {
+            let message = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+            failures.push(format!("{case:?} : {}", message.chars().take(1500).collect::<String>()));
+        }
+    }
+    assert!(failures.is_empty(), "{} cas en échec :\n{}", failures.len(), failures.join("\n\n"));
+}
+
+pub(crate) fn settle(ctx: &egui::Context, app: &mut FlowApp, frames: usize, what: &str) {
+    for _ in 0..frames {
+        frame(ctx, app, SIZE, vec![]);
+    }
+    let problems = tree_problems(app);
+    assert!(problems.is_empty(), "{what} : {problems:?}");
+    for p in placed(ctx) {
+        assert!(p.rect.min.x.is_finite() && p.rect.min.y.is_finite() && p.rect.max.x.is_finite() && p.rect.max.y.is_finite(),
+            "{what} : boîte non finie pour {:?} {} : {:?}", p.kind, p.id, p.rect);
+        assert!(p.scroll_extent.is_finite(), "{what} : défilement non fini pour {:?}", p.kind);
+    }
+}
+
+/// Un widget de la palette lâché au point `at` du canevas (le vrai chemin du glisser-déposer).
+pub(crate) fn drop_new(ctx: &egui::Context, app: &mut FlowApp, kind: Kind, at: Pos2) {
+    egui::DragAndDrop::set_payload(ctx, DragItem::New(kind));
+    frame(ctx, app, SIZE, vec![egui::Event::PointerMoved(at)]);
+    frame(ctx, app, SIZE, vec![egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE }]);
+    egui::DragAndDrop::clear_payload(ctx);
+    // Le pointeur quitte le canevas : rien n'est plus survolé.
+    frame(ctx, app, SIZE, vec![egui::Event::PointerGone]);
+}
+
+/// Le parent que l'on vise : son point le plus profond qui accepte un enfant, sinon son centre.
+pub(crate) fn drop_point(ctx: &egui::Context, app: &FlowApp, parent: u64) -> Option<Pos2> {
+    drop_target(ctx, app, parent).map(|(_, at)| at)
+}
+
+/// Le nœud visé (le plus profond de `parent` qui accepte un enfant) et le point où lâcher.
+pub(crate) fn drop_target(ctx: &egui::Context, app: &FlowApp, parent: u64) -> Option<(u64, Pos2)> {
+    let placed = placed(ctx);
+    let root = app.root()?;
+    let node = root.find(parent)?;
+    let mut best: Option<&crate::render::Placed> = None;
+    node.walk(&mut |n| {
+        if n.can_take_child() {
+            if let Some(p) = placed.iter().find(|p| p.id == n.id && p.rect.is_positive()) {
+                if best.is_none_or(|b| p.depth > b.depth) { best = Some(p); }
+            }
+        }
+    });
+    best.or_else(|| placed.iter().find(|p| p.id == parent && p.rect.is_positive())).map(|p| (p.id, p.rect.center()))
+}
+
+/// Chaque widget de la palette, lâché dans une Column de la page : il y entre et est sélectionné ; annuler revient à la
+/// page d'avant, rétablir le remet ; l'aperçu le montre sans paniquer.
+#[test]
+fn every_palette_widget_drops_selects_undoes_and_previews() {
+    each(palette_kinds(), |&kind| {
+        let ctx = egui::Context::default();
+        let column = Node::new(Kind::Column);
+        let column_id = column.id;
+        let mut app = app_with(&ctx, vec![column]);
+        settle(&ctx, &mut app, 3, "page vide");
+        let before = app.project.clone();
+        let at = drop_point(&ctx, &app, column_id).expect("la Column");
+        drop_new(&ctx, &mut app, kind, at);
+        settle(&ctx, &mut app, 3, &format!("{kind:?} lâché"));
+        let column_now = app.root().unwrap().find(column_id).unwrap();
+        assert_eq!(column_now.children.len(), 1, "{kind:?} n'est pas entré dans la Column");
+        let id = column_now.children[0].id;
+        assert_eq!(column_now.children[0].kind, kind);
+        assert_eq!(app.selected, Some(id), "{kind:?} n'est pas sélectionné");
+        // Une seule étape d'annulation : dessiner le panneau du widget sélectionné ne modifie pas le projet.
+        assert_eq!(app.undo.len(), 1, "{kind:?} : le panneau modifie le projet : {}", diff(&app.undo[app.undo.len() - 1], &app.project));
+        let after = app.project.clone();
+        // Annuler, rétablir.
+        app.do_undo();
+        settle(&ctx, &mut app, 2, &format!("{kind:?} annulé"));
+        assert!(app.project == before, "annuler {kind:?} : {}", diff(&before, &app.project));
+        app.do_redo();
+        settle(&ctx, &mut app, 2, &format!("{kind:?} rétabli"));
+        assert!(app.project == after, "rétablir {kind:?} : {}", diff(&after, &app.project));
+        // Sélection au clic sur le widget lui-même.
+        app.selected = None;
+        settle(&ctx, &mut app, 1, "désélection");
+        if let Some(p) = placed(&ctx).iter().filter(|p| p.id == id && p.rect.is_positive()).max_by_key(|p| p.depth) {
+            let at = p.rect.center();
+            crate::audit::ui_test::click_at(&ctx, &mut app, SIZE, at);
+            settle(&ctx, &mut app, 1, &format!("{kind:?} cliqué"));
+            let selected = app.selected.expect("un clic sélectionne");
+            assert!(app.root().unwrap().find(id).unwrap().find(selected).is_some(), "le clic sur {kind:?} sélectionne {selected} hors de lui");
+            assert!(app.project == after, "cliquer {kind:?} modifie le projet : {}", diff(&after, &app.project));
+        }
+        // L'aperçu.
+        app.start_preview();
+        settle(&ctx, &mut app, 4, &format!("aperçu de {kind:?}"));
+        app.preview = None;
+        settle(&ctx, &mut app, 1, &format!("retour de l'aperçu de {kind:?}"));
+    });
+}
+
+/// Les parents qu'un widget de la palette peut recevoir, chacun avec quelques widgets lâchés dedans.
+#[test]
+fn every_parent_takes_dropped_widgets_coherently() {
+    let kinds = palette_kinds();
+    let parents: Vec<Kind> = kinds.iter().copied().filter(|k| {
+        let n = Node::new(*k);
+        let mut takes = false;
+        n.walk(&mut |c| takes |= c.can_take_child());
+        takes
+    }).collect();
+    let samples = [Kind::Text, Kind::Image, Kind::Button, Kind::Column, Kind::ListView, Kind::TextField, Kind::Container, Kind::TabBar, Kind::Expandable, Kind::Spacer];
+    let cases: Vec<(Kind, Kind)> = parents.iter().flat_map(|p| samples.iter().map(move |k| (*p, *k))).collect();
+    each(cases, |&(parent_kind, kind)| {
+        {
+            let ctx = egui::Context::default();
+            let parent = Node::new(parent_kind);
+            let parent_id = parent.id;
+            let mut app = app_with(&ctx, vec![parent]);
+            settle(&ctx, &mut app, 3, &format!("{parent_kind:?}"));
+            let before = app.project.clone();
+            let Some((target, at)) = drop_target(&ctx, &app, parent_id) else { panic!("{parent_kind:?} n'est pas sur le canevas") };
+            let target_node = app.root().unwrap().find(target).unwrap().clone();
+            drop_new(&ctx, &mut app, kind, at);
+            let what = format!("{kind:?} lâché dans {parent_kind:?}");
+            settle(&ctx, &mut app, 3, &what);
+            // Le widget entre dans la cible quand elle l'accepte (une TabBar n'entre pas dans une TabBar).
+            let nests = kind == Kind::TabBar && before.pages[0].root.find(target).is_some_and(|_| crate::model::nests_tab_bar(&before.pages[0].root, target, &Node::new(Kind::TabBar)));
+            if target_node.can_take_child() && target_node.can_take(kind) && !nests {
+                let now = app.root().unwrap().find(target).unwrap();
+                assert_eq!(now.children.len(), target_node.children.len() + 1, "{what} : pas entré dans {:?}", target_node.kind);
+                assert!(now.children.iter().any(|c| c.kind == kind && Some(c.id) == app.selected), "{what} : le nouveau widget n'est pas sélectionné");
+            }
+            if app.project != before {
+                let after = app.project.clone();
+                app.do_undo();
+                settle(&ctx, &mut app, 1, &format!("{what}, annulé"));
+                assert!(app.project == before, "{what}, annulé : {}", diff(&before, &app.project));
+                app.do_redo();
+                settle(&ctx, &mut app, 1, &format!("{what}, rétabli"));
+                assert!(app.project == after, "{what}, rétabli : {}", diff(&after, &app.project));
+            }
+        }
+    });
+}
+
+/// Chaque réglage de la table des widgets (interrupteurs, nombres, choix) changé un à un sur chaque widget de la
+/// palette, avec des valeurs qu'une personne peut taper (0, négatif, très grand) : ni le canevas ni l'aperçu ne
+/// paniquent ni ne placent de boîte non finie.
+#[test]
+fn every_spec_setting_of_every_widget_draws_without_panicking() {
+    use crate::widget_specs::F;
+    each(palette_kinds(), |&kind| {
+        let rows = crate::widget_specs::rows(kind);
+        if rows.is_empty() { return; }
+        let ctx = egui::Context::default();
+        let node = Node::new(kind);
+        let id = node.id;
+        let mut app = app_with(&ctx, vec![node]);
+        crate::theme::apply_widget_defaults(&app.project.clone(), app.project.pages[0].root.find_mut(id).unwrap());
+        app.selected = Some(id);
+        settle(&ctx, &mut app, 2, &format!("{kind:?}"));
+        for row in rows {
+            let values: Vec<String> = match row.f {
+                F::Switch(v) | F::Check(v) => vec![(!v).to_string()],
+                F::Num(_) | F::Opt | F::Dec(_) => vec!["0".into(), "-3".into(), "100000".into(), "0.5".into()],
+                F::Int(_) => vec!["0".into(), "-3".into(), "100000".into(), "1".into()],
+                F::Choice(options, _) => options.iter().map(|o| o.to_string()).collect(),
+                F::Seg(options, _) => options.iter().map(|(_, o)| o.to_string()).collect(),
+                F::Fit(_) => crate::widget_specs::FIT_ICONS.iter().map(|(_, o)| o.to_string()).collect(),
+                F::Text(_) | F::Long(_) | F::Path(_) => vec![String::new(), "x".repeat(300)],
+                F::Pad(..) => vec!["0,0,0,0".into(), "500,500,500,500".into()],
+                F::Color(_) => vec![String::new(), "#ff000080".into()],
+                _ => vec![],
+            };
+            for value in values {
+                let saved = app.project.clone();
+                app.project.pages[0].root.find_mut(id).unwrap().props.spec.insert(row.key.into(), value.clone());
+                let what = format!("{kind:?} « {} » = {value:?}", row.label);
+                settle(&ctx, &mut app, 1, &what);
+                app.start_preview();
+                settle(&ctx, &mut app, 2, &format!("aperçu de {what}"));
+                app.preview = None;
+                // Une valeur extrême ne reste pas pour la suivante.
+                if value.starts_with('-') || value.starts_with("100000") || value.len() > 100 || value.starts_with("500") { app.project = saved; }
+            }
+        }
+    });
+}
+
+/// Un PlacePicker dont l'Icon Size vaut 100000 : egui paniquait (« Tried to allocate a 52602 wide glyph in a 2048
+/// wide texture atlas ») et fermait l'éditeur. La police des glyphes est bornée à l'atlas (`render::atlas_safe_font`).
+#[test]
+fn a_huge_icon_size_does_not_crash_the_canvas() {
+    for kind in [Kind::PlacePicker, Kind::Icon, Kind::IconButton] {
+        let ctx = egui::Context::default();
+        let mut node = Node::new(kind);
+        node.props.spec.insert("icon_size".into(), "100000".into());
+        *node.props.icon_size_mut() = 100000.0;
+        let mut app = app_with(&ctx, vec![node]);
+        settle(&ctx, &mut app, 2, &format!("{kind:?}"));
+        app.start_preview();
+        settle(&ctx, &mut app, 2, &format!("aperçu de {kind:?}"));
+    }
+}
+
+/// Les réglages typés communs (taille fixe, marges, police, icône, colonnes, bornes, rayon, bordure, ombre, opacité)
+/// poussés aux valeurs qu'on peut taper dans le panneau, sur chaque widget de la palette : rien ne panique, aucune
+/// boîte n'est non finie, dans le canevas comme dans l'aperçu.
+#[test]
+fn extreme_common_settings_of_every_widget_draw_without_panicking() {
+    type Edit = (&'static str, fn(&mut WidgetProps));
+    let edits: &[Edit] = &[
+        ("largeur et hauteur fixes 0", |p| { p.width_mode = SizeMode::Fixed; p.width = 0.0; p.height_mode = SizeMode::Fixed; p.height = 0.0; }),
+        ("largeur et hauteur fixes 100000", |p| { p.width_mode = SizeMode::Fixed; p.width = 100000.0; p.height_mode = SizeMode::Fixed; p.height = 100000.0; }),
+        ("largeur et hauteur remplies", |p| { p.width_mode = SizeMode::Fill; p.height_mode = SizeMode::Fill; }),
+        ("marges 5000", |p| p.padding = [5000.0; 4]),
+        ("police 100000", |p| *p.font_size_mut() = 100000.0),
+        ("icône 100000", |p| *p.icon_size_mut() = 100000.0),
+        ("icône 0", |p| *p.icon_size_mut() = 0.0),
+        ("colonnes 0", |p| *p.columns_mut() = 0),
+        ("colonnes 1000", |p| *p.columns_mut() = 1000),
+        ("rapport 0", |p| *p.aspect_mut() = 0.0),
+        ("min = max", |p| { *p.min_mut() = 5.0; *p.max_mut() = 5.0; *p.value_mut() = 5.0; }),
+        ("min > max", |p| { *p.min_mut() = 10.0; *p.max_mut() = 1.0; *p.value_mut() = 50.0; }),
+        ("pas 0", |p| *p.step_mut() = 0.0),
+        ("espacement 100000", |p| *p.spacing_mut() = 100000.0),
+        ("rayon 100000", |p| *p.radius_mut() = 100000.0),
+        ("bordure 5000", |p| { *p.border_width_mut() = 5000.0; *p.border_color_mut() = ColorRef::theme("Primary"); }),
+        ("ombre 1000", |p| *p.elevation_mut() = 1000.0),
+        ("lignes max 0 et 1", |p| *p.max_lines_mut() = 1),
+        ("flex 1000", |p| p.flex = 1000),
+        ("caché", |p| p.visible = false),
+    ];
+    each(palette_kinds(), |&kind| {
+        for (label, edit) in edits {
+            let ctx = egui::Context::default();
+            let mut node = Node::new(kind);
+            edit(&mut node.props);
+            let id = node.id;
+            let mut app = app_with(&ctx, vec![Node::new(Kind::Column).kids(vec![node])]);
+            app.selected = Some(id);
+            let what = format!("{kind:?} {label}");
+            settle(&ctx, &mut app, 2, &what);
+            app.start_preview();
+            settle(&ctx, &mut app, 2, &format!("aperçu de {what}"));
+        }
+    });
+}
+
+/// Une PageView (ou une FlippableCard) en hauteur « remplie » dans une Column sans hauteur bornée : Flutter signale
+/// « BoxConstraints forces an infinite height » ; le moteur plaçait ses pages à y = NaN (∞ − ∞), et le canevas les
+/// dessinait, les touchait et les entourait là. Les boîtes restent à une place finie (`prim::layout_root`).
+#[test]
+fn a_filled_page_view_in_an_unbounded_column_keeps_finite_boxes() {
+    for kind in [Kind::PageView, Kind::FlippableCard, Kind::Carousel, Kind::TabBar] {
+        let ctx = egui::Context::default();
+        let mut node = Node::new(kind);
+        node.props.width_mode = SizeMode::Fill;
+        node.props.height_mode = SizeMode::Fill;
+        let mut app = app_with(&ctx, vec![Node::new(Kind::Column).kids(vec![node])]);
+        settle(&ctx, &mut app, 2, &format!("{kind:?}"));
+        app.start_preview();
+        settle(&ctx, &mut app, 2, &format!("aperçu de {kind:?}"));
+    }
+}
+
+/// Glisser (dans l'arbre ou sur le canevas) un onglet ou une page de TabBar, l'emplacement d'une instance de
+/// composant, la seule page d'une PageView, une cellule de table vers une Column : la structure se cassait (TabBar
+/// impaire, instance sans emplacement, PageView sans page). Le déplacement est refusé, avec le message de l'original.
+#[test]
+fn structured_children_do_not_leave_their_parent() {
+    let mut page_view = Node::new(Kind::PageView);
+    page_view.children.truncate(1);
+    let mut component = Component { id: new_id(), name: "Card".into(), root: Node::new(Kind::Column) };
+    let mut slot = Node::new(Kind::ChildSlot);
+    *slot.props.label_mut() = "body".into();
+    component.root.children.push(slot);
+    let mut instance = Node::new(Kind::ComponentRef).with(|p| *p.component_mut() = component.id);
+    instance.children.push(Node::new(Kind::PlaceholderWidget).with(|_| {}));
+    instance.children[0].name = "body".into();
+    let parents = [Node::new(Kind::TabBar), page_view, instance, Node::new(Kind::PaginatedDataTable)];
+    for parent in parents {
+        let ctx = egui::Context::default();
+        let column = Node::new(Kind::Column);
+        let column_id = column.id;
+        let kind = parent.kind;
+        let child = parent.children[if kind == Kind::TabBar { 1 } else { 0 }].id;
+        let mut app = app_with(&ctx, vec![column, parent]);
+        app.project.components.push(component.clone());
+        let before = app.project.clone();
+        app.move_node(child, column_id, 0);
+        assert!(app.project == before, "un enfant de {kind:?} est sorti : {}", diff(&before, &app.project));
+        assert!(app.toasts.last().is_some_and(|(t, _)| !t.is_empty()), "aucun message pour {kind:?}");
+        assert!(tree_problems(&app).is_empty());
+    }
+}
+
+/// ⌥↑ / ⌥↓ sur un onglet échangeait l'onglet avec une page (ou un en-tête de table avec une cellule).
+#[test]
+fn alt_arrows_keep_tab_bars_and_tables_whole() {
+    for kind in [Kind::TabBar, Kind::PaginatedDataTable] {
+        let ctx = egui::Context::default();
+        let parent = Node::new(kind);
+        let first = parent.children[0].id;
+        let mut app = app_with(&ctx, vec![parent]);
+        let before = app.project.clone();
+        app.selected = Some(first);
+        app.move_selected(1);
+        assert!(app.project == before, "{kind:?} : {}", diff(&before, &app.project));
+    }
+    // Ailleurs, l'ordre change toujours.
+    let ctx = egui::Context::default();
+    let (a, b) = (Node::new(Kind::Text), Node::new(Kind::Button));
+    let (ia, ib) = (a.id, b.id);
+    let mut app = app_with(&ctx, vec![a, b]);
+    app.selected = Some(ia);
+    app.move_selected(1);
+    assert_eq!(app.root().unwrap().children.iter().map(|c| c.id).collect::<Vec<_>>(), vec![ib, ia]);
+}
+
+/// « Wrap Widget » sur un onglet, un span ou une cellule les sortait de leur parent (un Container dans une TabBar,
+/// un span dans un Container) ; « Remove Widget » sur un RichText d'un seul span ou une tuile glissante d'une seule
+/// action posait le span ou l'action dans la Column. Les deux refusent, avec un message, et l'arbre reste sain.
+#[test]
+fn wrap_and_remove_keep_structured_children_in_place() {
+    let mut rich = Node::new(Kind::RichText);
+    rich.children.truncate(1);
+    let tab_bar = Node::new(Kind::TabBar);
+    let table = Node::new(Kind::PaginatedDataTable);
+    let tile = Node::new(Kind::SlidableListTile);
+    let (span, tab, header, tile_id, rich_id) = (rich.children[0].id, tab_bar.children[0].id, table.children[0].id, tile.id, rich.id);
+    let ctx = egui::Context::default();
+    let mut app = app_with(&ctx, vec![rich, tab_bar, table, tile]);
+    let before = app.project.clone();
+    for id in [span, tab, header] {
+        app.selected = Some(id);
+        app.wrap_selected(Kind::Container);
+        assert!(app.project == before, "wrap {id} : {}", diff(&before, &app.project));
+    }
+    for id in [rich_id, tile_id, tab] {
+        crate::left::remove_keep_children(&mut app, id);
+        assert!(app.project == before, "remove {id} : {}", diff(&before, &app.project));
+    }
+    assert!(tree_problems(&app).is_empty());
+    // Un widget ordinaire s'enveloppe et se retire toujours.
+    let ctx = egui::Context::default();
+    let text = Node::new(Kind::Text);
+    let id = text.id;
+    let mut app = app_with(&ctx, vec![text]);
+    app.selected = Some(id);
+    app.wrap_selected(Kind::Container);
+    let wrapper = app.selected.unwrap();
+    assert_eq!(app.root().unwrap().children[0].kind, Kind::Container);
+    crate::left::remove_keep_children(&mut app, wrapper);
+    assert_eq!(app.root().unwrap().children[0].id, id);
+}
+
+/// Un widget lâché sur un Container qui a déjà son enfant (une face de FlippableCard, une carte de SwipeableStack) :
+/// la cible était surlignée puis le dépôt refusé. Il va après la branche, dans le premier ancêtre qui le prend.
+#[test]
+fn a_drop_on_a_full_container_goes_to_the_first_ancestor_that_takes_it() {
+    let ctx = egui::Context::default();
+    let mut text = Node::new(Kind::Text);
+    *text.props.text_mut() = "Inside the box".into();
+    let mut boxed = Node::new(Kind::Container);
+    boxed.children.push(text);
+    let box_id = boxed.id;
+    let column = Node::new(Kind::Column).kids(vec![boxed]);
+    let column_id = column.id;
+    let mut app = app_with(&ctx, vec![column]);
+    settle(&ctx, &mut app, 3, "page");
+    let at = crate::audit::ui_test::canvas_text_at(&ctx, &app, "Inside the box").expect("le texte");
+    drop_new(&ctx, &mut app, Kind::Image, at);
+    settle(&ctx, &mut app, 1, "lâché");
+    let column = app.root().unwrap().find(column_id).unwrap();
+    assert_eq!(column.children.iter().map(|c| c.kind).collect::<Vec<_>>(), vec![Kind::Container, Kind::Image]);
+    assert_eq!(column.children[0].id, box_id);
+    assert_eq!(app.selected, Some(column.children[1].id));
+}
