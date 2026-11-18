@@ -933,8 +933,8 @@ PaginatedDataTable, DataTableHeader, DataTable, ComponentRef, ChildSlot, CustomW
 spans d'un RichText (`RichTextSpan`, des `TextSpan` du paragraphe, pas des widgets), les onglets d'un TabBar (`Tab`)
 et les actions d'une SlidableListTile (`SlidableActionWidget`, non mises en page volet fermé). Aucun widget ne passe
 donc plus par `LegacyBox` comme nœud de page (test `reserved::every_widget_has_its_lowering`) ; `Special::Legacy`
-reste pour les composants écrits sans nœud (séparateur, poignée d'une liste, étape 5) et le pont dans l'autre sens
-(ancien → nouveau) pour les enfants qu'un contenu réservé dessine. T6 : 26 cas dans `rest_cases()` (bloc 500), famille
+et le pont restaient pour les composants écrits sans nœud (séparateur, poignée d'une liste, étape 5) et pour les
+enfants qu'un contenu réservé dessinait : tous retirés depuis (« Contenu réservé » plus bas, § 3.19). T6 : 26 cas dans `rest_cases()` (bloc 500), famille
 « 7 (the rest) » du rapport, voir golden/canvas/README.md « Étape 7 ».
 
 - **Emplacement réservé** (`layout/reserved.rs`), *remplacé depuis* (voir « Contenu réservé » plus bas) : au départ,
@@ -964,8 +964,9 @@ reste pour les composants écrits sans nœud (séparateur, poignée d'une liste,
   que les deux, ou que le contenu avec Overlap Headers ; sans `Scrollable` au-dessus l'app lève une erreur que le
   canevas ne montre pas), Timer (le `Text` de `_text()`, Headline Small par défaut, dans un `GestureDetector`),
   ShaderWrapper (proxy autour de son enfant), DataTableHeader (son enfant).
-- **Texte non analysé** (Markdown, HtmlView, DataTable, CustomWidget) : `reserved::measured`, la mesure de l'ancien
-  moteur dans les contraintes (sans mesureur, dans les diagnostics, une feuille vide). Calendar et AudioPlayer :
+- **Texte non analysé** (Markdown, HtmlView, DataTable, CustomWidget), *remplacé depuis* : au départ
+  `reserved::measured`, la mesure de l'ancien moteur ; Markdown, HtmlView et DataTable sont désormais composés par le
+  nouveau moteur (« Contenu réservé »), le CustomWidget est la boîte de ses dimensions. Calendar et AudioPlayer :
   hauteur calculée (lignes de texte par le moteur de texte, mois affichés et semaines du mois, `IconButton` de 48 /
   56), largeur = la place. ChatPreview : la tuile de deux lignes de Material 3 (72). Le texte d'un `FFEmbed` (AdBanner,
   MuxBroadcast, ChatPage, GenUIChat) en place non bornée n'est pas mesuré (0).
@@ -1026,7 +1027,13 @@ largeur nulle). Une StickyHeader sans `Scrollable` au-dessus est l'erreur de l'a
 context that does not contain a Scrollable widget.`), hachurée et dans les diagnostics (`prim/sticky.rs`).
 
 Aperçu : un tap sur un Calendar ou sur les boutons de page d'un PaginatedDataTable agit sur les cellules et boutons du
-nouveau moteur (`BuildCx::hits` → `RootOut::hits` → `ScreenOut::hits`), plus sur l'ancienne géométrie.
+nouveau moteur (`BuildCx::hits` → `RootOut::hits` → `ScreenOut::hits`), plus sur l'ancienne géométrie. Les états de
+l'aperçu que l'ancien dessin lisait sont lus par les `build` (fusion avec l'étape 8) : la ligne de saisie d'un
+ChatPage / GenUIChat est la place de son champ (`BuildCx::part`), l'indice s'efface pendant la saisie et le message
+envoyé devient la dernière bulle (`messages.add` de l'`FFChat`) ; le PlacePicker touché montre le nom choisi ; le
+bouton de l'AudioPlayer en lecture est `pause_circle_filled` ; le LanguageSelector montre la langue choisie dans son
+menu, qui liste les langues de l'app (`localization::codes`, plus les `options` stockées et jamais exportées) ;
+l'heure d'une variable DateTime d'un ChatPreview est celle de `ffChatTime` (`chat::time_label`).
 
 *Calendrier et tableaux* (agent du 17/11). Calendar porte le helper `FFCalendar` généré : un `Column(min)` des mois
 montrés, chaque mois avec son en-tête (`Row` de deux `IconButton` de Material 3 autour du titre, sur le premier mois),
@@ -1073,6 +1080,9 @@ Le moteur exact est **le** canevas : éditeur (mode Builder), aperçu (mode Exac
 (`CanvasSettings.exact_layout`), `Runtime.exact_canvas`, `FLOWCRAFT_EXACT_CANVAS`, `canvas::enabled` /
 `enabled_anywhere` / `set_setting`. T6 lit toujours le dump : **boîtes 100 % (857/857) sur 256 cas**, références
 inchangées. `src/` de la branche : −4 079 / +2 650 lignes ; `render.rs` 2 220 → 637, `extra.rs` 2 711 → 704.
+**Fusion avec le contenu réservé** (§ 3.18) : T6 **boîtes 100 % (964/964) sur 298 cas** (les 42 nouveaux compris),
+pixels 99,5 ; ancien dessin supprimé : −1 945 / +306 lignes dans `src/` (dont les 1 795 de `layout/legacy/`, 70
+gardées dans `layout/hint.rs`), `render.rs` 637 → 595.
 
 - **Ancien moteur retiré** (liste du § 3.11, point 8) : `Renderer::size` (l'ancien), `content_size`, `column_sizes`,
   `row_sizes`, `draw_column`, `draw_row`, `flow_size`, `flow_rects`, `padding_outside`, `extra::content_size`, et avec
@@ -1083,14 +1093,15 @@ inchangées. `src/` de la branche : −4 079 / +2 650 lignes ; `render.rs` 2 220
   (spans, onglets, actions, construits par leur parent) donnent un `SizedBox.shrink` s'ils se trouvent seuls ; le
   séparateur et la poignée composants d'une liste sont construits par `component_ref::build` (plus par l'ancien
   moteur).
-- **Ce qui reste de l'ancien canevas** : `src/layout/legacy/` (même chemin `layout::legacy` que `reserved.rs`
-  importait). `mod.rs` : le mesureur prêté (`with_measurer`), `LegacyBox` (pour `reserved::measured`) et `HintBox`
-  (l'indice d'un widget vide, aide de l'éditeur) ; `measure.rs` : l'ancienne mesure de Markdown, HtmlView, DataTable
-  et CustomWidget ; `paint.rs` : l'ancien dessin du contenu réservé (`draw_reserved`, les bras de `draw_inner` et de
-  `extra::draw` des widgets réservés et leurs aides), déplacé tel quel sauf ce qui lisait l'ancien moteur (le
-  ChildSlot réservé n'est que le slot vide, le ComponentRef réservé que le composant manquant ou récursif).
-  `canvas::unrouted` ne fait plus rien et reste pour `reserved.rs`. Le chantier du contenu réservé remplace ces
-  dessins widget par widget.
+- **Plus rien de l'ancien canevas** (fusion avec le contenu réservé, § 3.18) : le contenu des widgets de paquets
+  étant construit et dessiné par le nouveau moteur, l'ancien dessin que l'étape 8 avait gardé dans `src/layout/legacy/`
+  (`paint.rs` : `draw_reserved` et les dessins des widgets réservés ; `measure.rs` : l'ancienne mesure de Markdown,
+  HtmlView, DataTable et CustomWidget ; `LegacyBox`) est supprimé, avec `Op::Reserved`, `Special::Reserved`,
+  `canvas::unrouted`, la boîte réservée comme partie de `Placed`, `legacy::paint::calendar_days_for` (l'aperçu prend
+  les jours dans `ScreenOut::hits`) et les aides qui ne servaient qu'à lui (`Renderer::font`, `spec_text_look`,
+  `is_visible` — la règle est `layout::wrap::shown` —, `icon_picker::text_family`, `divider::paint_line`). Reste
+  `layout/hint.rs` : l'indice d'un widget vide (« Example ↓ Column »…, aide de l'éditeur, `HintBox`), mesuré par le
+  `Renderer` de l'image (`with_measurer`, `Renderer::hint_size`) et dessiné par `Renderer::draw_hint`.
 - **`Renderer`** n'est plus qu'un contexte de dessin (peintre, zoom, thème, dessins propres, indices, bande de
   débordement) ; `Renderer::size` / `draw` passent par le moteur exact (`canvas::measure` en contraintes lâches,
   `canvas::draw_in` serrées), Android, `MediaQuery` de la taille logique ; un composant édité seul et la barre de
@@ -1107,7 +1118,8 @@ inchangées. `src/` de la branche : −4 079 / +2 650 lignes ; `render.rs` 2 220
   options d'un RadioButton et d'un CheckboxGroup, boutons d'un CountController, boîte d'un Slider (et sa piste,
   `slider::track`, la même qu'au dessin), cellules d'un RatingBar (`rating_bar::cells`, axe vertical compris), en-tête
   d'un Expandable, zone d'une Signature, ligne de saisie d'un TextField, puces d'un ChoiceChips, actions d'une
-  SlidableListTile ouverte ; la boîte réservée d'un contenu réservé (jours d'un calendrier, saisie d'un chat). Les
+  SlidableListTile ouverte, place du champ d'un chat ; les jours d'un calendrier et les boutons de page d'une
+  PaginatedDataTable sont des `hits` (§ 3.18). Les
   onglets d'un TabBar sont leurs propres boîtes. La boîte de texte vivante d'un TextField se pose sur la ligne de saisie
   et le canevas dessine le champ sans son texte (`Runtime.live_inputs`). **Erreur d'un champ** (Validate Form) :
   `_HelperError` de `_RenderDecoration` (écart 4 de Material 3, `bodySmall` en `colorScheme.error`, ou l'`errorStyle`
@@ -1134,6 +1146,18 @@ inchangées. `src/` de la branche : −4 079 / +2 650 lignes ; `render.rs` 2 220
   le curseur du Slider (10 dp au lieu des 24 de la piste dessinée) ; les étoiles d'un RatingBar (pas de taille + 4
   au toucher, de taille au dessin, axe vertical ignoré) ; les onglets touchés d'après l'ancienne géométrie ; le volet
   d'une SlidableListTile et la ligne d'erreur d'un champ non dessinés par le moteur exact ; Scroll To Index sans effet.
+- **T4 après la fusion** (31 références, aucune ligne de panneau) : le canevas visible sous le panneau suit le contenu
+  réservé du nouveau moteur. StickyHeader : « 1 Warning » dans la barre d'état (sans `Scrollable` au-dessus, l'erreur
+  de l'app, § 3.18) ; PaginatedDataTable sans Table Height : les hachures de l'erreur de Flutter (l'export écrit
+  `SizedBox(height: null)` et la `Column` de la page donne une hauteur non bornée au `Column` à `Expanded` de
+  `PaginatedDataTable2`) ; StaticMap : plus le repère dessiné par l'ancien canevas (l'image Mapbox, non chargée au
+  banc) ; Chart, ProgressBar, SwipeableStack, DataTableHeader : le nombre de formes vides des calques capturés.
+  Ces écarts ne dépendent pas de la plate-forme : appliqués aussi aux références de macOS (à confirmer sur le Mac).
+- **Bugs de la fusion trouvés et corrigés** : l'heure d'une variable DateTime d'un ChatPreview n'était plus formatée
+  comme `ffChatTime` ; la ligne de saisie d'un chat dans l'aperçu se posait d'après la boîte réservée (supprimée),
+  l'indice restait sous le texte tapé et le message envoyé n'apparaissait plus ; le PlacePicker touché ne montrait
+  plus le lieu choisi, l'AudioPlayer en lecture plus son bouton pause ; le menu d'aperçu d'un LanguageSelector listait
+  les `options` stockées (jamais exportées) et le choix n'était pas montré (§ 3.18, « Aperçu »).
 
 ---
 

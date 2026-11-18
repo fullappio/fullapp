@@ -559,3 +559,7 @@ L'interrupteur « Exact Layout (beta) » et `FLOWCRAFT_EXACT_CANVAS` n'existent 
 **boîtes 100 % (857/857) sur 256 cas**, pixels 98,7, contenu 91,1, mise en page 92,4 — identiques à ceux de l'étape 7
 avec l'interrupteur allumé (aucune référence changée).
 
+Après la fusion avec le contenu réservé (« Étape 7, suite ») : plus aucun dessin de l'ancien canevas ; **boîtes 100 %
+(964/964) sur 298 cas** (Linux, `--compare`), pixels 99,5, contenu 93,5, mise en page 94,7 ; famille 7 : 68 cas, 169/169,
+pixels 99,2. Aucune référence changée ; les PNG des 42 nouveaux cas (blocs 700, 800, 900) restent à refaire sur le Mac.
+
