@@ -680,3 +680,61 @@ fn expanded_is_written_only_in_a_flex_and_outermost() {
     let (expanded, animated) = (column.find("Expanded(").expect("Expanded"), column.find("FFAnimatedWidget(").expect("animation"));
     assert!(expanded < animated, "{column}");
 }
+
+/// Ce que le canevas exact (aperçu, banc) montre doit être ce que l'app montre (VocoStar, banc des pages : 81,5 % des
+/// boîtes avant, 100 % après) :
+/// - une liste générée depuis une variable de liste vide ne construit aucun enfant (le modèle était dessiné) ;
+/// - la valeur « UI Builder » d'un champ lié reste à l'éditeur (le canevas exact montrait « textRight » où l'app
+///   montre la valeur de la variable) ;
+/// - un nombre sans valeur par défaut vaut 0, comme `int _x = 0;` dans l'app ;
+/// - une image liée à une variable vide n'est pas la photo d'exemple : l'app échoue sur `AssetImage('')`.
+#[test]
+fn the_exact_canvas_shows_what_the_app_shows() {
+    use crate::bindings::{Binding, Source};
+    let mut project = Project::blank("Exact");
+    let mut list = Variable::new("questions", VarType::String, "");
+    list.is_list = true;
+    project.app_state.push(list);
+    project.app_state.push(Variable::new("credits", VarType::Integer, ""));
+    project.app_state.push(Variable::new("photo", VarType::ImagePath, ""));
+    project.app_state.push(Variable::new("label", VarType::String, ""));
+    let mut pages = Node::new(Kind::Column);
+    pages.children = vec![Node::new(Kind::Text).with(|p| *p.text_mut() = "template".into())];
+    let template = pages.children[0].id;
+    pages.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "question".into(), value: Some(Binding::new(Source::AppState, "questions")), max_items: 0 });
+    let mut credits = Node::new(Kind::Text);
+    let mut b = Binding::new(Source::AppState, "label");
+    b.ty = Some(VarType::String);
+    credits.props.bindings.insert("text".into(), b);
+    credits.props.spec.insert("builder_text".into(), "textRight".into());
+    let credits_id = credits.id;
+    let mut image = Node::new(Kind::Image).with(|p| { p.width_mode = SizeMode::Fixed; p.width = 90.0; p.height_mode = SizeMode::Fixed; p.height = 90.0; });
+    image.props.bindings.insert("image_path".into(), Binding::new(Source::AppState, "photo"));
+    let image_id = image.id;
+    project.pages[0].root.children = vec![pages, credits, image];
+    let page = project.pages[0].clone();
+    let rows = crate::layout::dump::page_on(&project, &page, &crate::screen::DEVICES[0]).unwrap();
+    assert!(!rows.iter().any(|r| r.id == template), "an empty list built its template");
+    let rt = crate::render::Runtime::from_project(&project);
+    assert_eq!(rt.app_state.get("credits").map(String::as_str), Some("0"));
+    let image_box = rows.iter().find(|r| r.id == image_id && r.role == "outer").expect("the image").rect;
+    assert!(image_box[3] < 60.0, "the image from an empty variable is the app's error, not a 90 × 90 photo: {image_box:?}");
+    let _ = credits_id;
+    // The editor keeps the UI Builder value and the template's copies.
+    let ctx = egui::Context::default();
+    let mut app = app_with(&ctx, vec![]);
+    app.project = project;
+    app.editing = Editing::Page(app.project.pages[0].id);
+    settle(&ctx, &mut app, 2, "éditeur");
+    assert!(placed(&ctx).iter().any(|p| p.id == template), "the editor shows the template");
+    assert!(crate::layout::paint::painted_texts(&ctx).iter().any(|(t, _)| t == "textRight"), "the editor shows the UI Builder value");
+}
+
+/// La marge d'une barre de navigation flottante (« navbar.margin ») est celle que le canevas dessine ; l'export écrivait
+/// 12 × 5 quoi qu'il arrive (les pages de VocoStar, barre sur toute la largeur, 10 dp plus courtes dans l'app).
+#[test]
+fn a_floating_nav_bar_exports_its_margin() {
+    let project = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/vocostar.json").unwrap()).unwrap();
+    let main = crate::codegen::all_files(&project).into_iter().find(|f| f.path == "lib/main.dart").unwrap().text;
+    assert!(main.contains("margin: EdgeInsets.symmetric(horizontal: 0, vertical: 0),"), "{main}");
+}

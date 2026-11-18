@@ -28,6 +28,9 @@ pub enum Platform {
     Ios,
 }
 
+/// The spec mark of a resolved image whose path came from a variable (`BuildCx::resolved`, `widgets::image`).
+pub const IMAGE_FROM_VARIABLE: &str = "__image_from_variable";
+
 impl Platform {
     pub fn of_device(name: &str) -> Platform {
         if name.starts_with("iPhone") { Platform::Ios } else { Platform::Android }
@@ -186,7 +189,17 @@ impl<'a> BuildCx<'a> {
             return n.clone();
         }
         let mut r = n.clone();
-        r.props = crate::bindings::resolve_in(&n.props, Some(self.project), self.rt, self.viewport(), self.dark);
+        // The UI Builder values an import gives bound fields (« builder_<field> ») stand in for an empty value in the
+        // editor only: the app (and the canvas drawing it, Exact) shows the value the variable has.
+        let mut props = n.props.clone();
+        if self.preview() {
+            props.spec.retain(|k, _| !k.starts_with("builder_"));
+        }
+        r.props = crate::bindings::resolve_in(&props, Some(self.project), self.rt, self.viewport(), self.dark);
+        // The resolved props lose their bindings: an image keeps that its path came from a variable (`widgets::image`).
+        if n.props.bindings.contains_key("image_path") {
+            r.props.spec.insert(IMAGE_FROM_VARIABLE.into(), "1".into());
+        }
         r
     }
 

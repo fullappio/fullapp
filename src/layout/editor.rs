@@ -18,7 +18,10 @@ pub fn generated<'n>(cx: &BuildCx, n: &'n Node) -> Cow<'n, Node> {
         }
     }
     if let Some(e) = crate::inspector::expand_dynamic(n, cx.project, cx.rt) {
-        return Cow::Owned(e);
+        // No item: nothing in the app; the builder still shows the template and its faded copies (below).
+        if !(builder && e.children.is_empty()) {
+            return Cow::Owned(e);
+        }
     }
     if builder {
         if let Some(c) = copies(n) {

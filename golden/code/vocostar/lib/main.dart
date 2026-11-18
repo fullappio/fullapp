@@ -117,7 +117,7 @@ class _NavBarPageState extends State<NavBarPage> {
       body: tabs[_currentPageName],
       bottomNavigationBar: responsiveVisibility(context: context, phone: true, tablet: true, tabletLandscape: false, desktop: false) ? SafeArea(top: false, child: Container(
         height: 77.0,
-        margin: EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        margin: EdgeInsets.symmetric(horizontal: 0, vertical: 0),
         decoration: BoxDecoration(color: Color(0xFFEEEEEE), borderRadius: BorderRadius.circular(8.0), border: Border.all(color: Color(0xFFEEEEEE)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 0.0, offset: Offset(0, -0.0))]),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
 Expanded(child: InkWell(enableFeedback: false, onTap: () => safeSetState(() => _currentPageName = 'UserClone'), child: AnimatedContainer(duration: Duration(milliseconds: 50), margin: EdgeInsets.all(10.0), padding: EdgeInsets.all(0.0), decoration: BoxDecoration(color: (_currentPageName == 'UserClone' ? Color(0xFFFFC800) : Colors.transparent), borderRadius: BorderRadius.circular(8.0)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Container(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2), decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(16)), child: Icon(Icons.people, size: 26.0, color: (_currentPageName == 'UserClone' ? Color(0xFF000000) : Color(0xFF000000)))),]))),),

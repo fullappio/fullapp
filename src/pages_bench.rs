@@ -235,6 +235,20 @@ pub(crate) mod tests {
     /// Actions without what FlutterFlow can't generate (`diagnostics::generation_failures`, which blocks the export): a
     /// Conditional whose check is unset, a Navigate To a page that doesn't exist; taken out of the bench's copy, at any
     /// depth, each noted in `done` (tiny.json, « My App »: HomePage's empty check, Page2's navigation to page 0).
+    /// The Google families the bench's app gets in test_fonts/: Inter and Inter Tight, then each one its exported code
+    /// asks google_fonts for (`GoogleFonts.rubik(…)`, `GoogleFonts.getFont('Rubik', …)`). The canvas draws the same ones
+    /// with their files (`layout::text::app::set_test_families`).
+    pub fn bench_families(code: &str) -> Vec<&'static crate::text_engine::fonts::GoogleFamily> {
+        let mut wanted: Vec<&'static crate::text_engine::fonts::GoogleFamily> = ["Inter", "Inter Tight"].iter().filter_map(|f| crate::text_engine::fonts::google_family(f)).collect();
+        for fam in crate::text_engine::fonts::families() {
+            let called = code.contains(&format!("GoogleFonts.{}(", fam.method))
+                || code.contains(&format!("GoogleFonts.getFont('{}'", fam.family))
+                || code.contains(&format!("GoogleFonts.getFont(\"{}\"", fam.family));
+            if called && !wanted.iter().any(|w| w.family == fam.family) { wanted.push(fam); }
+        }
+        wanted
+    }
+
     fn without_ungeneratable(project: &Project, actions: &mut Vec<crate::model::Action>, owner: &str, done: &mut Vec<String>) {
         use crate::model::Action;
         actions.retain(|a| {
@@ -458,14 +472,7 @@ pub(crate) mod tests {
             // (`GoogleFonts.rubik(…)`, `GoogleFonts.getFont('Rubik', …)`): without its files, google_fonts (no network
             // in the bench) never ended `pendingFonts()` and every VocoStar page (Rubik) waited until its test's
             // 10 minutes ran out.
-            let mut wanted: Vec<&'static crate::text_engine::fonts::GoogleFamily> = ["Inter", "Inter Tight"].iter().filter_map(|f| crate::text_engine::fonts::google_family(f)).collect();
-            for fam in crate::text_engine::fonts::families() {
-                let called = keyed_code.contains(&format!("GoogleFonts.{}(", fam.method))
-                    || keyed_code.contains(&format!("GoogleFonts.getFont('{}'", fam.family))
-                    || keyed_code.contains(&format!("GoogleFonts.getFont(\"{}\"", fam.family));
-                if called && !wanted.iter().any(|w| w.family == fam.family) { wanted.push(fam); }
-            }
-            for fam in wanted {
+            for fam in bench_families(&keyed_code) {
                 let family = fam.family;
                 for file in fam.files {
                     let bytes = store.bytes(file).unwrap_or_else(|e| panic!("{family} {}: {e}", file.weight));
@@ -633,6 +640,8 @@ pub(crate) mod tests {
             crate::media::set_project_file(project_file(&name).as_deref());
             let (p, repaired) = keyed(&project);
             repairs.push((name.clone(), repaired));
+            let code: String = crate::codegen::all_files(&p).iter().filter(|f| f.path.ends_with(".dart")).map(|f| f.text.as_str()).collect();
+            crate::layout::text::app::set_test_families(bench_families(&code).iter().map(|f| f.family.to_string()).collect());
             let background = p.theme.color("Primary Background", false);
             for device_name in DEVICES {
                 let d = device(device_name);

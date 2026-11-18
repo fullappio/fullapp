@@ -93,14 +93,23 @@ impl Runtime {
         let mut r = Runtime::default();
         r.constants.insert("__random_seed".into(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos().to_string());
         for v in &p.app_state {
-            r.app_state.insert(v.name.clone(), v.default.clone());
+            r.app_state.insert(v.name.clone(), initial_value(v));
         }
-        for v in &p.constants { r.constants.insert(v.name.clone(), v.default.clone()); }
+        for v in &p.constants { r.constants.insert(v.name.clone(), initial_value(v)); }
         let environments=crate::project_settings::environments(p);
         let index=environments.iter().position(|n|n==crate::schema::env_name(&p.current_env)).unwrap_or(0);
         for value in &p.env_values {if !value.private {r.constants.insert(format!("env.{}",value.name),value.values.get(index).cloned().unwrap_or_default());}}
         r
     }
+}
+
+/// A variable's value before anything sets it, as the generated app starts it: its default, else for a number or a
+/// Boolean the type's zero (`int _userCredits = 0;`). The canvas had an empty text where the app shows « 0 » (VocoStar's
+/// Remaining Credits).
+pub fn initial_value(v: &crate::model::Variable) -> String {
+    use crate::model::VarType;
+    if !v.default.trim().is_empty() || v.is_list { return v.default.clone(); }
+    match v.ty { VarType::Integer => "0".into(), VarType::Double => "0.0".into(), VarType::Boolean => "false".into(), _ => v.default.clone() }
 }
 
 #[derive(Clone, Debug)]

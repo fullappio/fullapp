@@ -1498,7 +1498,7 @@ impl FlowApp {
         };
         let mut rt = Runtime::from_project(&self.project);
         for v in &self.project.app_state {
-            rt.app_state.insert(v.name.clone(), v.default.clone());
+            rt.app_state.insert(v.name.clone(), crate::render::initial_value(v));
         }
         let mut pv = Preview {
             rt,

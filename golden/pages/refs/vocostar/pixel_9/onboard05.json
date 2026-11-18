@@ -3,20 +3,20 @@
   "device": "Pixel 9",
   "page": "onboard05",
   "route": "Onboard05",
-  "missing_pictures": ["assets/images/logo_vocostar_e471449b8758a5ff.png"],
+  "missing_pictures": [],
   "errors": [],
   "overflows": [],
-  "absent": [1738,1743,1746],
+  "absent": [375,380,381,382,387],
   "repeated": [],
   "boxes": [
-    {"id": 1735, "kind": "Column", "rect": [0.0, 110.0, 411.0, 789.0]},
-    {"id": 1736, "kind": "ConditionalBuilder", "rect": [0.0, 110.0, 200.0, 200.0]},
-    {"id": 1737, "kind": "LottieAnimation", "rect": [0.0, 110.0, 200.0, 200.0]},
-    {"id": 1739, "kind": "ConditionalBuilder", "rect": [0.0, 310.0, 130.10794067382812, 26.0]},
-    {"id": 1740, "kind": "Text", "rect": [0.0, 310.0, 130.10794067382812, 26.0]},
-    {"id": 1744, "kind": "ConditionalBuilder", "rect": [0.0, 336.0, 200.0, 200.0]},
-    {"id": 1745, "kind": "LottieAnimation", "rect": [0.0, 336.0, 200.0, 200.0]},
-    {"id": 1747, "kind": "Column", "rect": [0.0, 536.0, 411.0, 363.0]},
-    {"id": 1748, "kind": "Button", "rect": [15.0, 824.0, 381.0, 60.0]}
+    {"id": 393, "kind": "Column", "rect": [0.0, 54.0, 411.0, 845.0]},
+    {"id": 378, "kind": "ConditionalBuilder", "rect": [0.0, 54.0, 411.0, 461.5]},
+    {"id": 374, "kind": "LottieAnimation", "rect": [0.0, 54.0, 411.0, 461.5]},
+    {"id": 385, "kind": "ConditionalBuilder", "rect": [140.34639739990234, 515.5, 130.3072052001953, 26.0]},
+    {"id": 379, "kind": "Text", "rect": [140.34639739990234, 515.5, 130.3072052001953, 26.0]},
+    {"id": 390, "kind": "ConditionalBuilder", "rect": [130.5, 541.5, 150.0, 30.0]},
+    {"id": 386, "kind": "LottieAnimation", "rect": [130.5, 541.5, 150.0, 30.0]},
+    {"id": 392, "kind": "Column", "rect": [0.0, 571.5, 411.0, 327.5]},
+    {"id": 391, "kind": "Button", "rect": [15.0, 824.0, 381.0, 60.0]}
   ]
 }
