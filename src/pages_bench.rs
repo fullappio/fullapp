@@ -119,6 +119,9 @@ pub(crate) mod tests {
     pub fn repaired(p: &mut Project) -> Vec<String> {
         let mut done = vec![];
         let project = p.clone();
+        for page in &mut p.pages {
+            without_ungeneratable(&project, &mut page.on_load, &format!("{} › On Page Load", page.name), &mut done);
+        }
         let mut fix = |owner: &str, n: &mut Node| {
             let name = format!("{owner} › {} #{}", n.kind.label(), n.id);
             if let Some(query) = &n.inspector.backend {
@@ -165,6 +168,9 @@ pub(crate) mod tests {
             for key in now {
                 done.push(format!("{name}: {key} no longer the current time (« {} » unset: it changes from run to run)", n.props.bindings[&key].name));
                 n.props.bindings.remove(&key);
+            }
+            for flow in &mut n.flows {
+                without_ungeneratable(&project, &mut flow.actions, &name, &mut done);
             }
             if !crate::icon_picker::known(n.props.icon()) {
                 done.push(format!("{name}: icon « {} », which doesn't exist, cleared", n.props.icon()));
@@ -224,6 +230,31 @@ pub(crate) mod tests {
         let left: Vec<String> = crate::diagnostics::export_groups(p).into_iter().flatten().collect();
         assert!(left.is_empty(), "{}: the bench can't repair {left:?}", p.name);
         done
+    }
+
+    /// Actions without what FlutterFlow can't generate (`diagnostics::generation_failures`, which blocks the export): a
+    /// Conditional whose check is unset, a Navigate To a page that doesn't exist; taken out of the bench's copy, at any
+    /// depth, each noted in `done` (tiny.json, « My App »: HomePage's empty check, Page2's navigation to page 0).
+    fn without_ungeneratable(project: &Project, actions: &mut Vec<crate::model::Action>, owner: &str, done: &mut Vec<String>) {
+        use crate::model::Action;
+        actions.retain(|a| {
+            let why = match a {
+                Action::Conditional { condition, else_ifs, .. } if condition.left.is_empty() || condition.extra.iter().any(|x| x.left.is_empty()) || else_ifs.iter().any(|e| e.condition.left.is_empty()) =>
+                    Some("Conditional whose check is unset"),
+                Action::NavigateTo { page } if project.page(*page).is_none() => Some("Navigate To a page that doesn't exist"),
+                Action::Do(c) if c.kind == "navigate_to" && !c.disabled && project.page(c.get("page").parse().unwrap_or(0)).is_none() => Some("Navigate To a page that doesn't exist"),
+                _ => None,
+            };
+            if let Some(why) = why { done.push(format!("{owner}: action removed ({why})")); }
+            why.is_none()
+        });
+        for a in actions.iter_mut() {
+            let mut b = 0;
+            while let Some(branch) = a.branch_mut(b) {
+                without_ungeneratable(project, branch, owner, done);
+                b += 1;
+            }
+        }
     }
 
     /// A node without the custom functions it calls (see [`repaired`]): a visibility condition from one is taken out
@@ -762,6 +793,18 @@ pub(crate) mod tests {
             });
         }
         found
+    }
+
+    /// What FlutterFlow can't generate (an unset Conditional check, a Navigate To a missing page) blocks the export
+    /// since the rules of 18/11; the bench's copy goes without it, noted (tiny.json, « My App »).
+    #[test]
+    fn the_bench_takes_out_actions_flutterflow_cant_generate() {
+        let (_, tiny) = projects().into_iter().find(|(name, _)| name == "tiny").unwrap();
+        let mut copy = tiny.clone();
+        let done = repaired(&mut copy);
+        assert!(done.iter().any(|d| d.contains("Conditional whose check is unset")), "{done:?}");
+        assert!(done.iter().any(|d| d.contains("Navigate To a page that doesn't exist")), "{done:?}");
+        assert!(crate::diagnostics::export_groups(&copy).into_iter().flatten().next().is_none());
     }
 
     #[test]
