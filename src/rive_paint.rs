@@ -34,6 +34,7 @@
 //! srcOver blends with what is inside the texture, not with the page under it.
 
 mod constraints;
+mod images;
 
 use crate::rive_file::Prop;
 use constraints::{st, stm};
@@ -151,6 +152,8 @@ pub struct Board {
     objects: Vec<Option<Obj>>,
     /// `artboard.animations`: the linear animations and state machines in file order.
     animations: Vec<Animation>,
+    /// The file's assets.
+    assets: Arc<images::Assets>,
 }
 
 #[derive(Clone)]
@@ -240,11 +243,27 @@ pub fn import(objects: Vec<crate::rive_file::Object>) -> Riv {
     let mut boards: Vec<Board> = vec![];
     // The latest importers of their kinds (the import stack keeps one per type).
     let (mut linear, mut keyed, mut keyed_prop): (Option<usize>, bool, bool) = (None, false, false);
+    let mut assets = images::Assets::default();
+    // The latest FileAssetImporter's asset (None for an asset already listed).
+    let mut asset: Option<Option<usize>> = None;
     for o in objects {
         let kind = o.kind;
         let props: HashMap<u64, Prop> = o.props.into_iter().collect();
+        match kind {
+            images::IMAGE_ASSET | images::FONT_ASSET | images::AUDIO_ASSET => {
+                asset = Some(assets.add(kind, props));
+                continue;
+            }
+            images::FILE_ASSET_CONTENTS => {
+                if let (Some(Some(i)), Some(Prop::Bytes(b))) = (asset, props.get(&212)) {
+                    assets.list[i].bytes = Some(b.clone());
+                }
+                continue;
+            }
+            _ => {}
+        }
         if kind == ARTBOARD {
-            boards.push(Board { name: String::new(), objects: vec![], animations: vec![] });
+            boards.push(Board { name: String::new(), objects: vec![], animations: vec![], assets: Arc::default() });
             (linear, keyed, keyed_prop) = (None, false, false);
         }
         let Some(board) = boards.last_mut() else { continue };
@@ -324,7 +343,9 @@ pub fn import(objects: Vec<crate::rive_file::Object>) -> Riv {
             _ => {}
         }
     }
+    let assets = Arc::new(assets);
     for b in &mut boards {
+        b.assets = assets.clone();
         for a in &mut b.animations {
             if let Animation::Linear(l) = a {
                 for k in &mut l.keyed {
@@ -1454,14 +1475,14 @@ impl<'a> Scene<'a> {
             }
         }
         for &d in &self.order {
-            if self.pose.kind(d) != Some(SHAPE) {
-                // Images, text and nested artboards aren't drawn.
-                continue;
-            }
             if self.collapsed[d] || self.pose.uint(d, 129, 0) & 1 != 0 || self.opacity[d] == 0.0 {
                 continue;
             }
-            self.draw_shape(canvas, d);
+            match self.pose.kind(d) {
+                Some(SHAPE) => self.draw_shape(canvas, d),
+                Some(IMAGE) => self.draw_image(canvas, d),
+                _ => {}
+            }
         }
     }
 
@@ -1788,7 +1809,8 @@ fn render(canvas: &skia_safe::Canvas, scene: &Scene, size: (f64, f64), fit: &str
 pub fn raster(riv: &Riv, spec: &Spec, elapsed: Option<f64>, size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
     let (board, controllers) = setup(riv, spec)?;
     let (scene, playing) = posed(board, &controllers, elapsed);
-    let info = ImageInfo::new((px.0 as i32, px.1 as i32), ColorType::RGBA8888, AlphaType::Premul, None);
+    // An sRGB surface, as the engine's: an image with another colour profile is converted as it is sampled.
+    let info = ImageInfo::new((px.0 as i32, px.1 as i32), ColorType::RGBA8888, AlphaType::Premul, Some(skia_safe::ColorSpace::new_srgb()));
     let mut surface = skia_safe::surfaces::raster(&info, None, None)?;
     let canvas = surface.canvas();
     canvas.clear(Color::TRANSPARENT);
@@ -1837,6 +1859,7 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, zoom: f32, source: &str,
     }
     let Some(riv) = parsed(source) else { return false };
     let Some((board, _)) = setup(&riv, spec) else { return false };
+    images::set_repaint(ctx);
     let clip = board.objects.first().and_then(|o| o.as_ref()).is_none_or(|o| bool_of(&o.props, 196, true));
     let ppp = ctx.pixels_per_point() as f64;
     let k = zoom as f64 * ppp;
@@ -1856,7 +1879,7 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, zoom: f32, source: &str,
     let mut hasher = DefaultHasher::new();
     (Arc::as_ptr(&riv) as usize, spec.artboard, spec.animations, spec.once, spec.autoplay, spec.fit, elapsed.map(f64::to_bits)).hash(&mut hasher);
     (k.to_bits(), off.0.to_bits(), off.1.to_bits(), size.0.to_bits(), size.1.to_bits(), w as usize, h as usize).hash(&mut hasher);
-    (ctx as *const egui::Context as usize).hash(&mut hasher);
+    (ctx as *const egui::Context as usize, images::generation()).hash(&mut hasher);
     let key = hasher.finish();
     let pass = ctx.cumulative_pass_nr();
     let mut playing = false;
@@ -1990,6 +2013,10 @@ mod tests {
             let d: Vec<u8> = a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).collect();
             diff += d.iter().map(|v| *v as u64).sum::<u64>();
             if d.iter().any(|v| *v > 16) {
+                if off < 3 && std::env::var_os("RIVE_DEBUG").is_some() {
+                    let i = (a.as_ptr() as usize - ours.as_ptr() as usize) / 4;
+                    eprintln!("  off at ({}, {}): ours {:?} ref {:?}", i % w, i / w, a, b);
+                }
                 off += 1;
             }
         }
