@@ -1,6 +1,7 @@
 //! The display list's layers drawn by Skia (conception § 3.7, "a Skia backend into a texture"): a transform, a rounded
-//! or oval clip, an opacity layer or a shader mask, with what is inside, painted the way Flutter's engine paints them
-//! (`TransformLayer`, `ClipRRectLayer` anti-aliased, `OpacityLayer` = `saveLayer` with an alpha, `ShaderMaskLayer`,
+//! or oval clip, an opacity layer, a shader mask, a blur or a colour filter, with what is inside, painted the way
+//! Flutter's engine paints them (`TransformLayer` with its perspective, `ClipRRectLayer` anti-aliased, `OpacityLayer` =
+//! `saveLayer` with an alpha, `ShaderMaskLayer`, `ImageFilterLayer` and `ColorFilterLayer` = `saveLayer` with the filter,
 //! `BoxDecoration`'s shadows blurred by sigma, the text by `ui.Paragraph.paint`), into an egui texture laid on the
 //! screen's pixels. Textures are kept by what was drawn (ops, zoom, sub-pixel position) and dropped after 120 frames
 //! unused, like the text's.
@@ -8,7 +9,7 @@
 use super::geom::Rect;
 use super::paint::{is_pop, is_push, Op};
 use super::text::TextLines;
-use super::tree::{apply, concat, BoxShadow, GradientKind, ShaderGradient, Transform};
+use super::tree::{apply3, concat3, to3, BoxShadow, GradientKind, MaskBlend, ShaderGradient};
 use crate::text_engine::skia::SkiaLines;
 use skia_safe::{
     AlphaType, BlendMode, BlurStyle, ClipOp, Color, ColorType, ImageInfo, MaskFilter, Matrix, Paint, Point, RRect, Shader, TileMode, Vector,
@@ -52,20 +53,22 @@ fn intersect(a: Rect, b: Rect) -> Rect {
     Rect::new(x0, y0, (a.right().min(b.right()) - x0).max(0.0), (a.bottom().min(b.bottom()) - y0).max(0.0))
 }
 
-/// The bounding box of `r` moved by `m`.
-fn moved(m: [f64; 6], r: Rect) -> Rect {
-    let pts = [(r.x, r.y), (r.right(), r.y), (r.x, r.bottom()), (r.right(), r.bottom())].map(|(x, y)| apply(m, super::geom::Offset::new(x, y)));
+/// The bounding box of `r` moved by `m` (row-major 3 × 3).
+fn moved(m: [f64; 9], r: Rect) -> Rect {
+    let pts = [(r.x, r.y), (r.right(), r.y), (r.x, r.bottom()), (r.right(), r.bottom())].map(|(x, y)| apply3(m, super::geom::Offset::new(x, y)));
     let (x0, y0) = pts.iter().fold((f64::INFINITY, f64::INFINITY), |a, p| (a.0.min(p.x), a.1.min(p.y)));
     let (x1, y1) = pts.iter().fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |a, p| (a.0.max(p.x), a.1.max(p.y)));
     Rect::new(x0, y0, x1 - x0, y1 - y0)
 }
 
-/// Where the ops may paint, in the root's dp.
+/// Where the ops may paint, in the root's dp (a blur spreads what is inside it by 3 σ).
 fn bounds(ops: &[Op]) -> Option<Rect> {
+    const IDENTITY: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
     let mut out = None;
-    let mut m = Transform::IDENTITY;
+    let mut m = IDENTITY;
     let mut clip: Option<Rect> = None;
-    let mut stack: Vec<([f64; 6], Option<Rect>)> = Vec::new();
+    let mut grow = 0.0;
+    let mut stack: Vec<([f64; 9], Option<Rect>, f64)> = Vec::new();
     for op in ops {
         let r = match op {
             Op::Shadow { rect, shadow, .. } => {
@@ -83,30 +86,42 @@ fn bounds(ops: &[Op]) -> Option<Rect> {
                 .and_then(|l| l.paint_bounds())
                 .map(|[x, y, w, h]| Rect::new(origin.x + x, origin.y + y, w, h)),
             Op::ClipPush(rect) | Op::ClipRRect { rect, .. } => {
-                stack.push((m, clip));
+                stack.push((m, clip, grow));
                 let c = moved(m, *rect);
                 clip = Some(clip.map_or(c, |k| intersect(k, c)));
                 None
             }
-            Op::OpacityPush(_) | Op::ShaderMaskPush { .. } => {
-                stack.push((m, clip));
+            Op::OpacityPush(_) | Op::ShaderMaskPush { .. } | Op::ColorMatrixPush(_) => {
+                stack.push((m, clip, grow));
+                None
+            }
+            Op::BlurPush { sigma_x, sigma_y } => {
+                stack.push((m, clip, grow));
+                grow += 3.0 * sigma_x.max(*sigma_y);
                 None
             }
             Op::TransformPush(t) => {
-                stack.push((m, clip));
-                m = concat(m, *t);
+                stack.push((m, clip, grow));
+                m = concat3(m, to3(*t));
+                None
+            }
+            Op::PerspectivePush(t) => {
+                stack.push((m, clip, grow));
+                m = concat3(m, *t);
                 None
             }
             op if is_pop(op) => {
-                if let Some((sm, sc)) = stack.pop() {
+                if let Some((sm, sc, sg)) = stack.pop() {
                     m = sm;
                     clip = sc;
+                    grow = sg;
                 }
                 None
             }
             _ => None,
         };
         if let Some(r) = r {
+            let r = Rect::new(r.x - grow, r.y - grow, r.w + 2.0 * grow, r.h + 2.0 * grow);
             let r = moved(m, r);
             let r = clip.map_or(r, |c| intersect(c, r));
             if r.w > 0.0 && r.h > 0.0 {
@@ -134,6 +149,7 @@ fn hash_gradient(h: &mut DefaultHasher, g: &ShaderGradient) {
     }
     g.colors.hash(h);
     g.stops.as_ref().map(|s| s.iter().map(|v| v.to_bits()).collect::<Vec<_>>()).hash(h);
+    g.transform.map(|t| (t.ratio.to_bits(), t.angle.to_bits(), t.scale.to_bits())).hash(h);
 }
 
 /// A fingerprint of what the ops draw (a paragraph by its address: the cache keeps it alive).
@@ -180,10 +196,14 @@ fn fingerprint(ops: &[Op], h: &mut DefaultHasher) {
             }
             Op::OpacityPush(o) => hash_f(h, *o),
             Op::TransformPush(m) => m.map(f64::to_bits).hash(h),
-            Op::ShaderMaskPush { rect, gradient } => {
+            Op::PerspectivePush(m) => m.map(f64::to_bits).hash(h),
+            Op::ShaderMaskPush { rect, gradient, blend } => {
                 hash_rect(h, rect);
                 hash_gradient(h, gradient);
+                blend.hash(h);
             }
+            Op::BlurPush { sigma_x, sigma_y } => (sigma_x.to_bits(), sigma_y.to_bits()).hash(h),
+            Op::ColorMatrixPush(m) => m.map(f64::to_bits).hash(h),
             _ => {}
         }
     }
@@ -222,13 +242,18 @@ fn within(a: super::geom::Alignment, r: &Rect) -> Point {
     Point::new((r.x + (a.x + 1.0) / 2.0 * r.w) as f32, (r.y + (a.y + 1.0) / 2.0 * r.h) as f32)
 }
 
-/// `LinearGradient.createShader(rect)` / `RadialGradient.createShader(rect)` (clamped, stops even when unset).
+/// `LinearGradient.createShader(rect)` / `RadialGradient.createShader(rect)` (clamped, stops even when unset), its
+/// `transform` (made for the box at the origin) as the shader's local matrix, moved to the box.
 pub(super) fn shader(g: &ShaderGradient, r: &Rect) -> Option<Shader> {
     let colors: Vec<Color> = g.colors.iter().map(|c| Color::new(*c)).collect();
     let stops: Option<Vec<f32>> = g.stops.as_ref().map(|s| s.iter().map(|v| *v as f32).collect());
+    let local = g.transform.map(|sweep| {
+        let t = concat3([1.0, 0.0, r.x, 0.0, 1.0, r.y, 0.0, 0.0, 1.0], concat3(to3(sweep.matrix(r.w, r.h)), [1.0, 0.0, -r.x, 0.0, 1.0, -r.y, 0.0, 0.0, 1.0]));
+        sk_matrix(t)
+    });
     match g.kind {
         GradientKind::Linear { begin, end } => {
-            Shader::linear_gradient((within(begin, r), within(end, r)), colors.as_slice(), stops.as_deref(), TileMode::Clamp, None, None)
+            Shader::linear_gradient((within(begin, r), within(end, r)), colors.as_slice(), stops.as_deref(), TileMode::Clamp, None, local.as_ref())
         }
         GradientKind::Radial { center, radius } => Shader::radial_gradient(
             within(center, r),
@@ -237,9 +262,15 @@ pub(super) fn shader(g: &ShaderGradient, r: &Rect) -> Option<Shader> {
             stops.as_deref(),
             TileMode::Clamp,
             None,
-            None,
+            local.as_ref(),
         ),
     }
+}
+
+/// A row-major 3 × 3 matrix as Skia's.
+fn sk_matrix(m: [f64; 9]) -> Matrix {
+    let m = m.map(|v| v as f32);
+    Matrix::new_all(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8])
 }
 
 /// `ui.Path` as Skia's.
@@ -315,7 +346,7 @@ fn sk_paint(paint: &super::sketch::SketchPaint) -> Paint {
 
 /// Paints the ops on a canvas whose units are the root's dp.
 pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op]) {
-    let mut masks: Vec<(Rect, ShaderGradient)> = Vec::new();
+    let mut masks: Vec<(Rect, ShaderGradient, MaskBlend)> = Vec::new();
     for op in ops {
         match op {
             Op::Shadow { rect, radius, circle, shadow } => {
@@ -335,6 +366,7 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op]) {
                     kind: GradientKind::Linear { begin: super::geom::Alignment::TOP_CENTER, end: super::geom::Alignment::BOTTOM_CENTER },
                     colors: colors.clone(),
                     stops: None,
+                    transform: None,
                 };
                 let mut p = color_paint(0xFF00_0000);
                 p.set_shader(shader(&g, rect));
@@ -405,23 +437,45 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op]) {
             }
             Op::TransformPush(m) => {
                 canvas.save();
-                let [a, b, c, d, e, f] = m.map(|v| v as f32);
-                canvas.concat(&Matrix::new_all(a, c, e, b, d, f, 0.0, 0.0, 1.0));
+                canvas.concat(&sk_matrix(to3(*m)));
             }
-            Op::ShaderMaskPush { rect, gradient } => {
+            Op::PerspectivePush(m) => {
+                canvas.save();
+                canvas.concat(&sk_matrix(*m));
+            }
+            Op::ShaderMaskPush { rect, gradient, blend } => {
                 canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default());
-                masks.push((*rect, gradient.clone()));
+                masks.push((*rect, gradient.clone(), *blend));
             }
             Op::ShaderMaskPop => {
-                if let Some((rect, g)) = masks.pop() {
+                if let Some((rect, g, blend)) = masks.pop() {
                     let mut p = Paint::default();
                     p.set_shader(shader(&g, &rect));
-                    p.set_blend_mode(BlendMode::Modulate);
+                    p.set_blend_mode(match blend {
+                        MaskBlend::Modulate => BlendMode::Modulate,
+                        MaskBlend::SrcATop => BlendMode::SrcATop,
+                    });
                     canvas.draw_rect(sk_rect(&rect), &p);
                 }
                 canvas.restore();
             }
-            Op::ClipPop | Op::OpacityPop | Op::TransformPop => {
+            Op::BlurPush { sigma_x, sigma_y } => {
+                // `ImageFilterLayer`: the blur's sigmas are the layer's (dp), mapped by the canvas's scale.
+                let mut p = Paint::default();
+                p.set_image_filter(skia_safe::image_filters::blur((*sigma_x as f32, *sigma_y as f32), TileMode::Decal, None, None));
+                canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default().paint(&p));
+            }
+            Op::ColorMatrixPush(m) => {
+                // `ColorFilter.matrix`: Flutter's offsets are in 0…255, Skia's in 0…1 (color_filter.cc).
+                let mut a = m.map(|v| v as f32);
+                for k in [4, 9, 14, 19] {
+                    a[k] /= 255.0;
+                }
+                let mut p = Paint::default();
+                p.set_color_filter(skia_safe::color_filters::matrix_row_major(&a, None));
+                canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default().paint(&p));
+            }
+            Op::ClipPop | Op::OpacityPop | Op::TransformPop | Op::FilterPop => {
                 canvas.restore();
             }
             _ => {}

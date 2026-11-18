@@ -1798,8 +1798,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                     }
                 }
             }
-            // Allowed Swipe Direction, Swipe Threshold (a percentage of the card's width) and Loop:
-            // without it the stack ends once every card has gone.
+            // Allowed Swipe Direction, Swipe Threshold (the share of the card's width a drag must pass, as exported:
+            // `drag.distance > w * threshold`) and Loop: without it the stack ends once every card has gone. The
+            // drag moves and turns the top card (`widgets::swipeable_stack::build`).
             Kind::SwipeableStack => {
                 use crate::widget_specs as ws;
                 let n = node.children.len().max(1);
@@ -1813,7 +1814,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 }
                 if resp.drag_stopped() {
                     let width = (pl.rect.width() - 2.0 * crate::extra::SWIPE_PAD_X * s) / s;
-                    let threshold = ws::opt(p, k, "threshold").map(|t| t / 100.0).unwrap_or(crate::extra::SWIPE_THRESHOLD);
+                    let threshold = ws::opt(p, k, "threshold").map(|t| (t * 100.0).round() / 100.0).unwrap_or(crate::extra::SWIPE_THRESHOLD);
                     if !ended && vec2(v.num.unwrap_or(0.0), v.drag_y).length() > width * threshold {
                         v.sel = Some(v.sel.unwrap_or(0) + 1);
                         changed = true;

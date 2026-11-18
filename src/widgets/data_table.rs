@@ -661,6 +661,55 @@ const OUTLINE_VARIANT: u32 = 0xFFCA_C4D0;
 const M3_PRIMARY: u32 = 0xFF67_50A4;
 const M3_ON_PRIMARY: u32 = 0xFFFF_FFFF;
 
+/// `CircularProgressIndicator()` of Material 3 (`year2023`, indeterminate): `Semantics › ConstrainedBox(minWidth: 36,
+/// minHeight: 36) › CustomPaint` whose `_CircularProgressIndicatorPainter` strokes an arc of `colorScheme.primary`, 4 dp
+/// wide, centred on the box's edge, square caps, from `−π/2 + tail · 3π/2 + rotation · 2π + offset · π/2` over `max(head ·
+/// 3π/2 − tail · 3π/2, 0.001)`; head, tail, offset and rotation are the tweens of its 1333 × 2222 ms controller,
+/// repeating from the editor's clock in the preview. At rest it is where the app is once `pumpAndSettle` gives up on
+/// it (T6): 10 minutes of 100 ms frames, the frame at 600 100 ms.
+fn circular_progress(cx: &mut crate::layout::BuildCx) -> crate::layout::BoxId {
+    use crate::layout::build::Special;
+    use crate::layout::geom::{Constraints, Rect};
+    use crate::layout::prim::LeafRule;
+    use crate::layout::sketch::{self, Cap, Path, SketchPaint};
+    use std::f64::consts::PI;
+    let ms = if cx.time > 0.0 { cx.time * 1000.0 } else { 600_100.0 };
+    if cx.time > 0.0 {
+        cx.ctx.request_repaint();
+    }
+    let t = (ms / (1333.0 * 2222.0)).fract();
+    // `SawTooth(count)`, `Interval(begin, end, curve: Curves.fastOutSlowIn)`.
+    let saw = |count: f64| (t * count).fract();
+    let interval = |v: f64, begin: f64, end: f64| if v <= begin { 0.0 } else if v >= end { 1.0 } else { fast_out_slow_in((v - begin) / (end - begin)) };
+    let path = saw(2222.0);
+    let (head, tail, offset, rotation) = (interval(path, 0.0, 0.5), interval(path, 0.5, 1.0), path, saw(1333.0));
+    let start = -PI / 2.0 + tail * 1.5 * PI + rotation * 2.0 * PI + offset * 0.5 * PI;
+    let sweep = (head * 1.5 * PI - tail * 1.5 * PI).max(0.001);
+    let paint = crate::layout::compose::leaf(&mut cx.tree, LeafRule::Smallest);
+    cx.tree.node_mut(paint).origin.flutter = "CustomPaint";
+    cx.special.insert(paint, Special::Sketch(std::rc::Rc::new(move |rect: Rect| {
+        let mut arc = Path::new();
+        arc.add_arc(rect, start, sweep);
+        vec![sketch::path(arc, SketchPaint::stroke(M3_PRIMARY, 4.0, Cap::Square))]
+    })));
+    let b = crate::layout::compose::constrained_box(&mut cx.tree, Constraints { min_w: 36.0, max_w: f64::INFINITY, min_h: 36.0, max_h: f64::INFINITY }, Some(paint));
+    crate::layout::compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(b), "Semantics")
+}
+
+/// `Curves.fastOutSlowIn` (`Cubic(0.4, 0.0, 0.2, 1.0)`), solved as `Cubic.transform` does (bisection on x to 0.001).
+fn fast_out_slow_in(t: f64) -> f64 {
+    let bezier = |a: f64, b: f64, m: f64| 3.0 * a * (1.0 - m) * (1.0 - m) * m + 3.0 * b * (1.0 - m) * m * m + m * m * m;
+    let (mut lo, mut hi) = (0.0, 1.0);
+    loop {
+        let mid = (lo + hi) / 2.0;
+        let x = bezier(0.4, 0.2, mid);
+        if (t - x).abs() < 0.001 {
+            return bezier(0.0, 1.0, mid);
+        }
+        if x < t { lo = mid } else { hi = mid }
+    }
+}
+
 /// A `Checkbox(value:, tristate:)` of Material 3 at rest in the `CheckboxThemeData` FlutterFlowDataTable gives the
 /// table (flutter_flow_data_table.dart: fill colours, check colour, a 2 dp side): `CustomPaint(size: 48 × 48)` (padded
 /// on a phone), its `_CheckboxPainter` drawing the 18 dp box (`RoundedRectangleBorder(radius 2)`) centred, the box
@@ -796,7 +845,11 @@ impl crate::layout::prim::LayoutHook for Table2Widths {
 ///   a `Stack` holding the row by its right side.
 ///
 /// The rows are the page's (`rowsPerPage` 10, the page the preview shows: `RtVal.sel`), from the list of Generate
-/// Dynamic Children, else `List.generate(numRows ?? UI Builder rows)`.
+/// Dynamic Children, else `List.generate(numRows ?? UI Builder rows)`. When Number of Rows counts more rows than the
+/// list has, the first row of the page past the list is `_getProgressIndicatorRowFor` (`_getRows`, `getRow` null): a
+/// `CircularProgressIndicator` in each column (none is numeric), without the rows' colour, its checkbox unchecked
+/// (disabled, drawn as an unselected one: the table's checkbox theme ignores the state); the rows after it aren't
+/// built.
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose::{self, ContainerSpec};
     use crate::layout::geom::{Alignment, Axis, Constraints, Edges};
@@ -849,6 +902,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let page = crate::layout::forms::rt_val(cx, n).and_then(|v| v.sel).unwrap_or(0) % pages;
     let first_row = page * rows_per_page;
     let shown: Vec<usize> = (first_row..(first_row + rows_per_page).min(row_count).min(data)).collect();
+    let progress = Some(first_row.max(data)).filter(|at| *at < (first_row + rows_per_page).min(row_count));
+    // `displayCheckboxColumn`: a row of data can be selected (the progress row has no `onSelectChanged`).
     let selectable = t.selectable && !shown.is_empty();
     let margin = 24.0;
     let spacing = t.column_spacing as f64;
@@ -920,7 +975,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let heading_table = table(cx, display_columns, heading, widths.clone(), vec![CellAlign::Top; display_columns], vec![heading_decoration], Some(border));
     let heading_scroll = compose::scroll_view(&mut cx.tree, Axis::Horizontal, 0.0, Some(heading_table));
     // The rows.
-    let body = if shown.is_empty() {
+    let body = if shown.is_empty() && progress.is_none() {
         let empty = compose::sized_box(&mut cx.tree, None, None, None);
         let empty = compose::expanded(&mut cx.tree, 1, empty);
         compose::flex(&mut cx.tree, FlexSpec { direction: Axis::Vertical, ..FlexSpec::default() }, &[heading_scroll, empty])
@@ -957,8 +1012,26 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
             let divider = (!t.hide_default_dividers).then(|| Border { bottom: BorderSide::solid(1.0, OUTLINE_VARIANT), ..Border::default() });
             decorations.push(Some(Decoration { color: Some(if index % 2 == 0 { row_color } else { alternate }), border: divider, ..Decoration::default() }));
         }
+        if progress.is_some() {
+            if selectable {
+                row_cells.push(checkbox_cell(cx, Some(false), row_h));
+            }
+            for i in 0..columns {
+                let ring = circular_progress(cx);
+                row_cells.push(compose::container(&mut cx.tree, ContainerSpec {
+                    alignment: Some(Alignment::new(-1.0, 0.0)),
+                    padding: Some(padding(i)),
+                    constraints: Some(Constraints { min_w: 0.0, max_w: f64::INFINITY, min_h: row_h, max_h: row_h }),
+                    child: Some(ring),
+                    ..ContainerSpec::default()
+                }));
+            }
+            let divider = (!t.hide_default_dividers).then(|| Border { bottom: BorderSide::solid(1.0, OUTLINE_VARIANT), ..Border::default() });
+            decorations.push(Some(Decoration { color: None, border: divider, ..Decoration::default() }));
+        }
+        let row_total = shown.len() + usize::from(progress.is_some());
         let core_border = TableBorder { top: None, ..border };
-        let core = table(cx, display_columns, row_cells, widths, vec![CellAlign::Top; display_columns * shown.len()], decorations, Some(core_border));
+        let core = table(cx, display_columns, row_cells, widths, vec![CellAlign::Top; display_columns * row_total], decorations, Some(core_border));
         let core = compose::scroll_view(&mut cx.tree, Axis::Horizontal, 0.0, Some(core));
         let core = compose::scroll_view(&mut cx.tree, Axis::Vertical, 0.0, Some(core));
         let core = compose::proxy(&mut cx.tree, Paint::None, Some(core), "Scrollbar");
@@ -1163,6 +1236,50 @@ mod tests {
         assert!(crate::layout::diagnose(&p).is_empty(), "{:?}", crate::layout::diagnose(&p));
         p.pages[0].root.children[0].props.flex = 0;
         assert!(crate::layout::diagnose(&p).iter().any(|(_, _, m)| m.contains("non-zero flex but incoming height constraints are unbounded")));
+    }
+
+    /// Number of Rows above the list's length: the page's first row past the list is data_table_2's progress row (a
+    /// CircularProgressIndicator, 36 × 36, in each column, without the rows' colour), the rows after it are left out;
+    /// a page wholly past the list has only it, and no checkbox column.
+    #[test]
+    fn rows_past_the_list_show_the_progress_row() {
+        use crate::layout::{wrap, BuildCx, Constraints, Edges, Media, Mode, Platform, Size};
+        let mut p = Project::blank("Tables");
+        let mut items = crate::model::Variable::new("items", crate::model::VarType::String, "[\"a\",\"b\",\"c\"]");
+        items.is_list = true;
+        p.app_state.push(items);
+        let mut table = Node::new(Kind::PaginatedDataTable);
+        table.id = 8800;
+        let mut value = crate::bindings::Binding::new(crate::bindings::Source::AppState, "items");
+        value.ty = Some(crate::model::VarType::String);
+        table.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+        table.props.data_table_mut().table_height = Some(400.0);
+        table.props.flex = 0;
+        p.pages[0].root.children.push(table);
+        // The rings, the CustomPaints' sizes, and the checkboxes, on a page.
+        let built = |p: &Project, page: Option<usize>| {
+            let mut rt = crate::canvas::editor_runtime(p);
+            if let Some(page) = page {
+                rt.vals.insert(8800, crate::render::RtVal { sel: Some(page), ..Default::default() });
+            }
+            let engine = crate::layout::text::fixed::FixedTextEngine;
+            let media = Media { size: Size::new(600.0, 800.0), padding: Edges::ZERO, text_scale: 1.0 };
+            let mut cx = BuildCx::new(p, &rt, media, Platform::Android, Mode::Exact, false, &engine, egui::Context::default());
+            let root = wrap::node(&mut cx, &p.pages[0].root, false).unwrap();
+            crate::layout::layout_root(&mut cx.tree, root, Constraints::loose(Size::new(600.0, 800.0)));
+            let rings: Vec<Size> = cx.tree.nodes.iter().filter(|b| b.origin.flutter == "CustomPaint").map(|b| b.size).collect();
+            let checkboxes = cx.tree.nodes.iter().filter(|b| b.origin.flutter == "Checkbox").count();
+            (rings, checkboxes)
+        };
+        assert_eq!(built(&p, None).0, vec![]);
+        p.pages[0].root.children[0].props.data_table_mut().num_rows = Some(25);
+        let (rings, _) = built(&p, None);
+        assert_eq!(rings, vec![Size::new(36.0, 36.0); 3]);
+        // The second page (rows 10 to 19) is past the list: the progress row alone; selectable, no checkbox column.
+        p.pages[0].root.children[0].props.data_table_mut().selectable = true;
+        assert_eq!(built(&p, Some(1)), (vec![Size::new(36.0, 36.0); 3], 0));
+        // On the first page the data rows have their checkboxes, the progress row its own (and the heading's).
+        assert_eq!(built(&p, Some(0)).1, 5);
     }
 
     #[test]

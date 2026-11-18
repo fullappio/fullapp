@@ -96,6 +96,16 @@ Future<void> render(WidgetTester tester, T6Case c) async {
   }
 }
 
+/// `pumpAndSettle`; a page whose animation never ends (data_table_2's progress row: an indeterminate
+/// CircularProgressIndicator) is taken as it is when it times out.
+Future<void> _settle(WidgetTester tester) async {
+  try {
+    await tester.pumpAndSettle();
+  } on FlutterError catch (e) {
+    if (!e.message.contains('pumpAndSettle timed out')) rethrow;
+  }
+}
+
 Future<void> _render(WidgetTester tester, T6Case c) async {
   final key = GlobalKey();
   // As the generated main.dart shows a page: its app state, the light theme.
@@ -111,7 +121,7 @@ Future<void> _render(WidgetTester tester, T6Case c) async {
     ),
   ));
   await tester.runAsync(() => GoogleFonts.pendingFonts());
-  await tester.pumpAndSettle();
+  await _settle(tester);
   // Pictures (Image.asset) decode outside the test's fake async zone: wait for them, so that each image has its
   // own size as in the running app once loaded (a case without pictures is left as it is).
   final images = find.byType(Image).evaluate().toList();
@@ -123,7 +133,7 @@ Future<void> _render(WidgetTester tester, T6Case c) async {
         });
       }
     });
-    await tester.pumpAndSettle();
+    await _settle(tester);
   }
   // At the device pixel ratio (a Finder would be captured at 1.0, in logical pixels).
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));

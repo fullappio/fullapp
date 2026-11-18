@@ -15,6 +15,8 @@ class FFAnimatedWidget extends StatefulWidget {
 class _FFAnimatedWidgetState extends State<FFAnimatedWidget> with TickerProviderStateMixin {
   late final List<AnimationController> _controllers = [AnimationController(vsync:this), AnimationController(vsync:this)];
   late final void Function(String) _handler = _action;
+  // FlutterFlow's animateOnActionTrigger: without Apply Initial State, the plain widget until the first trigger.
+  bool _triggered = false;
   @override void initState() { super.initState(); (_ffAnimationHandlers[widget.id] ??= {}).add(_handler); }
   @override void didUpdateWidget(FFAnimatedWidget old) {
     super.didUpdateWidget(old);
@@ -24,6 +26,7 @@ class _FFAnimatedWidgetState extends State<FFAnimatedWidget> with TickerProvider
   void _action(String action) {
     final c = _controllers[1];
     if (action == 'Reset') { c.reset(); return; }
+    if (!_triggered) setState(() => _triggered = true);
     c.forward(from:0);
     final options = widget.options[1] as Map;
     if (options['looping'] == true) c.repeat(reverse:options['reverse'] == true);
@@ -72,6 +75,7 @@ class _FFAnimatedWidgetState extends State<FFAnimatedWidget> with TickerProvider
       final effects = widget.effects.where((e) => e['trigger'] == trigger).toList();
       if (effects.isEmpty) continue;
       final options = widget.options[trigger] as Map; final c = _controllers[trigger];
+      if (trigger == 1 && options['apply_initial'] == false && !_triggered) continue;
       child = Animate(controller:c, autoPlay:trigger == 0, effects:effects.map(_effect).toList(), child:child,
         onPlay:(c) { if (options['looping'] == true) c.repeat(reverse:options['reverse'] == true); },
         onComplete:(c) { if (options['reverse'] == true && options['looping'] != true) c.reverse(); });
