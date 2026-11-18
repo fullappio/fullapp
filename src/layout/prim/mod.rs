@@ -176,7 +176,17 @@ pub fn layout(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
         n.text = None;
         n.scroll_extent = 0.0;
     }
+    // `BoxConstraints.debugAssertIsValid` when `RenderObject.layout` gets them: the first error Flutter reports for a
+    // box made as wide (high) as an unbounded parent (an FFButtonWidget of width double.infinity in a Row, medica).
+    let forcing = c.min_w.is_infinite() || c.min_h.is_infinite();
+    if forcing && t.forcing_infinite == 0 {
+        let axis = if c.min_w.is_infinite() { "width" } else { "height" };
+        report(t, id, format!("BoxConstraints forces an infinite {axis}.\nThese invalid constraints were provided to {}'s layout() function by the following function, which probably computed the invalid constraints in question: {c}",
+            t.nodes[id.index()].prim.flutter_name()));
+    }
+    t.forcing_infinite += forcing as usize;
     let size = perform(t, id, c, false);
+    t.forcing_infinite -= forcing as usize;
     let size = finish(t, id, c, size, true);
     let n = &mut t.nodes[id.index()];
     n.constraints = Some(c);

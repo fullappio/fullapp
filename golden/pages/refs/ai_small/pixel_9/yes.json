@@ -1,0 +1,20 @@
+{
+  "project": "ai_small",
+  "device": "Pixel 9",
+  "page": "yes",
+  "route": "Yes",
+  "missing_pictures": ["assets/images/zlvlxrae_r_a44y_q_i_k_zg_z_t_bff51bbaec930ebc_a1f3c779fabf369c.png"],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 56009, "kind": "Column", "rect": [0.0, 54.0, 411.0, 845.0]},
+    {"id": 56003, "kind": "Text", "rect": [24.0, 134.0, 363.0, 40.0]},
+    {"id": 56004, "kind": "Text", "rect": [24.0, 190.0, 363.0, 20.0]},
+    {"id": 56005, "kind": "TextField", "rect": [24.0, 226.0, 363.0, 53.0]},
+    {"id": 56006, "kind": "TextField", "rect": [24.0, 295.0, 363.0, 53.0]},
+    {"id": 56007, "kind": "Button", "rect": [24.0, 364.0, 363.0, 48.0]},
+    {"id": 56008, "kind": "Text", "rect": [24.0, 428.0, 363.0, 20.0]}
+  ]
+}

@@ -141,6 +141,17 @@ pub fn safe_insets(d: &Device) -> Option<(f32, f32)> {
     })
 }
 
+/// The system's top and bottom insets on a device as the canvas shows them (dp): the preset's safe area in portrait
+/// ([`safe_insets`]), else the older estimates (54 under a Dynamic Island, 32 on another phone, 24 on a tablet; 20 at
+/// the bottom of a phone). The page bench gives Flutter the same (`MediaQuery.padding`, golden/pages/).
+pub fn system_insets(d: &Device, portrait: bool) -> (f32, f32) {
+    let phone = d.kind == DeviceKind::Phone;
+    let preset = safe_insets(d).filter(|_| portrait);
+    let top = preset.map(|p| p.0).unwrap_or(if phone { if d.island { 54.0 } else { 32.0 } } else if d.kind == DeviceKind::Tablet { 24.0 } else { 0.0 });
+    let bottom = if phone { preset.map(|p| p.1).unwrap_or(20.0) } else { 0.0 };
+    (top, bottom)
+}
+
 pub fn device_size(d: &Device, landscape: bool) -> Vec2 {
     if landscape && d.kind != DeviceKind::Desktop {
         vec2(d.h, d.w)
@@ -205,6 +216,8 @@ pub struct ScreenOut {
     /// The T6 rows of the body's boxes (crate::layout::dump) and Flutter's constraint errors met laying it out.
     pub rows: Vec<crate::layout::dump::Row>,
     pub errors: Vec<crate::layout::LayoutError>,
+    /// Flutter's overflow reports for the body (`layout::dump::overflows`).
+    pub overflows: Vec<String>,
     /// The parts a tap of the preview acts on (`RootOut::hits`: a calendar's days, a paginated table's page buttons).
     pub hits: Vec<(u64, i64, Rect)>,
 }
@@ -238,7 +251,7 @@ pub struct ScreenArgs<'a> {
 /// Paint one app screen (a page, or a component on its own) into `screen`.
 pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut {
     let s = a.s;
-    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, rows: vec![], errors: vec![], hits: vec![] };
+    let mut out = ScreenOut { placed: vec![], body: Rect::NOTHING, content_h: 0.0, back_button: None, nav: vec![], fab: None, app_bar: None, drawer_button: None, end_drawer_button: None, rows: vec![], errors: vec![], overflows: vec![], hits: vec![] };
     let theme_color = |n: &str| crate::render::c32(a.project.theme.color(n, a.dark));
     let resolve = |c: &ColorRef| match c {
         ColorRef::Theme(n) => theme_color(n),
@@ -271,8 +284,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     // estimates. Its safe-area toggle keeps it without the frame: rubriques capture
     // calendar-0.png (frame off, safe area on) shows a 110 dp app bar = 54 + 56.
     let portrait = a.viewport.y >= a.viewport.x;
-    let preset = safe_insets(a.device).filter(|_| portrait);
-    let system_top = preset.map(|p| p.0).unwrap_or(if phone { if a.device.island { 54.0 } else { 32.0 } } else if a.device.kind == DeviceKind::Tablet { 24.0 } else { 0.0 });
+    let (system_top, system_bottom) = system_insets(a.device, portrait);
     let keeps_inset = show_status || a.chrome.is_some_and(|chrome| chrome.safe_area);
     let status_h = if keeps_inset { system_top } else { 0.0 } * s;
     let safe_edges = if a.chrome.is_some_and(|chrome| !chrome.safe_area) { SafeAreaEdges::all(false) }
@@ -429,8 +441,8 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     } else if nav_pages.len() >= 2 {
         // The bottom inset only with the safe area (the original's canvas with it off, VocoStar
         // UserVocals capture: the bar reaches the bottom edge).
-        let inset = if !safe_edges.bottom { 0.0 } else if phone { preset.map(|p| p.1).unwrap_or(20.0) } else { 4.0 };
-        let h = (crate::settings_visual::number(a.project, "navbar.height", 60.0, 48.0, 120.0) + inset) * s;
+        let inset = if !safe_edges.bottom { 0.0 } else if phone { system_bottom } else { 4.0 };
+        let h = (crate::settings_visual::nav_bar_height(a.project) + inset) * s;
         let bar = Rect::from_min_max(pos2(screen.left(), screen.bottom() - h), screen.max);
         let mut r = CornerRadius::ZERO;
         r.sw = rad.min(255.0) as u8;
@@ -444,7 +456,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
     if phone && safe_edges.bottom && nav_pages.len() < 2 {
         // The preset's bottom inset: 24 dp on the Pixel 9, where calendar-0.png (safe area on)
         // stops the page 24 dp above the bottom edge.
-        bottom -= preset.map(|p| p.1).unwrap_or(20.0) * s;
+        bottom -= system_bottom * s;
     }
 
     // Body
@@ -491,6 +503,7 @@ pub fn draw_screen(painter: &Painter, screen: Rect, a: &ScreenArgs) -> ScreenOut
         out.placed = root_out.placed;
         out.rows = root_out.rows;
         out.errors = root_out.errors;
+        out.overflows = root_out.overflows;
         out.hits = root_out.hits;
     }
 

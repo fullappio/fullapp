@@ -28,6 +28,8 @@ pub struct RootOut {
     pub placed: Vec<Placed>,
     pub rows: Vec<super::dump::Row>,
     pub errors: Vec<LayoutError>,
+    /// Flutter's overflow reports for what this layout painted (`dump::overflows`; none when it only measures).
+    pub overflows: Vec<String>,
     /// The tap regions of the preview (`BuildCx::hits`) on the screen, cut to the scroll views around them.
     pub hits: Vec<(u64, i64, egui::Rect)>,
 }
@@ -64,8 +66,10 @@ pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
     };
     let s = r.s;
     let placed = super::paint::placed(&cx, a.origin, s, a.depth);
+    let mut overflows = vec![];
     if a.paint {
         let list = super::paint::display_list(&cx, top);
+        overflows = super::dump::overflows(&list);
         super::paint::paint_egui(&list, r, a.origin);
     }
     let offset = egui::vec2((a.origin.x - a.screen.x) / s, (a.origin.y - a.screen.y) / s);
@@ -79,7 +83,7 @@ pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
         let rect = egui::Rect::from_min_size(a.origin + egui::vec2(r.x as f32 * s, r.y as f32 * s), egui::vec2(r.w as f32 * s, r.h as f32 * s));
         (*node, *value, rect)
     }).collect();
-    RootOut { size, placed, rows, errors: cx.tree.errors.clone(), hits }
+    RootOut { size, placed, rows, errors: cx.tree.errors.clone(), overflows, hits }
 }
 
 /// A font downloaded in the background asks this context for a frame when it lands (`text_engine::fonts`).

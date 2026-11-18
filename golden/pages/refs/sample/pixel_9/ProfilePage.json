@@ -1,0 +1,21 @@
+{
+  "project": "sample",
+  "device": "Pixel 9",
+  "page": "ProfilePage",
+  "route": "ProfilePage",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 263, "kind": "Column", "rect": [0.0, 110.0, 411.0, 733.0]},
+    {"id": 256, "kind": "CircleImage", "rect": [157.5, 134.0, 96.0, 96.0]},
+    {"id": 257, "kind": "Text", "rect": [156.640625, 242.0, 97.71875, 34.0]},
+    {"id": 258, "kind": "Text", "rect": [139.69570922851562, 288.0, 131.60858154296875, 20.0]},
+    {"id": 259, "kind": "Divider", "rect": [16.0, 320.0, 379.0, 16.0]},
+    {"id": 260, "kind": "ListTile", "rect": [16.0, 348.0, 379.0, 72.0]},
+    {"id": 261, "kind": "ListTile", "rect": [16.0, 432.0, 379.0, 72.0]},
+    {"id": 262, "kind": "ListTile", "rect": [16.0, 516.0, 379.0, 56.0]}
+  ]
+}

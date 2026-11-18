@@ -12,7 +12,8 @@ BUDGET_GO=${BUDGET_GO:-15}
 taille() { du -sh "$@" 2>/dev/null || true; }
 
 if [[ "${1:-}" != "--voir" ]]; then
-  rm -rf target/debug/incremental target/release/incremental target/t6_* target/t6
+  # Les sorties des bancs : T6 (target/t6*) et le banc des pages (target/pages : ses apps, refaites par golden/pages/run.sh).
+  rm -rf target/debug/incremental target/release/incremental target/t6_* target/t6 target/pages
   git worktree prune
   for w in .claude/worktrees/*/; do
     [[ -d "$w" ]] || continue

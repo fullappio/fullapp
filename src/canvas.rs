@@ -425,6 +425,39 @@ mod editor_interaction_tests {
         assert!(app.current_device().w > before + 40.0, "{} -> {}", before, app.current_device().w);
     }
 
+    /// medica's HomePage: a Row wider than the screen lays its Button out past the right edge (as Flutter does). The
+    /// selected Button's resize handle stayed on the canvas beside the device (a teal pill in the void): a widget
+    /// off the screen keeps its handles hidden, nothing of the selection is drawn outside the device.
+    #[test]
+    fn an_overflowed_widget_draws_no_handle_outside_the_device() {
+        let ctx = egui::Context::default();
+        let size = [1600.0, 1000.0];
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Overflow");
+        let mut wide = Node::new(Kind::Container);
+        wide.props.width = 600.0;
+        let button = Node::new(Kind::Button);
+        let id = button.id;
+        let mut row = Node::new(Kind::Row);
+        row.children = vec![wide, button];
+        project.pages[0].root.children = vec![row];
+        app.open_project(project, None);
+        app.selected = Some(id);
+        for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+        let out = frame(&ctx, &mut app, size, vec![]);
+        let body = ctx.data_mut(|d| d.get_temp::<Rect>(egui::Id::new("canvas_body"))).expect("the canvas body");
+        assert!(ctx.read_response(egui::Id::new(("widget-resize-handle", id, 1usize))).is_none(), "a handle off the screen");
+        let handle_fill = Color32::from_rgb(0xC8, 0xE5, 0xE2);
+        for shape in &out.shapes {
+            if let egui::Shape::Rect(r) = &shape.shape {
+                if r.fill == handle_fill {
+                    assert!(shape.clip_rect.intersect(r.rect).max.x <= body.right() + 2.0, "handle drawn at {:?} outside {body:?}", r.rect);
+                }
+            }
+        }
+    }
+
     #[test]
     fn canvas_controls_change_the_preview_without_editing_project_or_device() {
         for size in [[1100.0, 700.0], [1600.0, 1000.0]] {
@@ -841,7 +874,7 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
     let _ = outline;
-    widget_resize_handles(app, ui, &out.placed, s);
+    widget_resize_handles(app, ui, &out.placed, out.body, s);
     if app.canvas_settings.resize_bars { screen_resize_bars(app, ui, screen_rect, dsize, s); }
 
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_body"), out.body));
@@ -1265,8 +1298,9 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
 /// right edge when its width is fixed and one on the bottom edge when its height is fixed, filled
 /// #C8E5E2 with a #324E4B edge (sRGB). Dragging resizes the widget (both sides move for a centred
 /// widget, as image-resized.png: 200 → 273.9 for a 37 px pull); with Enable Snapping the size
-/// goes to multiples of ↳ Width / ↳ Height.
-fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render::Placed], s: f32) {
+/// goes to multiples of ↳ Width / ↳ Height. Only on the device's screen (`body`, the page's area): a widget laid out
+/// past it (a Row that overflows) keeps its handles hidden with it, cut like its outline.
+fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render::Placed], body: Rect, s: f32) {
     let Some(id) = app.selected else { return };
     let Some(sel) = placed.iter().find(|p| p.id == id) else { return };
     let Some(root) = app.root() else { return };
@@ -1281,9 +1315,10 @@ fn widget_resize_handles(app: &mut FlowApp, ui: &mut Ui, placed: &[crate::render
         if !fixed[axis] { continue; }
         let (center, size) = if axis == 0 { (rect.right_center(), vec2(8.0, 24.0)) } else { (rect.center_bottom(), vec2(24.0, 8.0)) };
         let handle = Rect::from_center_size(center, size);
-        let response = ui.interact(handle.expand(4.0), egui::Id::new(("widget-resize-handle", id, axis)), Sense::drag());
+        if !body.contains(center) { continue; }
+        let response = ui.interact(handle.expand(4.0).intersect(body.expand(2.0)), egui::Id::new(("widget-resize-handle", id, axis)), Sense::drag());
         let response = response.on_hover_cursor(if axis == 0 { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical });
-        ui.painter().rect(handle, CornerRadius::same(4), Color32::from_rgb(0xC8, 0xE5, 0xE2), Stroke::new(1.0, Color32::from_rgb(0x32, 0x4E, 0x4B)), StrokeKind::Inside);
+        ui.painter().with_clip_rect(body.expand(2.0)).rect(handle, CornerRadius::same(4), Color32::from_rgb(0xC8, 0xE5, 0xE2), Stroke::new(1.0, Color32::from_rgb(0x32, 0x4E, 0x4B)), StrokeKind::Inside);
         let start_id = egui::Id::new(("widget-resize-start", id, axis));
         let Some(node) = app.selected_node_mut() else { return };
         let value = if axis == 0 { &mut node.props.width } else { &mut node.props.height };

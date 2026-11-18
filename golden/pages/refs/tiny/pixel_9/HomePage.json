@@ -1,0 +1,15 @@
+{
+  "project": "tiny",
+  "device": "Pixel 9",
+  "page": "HomePage",
+  "route": "HomePage",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 116, "kind": "Column", "rect": [0.0, 110.0, 411.0, 789.0]},
+    {"id": 128, "kind": "Row", "rect": [0.0, 110.0, 411.0, 0.0]}
+  ]
+}

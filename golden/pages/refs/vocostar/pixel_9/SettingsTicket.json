@@ -1,0 +1,30 @@
+{
+  "project": "vocostar",
+  "device": "Pixel 9",
+  "page": "SettingsTicket",
+  "route": "SettingsTicket",
+  "missing_pictures": ["assets/images/logo_vocostar_e471449b8758a5ff.png"],
+  "errors": ["Unable to load asset: \"assets/images/logo_vocostar_e471449b8758a5ff.png\"."],
+  "overflows": ["A RenderFlex overflowed by 747 pixels on the right."],
+  "absent": [2130,2131],
+  "repeated": [],
+  "boxes": [
+    {"id": 1854, "kind": "Column", "rect": [0.0, 110.0, 411.0, 789.0]},
+    {"id": 1855, "kind": "ComponentRef", "rect": [0.0, 110.0, 411.0, 60.0]},
+    {"id": 2122, "kind": "Container", "rect": [0.0, 110.0, 411.0, 60.0]},
+    {"id": 2123, "kind": "Container", "rect": [0.0, 110.0, 411.0, 60.0]},
+    {"id": 2124, "kind": "Row", "rect": [0.0, 110.0, 411.0, 60.0]},
+    {"id": 2125, "kind": "Container", "rect": [10.0, 110.0, 45.0, 60.0]},
+    {"id": 2126, "kind": "Column", "rect": [15.0, 110.0, 35.0, 60.0]},
+    {"id": 2127, "kind": "ConditionalBuilder", "rect": [15.0, 122.5, 35.0, 35.0]},
+    {"id": 2128, "kind": "Container", "rect": [15.0, 122.5, 35.0, 35.0]},
+    {"id": 2129, "kind": "Icon", "rect": [15.0, 122.5, 35.0, 35.0]},
+    {"id": 2132, "kind": "Column", "rect": [55.0, 110.0, 1048.25, 60.0]},
+    {"id": 2133, "kind": "Image", "rect": [55.0, 116.0, 1048.25, 48.0]},
+    {"id": 2134, "kind": "Container", "rect": [1103.25, 110.0, 45.0, 60.0]},
+    {"id": 2135, "kind": "Column", "rect": [1108.25, 110.0, 35.0, 60.0]},
+    {"id": 2136, "kind": "Icon", "rect": [1108.25, 120.0, 35.0, 40.0]},
+    {"id": 1856, "kind": "Column", "rect": [0.0, 170.0, 411.0, 729.0]},
+    {"id": 1857, "kind": "Container", "rect": [0.0, 170.0, 411.0, 729.0]}
+  ]
+}

@@ -309,8 +309,17 @@ pub fn set_test_network(dir: Option<std::path::PathBuf>) {
     *TEST_NETWORK.lock().unwrap() = dir;
 }
 
-/// The file the bench serves for `source` while its network is on: the file of one of its addresses, a path that
-/// doesn't exist for any other web address (the Flutter test answers 404).
+/// The picture the bench's network serves for every other address, when set (the page bench, golden/pages/: the
+/// projects' photos, picsum.photos…, are one stand-in picture in the canvas as in the Flutter test).
+static TEST_NETWORK_FALLBACK: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+#[cfg(test)]
+pub fn set_test_network_fallback(file: Option<std::path::PathBuf>) {
+    *TEST_NETWORK_FALLBACK.lock().unwrap() = file;
+}
+
+/// The file the bench serves for `source` while its network is on: the file of one of its addresses, for any other
+/// web address the stand-in picture when there is one, else a path that doesn't exist (the Flutter test answers 404).
 pub fn test_network_file(source: &str) -> Option<std::path::PathBuf> {
     if !(source.starts_with("http://") || source.starts_with("https://")) {
         return None;
@@ -318,7 +327,7 @@ pub fn test_network_file(source: &str) -> Option<std::path::PathBuf> {
     let dir = TEST_NETWORK.lock().ok()?.clone()?;
     Some(match source.strip_prefix("https://t6.flowcraft.test/") {
         Some(rest) => dir.join(rest),
-        None => dir.join("not-served"),
+        None => TEST_NETWORK_FALLBACK.lock().ok().and_then(|f| f.clone()).unwrap_or_else(|| dir.join("not-served")),
     })
 }
 
@@ -346,11 +355,16 @@ pub fn preset_status(source: &str, status: Option<u16>) {
 }
 
 /// The text of a picture's load error as the app's `Image` shows it in debug (`_debugBuildErrorWidget`: `'$error'`):
-/// `HTTP request failed, statusCode: <n>, <url>` when the server answered an error status, else the canvas's error.
+/// `HTTP request failed, statusCode: <n>, <url>` when the server answered an error status; for a picture of the
+/// project that can't be read, the error of `Image.asset` without its asset (`PlatformAssetBundle.load`: the export
+/// can't copy it), `Unable to load asset: "<exported path>".` and `The asset does not exist or has empty data.` on a
+/// second line (the `FlutterError`'s two parts; VocoStar's logo, medica's photos); else the canvas's
+/// error.
 pub fn error_text(source: &str, error: &str) -> String {
     let status = HTTP_STATUS.lock().ok().and_then(|m| m.as_ref().and_then(|m| m.get(source).copied()));
     match status {
         Some(code) => format!("HTTP request failed, statusCode: {code}, {source}"),
+        None if !source.trim().is_empty() && !is_remote(source) => format!("Unable to load asset: \"{}\".\nThe asset does not exist or has empty data.", export_path(source)),
         None => error.to_string(),
     }
 }

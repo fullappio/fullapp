@@ -1,0 +1,18 @@
+{
+  "project": "ai_small",
+  "device": "iPhone 18 Pro",
+  "page": "HomePage",
+  "route": "HomePage",
+  "missing_pictures": ["assets/images/zlvlxrae_r_a44y_q_i_k_zg_z_t_bff51bbaec930ebc_a1f3c779fabf369c.png"],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 4, "kind": "Column", "rect": [0.0, 110.0, 402.0, 744.0]},
+    {"id": 124, "kind": "Barcode", "rect": [0.0, 110.0, 200.0, 200.0]},
+    {"id": 126, "kind": "Row", "rect": [0.0, 310.0, 402.0, 0.0]},
+    {"id": 127, "kind": "Button", "rect": [0.0, 310.0, 80.8421859741211, 40.0]},
+    {"id": 128, "kind": "Row", "rect": [0.0, 350.0, 402.0, 0.0]}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "project": "online_actions",
+  "device": "Pixel 9",
+  "page": "ActionsPage",
+  "route": "ActionsPage",
+  "missing_pictures": [],
+  "errors": [],
+  "overflows": [],
+  "absent": [],
+  "repeated": [],
+  "boxes": [
+    {"id": 27, "kind": "Column", "rect": [0.0, 54.0, 411.0, 845.0]},
+    {"id": 9401, "kind": "TextField", "rect": [0.0, 54.0, 411.0, 53.0]},
+    {"id": 9402, "kind": "CheckboxGroup", "rect": [0.0, 107.0, 76.33187866210938, 96.0]},
+    {"id": 9403, "kind": "TabBar", "rect": [0.0, 203.0, 411.0, 198.0]},
+    {"id": 17, "kind": "PlaceholderWidget", "rect": [0.0, 251.0, 411.0, 150.0]},
+    {"id": 18, "kind": "Column", "rect": [0.0, 251.0, 411.0, 150.0]},
+    {"id": 9404, "kind": "Container", "rect": [0.0, 401.0, 411.0, 198.0]},
+    {"id": 9405, "kind": "ListView", "rect": [0.0, 599.0, 411.0, 20.0]},
+    {"id": 15, "kind": "Text", "rect": [0.0, 599.0, 411.0, 20.0]},
+    {"id": 9501, "kind": "Button", "rect": [0.0, 619.0, 96.4312515258789, 40.0]},
+    {"id": 9502, "kind": "Button", "rect": [0.0, 659.0, 104.77656555175781, 40.0]},
+    {"id": 9503, "kind": "Button", "rect": [0.0, 699.0, 83.1546859741211, 40.0]},
+    {"id": 9504, "kind": "Button", "rect": [0.0, 739.0, 80.74687576293945, 40.0]},
+    {"id": 9505, "kind": "Button", "rect": [0.0, 779.0, 92.98125076293945, 40.0]},
+    {"id": 9506, "kind": "Button", "rect": [0.0, 819.0, 76.875, 40.0]},
+    {"id": 9507, "kind": "Button", "rect": [0.0, 859.0, 119.58280944824219, 40.0]}
+  ]
+}

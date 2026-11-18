@@ -391,6 +391,9 @@ pub struct BoxTree {
     pub(crate) caches: Caches,
     /// Constraint errors met by the last layouts (conception § 2.10, § 3.8), real layouts only.
     pub errors: Vec<LayoutError>,
+    /// Real layouts under way with constraints that force an infinite size (`prim::layout`): only the outermost is
+    /// reported, as Flutter stops at it.
+    pub(crate) forcing_infinite: usize,
 }
 
 impl BoxTree {
