@@ -400,4 +400,15 @@ impl Props {
     #[inline] pub fn form_mut(&mut self) -> &mut FormExtras { &mut self.form }
     #[inline] pub fn list_tile(&self) -> &ListTileExtras { &self.list_tile }
     #[inline] pub fn list_tile_mut(&mut self) -> &mut ListTileExtras { &mut self.list_tile }
+
+    /// The names of the kind's values it keeps apart from the common ones (tests: only its kind's,
+    /// `widgets::own_fields`): the groups allocated.
+    #[cfg(test)]
+    pub fn stored_names(&self) -> Vec<&'static str> {
+        [("form", self.form.is_set()), ("chips", self.chips.is_set()), ("data_table", self.data_table.is_set()),
+            ("tab_bar", self.tab_bar.is_set()), ("list_tile", self.list_tile.is_set()), ("shader", self.shader.is_set()),
+            ("button", self.button.is_set()), ("text_field", self.text_field.is_set()), ("list_view", self.list_view.is_set()),
+            ("page_view", self.page_view.is_set()), ("container", self.container.is_set())]
+            .into_iter().filter(|(_, set)| *set).map(|(g, _)| g).collect()
+    }
 }

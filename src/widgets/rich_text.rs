@@ -54,7 +54,7 @@ static PROPS: [PropSpec; 10] = [
     PropSpec { help: "the theme text style under every span; empty for Body Medium", ..THEME_STYLE },
     PropSpec { name: "fontFamily", label: "Font Family", ty: PropType::Text, optional: false,
         help: "empty keeps the theme style's (shown as the theme's Secondary Family), \"Primary Family\" or \"Secondary Family\" for the theme's, or a font's name", binding: None, fields: &["button.font_family"],
-        get: |p| json!(p.button.font_family), set: |p, v| { p.button.font_family = from("fontFamily", v)?; Ok(()) } },
+        get: |p| json!(p.button().font_family), set: |p, v| { p.button_mut().font_family = from("fontFamily", v)?; Ok(()) } },
     PropSpec { help: "100 to 900, 0 (shown as 400) keeps the theme style's", ..FONT_WEIGHT },
     PropSpec { help: "Font Weight 600", ..BOLD },
     PropSpec { help: "0 keeps the theme style's size", ..FONT_SIZE },
@@ -64,7 +64,7 @@ static PROPS: [PropSpec; 10] = [
     LETTER_SPACING,
     TEXT_ALIGN,
     PropSpec { name: "maxLines", label: "Max Lines", ty: PropType::Integer, optional: false, help: "0 for no limit", binding: Some("max_lines"), fields: &["max_lines"],
-        get: |p| json!(p.max_lines), set: |p, v| { p.max_lines = from("maxLines", v)?; Ok(()) } },
+        get: |p| json!(p.max_lines()), set: |p, v| { *p.max_lines_mut() = from("maxLines", v)?; Ok(()) } },
 ];
 
 static SPAN_PROPS: [PropSpec; 7] = [
@@ -96,16 +96,16 @@ static PANEL: [Row; 7] = [
 /// "Theme Text Style", Body Medium while unset (shown, written only when chosen).
 fn theme_style(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    let mut chosen = if p.style.is_empty() { "Body Medium".to_string() } else { p.style.clone() };
+    let mut chosen = if p.style().is_empty() { "Body Medium".to_string() } else { p.style().clone() };
     let shown = chosen.clone();
     ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
     style_combo(ui, ("rt-style", ctx.id), &mut chosen, ctx.theme);
-    if chosen != shown { p.style = chosen; }
+    if chosen != shown { *p.style_mut() = chosen; }
 }
 
 /// Secondary Family while unset; choosing it unsets the family again.
 fn font_family(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = &mut *ctx.props.button;
+    let b = ctx.props.button_mut();
     let family = if b.font_family.is_empty() { "Secondary Family".to_string() } else { b.font_family.clone() };
     dropdown(ui, &family, |ui| {
         for name in ["Primary Family", "Secondary Family"] { if ui.selectable_label(family == name, name).clicked() { b.font_family = if name == "Secondary Family" { String::new() } else { name.into() }; ui.close(); } }
@@ -116,9 +116,9 @@ fn font_family(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// 600 while bold, 400 while unset; choosing a weight turns bold off.
 fn font_weight(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    let weight = if p.bold { 600 } else if p.button.font_weight == 0 { 400 } else { p.button.font_weight };
+    let weight = if p.bold() { 600 } else if p.button().font_weight == 0 { 400 } else { p.button().font_weight };
     dropdown(ui, &font_weight_label(weight), |ui| {
-        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_label(weight == w, font_weight_label(w)).clicked() { p.bold = false; p.button.font_weight = w; ui.close(); } }
+        for w in [100u16, 200, 300, 400, 500, 600, 700, 800, 900] { if ui.selectable_label(weight == w, font_weight_label(w)).clicked() { *p.bold_mut() = false; p.button_mut().font_weight = w; ui.close(); } }
     });
 }
 
@@ -127,18 +127,18 @@ fn size_and_color(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
-    let def_size = theme.styles.iter().find(|s| s.name == p.style).map(|s| s.size).unwrap_or(14.0);
+    let def_size = theme.styles.iter().find(|s| s.name == *p.style()).map(|s| s.size).unwrap_or(14.0);
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Font Size", id, "font_size", VarType::Double, bindings, choices, |ui| {
-            let mut size = if p.font_size > 0.0 { p.font_size } else { def_size };
-            if value_box(ui, ("rt-size", id), &mut size) { p.font_size = size; }
+            let mut size = if p.font_size() > 0.0 { p.font_size() } else { def_size };
+            if value_box(ui, ("rt-size", id), &mut size) { *p.font_size_mut() = size; }
         });
         crate::bindings::row_keyed(&mut cols[1], "Text Color", id, "text_color", VarType::Color, bindings, choices, |ui| {
             ui.data_mut(|d| d.insert_temp(egui::Id::new("color_chip_inherit"), true));
             let default = ColorRef::theme("Primary Text");
-            let mut colour = if p.color == ColorRef::None { default.clone() } else { p.color.clone() };
+            let mut colour = if *p.color() == ColorRef::None { default.clone() } else { p.color().clone() };
             color_chip(ui, ("rt-color", id), &mut colour, theme, default.clone());
-            if colour != default || p.color != ColorRef::None { p.color = colour; }
+            if colour != default || *p.color() != ColorRef::None { *p.color_mut() = colour; }
             ui.data_mut(|d| d.remove::<bool>(egui::Id::new("color_chip_inherit")));
         });
     });
@@ -149,8 +149,8 @@ fn text_align(ui: &mut Ui, ctx: &mut PanelCtx) {
     ui.allocate_ui(vec2(132.0, 32.0), |ui| {
         let aligns = [(TextAlignment::Start, '\u{e185}', "Left"), (TextAlignment::Center, '\u{e182}', "Center"), (TextAlignment::End, '\u{e183}', "Right"), (TextAlignment::Justify, '\u{e184}', "Justify")];
         let options: Vec<(char, &str)> = aligns.iter().map(|(_, g, t)| (*g, *t)).collect();
-        let at = aligns.iter().position(|(a, _, _)| *a == p.text_align).unwrap_or(0);
-        if let Some(i) = seg_bar(ui, ("rt-align", id), &options, at) { p.text_align = aligns[i].0; }
+        let at = aligns.iter().position(|(a, _, _)| *a == p.text_align()).unwrap_or(0);
+        if let Some(i) = seg_bar(ui, ("rt-align", id), &options, at) { *p.text_align_mut() = aligns[i].0; }
     });
 }
 
@@ -161,8 +161,8 @@ fn max_lines(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
         crate::bindings::row_keyed(ui, "Max Lines", id, "max_lines", VarType::Integer, bindings, choices, |ui| {
-            let mut v = p.max_lines as f32;
-            if number_box(ui, ("rt-max", id), &mut v) { p.max_lines = v.max(0.0) as _; }
+            let mut v = p.max_lines() as f32;
+            if number_box(ui, ("rt-max", id), &mut v) { *p.max_lines_mut() = v.max(0.0) as _; }
         });
     });
 }
@@ -175,15 +175,15 @@ static SPAN_PANEL: [Row; 1] = [Row::Editor(Editor::Custom(span_text))];
 static SPAN_SECTIONS: [Section; 2] = [
     Section::Titled("Text Style", "text style font color size bold italic underline", &[
         Row::Editor(Editor::Custom(|ui, _| { ui.label(RichText::new("Change the text style for this text span.").color(MUTED).size(12.0)); })),
-        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Theme Text Style", |ui| style_combo(ui, ("span-style", ctx.id), &mut ctx.props.style, ctx.theme)))),
+        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Theme Text Style", |ui| style_combo(ui, ("span-style", ctx.id), ctx.props.style_mut(), ctx.theme)))),
         Row::Editor(Editor::Custom(|ui, ctx| {
-            let (id, theme, color) = (ctx.id, ctx.theme, &mut ctx.props.color);
+            let (id, theme, color) = (ctx.id, ctx.theme, ctx.props.color_mut());
             crate::bindings::row_keyed(ui, "Color", id, "color", VarType::Color, ctx.bindings, ctx.choices, |ui| color_field(ui, ("span-color", id), color, theme, true));
         })),
         Row::Editor(Editor::Custom(span_font_size)),
-        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Bold", |ui| { ui.checkbox(&mut ctx.props.bold, ""); }))),
-        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Italic", |ui| { ui.checkbox(&mut ctx.props.italic, ""); }))),
-        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Underline", |ui| { ui.checkbox(&mut ctx.props.underline, ""); }))),
+        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Bold", |ui| { ui.checkbox(ctx.props.bold_mut(), ""); }))),
+        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Italic", |ui| { ui.checkbox(ctx.props.italic_mut(), ""); }))),
+        Row::Editor(Editor::Custom(|ui, ctx| row(ui, "Underline", |ui| { ui.checkbox(ctx.props.underline_mut(), ""); }))),
     ]),
     Section::Titled("Testing", "key identifier", &[Row::Editor(Editor::Custom(value_key))]),
 ];
@@ -191,7 +191,7 @@ static SPAN_SECTIONS: [Section; 2] = [
 /// "TextSpan" ⚙ and its text, or the variable it comes from.
 fn span_text(ui: &mut Ui, ctx: &mut PanelCtx) {
     ui.label(RichText::new("TextSpan").strong().color(TEXT_COLOR));
-    let text = &mut ctx.props.text;
+    let text = ctx.props.text_mut();
     crate::bindings::row_keyed(ui, "Text", ctx.id, "text", VarType::String, ctx.bindings, ctx.choices, |ui| {
         ui.add(egui::TextEdit::multiline(text).hint_text("Type something...").desired_rows(2).desired_width(f32::INFINITY));
     });
@@ -202,7 +202,7 @@ fn span_text(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn span_font_size(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
     crate::bindings::row_keyed(ui, "Font Size", ctx.id, "font_size", VarType::Double, ctx.bindings, ctx.choices, |ui| {
-        ui.add(egui::DragValue::new(&mut p.font_size).range(0.0..=120.0).suffix(" px"));
+        ui.add(egui::DragValue::new(p.font_size_mut()).range(0.0..=120.0).suffix(" px"));
         ui.label(RichText::new("0 = style").color(MUTED).size(11.0));
     });
 }
@@ -243,7 +243,7 @@ pub fn spans_editor(app: &mut FlowApp, ui: &mut Ui) {
                 })
                 .response
                 .on_hover_cursor(egui::CursorIcon::Grab);
-                ui.add_sized([field_w, 22.0], egui::TextEdit::singleline(&mut span.props.text).hint_text("Type something..."));
+                ui.add_sized([field_w, 22.0], egui::TextEdit::singleline(span.props.text_mut()).hint_text("Type something..."));
                 if ui.add(egui::Button::new(material_text('\u{e64a}', 18.0).color(MUTED)).frame(false)).on_hover_text("Text Style").clicked() {
                     select = Some(*span_id);
                 }
@@ -325,22 +325,22 @@ pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
 /// FontWeight.w700, 0xee9eb4).
 fn span_style(g: &Gen, sp: &Props) -> String {
     let mut extra = Vec::new();
-    if sp.color != ColorRef::None || sp.bindings.contains_key("color") {
-        extra.push(format!("color: {}", g.bound_color(sp, "color", &sp.color)));
+    if *sp.color() != ColorRef::None || sp.bindings.contains_key("color") {
+        extra.push(format!("color: {}", g.bound_color(sp, "color", sp.color())));
     }
-    if sp.font_size > 0.0 || sp.bindings.contains_key("font_size") {
-        extra.push(format!("fontSize: {:.1}", g.number(sp, "font_size", sp.font_size)));
+    if sp.font_size() > 0.0 || sp.bindings.contains_key("font_size") {
+        extra.push(format!("fontSize: {:.1}", g.number(sp, "font_size", sp.font_size())));
     }
-    if sp.bold {
+    if sp.bold() {
         extra.push("fontWeight: FontWeight.w700".into());
     }
-    if sp.italic {
+    if sp.italic() {
         extra.push("fontStyle: FontStyle.italic".into());
     }
-    if sp.underline {
+    if sp.underline() {
         extra.push("decoration: TextDecoration.underline".into());
     }
-    if extra.is_empty() { style(&sp.style) } else { format!("{}.override({})", style(&sp.style), extra.join(", ")) }
+    if extra.is_empty() { style(sp.style()) } else { format!("{}.override({})", style(sp.style()), extra.join(", ")) }
 }
 
 /// A span written at `ind` (textSpanCodeBuild 0x46e2b4): a TextSpan, tappable with On Tap actions (a
@@ -363,10 +363,10 @@ fn span_code(g: &mut Gen, span: &Node, ind: usize) -> Call {
             let (name, value) = line.split_once(": ").unwrap_or((&line, ""));
             indicator = indicator.arg(name, value.strip_suffix(',').unwrap_or(value));
         }
-        indicator = indicator.arg("child", format!("Text({}, style: {},)", g.bound_text(sp, "text", &sp.text), span_style(g, sp)));
+        indicator = indicator.arg("child", format!("Text({}, style: {},)", g.bound_text(sp, "text", sp.text()), span_style(g, sp)));
         return Call::new("WidgetSpan").arg("alignment", "PlaceholderAlignment.baseline").arg("baseline", "TextBaseline.alphabetic").arg_call("child", indicator);
     }
-    let mut c = Call::new("TextSpan").arg("text", g.bound_text(sp, "text", &sp.text)).arg("style", span_style(g, sp));
+    let mut c = Call::new("TextSpan").arg("text", g.bound_text(sp, "text", sp.text())).arg("style", span_style(g, sp));
     if !acts.is_empty() {
         c = c.arg("mouseCursor", "SystemMouseCursors.click");
         c = c.arg_block(g.block(ind + 1, |g, at| {
@@ -382,15 +382,15 @@ fn span_code(g: &mut Gen, span: &Node, ind: usize) -> Call {
 /// Size, Font Weight (Bold: 600), Font Family (the theme's Primary / Secondary Family named so), Letter Spacing and
 /// Line Height, each from its ⚙ when one is set, in a Text's order.
 fn rich_style(g: &Gen, p: &Props) -> String {
-    let b = &p.button;
+    let b = p.button();
     let mut extra: Vec<String> = vec![];
-    if p.color != ColorRef::None || p.bindings.contains_key("text_color") {
-        extra.push(format!("color: {}", g.bound_color(p, "text_color", &p.color)));
+    if *p.color() != ColorRef::None || p.bindings.contains_key("text_color") {
+        extra.push(format!("color: {}", g.bound_color(p, "text_color", p.color())));
     }
-    if p.font_size > 0.0 || p.bindings.contains_key("font_size") {
-        extra.push(format!("fontSize: {:.1}", g.number(p, "font_size", p.font_size)));
+    if p.font_size() > 0.0 || p.bindings.contains_key("font_size") {
+        extra.push(format!("fontSize: {:.1}", g.number(p, "font_size", p.font_size())));
     }
-    if p.bold {
+    if p.bold() {
         extra.push("fontWeight: FontWeight.w600".into());
     } else if b.font_weight != 400 && b.font_weight != 0 {
         extra.push(format!("fontWeight: FontWeight.w{}", b.font_weight));
@@ -406,7 +406,7 @@ fn rich_style(g: &Gen, p: &Props) -> String {
     if b.line_height > 0.0 || p.bindings.contains_key("line_height") {
         extra.push(format!("lineHeight: {:.2}", g.number(p, "line_height", b.line_height)));
     }
-    let base = style(if p.style.is_empty() { "Body Medium" } else { &p.style });
+    let base = style(if p.style().is_empty() { "Body Medium" } else { p.style() });
     if extra.is_empty() { base } else { format!("{base}.override({})", extra.join(", ")) }
 }
 
@@ -429,8 +429,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
             .arg("selectionColor", "DefaultSelectionStyle.of(context).selectionColor ?? DefaultSelectionStyle.defaultColor");
     }
     rich = rich.arg_call("text", Call::new("TextSpan").arg_list("children", spans).arg("style", rich_style(g, p)))
-        .arg_if(p.text_align != TextAlignment::Start, "textAlign", || format!("TextAlign.{}", match p.text_align { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }))
-        .arg_if(p.max_lines > 0 || p.bindings.contains_key("max_lines"), "maxLines", || g.integer(p, "max_lines", p.max_lines));
+        .arg_if(p.text_align() != TextAlignment::Start, "textAlign", || format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" }))
+        .arg_if(p.max_lines() > 0 || p.bindings.contains_key("max_lines"), "maxLines", || g.integer(p, "max_lines", p.max_lines()));
     if !selectable {
         return rich;
     }
@@ -458,16 +458,16 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     use crate::layout::style::{span_in, NOTHING};
     use crate::layout::text::{ParagraphSpec, TextAlign};
     let p = &n.props;
-    let b = &p.button;
+    let b = p.button();
     let parent_letter_spacing = (b.letter_spacing != 0.0).then_some(b.letter_spacing as f64);
     let parent_height = (b.line_height > 0.0).then_some(b.line_height as f64);
     let spans = n.children.iter().filter(|c| c.kind == Kind::RichTextSpan).map(|c| {
         let c = cx.resolved(c);
         let sp = &c.props;
-        let text = crate::render::resolve_text(cx.project, cx.rt, &sp.text);
-        let mut span = span_in(cx, sp, &sp.style, text, NOTHING);
+        let text = crate::render::resolve_text(cx.project, cx.rt, sp.text());
+        let mut span = span_in(cx, sp, sp.style(), text, NOTHING);
         // `fontWeight: FontWeight.w700` for a bold span, else its theme style's.
-        span.font_weight = if sp.bold { 700 } else if cx.project.theme.style(&sp.style).bold { 600 } else { 400 };
+        span.font_weight = if sp.bold() { 700 } else if cx.project.theme.style(sp.style()).bold { 600 } else { 400 };
         span.gradient = None;
         span.letter_spacing = span.letter_spacing.or(parent_letter_spacing);
         span.height = span.height.or(parent_height);
@@ -475,13 +475,13 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     }).collect();
     let mut spec = ParagraphSpec::new(spans);
     spec.text_scale = cx.media.text_scale;
-    spec.align = match p.text_align {
+    spec.align = match p.text_align() {
         TextAlignment::Start => TextAlign::Start,
         TextAlignment::Center => TextAlign::Center,
         TextAlignment::End => TextAlign::End,
         TextAlignment::Justify => TextAlign::Justify,
     };
-    spec.max_lines = (p.max_lines > 0).then_some(p.max_lines as u32);
+    spec.max_lines = (p.max_lines() > 0).then_some(p.max_lines() as u32);
     let mut out = compose::paragraph(&mut cx.tree, ParagraphBox::new(cx.text, spec, true, TextOverflow::Clip, TextWidthBasis::Parent));
     if app_text_selection(cx.project) {
         out = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(out), "MouseRegion");
@@ -529,8 +529,8 @@ mod tests {
         set(&mut p, first, json!({ "text": "Hi ", "themeStyle": "Body Large", "color": "#FF5722", "fontSize": 18, "italic": true, "underline": true })).unwrap();
         set(&mut p, second, json!({ "text": "there", "bold": false, "color": "Secondary" })).unwrap();
         let rich = p.pages[0].root.find(id).unwrap();
-        assert_eq!((rich.props.style.as_str(), rich.props.text_align, rich.props.max_lines, rich.props.button.font_family.as_str()), ("Title Large", TextAlignment::Center, 3, "Inter"));
-        assert_eq!(rich.children[0].props.color, ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]));
+        assert_eq!((rich.props.style().as_str(), rich.props.text_align(), rich.props.max_lines(), rich.props.button().font_family.as_str()), ("Title Large", TextAlignment::Center, 3, "Inter"));
+        assert_eq!(*rich.children[0].props.color(), ColorRef::Custom([0xFF, 0x57, 0x22, 0xFF]));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = "            RichText(
               textScaler: MediaQuery.of(context).textScaler,
@@ -582,12 +582,12 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("size", crate::model::VarType::Double, "20"));
         p.app_state.push(crate::model::Variable::new("lines", crate::model::VarType::Integer, "2"));
         let mut rich = Node::new(Kind::RichText);
-        rich.props.style = String::new();
-        rich.props.color = ColorRef::theme("Primary");
-        rich.props.button.font_family = "Primary Family".into();
-        rich.props.button.font_weight = 300;
-        rich.props.button.line_height = 1.5;
-        rich.props.button.letter_spacing = 0.5;
+        *rich.props.style_mut() = String::new();
+        *rich.props.color_mut() = ColorRef::theme("Primary");
+        rich.props.button_mut().font_family = "Primary Family".into();
+        rich.props.button_mut().font_weight = 300;
+        rich.props.button_mut().line_height = 1.5;
+        rich.props.button_mut().letter_spacing = 0.5;
         for (key, name, ty) in [("font_size", "size", "Double"), ("max_lines", "lines", "Integer")] {
             rich.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         }

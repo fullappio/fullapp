@@ -28,11 +28,11 @@ pub(super) const ICON_HELP: &str = "a Material icon's name (\"arrow_back\"), \"f
 
 static PROPS: [PropSpec; 3] = [
     PropSpec { name: "icon", label: "Icon", ty: PropType::Text, optional: false, help: ICON_HELP, binding: Some("icon"), fields: &["icon"],
-        get: |p| json!(p.icon), set: |p, v| { p.icon = from("icon", v)?; Ok(()) } },
+        get: |p| json!(p.icon()), set: |p, v| { *p.icon_mut() = from("icon", v)?; Ok(()) } },
     PropSpec { name: "size", label: "Icon Size", ty: PropType::Number, optional: false, help: "", binding: Some("icon_size"), fields: &["icon_size"],
-        get: |p| json!(p.icon_size), set: |p, v| { p.icon_size = from("size", v)?; Ok(()) } },
+        get: |p| json!(p.icon_size()), set: |p, v| { *p.icon_size_mut() = from("size", v)?; Ok(()) } },
     PropSpec { name: "color", label: "Icon Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
-        get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("color", v)?; Ok(()) } },
+        get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) } },
 ];
 
 /// The Icon Properties section (right/strips/icon): "Icon Properties ⚙" (the icon from a variable), the icon, Icon
@@ -51,8 +51,8 @@ static PANEL: [Row; 4] = [
 /// (or theirs): the Icon itself and the icon of an IconButton or a ToggleIcon (on).
 pub(super) fn icon_call(g: &Gen, p: &Props) -> Call {
     Call::new("Icon").one_line().inline(g.icon_code(p))
-        .arg("color", g.bound_color(p, "color", &p.color))
-        .arg("size", format!("{:.1}", g.number(p, "icon_size", p.icon_size)))
+        .arg("color", g.bound_color(p, "color", p.color()))
+        .arg("size", format!("{:.1}", g.number(p, "icon_size", p.icon_size())))
 }
 
 pub fn code(g: &Gen, n: &Node) -> Call {
@@ -80,8 +80,8 @@ pub(super) fn icon_color(cx: &crate::layout::BuildCx, c: &crate::model::ColorRef
 
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     let p = &n.props;
-    let color = icon_color(cx, &p.color);
-    icon_box(cx, &p.icon, p.icon_size as f64, color)
+    let color = icon_color(cx, p.color());
+    icon_box(cx, p.icon(), p.icon_size() as f64, color)
 }
 
 #[cfg(test)]
@@ -107,7 +107,7 @@ mod tests {
         let set = serde_json::json!({ "icon": "favorite", "size": 32, "color": "#FF5722" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.icon.as_str(), n.props.icon_size), ("favorite", 32.0));
+        assert_eq!((n.props.icon().as_str(), n.props.icon_size()), ("favorite", 32.0));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("Icon(Icons.favorite, color: Color(0xFFFF5722), size: 32.0),"), "{code}");
         assert!(crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "size": "big" }) }).is_err());

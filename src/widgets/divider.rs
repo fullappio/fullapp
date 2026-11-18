@@ -24,17 +24,17 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 };
 
 pub(super) const COLOR: PropSpec = PropSpec { name: "color", label: "Color", ty: PropType::Color, optional: true, help: "", binding: Some("color"), fields: &["color"],
-    get: |p| color_value(&p.color), set: |p, v| { p.color = color_from("color", v)?; Ok(()) } };
+    get: |p| color_value(p.color()), set: |p, v| { *p.color_mut() = color_from("color", v)?; Ok(()) } };
 pub(super) const THICKNESS: PropSpec = PropSpec { name: "thickness", label: "Thickness", ty: PropType::Number, optional: false, help: "the line's thickness", binding: Some("border_width"), fields: &["border_width"],
-    get: |p| json!(p.border_width), set: |p, v| { p.border_width = from("thickness", v)?; Ok(()) } };
+    get: |p| json!(p.border_width()), set: |p, v| { *p.border_width_mut() = from("thickness", v)?; Ok(()) } };
 // Not Flutter's `width`: the agent's project.json may hold the stored props, whose `width` (unused by the dividers) is
 // another field. The stored format 2 (end of phase 4) can give it Flutter's name.
 pub(super) const WIDTH: PropSpec = PropSpec { name: "lineWidth", label: "Width", ty: PropType::Number, optional: true, help: "null for none", binding: None, fields: &["form.line_width"],
-    get: |p| json!(p.form.line_width), set: |p, v| { p.form.line_width = from("lineWidth", v)?; Ok(()) } };
+    get: |p| json!(p.form().line_width), set: |p, v| { p.form_mut().line_width = from("lineWidth", v)?; Ok(()) } };
 pub(super) const INDENT: PropSpec = PropSpec { name: "indent", label: "Indent", ty: PropType::Number, optional: true, help: "space before the line; null for none", binding: None, fields: &["form.indent"],
-    get: |p| json!(p.form.indent), set: |p, v| { p.form.indent = from("indent", v)?; Ok(()) } };
+    get: |p| json!(p.form().indent), set: |p, v| { p.form_mut().indent = from("indent", v)?; Ok(()) } };
 pub(super) const END_INDENT: PropSpec = PropSpec { name: "endIndent", label: "End-Indent", ty: PropType::Number, optional: true, help: "space after the line; null for none", binding: None, fields: &["form.end_indent"],
-    get: |p| json!(p.form.end_indent), set: |p, v| { p.form.end_indent = from("endIndent", v)?; Ok(()) } };
+    get: |p| json!(p.form().end_indent), set: |p, v| { p.form_mut().end_indent = from("endIndent", v)?; Ok(()) } };
 
 /// The original's Line Style (FFDividerLineStyle: SOLID, DASHED, DOTTED, DASHDOTTED): the panel's label, the
 /// styled_divider package's DividerLineStyle (what DividerCodeGen writes for a line that isn't solid).
@@ -64,7 +64,7 @@ pub fn dash_pattern(p: &Props) -> Option<Vec<f32>> {
         "dashdotted" => &[3.0, 1.0, 1.0, 1.0],
         _ => return None,
     };
-    let unit = p.border_width.max(1.0);
+    let unit = p.border_width().max(1.0);
     Some(units.iter().map(|u| (u * unit).round()).collect())
 }
 
@@ -76,11 +76,11 @@ pub(super) fn line_box(cx: &mut crate::layout::BuildCx, n: &Node, horizontal: bo
     use crate::layout::geom::Edges;
     use crate::layout::tree::{Border, BorderSide, Decoration};
     let p = &n.props;
-    let f = &p.form;
-    let thickness = p.border_width as f64;
+    let f = p.form();
+    let thickness = p.border_width() as f64;
     let (indent, end) = (f.indent.unwrap_or(0.0) as f64, f.end_indent.unwrap_or(0.0) as f64);
     if dash_pattern(p).is_none() {
-        let side = BorderSide::solid(thickness, cx.color(&p.color));
+        let side = BorderSide::solid(thickness, cx.color(p.color()));
         let (border, extent, margin) = match horizontal {
             true => (Border { bottom: side, ..Border::default() }, (None, Some(thickness)), Edges::ltrb(indent, 0.0, end, 0.0)),
             false => (Border { left: side, ..Border::default() }, (Some(thickness), None), Edges::ltrb(0.0, indent, 0.0, end)),
@@ -104,7 +104,7 @@ pub(super) fn line_box(cx: &mut crate::layout::BuildCx, n: &Node, horizontal: bo
     if let Some(&inner) = cx.tree.children(line).first() {
         use crate::layout::geom::{Offset, Rect};
         use crate::layout::sketch::{self, Cap, SketchPaint};
-        let color = cx.color(&p.color);
+        let color = cx.color(p.color());
         let dash: Option<Vec<f64>> = dash_pattern(p).map(|d| d.iter().map(|v| *v as f64).collect());
         let painter: sketch::SketchFn = std::rc::Rc::new(move |r: Rect| {
             let (a, b) = if horizontal { (Offset::new(r.x, r.bottom()), Offset::new(r.right(), r.bottom())) } else { (Offset::new(r.x, r.y), Offset::new(r.x, r.bottom())) };
@@ -173,9 +173,9 @@ fn line_style(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::compose;
     let p = &n.props;
-    let f = &p.form;
+    let f = p.form();
     // No `height:` while it equals the thickness: Material 3's space, 16.
-    let height = if p.bindings.contains_key("height") || p.height != p.border_width { p.height as f64 } else { 16.0 };
+    let height = if p.bindings.contains_key("height") || p.height != p.border_width() { p.height as f64 } else { 16.0 };
     let line = line_box(cx, n, true);
     let centered = compose::center(&mut cx.tree, Some(line));
     let mut b = compose::sized_box(&mut cx.tree, None, Some(height), Some(centered));
@@ -188,15 +188,15 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let f = &p.form;
+    let f = p.form();
     // round19/code/Divider.dart: no height while it equals the thickness.
     let divider = styled(p, "Divider", "StyledDivider", |c| {
         let mut divider = c.one_line()
-            .arg_if(p.bindings.contains_key("height") || p.height != p.border_width, "height", || format!("{:.1}", g.number(p, "height", p.height)))
-            .arg("thickness", format!("{:.1}", g.number(p, "border_width", p.border_width)));
+            .arg_if(p.bindings.contains_key("height") || p.height != p.border_width(), "height", || format!("{:.1}", g.number(p, "height", p.height)))
+            .arg("thickness", format!("{:.1}", g.number(p, "border_width", p.border_width())));
         if let Some(v) = f.indent { divider = divider.arg("indent", format!("{v:.1}")); }
         if let Some(v) = f.end_indent { divider = divider.arg("endIndent", format!("{v:.1}")); }
-        divider.arg("color", g.bound_color(p, "color", &p.color))
+        divider.arg("color", g.bound_color(p, "color", p.color()))
     });
     match f.line_width {
         Some(w) => Call::new("SizedBox").one_line().arg("width", format!("{w:.1}")).child_inline(divider),
@@ -213,7 +213,7 @@ mod tests {
     #[test]
     fn a_styled_line_is_drawn_dashed() {
         let mut p = Node::new(Kind::Divider).props;
-        p.border_width = 2.0;
+        *p.border_width_mut() = 2.0;
         assert_eq!(super::dash_pattern(&p), None);
         for (style, pattern) in [("Dashed", vec![10.0, 4.0]), ("Dotted", vec![2.0, 2.0]), ("Dash Dotted", vec![6.0, 2.0, 2.0, 2.0])] {
             p.spec.insert("line_style".into(), style.into());
@@ -223,8 +223,8 @@ mod tests {
         let mut project = Project::blank("Lines");
         let (mut solid, mut dashed) = (Node::new(Kind::Divider), Node::new(Kind::Divider));
         dashed.props.spec.insert("line_style".into(), "Dashed".into());
-        solid.props.form.indent = Some(10.0);
-        dashed.props.form.indent = Some(10.0);
+        solid.props.form_mut().indent = Some(10.0);
+        dashed.props.form_mut().indent = Some(10.0);
         let ids = [solid.id, dashed.id];
         project.pages[0].root.children = vec![solid, dashed];
         let device = crate::screen::Device { name: "Lines", w: 240.0, h: 400.0, kind: crate::screen::DeviceKind::Desktop, island: false };
@@ -253,16 +253,16 @@ mod tests {
         let set = serde_json::json!({ "thickness": 3, "endIndent": 12.5, "lineWidth": 200, "color": "#FF5722" });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: set }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.border_width, n.props.form.end_indent, n.props.form.line_width, n.props.form.indent), (3.0, Some(12.5), Some(200.0), None));
+        assert_eq!((n.props.border_width(), n.props.form().end_indent, n.props.form().line_width, n.props.form().indent), (3.0, Some(12.5), Some(200.0), None));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("SizedBox(width: 200.0, child: Divider(height: 2.0, thickness: 3.0, endIndent: 12.5, color: Color(0xFFFF5722))),"), "{code}");
         let unset = serde_json::json!({ "lineWidth": null });
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: unset }).unwrap();
-        assert_eq!(p.pages[0].root.find(id).unwrap().props.form.line_width, None);
+        assert_eq!(p.pages[0].root.find(id).unwrap().props.form().line_width, None);
         // The stored `width` (a whole project.json from the agent holds it) stays that field.
         crate::commands::apply(&mut p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props: serde_json::json!({ "width": 50.0 }) }).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.width, n.props.form.line_width), (50.0, None));
+        assert_eq!((n.props.width, n.props.form().line_width), (50.0, None));
     }
 
     /// A Line Style other than Solid (the four of FFDividerLineStyle) is stored, read by the agent, and exported as

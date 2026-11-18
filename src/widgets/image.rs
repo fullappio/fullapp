@@ -87,7 +87,7 @@ pub fn uses_blur_hash(project: &Project) -> bool {
 /// Whether any image keeps network pictures in the cache (the export then depends on cached_network_image).
 pub fn uses_cached_images(project: &Project) -> bool {
     fn walk(n: &Node) -> bool {
-        (matches!(n.kind, Kind::Image | Kind::CircleImage) && n.props.form.cached && crate::media::is_remote(n.props.image_path.trim()))
+        (matches!(n.kind, Kind::Image | Kind::CircleImage) && n.props.form().cached && crate::media::is_remote(n.props.image_path().trim()))
             // A MediaDisplay's Cached picture (crate::widgets::video_player::media_code).
             || crate::widgets::video_player::media_cached(n)
             // A Static Map with Cached on (crate::widgets::static_map).
@@ -99,13 +99,13 @@ pub fn uses_cached_images(project: &Project) -> bool {
 
 const PATH: PropSpec = PropSpec { name: "path", label: "Path", ty: PropType::Text, optional: false,
     help: "the picture: an http(s) URL, or an image asset of the project (\"Asset Image\"); empty for a sample photo", binding: Some("image_path"), fields: &["image_path"],
-    get: |p| json!(p.image_path), set: |p, v| { p.image_path = from("path", v)?; Ok(()) } };
+    get: |p| json!(p.image_path()), set: |p, v| { *p.image_path_mut() = from("path", v)?; Ok(()) } };
 
 const FIT: PropSpec = PropSpec { name: "fit", label: "Box Fit", ty: PropType::Choice(FITS), optional: false, help: "how the picture fills its box (BoxFit)", binding: None, fields: &["image_fit"],
-    get: |p| json!(p.image_fit.dart()),
+    get: |p| json!(p.image_fit().dart()),
     set: |p, v| {
         let s: String = from("fit", v)?;
-        p.image_fit = FIT_VALUES.into_iter().find(|f| f.dart() == s).ok_or_else(|| format!("\"fit\" is one of {}", FITS.join(", ")))?;
+        *p.image_fit_mut() = FIT_VALUES.into_iter().find(|f| f.dart() == s).ok_or_else(|| format!("\"fit\" is one of {}", FITS.join(", ")))?;
         Ok(())
     } };
 
@@ -119,16 +119,16 @@ const CACHE_HEIGHT: PropSpec = PropSpec { name: "cacheHeight", label: "Mem Heigh
     get: |p| mem_value(p, "mem_h"), set: |p, v| set_mem(p, "cacheHeight", "mem_h", v) };
 
 const CACHED: PropSpec = PropSpec { name: "cached", label: "Cached", ty: PropType::Bool, optional: false, help: "a network picture kept in the device cache (CachedNetworkImage)", binding: None, fields: &["form.cached"],
-    get: |p| json!(p.form.cached), set: |p, v| { p.form.cached = from("cached", v)?; Ok(()) } };
+    get: |p| json!(p.form().cached), set: |p, v| { p.form_mut().cached = from("cached", v)?; Ok(()) } };
 
 // Not `errorBuilder`: a switch, the builder being the broken-image icon.
 const SHOW_ERROR_IMAGE: PropSpec = PropSpec { name: "showErrorImage", label: "Show Error Image on Failure", ty: PropType::Bool, optional: false,
     help: "a broken-image icon when the picture can't load (errorBuilder)", binding: Some("error_image"), fields: &["form.error_image"],
-    get: |p| json!(p.form.error_image), set: |p, v| { p.form.error_image = from("showErrorImage", v)?; Ok(()) } };
+    get: |p| json!(p.form().error_image), set: |p, v| { p.form_mut().error_image = from("showErrorImage", v)?; Ok(()) } };
 
 const EXPANDABLE: PropSpec = PropSpec { name: "expandable", label: "Make Expandable", ty: PropType::Bool, optional: false,
     help: "a tap opens the picture full screen, zoomable (InteractiveViewer)", binding: None, fields: &["form.expandable"],
-    get: |p| json!(p.form.expandable), set: |p, v| { p.form.expandable = from("expandable", v)?; Ok(()) } };
+    get: |p| json!(p.form().expandable), set: |p, v| { p.form_mut().expandable = from("expandable", v)?; Ok(()) } };
 
 static PROPS: [PropSpec; 12] = [
     PATH,
@@ -162,11 +162,11 @@ static PROPS: [PropSpec; 12] = [
     PropSpec { name: "alignment", label: "Image Alignment", ty: PropType::Choice(ALIGNMENTS), optional: false,
         help: "where the picture sits in its box (Alignment); {\"x\": …, \"y\": …} for another", binding: None, fields: &["form.image_align"],
         get: |p| {
-            let a = p.form.image_align;
+            let a = p.form().image_align;
             if (-1..=1).contains(&a.x) && (-1..=1).contains(&a.y) { json!(ALIGNMENTS[((a.y + 1) * 3 + a.x + 1) as usize]) } else { json!(a) }
         },
         set: |p, v| {
-            p.form.image_align = match v.as_str() {
+            p.form_mut().image_align = match v.as_str() {
                 Some(name) => {
                     let i = ALIGNMENTS.iter().position(|a| *a == name).ok_or_else(|| format!("\"alignment\" is one of {}", ALIGNMENTS.join(", ")))? as i8;
                     Align9 { x: i % 3 - 1, y: i / 3 - 1 }
@@ -177,7 +177,7 @@ static PROPS: [PropSpec; 12] = [
         } },
     EXPANDABLE,
     PropSpec { name: "hero", label: "Use Hero Animation", ty: PropType::Bool, optional: false, help: "a Hero (tag 'image<id>') flying the picture to the next page", binding: None, fields: &["form.hero"],
-        get: |p| json!(p.form.hero), set: |p, v| { p.form.hero = from("hero", v)?; Ok(()) } },
+        get: |p| json!(p.form().hero), set: |p, v| { p.form_mut().hero = from("hero", v)?; Ok(()) } },
 ];
 
 static CIRCLE_PROPS: [PropSpec; 8] = [
@@ -242,22 +242,22 @@ fn diameter(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// Network or Asset: Asset takes the project's first image asset, Network clears the path.
 fn image_type(ui: &mut Ui, ctx: &mut PanelCtx) {
     let p = &mut *ctx.props;
-    let asset = ctx.assets.contains(&p.image_path);
+    let asset = ctx.assets.contains(p.image_path());
     let mut chosen: Option<bool> = None;
     dropdown(ui, if asset { "Asset" } else { "Network" }, |ui| {
         if ui.selectable_label(!asset, "Network").clicked() { chosen = Some(false); ui.close(); }
         if ui.selectable_label(asset, "Asset").clicked() { chosen = Some(true); ui.close(); }
     });
     match chosen {
-        Some(true) if !asset => { p.image_path = ctx.assets.first().cloned().unwrap_or_default(); }
-        Some(false) if asset => { p.image_path.clear(); }
+        Some(true) if !asset => { *p.image_path_mut() = ctx.assets.first().cloned().unwrap_or_default(); }
+        Some(false) if asset => { p.image_path_mut().clear(); }
         _ => {}
     }
 }
 
 /// CircleImage's Cached, beside Image Type.
 fn cached_toggle(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = &mut *ctx.props.form;
+    let f = ctx.props.form_mut();
     ui.horizontal(|ui| { toggle(ui, &mut f.cached).on_hover_text(CACHED_HELP); });
 }
 
@@ -299,17 +299,18 @@ fn source(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (kind, id, assets) = (ctx.kind, ctx.id, ctx.assets);
     let (bindings, choices) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    if assets.contains(&p.image_path) {
+    if assets.contains(p.image_path()) {
         crate::bindings::row(ui, "Asset Image", kind, id, bindings, choices, |ui| {
-            let label = crate::media::name(&p.image_path);
+            let label = crate::media::name(p.image_path());
             dropdown(ui, &label, |ui| {
-                for a in assets { if ui.selectable_label(*a == p.image_path, crate::media::name(a)).clicked() { p.image_path = a.clone(); ui.close(); } }
+                for a in assets { if ui.selectable_label(*a == *p.image_path(), crate::media::name(a)).clicked() { *p.image_path_mut() = a.clone(); ui.close(); } }
             });
         });
         return;
     }
     let mut pick = false;
-    let (path, seed) = (&mut p.image_path, p.image_seed);
+    let seed = p.image_seed();
+    let path = p.image_path_mut();
     crate::bindings::row_keyed(ui, "Path", id, "image_path", VarType::ImagePath, bindings, choices, |ui| {
         ui.horizontal_top(|ui| {
             let mut text = if path.is_empty() { format!("https://picsum.photos/seed/{seed}/600") } else { path.clone() };
@@ -322,7 +323,7 @@ fn source(ui: &mut Ui, ctx: &mut PanelCtx) {
     if pick {
         if let Some(file) = crate::media::pick_files().and_then(|v| v.into_iter().next()) {
             let imported = crate::media::import_file(&file, ctx.media_directory);
-            if let Ok(source) = &imported { p.image_path = source.clone(); }
+            if let Ok(source) = &imported { *p.image_path_mut() = source.clone(); }
             ctx.imported = Some(imported);
         }
     }
@@ -336,18 +337,18 @@ fn box_fit(ui: &mut Ui, ctx: &mut PanelCtx) {
         (ImageFit::FitWidth, '\u{e1c6}', "Fit Width"), (ImageFit::FitHeight, '\u{e1c7}', "Fit Height"), (ImageFit::None, '\u{e1b2}', "None"), (ImageFit::ScaleDown, '\u{e220}', "Scale Down")];
     ui.allocate_ui(vec2(214.0, 32.0), |ui| {
         let options: Vec<(char, &str)> = fits.iter().map(|(_, g, t)| (*g, *t)).collect();
-        let at = fits.iter().position(|(fit, _, _)| *fit == p.image_fit).unwrap_or(2);
-        if let Some(i) = seg_bar(ui, ("box-fit", ctx.id), &options, at) { p.image_fit = fits[i].0; }
+        let at = fits.iter().position(|(fit, _, _)| *fit == p.image_fit()).unwrap_or(2);
+        if let Some(i) = seg_bar(ui, ("box-fit", ctx.id), &options, at) { *p.image_fit_mut() = fits[i].0; }
     });
 }
 
 fn image_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
-    align_grid_keyed(ui, "image-align-dot", &mut ctx.props.form.image_align);
+    align_grid_keyed(ui, "image-align-dot", &mut ctx.props.form_mut().image_align);
 }
 
 /// The picture's load error, if it has one.
 fn load_error(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let path = &ctx.props.image_path;
+    let path = ctx.props.image_path();
     if !path.is_empty() {
         if let crate::media::ImageState::Error(e) = crate::media::load(ui.ctx(), path.trim()) {
             ui.label(RichText::new(e).size(11.5).color(RED));
@@ -371,7 +372,7 @@ fn circle_rules(_: &Project, n: &Node) -> Vec<(u8, String)> {
 
 /// A picture on the disk that isn't there any more: an error.
 fn missing_file(n: &Node) -> Option<(u8, String)> {
-    let source = n.props.image_path.trim();
+    let source = n.props.image_path().trim();
     (!source.is_empty() && !crate::media::is_remote(source) && !std::path::Path::new(source).is_file())
         .then(|| (2, format!("Image file is missing: {}", crate::media::name(source))))
 }
@@ -382,8 +383,8 @@ fn picture(g: &Gen, p: &Props) -> Call {
     if let Some(source) = crate::bindings::dart_value(g.project, p, "image_path") {
         return Call::new("Image").inline(format!("image: ({source}).startsWith('http') ? NetworkImage({source}) : AssetImage({source}) as ImageProvider"));
     }
-    let source = p.image_path.trim();
-    let mut c = if source.is_empty() { Call::new("Image.network").inline(format!("'https://picsum.photos/seed/{}/600'", p.image_seed)) }
+    let source = p.image_path().trim();
+    let mut c = if source.is_empty() { Call::new("Image.network").inline(format!("'https://picsum.photos/seed/{}/600'", p.image_seed())) }
         else if crate::media::is_remote(source) { Call::new("Image.network").inline(dart_str(source)) }
         else { Call::new("Image.asset").inline(format!("'{}'", esc(&crate::media::export_path(source)))) };
     // Its ⚙ (mem_width / mem_height), else the value typed.
@@ -398,8 +399,8 @@ fn picture(g: &Gen, p: &Props) -> Call {
 /// InkWell of Make Expandable when they are on.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let f = &p.form;
-    let path = p.image_path.trim();
+    let f = p.form();
+    let path = p.image_path().trim();
     let mut image = picture(g, p);
     // Use Blur Hash (right/strips/image; the App's placeholder template): OctoImage with a BlurHashImage placeholder
     // over the network picture (cached or not).
@@ -410,7 +411,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // A path from a variable gives an Image, not a CachedNetworkImage.
     let cached_widget = cached && !p.bindings.contains_key("image_path");
     if blur {
-        let url = if path.is_empty() { format!("'https://picsum.photos/seed/{}/600'", p.image_seed) } else { dart_str(path) };
+        let url = if path.is_empty() { format!("'https://picsum.photos/seed/{}/600'", p.image_seed()) } else { dart_str(path) };
         let hash = crate::bindings::dart_value(g.project, p, "blur_hash_string").unwrap_or_else(|| dart_str(p.spec.get("blur_hash_string").map(|s| s.trim()).unwrap_or("")));
         let provider = if f.cached { "CachedNetworkImageProvider" } else { "NetworkImage" };
         let mut octo = Call::new("OctoImage")
@@ -423,7 +424,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     }
     if let Some(w) = g.dimension(p, "width", p.width_mode, p.width) { image = image.arg("width", w); }
     if let Some(h) = g.dimension(p, "height", p.height_mode, p.height) { image = image.arg("height", h); }
-    image = image.arg("fit", format!("BoxFit.{}", p.image_fit.dart()));
+    image = image.arg("fit", format!("BoxFit.{}", p.image_fit().dart()));
     let a = f.image_align;
     image = image.arg_if(a.x != 0 || a.y != 0, "alignment", || format!("Alignment({:.1}, {:.1})", a.x as f32, a.y as f32));
     image = error_image(g, p, image, cached_widget);
@@ -456,7 +457,7 @@ fn error_image(g: &Gen, p: &Props, image: Call, cached_widget: bool) -> Call {
     let arg = if cached_widget { "errorWidget" } else { "errorBuilder" };
     if let Some(v) = crate::bindings::dart_value(g.project, p, "error_image") {
         image.arg(arg, format!("({v}) ? {ERROR_ICON} : null"))
-    } else if p.form.error_image {
+    } else if p.form().error_image {
         image.arg(arg, ERROR_ICON)
     } else {
         image
@@ -465,7 +466,7 @@ fn error_image(g: &Gen, p: &Props, image: Call, cached_widget: bool) -> Call {
 
 /// Make Expandable: `c` in an InkWell opening the picture full screen.
 fn expandable(g: &Gen, p: &Props, c: Call) -> Call {
-    if !p.form.expandable {
+    if !p.form().expandable {
         return c;
     }
     // The full screen viewer shows the picture as it is (not through OctoImage or the cache).
@@ -482,13 +483,13 @@ pub fn circle_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
     // Diameter: its ⚙, a share of the screen's width in %, or pixels.
     let d = g.dimension(p, "width", SizeMode::Fixed, p.width).unwrap_or_default();
-    let path = p.image_path.trim();
-    let cached_widget = p.form.cached && crate::media::is_remote(path) && !p.bindings.contains_key("image_path");
+    let path = p.image_path().trim();
+    let cached_widget = p.form().cached && crate::media::is_remote(path) && !p.bindings.contains_key("image_path");
     let mut image = picture(g, p);
     if cached_widget {
         image = cached_network(image, path);
     }
-    image = image.arg("width", "double.infinity").arg("height", "double.infinity").arg("fit", format!("BoxFit.{}", p.image_fit.dart()));
+    image = image.arg("width", "double.infinity").arg("height", "double.infinity").arg("fit", format!("BoxFit.{}", p.image_fit().dart()));
     image = error_image(g, p, image, cached_widget);
     let c = Call::new("Container").inline(format!("width: {d}")).inline(format!("height: {d}")).inline("clipBehavior: Clip.antiAlias").inline("decoration: BoxDecoration(shape: BoxShape.circle)")
         .arg("child", image.flat());
@@ -539,7 +540,7 @@ impl crate::layout::prim::CustomBox for ImageBox {
 fn picture_source(cx: &crate::layout::BuildCx, p: &Props) -> (Option<String>, Option<crate::layout::Size>) {
     let label = |v: &str| v.trim().starts_with('[') && v.trim().ends_with(']');
     let builder = cx.mode == crate::layout::Mode::Builder;
-    let shown = if (p.image_path.trim().is_empty() || label(&p.image_path)) && builder { p.spec.get("builder_image").cloned().unwrap_or_default() } else { p.image_path.clone() };
+    let shown = if (p.image_path().trim().is_empty() || label(p.image_path())) && builder { p.spec.get("builder_image").cloned().unwrap_or_default() } else { p.image_path().clone() };
     let source = cx.rt.resolve(&shown).trim().to_string();
     if source.is_empty() || label(&source) {
         return (None, None);
@@ -555,12 +556,12 @@ fn picture_source(cx: &crate::layout::BuildCx, p: &Props) -> (Option<String>, Op
 fn image_leaf(cx: &mut crate::layout::BuildCx, p: &Props, width: Option<f64>, height: Option<f64>, radius: f64) -> crate::layout::BoxId {
     let (source, natural) = picture_source(cx, p);
     // A picture that failed to load: the errorBuilder's broken-image icon, or Flutter's debug error widget.
-    if let Some(error) = source.as_deref().and_then(|s| crate::layout::reserved::image_error(cx, s, p.form.error_image)) {
+    if let Some(error) = source.as_deref().and_then(|s| crate::layout::reserved::image_error(cx, s, p.form().error_image)) {
         return error;
     }
     let b = crate::layout::compose::single(&mut cx.tree, crate::layout::Prim::Custom(std::rc::Rc::new(ImageBox { width, height, natural })), None, "Image");
     if let Some(source) = source {
-        cx.special.insert(b, crate::layout::build::Special::Image { source, fit: p.image_fit, radius });
+        cx.special.insert(b, crate::layout::build::Special::Image { source, fit: p.image_fit(), radius });
     }
     b
 }
@@ -575,10 +576,10 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let radius = super::container::radii(p);
     let image = image_leaf(cx, p, width, height, radius[0]);
     let mut b = compose::proxy(&mut cx.tree, Paint::Clip { radius: Some(radius), oval: false }, Some(image), "ClipRRect");
-    if p.form.hero {
+    if p.form().hero {
         b = compose::proxy(&mut cx.tree, Paint::None, Some(b), "Hero");
     }
-    if p.form.expandable {
+    if p.form().expandable {
         b = compose::proxy(&mut cx.tree, Paint::None, Some(b), "InkWell");
     }
     b
@@ -594,7 +595,7 @@ pub fn build_circle(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout:
     let image = image_leaf(cx, p, Some(f64::INFINITY), Some(f64::INFINITY), f64::INFINITY);
     let decoration = Decoration { shape: BoxShape::Circle, ..Decoration::default() };
     let mut b = compose::container(&mut cx.tree, ContainerSpec { width: Some(d), height: Some(d), decoration: Some(decoration), clip: true, child: Some(image), ..ContainerSpec::default() });
-    if p.form.expandable {
+    if p.form().expandable {
         b = compose::proxy(&mut cx.tree, crate::layout::tree::Paint::None, Some(b), "InkWell");
     }
     b
@@ -614,7 +615,7 @@ mod tests {
         let url = "https://pictures.test/missing-picture.png";
         let mut p = Project::blank("Pictures");
         let mut image = Node::new(Kind::Image);
-        image.props.image_path = url.into();
+        *image.props.image_path_mut() = url.into();
         p.pages[0].root.children.push(image);
         let rt = crate::canvas::editor_runtime(&p);
         // The server answered 404.
@@ -624,7 +625,7 @@ mod tests {
         let (texts, _, names) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
         assert!(names.contains(&"Placeholder") && names.contains(&"FittedBox"), "{names:?}");
         assert_eq!(texts, [format!("HTTP request failed, statusCode: 404, {url}")]);
-        p.pages[0].root.children[0].props.form.error_image = true;
+        p.pages[0].root.children[0].props.form_mut().error_image = true;
         let (texts, icons, names) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
         assert!(texts.is_empty() && icons == ["broken_image_outlined"] && !names.contains(&"Placeholder"), "{texts:?} {icons:?} {names:?}");
     }
@@ -662,7 +663,7 @@ mod tests {
             "blurHash": "LEHV6nWB2yk8", "alignment": "bottomLeft", "showErrorImage": true, "hero": true, "width": 120.0 })).unwrap();
         set(&mut p, circle_id, json!({ "path": "https://example.com/b.png", "diameter": "40%", "fit": "fitHeight", "cacheWidth": 64 })).unwrap();
         let n = p.pages[0].root.find(id).unwrap();
-        assert_eq!((n.props.image_fit, n.props.spec.get("mem_h").map(String::as_str), n.props.form.image_align), (ImageFit::Contain, Some("150.5"), crate::model::Align9 { x: -1, y: 1 }));
+        assert_eq!((n.props.image_fit(), n.props.spec.get("mem_h").map(String::as_str), n.props.form().image_align), (ImageFit::Contain, Some("150.5"), crate::model::Align9 { x: -1, y: 1 }));
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         let expected = "            Hero(tag: 'image{id}', transitionOnUserGestures: true, child:
             ClipRRect(borderRadius: BorderRadius.circular(12.0), child: OctoImage(placeholderBuilder: (context) => 'LEHV6nWB2yk8'.length < 6 ? const SizedBox.shrink() : SizedBox.expand(child: Image(image: BlurHashImage('LEHV6nWB2yk8'), fit: BoxFit.cover)), image: NetworkImage('https://example.com/a.png'), memCacheWidth: 300, memCacheHeight: 151,
@@ -711,7 +712,7 @@ mod tests {
         let mut p = Project::blank("Image");
         p.app_state.push(crate::model::Variable::new("w", crate::model::VarType::Integer, "64"));
         let mut image = Node::new(Kind::Image);
-        image.props.image_path = "https://example.com/a.png".into();
+        *image.props.image_path_mut() = "https://example.com/a.png".into();
         image.props.spec.insert("mem_h".into(), "32".into());
         for key in ["mem_width", "mem_height"] {
             image.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "w", "ty": "Integer" })).unwrap());
@@ -728,14 +729,14 @@ mod tests {
         let mut p = Project::blank("Circle");
         p.app_state.push(crate::model::Variable::new("flag", crate::model::VarType::Boolean, "true"));
         let mut cached = Node::new(Kind::CircleImage);
-        cached.props.image_path = "https://example.com/c.png".into();
-        cached.props.form.cached = true;
-        cached.props.form.error_image = true;
-        cached.props.form.expandable = true;
+        *cached.props.image_path_mut() = "https://example.com/c.png".into();
+        cached.props.form_mut().cached = true;
+        cached.props.form_mut().error_image = true;
+        cached.props.form_mut().expandable = true;
         let mut plain = Node::new(Kind::CircleImage);
-        plain.props.image_path = "https://example.com/p.png".into();
+        *plain.props.image_path_mut() = "https://example.com/p.png".into();
         let mut bound = Node::new(Kind::CircleImage);
-        bound.props.image_path = "https://example.com/b.png".into();
+        *bound.props.image_path_mut() = "https://example.com/b.png".into();
         bound.props.bindings.insert("error_image".into(), serde_json::from_value(json!({ "source": "AppState", "name": "flag", "ty": "Boolean" })).unwrap());
         p.pages[0].root.children.extend([cached, plain, bound]);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
