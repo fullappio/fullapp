@@ -74,7 +74,6 @@ class UserPlayerMediaWidget extends StatefulWidget {
 class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -308,7 +307,7 @@ class _UserPlayerMediaWidgetState extends State<UserPlayerMediaWidget> {
                               onPressed: () async {
                               },
                             ),
-                          ][true ? 0 : 1],
+                          ][0],
                           Icon(Icons.skip_next_rounded, color: Color(0xFFFFFFFF), size: 40.0),
                           Icon(Icons.share, color: Color(0xFFFFFFFF), size: 26.0),
                         ].divide(SizedBox(width: 40.0)),

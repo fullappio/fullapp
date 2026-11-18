@@ -30,7 +30,6 @@ class HomePageWidget extends StatefulWidget {
 class _HomePageWidgetState extends State<HomePageWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -309,7 +308,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
             [
               Container(),
               Container(),
-            ][true ? 0 : 1],
+            ][0],
             Container(),
             Padding(padding: EdgeInsets.all(2.0), child:
               Text('In a slot',

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 // Runtime support for configured Set from Variable bindings.
@@ -86,6 +87,41 @@ class FFVariableServices extends ChangeNotifier {
   Future<void> initialize() async {
     try { if (Firebase.apps.isEmpty) await Firebase.initializeApp(); } catch (error) { debugPrint('Firebase initialization failed: $error'); }
     if (Firebase.apps.isNotEmpty) FirebaseAuth.instance.authStateChanges().listen((_) => notifyListeners());
+    if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android)) {
+      try {
+        final apiKey = defaultTargetPlatform == TargetPlatform.iOS ? 'appl_key' : 'goog_key';
+        if (apiKey.isNotEmpty) {
+          await Purchases.configure(PurchasesConfiguration(apiKey));
+          Purchases.addCustomerInfoUpdateListener(_customer);
+          await refreshRevenue();
+        }
+      } catch (error) { debugPrint('RevenueCat initialization failed: $error'); }
+    }
+    notifyListeners();
+  }
+  Map<String, dynamic>? _offering(Offering? value) {
+    if (value == null) return null;
+    return {'identifier': value.identifier, 'description': value.serverDescription, 'metadata': value.metadata,
+      'availablePackages': value.availablePackages.map((p) => {'identifier': p.identifier,
+        'storeProduct': {'identifier': p.storeProduct.identifier, 'title': p.storeProduct.title,
+          'description': p.storeProduct.description, 'price': p.storeProduct.price,
+          'priceString': p.storeProduct.priceString, 'currencyCode': p.storeProduct.currencyCode}}).toList()};
+  }
+  void _customer(CustomerInfo info) {
+    revenue['Active Entitlement IDs'] = info.entitlements.active.keys.toList();
+    revenue['Original App User ID'] = info.originalAppUserId;
+    revenue['Has Active Subscription'] = info.activeSubscriptions.isNotEmpty;
+    revenue['Customer Info'] = {'originalAppUserId': info.originalAppUserId, 'activeSubscriptions': info.activeSubscriptions,
+      'allPurchasedProductIdentifiers': info.allPurchasedProductIdentifiers, 'latestExpirationDate': info.latestExpirationDate,
+      'firstSeen': info.firstSeen, 'managementURL': info.managementURL, 'allExpirationDates': info.allExpirationDates,
+      'allPurchaseDates': info.allPurchaseDates, 'requestDate': info.requestDate};
+    notifyListeners();
+  }
+  Future<void> refreshRevenue() async {
+    _customer(await Purchases.getCustomerInfo());
+    final offerings = await Purchases.getOfferings();
+    revenue['Current Offering'] = _offering(offerings.current);
+    revenue['All Offerings'] = offerings.all.map((key, value) => MapEntry(key, _offering(value)));
     notifyListeners();
   }
 }

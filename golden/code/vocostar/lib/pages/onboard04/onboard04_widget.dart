@@ -67,7 +67,6 @@ class Onboard04Widget extends StatefulWidget {
 class _Onboard04WidgetState extends State<Onboard04Widget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

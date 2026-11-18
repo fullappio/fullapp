@@ -65,7 +65,6 @@ class SettingsTicketWidget extends StatefulWidget {
 class _SettingsTicketWidgetState extends State<SettingsTicketWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

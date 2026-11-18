@@ -65,7 +65,6 @@ class UserCloneWidget extends StatefulWidget {
 class _UserCloneWidgetState extends State<UserCloneWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -245,8 +244,8 @@ class _UserCloneWidgetState extends State<UserCloneWidget> {
                       ),
                     ],
                   ),
-                ][true ? 0 : 1],
-              ][true ? 0 : 1],
+                ][0],
+              ][0],
             ),
             Expanded(flex: 1, child:
               Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 10.0, 0.0), child:

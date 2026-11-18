@@ -353,6 +353,21 @@ pub fn export_files(p: &Project) -> Vec<CodeFile> {
         .map(|name| format!("String? {name} = ''")).collect::<Vec<_>>().join(", ");
     code = code.replace("VARIABLE_TEXT_PARAMETERS", &declaration)
         .replace("VARIABLE_TEXT_VALUES", &parameters.join(", "));
+    // The language kept between launches, and the one at start: only the code the settings use (a constant condition
+    // would be dead code in the app).
+    let persist = crate::settings::get(p, "lang.persist", "false") == "true";
+    if !persist {
+        code = code.replace("    // Migration preserves projects exported by this rebuild before the native trace.\n    if (PERSIST_LANGUAGE && getStoredLocale() == null) {\n      final legacy = _prefs.getString('ff_language');\n      if (legacy != null && legacy.isNotEmpty) { await storeLocale(legacy); }\n    }\n", "")
+            .replace("    final saved = PERSIST_LANGUAGE ? getStoredLocale() : null;\n    localeNotifier.value = saved != null ? parseLocale(resolveCode(saved)) : (DETECT_LANGUAGE ? null : parseLocale(defaultCode));", "    localeNotifier.value = DETECT_LANGUAGE ? null : parseLocale(defaultCode);")
+            .replace("  if (PERSIST_LANGUAGE) { await FFLocalizations.storeLocale(code); }\n", "");
+    } else {
+        code = code.replace("if (PERSIST_LANGUAGE && getStoredLocale() == null) {", "if (getStoredLocale() == null) {")
+            .replace("final saved = PERSIST_LANGUAGE ? getStoredLocale() : null;", "final saved = getStoredLocale();")
+            .replace("  if (PERSIST_LANGUAGE) { await FFLocalizations.storeLocale(code); }", "  await FFLocalizations.storeLocale(code);");
+    }
+    // The device's language (null: Flutter picks it), else the project's default.
+    let start = if crate::settings::get(p, "lang.detect_device", "true") == "true" { "null" } else { "parseLocale(defaultCode)" };
+    code = code.replace("(DETECT_LANGUAGE ? null : parseLocale(defaultCode))", start).replace("DETECT_LANGUAGE ? null : parseLocale(defaultCode)", start);
     code = code.replace(
         "PERSIST_LANGUAGE",
         if crate::settings::get(p, "lang.persist", "false") == "true" {

@@ -65,7 +65,6 @@ class UserLibraryWidget extends StatefulWidget {
 class _UserLibraryWidgetState extends State<UserLibraryWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -179,7 +178,7 @@ class _UserLibraryWidgetState extends State<UserLibraryWidget> {
                           ),
                       ),
                       InfoLibraryWidget(),
-                    ][true ? 0 : 1],
+                    ][0],
                   ),
                 ],
               ),

@@ -26,7 +26,6 @@ class CardVocalListWidget extends StatefulWidget {
 }
 
 class _CardVocalListWidgetState extends State<CardVocalListWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

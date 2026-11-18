@@ -283,7 +283,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             [
               Container(),
               Container(),
-            ][true ? 0 : 1],
+            ][0],
             [
               Text('Yes',
                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
@@ -301,7 +301,7 @@ safeSetState(() { _ffValues['90031'] = v; });
               ),
               const SizedBox(),
               const SizedBox(),
-            ][FFAppState().flag ? 0 : FFAppState().ready ? 1 : true ? 2 : 3],
+            ][FFAppState().flag ? 0 : FFAppState().ready ? 1 : 2],
             [
               Text('Open',
                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
@@ -317,7 +317,7 @@ safeSetState(() { _ffValues['90031'] = v; });
             [
               const SizedBox(),
               const SizedBox(),
-            ][true ? 0 : 1],
+            ][0],
             MouseRegion(cursor: MouseCursor.defer, opaque: false,
               child:
                 [

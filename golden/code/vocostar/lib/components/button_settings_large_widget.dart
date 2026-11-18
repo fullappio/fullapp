@@ -23,7 +23,6 @@ class ButtonSettingsLargeWidget extends StatefulWidget {
 }
 
 class _ButtonSettingsLargeWidgetState extends State<ButtonSettingsLargeWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

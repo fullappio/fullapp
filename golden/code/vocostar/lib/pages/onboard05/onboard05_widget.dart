@@ -66,7 +66,6 @@ class Onboard05Widget extends StatefulWidget {
 class _Onboard05WidgetState extends State<Onboard05Widget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -123,7 +122,7 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
             [
               Lottie.network('projects/voice-transformer-ymscvs/assets/fazsgimyo4to/ffCJUSeivx.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
               Lottie.network('projects/voice-transformer-ymscvs/assets/poh8ymn0ykc7/mSenV2cLGf.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
-            ][true ? 0 : 1],
+            ][0],
             [
               Text('AI Architecture',
                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
@@ -131,7 +130,7 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
               Text('AI Voice Ready To Use',
                 style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText, fontSize: 18.0),
               ),
-            ][true ? 0 : 1],
+            ][0],
             [
               Lottie.network('projects/voice-transformer-ymscvs/assets/1r9louuq7i3o/RlFQB6Q0kH.json', width: 200.0, height: 200.0, fit: BoxFit.contain, animate: true),
               Container(
@@ -141,7 +140,7 @@ class _Onboard05WidgetState extends State<Onboard05Widget> {
                   color: FlutterFlowTheme.of(context).primaryBackground,
                 ),
               ),
-            ][true ? 0 : 1],
+            ][0],
             Expanded(flex: 1, child:
               Padding(padding: EdgeInsetsDirectional.fromSTEB(15.0, 0.0, 15.0, 15.0), child:
                 Column(

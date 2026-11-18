@@ -165,8 +165,8 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     });
     let mut pick = format!("{}", conditions.len());
     for (i, c) in conditions.iter().enumerate().rev() {
-        let test = if c.is_empty() { "true".to_string() } else { condition_dart(g.project, c) };
-        pick = format!("{test} ? {i} : {pick}");
+        // An empty condition always holds: its branch, without a constant test (dead code in the app).
+        pick = if c.is_empty() { i.to_string() } else { format!("{} ? {i} : {pick}", condition_dart(g.project, c)) };
     }
     Call::picked(branches, pick)
 }
@@ -231,7 +231,7 @@ mod tests {
         assert_eq!((&view["props"]["condition"], &view["props"]["elseIfConditions"], &view["props"]["shownBranch"]), (&json!("flag"), &json!(["ready"]), &json!(2)));
         assert!(!view["props"].as_object().unwrap().contains_key("label"), "{view}");
         set(&mut p, json!({ "condition": "", "elseIfConditions": null })).unwrap();
-        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("][true ? 0 : 1],\n"));
+        assert!(crate::codegen::page_file(&p, &p.pages[0]).text.contains("][0],\n"));
         let e = set(&mut p, json!({ "elseIfConditions": "ready" })).unwrap_err();
         assert!(e.contains("\"elseIfConditions\" can't be \"ready\""), "{e}");
     }

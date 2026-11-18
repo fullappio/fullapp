@@ -1421,7 +1421,7 @@ pub fn export_file(p: &Project) -> crate::codegen::CodeFile {
     let location = uses_global(p, "Current Device Location");
     let supabase = auth && crate::settings::get(p, "auth.type", "Firebase Auth") == "Supabase" && crate::settings::get(p, "supabase.enabled", "false") == "true";
     // The actions calling Firebase (Cloud Functions, Storage, chat) need it initialised too (crate::online_actions).
-    let firebase_actions = crate::online_actions::uses_firebase(p);
+    let firebase_actions = crate::online_actions::uses_firebase(p) || crate::action_exports::uses_firebase(p);
     if remote || firebase_auth || firestore_query || firebase_actions { text.insert_str(0, "import 'package:firebase_core/firebase_core.dart';\n"); }
     if remote { text.insert_str(0, "import 'package:firebase_remote_config/firebase_remote_config.dart';\n"); }
     if firebase_auth { text.insert_str(0, "import 'package:firebase_auth/firebase_auth.dart';\n"); }

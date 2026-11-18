@@ -11,9 +11,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  firebase_auth: any
+  firebase_auth: 6.7.1
   firebase_core: 4.15.2
-  firebase_storage: any
+  firebase_storage: 13.6.1
   google_fonts: 6.3.3
   intl: any
   pin_code_fields: 8.0.1

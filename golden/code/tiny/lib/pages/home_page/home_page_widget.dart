@@ -27,7 +27,6 @@ class HomePageWidget extends StatefulWidget {
 class _HomePageWidgetState extends State<HomePageWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -83,9 +82,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
           InkWell(
             onTap: () async {
               if (null == true) {
-                // Set Form Field()  — needs its online service set up in the exported project
               }
-              // Reset Form Fields()  — needs its online service set up in the exported project
             },
             child:
             Column(

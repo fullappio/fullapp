@@ -12,7 +12,7 @@ class FFLocalizations {
   FFLocalizations(this.locale);
   final Locale locale;
   static const defaultCode = 'en';
-  static final Map<String, dynamic> _catalog = jsonDecode('{"en":{"txt_1d318e9d0ccba86b":"Chat","txt_2df075aface0dab8":"Share","txt_37d209ecc2ca2c65":"Stream","txt_656dfdc68a98502e":"Functions","txt_803ce7e1a2294d50":"Files","txt_8ac5bd1190a37aa4":"Page Title","txt_d9ad53251f2330a5":"Stop"}}');
+  static final Map<String, dynamic> _catalog = jsonDecode('{"en":{"txt_1c9bbc2f71cbc400":"In order to stream a video, this app requires permission to access the camera.","txt_1d318e9d0ccba86b":"Chat","txt_233f78792e4de7ba":"Integrations","txt_2df075aface0dab8":"Share","txt_3011ca19bf83690f":"One","txt_37d209ecc2ca2c65":"Stream","txt_3d58dee72d4e0c27":"Hello World","txt_3d66648413e57b96":"This app requires access to your photo library to pick pictures.","txt_57e1992de1077b80":"This app requires permissions to record audio.","txt_5d929ff1619ac0c9":"Search","txt_5e27738a2e8eb763":"Sign in","txt_656dfdc68a98502e":"Functions","txt_6d1df319e235a369":"Two","txt_72f2a02e2a5a4ee3":"Media","txt_803ce7e1a2294d50":"Files","txt_8ac5bd1190a37aa4":"Page Title","txt_9571e1041fbab355":"Label here...","txt_9cdd467fc69da2d2":"Firestore","txt_a3b6d53b60aaa982":"Widgets","txt_d9ad53251f2330a5":"Stop","txt_fde4c496049e1577":"Supabase"}}');
   static const List<String> _languageCodes = ["en"];
   static final localeNotifier = ValueNotifier<Locale?>(null);
   static late SharedPreferences _prefs;
@@ -44,13 +44,7 @@ class FFLocalizations {
   }
   static Future<void> initialize() async {
     _prefs = await SharedPreferences.getInstance();
-    // Migration preserves projects exported by this rebuild before the native trace.
-    if (false && getStoredLocale() == null) {
-      final legacy = _prefs.getString('ff_language');
-      if (legacy != null && legacy.isNotEmpty) { await storeLocale(legacy); }
-    }
-    final saved = false ? getStoredLocale() : null;
-    localeNotifier.value = saved != null ? parseLocale(resolveCode(saved)) : (true ? null : parseLocale(defaultCode));
+    localeNotifier.value = null;
   }
   static FFLocalizations of(BuildContext context) => Localizations.of<FFLocalizations>(context, FFLocalizations) ?? FFLocalizations(parseLocale(defaultCode));
   static const delegate = FFLocalizationsDelegate();
@@ -64,7 +58,6 @@ class FFLocalizations {
 Future<void> setAppLanguage(BuildContext context, String language) async {
   final code = FFLocalizations.resolveCode(FFLocalizations.parseLocale(language));
   FFLocalizations.localeNotifier.value = FFLocalizations.parseLocale(code);
-  if (false) { await FFLocalizations.storeLocale(code); }
 }
 
 // Original public helper at App ARM64 0x3f7a4a0. The rebuild's parseLocale

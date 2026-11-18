@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 export 'dart:ui' show ImageFilter;
 export 'package:signature/signature.dart';
 export 'package:share_plus/share_plus.dart' show Share;
+export 'package:just_audio/just_audio.dart' show AudioPlayer;
 export 'package:cloud_functions/cloud_functions.dart' show FirebaseFunctions, FirebaseFunctionsException;
 export '/backend/custom_cloud_functions/custom_cloud_function_response_manager.dart';
 export 'package:firebase_storage/firebase_storage.dart' show FirebaseStorage;
@@ -17,8 +18,35 @@ export '/flutter_flow/chat/index.dart';
 export '/backend/api_requests/api_calls.dart';
 export 'dart:convert' show utf8, LineSplitter;
 export '/backend/api_requests/api_streaming.dart' show ResponseStreamMessage, ServerSentEventLineTransformer;
+export 'package:cloud_firestore/cloud_firestore.dart' show FirebaseFirestore, DocumentReference;
+export '/backend/backend.dart';
+export '/auth/auth_util.dart' show authManager, currentUserUid, currentUserEmail;
+export '/backend/cloud_functions/cloud_functions.dart' show makeCloudCall;
+export '/flutter_flow/sqlite_stub.dart' if (dart.library.io) '/flutter_flow/sqlite_native.dart' show ffSqliteRead;
+export '/backend/supabase/supabase.dart' show SupaFlow, NullSafePostgrestFilters, NotesTable;
+export 'package:text_search/text_search.dart' show TextSearch, TextSearchItem;
+export '/flutter_flow/flutter_flow_expanded_image_view.dart';
+export '/flutter_flow/action_utils.dart';
+export 'package:record/record.dart' show AudioRecorder;
+export 'package:flutter_app_badger/flutter_app_badger.dart' show FlutterAppBadger;
+export 'package:flutterflow_colorpicker/flutterflow_colorpicker.dart' show showFFColorPicker;
+export '/walkthroughs/walkthroughs.dart';
+export '/backend/firebase_analytics/analytics.dart';
+export '/backend/push_notifications/push_notifications_util.dart';
+export '/backend/stripe/payment_manager.dart';
+export '/backend/braintree/payment_manager.dart';
+export 'package:flutter_braintree/flutter_braintree.dart' show BraintreeDropIn, BraintreeDropInRequest, BraintreePayPalRequest;
+export '/backend/razorpay/razorpay_payment.dart';
+export '/backend/gemini/gemini.dart';
+export '/backend/ai_agents/ai_agent.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show Factory, kIsWeb;
+import 'package:flutter/gestures.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
+export 'package:google_maps_flutter/google_maps_flutter.dart' show MapType, BitmapDescriptor;
+import '/flutter_flow/lat_lng.dart';
+import 'flutter_flow_theme.dart';
 
 
 class FFApiResponse {
@@ -1000,5 +1028,220 @@ class FFApi {
       json = null;
     }
     return FFApiResponse(json, r.statusCode);
+  }
+}
+
+/// Google Map (right/googlemap): google_maps_flutter with the panel's settings; the map styles
+/// are the original's (Silver, Retro, Dark, Night, Aubergine).
+/// The controllers of the maps the Google Map action moves, by widget id.
+final Map<String, gm.GoogleMapController> ffGoogleMapControllers = {};
+
+/// Google Map action: the map's camera moves to the place (the original's animateCamera(CameraUpdate.newLatLng…)).
+Future<void> ffMoveGoogleMap(String id, LatLng location, {double? zoom}) async {
+  final target = gm.LatLng(location.latitude, location.longitude);
+  await ffGoogleMapControllers[id]?.animateCamera(zoom == null ? gm.CameraUpdate.newLatLng(target) : gm.CameraUpdate.newLatLngZoom(target, zoom));
+}
+
+class FFGoogleMap extends StatefulWidget {
+  const FFGoogleMap({super.key, required this.lat, required this.lng, this.zoom = 14.0, this.mapType = gm.MapType.normal, this.style, this.width, this.height, this.interactive = true, this.zooming = true, this.zoomButtons = true, this.gesturePreference = false, this.myLocation = false, this.compass = false, this.toolbar = false, this.traffic = false, this.markers = const <LatLng>[], this.markerHue = gm.BitmapDescriptor.hueViolet, this.markerImage, this.centerOnMarkerTap = true, this.onCameraIdle, this.mapId});
+  /// Set when the Google Map action moves this map: its controller is kept under this id.
+  final String? mapId;
+  final double lat;
+  final double lng;
+  final double zoom;
+  final gm.MapType mapType;
+  final String? style;
+  final double? width;
+  final double? height;
+  final bool interactive;
+  final bool zooming;
+  final bool zoomButtons;
+  final bool gesturePreference;
+  final bool myLocation;
+  final bool compass;
+  final bool toolbar;
+  final bool traffic;
+  final List<LatLng> markers;
+  final double markerHue;
+  /// Marker Icon "Asset": the markers' picture (an asset of the app); the hue's default marker until it is loaded.
+  final String? markerImage;
+  final bool centerOnMarkerTap;
+  final VoidCallback? onCameraIdle;
+
+  @override
+  State<FFGoogleMap> createState() => _FFGoogleMapState();
+}
+
+class _FFGoogleMapState extends State<FFGoogleMap> {
+  gm.GoogleMapController? _controller;
+  gm.BitmapDescriptor? _markerImage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMarkerImage();
+  }
+
+  @override
+  void didUpdateWidget(FFGoogleMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.markerImage != widget.markerImage) _loadMarkerImage();
+  }
+
+  void _loadMarkerImage() {
+    final image = widget.markerImage;
+    _markerImage = null;
+    if (image == null) return;
+    gm.BitmapDescriptor.asset(const ImageConfiguration(size: Size.square(48)), image).then((icon) {
+      if (mounted && widget.markerImage == image) setState(() => _markerImage = icon);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: gm.GoogleMap(
+          onMapCreated: (controller) { _controller = controller; if (widget.mapId != null) ffGoogleMapControllers[widget.mapId!] = controller; },
+          initialCameraPosition: gm.CameraPosition(target: gm.LatLng(widget.lat, widget.lng), zoom: widget.zoom),
+          mapType: widget.mapType,
+          style: widget.style == null ? null : kFFMapStyles[widget.style],
+          markers: {
+            for (var i = 0; i < widget.markers.length; i++)
+              gm.Marker(
+                markerId: gm.MarkerId('marker_$i'),
+                position: gm.LatLng(widget.markers[i].latitude, widget.markers[i].longitude),
+                icon: _markerImage ?? gm.BitmapDescriptor.defaultMarkerWithHue(widget.markerHue),
+                onTap: widget.centerOnMarkerTap ? () => _controller?.animateCamera(gm.CameraUpdate.newLatLng(gm.LatLng(widget.markers[i].latitude, widget.markers[i].longitude))) : null,
+              ),
+          },
+          scrollGesturesEnabled: widget.interactive,
+          rotateGesturesEnabled: widget.interactive,
+          tiltGesturesEnabled: widget.interactive,
+          zoomGesturesEnabled: widget.interactive && widget.zooming,
+          zoomControlsEnabled: widget.zoomButtons,
+          myLocationEnabled: widget.myLocation,
+          myLocationButtonEnabled: widget.myLocation,
+          compassEnabled: widget.compass,
+          mapToolbarEnabled: widget.toolbar,
+          trafficEnabled: widget.traffic,
+          onCameraIdle: widget.onCameraIdle,
+          gestureRecognizers: widget.gesturePreference
+              ? <Factory<OneSequenceGestureRecognizer>>{Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())}
+              : const <Factory<OneSequenceGestureRecognizer>>{},
+        ),
+      );
+}
+
+const Map<String, String> kFFMapStyles = {
+  'Silver': r'''[{"elementType":"geometry","stylers":[{"color":"#f5f5f5"}]},{"elementType":"labels.icon","stylers":[{"visibility":"off"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#f5f5f5"}]},{"featureType":"administrative.land_parcel","elementType":"labels.text.fill","stylers":[{"color":"#bdbdbd"}]},{"featureType":"poi","elementType":"geometry","stylers":[{"color":"#eeeeee"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#e5e5e5"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#ffffff"}]},{"featureType":"road.arterial","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#dadada"}]},{"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},{"featureType":"road.local","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]},{"featureType":"transit.line","elementType":"geometry","stylers":[{"color":"#e5e5e5"}]},{"featureType":"transit.station","elementType":"geometry","stylers":[{"color":"#eeeeee"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#c9c9c9"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]}]''',
+  'Retro': r'''[{"elementType":"geometry","stylers":[{"color":"#ebe3cd"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#523735"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#f5f1e6"}]},{"featureType":"administrative","elementType":"geometry.stroke","stylers":[{"color":"#c9b2a6"}]},{"featureType":"administrative.land_parcel","elementType":"geometry.stroke","stylers":[{"color":"#dcd2be"}]},{"featureType":"administrative.land_parcel","elementType":"labels.text.fill","stylers":[{"color":"#ae9e90"}]},{"featureType":"landscape.natural","elementType":"geometry","stylers":[{"color":"#dfd2ae"}]},{"featureType":"poi","elementType":"geometry","stylers":[{"color":"#dfd2ae"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#93817c"}]},{"featureType":"poi.park","elementType":"geometry.fill","stylers":[{"color":"#a5b076"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#447530"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#f5f1e6"}]},{"featureType":"road.arterial","elementType":"geometry","stylers":[{"color":"#fdfcf8"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#f8c967"}]},{"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#e9bc62"}]},{"featureType":"road.highway.controlled_access","elementType":"geometry","stylers":[{"color":"#e98d58"}]},{"featureType":"road.highway.controlled_access","elementType":"geometry.stroke","stylers":[{"color":"#db8555"}]},{"featureType":"road.local","elementType":"labels.text.fill","stylers":[{"color":"#806b63"}]},{"featureType":"transit.line","elementType":"geometry","stylers":[{"color":"#dfd2ae"}]},{"featureType":"transit.line","elementType":"labels.text.fill","stylers":[{"color":"#8f7d77"}]},{"featureType":"transit.line","elementType":"labels.text.stroke","stylers":[{"color":"#ebe3cd"}]},{"featureType":"transit.station","elementType":"geometry","stylers":[{"color":"#dfd2ae"}]},{"featureType":"water","elementType":"geometry.fill","stylers":[{"color":"#b9d3c2"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#92998d"}]}]''',
+  'Night': r'''[{"elementType":"geometry","stylers":[{"color":"#242f3e"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#746855"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#242f3e"}]},{"featureType":"administrative.locality","elementType":"labels.text.fill","stylers":[{"color":"#d59563"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#d59563"}]},{"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#263c3f"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#6b9a76"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#38414e"}]},{"featureType":"road","elementType":"geometry.stroke","stylers":[{"color":"#212a37"}]},{"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#9ca5b3"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#746855"}]},{"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#1f2835"}]},{"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#f3d19c"}]},{"featureType":"transit","elementType":"geometry","stylers":[{"color":"#2f3948"}]},{"featureType":"transit.station","elementType":"labels.text.fill","stylers":[{"color":"#d59563"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#17263c"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#515c6d"}]},{"featureType":"water","elementType":"labels.text.stroke","stylers":[{"color":"#17263c"}]}]''',
+  'Dark': r'''[{"elementType":"geometry","stylers":[{"color":"#212121"}]},{"elementType":"labels.icon","stylers":[{"visibility":"off"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#212121"}]},{"featureType":"administrative","elementType":"geometry","stylers":[{"color":"#757575"}]},{"featureType":"administrative.country","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]},{"featureType":"administrative.land_parcel","stylers":[{"visibility":"off"}]},{"featureType":"administrative.locality","elementType":"labels.text.fill","stylers":[{"color":"#bdbdbd"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#181818"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},{"featureType":"poi.park","elementType":"labels.text.stroke","stylers":[{"color":"#1b1b1b"}]},{"featureType":"road","elementType":"geometry.fill","stylers":[{"color":"#2c2c2c"}]},{"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#8a8a8a"}]},{"featureType":"road.arterial","elementType":"geometry","stylers":[{"color":"#373737"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#3c3c3c"}]},{"featureType":"road.highway.controlled_access","elementType":"geometry","stylers":[{"color":"#4e4e4e"}]},{"featureType":"road.local","elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},{"featureType":"transit","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#000000"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#3d3d3d"}]}]''',
+  'Aubergine': r'''[{"elementType":"geometry","stylers":[{"color":"#1d2c4d"}]},{"elementType":"labels.text.fill","stylers":[{"color":"#8ec3b9"}]},{"elementType":"labels.text.stroke","stylers":[{"color":"#1a3646"}]},{"featureType":"administrative.country","elementType":"geometry.stroke","stylers":[{"color":"#4b6878"}]},{"featureType":"administrative.land_parcel","elementType":"labels.text.fill","stylers":[{"color":"#64779e"}]},{"featureType":"administrative.province","elementType":"geometry.stroke","stylers":[{"color":"#4b6878"}]},{"featureType":"landscape.man_made","elementType":"geometry.stroke","stylers":[{"color":"#334e87"}]},{"featureType":"landscape.natural","elementType":"geometry","stylers":[{"color":"#023e58"}]},{"featureType":"poi","elementType":"geometry","stylers":[{"color":"#283d6a"}]},{"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#6f9ba5"}]},{"featureType":"poi","elementType":"labels.text.stroke","stylers":[{"color":"#1d2c4d"}]},{"featureType":"poi.park","elementType":"geometry.fill","stylers":[{"color":"#023e58"}]},{"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#3C7680"}]},{"featureType":"road","elementType":"geometry","stylers":[{"color":"#304a7d"}]},{"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#98a5be"}]},{"featureType":"road","elementType":"labels.text.stroke","stylers":[{"color":"#1d2c4d"}]},{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#2c6675"}]},{"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#255763"}]},{"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#b0d5ce"}]},{"featureType":"road.highway","elementType":"labels.text.stroke","stylers":[{"color":"#023e58"}]},{"featureType":"transit","elementType":"labels.text.fill","stylers":[{"color":"#98a5be"}]},{"featureType":"transit","elementType":"labels.text.stroke","stylers":[{"color":"#1d2c4d"}]},{"featureType":"transit.line","elementType":"geometry.fill","stylers":[{"color":"#283d6a"}]},{"featureType":"transit.station","elementType":"geometry","stylers":[{"color":"#3a4762"}]},{"featureType":"water","elementType":"geometry","stylers":[{"color":"#0e1626"}]},{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#4e6d70"}]}]'''
+};
+
+/// A chat's look (ChatPage, GenUI Chat): sample bubbles and the message input. FlutterFlow's chat service isn't
+/// exported: a message sent here only joins the bubbles on this device.
+class FFChat extends StatefulWidget {
+  const FFChat({super.key, this.ai = false, required this.hintText, this.bubbleColor, this.height});
+  /// A GenUI Chat (its "✦ AI assistant" header), else a ChatPage.
+  final bool ai;
+  /// Input hint: the message input's hint.
+  final String hintText;
+  /// Bubble Color: the user's bubbles and the send button.
+  final Color? bubbleColor;
+  final double? height;
+
+  @override
+  State<FFChat> createState() => _FFChatState();
+}
+
+class _FFChatState extends State<FFChat> {
+  final controller = TextEditingController();
+  /// (sent by this user, text).
+  final List<(bool, String)> messages = [(false, 'Hi! How can I help?'), (true, 'Show me something nice.')];
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void send() {
+    final text = controller.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      messages.add((true, text));
+      controller.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final bubble = widget.bubbleColor ?? Colors.transparent;
+    return Container(
+      height: widget.height,
+      decoration: BoxDecoration(color: theme.primaryBackground, borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (widget.ai)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+            child: SizedBox(height: 16, child: Text('✦ AI assistant', style: TextStyle(color: theme.primary, fontSize: 14, fontWeight: FontWeight.bold))),
+          ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => ListView(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+              children: [
+                for (final (mine, text) in messages)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Align(
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62 + 24),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(color: mine ? bubble : theme.secondaryBackground, borderRadius: BorderRadius.circular(14)),
+                        child: Text(text, style: TextStyle(color: mine ? Colors.white : theme.primaryText, fontSize: 14)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          child: Container(
+            height: 44,
+            decoration: BoxDecoration(color: theme.secondaryBackground, borderRadius: BorderRadius.circular(22)),
+            child: Row(children: [
+              const SizedBox(width: 16),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  onSubmitted: (_) => send(),
+                  style: TextStyle(color: theme.primaryText, fontSize: 14),
+                  decoration: InputDecoration.collapsed(hintText: widget.hintText, hintStyle: TextStyle(color: theme.secondaryText, fontSize: 14)),
+                ),
+              ),
+              InkWell(
+                onTap: send,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: bubble, shape: BoxShape.circle),
+                  child: const Icon(Icons.send, color: Colors.white, size: 16),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ]),
+          ),
+        ),
+      ]),
+    );
   }
 }

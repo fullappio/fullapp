@@ -21,7 +21,6 @@ class ButtonSettingsWidget extends StatefulWidget {
 }
 
 class _ButtonSettingsWidgetState extends State<ButtonSettingsWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

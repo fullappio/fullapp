@@ -29,7 +29,6 @@ class MesRendezVousPageWidget extends StatefulWidget {
 class _MesRendezVousPageWidgetState extends State<MesRendezVousPageWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

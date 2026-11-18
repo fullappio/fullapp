@@ -74,7 +74,6 @@ class UserRecordVideoWidget extends StatefulWidget {
 class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
@@ -199,7 +198,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                               borderRadius: BorderRadius.circular(10.0),
                                             ),
                                           ),
-                                        ][true ? 0 : 1],
+                                        ][0],
                                         Padding(padding: EdgeInsetsDirectional.fromSTEB(10.0, 0.0, 0.0, 0.0), child:
                                           FlutterFlowIconButton(
                                             borderColor: FlutterFlowTheme.of(context).secondaryBackground,
@@ -256,7 +255,7 @@ class _UserRecordVideoWidgetState extends State<UserRecordVideoWidget> {
                                     ),
                                   ],
                                 ),
-                              ][true ? 0 : 1],
+                              ][0],
                           ),
                         ],
                       ),

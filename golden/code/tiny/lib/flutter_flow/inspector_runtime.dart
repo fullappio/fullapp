@@ -183,7 +183,6 @@ class _FFAnimatedWidgetState extends State<FFAnimatedWidget> with TickerProvider
 }
 
 Stream<dynamic> ffBackendStream(String id, Map<String, dynamic> values, int pageLimit) {
-  final q = ffBackendConfigurations[id] as Map<String, dynamic>;
   switch (id) {
     default: return Stream.error(StateError('Unknown backend query: $id'));
   }

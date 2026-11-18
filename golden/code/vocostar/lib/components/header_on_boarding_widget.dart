@@ -18,7 +18,6 @@ class HeaderOnBoardingWidget extends StatefulWidget {
 }
 
 class _HeaderOnBoardingWidgetState extends State<HeaderOnBoardingWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};

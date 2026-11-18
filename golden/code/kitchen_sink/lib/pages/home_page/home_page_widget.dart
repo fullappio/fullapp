@@ -40,7 +40,6 @@ class _HomePageWidgetState extends State<HomePageWidget> {
   final Map<String, ScrollController> _ffScrollControllers = {};
   final Map<String, dynamic> _ffCarouselControllers = {};
   final Map<String, FlutterFlowDataTableController<dynamic>> _ffDataTableControllers = {};
-  final Map<String, bool> _ffShaderAnimRunning = {};
   final Map<String, FlutterFlowTimerController> _ffTimerControllers = {};
   final Map<String, GlobalKey<FormState>> _ffFormKeys = {};
   final Map<String, FFSwipeableStackController> _ffSwipeableStackControllers = {};
@@ -383,6 +382,7 @@ class _HomePageWidgetState extends State<HomePageWidget> {
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       TextFormField(
+                        key: ValueKey('59-${_ffValues['59#'] ?? 0}'),
                         initialValue: (_ffValues['59'] ?? '').toString(),
                         focusNode: _ffFocus['59'],
                         onChanged: (v) async {
@@ -400,6 +400,7 @@ safeSetState(() { _ffValues['59'] = v; });
                         style: FlutterFlowTheme.of(context).bodyMedium.override(color: FlutterFlowTheme.of(context).primaryText),
                       ),
                       TextFormField(
+                        key: ValueKey('60-${_ffValues['60#'] ?? 0}'),
                         initialValue: (_ffValues['60'] ?? '').toString(),
                         focusNode: _ffFocus['60'],
                         onChanged: (v) async {
@@ -784,7 +785,7 @@ safeSetState(() { _ffValues['60'] = v; });
                 [
                   Container(),
                   Container(),
-                ][true ? 0 : 1],
+                ][0],
                 StickyHeader(overlapHeaders: false,
                   header:
                     [
@@ -844,6 +845,7 @@ safeSetState(() { _ffValues['60'] = v; });
                 ),
                 FFChat(ai: true, hintText: 'Ask me anything...', bubbleColor: FlutterFlowTheme.of(context).primary, height: 420.0),
                 TextFormField(
+                  key: ValueKey('167-${_ffValues['167#'] ?? 0}'),
                   initialValue: (_ffValues['167'] ?? '').toString(),
                   focusNode: _ffFocus['167'],
                   onChanged: (v) async {
@@ -1004,32 +1006,6 @@ safeSetState(() { _ffValues['184'] = val; });
                 FFButtonWidget(
                   onPressed: () async {
                     final apiResult = await FFApi.call('GET', 'https://', body: '');
-                    // Create Document(collection: items, fields: name: )  — needs its online service set up in the exported project
-                    dynamic createdDocument;
-                    // Update Document()  — needs its online service set up in the exported project
-                    // Delete Document()  — needs its online service set up in the exported project
-                    // Insert Row(table: items)  — needs its online service set up in the exported project
-                    dynamic insertedRow;
-                    // Update Row(filter: id = 1, table: items)  — needs its online service set up in the exported project
-                    // Delete Row(filter: id = 1, table: items)  — needs its online service set up in the exported project
-                    // Query Rows(limit: 10, table: items)  — needs its online service set up in the exported project
-                    dynamic rows;
-                    // SQLite Query(query: SELECT * FROM items)  — needs its online service set up in the exported project
-                    dynamic sqliteResult;
-                    // Refresh Database Request()  — needs its online service set up in the exported project
-                    // Algolia Search(index: items, max: 20)  — needs its online service set up in the exported project
-                    dynamic algoliaResults;
-                    // Simple Search()  — needs its online service set up in the exported project
-                    dynamic searchResults;
-                    // Login(provider: Email)  — needs its online service set up in the exported project
-                    // Log Out()  — needs its online service set up in the exported project
-                    // Create Account()  — needs its online service set up in the exported project
-                    // Reset Password()  — needs its online service set up in the exported project
-                    // Phone Sign In(phone: +1)  — needs its online service set up in the exported project
-                    // Verify SMS Code()  — needs its online service set up in the exported project
-                    // Update Email()  — needs its online service set up in the exported project
-                    // Update Password()  — needs its online service set up in the exported project
-                    // Delete User()  — needs its online service set up in the exported project
                     context.pushNamed(HomePageWidget.routeName, transition: TransitionInfo(hasTransition: true, transitionType: PageTransitionType.fade, duration: Duration(milliseconds: 300)));
                     context.safePop();
                     await launchURL('https://');
@@ -1038,8 +1014,7 @@ safeSetState(() { _ffValues['184'] = val; });
                       Navigator.pop(context);
                     }
                     await showModalBottomSheet(isScrollControlled: true, isDismissible: true, context: context, builder: (context) => SheetBodyWidget());
-                    // Expand Image()  — needs its online service set up in the exported project
-                    // Launch Map(latitude: 48.8566, longitude: 2.3522)  — needs its online service set up in the exported project
+                    await launchMap(location: LatLng(48.8566, 2.3522), title: '',);
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text('Saved!'), duration: Duration(milliseconds: 4000)),
@@ -1071,19 +1046,13 @@ safeSetState(() { _ffValues['184'] = val; });
                     await showDialog(barrierDismissible: true, context: context, builder: (dialogContext) => Dialog(child: SheetBodyWidget()));
                     Navigator.pop(context);
                     // Page View: no page view selected
-                    // Tab Bar(index: 0)  — needs its online service set up in the exported project
                     // Carousel: no carousel selected
                     // Toggle Expandable: no expandable selected
-                    // Clear Text Fields()  — needs its online service set up in the exported project
-                    // Set Form Field()  — needs its online service set up in the exported project
-                    // Reset Form Fields()  — needs its online service set up in the exported project
+                    safeSetState(() { _ffValues['59'] = ''; _ffValues['59#'] = ((_ffValues['59#'] as int?) ?? 0) + 1; _ffValues['60'] = ''; _ffValues['60#'] = ((_ffValues['60#'] as int?) ?? 0) + 1; _ffValues['167'] = ''; _ffValues['167#'] = ((_ffValues['167#'] as int?) ?? 0) + 1; _ffValues['174'] = ''; _ffValues['174#'] = ((_ffValues['174#'] as int?) ?? 0) + 1; });
+                    safeSetState(() { _ffValues.remove('59'); _ffValues['59#'] = ((_ffValues['59#'] as int?) ?? 0) + 1; _ffValues.remove('60'); _ffValues['60#'] = ((_ffValues['60#'] as int?) ?? 0) + 1; _ffValues.remove('167'); _ffValues['167#'] = ((_ffValues['167#'] as int?) ?? 0) + 1; _ffValues.remove('168'); _ffValues.remove('169'); _ffValues.remove('171'); _ffValues.remove('173'); _ffValues.remove('174'); _ffValues['174#'] = ((_ffValues['174#'] as int?) ?? 0) + 1; _ffValues.remove('175'); _ffValues.remove('176'); _ffValues.remove('178'); _ffValues.remove('179'); _ffValues.remove('181'); _ffValues.remove('183'); _ffValues.remove('184'); });
                     final formValid = false;
                     FocusScope.of(context).unfocus();
-                    // Multiselect(action: Select All)  — needs its online service set up in the exported project
-                    // Color Picker(initial: #4B39EF)  — needs its online service set up in the exported project
-                    dynamic colorPicked;
-                    // Walkthrough(action: Start)  — needs its online service set up in the exported project
-                    // Google Map(latitude: 48.8566, longitude: 2.3522, zoom: 12)  — needs its online service set up in the exported project
+                    final colorPicked = await showFFColorPicker(context, currentColor: Color(0xFF4B39EF), showRecentColors: true, allowOpacity: true, textColor: FlutterFlowTheme.of(context).primaryText, secondaryTextColor: FlutterFlowTheme.of(context).secondaryText, backgroundColor: FlutterFlowTheme.of(context).secondaryBackground, primaryButtonBackgroundColor: FlutterFlowTheme.of(context).primary, primaryButtonTextColor: Colors.white, primaryButtonBorderColor: Colors.transparent, displayAsBottomSheet: isMobileWidth(context),);
                     FFAppState().count = FFAppState().count + 0;
                     safeSetState(() {});
                     pageCount = pageCount + 1;
@@ -1093,8 +1062,8 @@ safeSetState(() { _ffValues['184'] = val; });
                     safeSetState(() {});
                     setDarkModeSetting(context, ThemeMode.dark);
                     await setAppLanguage(context, 'en');
-                    // Update Text Scaling(factor: 1.0)  — needs its online service set up in the exported project
-                    // Update App Badge Count(count: 0)  — needs its online service set up in the exported project
+                    setTextScaleFactorSetting(context, 1.0);
+                    if (isiOS) { FlutterAppBadger.updateBadgeCount(0); }
                     await Future.delayed(const Duration(milliseconds: 1000));
                     await Clipboard.setData(ClipboardData(text: ''));
                     HapticFeedback.lightImpact();
@@ -1119,21 +1088,16 @@ safeSetState(() { _ffValues['184'] = val; });
                       try { biometricVerified = await _localAuth.authenticate(localizedReason: ''); } on PlatformException { biometricVerified = false; }
                       safeSetState(() {});
                     }
-                    // Download File(filename: file.pdf, url: https://)  — needs its online service set up in the exported project
-                    // Log Firebase Event(event: button_clicked)  — needs its online service set up in the exported project
-                    // Upload/Save Media(max_width: 0, media: Image, source: Camera or Gallery)  — needs its online service set up in the exported project
-                    dynamic uploadedFileUrl;
-                    // Clear Uploaded Data()  — needs its online service set up in the exported project
+                    await downloadFile(filename: 'file.pdf', url: 'https://',);
                     soundPlayer ??= AudioPlayer();
                     if (soundPlayer!.playing) { await soundPlayer!.stop(); }
                     soundPlayer!.setUrl('').then((_) => soundPlayer!.play());
                     soundPlayer?.stop();
                     safeSetState(() { _ffSignatures['']?.clear(); });
-                    // Start Audio Recording()  — needs its online service set up in the exported project
-                    // Stop Audio Recording()  — needs its online service set up in the exported project
-                    dynamic recordedAudio;
-                    // Trigger Push Notification(page: 1)  — needs its online service set up in the exported project
-                    // OneSignal Notification()  — needs its online service set up in the exported project
+                    ffAudioRecorder ??= AudioRecorder();
+                    await startAudioRecording(context, audioRecorder: ffAudioRecorder!,);
+                    String? recordedAudio;
+                    await stopAudioRecording(audioRecorder: ffAudioRecorder, audioName: 'recordedFileBytes', onRecordingComplete: (audioFilePath, audioBytes) { recordedAudio = audioFilePath; ffRecordedAudio = audioBytes; },);
                     await Share.share('');
                     final currentPageLink = (() {
                       final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '/');
@@ -1141,26 +1105,6 @@ safeSetState(() { _ffValues['184'] = val; });
                           (uri.hasQuery ? '?${uri.query}' : '') +
                           (uri.hasFragment ? '#${uri.fragment}' : '');
                     })();
-                    // Stripe Payment(amount: 1000, currency: usd)  — needs its online service set up in the exported project
-                    dynamic paymentId;
-                    // Braintree Payment(amount: 10, currency: USD)  — needs its online service set up in the exported project
-                    dynamic transactionId;
-                    // Razorpay Payment(amount: 1000, currency: INR)  — needs its online service set up in the exported project
-                    dynamic razorpayPaymentId;
-                    // RevenueCat(action: Purchase)  — needs its online service set up in the exported project
-                    dynamic didPurchase;
-                    // AdMob Interstitial()  — needs its online service set up in the exported project
-                    // Gemini()  — needs its online service set up in the exported project
-                    dynamic geminiResponse;
-                    // AI Agent(agent: assistant)  — needs its online service set up in the exported project
-                    dynamic agentResponse;
-                    // Generate Image()  — needs its online service set up in the exported project
-                    dynamic generatedImage;
-                    // Generate Video()  — needs its online service set up in the exported project
-                    dynamic generatedVideo;
-                    // Text to Speech()  — needs its online service set up in the exported project
-                    // Speech to Text()  — needs its online service set up in the exported project
-                    dynamic transcript;
                     await actions.uppercaseMessage(context, 'All widgets');
                     functions.greeting('Ada');
                     await action_blocks.myActionBlock(context,);

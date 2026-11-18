@@ -18,7 +18,6 @@ class PrivacyNoteWidget extends StatefulWidget {
 }
 
 class _PrivacyNoteWidgetState extends State<PrivacyNoteWidget> {
-  final Map<String, dynamic> _ffValues = {};
   final Map<String, FocusNode> _ffFocus = {};
   final Map<String, dynamic> _ffSignatures = {};
   final Map<String, dynamic> _ffEventSubscriptions = {};
