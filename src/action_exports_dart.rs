@@ -171,7 +171,9 @@ pub fn packages(p: &Project) -> Vec<(&'static str, &'static str, &'static str)> 
     }
     add(&["razorpay"], "razorpay_flutter", "1.4.0", "Razorpay Payment");
     add(&["revenuecat"], "purchases_flutter", "10.2.3", "RevenueCat");
-    add(&["admob"], "google_mobile_ads", "6.0.0", "AdMob");
+    // The original's dependency table, slot @9ca78 (between google_maps_flutter_web 0.5.12 @9ca79 and google_nav_bar
+    // 5.0.5 @9ca77): the AdBanner's version too (project_settings::dependencies).
+    add(&["admob"], "google_mobile_ads", "8.0.0", "AdMob");
     add(&["gemini"], "google_generative_ai", "0.4.7", "Gemini");
     if uses_cloud_calls(p) {
         v.push(("cloud_functions", "6.5.1", "Actions calling Cloud Functions"));
