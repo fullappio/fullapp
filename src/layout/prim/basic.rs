@@ -334,6 +334,7 @@ pub(super) fn perform(
         | Prim::StickyHeader { .. }
         | Prim::Slidable(_)
         | Prim::RotatedBox { .. }
+        | Prim::FittedBox
         | Prim::ConstrainedBy(_)
         | Prim::Table(_)
         | Prim::LayoutBuilder(_) => {

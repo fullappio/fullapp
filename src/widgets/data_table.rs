@@ -1094,10 +1094,58 @@ pub fn build_table(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::
     material
 }
 
+/// Format 3 → 4 (`model::upgrade`): a PaginatedDataTable saved compact before its template became Expanded (flex 1)
+/// and that left its flex out had the old default, 0, written back so that it keeps it. Other widgets are left as
+/// they are.
+pub fn upgrade_to_format_4(node: &mut serde_json::Value) {
+    if node.get("kind").and_then(serde_json::Value::as_str) != Some("PaginatedDataTable") {
+        return;
+    }
+    let Some(o) = node.as_object_mut() else { return };
+    let props = o.entry("props").or_insert_with(|| serde_json::json!({}));
+    if let Some(p) = props.as_object_mut() {
+        p.entry("flex").or_insert(serde_json::json!(0));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::model::{ColorRef, Kind, Node, Project, SizeMode};
     use serde_json::{json, Value};
+
+    /// Format 4: a PaginatedDataTable saved compact (its flex left out, being the template's) opens Expanded; the same
+    /// widget in a format-3 file had the old template's flex, 0, and keeps it (`upgrade_to_format_4`).
+    #[test]
+    fn a_table_of_an_older_file_keeps_its_flex() {
+        let mut p = Project::blank("Tables");
+        p.pages[0].root.children.push(Node::new(Kind::PaginatedDataTable));
+        let mut v = crate::model::project_to_value(&p);
+        assert!(v["pages"][0]["root"]["children"][0]["props"].get("flex").is_none(), "{v}");
+        let flex = |v: &Value| crate::model::project_from_json(&v.to_string()).unwrap().pages[0].root.children[0].props.flex;
+        assert_eq!(flex(&v), 1);
+        v["format_version"] = json!(3);
+        assert_eq!(flex(&v), 0);
+    }
+
+    /// A new PaginatedDataTable is Expanded, as FlutterFlow adds it (round20/code/DataTable.dart: `Expanded(child:
+    /// FlutterFlowDataTable<dynamic>(…))`, its Expansion strip on Expanded): without a Table Height its
+    /// `PaginatedDataTable2` (a Column with an Expanded) then gets the page's bounded height instead of an unbounded
+    /// one, which the app would throw on; the canvas has no constraint error for it any more. Without Expanded nor a
+    /// height it is still the app's error.
+    #[test]
+    fn a_new_table_is_expanded_and_lays_out_without_error() {
+        let mut p = Project::blank("Tables");
+        let table = Node::new(Kind::PaginatedDataTable);
+        assert_eq!((table.props.flex, table.props.data_table.table_height), (1, None));
+        p.pages[0].root.children.push(table);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let at = code.find("FlutterFlowDataTable<").expect("the table");
+        let before: String = code[..at].chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(before.ends_with("Expanded(child:") || before.ends_with("Expanded(flex:1,child:"), "{code}");
+        assert!(crate::layout::diagnose(&p).is_empty(), "{:?}", crate::layout::diagnose(&p));
+        p.pages[0].root.children[0].props.flex = 0;
+        assert!(crate::layout::diagnose(&p).iter().any(|(_, _, m)| m.contains("non-zero flex but incoming height constraints are unbounded")));
+    }
 
     #[test]
     fn the_schemas_tell_every_prop() {
@@ -1321,6 +1369,8 @@ mod layout_tests {
         one.props.columns = 2;
         let mut paginated = Node::new(Kind::PaginatedDataTable);
         paginated.props.data_table.table_height = Some(240.0);
+        // Not Expanded (a new table is): its own height.
+        paginated.props.flex = 0;
         paginated.props.data_table.builder_rows = 1;
         let label = paginated.children[0].children[0].id;
         let cell = paginated.children[3].id;

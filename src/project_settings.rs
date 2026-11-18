@@ -2125,7 +2125,7 @@ mod tests {
             let mut p = sink.clone();
             create_branch(&mut p, "feature").unwrap();
             let snapshots = branch_map(&p, "collab.snapshots");
-            assert!(snapshots["feature"].contains("\"format_version\":3"));
+            assert!(snapshots["feature"].contains(&format!("\"format_version\":{}", crate::model::PROJECT_FORMAT)));
             assert!(snapshots["feature"].len() * 5 < serde_json::to_string(&branch_state(&p)).unwrap().len());
             if older {
                 let whole = |text: &String| {

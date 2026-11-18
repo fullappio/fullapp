@@ -2957,7 +2957,7 @@ mod check_tests {
         for p in projects {
             write_project_file(&dir, &p).unwrap();
             let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
-            assert!(text.contains("\"format_version\": 3") && text == crate::model::project_to_json(&p), "{}", p.name);
+            assert!(text.contains(&format!("\"format_version\": {}", crate::model::PROJECT_FORMAT)) && text == crate::model::project_to_json(&p), "{}", p.name);
             assert!(load_agent_project(&text, &p).unwrap() == p, "{} changed", p.name);
             assert!(crate::model::project_from_json(&text).unwrap() == p, "{} changed", p.name);
             // The check reads it too: nothing new, no field dropped.

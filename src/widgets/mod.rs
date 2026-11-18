@@ -2485,6 +2485,9 @@ mod tests {
     fn data_table(id: u64) -> Node {
         let mut n = Node::new(Kind::PaginatedDataTable);
         n.id = id;
+        // As before a new table was Expanded (data_table::a_new_table_is_expanded_and_lays_out_without_error): the
+        // export of its options alone.
+        n.props.flex = 0;
         let mut next = id * 10;
         for c in n.children.iter_mut() {
             c.id = next;

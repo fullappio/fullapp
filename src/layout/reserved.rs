@@ -117,6 +117,10 @@ pub fn dims(cx: &BuildCx, p: &Props) -> (Option<f64>, Option<f64>) {
 /// (`Special::Image`, the media cache's texture, clipped to the radius).
 pub fn image(cx: &mut BuildCx, url: &str, w: Option<f64>, h: Option<f64>, fit: crate::model::ImageFit, radius: f64) -> BoxId {
     let source = cx.rt.resolve(url).trim().to_string();
+    let clip = |cx: &mut BuildCx, b: BoxId| compose::proxy(&mut cx.tree, super::tree::Paint::Clip { radius: (radius > 0.0).then_some([radius; 4]), oval: false }, Some(b), "ClipRRect");
+    if let Some(error) = image_error(cx, &source, false) {
+        return clip(cx, error);
+    }
     let natural = if w.is_some() && h.is_some() {
         None
     } else {
@@ -127,7 +131,44 @@ pub fn image(cx: &mut BuildCx, url: &str, w: Option<f64>, h: Option<f64>, fit: c
     };
     let b = compose::single(&mut cx.tree, Prim::Custom(Rc::new(crate::widgets::image::ImageBox { width: w, height: h, natural })), None, "RenderImage");
     cx.special.insert(b, Special::Image { source, fit, radius });
-    compose::proxy(&mut cx.tree, super::tree::Paint::Clip { radius: (radius > 0.0).then_some([radius; 4]), oval: false }, Some(b), "ClipRRect")
+    clip(cx, b)
+}
+
+/// What an `Image` whose picture failed to load builds in the app (`_ImageState.build`), in the preview and T6 (the
+/// app in debug): with an `errorBuilder` (`broken_icon`: an Image's Show Error Image, `Center(child:
+/// Icon(Icons.broken_image_outlined))`), else `_debugBuildErrorWidget`: `Stack(alignment: center)` of
+/// `Positioned.fill(Placeholder(color: Color(0xCF8D021F)))` and `Padding(4) › FittedBox › Text('$error', textAlign:
+/// center, style: TextStyle(shadows: [Shadow(blurRadius: 1)]))`. Not sized like the picture: the `Image`'s width and
+/// height are the `RawImage`'s, which isn't built. `None` while the picture loads or once it has, and in the editor.
+pub fn image_error(cx: &mut BuildCx, source: &str, broken_icon: bool) -> Option<BoxId> {
+    use super::prim::{LeafRule, StackSpec};
+    use super::sketch::{Cap, Path, SketchPaint};
+    use super::tree::Positioned;
+    if !cx.preview() || source.is_empty() {
+        return None;
+    }
+    let crate::media::ImageState::Error(error) = crate::media::load(&cx.ctx, source) else { return None };
+    if broken_icon {
+        // `ThemeData.iconTheme` of a light theme: `kDefaultIconDarkColor`.
+        let icon = crate::widgets::icon::icon_box(cx, "broken_image_outlined", 24.0, 0xDD00_0000);
+        return Some(compose::center(&mut cx.tree, Some(icon)));
+    }
+    let placeholder = compose::leaf(&mut cx.tree, LeafRule::Biggest);
+    cx.tree.node_mut(placeholder).origin.flutter = "Placeholder";
+    let cross: super::sketch::SketchFn = Rc::new(|r: super::geom::Rect| {
+        let mut path = Path::new();
+        path.add_rect(r).move_to(r.right(), r.y).line_to(r.x, r.bottom()).move_to(r.x, r.y).line_to(r.right(), r.bottom());
+        vec![super::sketch::path(path, SketchPaint::stroke(0xCF8D_021F, 2.0, Cap::Butt))]
+    });
+    cx.special.insert(placeholder, Special::Sketch(cross));
+    let placeholder = compose::limited_box(&mut cx.tree, 400.0, 400.0, Some(placeholder));
+    let placeholder = compose::positioned(&mut cx.tree, Positioned::FILL, placeholder);
+    let mut span = super::style::material_span(crate::media::error_text(source, &error), cx.text_inherit, None, 400, None);
+    span.shadows = vec![super::text::TextShadow { color: 0xFF00_0000, dx: 0.0, dy: 0.0, blur_radius: 1.0 }];
+    let text = span_text(cx, span, super::text::TextAlign::Center, None);
+    let fitted = compose::fitted_box(&mut cx.tree, Some(text));
+    let padded = compose::padding(&mut cx.tree, super::geom::Edges::all(4.0), Some(fitted));
+    Some(compose::stack(&mut cx.tree, StackSpec { alignment: super::geom::Alignment::CENTER, ..StackSpec::default() }, &[placeholder, padded]))
 }
 
 /// `RenderErrorBox.paint` in debug (an `ErrorWidget`, a package's error): dark red, the message in bold yellow

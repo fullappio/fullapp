@@ -6765,7 +6765,7 @@
       ]
     },
     "fill": "None",
-    "flex": 0,
+    "flex": 1,
     "flex_horizontal": false,
     "flexible": false,
     "font_size": 0.0,

@@ -341,7 +341,7 @@ mod tests {
         let p = crate::codegen::kitchen_sink();
         // The agent's copy is a compact file (format 2 and later): the tools read it and write it the same way.
         crate::ai_builder::write_project_file(&dir, &p).unwrap();
-        assert!(std::fs::read_to_string(file(&dir)).unwrap().contains("\"format_version\": 3"));
+        assert!(std::fs::read_to_string(file(&dir)).unwrap().contains(&format!("\"format_version\": {}", crate::model::PROJECT_FORMAT)));
         assert!(load(&dir).unwrap() == p);
         assert!(call(&dir, "get_project", &json!({})).unwrap().contains("Pages:"));
         call(&dir, "add_page", &json!({ "name": "Booking", "set_initial": true, "root": { "kind": "Column", "children": [{ "kind": "Text", "props": { "text": "Book" } }] } })).unwrap();
@@ -379,7 +379,7 @@ mod tests {
         assert!(call(&dir, "delete_page", &json!({ "page": "Nope" })).is_err());
         // What the tools saved is a compact file that the builder loads back with every change.
         let saved = std::fs::read_to_string(file(&dir)).unwrap();
-        assert!(saved.contains("\"format_version\": 3") && saved.len() < serde_json::to_string_pretty(&after).unwrap().len() / 5);
+        assert!(saved.contains(&format!("\"format_version\": {}", crate::model::PROJECT_FORMAT)) && saved.len() < serde_json::to_string_pretty(&after).unwrap().len() / 5);
         let loaded = crate::ai_builder::load_agent_project(&saved, &p).unwrap();
         assert!(loaded == load(&dir).unwrap());
         assert_eq!(loaded.pages.iter().find(|x| x.name == "Booking").unwrap().root.find(button).unwrap().props.text, "Book now");

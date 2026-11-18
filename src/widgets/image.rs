@@ -544,6 +544,10 @@ fn picture_source(cx: &crate::layout::BuildCx, p: &Props) -> (Option<String>, Op
 
 fn image_leaf(cx: &mut crate::layout::BuildCx, p: &Props, width: Option<f64>, height: Option<f64>, radius: f64) -> crate::layout::BoxId {
     let (source, natural) = picture_source(cx, p);
+    // A picture that failed to load: the errorBuilder's broken-image icon, or Flutter's debug error widget.
+    if let Some(error) = source.as_deref().and_then(|s| crate::layout::reserved::image_error(cx, s, p.form.error_image)) {
+        return error;
+    }
     let b = crate::layout::compose::single(&mut cx.tree, crate::layout::Prim::Custom(std::rc::Rc::new(ImageBox { width, height, natural })), None, "Image");
     if let Some(source) = source {
         cx.special.insert(b, crate::layout::build::Special::Image { source, fit: p.image_fit, radius });
@@ -590,6 +594,30 @@ pub fn build_circle(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout:
 mod tests {
     use crate::model::{ImageFit, Kind, Node, Project};
     use serde_json::json;
+
+    /// An Image whose network picture fails: Flutter's debug error widget in the preview (`_debugBuildErrorWidget`:
+    /// Placeholder, FittedBox › Text of `NetworkImageLoadException`, with the server's status when there is one), or
+    /// with Show Error Image on Failure its errorBuilder, `Center(child: Icon(Icons.broken_image_outlined))`.
+    #[test]
+    fn a_picture_that_fails_to_load_shows_its_error() {
+        use crate::layout::Mode;
+        let url = "https://pictures.test/missing-picture.png";
+        let mut p = Project::blank("Pictures");
+        let mut image = Node::new(Kind::Image);
+        image.props.image_path = url.into();
+        p.pages[0].root.children.push(image);
+        let rt = crate::canvas::editor_runtime(&p);
+        // The server answered 404.
+        let ctx = egui::Context::default();
+        crate::media::preset(&ctx, url, crate::media::ImageState::Error("Could not download image.".into()));
+        crate::media::preset_status(url, Some(404));
+        let (texts, _, names) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
+        assert!(names.contains(&"Placeholder") && names.contains(&"FittedBox"), "{names:?}");
+        assert_eq!(texts, [format!("HTTP request failed, statusCode: 404, {url}")]);
+        p.pages[0].root.children[0].props.form.error_image = true;
+        let (texts, icons, names) = crate::layout::built_in(&ctx, &p, &rt, Mode::Exact);
+        assert!(texts.is_empty() && icons == ["broken_image_outlined"] && !names.contains(&"Placeholder"), "{texts:?} {icons:?} {names:?}");
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {
