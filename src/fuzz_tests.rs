@@ -214,3 +214,68 @@ fn damaged_dart_pages_never_panic() {
     std::panic::set_hook(quiet);
     assert!(failures.is_empty(), "{} panics:\n{}", failures.len(), failures.join("\n"));
 }
+
+const YAML_TOKENS: &[&str] = &[": ", "- ", "\n  ", "\n", "key: ", "inputValue: ", "-1", "1e400", "99999999999999999999", "null", "~", "[]", "{}", "[", "{", "\"",
+    "'", "é", "😀", "#", "&a", "*a", "!!int", "type: Column", "type: Unknown", "Scaffold_", "0x", "true", "\t", "---", "|", ">"];
+
+/// A FlutterFlow "Download Project YAMLs" archive damaged at random (the rebuild's own YAML of the test projects, a
+/// file cut, tokens inserted, a line dropped): imported, it is a project or an error, never a panic, and the project
+/// it gives goes through the rest like any other.
+#[test]
+fn damaged_flutterflow_archives_never_panic() {
+    let rounds = std::env::var("FLOWCRAFT_FUZZ_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(40) * 3;
+    let mut failures = vec![];
+    let quiet = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let sources = [crate::codegen::kitchen_sink(), crate::model::project_from_template("Travel App", "My App"), crate::online_actions::sample_project()];
+    for (s, source) in sources.iter().enumerate() {
+        let files: std::collections::BTreeMap<String, String> = crate::project_yaml::files(source).into_iter().collect();
+        let names: Vec<String> = files.keys().cloned().collect();
+        let mut r = Rng(0xD1B5_4A32_D192_ED03 ^ (s as u64 + 1));
+        for round in 0..rounds {
+            let mut damaged = files.clone();
+            let mut steps = vec![];
+            for _ in 0..1 + r.below(4) {
+                let name = &names[r.below(names.len())];
+                let Some(text) = damaged.get_mut(name) else { continue };
+                let mut chars: Vec<char> = text.chars().collect();
+                match r.below(4) {
+                    0 => {
+                        let at = r.below(chars.len() + 1);
+                        let t = YAML_TOKENS[r.below(YAML_TOKENS.len())];
+                        chars.splice(at..at, t.chars());
+                        steps.push(format!("{name}: insert {t:?} at {at}"));
+                    }
+                    1 => {
+                        let at = r.below(chars.len() + 1);
+                        chars.truncate(at);
+                        steps.push(format!("{name}: cut at {at}"));
+                    }
+                    2 => {
+                        let lines: Vec<&str> = text.lines().collect();
+                        let drop = r.below(lines.len().max(1));
+                        chars = lines.iter().enumerate().filter(|(i, _)| *i != drop).map(|(_, l)| *l).collect::<Vec<_>>().join("\n").chars().collect();
+                        steps.push(format!("{name}: line {drop} dropped"));
+                    }
+                    _ => {
+                        damaged.remove(name);
+                        steps.push(format!("{name} removed"));
+                        continue;
+                    }
+                }
+                *damaged.get_mut(name).unwrap() = chars.into_iter().collect();
+            }
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                if let Ok((p, _)) = crate::ff_import::project_from_at(&damaged, None) {
+                    exercise(&p);
+                }
+            }));
+            if let Err(e) = result {
+                let msg = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+                failures.push(format!("source {s} #{round} [{}]: {msg}", steps.join("; ")));
+            }
+        }
+    }
+    std::panic::set_hook(quiet);
+    assert!(failures.is_empty(), "{} panics:\n{}", failures.len(), failures.join("\n"));
+}

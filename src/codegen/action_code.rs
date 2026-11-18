@@ -150,8 +150,10 @@ pub(crate) fn unread_outputs_allowed(flow: &str) -> String {
         if let Some(c) = DECLARATION.captures(line) {
             // Read: named after its declaration (a local doesn't exist before; a lambda's own `rows` earlier isn't
             // it), not as a member (`response.paymentId`) nor as the target of an assignment (`x = …`).
+            // A line whose lambda takes a parameter of that name (`(paymentId) => out = paymentId`) reads its own.
             let name = regex::Regex::new(&format!(r"(?:^|[^.\w$]){}\b(\s*=[^=>])?", regex::escape(&c[2]))).unwrap();
-            let read = lines[i + 1..].iter().any(|l| name.captures_iter(l).any(|m| m.get(1).is_none()));
+            let parameter = regex::Regex::new(&format!(r"[(,]\s*{}\s*[,)]\s*(?:=>|\{{|async)", regex::escape(&c[2]))).unwrap();
+            let read = lines[i + 1..].iter().any(|l| !parameter.is_match(l) && name.captures_iter(l).any(|m| m.get(1).is_none()));
             if !read {
                 out.push_str(&c[1]);
                 out.push_str("// ignore: unused_local_variable\n");

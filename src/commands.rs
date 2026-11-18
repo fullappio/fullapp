@@ -67,6 +67,11 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
                 Some(pid) => find_mut(root, pid).ok_or(format!("no widget #{pid} on that page"))?,
                 None => root,
             };
+            // What the editor refuses (a Text under a Text, a span outside a RichText…), the tools refuse too: the
+            // export left such a child out without a word.
+            if let Some(why) = parent.refusal(widget.kind) {
+                return Err(format!("Nothing was changed: #{} ({:?}) can't hold a {:?}: {why}", parent.id, parent.kind, widget.kind));
+            }
             let i = index.map(|i| i.min(parent.children.len())).unwrap_or(parent.children.len());
             parent.children.insert(i, widget);
             Ok(format!("Inserted widget #{id}"))
@@ -91,8 +96,12 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
             if moved.find(parent_id).is_some() {
                 return Err(format!("widget #{widget_id} can't go inside itself (#{parent_id} is in it)"));
             }
-            if root.find(parent_id).is_none() {
-                return Err(format!("no widget #{parent_id} on that page"));
+            let Some(parent) = root.find(parent_id) else { return Err(format!("no widget #{parent_id} on that page")) };
+            // Checked without the widget moved: put back in its own single-child parent, it fits.
+            let mut parent = parent.clone();
+            parent.children.retain(|c| c.id != widget_id);
+            if let Some(why) = parent.refusal(moved.kind) {
+                return Err(format!("Nothing was changed: #{parent_id} ({:?}) can't hold a {:?}: {why}", parent.kind, moved.kind));
             }
             let n = take(root, widget_id).ok_or(format!("widget #{widget_id} is the page's root; it can't move"))?;
             let parent = find_mut(root, parent_id).expect("checked above");
@@ -211,7 +220,7 @@ fn lay_over(v: &mut Value, patch: &Value) {
     let (Some(o), Some(patch)) = (v.as_object_mut(), patch.as_object()) else { return };
     for (k, pv) in patch {
         match o.get_mut(k) {
-            Some(cur) if cur.is_object() && pv.is_object() && !crate::storage::WHOLE_FIELDS.contains(&k.as_str()) => lay_over(cur, pv),
+            Some(cur) if cur.is_object() && pv.is_object() && !crate::storage::taken_whole(k, cur, pv) => lay_over(cur, pv),
             _ => { o.insert(k.clone(), pv.clone()); }
         }
     }

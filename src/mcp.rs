@@ -354,6 +354,46 @@ pub fn claude_config(exe: &Path, dir: &Path) -> String {
 mod tests {
     use super::*;
 
+    /// The tools' odd inputs (chasse aux bugs): each refused with a message that says why, nothing written; or read
+    /// as meant (a page by its id).
+    #[test]
+    fn odd_inputs_are_refused_with_a_reason() {
+        let dir = std::env::temp_dir().join(format!("flowcraft-mcp-odd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::ai_builder::write_project_file(&dir, &crate::model::Project::blank("Odd")).unwrap();
+        let before = std::fs::read_to_string(file(&dir)).unwrap();
+        let refused = |name: &str, a: Value| call(&dir, name, &a).unwrap_err();
+        // Names the generated code can't use (`FFAppState().class`, `String get  => _;`, two fields `a`).
+        assert!(refused("update_app_state", json!({ "name": "class", "type": "String" })).contains("« class » is a word Dart keeps for itself"));
+        assert!(refused("update_app_state", json!({ "name": " ", "type": "String" })).contains("has no name"));
+        assert!(refused("create_data_type", json!({ "name": "", "fields": [] })).contains("needs a name"));
+        assert!(refused("create_data_type", json!({ "name": "T", "fields": [{ "name": "a", "type": "String" }, { "name": "a", "type": "Integer" }] })).contains("two fields are named « a »"));
+        // A page whose name another page has.
+        let home = load(&dir).unwrap().pages[0].clone();
+        assert!(refused("add_page", json!({ "name": home.name })).contains("conflicts with"));
+        // A widget's id that can't be one.
+        assert!(refused("get_widget_code", json!({ "page": home.name, "widget_id": -1 })).contains("whole number ≥ 0"));
+        // A child its parent can't hold (a Text under a Text), inserted or moved there.
+        let text = load(&dir).unwrap().pages[0].root.id;
+        call(&dir, "insert_widget", &json!({ "page": home.name, "widget": { "kind": "Text" } })).unwrap();
+        let p = load(&dir).unwrap();
+        let first = p.pages[0].root.children[0].id;
+        assert!(refused("insert_widget", json!({ "page": home.name, "parent_id": first, "widget": { "kind": "Text" } })).contains("does not accept children"));
+        call(&dir, "insert_widget", &json!({ "page": home.name, "widget": { "kind": "Text" } })).unwrap();
+        let second = load(&dir).unwrap().pages[0].root.children[1].id;
+        assert!(refused("move_widget", json!({ "page": home.name, "widget_id": second, "parent_id": first })).contains("does not accept children"));
+        // A page given by its id.
+        assert!(call(&dir, "get_page_dart", &json!({ "page": home.id })).unwrap().contains(&home.name));
+        assert_ne!(text, 0);
+        // What was refused wrote nothing: the file holds only the two Texts inserted.
+        let after = load(&dir).unwrap();
+        assert_eq!(after.app_state.len(), 0);
+        assert_eq!(after.data_types.len(), 0);
+        assert_eq!(after.pages.len(), 1);
+        assert_ne!(std::fs::read_to_string(file(&dir)).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn tools_edit_the_project() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-scratch/mcp");

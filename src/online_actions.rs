@@ -1640,7 +1640,7 @@ mod tests {
 
     /// Writes golden/projects/online_actions.json from the sample: `cargo test write_sample -- --ignored`.
     #[test]
-    #[ignore]
+    #[ignore = "writes golden/projects/online_actions.json"]
     fn write_sample() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/projects/online_actions.json");
         std::fs::write(path, serde_json::to_string_pretty(&sample_project()).unwrap()).unwrap();

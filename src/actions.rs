@@ -3592,7 +3592,7 @@ mod tests {
     /// T2 for the list operations: `FLOWCRAFT_T2_OUT=<file.json> cargo test list_operations_t2_project -- --ignored`
     /// writes their project, to export and analyze with Flutter.
     #[test]
-    #[ignore]
+    #[ignore = "writes a project for flutter analyze (FLOWCRAFT_T2_OUT)"]
     fn list_operations_t2_project() {
         let out = std::env::var("FLOWCRAFT_T2_OUT").expect("FLOWCRAFT_T2_OUT=<file.json>");
         std::fs::write(out, crate::model::project_to_json(&list_operations_project())).unwrap();

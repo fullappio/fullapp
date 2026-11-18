@@ -108,6 +108,8 @@ pub mod youtube_player;
 mod export_tests;
 #[cfg(test)]
 mod stored_tests;
+#[cfg(test)]
+mod prop_roundtrip_tests;
 
 use crate::model::{ColorRef, Kind, Node, Project, WidgetProps};
 use serde_json::{json, Map, Value};
@@ -5500,9 +5502,9 @@ mod tests {
         // A custom widget without a definition or a size (crate::custom's checks, sorted), the orphaned ChildSlot, the
         // instance's slot whose parameter is gone, the deleted component.
         let expected = [
-        "2 Custom widget '' has no definition None",
-        "2 Custom widget 'Gone' has no definition None",
-        "2 Unnamed: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",
+        "2 HomePage › Custom Widget #9208: Custom widget 'Gone' has no definition None",
+        "2 HomePage › Unnamed #9209: Custom widget has no definition selected: choose one of the project's custom widgets None",
+        "2 HomePage › Unnamed #9209: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",
         "2 Child Widget \"old footer\" references a parameter that no longer exists. Delete this node or re-add the parameter. None",
         "1 Custom widget 'Hidden' is excluded from compilation: the export leaves an empty space. Some(9207)",
         "2 Component \"ProductCard\" on HomePage references child widget slot \"gone\" that no longer exists. Some(9313)",

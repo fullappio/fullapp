@@ -463,19 +463,21 @@ pub fn project_errors(project: &Project) -> Vec<String> {
             }
         });
     }
-    for root in project
+    for (owner, root) in project
         .pages
         .iter()
-        .map(|p| &p.root)
-        .chain(project.components.iter().map(|c| &c.root))
+        .map(|p| (&p.name, &p.root))
+        .chain(project.components.iter().map(|c| (&c.name, &c.root)))
     {
         root.walk(&mut |n| {
-            // A Custom Widget without a definition or a size (crate::widgets::custom_widget).
+            // A Custom Widget without a definition or a size (crate::widgets::custom_widget), said with where it is:
+            // its name alone was empty for a new one (": Dimensions not specified…").
+            let at = format!("{owner} › {} #{}", n.display_name(), n.id);
             if let Some(error) = crate::widgets::custom_widget::missing_definition(project, n) {
-                errors.push(error);
+                errors.push(format!("{at}: {error}"));
             }
             if let Some(error) = crate::widgets::custom_widget::dimension_error(n) {
-                errors.push(format!("{}: {error}", n.name));
+                errors.push(format!("{at}: {error}"));
             }
             errors.extend(value_errors(n.props.text(), project));
             for v in n.props.custom_args().values() {

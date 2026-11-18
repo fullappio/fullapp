@@ -361,7 +361,10 @@ fn flutter_check_projects() {
     write("page_templates", &pages);
     let mut widgets = Project::blank("Widget Templates");
     widgets.pages.clear();
-    for spec in crate::widgets::ALL {
+    // Those a new one of which is an error of the project, rightly (no custom widget, component or AdMob key chosen, a
+    // span outside a RichText, a paginated table without generated rows): kitchen_sink has them set up.
+    let needs_setup = [Kind::CustomWidget, Kind::ComponentRef, Kind::AdBanner, Kind::RichTextSpan, Kind::PaginatedDataTable];
+    for spec in crate::widgets::ALL.iter().filter(|s| !needs_setup.contains(&s.kind)) {
         let mut page = crate::model::Page::new(&format!("{:?}Page", spec.kind));
         page.root.children.push(crate::widgets::template(spec.kind));
         widgets.pages.push(page);
@@ -386,6 +389,8 @@ fn unread_action_outputs_are_not_analyzer_warnings() {
         action_code::unread_outputs_allowed("await t.delete(matchingRows: (rows) => rows.eq('id', 2));\nfinal rows = await t.query();\nString paymentId = '';\nif (response.paymentId == null) {}\npaymentId = response.paymentId ?? '';\n"),
         "await t.delete(matchingRows: (rows) => rows.eq('id', 2));\n// ignore: unused_local_variable\nfinal rows = await t.query();\n// ignore: unused_local_variable\nString paymentId = '';\nif (response.paymentId == null) {}\npaymentId = response.paymentId ?? '';\n"
     );
+    // A lambda's parameter of the same name after it (Razorpay's `(paymentId) => …`): not a read either.
+    assert!(action_code::unread_outputs_allowed("String paymentId = '';\nawait pay(onReceivedResponse: (paymentId) => other = paymentId,);\n").starts_with("// ignore: unused_local_variable\n"));
 }
 
 /// A component parameter of a data type (Dart `dynamic`) was declared `final dynamic? output;`, an
