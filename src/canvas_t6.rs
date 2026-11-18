@@ -1091,6 +1091,29 @@ pub(crate) mod tests {
                 n.animations[0].settings.original_units = true;
                 n
             })),
+            // The blur over an icon's glyph and over a picture (in its rounded ClipRRect), drawn by Skia like the rest.
+            c("paint", "blur_icon", s, centred(animated(Node::new(Kind::Icon).with(|p| { *p.icon_size_mut() = 48.0; *p.color_mut() = ColorRef::theme("Primary"); }), Effect::Blur, &[]))),
+            c("paint", "blur_image", s, centred(animated(Node::new(Kind::Image).with(|p| { *p.image_path_mut() = WIDE.into(); p.width = 120.0; p.height = 80.0; *p.radius_mut() = 12.0; }),
+                Effect::Blur, &[("endX", 3.0), ("endY", 3.0)]))),
+            // What a widget paints itself (a checkbox, a switch) and a chart under the blur, drawn by Skia too.
+            c("paint", "blur_checkbox", s, centred(animated(Node::new(Kind::Checkbox), Effect::Blur, &[("endX", 2.0), ("endY", 2.0)]))),
+            c("paint", "blur_switch", s, centred(animated(Node::new(Kind::Switch), Effect::Blur, &[("endX", 2.0), ("endY", 2.0)]))),
+            c("paint", "blur_chart", s, centred(animated(Node::new(Kind::Chart).with(|p| {
+                p.spec.insert("w".into(), "180".into());
+                p.spec.insert("h".into(), "110".into());
+            }), Effect::Blur, &[("endX", 2.0), ("endY", 2.0)]))),
+            // A Blur with Backdrop over a text and an icon: what is behind it blurred within its ClipRRect.
+            c("paint", "backdrop_text_icon", s, layout(Kind::Stack, vec![
+                column(MainAxis::Center, CrossAxis::Center, vec![
+                    text("Behind the glass", "Headline Medium"),
+                    Node::new(Kind::Icon).with(|p| { *p.icon_size_mut() = 40.0; *p.color_mut() = ColorRef::theme("Primary"); }),
+                ]),
+                {
+                    let mut blur = Node::new(Kind::Blur).with(|p| { p.form_mut().backdrop = true; *p.radius_mut() = 8.0; });
+                    blur.children = vec![Node::new(Kind::Container).with(|p| { p.width = 150.0; p.height = 60.0; *p.fill_mut() = ColorRef::Custom([255, 255, 255, 0]); })];
+                    blur
+                },
+            ], |p| *p.align_mut() = Align9::CENTER)),
         ]
     }
 

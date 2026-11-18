@@ -17,7 +17,8 @@ pub struct Anim {
     pub op: f32,
     layers: Vec<Value>,
     /// Embedded pictures (data: URLs) by asset id: width, height, RGBA pixels.
-    images: HashMap<String, (usize, usize, Vec<u8>)>,
+    /// Embedded pictures (straight RGBA), registered with the textures made of them (`media::register_pixels`).
+    images: HashMap<String, Arc<crate::media::TexPixels>>,
 }
 
 type Textures = Arc<Mutex<HashMap<String, egui::TextureHandle>>>;
@@ -32,7 +33,7 @@ fn parse(text: &str) -> Option<Arc<Anim>> {
         let Some(bytes) = base64(b64) else { continue };
         if let Ok(img) = image::load_from_memory(&bytes) {
             let rgba = img.to_rgba8();
-            images.insert(id.to_string(), (rgba.width() as usize, rgba.height() as usize, rgba.into_raw()));
+            images.insert(id.to_string(), Arc::new(crate::media::TexPixels { size: [rgba.width() as usize, rgba.height() as usize], premultiplied: false, rgba: rgba.into_raw() }));
         }
     }
     Some(Arc::new(Anim { w: n("w")?, h: n("h")?, fr: n("fr").unwrap_or(30.0), ip: n("ip").unwrap_or(0.0), op: n("op")?, layers: d.get("layers")?.as_array()?.clone(), images }))
@@ -447,13 +448,21 @@ pub fn paint(painter: &Painter, anim: &Anim, rect: Rect, seconds: f64, fit: &str
         if ty == Some(2) {
             // An image layer: its picture through the layer's transform (track mattes aren't applied).
             let Some(id) = layer.get("refId").and_then(Value::as_str) else { continue };
-            let Some((w, h, px)) = anim.images.get(id) else { continue };
+            let Some(pixels) = anim.images.get(id) else { continue };
+            let ([w, h], px) = (&pixels.size, &pixels.rgba);
             // Kept per egui context (a texture belongs to the context that made it), by picture.
             let textures = clip.ctx().data_mut(|d| d.get_temp_mut_or_default::<Textures>(egui::Id::new("lottie-textures")).clone());
             let key = format!("{:p}-{id}", px.as_ptr());
             let tex = {
                 let mut cache = match textures.lock() { Ok(c) => c, Err(_) => continue };
-                cache.entry(key).or_insert_with(|| clip.ctx().load_texture(format!("lottie-{id}"), egui::ColorImage::from_rgba_unmultiplied([*w, *h], px), egui::TextureOptions::LINEAR)).clone()
+                cache
+                    .entry(key)
+                    .or_insert_with(|| {
+                        let t = clip.ctx().load_texture(format!("lottie-{id}"), egui::ColorImage::from_rgba_unmultiplied([*w, *h], px), egui::TextureOptions::LINEAR);
+                        crate::media::register_pixels(t.id(), pixels);
+                        t
+                    })
+                    .clone()
             };
             let (w, h) = (*w as f32, *h as f32);
             let corners = [[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]].map(|c| to_screen(m.apply(c)));

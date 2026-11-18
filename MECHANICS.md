@@ -60,17 +60,41 @@ were deleted.
   counter buttons, sliders, rating stars, chips, expandable headers, a slidable tile's actions, calendar days, a
   paginated table's buttons, tabs, text fields' input lines; Scroll To and Scroll To Index scroll the targeted view.
 - **Measured.** Gate T6 (golden/canvas/: the same pages rendered by `flutter test` and by the canvas): boxes 100 %
-  (1002 / 1002) on 312 cases (18/11). Not on the bench because `flutter test` can't draw them as the app does:
-  video, YouTube, WebView, Google Map, PDF, Rive, shaders (their boxes are unit-tested).
+  (1018 / 1018) on 318 cases (18/11). Not on the bench because `flutter test` can't draw them as the app does:
+  video, YouTube, WebView, Google Map, PDF, Rive, shaders (their boxes are unit-tested; Rive has its own bench against
+  the Dart runtime, below).
 - **Drawn since 18/11.** The Blur, Saturate, Shimmer and Tint animation effects and the flips' and tilt's
   perspective with its depth (`layout/anim.rs`, painted by Skia: `ImageFiltered`, `ColorFiltered`, a `srcATop`
-  `ShaderMask` over Shimmer's `Padding(0.5)`, a 3 × 3 matrix), at rest and while the preview plays them;
-  data_table_2's progress-indicator row (Number of Rows past the list; at rest the arc of the app after
-  `pumpAndSettle`); a Rive file's artboard as rive 0.13.20 first shows it (`src/rive_paint.rs`, a port of the Dart
-  runtime's drawing, nothing while the file loads); the Swipeable Stack's dragged card in the preview (moved and
-  turned as `FFSwipeableStack` does).
-- **Rive, not ported yet** (`src/rive_paint.rs`): images, text, nested artboards, meshes, constraints (IK, distance,
-  transform, follow path…) and layout components; a file using them is drawn without them (RESTE_A_FAIRE.md § 2).
+  `ShaderMask` over Shimmer's `Padding(0.5)`, a 3 × 3 matrix), at rest and while the preview plays them, whatever is
+  inside: icons (the glyph as `Icon`'s `RichText`), pictures (`paintImage` in its `ClipRRect`) and what egui draws —
+  a widget's own painting (checkbox, switch, rating…), the editor's hints — taken out of egui once tessellated and
+  drawn by Skia (`Op::Meshes`: egui's triangles, its font atlas and the textures their makers register), so every
+  effect is exact; the Blur widget's `ImageFiltered`, and its `BackdropFilter` (`Op::BackdropPush`: the layer is
+  drawn over what is behind it — the page's background, then the ops before it — blurred within its `ClipRRect`).
+  A picture is kept once: its file's bytes, the decoded pixels living in the texture, decoded again for Skia a few at a
+  time; data_table_2's progress-indicator row (Number of Rows past the list; at rest the arc of the app after
+  `pumpAndSettle`); the Swipeable Stack's dragged card in the preview (moved and turned as `FFSwipeableStack` does).
+- **Rive** (`src/rive_paint.rs` and `src/rive_paint/`): a port of the Dart runtime the export uses (rive 0.13.20 and
+  rive_common 0.4.15), painted by Skia into a texture over the box: nothing while the file loads or when the app
+  throws (no such artboard, no animation), else the first frame, played in the preview (Auto Animate) and on the canvas
+  with Preview Animations. The update runs in the order of the dependencies (`Artboard.sortDependencies`) with the
+  constraints (IK, distance, transform, translation, scale, rotation, follow path); images (embedded or from the CDN,
+  decoded with their colour profile and converted as Skia samples them, as the engine) and meshes (`drawVertices`,
+  skinned or not); text shaped by the HarfBuzz Skia links, the way rive_common's native library calls it (scale
+  2048, runs split by script and bidi level, rive's word breaks and line breaker, glyph outlines from
+  `hb_font_draw_glyph`), with overflow, ellipsis, fit, vertical alignment, variable axes and modifier groups; nested
+  artboards with their simple, remap animations and state machines (layers, transitions with conditions, exit time,
+  mix, blend states, animation reset), played frame by frame and kept between the preview's frames; layout components
+  laid out by rive_common's own Yoga (third_party/rive_yoga, compiled by build.rs), the sizes they give texts, images,
+  parametric paths and nested artboards, and their animations. Quirks of the runtime kept: the artboard's own layout
+  style is never resolved, its fills keep the opacity of its first update, a text in an intrinsically sized layout
+  measures 0 × 0 at the app's first frame (`Text._defaultFont` isn't set yet), the first frame advances once by 0.
+  Measured against `flutter test` (golden/rive/bench): 286 cases on the 84 files of the package's examples and tests,
+  the 61 of rive-cpp's test assets and files made for meshes, distance constraints, layouts and text modifiers — all
+  within 0.25/255 mean and no pixel off by more than 16, but the bench's own artefacts (a text without font takes the
+  font of an earlier case's; files without animations throw, measured as `Rive` widgets instead). `cargo test rive_`
+  compares one file per part with the Dart runtime's images (golden/rive). Not run, having nothing to show: the top
+  artboard's state machines (the export plays linear animations), pointer listeners, events, audio, data binding.
 
 ## The export: the registry and `src/codegen/`
 
