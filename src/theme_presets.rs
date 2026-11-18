@@ -162,7 +162,7 @@ pub fn import_coolors(theme: &mut Theme, entries: &[(String, [u8; 4])]) {
 
 /// "Extract from image": pick a picture and preview its main colours as the brand colours.
 pub fn extract_from_image(app: &mut FlowApp, ctx: &egui::Context) {
-    let Some(path) = rfd::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "bmp"]).pick_file() else { return };
+    let Some(path) = crate::file_dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "bmp"]).pick_file() else { return };
     match image::open(&path) {
         Ok(img) => {
             let colors = extract_colors(&img.into_rgba8(), 4);

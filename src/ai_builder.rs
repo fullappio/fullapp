@@ -2987,11 +2987,11 @@ mod check_tests {
         assert!(prompt.contains(&note) && prompt.ends_with("User request\n\nFix the errors"), "{prompt}");
         assert!(!turn_prompt(&p, "x", "edit", None).unwrap().contains("Note: FlowCraft"));
         let e = prepared.export.err().expect("ai_small doesn't export");
-        assert!(e.contains("Select an existing data source"), "{e}");
+        assert!(e.contains("Collection not set in backend query for Column"), "{e}");
         let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
         assert!(load_agent_project(&text, &p).unwrap() == p);
         let known = std::fs::read_to_string(dir.join(PROJECT_FILE).with_file_name(KNOWN_ISSUES_FILE)).unwrap();
-        assert!(known.contains("Select an existing data source"), "{known}");
+        assert!(known.contains("Collection not set in backend query for Column"), "{known}");
         assert!(dir.join(crate::dsl::workspace::DIR).join("pages").read_dir().unwrap().count() == p.pages.len());
         for f in ["AGENTS.md", "CLAUDE.md", ".claude/settings.json"] {
             assert!(prepared.written.iter().any(|w| w == f) && dir.join(f).exists(), "{f}");
@@ -3001,8 +3001,9 @@ mod check_tests {
         assert!(ok && report.contains("Already there before this change"), "{report}");
         // A project that exports gets its code too.
         let dir = agent_dir("export");
-        // (tiny: tasks no longer exports, its customAction1 isn't Dart.)
-        let tasks = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/tiny.json").unwrap()).unwrap();
+        // (online_actions: tasks no longer exports, its customAction1 isn't Dart; nor tiny, whose Conditional has an
+        // unset check and whose Navigate To goes nowhere, which FlutterFlow can't generate.)
+        let tasks = crate::model::project_from_json(&std::fs::read_to_string("golden/projects/online_actions.json").unwrap()).unwrap();
         let export = prepare_turn(&dir, &tasks, None).unwrap().export;
         assert!(export_note(&export).is_none());
         let export = export.unwrap();
@@ -3022,14 +3023,14 @@ mod check_tests {
         let file = dir.join(PROJECT_FILE);
         let (ok, report) = check_report(&file);
         assert!(ok, "{report}");
-        assert!(report.starts_with("OK:") && report.contains("Already there before this change") && report.contains("Navigate To has no page selected"), "{report}");
+        assert!(report.starts_with("OK:") && report.contains("Already there before this change") && report.contains("Navigate action for HomePage set to page that doesn't exist."), "{report}");
         // The same error made by the agent on another page is new: it fails.
         p.pages.push(crate::model::Page::new("Second"));
         p.pages[1].on_load = vec![crate::model::Action::NavigateTo { page: 999 }];
         std::fs::write(&file, crate::model::project_to_json(&p)).unwrap();
         let (ok, report) = check_report(&file);
         assert!(!ok, "{report}");
-        assert!(report.contains("- Second: Navigate To has no page selected"), "{report}");
+        assert!(report.contains("- Second: Navigate action for Second set to page that doesn't exist."), "{report}");
     }
 
     /// A project file that isn't there was said "project.json isn't valid JSON".

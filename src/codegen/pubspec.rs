@@ -36,16 +36,18 @@ pub fn pubspec(project: &Project) -> CodeFile {
     text.push_str(&format!("  config:\n    enable-swift-package-manager: {}\n", crate::settings::get(project, "ios.disable_spm", "false") != "true"));
     let assets = crate::media::sources(project);
     let sqlite = crate::inspector_export::uses_sqlite(project);
-    if !assets.is_empty() || sqlite {
+    // Fragment shaders are declared under `shaders:`, not `assets:`.
+    let mut shaders: Vec<String> = assets.iter().filter(|s| s.to_ascii_lowercase().ends_with(".frag")).map(|s| crate::media::export_path(s)).collect();
+    shaders.extend(crate::widgets::shader::package_shaders(project));
+    let files: Vec<_> = assets.iter().filter(|s| !s.to_ascii_lowercase().ends_with(".frag")).collect();
+    if !files.is_empty() || sqlite {
         text.push_str("  assets:\n");
-        // Fragment shaders are declared under `shaders:`, not `assets:`.
-        for source in assets.iter().filter(|s| !s.to_ascii_lowercase().ends_with(".frag")) { text.push_str(&format!("    - {}\n",crate::media::export_path(source))); }
-        let shaders: Vec<_> = assets.iter().filter(|s| s.to_ascii_lowercase().ends_with(".frag")).collect();
-        if !shaders.is_empty() {
-            text.push_str("  shaders:\n");
-            for source in shaders { text.push_str(&format!("    - {}\n",crate::media::export_path(source))); }
-        }
+        for source in files { text.push_str(&format!("    - {}\n",crate::media::export_path(source))); }
         if sqlite { text.push_str("    - assets/database.db\n"); }
+    }
+    if !shaders.is_empty() {
+        text.push_str("  shaders:\n");
+        for shader in shaders { text.push_str(&format!("    - {shader}\n")); }
     }
     // The project's icon fonts (an import's custom icons: IconData(0xe801, fontFamily: 'MyFlutterApp')): without them
     // the app drew an empty box for each.

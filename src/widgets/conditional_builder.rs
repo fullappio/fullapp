@@ -26,7 +26,9 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     rows: &[],
     title: None,
     packages: &[],
-    stored: &[],
+    // The branches the panel keeps (`fit_branches`): left out of the kind's fields, saving a project dropped it, and
+    // the panel wrote it again when next drawn, a change (and an undo step) by only looking at the widget.
+    stored: &["spec.cb_branches"],
     description: "Shows one of its children: the first while condition (a Boolean app state variable) holds, else the next for the first of elseIfConditions that holds, else the last (ELSE). One child per condition, then the ELSE child; the panel keeps that many (spec \"cb_branches\").",
     props: &PROPS,
     rules: super::no_rules,

@@ -1305,11 +1305,30 @@ pub(crate) fn number_box<T: egui::emath::Numeric + std::str::FromStr + PartialEq
     let response = ui.add_sized([ui.available_width().min(160.0), 30.0], egui::TextEdit::singleline(&mut text).vertical_align(egui::Align::Center));
     let mut changed = false;
     if response.changed() {
-        *value = if text.trim().is_empty() { T::default() } else { text.trim().parse::<T>().unwrap_or(*value) };
+        // As FlutterFlow's number fields (seen in FlutterFlow 7.2.41, shots/chasse-bugs/ff/C2): only digits and one
+        // `.` are taken while typing (`1e40` reads 140, `inf` and `NaN` nothing, which keeps the value); a leading `-`
+        // stays for the fields that take negative values. `inf`, `NaN` or `1e40` were read as infinite here, and a
+        // project saved with one no longer opened.
+        text = number_text(&text);
+        let parsed = text.trim().parse::<T>().ok().filter(|v| { let s = v.to_string(); !s.contains("inf") && !s.contains("NaN") });
+        *value = if text.trim().is_empty() || text.trim() == "-" { T::default() } else { parsed.unwrap_or(*value) };
         changed = true;
     }
     if response.has_focus() { ui.data_mut(|d| d.insert_temp(key, text)); } else { ui.data_mut(|d| d.remove::<String>(key)); }
     changed
+}
+
+/// What a number field keeps of its text, at each change: its longest start that is a number being typed (a `-`,
+/// digits, one `.`, digits), as FlutterFlow's fields filter (typed one key at a time, `1e40` gives 140; pasted whole,
+/// `1.2.3` gives 1.2).
+pub(crate) fn number_text(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        let ok = c.is_ascii_digit() || (c == '.' && !out.contains('.')) || (c == '-' && out.is_empty());
+        if !ok { break; }
+        out.push(c);
+    }
+    out
 }
 
 pub(crate) fn font_weight_label(weight: u16) -> String {
@@ -2208,6 +2227,21 @@ fn page_toggle(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Response {
 #[cfg(test)]
 mod scaffold_tests {
     use super::*;
+
+    /// FlutterFlow's number fields keep digits and one `.` (7.2.41, Font Size: `1e40` → 140, `inf` / `NaN` → the value
+    /// before, `1.2.3` → 1.2; shots/chasse-bugs/ff/C2); `inf` and `NaN` were infinite here.
+    #[test]
+    fn a_number_field_takes_what_flutterflows_takes() {
+        // Typed one key at a time, each change filtered.
+        let typed = |keys: &str| keys.chars().fold(String::new(), |text, c| number_text(&format!("{text}{c}")));
+        assert_eq!(typed("1e40"), "140");
+        assert_eq!(typed("inf"), "");
+        assert_eq!(typed("NaN"), "");
+        assert_eq!(typed("-1"), "-1");
+        // Pasted whole.
+        assert_eq!(number_text("1.2.3"), "1.2");
+        assert_eq!(number_text("1e40"), "1");
+    }
 
     #[test]
     fn color_selector_fits_the_inspector_with_original_fonts() {

@@ -68,13 +68,15 @@ pub fn export_report(project: &Project, dir: &std::path::Path) -> std::io::Resul
     let (_, image_kept) = write_generated_bytes(dir,&image_bytes)?;
     kept.extend(image_kept);
     let preserved = crate::file_editor::preserve_kept(dir, &kept);
+    // The rest of each platform's folder, as `flutter create` writes it, where the folder doesn't have it yet.
+    let scaffold = crate::platform_scaffold::write_missing(project, dir)?;
     crate::settings::patch_permissions(dir, &crate::settings::enabled_permissions(project));
     crate::project_settings::patch_admob(project, dir);
     kept.extend(crate::platform_settings::patch(project, dir)?);
     crate::file_editor::restore_kept(preserved)?;
     crate::file_editor::finish_export(project, dir, &kept)?;
     let skills = crate::skills::sync_workspace(project, dir)?;
-    Ok((files.len()+images.len()+skills, kept))
+    Ok((files.len()+images.len()+skills+scaffold, kept))
 }
 
 /// Generated code is not edited by hand (PLAN_MIGRATION.md phase 7): of the files an export kept because someone

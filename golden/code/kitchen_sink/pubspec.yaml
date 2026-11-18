@@ -86,3 +86,6 @@ flutter:
   uses-material-design: true
   config:
     enable-swift-package-manager: true
+  shaders:
+    - packages/material_palette/shaders/gritty_gradient.frag
+    - packages/material_palette/shaders/ripple.frag

@@ -325,6 +325,7 @@ pub(crate) fn field_table(
         let value = &mut values[i];
         let mut open = true;
         let mut done = false;
+        let mut error: Option<String> = None;
         egui::Window::new("Edit Field")
             .id(editor_id.with("window"))
             .open(&mut open)
@@ -334,11 +335,14 @@ pub(crate) fn field_table(
             .show(ui.ctx(), |ui| {
                 crate::workspace::resource_style(ui);
                 ui.set_width(300.0);
-                ui.add(
+                // As FlutterFlow's name field: what isn't a letter, a digit or `_` is dropped as it is typed.
+                if ui.add(
                     egui::TextEdit::singleline(&mut value.name)
                         .hint_text("Field Name")
                         .desired_width(f32::INFINITY),
-                );
+                ).changed() {
+                    value.name = crate::inspector::variable_name_text(&value.name);
+                }
                 crate::schema::type_combo(ui, ("field_type", i), &mut value.ty);
                 if matches!(value.ty, VarType::DataType | VarType::Enum) {
                     egui::ComboBox::from_id_salt(("field_data_type", i))
@@ -356,27 +360,29 @@ pub(crate) fn field_table(
                 if persisted {
                     ui.checkbox(&mut value.persisted, "Persisted");
                 }
-                let used = other_names.contains(&value.name)
-                    || names
-                        .iter()
-                        .enumerate()
-                        .any(|(j, name)| j != i && name == &value.name);
-                if !valid_name(&value.name) || used {
-                    ui.colored_label(
-                        RED,
-                        if used {
-                            "Name already used"
-                        } else {
-                            "Enter a valid field name"
-                        },
-                    );
+                // FlutterFlow's check and messages (variableNameValidator, 7.2.41: shots/chasse-bugs/ff/C8): « class »
+                // was taken here ("Enter a valid field name" for less), and its export didn't compile.
+                let others: Vec<&str> = other_names.iter().map(String::as_str)
+                    .chain(names.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, n)| n.as_str())).collect();
+                error = crate::inspector::variable_name_error(&value.name, &others);
+                if let Some(error) = &error {
+                    ui.colored_label(RED, error.as_str());
                 }
-                if ui.button("Done").clicked() {
+                if ui.add_enabled(error.is_none(), egui::Button::new("Done")).clicked() {
                     done = true;
                 }
             });
+        // A name FlutterFlow refuses isn't kept: closed with one, the field gets back the name it had.
+        let original = editor_id.with("original");
         if !open || done {
+            if error.is_some() {
+                if let Some(name) = ui.ctx().data(|d| d.get_temp::<String>(original)) { values[i].name = name; }
+            }
+            ui.ctx().data_mut(|d| d.remove::<String>(original));
             editing = None;
+        } else if ui.ctx().data(|d| d.get_temp::<String>(original)).is_none() {
+            let name = values[i].name.clone();
+            ui.ctx().data_mut(|d| d.insert_temp(original, name));
         }
     } else {
         editing = None;
@@ -418,13 +424,6 @@ fn table_label(ui: &mut Ui, width: f32, text: RichText) -> egui::Response {
     ).inner
 }
 
-fn valid_name(name: &str) -> bool {
-    let mut chars = name.chars();
-    chars
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
 
 #[cfg(test)]
 mod tests {

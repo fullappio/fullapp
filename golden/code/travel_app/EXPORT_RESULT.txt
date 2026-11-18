@@ -1,2 +1,2 @@
-export failed: HomePage › Text #23: Select an existing data source.
-DestinationDetails › Column #35: Select an existing data source.
+export failed: HomePage › Collection not set in backend query for Text
+DestinationDetails › Collection not set in backend query for Column

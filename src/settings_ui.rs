@@ -312,7 +312,7 @@ pub fn asset_picker(p: &mut crate::model::Project, ui: &mut Ui, key: &str, label
         let (rect, upload) = ui.allocate_exact_size(vec2(18.0, 30.0), egui::Sense::click());
         ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, '\u{e19e}'.to_string(), lucide(13.0), MUTED);
         if upload.on_hover_text("Upload").clicked() {
-            if let Some(file) = rfd::FileDialog::new().add_filter(label, extensions).pick_file() {
+            if let Some(file) = crate::file_dialog::FileDialog::new().add_filter(label, extensions).pick_file() {
                 p.settings.insert(key.into(), file.display().to_string());
             }
         }

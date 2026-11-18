@@ -277,7 +277,7 @@ fn dependencies(app: &mut FlowApp, ui: &mut Ui) {
         _ => {
             ui.menu_button("⋯", |ui| {
                 if ui.button("Detect dependencies from current code…").clicked() {
-                    if let Some(path) = rfd::FileDialog::new().pick_folder() {
+                    if let Some(path) = crate::file_dialog::FileDialog::new().pick_folder() {
                         match project_settings::scan_dependencies(&path) {
                             Ok(entries) => {
                                 set_rows(p, "deps.detected", &entries);

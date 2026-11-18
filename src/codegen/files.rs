@@ -123,6 +123,7 @@ pub fn all_files(project: &Project) -> Vec<CodeFile> {
     v.extend(crate::localization::export_files(project));
     v.extend(crate::project_settings::extra_export_files(project));
     v.extend(crate::file_editor::export_files(project));
+    if crate::platform_settings::enabled(project).contains(&"web") { v.push(CodeFile { path: crate::platform_scaffold::WEB_INDEX.into(), text: crate::platform_scaffold::web_index(project) }); }
     for file in &mut v {if file.path == "lib/flutter_flow/flutter_flow_util.dart" {file.text.insert_str(0,"export '/app_events/app_events.dart';\nexport 'internationalization.dart';\nexport '/environment_values.dart';\nexport 'variable_sources.dart';\nexport 'inspector_runtime.dart';\nexport 'lat_lng.dart';\n");}}
     v.push(CodeFile { path: "lib/flutter_flow/lat_lng.dart".into(), text: crate::widgets::dart_helpers::LAT_LNG_FILE.into() });
     // The packages the image and icon code uses.

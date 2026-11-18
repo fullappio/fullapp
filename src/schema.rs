@@ -735,7 +735,7 @@ fn import_api_dialog(project: &mut Project, ctx: &egui::Context) {
         ui.painter().text(zone.center() - egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER, "Swagger or OpenAPI, as .json, .yaml or .yml", egui::FontId::proportional(12.5), MUTED);
         let browse = egui::Rect::from_center_size(zone.center() + egui::vec2(0.0, 30.0), egui::vec2(120.0, 32.0));
         if ui.put(browse, egui::Button::new("Browse files").corner_radius(8)).clicked() {
-            picked = rfd::FileDialog::new().add_filter("API definition", &["json", "yaml", "yml"]).pick_file();
+            picked = crate::file_dialog::FileDialog::new().add_filter("API definition", &["json", "yaml", "yml"]).pick_file();
         }
         ui.add_space(14.0);
         ui.label(RichText::new("✦  Import your first API calls").strong());

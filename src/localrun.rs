@@ -866,29 +866,9 @@ fn issue_card(lr: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context, issue: &Issue
     ui.add_space(6.0);
 }
 
+/// The known IDEs installed: their application on macOS, their command in the PATH elsewhere (crate::open_with).
 fn detect_ides() -> Vec<(String, PathBuf)> {
-    let names = [
-        ("VS Code", "Visual Studio Code.app"),
-        ("Cursor", "Cursor.app"),
-        ("Android Studio", "Android Studio.app"),
-        ("Xcode", "Xcode.app"),
-        ("IntelliJ IDEA", "IntelliJ IDEA.app"),
-        ("IntelliJ IDEA CE", "IntelliJ IDEA CE.app"),
-        ("Windsurf", "Windsurf.app"),
-        ("Zed", "Zed.app"),
-        ("Sublime Text", "Sublime Text.app"),
-    ];
-    let mut v = vec![];
-    for (label, app) in names {
-        for base in [PathBuf::from("/Applications"), home().join("Applications")] {
-            let p = base.join(app);
-            if p.exists() {
-                v.push((label.to_string(), p));
-                break;
-            }
-        }
-    }
-    v
+    crate::open_with::installed(crate::open_with::Os::current(), &home(), &crate::open_with::which)
 }
 
 fn path_env(sdk: &Path) -> String {
@@ -1831,13 +1811,13 @@ fn header_bar(app: &mut FlowApp, ui: &mut Ui) {
             ui.label(RichText::new(format!("📁 {}", dir.display())).color(MUTED).size(12.0)).on_hover_text("Project folder (Code Export)");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add_enabled(exported, egui::Button::new("📂 Finder")).on_hover_text("Access Exported Project").clicked() {
-                    let _ = Command::new("open").arg(&dir).spawn();
+                    if let Err(e) = crate::open_with::open_folder(&dir) { app.toasts.push((e, app.time + 3.0)); }
                 }
                 if !lr.ide.is_empty() && lr.ide != "Xcode" {
                     let app_path = lr.ides.iter().find(|i| i.0 == lr.ide).map(|i| i.1.clone());
                     if ui.add_enabled(exported && app_path.is_some(), egui::Button::new(format!("Open in {}", lr.ide))).clicked() {
                         if let Some(a) = app_path {
-                            let _ = Command::new("open").arg("-a").arg(a).arg(&dir).spawn();
+                            if let Err(e) = crate::open_with::open_in_ide(&a.display().to_string(), &dir) { app.toasts.push((e, app.time + 3.0)); }
                         }
                     }
                 }
@@ -1914,7 +1894,7 @@ fn setup_step(app: &mut FlowApp, ui: &mut Ui) {
         ui.label("Custom Flutter SDK folder");
         ui.add(egui::TextEdit::singleline(&mut lr.custom_sdk).hint_text("/path/to/flutter").desired_width(300.0));
         if ui.button("Browse…").clicked() {
-            if let Some(d) = rfd::FileDialog::new().set_title("Choose the Flutter SDK folder").pick_folder() {
+            if let Some(d) = crate::file_dialog::FileDialog::new().set_title("Choose the Flutter SDK folder").pick_folder() {
                 lr.custom_sdk = d.display().to_string();
                 lr.refresh_detection();
             }
@@ -2031,7 +2011,7 @@ fn export_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
             ui.label("Project folder");
             ui.add(egui::TextEdit::singleline(&mut lr.export_dir).desired_width(420.0));
             if ui.button("Browse…").clicked() {
-                if let Some(d) = rfd::FileDialog::new().set_title("Choose where Local Run exports the project").pick_folder() {
+                if let Some(d) = crate::file_dialog::FileDialog::new().set_title("Choose where Local Run exports the project").pick_folder() {
                     lr.export_dir = d.display().to_string();
                 }
             }
@@ -2056,7 +2036,7 @@ fn export_step(app: &mut FlowApp, ui: &mut Ui, ctx: &egui::Context) {
             ui.label(RichText::new("Exporting the generated code…").color(MUTED));
         }
         if ui.add_enabled(app.local.project_dir().exists(), egui::Button::new("📂 Access Exported Project")).clicked() {
-            let _ = Command::new("open").arg(app.local.project_dir()).spawn();
+            if let Err(e) = crate::open_with::open_folder(&app.local.project_dir()) { app.toast(e); }
         }
     });
     ui.add_space(6.0);
@@ -2083,9 +2063,10 @@ fn ide_step(app: &mut FlowApp, ui: &mut Ui) {
     ui.label(RichText::new("Installed IDEs").size(11.5).color(MUTED).strong());
     let q = lr.ide_query.to_lowercase();
     if lr.ides.is_empty() {
-        ui.label(RichText::new("No known IDE found in Applications.").color(MUTED));
+        ui.label(RichText::new(if crate::open_with::Os::current() == crate::open_with::Os::MacOs { "No known IDE found in Applications." } else { "No known IDE found in the PATH." }).color(MUTED));
     }
     let mut open_with: Option<PathBuf> = None;
+    let mut failed: Option<String> = None;
     for (name, path) in lr.ides.clone() {
         if !q.is_empty() && !name.to_lowercase().contains(&q) {
             continue;
@@ -2108,17 +2089,18 @@ fn ide_step(app: &mut FlowApp, ui: &mut Ui) {
         ui.add(egui::TextEdit::singleline(&mut lr.custom_ide).hint_text("e.g. Nova").desired_width(180.0));
         if ui.add_enabled(exported && !lr.custom_ide.trim().is_empty(), egui::Button::new("Open")).clicked() {
             lr.ide = lr.custom_ide.trim().to_string();
-            let _ = Command::new("open").arg("-a").arg(lr.custom_ide.trim()).arg(&dir).spawn();
+            if let Err(e) = crate::open_with::open_in_ide(lr.custom_ide.trim(), &dir) { failed = Some(e); }
         }
     });
     if let Some(app_path) = open_with {
         if app_path.ends_with("Xcode.app") {
             let ws = dir.join("ios/Runner.xcworkspace");
-            let _ = Command::new("open").arg(if ws.exists() { ws } else { dir.join("ios") }).spawn();
-        } else {
-            let _ = Command::new("open").arg("-a").arg(app_path).arg(&dir).spawn();
+            if let Err(e) = crate::open_with::open_folder(&if ws.exists() { ws } else { dir.join("ios") }) { failed = Some(e); }
+        } else if let Err(e) = crate::open_with::open_in_ide(&app_path.display().to_string(), &dir) {
+            failed = Some(e);
         }
     }
+    if let Some(e) = failed { app.toasts.push((e, app.time + 3.0)); }
     ui.add_space(8.0);
     if let Some(s) = lr.current_sdk() {
         ui.label(RichText::new(format!("Point your IDE at the Flutter SDK: {}  (written to .vscode/settings.json on export)", s.path.display())).color(MUTED).size(12.0));
@@ -2852,7 +2834,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     ui.set_min_width(230.0);
                     let exported = lr.project_dir().join("pubspec.yaml").exists();
                     if ui.add_enabled(exported, egui::Button::new("📂  Open Project Folder")).clicked() {
-                        let _ = Command::new("open").arg(lr.project_dir()).spawn();
+                        if let Err(e) = crate::open_with::open_folder(&lr.project_dir()) { app.toasts.push((e, app.time + 3.0)); }
                     }
                     if ui.add_enabled(exported && xc.installed, egui::Button::new("🔨  Open in Xcode")).clicked() {
                         open_in_xcode(&lr.project_dir(), false);
@@ -2860,7 +2842,7 @@ pub fn panel(app: &mut FlowApp, ui: &mut Ui) {
                     if !lr.ide.is_empty() && lr.ide != "Xcode" {
                         if let Some(a) = lr.ides.iter().find(|i| i.0 == lr.ide).map(|i| i.1.clone()) {
                             if ui.add_enabled(exported, egui::Button::new(format!("</>  Open in {}", lr.ide))).clicked() {
-                                let _ = Command::new("open").arg("-a").arg(a).arg(lr.project_dir()).spawn();
+                                if let Err(e) = crate::open_with::open_in_ide(&a.display().to_string(), &lr.project_dir()) { app.toasts.push((e, app.time + 3.0)); }
                             }
                         }
                     }
@@ -3405,6 +3387,40 @@ fn export_problems(lr: &mut LocalRun, ui: &mut Ui, ctx: &egui::Context, xc: &Xco
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Local Run for real, as its Export step runs (`start_export`: flutter create, the generated code, pub get) with
+    /// the machine's Flutter SDK, then the app built for the web and Android (`flutter build web`, `flutter build apk
+    /// --debug`). `FLOWCRAFT_LOCAL_RUN_DIR` keeps the folder (to serve build/web and see the app start).
+    #[test]
+    #[ignore = "needs a Flutter SDK with the Android toolchain, and runs it (minutes)"]
+    fn local_run_exports_and_builds_the_app() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        app.open_project(crate::model::project_from_template("Travel App", "Local Run Check"), None);
+        app.local.sdks = detect_sdks("");
+        assert!(!app.local.sdks.is_empty(), "no Flutter SDK found");
+        app.local.sdk = 0;
+        let dir = std::env::var("FLOWCRAFT_LOCAL_RUN_DIR").map(PathBuf::from)
+            .unwrap_or_else(|_| std::env::temp_dir().join(format!("flowcraft-local-run-{}", std::process::id())));
+        let _ = std::fs::remove_dir_all(&dir);
+        app.local.export_dir = dir.display().to_string();
+        start_export(&mut app, &ctx);
+        let started = std::time::Instant::now();
+        while app.local.export_task.lock().unwrap().running {
+            assert!(started.elapsed().as_secs() < 1200, "the export didn't end");
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+        let (code, lines) = { let task = app.local.export_task.lock().unwrap(); (task.code, task.lines.clone()) };
+        assert_eq!(code, Some(0), "{}", lines.join("\n"));
+        let flutter = app.local.current_sdk().unwrap().path.join("bin/flutter");
+        let path = path_env(&app.local.current_sdk().unwrap().path);
+        for args in [&["build", "web"][..], &["build", "apk", "--debug"][..]] {
+            let out = Command::new(&flutter).args(args).current_dir(&dir).env("PATH", &path).output().unwrap();
+            assert!(out.status.success(), "flutter {args:?}:\n{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        }
+        if std::env::var("FLOWCRAFT_LOCAL_RUN_DIR").is_err() { let _ = std::fs::remove_dir_all(&dir); }
+    }
 
     #[test]
     fn sdk_rules() {

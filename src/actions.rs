@@ -842,7 +842,9 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
                 "action_block" if !project.action_blocks.iter().any(|b| b.name == c.get("name")) => v.push(format!("{label} has no action block selected")),
                 "start_periodic_action" | "add_local_app_event_handler" if !c.get("block").trim().is_empty() && !project.action_blocks.iter().any(|b| ident(&b.name) == ident(c.get("block"))) =>
                     v.push(format!("{label} runs the action block {} that doesn't exist", c.get("block").trim())),
-                "navigate_to" if project.page(c.get("page").parse().unwrap_or(0)).is_none() => v.push(format!("{label} has no page selected")),
+                // FlutterFlow 7.2.41 (pp+0xdafa0, seen with a deleted page: shots/chasse-bugs/ff/C6-5): the same message
+                // whether the page was deleted or never chosen (it clears a deleted page's action).
+                "navigate_to" if project.page(c.get("page").parse().unwrap_or(0)).is_none() => v.push("Navigate action for {owner} set to page that doesn't exist.".into()),
                 "api_call" if !c.get("call").is_empty() => {}
                 "api_call" | "launch_url" | "download_file" if need("url") => v.push(format!("{label} needs a URL")),
                 "bottom_sheet" | "custom_dialog" if project.component(c.get("component").parse().unwrap_or(0)).is_none() => v.push(format!("{label} needs a component")),
@@ -882,7 +884,16 @@ pub fn problems(a: &Action, project: &Project) -> Vec<String> {
                 _ => {}
             }
         }
-        Action::Conditional { condition, else_ifs, .. } if condition.left.is_empty() || else_ifs.iter().any(|e| e.condition.left.is_empty()) => v.push(format!("{} has a check with no value", a.title())),
+        // FlutterFlow's two errors of a Conditional Action (7.2.41, pp+0x99d70 and the one after it; seen:
+        // shots/chasse-bugs/ff/C3-2, C3-3): a check left unset, and no action in either branch.
+        Action::Conditional { condition, else_ifs, then, otherwise } => {
+            if condition.left.is_empty() || condition.extra.iter().any(|x| x.left.is_empty()) || else_ifs.iter().any(|e| e.condition.left.is_empty()) {
+                v.push("Conditional execution for action is improperly set.".into());
+            }
+            if then.is_empty() && otherwise.is_empty() && else_ifs.iter().all(|e| e.actions.is_empty()) {
+                v.push("Conditional action must have a True or False action.".into());
+            }
+        }
         Action::Loop { condition, .. } if condition.left.is_empty() => v.push(format!("{} has no condition", a.title())),
         _ => {}
     }
@@ -4302,6 +4313,16 @@ mod tests {
         second.nav_item = Some(crate::model::NavItem { label: "Second".into(), icon: "favorite".into() });
         project.pages.push(second);
         project.show_nav_bar = true;
+        // A Navigate To goes to a page that exists (FlutterFlow can't generate one to no page: shots/chasse-bugs/ff/C6).
+        let target = project.pages[1].id;
+        let pages: Vec<u64> = project.pages.iter().map(|pg| pg.id).collect();
+        for a in project.pages[0].on_load.iter_mut() {
+            match a {
+                Action::Do(c) if c.kind == "navigate_to" && !pages.contains(&c.get("page").parse().unwrap_or(0)) => { c.params.insert("page".into(), target.to_string()); }
+                Action::NavigateTo { page } if !pages.contains(page) => *page = target,
+                _ => {}
+            }
+        }
         project.settings.insert("navbar.style".into(), "Custom Nav Bar Component".into());
         crate::general_settings::create_nav_bar_component(&mut project).unwrap();
         // Enable Text Selection: pages in SelectionArea, RichText registered with it (0x46df44).
