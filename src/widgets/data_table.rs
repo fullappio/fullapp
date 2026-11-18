@@ -662,14 +662,15 @@ const M3_ON_PRIMARY: u32 = 0xFFFF_FFFF;
 /// minHeight: 36) › CustomPaint` whose `_CircularProgressIndicatorPainter` strokes an arc of `colorScheme.primary`, 4 dp
 /// wide, centred on the box's edge, square caps, from `−π/2 + tail · 3π/2 + rotation · 2π + offset · π/2` over `max(head ·
 /// 3π/2 − tail · 3π/2, 0.001)`; head, tail, offset and rotation are the tweens of its 1333 × 2222 ms controller,
-/// repeating from the editor's clock in the preview, at 0 at rest (a dot at the top).
+/// repeating from the editor's clock in the preview. At rest it is where the app is once `pumpAndSettle` gives up on
+/// it (T6): 10 minutes of 100 ms frames, the frame at 600 100 ms.
 fn circular_progress(cx: &mut crate::layout::BuildCx) -> crate::layout::BoxId {
     use crate::layout::build::Special;
     use crate::layout::geom::{Constraints, Rect};
     use crate::layout::prim::LeafRule;
     use crate::layout::sketch::{self, Cap, Path, SketchPaint};
     use std::f64::consts::PI;
-    let ms = cx.time * 1000.0;
+    let ms = if cx.time > 0.0 { cx.time * 1000.0 } else { 600_100.0 };
     if cx.time > 0.0 {
         cx.ctx.request_repaint();
     }
