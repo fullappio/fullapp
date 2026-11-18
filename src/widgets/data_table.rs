@@ -30,6 +30,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PaginatedDataTable,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &["data_table_2"],
     description: "A paginated table (FlutterFlowDataTable, data_table_2). Its children are its columns: one DataTableHeader per column (holding the header's widget), then one cell widget per column, repeated on every row; keep as many cells as headers. Its rows come from a list (Generate Dynamic Children; required), each row's item and index named after the dynamic variable. Number of Columns is the number of headers; from a variable with the binding num_columns, the first header and cell are repeated, each reading the Dynamic Column Index (Widget State). Widget State values: Selected Rows, Sort Column Index, Sorted Ascending, Rows Per Page; the Data Table action pages, sorts and sets the rows per page.",
     props: &PROPS,
     rules: super::no_rules,
@@ -40,6 +44,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static HEADER: WidgetSpec = WidgetSpec {
     kind: Kind::DataTableHeader,
+    code: |_, _, _| super::Code::Line("const SizedBox(),".into()),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "One column header of a PaginatedDataTable (only as its child): its one child is the header's widget (DataColumn2's label); a fixed width and a sort button.",
     props: &HEADER_PROPS,
     rules: super::no_rules,
@@ -50,6 +58,10 @@ pub static HEADER: WidgetSpec = WidgetSpec {
 
 pub static DATA_TABLE: WidgetSpec = WidgetSpec {
     kind: Kind::DataTable,
+    code: |g, n, _| super::Code::Call(data_table_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A Flutter DataTable of sample rows: one column per label, the first cell of a row reading \"Row <n>\", the others \"Value <column>\". For real data, use a PaginatedDataTable.",
     props: &DATA_TABLE_PROPS,
     rules: super::no_rules,

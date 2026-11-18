@@ -27,6 +27,10 @@ use egui::{RichText, Ui};
 
 pub static MUX: WidgetSpec = WidgetSpec {
     kind: Kind::MuxBroadcast,
+    code: |g, n, _| super::Code::Call(mux_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A Mux live stream (MuxBroadcast). Offline, the export writes a stand-in box \"Live broadcast\" (FFEmbed) of the widget's height (16:9 of its width while unset); the Mux access tokens are in Settings › Mux Livestream. No props of its own: its size is the widget's width / height.",
     props: &[],
     rules: super::no_rules,
@@ -37,6 +41,10 @@ pub static MUX: WidgetSpec = WidgetSpec {
 
 pub static AD_BANNER: WidgetSpec = WidgetSpec {
     kind: Kind::AdBanner,
+    code: |g, n, _| super::Code::Call(ad_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "An AdMob banner ad (AdBanner), exported as the original's FlutterFlowAdBanner (google_mobile_ads) of the widget's width and height (50 high when new): Google's test banner while Settings › AdMob › Show Test Ads is on, else this widget's iOS / Android ad unit; the AdMob app keys are in Settings › AdMob. Ads show on Android and iOS only.",
     props: &AD_PROPS,
     rules: ad_rules,

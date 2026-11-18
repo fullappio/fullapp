@@ -17,6 +17,10 @@ use crate::widget_specs::{h, head, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::StaticMap,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Static Map"),
+    packages: &[],
     description: "A static map picture from Mapbox (Image.network of a Static Images URL in a ClipRRect): the API key, location, style, zoom, tilt, rotation, a \
         marker (a colour or an image URL), the corners and box fit. Width and Height are the widget's stored width / height (the picture's size in pixels).",
     props: &PROPS,

@@ -19,6 +19,10 @@ use serde_json::{json, Value};
 
 pub static ROW: WidgetSpec = WidgetSpec {
     kind: Kind::Row,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "Children side by side, from start to end. Main Axis Size is the Additional Properties field mainAxisSize.",
     props: &ROW_PROPS,
     rules: super::rules::row_column,
@@ -29,6 +33,10 @@ pub static ROW: WidgetSpec = WidgetSpec {
 
 pub static COLUMN: WidgetSpec = WidgetSpec {
     kind: Kind::Column,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "Children one under the other, from top to bottom. Main Axis Size is the Additional Properties field mainAxisSize.",
     props: &COLUMN_PROPS,
     rules: super::rules::row_column,
@@ -39,6 +47,10 @@ pub static COLUMN: WidgetSpec = WidgetSpec {
 
 pub static FLEX: WidgetSpec = WidgetSpec {
     kind: Kind::Flex,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "Children along a direction chosen by a value (a Row or a Column). Main Axis Size is the Additional Properties field mainAxisSize.",
     props: &FLEX_PROPS,
     rules: super::rules::row_column,

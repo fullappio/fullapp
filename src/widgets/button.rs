@@ -20,6 +20,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Button,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A button with a text and an optional icon (FlutterFlow's FFButtonWidget and its FFButtonOptions); its On Tap actions run on onPressed.",
     props: &PROPS,
     rules: super::no_rules,

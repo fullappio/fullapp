@@ -15,6 +15,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Container,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A box: its size and limits, a fill colour or a gradient, a border, corners, a shadow and a background image; one child placed by alignment, inside the padding.",
     props: &PROPS,
     rules: super::no_rules,

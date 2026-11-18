@@ -26,6 +26,10 @@ use serde_json::{Map, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Chart,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Chart"),
+    packages: &["fl_chart"],
     description: "A chart (fl_chart): a line chart (one line per series), a bar chart or a pie chart, from typed points or a list variable of \
         numbers, with its line look, size, legend, background, grid, border, tooltip, axis bounds and both axes' names and labels.",
     props: &PROPS,

@@ -15,6 +15,10 @@ use crate::widget_specs::{head, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Draggable,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: ROWS,
+    title: Some("Draggable Properties"),
+    packages: &[],
     description: "Lets its first child be dragged (Flutter's Draggable<T>) with a value of a type (String, int, double, bool) that a DragTarget receives; with childWhenDragging its second child stays in place while dragging, with customFeedback its third follows the pointer instead of the first.",
     props: &PROPS,
     rules: super::no_rules,

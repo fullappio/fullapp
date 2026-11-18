@@ -18,6 +18,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Slider,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A slider between min and max whose value the page keeps; its On Selected actions run when it moves. initialValue can come from a Double variable (binding \"value\"): the thumb starts there.",
     props: &PROPS,
     rules: super::no_rules,

@@ -827,175 +827,13 @@ impl<'a> Gen<'a> {
         true
     }
 
+    /// The widget itself, without the wrappers of `node_inner`: its registry entry's code (crate::widgets).
     fn widget(&mut self, n: &Node, ind: usize) {
-        match n.kind {
-            // The registry's widgets (crate::widgets): the widget itself, without the wrappers above.
-            Kind::Text => {
-                let c = crate::widgets::text::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Divider => {
-                let c = crate::widgets::divider::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::VerticalDivider => {
-                let c = crate::widgets::vertical_divider::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Spacer => {
-                let c = crate::widgets::spacer::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Wrap => {
-                let c = crate::widgets::wrap::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Stack => {
-                let c = crate::widgets::stack::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Row | Kind::Column | Kind::Flex => {
-                let c = crate::widgets::flex::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Timer => {
-                let c = crate::widgets::timer::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Container => {
-                let c = crate::widgets::container::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Card => {
-                let c = crate::widgets::card::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Tooltip => {
-                let c = crate::widgets::tooltip::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::ListView => {
-                let c = crate::widgets::list_view::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::GridView => {
-                let c = crate::widgets::grid_view::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::PageView => {
-                let c = crate::widgets::page_view::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::TabBar => {
-                let c = crate::widgets::tab_bar::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            // A page slot shows its child, or Container() (crate::widgets::placeholder_widget).
-            Kind::PlaceholderWidget => crate::widgets::placeholder_widget::code(self, n, ind),
-            Kind::Expandable => {
-                let c = crate::widgets::expandable::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Image => {
-                let c = crate::widgets::image::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::CircleImage => {
-                let c = crate::widgets::image::circle_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Icon => {
-                let c = crate::widgets::icon::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::ToggleIcon => {
-                let c = crate::widgets::toggle_icon::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::IconButton => {
-                let c = crate::widgets::icon_button::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Button => {
-                let c = crate::widgets::button::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::ProgressBar => {
-                let c = crate::widgets::progress_bar::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Badge => {
-                let c = crate::widgets::badge::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::TextField => {
-                let c = crate::widgets::text_field::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Checkbox => {
-                let c = crate::widgets::checkbox::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::CheckboxListTile => {
-                let c = crate::widgets::checkbox::tile_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Switch => {
-                let c = crate::widgets::switch::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::SwitchListTile => {
-                let c = crate::widgets::switch::tile_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::ListTile => {
-                let c = crate::widgets::list_tile::list_tile_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::SlidableListTile => {
-                let c = crate::widgets::slidable_list_tile::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            // An action has no code outside its SlidableListTile.
-            Kind::SlidableActionWidget => {}
-            Kind::Slider => {
-                let c = crate::widgets::slider::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::DropDown => {
-                let c = crate::widgets::drop_down::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::RadioButton => {
-                let c = crate::widgets::radio_button::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::ChoiceChips => {
-                let c = crate::widgets::choice_chips::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::RatingBar => {
-                let c = crate::widgets::rating_bar::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::CountController => {
-                let c = crate::widgets::count_controller::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::PinCode => {
-                let c = crate::widgets::pin_code::code(self, n);
-                self.call(&c, ind);
-            }
-            // CustomWidget and ComponentRef: crate::widgets::custom_widget, crate::widgets::component_ref.
-            Kind::CustomWidget => match crate::widgets::custom_widget::code(self, n, ind) {
-                Some(c) => self.call(&c, ind),
-                None => self.line(ind, crate::widgets::custom_widget::MISSING),
-            },
-            Kind::ComponentRef => match crate::widgets::component_ref::code(self, n, ind) {
-                Some(c) => self.call(&c, ind),
-                None => self.line(ind, &crate::widgets::component_ref::missing(n)),
-            },
-            _ => self.extra_widget(n, ind),
+        let Some(spec) = crate::widgets::spec(n.kind) else { return self.line(ind, "const SizedBox(),") };
+        match (spec.code)(self, n, ind) {
+            crate::widgets::Code::Call(c) => self.call(&c, ind),
+            crate::widgets::Code::Line(line) => self.line(ind, &line),
+            crate::widgets::Code::Written => {}
         }
     }
 
@@ -1029,184 +867,6 @@ impl<'a> Gen<'a> {
             self.collection_node(c, ind + 1);
         }
         self.line(ind, "],");
-    }
-
-    /// The rest of the original's palette.
-    fn extra_widget(&mut self, n: &Node, ind: usize) {
-        match n.kind {
-            // ShaderWrapper and ShaderFill: crate::widgets::shader.
-            Kind::ShaderWrapper | Kind::ShaderFill => {
-                let c = crate::widgets::shader::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::AspectRatio => {
-                let c = crate::widgets::aspect_ratio::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Transform => {
-                let c = crate::widgets::transform::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Blur => {
-                let c = crate::widgets::blur::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::MouseRegion => {
-                let c = crate::widgets::mouse_region::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Draggable => {
-                let c = crate::widgets::draggable::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::DragTarget => {
-                let c = crate::widgets::drag_target::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Form => {
-                let c = crate::widgets::form::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::ConditionalBuilder => {
-                let c = crate::widgets::conditional_builder::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::StickyHeader => {
-                let c = crate::widgets::sticky_header::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Carousel => {
-                let c = crate::widgets::carousel::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::StaggeredView => {
-                let c = crate::widgets::staggered_view::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::SwipeableStack => {
-                let c = crate::widgets::swipeable_stack::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::FlippableCard => {
-                let c = crate::widgets::flippable_card::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::RichText => {
-                let c = crate::widgets::rich_text::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Markdown => {
-                let c = crate::widgets::markdown::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::HtmlView => {
-                let c = crate::widgets::markdown::html_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Chart => {
-                let c = crate::widgets::chart::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Calendar => {
-                let c = crate::widgets::calendar::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::DataTable => {
-                let c = crate::widgets::data_table::data_table_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::PaginatedDataTable => {
-                let c = crate::widgets::data_table::code(self, n, ind);
-                self.call(&c, ind);
-            }
-            Kind::Barcode => {
-                let c = crate::widgets::barcode::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::LottieAnimation => {
-                let c = crate::widgets::animation::lottie_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::RiveAnimation => {
-                let c = crate::widgets::animation::rive_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::MediaDisplay => {
-                let c = crate::widgets::video_player::media_code(self, n);
-                self.call(&c, ind);
-            }
-            // ChildSlotCodeGen.internalGenerateCode (0x430ae4): crate::widgets::child_slot.
-            Kind::ChildSlot => self.line(ind, &format!("{},", crate::widgets::child_slot::code(self.project, n))),
-            Kind::CheckboxGroup => {
-                let c = crate::widgets::checkbox_group::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::Signature => {
-                let c = crate::widgets::signature::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::CreditCardForm => {
-                let c = crate::widgets::credit_card_form::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::LanguageSelector => {
-                let c = crate::widgets::language_selector::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::PlacePicker => {
-                let c = crate::widgets::place_picker::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::VideoPlayer => {
-                let c = crate::widgets::video_player::video_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::AudioPlayer => {
-                let c = crate::widgets::audio_player::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::YoutubePlayer => {
-                let c = crate::widgets::youtube_player::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::WebView => {
-                let c = crate::widgets::web_view::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::PdfViewer => {
-                let c = crate::widgets::pdf_viewer::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::GoogleMap => {
-                let c = crate::widgets::google_map::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::StaticMap => {
-                let c = crate::widgets::static_map::code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::MuxBroadcast => {
-                let c = crate::widgets::embed::mux_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::AdBanner => {
-                let c = crate::widgets::embed::ad_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::ChatPage => {
-                let c = crate::widgets::chat::chat_page_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::GenUIChat => {
-                let c = crate::widgets::chat::gen_ui_chat_code(self, n);
-                self.call(&c, ind);
-            }
-            Kind::ChatPreview => {
-                let c = crate::widgets::chat::preview_code(self, n);
-                self.call(&c, ind);
-            }
-            _ => self.line(ind, "const SizedBox(),"),
-        }
     }
 }
 
@@ -2090,61 +1750,60 @@ struct Pkg {
     name: &'static str,
     version: &'static str,
     export: &'static str,
-    kinds: &'static [Kind],
     actions: &'static [&'static str],
 }
 
 const PACKAGES: &[Pkg] = &[
-    Pkg { name: "permission_handler", version: "^12.0.1", export: "export 'package:permission_handler/permission_handler.dart' show Permission, PermissionActions;", kinds: &[], actions: &["request_permissions"] },
-    Pkg { name: "flutter_rating_bar", version: "4.0.1", export: "export 'package:flutter_rating_bar/flutter_rating_bar.dart';", kinds: &[Kind::RatingBar], actions: &[] },
-    Pkg { name: "percent_indicator", version: "4.2.2", export: "export 'package:percent_indicator/percent_indicator.dart';", kinds: &[Kind::ProgressBar], actions: &[] },
-    Pkg { name: "pin_code_fields", version: "8.0.1", export: "export 'package:pin_code_fields/pin_code_fields.dart';", kinds: &[Kind::PinCode], actions: &[] },
+    Pkg { name: "permission_handler", version: "^12.0.1", export: "export 'package:permission_handler/permission_handler.dart' show Permission, PermissionActions;", actions: &["request_permissions"] },
+    Pkg { name: "flutter_rating_bar", version: "4.0.1", export: "export 'package:flutter_rating_bar/flutter_rating_bar.dart';", actions: &[] },
+    Pkg { name: "percent_indicator", version: "4.2.2", export: "export 'package:percent_indicator/percent_indicator.dart';", actions: &[] },
+    Pkg { name: "pin_code_fields", version: "8.0.1", export: "export 'package:pin_code_fields/pin_code_fields.dart';", actions: &[] },
     // PageViewCodeGen imports it with the `smooth_page_indicator` prefix; version estimated.
-    Pkg { name: "smooth_page_indicator", version: "1.1.0", export: "", kinds: &[Kind::PageView], actions: &[] },
-    Pkg { name: "carousel_slider", version: "5.0.0", export: "export 'package:carousel_slider/carousel_slider.dart';", kinds: &[Kind::Carousel], actions: &[] },
-    Pkg { name: "flutter_staggered_grid_view", version: "0.7.0", export: "export 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';", kinds: &[Kind::StaggeredView], actions: &[] },
-    Pkg { name: "flip_card", version: "0.7.0", export: "export 'package:flip_card/flip_card.dart';\nexport 'package:flip_card/flip_card_controller.dart';", kinds: &[Kind::FlippableCard], actions: &[] },
+    Pkg { name: "smooth_page_indicator", version: "1.1.0", export: "", actions: &[] },
+    Pkg { name: "carousel_slider", version: "5.0.0", export: "export 'package:carousel_slider/carousel_slider.dart';", actions: &[] },
+    Pkg { name: "flutter_staggered_grid_view", version: "0.7.0", export: "export 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';", actions: &[] },
+    Pkg { name: "flip_card", version: "0.7.0", export: "export 'package:flip_card/flip_card.dart';\nexport 'package:flip_card/flip_card_controller.dart';", actions: &[] },
     // ExpandableCodeGen (round19/code/Expandable.dart): ExpandableNotifier, ExpandablePanel; the offline package cache's.
-    Pkg { name: "expandable", version: "5.0.1", export: "export 'package:expandable/expandable.dart';", kinds: &[Kind::Expandable], actions: &["toggle_expandable"] },
-    Pkg { name: "sticky_headers", version: "0.3.0+2", export: "export 'package:sticky_headers/sticky_headers.dart';", kinds: &[Kind::StickyHeader], actions: &[] },
-    Pkg { name: "flutter_markdown", version: "0.7.3+1", export: "export 'package:flutter_markdown/flutter_markdown.dart';", kinds: &[Kind::Markdown], actions: &[] },
-    Pkg { name: "flutter_widget_from_html_core", version: "^0.16.0", export: "export 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart' show HtmlWidget;", kinds: &[Kind::HtmlView], actions: &[] },
-    Pkg { name: "barcode_widget", version: "2.0.3", export: "export 'package:barcode_widget/barcode_widget.dart';", kinds: &[Kind::Barcode], actions: &[] },
-    Pkg { name: "lottie", version: "3.1.2", export: "export 'package:lottie/lottie.dart' show Lottie, FrameRate;", kinds: &[Kind::LottieAnimation], actions: &[] },
-    Pkg { name: "rive", version: "0.13.20", export: "export 'package:rive/rive.dart' show RiveAnimation, RiveAnimationController, SimpleAnimation, OneShotAnimation;", kinds: &[Kind::RiveAnimation], actions: &[] },
-    Pkg { name: "data_table_2", version: "2.5.10", export: "", kinds: &[Kind::PaginatedDataTable], actions: &[] },
+    Pkg { name: "expandable", version: "5.0.1", export: "export 'package:expandable/expandable.dart';", actions: &["toggle_expandable"] },
+    Pkg { name: "sticky_headers", version: "0.3.0+2", export: "export 'package:sticky_headers/sticky_headers.dart';", actions: &[] },
+    Pkg { name: "flutter_markdown", version: "0.7.3+1", export: "export 'package:flutter_markdown/flutter_markdown.dart';", actions: &[] },
+    Pkg { name: "flutter_widget_from_html_core", version: "^0.16.0", export: "export 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart' show HtmlWidget;", actions: &[] },
+    Pkg { name: "barcode_widget", version: "2.0.3", export: "export 'package:barcode_widget/barcode_widget.dart';", actions: &[] },
+    Pkg { name: "lottie", version: "3.1.2", export: "export 'package:lottie/lottie.dart' show Lottie, FrameRate;", actions: &[] },
+    Pkg { name: "rive", version: "0.13.20", export: "export 'package:rive/rive.dart' show RiveAnimation, RiveAnimationController, SimpleAnimation, OneShotAnimation;", actions: &[] },
+    Pkg { name: "data_table_2", version: "2.5.10", export: "", actions: &[] },
     // ShaderWrapperCodeGen.requiredPackagesInternal (0x40c124); 1.5.0 is the first release with
     // all 37 presets the original lists (version estimated).
-    Pkg { name: "material_palette", version: "^1.5.0", export: "", kinds: &[Kind::ShaderWrapper, Kind::ShaderFill], actions: &[] },
-    Pkg { name: "scrollable_positioned_list", version: "^0.3.8", export: "export 'package:scrollable_positioned_list/scrollable_positioned_list.dart';", kinds: &[], actions: &["scroll_to_index"] },
-    Pkg { name: "flutter_slidable", version: "^3.1.1", export: "export 'package:flutter_slidable/flutter_slidable.dart';", kinds: &[Kind::SlidableListTile], actions: &[] },
-    Pkg { name: "signature", version: "5.4.0", export: "export 'package:signature/signature.dart';", kinds: &[Kind::Signature], actions: &[] },
-    Pkg { name: "share_plus", version: "^10.0.2", export: "export 'package:share_plus/share_plus.dart' show Share;", kinds: &[], actions: &["share"] },
+    Pkg { name: "material_palette", version: "^1.5.0", export: "", actions: &[] },
+    Pkg { name: "scrollable_positioned_list", version: "^0.3.8", export: "export 'package:scrollable_positioned_list/scrollable_positioned_list.dart';", actions: &["scroll_to_index"] },
+    Pkg { name: "flutter_slidable", version: "^3.1.1", export: "export 'package:flutter_slidable/flutter_slidable.dart';", actions: &[] },
+    Pkg { name: "signature", version: "5.4.0", export: "export 'package:signature/signature.dart';", actions: &[] },
+    Pkg { name: "share_plus", version: "^10.0.2", export: "export 'package:share_plus/share_plus.dart' show Share;", actions: &["share"] },
     // The Place Picker calls Google's Places API (New) with it (codegen_helpers::PLACE_PICKER_HELPER).
-    Pkg { name: "http", version: "^1.2.2", export: "", kinds: &[Kind::PlacePicker], actions: &["api_call"] },
-    Pkg { name: "flutter_barcode_scanner", version: "git https://github.com/FlutterFlow/flutter_barcode_scanner 3b315cdeb48e06d1758c5110b3d2dbc3e922a7ce", export: "export 'package:flutter_barcode_scanner/flutter_barcode_scanner.dart';", kinds: &[], actions: &["scan_barcode"] },
-    Pkg { name: "local_auth", version: "2.3.0", export: "export 'package:local_auth/local_auth.dart' show LocalAuthentication, AuthenticationOptions;", kinds: &[], actions: &["biometric_verification"] },
+    Pkg { name: "http", version: "^1.2.2", export: "", actions: &["api_call"] },
+    Pkg { name: "flutter_barcode_scanner", version: "git https://github.com/FlutterFlow/flutter_barcode_scanner 3b315cdeb48e06d1758c5110b3d2dbc3e922a7ce", export: "export 'package:flutter_barcode_scanner/flutter_barcode_scanner.dart';", actions: &["scan_barcode"] },
+    Pkg { name: "local_auth", version: "2.3.0", export: "export 'package:local_auth/local_auth.dart' show LocalAuthentication, AuthenticationOptions;", actions: &["biometric_verification"] },
     // StopSoundActionCodeGen::requiredPackages 0x290c4f4: "just_audio"; 0.10.4, the original's (snapshot
     // _Dependency@9ca61, between intl 0.20.3 @9ca63 and local_auth 2.3.0 @9ca5e).
-    Pkg { name: "just_audio", version: "0.10.4", export: "export 'package:just_audio/just_audio.dart' show AudioPlayer;", kinds: &[], actions: &["play_sound", "stop_sound", "text_to_speech"] },
+    Pkg { name: "just_audio", version: "0.10.4", export: "export 'package:just_audio/just_audio.dart' show AudioPlayer;", actions: &["play_sound", "stop_sound", "text_to_speech"] },
     // The Audio Player widget: FlutterFlow's forks (snapshot _Dependency@9caf7 and @9caf6).
-    Pkg { name: "assets_audio_player", version: "git https://github.com/FlutterFlow/Flutter-AssetsAudioPlayer.git 243f9533279b73fa9dae345cc96e5d7d84cac0ac", export: "", kinds: &[Kind::AudioPlayer], actions: &[] },
-    Pkg { name: "assets_audio_player_web", version: "git https://github.com/FlutterFlow/Flutter-AssetsAudioPlayerWeb.git cae7ceb6af99f4da1ec27136d312d0ef045c83d9", export: "", kinds: &[Kind::AudioPlayer], actions: &[] },
+    Pkg { name: "assets_audio_player", version: "git https://github.com/FlutterFlow/Flutter-AssetsAudioPlayer.git 243f9533279b73fa9dae345cc96e5d7d84cac0ac", export: "", actions: &[] },
+    Pkg { name: "assets_audio_player_web", version: "git https://github.com/FlutterFlow/Flutter-AssetsAudioPlayerWeb.git cae7ceb6af99f4da1ec27136d312d0ef045c83d9", export: "", actions: &[] },
     // Packages of the specialised widgets (versions: the offline package cache).
-    Pkg { name: "video_player", version: "2.10.0", export: "", kinds: &[Kind::VideoPlayer, Kind::MediaDisplay], actions: &[] },
-    Pkg { name: "chewie", version: "1.11.3", export: "", kinds: &[Kind::VideoPlayer, Kind::MediaDisplay], actions: &[] },
-    Pkg { name: "youtube_player_iframe", version: "5.2.1", export: "", kinds: &[Kind::YoutubePlayer], actions: &[] },
-    Pkg { name: "webview_flutter", version: "4.13.0", export: "", kinds: &[Kind::WebView], actions: &[] },
-    Pkg { name: "fl_chart", version: "1.0.0", export: "export 'package:fl_chart/fl_chart.dart';", kinds: &[Kind::Chart], actions: &[] },
+    Pkg { name: "video_player", version: "2.10.0", export: "", actions: &[] },
+    Pkg { name: "chewie", version: "1.11.3", export: "", actions: &[] },
+    Pkg { name: "youtube_player_iframe", version: "5.2.1", export: "", actions: &[] },
+    Pkg { name: "webview_flutter", version: "4.13.0", export: "", actions: &[] },
+    Pkg { name: "fl_chart", version: "1.0.0", export: "export 'package:fl_chart/fl_chart.dart';", actions: &[] },
     // Google Map and PDF Viewer (the original's packages; versions as resolved online 14/11/2026).
-    Pkg { name: "google_maps_flutter", version: "2.12.2", export: "", kinds: &[Kind::GoogleMap], actions: &[] },
-    Pkg { name: "pdfx", version: "2.9.2", export: "", kinds: &[Kind::PdfViewer], actions: &[] },
-    Pkg { name: "internet_file", version: "1.2.0", export: "", kinds: &[Kind::PdfViewer], actions: &[] },
+    Pkg { name: "google_maps_flutter", version: "2.12.2", export: "", actions: &[] },
+    Pkg { name: "pdfx", version: "2.9.2", export: "", actions: &[] },
+    Pkg { name: "internet_file", version: "1.2.0", export: "", actions: &[] },
     // The original's Tooltip package and version (Project Dependencies, round16/deps).
     // The original's Badge package and version (Project Dependencies, round16/deps), imported with its prefix
     // (crate::widgets::badge::IMPORT).
-    Pkg { name: "badges", version: "2.0.2", export: "", kinds: &[Kind::Badge], actions: &[] },
-    Pkg { name: "aligned_tooltip", version: "0.0.1", export: "export 'package:aligned_tooltip/aligned_tooltip.dart' show AlignedTooltip;", kinds: &[Kind::Tooltip], actions: &[] },
+    Pkg { name: "badges", version: "2.0.2", export: "", actions: &[] },
+    Pkg { name: "aligned_tooltip", version: "0.0.1", export: "export 'package:aligned_tooltip/aligned_tooltip.dart' show AlignedTooltip;", actions: &[] },
 ];
 
 /// Widget kinds and action kinds the project uses.
@@ -2188,7 +1847,7 @@ fn used_packages(project: &Project) -> Vec<&'static Pkg> {
     let (kinds, acts) = usage(project);
     PACKAGES
         .iter()
-        .filter(|p| p.kinds.iter().any(|k| kinds.contains(k)) || p.actions.iter().any(|a| acts.contains(*a)) || (p.name == "http" && !project.api_calls.is_empty()))
+        .filter(|p| kinds.iter().any(|k| crate::widgets::spec(*k).is_some_and(|s| s.packages.contains(&p.name))) || p.actions.iter().any(|a| acts.contains(*a)) || (p.name == "http" && !project.api_calls.is_empty()))
         .collect()
 }
 

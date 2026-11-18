@@ -19,6 +19,10 @@ use crate::widget_specs::{head, r, F, R, SOURCE};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PdfViewer,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("PDF Viewer"),
+    packages: &["pdfx", "internet_file"],
     description: "A PDF (FFPdfViewer, over pdfx and internet_file) from a network address or an asset, scrolled vertically or horizontally, a network file through \
         a CORS proxy (the custom one, else FlutterFlow's). Width and Height are the widget's stored width / height.",
     props: &PROPS,

@@ -19,6 +19,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Image,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A picture from the network, an asset of the project or a variable, clipped to its corners; its size is the common width / height.",
     props: &PROPS,
     rules: image_rules,
@@ -29,6 +33,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static CIRCLE: WidgetSpec = WidgetSpec {
     kind: Kind::CircleImage,
+    code: |g, n, _| super::Code::Call(circle_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A picture in a circle of one diameter, from the network, an asset of the project or a variable.",
     props: &CIRCLE_PROPS,
     rules: circle_rules,

@@ -15,6 +15,10 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::PlaceholderWidget,
+    code: |g, n, ind| { code(g, n, ind); super::Code::Written },
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "An empty place holding one widget (PlaceholderWidget): a page of a TabBar, PageView or Carousel, a branch of a ConditionalBuilder, a Child Widget slot of a component instance (named after the parameter). Exported as its child, or Container() when empty; `color` is the empty box's on the canvas, not exported.",
     props: &PROPS,
     rules: super::no_rules,

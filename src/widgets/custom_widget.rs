@@ -20,6 +20,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::CustomWidget,
+    code: |g, n, ind| code(g, n, ind).map_or_else(|| super::Code::Line(MISSING.into()), super::Code::Call),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A widget of the project's custom code (Custom Code › Widgets), exported as `custom_widgets.<widgetName>(width:, height:, <parameter>: <value>, …)`. `parameters` are the values by parameter name, each the text the panel keeps (\"Rate us\", \"4\", \"true\", \"[\\\"a\\\"]\", \"{{variable}}\"); an Action parameter's value is the trigger (\"On Tap\", \"On Long Press\"…) whose action flow of this widget becomes the callback. The size is the widget's width / height; with enforceWidthAndHeight a Container of that size holds it.",
     props: &PROPS,
     rules,

@@ -12,6 +12,10 @@ use crate::model::{ColorRef, FormExtras, Kind, Node, VarType};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Switch,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A switch whose value the page keeps; its On Toggled On / Off actions run when it is turned on or off. Initial Value can come from a Boolean variable (binding \"checked\").",
     props: &PROPS,
     rules: super::no_rules,
@@ -22,6 +26,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static LIST_TILE: WidgetSpec = WidgetSpec {
     kind: Kind::SwitchListTile,
+    code: |g, n, _| super::Code::Call(tile_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A list tile with a title, a subtitle and a switch whose value the page keeps; its On Toggled On / Off actions run when it is turned on or off.",
     props: &TILE_PROPS,
     rules: super::no_rules,

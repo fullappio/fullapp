@@ -12,6 +12,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Card,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A Material card: its colour, elevation and corners (each one or all), one child inside the padding.",
     props: &PROPS,
     rules: super::no_rules,

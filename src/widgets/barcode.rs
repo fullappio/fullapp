@@ -18,6 +18,10 @@ use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Barcode,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Barcode"),
+    packages: &["barcode_widget"],
     description: "A barcode of a text (barcode_widget's BarcodeWidget): a 2D code (QR code, Data Matrix, PDF417, Aztec) or a 1D one (Code 128, Code 39, Code 93, EAN-13, EAN-8, UPC-A, ITF), its size and colours.",
     props: &PROPS,
     rules: super::no_rules,

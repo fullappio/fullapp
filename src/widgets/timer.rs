@@ -19,6 +19,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Timer,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A countdown or a count up shown as text (FlutterFlowTimer), started, paused, reset or stopped by the Timer actions, styled from a theme text style (Headline Small unless set).",
     props: &PROPS,
     rules: super::no_rules,

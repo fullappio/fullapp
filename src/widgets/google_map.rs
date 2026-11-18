@@ -27,6 +27,10 @@ use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::GoogleMap,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Google Map"),
+    packages: &["google_maps_flutter"],
     description: "A Google map (FFGoogleMap, over google_maps_flutter): its type and style, centre and zoom, gestures and controls, and markers typed as \"lat, lng\" \
         lines or read from an app state LatLng or data type variable (named in the marker source). Width and Height are the widget's stored width / height.",
     props: &PROPS,

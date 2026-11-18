@@ -19,6 +19,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Blur,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "Blurs its one child (ImageFiltered), or with backdrop what is behind it (BackdropFilter, in rounded corners under a tinted Container); without applyBlur, the child as it is.",
     props: &PROPS,
     rules: super::no_rules,

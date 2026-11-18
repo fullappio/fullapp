@@ -29,6 +29,10 @@ pub(super) const OVERFLOWS: &[&str] = &["clip", "ellipsis", "fade", "visible"];
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: crate::model::Kind::Text,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A text, styled from a theme text style. Becomes Text, AutoSizeText (autoSize) or GradientText (gradient).",
     props: &PROPS,
     rules,

@@ -24,6 +24,10 @@ use crate::widget_specs::{h, head, r, F, R, SOURCE};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::AudioPlayer,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("Audio Player"),
+    packages: &["assets_audio_player", "assets_audio_player_web"],
     description: "An audio player (FFAudioPlayer, over FlutterFlow's assets_audio_player) for a network address or an asset: a title in its text style, the player's \
         colours and elevation, and the playback duration's style.",
     props: &PROPS,

@@ -17,6 +17,10 @@ use crate::widget_specs::{h, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::SwipeableStack,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: ROWS,
+    title: Some("SwipeableStack Properties"),
+    packages: &[],
     description: "A stack of cards swiped away one by one (FFSwipeableStack): each child is a card (or cards generated from a list); its height is the stored height.",
     props: &PROPS,
     rules: super::no_rules,

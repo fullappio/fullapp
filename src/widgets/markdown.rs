@@ -15,6 +15,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Markdown,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &["flutter_markdown"],
     description: "Markdown text shown formatted (flutter_markdown's MarkdownBody), from the data or a variable; selectable or not.",
     props: &PROPS,
     rules: super::no_rules,
@@ -25,6 +29,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static HTML: WidgetSpec = WidgetSpec {
     kind: Kind::HtmlView,
+    code: |g, n, _| super::Code::Call(html_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &["flutter_widget_from_html_core"],
     description: "HTML shown as widgets (flutter_widget_from_html_core's HtmlWidget), from the html or a variable.",
     props: &HTML_PROPS,
     rules: super::no_rules,

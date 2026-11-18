@@ -14,6 +14,10 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::StickyHeader,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: ROWS,
+    title: Some("Sticky Header Properties"),
+    packages: &["sticky_headers"],
     description: "A header that stays on top while its content scrolls under it (sticky_headers' StickyHeader): its first child is the header, the others its content, in a Column of their height.",
     props: &PROPS,
     rules: super::no_rules,

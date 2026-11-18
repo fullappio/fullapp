@@ -20,6 +20,10 @@ use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::WebView,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("WebView"),
+    packages: &["webview_flutter"],
     description: "A web page from its address, or HTML (FFWebView, over webview_flutter), scrolling forced or not. Width and Height are the widget's stored width / \
         height (no height: 500).",
     props: &PROPS,

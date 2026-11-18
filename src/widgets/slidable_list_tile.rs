@@ -25,6 +25,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::SlidableListTile,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &["flutter_slidable"],
     description: "A ListTile in a Slidable (flutter_slidable), with the ListTile's props: sliding it reveals its SlidableActionWidget children (at least one; \"Add Action\" in its panel adds one), each a label, a colour, an icon and On Tap actions.",
     props: &list_tile::PROPS,
     rules: super::no_rules,
@@ -35,6 +39,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static ACTION: WidgetSpec = WidgetSpec {
     kind: Kind::SlidableActionWidget,
+    code: |_, _, _| super::Code::Written,
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "One action of a SlidableListTile (only as its child): a label, a background colour and an icon; its On Tap actions run when it is pressed.",
     props: &ACTION_PROPS,
     rules: super::no_rules,

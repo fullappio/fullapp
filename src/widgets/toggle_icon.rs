@@ -15,6 +15,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ToggleIcon,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "An icon button switching between onIcon and offIcon; its On Toggle actions run on each tap. Toggle Value can come from a Boolean variable (binding \"checked\").",
     props: &PROPS,
     rules: super::no_rules,

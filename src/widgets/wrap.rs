@@ -10,6 +10,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Wrap,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "Children side by side (direction), starting a new run when the line is full.",
     props: &PROPS,
     rules: super::rules::multi_child,

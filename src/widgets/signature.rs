@@ -17,6 +17,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Signature,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &["signature"],
     description: "A box to draw a signature in (Signature), its controller kept by the page for the Clear Signatures and Upload Signature actions. Its colours are fixed once it has started.",
     props: &PROPS,
     rules: super::no_rules,

@@ -20,6 +20,10 @@ use egui::Ui;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::Transform,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: ROWS,
+    title: Some("Transform Properties"),
+    packages: &[],
     description: "Rotates (degrees), scales or moves its one child (Transform.rotate / scale / translate), around an origin; rotate and scale can animate their changes (AnimatedRotation / AnimatedScale).",
     props: &PROPS,
     rules: super::no_rules,

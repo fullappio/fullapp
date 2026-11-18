@@ -22,6 +22,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ProgressBar,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &["percent_indicator"],
     description: "A progress bar (percent_indicator): circular (CircularPercentIndicator, its diameter) or linear (LinearPercentIndicator, the widget's width), a percent from 0 to 1, an optional text in the middle styled from a theme text style (Headline Small unless set).",
     props: &PROPS,
     rules: super::no_rules,

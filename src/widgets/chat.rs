@@ -28,6 +28,10 @@ use serde_json::json;
 
 pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
     kind: Kind::ChatPage,
+    code: |g, n, _| super::Code::Call(chat_page_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A FlutterFlow group chat page (ChatPage). The chat service (FlutterFlow's group chat on Firebase) isn't exported: the export writes the chat's look, FFChat of the widget's stored height, with sample bubbles in bubbleColor and a message input with hintText (a message sent there joins the bubbles on the device only).",
     props: &CHAT_PROPS,
     rules: super::no_rules,
@@ -38,6 +42,10 @@ pub static CHAT_PAGE: WidgetSpec = WidgetSpec {
 
 pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
     kind: Kind::GenUIChat,
+    code: |g, n, _| super::Code::Call(gen_ui_chat_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A chat with an AI agent whose answers can be widgets (GenUI Chat). The agent (Firebase AI Logic) isn't exported: the export writes the chat's look, FFChat(ai: true) of the widget's stored height, with an \"✦ AI assistant\" header, sample bubbles in bubbleColor and a message input with hintText.",
     props: &CHAT_PROPS,
     rules: super::no_rules,
@@ -48,6 +56,10 @@ pub static GEN_UI_CHAT: WidgetSpec = WidgetSpec {
 
 pub static PREVIEW: WidgetSpec = WidgetSpec {
     kind: Kind::ChatPreview,
+    code: |g, n, _| super::Code::Call(preview_code(g, n)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A chat in a list of chats (ChatPreview), exported as a ListTile: the title's initial in a CircleAvatar, the title (Title Medium), the subtitle (the last message), the time (a text, or a DateTime variable formatted as FlutterFlow's chat preview: \"5 minutes ago\", \"3:05 PM\", \"Yesterday\", \"November 17\") and the tileColor.",
     props: &PREVIEW_PROPS,
     rules: super::no_rules,

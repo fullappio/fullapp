@@ -24,6 +24,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::GridView,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "Its children in a fixed number of columns (crossAxisCount), each of the same aspect ratio; its children may be generated from a list. Axis, Shrink Wrap, Primary and Scroll Physics are the Additional Properties fields scrollDirection (vertical / horizontal; the panel's Is Horizontal, whose ⚙ is the binding scroll_horizontal), shrinkWrap, primary and physics (a ScrollPhysics class or Default).",
     props: &PROPS,
     rules: super::rules::multi_child,

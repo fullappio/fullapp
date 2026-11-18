@@ -20,6 +20,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::RichText,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "A text made of RichTextSpan children, each with its own style and On Tap actions, over the RichText's theme text style.",
     props: &PROPS,
     rules: super::no_rules,
@@ -30,6 +34,10 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 pub static SPAN: WidgetSpec = WidgetSpec {
     kind: Kind::RichTextSpan,
+    code: |_, _, _| super::Code::Line("const SizedBox(),".into()),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "One span of a RichText (only as its child): a text with its theme text style, colour, size, bold, italic and underline; On Tap actions make it tappable.",
     props: &SPAN_PROPS,
     rules: super::no_rules,

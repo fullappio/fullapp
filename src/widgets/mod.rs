@@ -131,8 +131,32 @@ pub struct PropSpec {
     pub set: fn(&mut Props, Value) -> Result<(), String>,
 }
 
+/// What a widget's `code()` gives the generator (crate::codegen::Gen::node writes it inside the common wrappers).
+pub enum Code {
+    /// The widget as a call of the code tree (crate::dart).
+    Call(crate::dart::Call),
+    /// One line written as it is (a missing definition, a component's Child Widget parameter).
+    Line(String),
+    /// Already written by `code()` (a page slot writes its child), or nothing to write (a slidable action, written by
+    /// its tile).
+    Written,
+}
+
+/// A widget's code at the indentation `ind`: built as a tree (`Code::Call`), the children written by the generator.
+pub type CodeFn = fn(&mut crate::codegen::Gen, &Node, usize) -> Code;
+
 pub struct WidgetSpec {
     pub kind: Kind,
+    /// Its code: the only way the export writes a widget (`Gen::node` adds the common wrappers around it).
+    pub code: CodeFn,
+    /// Its spec rows (crate::widget_specs::R), drawn by `right::spec_ui`, values kept in `Props.spec`; empty for a
+    /// widget drawn by its own panel rows.
+    pub rows: &'static [crate::widget_specs::R],
+    /// The title of its spec rows' section, when it differs from "<Kind> Properties".
+    pub title: Option<&'static str>,
+    /// The packages its code needs (names in crate::codegen::pubspec's list), added to the pubspec only when the
+    /// project uses the widget.
+    pub packages: &'static [&'static str],
     pub description: &'static str,
     pub props: &'static [PropSpec],
     /// Problems of one widget of this kind: (severity 2 error / 1 warning, message).

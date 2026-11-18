@@ -17,6 +17,10 @@ use crate::widget_specs::{r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::YoutubePlayer,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: Some("YouTube Player"),
+    packages: &["youtube_player_iframe"],
     description: "A YouTube video (FFYoutubePlayer, over youtube_player_iframe) from its address: muted or not, its controls, the full screen button and related \
         videos. Width and Height are the widget's stored width / height.",
     props: &PROPS,

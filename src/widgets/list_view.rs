@@ -25,6 +25,10 @@ use serde_json::{json, Value};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::ListView,
+    code: |g, n, ind| super::Code::Call(code(g, n, ind)),
+    rows: &[],
+    title: None,
+    packages: &[],
     description: "Items along an axis, separated by spacing or by a component; its children may be generated from a list (then reorderable, or scrolled to an index). Axis, Shrink Wrap, Primary, Reverse and Scroll Physics are the Additional Properties fields scrollDirection (vertical / horizontal), shrinkWrap, primary, reverse and physics (a ScrollPhysics class or Default).",
     props: &PROPS,
     rules: super::rules::multi_child,

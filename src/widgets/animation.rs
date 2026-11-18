@@ -22,6 +22,10 @@ use serde_json::{json, Value};
 
 pub static LOTTIE: WidgetSpec = WidgetSpec {
     kind: Kind::LottieAnimation,
+    code: |g, n, _| super::Code::Call(lottie_code(g, n)),
+    rows: LOTTIE_ROWS,
+    title: Some("Lottie Animation"),
+    packages: &["lottie"],
     description: "A Lottie animation (lottie's Lottie.network or Lottie.asset) from a .json file: played on start or not, looped or once, at a frame rate, its size and box fit.",
     props: &LOTTIE_PROPS,
     rules: super::no_rules,
@@ -32,6 +36,10 @@ pub static LOTTIE: WidgetSpec = WidgetSpec {
 
 pub static RIVE: WidgetSpec = WidgetSpec {
     kind: Kind::RiveAnimation,
+    code: |g, n, _| super::Code::Call(rive_code(g, n)),
+    rows: RIVE_ROWS,
+    title: Some("Rive Animation"),
+    packages: &["rive"],
     description: "A Rive animation (rive's RiveAnimation.network or RiveAnimation.asset, in a Container of its size) from a .riv file: an artboard and the animations played, its box fit.",
     props: &RIVE_PROPS,
     rules: super::no_rules,

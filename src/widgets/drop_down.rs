@@ -17,6 +17,10 @@ use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
     kind: Kind::DropDown,
+    code: |g, n, _| super::Code::Call(code(g, n)),
+    rows: ROWS,
+    title: None,
+    packages: &[],
     description: "A dropdown menu of options (FlutterFlowDropDown) whose choice the page keeps; its On Selected actions run when one is picked. The options can come from a list variable (binding \"options\").",
     props: &PROPS,
     rules: super::no_rules,
