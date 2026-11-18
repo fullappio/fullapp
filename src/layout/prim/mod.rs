@@ -8,8 +8,10 @@ pub mod flex;
 pub mod forms;
 pub mod paragraph;
 pub mod scroll;
+pub mod slidable;
 mod sticky;
 pub mod stack;
+pub mod table;
 pub mod viewport;
 pub mod wrap;
 
@@ -18,6 +20,7 @@ pub use flex::{CrossAxisAlignment, FlexSpec, MainAxisAlignment, MainAxisSize};
 pub use paragraph::{ParagraphBox, TextOverflow, TextWidthBasis};
 pub use scroll::ScrollOffset;
 pub use stack::{StackFit, StackSpec};
+pub use table::{CellAlign, ColumnWidth, LayoutHook, TableGeometry, TableSpec};
 pub use viewport::{SliverLayout, ViewportSpec};
 pub use wrap::{WrapAlignment, WrapCrossAlignment, WrapSpec};
 
@@ -38,6 +41,16 @@ pub enum Intrinsic {
 impl Intrinsic {
     pub fn is_width(self) -> bool {
         matches!(self, Intrinsic::MinWidth | Intrinsic::MaxWidth)
+    }
+}
+
+/// The constraints a [`Prim::ConstrainedBy`] adds, from the ones it gets.
+#[derive(Clone)]
+pub struct ConstraintsRule(pub Rc<dyn Fn(Constraints) -> Constraints>);
+
+impl std::fmt::Debug for ConstraintsRule {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ConstraintsRule")
     }
 }
 
@@ -81,7 +94,7 @@ pub enum Prim {
     Viewport(ViewportSpec),
     /// A box without children whose size follows a fixed rule.
     Leaf(LeafRule),
-    /// A box without children with its own layout (tests' render boxes, later the legacy bridge or ListTile).
+    /// A box without children with its own layout (tests' render boxes, the builder's hint).
     Custom(Rc<dyn CustomBox>),
     /// `button_style_button.dart` `_RenderInputPadding`: at least `minSize` (the 48 × 48 tap target of a Material
     /// button on a phone), the child centred.
@@ -94,6 +107,18 @@ pub enum Prim {
     Chip(forms::ChipSpec),
     /// sticky_headers' `RenderStickyHeader` (children: the content, then the header), `overlapHeaders`.
     StickyHeader { overlap: bool },
+    /// flutter_slidable's `Slidable` (children: the content, then the action pane when open).
+    Slidable(slidable::SlidableSpec),
+    /// `RenderRotatedBox`: the child laid out in the constraints turned a quarter (an odd count), the box its size
+    /// turned, the child centred (its paint turned by the box's `Paint::Transform`).
+    RotatedBox { quarter_turns: u8 },
+    /// A `ConstrainedBox` whose added constraints are a function of the room it gets (a `LayoutBuilder`'s child reading
+    /// `constraints.maxWidth`: FFChat's bubbles, `maxWidth: box.maxWidth * 0.62 + 24`).
+    ConstrainedBy(ConstraintsRule),
+    /// `RenderTable` (`table.rs`).
+    Table(Rc<table::TableSpec>),
+    /// `RenderLayoutBuilder` (`table.rs`): its widget reads the constraints before the child is laid out.
+    LayoutBuilder(Rc<dyn table::LayoutHook>),
 }
 
 impl Prim {
@@ -123,6 +148,11 @@ impl Prim {
             Prim::InputDecorator(_) => "_RenderDecoration",
             Prim::Chip(_) => "_RenderChip",
             Prim::StickyHeader { .. } => "RenderStickyHeader",
+            Prim::Slidable(_) => "RenderStack",
+            Prim::RotatedBox { .. } => "RenderRotatedBox",
+            Prim::ConstrainedBy(_) => "RenderConstrainedBox",
+            Prim::Table(_) => "RenderTable",
+            Prim::LayoutBuilder(h) => h.name(),
         }
     }
 }
@@ -247,6 +277,21 @@ fn perform(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
         Prim::InputDecorator(s) => forms::decorator_perform(t, id, &s, c, dry),
         Prim::Chip(s) => forms::chip_perform(t, id, &s, c, dry),
         Prim::StickyHeader { overlap } => sticky::perform(t, id, overlap, c, dry),
+        Prim::Slidable(s) => slidable::perform(t, id, &s, c, dry),
+        Prim::RotatedBox { quarter_turns } => {
+            let odd = quarter_turns % 2 == 1;
+            let Some(child) = first_child(t, id) else { return c.smallest() };
+            let cc = if odd { Constraints { min_w: c.min_h, max_w: c.max_h, min_h: c.min_w, max_h: c.max_w } } else { c };
+            let cs = layout(t, child, cc, dry);
+            let size = if odd { Size::new(cs.h, cs.w) } else { cs };
+            if !dry {
+                t.nodes[child.index()].offset = crate::layout::geom::Offset::new((size.w - cs.w) / 2.0, (size.h - cs.h) / 2.0);
+            }
+            size
+        }
+        Prim::ConstrainedBy(rule) => basic::perform(t, id, &Prim::ConstrainedBox((rule.0)(c)), first_child(t, id), c, dry),
+        Prim::Table(s) => table::perform(t, id, &s, c, dry),
+        Prim::LayoutBuilder(h) => table::layout_builder(t, id, &h, c, dry),
         other => basic::perform(t, id, &other, first_child(t, id), c, dry),
     }
 }
@@ -265,6 +310,24 @@ fn compute_intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) ->
         Prim::InputDecorator(s) => forms::decorator_intrinsic(t, id, &s, dim, extent),
         Prim::Chip(s) => forms::chip_intrinsic(t, id, &s, dim, extent),
         Prim::StickyHeader { overlap } => sticky::intrinsic_size(t, id, overlap, dim, extent),
+        Prim::Slidable(_) => slidable::intrinsic_size(t, id, dim, extent),
+        Prim::RotatedBox { quarter_turns } => {
+            let turned = if quarter_turns % 2 == 1 {
+                match dim {
+                    Intrinsic::MinWidth => Intrinsic::MinHeight,
+                    Intrinsic::MaxWidth => Intrinsic::MaxHeight,
+                    Intrinsic::MinHeight => Intrinsic::MinWidth,
+                    Intrinsic::MaxHeight => Intrinsic::MaxWidth,
+                }
+            } else {
+                dim
+            };
+            first_child(t, id).map_or(0.0, |c| intrinsic(t, c, turned, extent))
+        }
+        Prim::ConstrainedBy(rule) => basic::intrinsic_size(t, &Prim::ConstrainedBox((rule.0)(Constraints::default())), first_child(t, id), dim, extent),
+        Prim::Table(s) => table::intrinsic_size(t, id, &s, dim, extent),
+        // `RenderLayoutBuilder` can't compute intrinsics (0 in release).
+        Prim::LayoutBuilder(_) => 0.0,
         other => basic::intrinsic_size(t, &other, first_child(t, id), dim, extent),
     }
 }
@@ -281,7 +344,10 @@ fn compute_dry_baseline(t: &mut BoxTree, id: BoxId, c: Constraints, which: TextB
         // Their dry baseline: a real layout of a copy is not available; the dry layout positions nothing, so the
         // boxes answer with the real one when laid out (none of the export's parents asks for it dry).
         Prim::ListTile(_) | Prim::InputDecorator(_) | Prim::Chip(_) => None,
-        Prim::StickyHeader { .. } => None,
+        Prim::StickyHeader { .. } | Prim::Slidable(_) | Prim::RotatedBox { .. } => None,
+        Prim::ConstrainedBy(rule) => basic::baseline_dry(t, &Prim::ConstrainedBox((rule.0)(c)), first_child(t, id), c, which),
+        // No dry layout for a `RenderLayoutBuilder`; a table's cells are never baseline-aligned here.
+        Prim::Table(_) | Prim::LayoutBuilder(_) => None,
         other => basic::baseline_dry(t, &other, first_child(t, id), c, which),
     }
 }
@@ -303,7 +369,9 @@ fn compute_actual_baseline(t: &mut BoxTree, id: BoxId, which: TextBaseline) -> O
         Prim::ListTile(s) => forms::list_tile_baseline(t, id, &s, which),
         Prim::InputDecorator(s) => forms::decorator_baseline(t, id, &s, which),
         Prim::Chip(_) => first_baseline(t, id, which),
-        Prim::StickyHeader { .. } => None,
+        Prim::StickyHeader { .. } | Prim::Slidable(_) | Prim::RotatedBox { .. } => None,
+        // `_baselineDistance`: only set by baseline-aligned cells.
+        Prim::Table(_) => None,
         Prim::Leaf(_) => None,
         Prim::Custom(c) => c.baseline(t.nodes[id.index()].size, which),
         Prim::Offstage(true) => None,

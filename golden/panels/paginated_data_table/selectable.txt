@@ -16,15 +16,15 @@ text 1465.4 8978.5 b4b4b4ff "Help"
 rect 1381.7 8974 55.7 24 fill 00000000 stroke 0 00000000
 text 1381.7 8979 b4b4b4ff "\u{e077}"
 text 1399.7 8978.5 b4b4b4ff "1 Error"
-rect 1299.2 8974 72.5 24 fill 00000000 stroke 0 00000000
-text 1299.2 8979 b4b4b4ff "\u{e193}"
-text 1317.2 8978.5 b4b4b4ff "Warnings"
-rect 1198.7 8974 90.5 24 fill 00000000 stroke 0 00000000
-text 1198.7 8979 b4b4b4ff "\u{e1c2}"
-text 1216.7 8978.5 b4b4b4ff "Suggestions"
-rect 1107.1 8974 81.5 24 fill 00000000 stroke 0 00000000
-text 1107.1 8979 b4b4b4ff "\u{e117}"
-text 1125.1 8978.5 b4b4b4ff "Comments"
+rect 1296.1 8974 75.6 24 fill 00000000 stroke 0 00000000
+text 1296.1 8979 b4b4b4ff "\u{e193}"
+text 1314.1 8978.5 b4b4b4ff "1 Warning"
+rect 1195.6 8974 90.5 24 fill 00000000 stroke 0 00000000
+text 1195.6 8979 b4b4b4ff "\u{e1c2}"
+text 1213.6 8978.5 b4b4b4ff "Suggestions"
+rect 1104 8974 81.5 24 fill 00000000 stroke 0 00000000
+text 1104 8979 b4b4b4ff "\u{e117}"
+text 1122 8978.5 b4b4b4ff "Comments"
 shape inf inf -inf -inf
 shape inf inf -inf -inf
 rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
@@ -318,6 +318,76 @@ text 1429 2406 b4b4b4ff "Pick"
 text 1149 2432 e6e7eaff "Check Color"
 rect 1149 2456 18 18 fill 0000008a stroke 1 2a2c31ff
 rect 1175 2453 190 24 fill 1e2024ff stroke 1 333c43ff
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+line 1110.1 4042.2 671.4 4480.9 1 e53935ff
+line 1121.6 4042.2 682.9 4480.9 1 e53935ff
+line 1133.1 4042.2 694.4 4480.9 1 e53935ff
+line 1144.7 4042.2 706 4480.9 1 e53935ff
+line 1156.2 4042.2 717.5 4480.9 1 e53935ff
+line 1167.7 4042.2 729 4480.9 1 e53935ff
+line 1179.2 4042.2 740.5 4480.9 1 e53935ff
+line 1190.7 4042.2 752 4480.9 1 e53935ff
+line 1202.2 4042.2 763.5 4480.9 1 e53935ff
+line 1213.8 4042.2 775.1 4480.9 1 e53935ff
+line 1225.3 4042.2 786.6 4480.9 1 e53935ff
+line 1236.8 4042.2 798.1 4480.9 1 e53935ff
+line 1248.3 4042.2 809.6 4480.9 1 e53935ff
+line 1259.8 4042.2 821.1 4480.9 1 e53935ff
+line 1271.4 4042.2 832.7 4480.9 1 e53935ff
+line 1282.9 4042.2 844.2 4480.9 1 e53935ff
+line 1294.4 4042.2 855.7 4480.9 1 e53935ff
+line 1305.9 4042.2 867.2 4480.9 1 e53935ff
+line 1317.4 4042.2 878.7 4480.9 1 e53935ff
+line 1329 4042.2 890.2 4480.9 1 e53935ff
+line 1340.5 4042.2 901.8 4480.9 1 e53935ff
+line 1352 4042.2 913.3 4480.9 1 e53935ff
+line 1363.5 4042.2 924.8 4480.9 1 e53935ff
+line 1375 4042.2 936.3 4480.9 1 e53935ff
+line 1386.5 4042.2 947.8 4480.9 1 e53935ff
+line 1398.1 4042.2 959.4 4480.9 1 e53935ff
+line 1409.6 4042.2 970.9 4480.9 1 e53935ff
+line 1421.1 4042.2 982.4 4480.9 1 e53935ff
+line 1432.6 4042.2 993.9 4480.9 1 e53935ff
+line 1444.1 4042.2 1005.4 4480.9 1 e53935ff
+line 1455.7 4042.2 1017 4480.9 1 e53935ff
+line 1467.2 4042.2 1028.5 4480.9 1 e53935ff
+line 1478.7 4042.2 1040 4480.9 1 e53935ff
+line 1490.2 4042.2 1051.5 4480.9 1 e53935ff
+line 1501.7 4042.2 1063 4480.9 1 e53935ff
 shape 1345.1 2461.9 9.8 6.3
 text 1183 2457 b4b4b4ff "#000000"
 shape 1374.5 2454.5 38.3 21

@@ -22,11 +22,11 @@ use std::sync::Arc;
 /// The largest layer (pixels); a larger one is cut to the visible part of the screen.
 const LAYER_LIMIT: f64 = (16 << 20) as f64;
 
-/// Whether Skia draws every op of the layer (the old renderer's widgets, the editor's hints and the overflow band
-/// are egui's).
+/// Whether Skia draws every op of the layer (a widget's own painting, the editor's hints and the overflow band are
+/// egui's).
 fn drawable(ops: &[Op]) -> bool {
     ops.iter().all(|op| match op {
-        Op::Shadow { .. } | Op::Fill { .. } | Op::Gradient { .. } | Op::Border { .. } => true,
+        Op::Shadow { .. } | Op::Fill { .. } | Op::Gradient { .. } | Op::Border { .. } | Op::Path { .. } => true,
         Op::Text { lines, .. } => lines.as_any().downcast_ref::<SkiaLines>().is_some(),
         op => is_push(op) || is_pop(op),
     })
@@ -73,6 +73,10 @@ fn bounds(ops: &[Op]) -> Option<Rect> {
                 Some(Rect::new(rect.x + shadow.dx - grow, rect.y + shadow.dy - grow, rect.w + 2.0 * grow, rect.h + 2.0 * grow))
             }
             Op::Fill { rect, .. } | Op::Gradient { rect, .. } | Op::Border { rect, .. } => Some(*rect),
+            Op::Path { path, paint } => path.bounds().map(|r| {
+                let g = paint.outset();
+                Rect::new(r.x - g, r.y - g, r.w + 2.0 * g, r.h + 2.0 * g)
+            }),
             Op::Text { origin, lines } => lines
                 .as_any()
                 .downcast_ref::<SkiaLines>()
@@ -165,6 +169,9 @@ fn fingerprint(ops: &[Op], h: &mut DefaultHasher) {
             Op::Text { origin, lines } => {
                 (origin.x.to_bits(), origin.y.to_bits(), Arc::as_ptr(lines) as *const () as usize).hash(h);
             }
+            Op::Path { path, paint } => {
+                format!("{path:?}{paint:?}").hash(h);
+            }
             Op::ClipPush(rect) => hash_rect(h, rect),
             Op::ClipRRect { rect, radius, oval } => {
                 hash_rect(h, rect);
@@ -233,6 +240,77 @@ pub(super) fn shader(g: &ShaderGradient, r: &Rect) -> Option<Shader> {
             None,
         ),
     }
+}
+
+/// `ui.Path` as Skia's.
+fn sk_path(path: &super::sketch::Path) -> skia_safe::Path {
+    use super::sketch::Seg;
+    let pt = |o: &super::geom::Offset| Point::new(o.x as f32, o.y as f32);
+    let mut b = skia_safe::PathBuilder::new_with_fill_type(if path.even_odd { skia_safe::PathFillType::EvenOdd } else { skia_safe::PathFillType::Winding });
+    for s in &path.segs {
+        match s {
+            Seg::MoveTo(p) => {
+                b.move_to(pt(p));
+            }
+            Seg::LineTo(p) => {
+                b.line_to(pt(p));
+            }
+            Seg::QuadTo(a, p) => {
+                b.quad_to(pt(a), pt(p));
+            }
+            Seg::CubicTo(a, c, p) => {
+                b.cubic_to(pt(a), pt(c), pt(p));
+            }
+            Seg::ArcTo { oval, start, sweep, force_move } => {
+                b.arc_to(sk_rect(oval), start.to_degrees() as f32, sweep.to_degrees() as f32, *force_move);
+            }
+            Seg::AddArc { oval, start, sweep } => {
+                b.add_arc(sk_rect(oval), start.to_degrees() as f32, sweep.to_degrees() as f32);
+            }
+            Seg::AddRect(r) => {
+                b.add_rect(sk_rect(r), None, None);
+            }
+            Seg::AddRRect(r, radius) => {
+                b.add_rrect(rrect(r, *radius), None, None);
+            }
+            Seg::AddOval(r) => {
+                b.add_oval(sk_rect(r), None, None);
+            }
+            Seg::Close => {
+                b.close();
+            }
+        }
+    }
+    b.detach()
+}
+
+/// `ui.Paint` as Skia's.
+fn sk_paint(paint: &super::sketch::SketchPaint) -> Paint {
+    use super::sketch::{Cap, Join};
+    let mut p = color_paint(paint.color);
+    p.set_anti_alias(paint.anti_alias);
+    if let Some(s) = paint.stroke {
+        p.set_style(skia_safe::paint::Style::Stroke);
+        p.set_stroke_width(s.width as f32);
+        p.set_stroke_cap(match s.cap {
+            Cap::Butt => skia_safe::paint::Cap::Butt,
+            Cap::Round => skia_safe::paint::Cap::Round,
+            Cap::Square => skia_safe::paint::Cap::Square,
+        });
+        p.set_stroke_join(match s.join {
+            Join::Miter => skia_safe::paint::Join::Miter,
+            Join::Round => skia_safe::paint::Join::Round,
+            Join::Bevel => skia_safe::paint::Join::Bevel,
+        });
+    }
+    if let Some((g, r)) = &paint.shader {
+        p.set_shader(shader(g, r));
+    }
+    if let Some(d) = &paint.dash {
+        let intervals: Vec<f32> = d.iter().map(|v| *v as f32).collect();
+        p.set_path_effect(skia_safe::PathEffect::dash(&intervals, 0.0));
+    }
+    p
 }
 
 /// Paints the ops on a canvas whose units are the root's dp.
@@ -308,6 +386,9 @@ pub fn draw(canvas: &skia_safe::Canvas, ops: &[Op]) {
                 if let Some(l) = lines.as_any().downcast_ref::<SkiaLines>() {
                     l.paint_on(canvas, origin.x, origin.y);
                 }
+            }
+            Op::Path { path, paint } => {
+                canvas.draw_path(&sk_path(path), &sk_paint(paint));
             }
             Op::ClipPush(rect) => {
                 canvas.save();
@@ -403,8 +484,18 @@ pub fn layer(ops: &[Op], painter: &egui::Painter, origin: egui::Pos2, s: f32) ->
     if px[2] <= px[0] || px[3] <= px[1] {
         return true;
     }
-    let (w, h) = ((px[2] - px[0]) as usize, (px[3] - px[1]) as usize);
-    let off = (ox - px[0], oy - px[1]);
+    let (mut w, mut h) = ((px[2] - px[0]) as usize, (px[3] - px[1]) as usize);
+    let mut off = (ox - px[0], oy - px[1]);
+    // A texture can't be larger than the GPU allows (egui panics): a layer that big on the screen (a high zoom) is
+    // rasterized at the largest scale that fits and stretched over the same pixels.
+    let max_side = ctx.input(|i| i.max_texture_side).max(1);
+    let mut k = k;
+    if w.max(h) > max_side {
+        let f = (max_side - 1) as f64 / w.max(h) as f64;
+        k *= f;
+        off = (off.0 * f, off.1 * f);
+        (w, h) = (((w as f64 * f).ceil() as usize).clamp(1, max_side), ((h as f64 * f).ceil() as usize).clamp(1, max_side));
+    }
     let mut hasher = DefaultHasher::new();
     fingerprint(ops, &mut hasher);
     (k.to_bits(), off.0.to_bits(), off.1.to_bits(), w, h).hash(&mut hasher);

@@ -159,20 +159,74 @@ fn rules(project: &Project, _: &Node) -> Vec<(u8, String)> {
     vec![]
 }
 
-/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `FFButtonWidget` with its options' width
-/// and height (always written): the button's `SizedBox(width, height)`, tight, so its own content can't change it.
-/// The button is reserved.
+/// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): the `FFButtonWidget` that `code()` writes,
+/// built as a Button's (`button::build`): its options' width and height (always written), colour, border, radius,
+/// elevation, text style, icon (its own colour and size) and icon padding, the padding unset (`ElevatedButton.icon`'s
+/// Material 3 default, start 16 and end 24; 24 each side without an icon).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
-    use crate::layout::{prim::LeafRule, reserved};
+    use crate::layout::reserved;
+    use crate::model::SizeMode;
+    use crate::widget_specs as ws;
     let p = &n.props;
-    let (w, h) = (reserved::sheet_dim_or_default(cx, p, n.kind, "w"), reserved::sheet_dim_or_default(cx, p, n.kind, "h"));
-    reserved::sized(cx, n, Some(w), Some(h), LeafRule::Smallest)
+    let k = n.kind;
+    let (w, h) = (reserved::sheet_dim_or_default(cx, p, k, "w"), reserved::sheet_dim_or_default(cx, p, k, "h"));
+    let mut b = Node::new(Kind::Button);
+    b.id = n.id;
+    b.children.clear();
+    let bp = &mut b.props;
+    *bp = p.clone();
+    // No Styling row: italic, underline and strikethrough aren't written.
+    (bp.italic, bp.underline, bp.button.strikethrough) = (false, false, false);
+    // A place picked in the preview: its name is the button's text.
+    if let Some(name) = crate::layout::forms::rt_val(cx, n).map(|v| v.text.clone()).filter(|t| cx.preview() && !t.is_empty()) {
+        bp.text = name;
+        bp.bindings.remove("text");
+    }
+    if bp.style.is_empty() {
+        bp.style = "Title Small".into();
+    }
+    (bp.width_mode, bp.width) = if w.is_infinite() { (SizeMode::Fill, 0.0) } else { (SizeMode::Fixed, w as f32) };
+    bp.height = h as f32;
+    bp.fill = ws::color(p, k, "fill");
+    bp.border_color = ws::color(p, k, "border");
+    bp.border_width = ws::num(p, k, "border_w");
+    bp.radius = ws::num(p, k, "radius");
+    bp.spec.remove("radii");
+    bp.elevation = ws::num(p, k, "elevation");
+    let icon = ws::text(p, k, "icon");
+    let from_string = p.bindings.get("icon").is_some_and(|b| b.ty == Some(VarType::String));
+    bp.icon = if from_string { String::new() } else { icon };
+    bp.icon_size = ws::num(p, k, "icon_size");
+    bp.button.icon_color = match ws::color(p, k, "icon_color") {
+        ColorRef::None => ColorRef::theme("Info"),
+        c => c,
+    };
+    bp.button.icon_padding = ws::pad(p, k, "btn_pad");
+    bp.button.icon_trailing = false;
+    (bp.button.disable_options, bp.button.disable_preview) = (false, false);
+    bp.padding = if bp.icon.is_empty() { [24.0, 0.0, 24.0, 0.0] } else { [16.0, 0.0, 24.0, 0.0] };
+    super::button::build(cx, &b)
 }
 
 #[cfg(test)]
 mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
+
+    /// A place picked in the preview (a tap: `RtVal.text`) is the button's text, as the app writes the place's name
+    /// there; the editor keeps the stored text.
+    #[test]
+    fn a_place_picked_in_the_preview_names_the_button() {
+        let mut p = Project::blank("Places");
+        let picker = Node::new(Kind::PlacePicker);
+        let (id, stored) = (picker.id, picker.props.text.clone());
+        p.pages[0].root.children.push(picker);
+        let mut rt = crate::canvas::editor_runtime(&p);
+        rt.vals.entry(id).or_default().text = "Location picked".into();
+        let texts = |mode| crate::layout::built_texts_and_icons(&p, &rt, mode).0;
+        assert!(texts(crate::layout::Mode::Exact).iter().any(|t| t == "Location picked"));
+        assert!(texts(crate::layout::Mode::Builder).contains(&stored), "{stored}");
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

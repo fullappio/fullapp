@@ -183,11 +183,16 @@ pub enum DecorationPosition {
 /// around `origin` + `alignment.alongSize(size)` (`_effectiveTransform`; the alignment is resolved at paint, against
 /// the box's size). The export's `Transform.rotate` / `.scale` (and flutter_animate's effects) turn around the
 /// centre, `Transform.translate` has no alignment.
+///
+/// `perspective` is the bottom row `[g, h]` of a projective `Matrix4` seen in the plane (x' = (a·x + c·y + e) / w,
+/// w = g·x + h·y + 1, around the same pivot): a flip_card face turned by `rotateY` under `setEntry(3, 2, 0.001)`. It
+/// only moves the box `getRect` measures (`BoxTree::global_rect`); the paint keeps the affine part.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Transform {
     pub matrix: [f64; 6],
     pub origin: Offset,
     pub alignment: Option<Alignment>,
+    pub perspective: [f64; 2],
 }
 
 impl Transform {
@@ -207,17 +212,39 @@ impl Transform {
                 if cos == -1.0 { (0.0, -1.0) } else { (sin, cos) }
             }
         };
-        Transform { matrix: [cos, sin, -sin, cos, 0.0, 0.0], origin: Offset::ZERO, alignment: Some(alignment) }
+        Transform { matrix: [cos, sin, -sin, cos, 0.0, 0.0], origin: Offset::ZERO, alignment: Some(alignment), perspective: [0.0; 2] }
     }
 
     /// `Transform.scale(scaleX:, scaleY:, alignment:)`.
     pub fn scale(sx: f64, sy: f64, alignment: Alignment) -> Transform {
-        Transform { matrix: [sx, 0.0, 0.0, sy, 0.0, 0.0], origin: Offset::ZERO, alignment: Some(alignment) }
+        Transform { matrix: [sx, 0.0, 0.0, sy, 0.0, 0.0], origin: Offset::ZERO, alignment: Some(alignment), perspective: [0.0; 2] }
     }
 
     /// `Transform.translate(offset:)`.
     pub fn translate(dx: f64, dy: f64) -> Transform {
-        Transform { matrix: [1.0, 0.0, 0.0, 1.0, dx, dy], origin: Offset::ZERO, alignment: None }
+        Transform { matrix: [1.0, 0.0, 0.0, 1.0, dx, dy], origin: Offset::ZERO, alignment: None, perspective: [0.0; 2] }
+    }
+
+    /// `Matrix4.identity()..setEntry(3, 2, depth)..rotateY(angle)` (`rotateX` when `vertical`) about `alignment`: the
+    /// turn of a flip_card face (flip_card.dart `AnimationCard`).
+    pub fn turn(angle: f64, depth: f64, vertical: bool, alignment: Alignment) -> Transform {
+        let (sin, cos) = (angle.sin(), angle.cos());
+        let (matrix, perspective) = if vertical { ([1.0, 0.0, 0.0, cos, 0.0, 0.0], [0.0, depth * sin]) } else { ([cos, 0.0, 0.0, 1.0, 0.0, 0.0], [-depth * sin, 0.0]) };
+        Transform { matrix, origin: Offset::ZERO, alignment: Some(alignment), perspective }
+    }
+
+    /// A point of the box (in its parent's coordinates, the box being at `at` with `size`) moved by the whole
+    /// transform, perspective included.
+    pub fn project(&self, at: Offset, size: super::geom::Size, p: Offset) -> Offset {
+        let mut pivot = self.origin;
+        if let Some(a) = self.alignment {
+            pivot = pivot.plus(a.along_offset(Offset::new(size.w, size.h)));
+        }
+        let (px, py) = (at.x + pivot.x, at.y + pivot.y);
+        let (x, y) = (p.x - px, p.y - py);
+        let [a, b, c, d, e, f] = self.matrix;
+        let w = self.perspective[0] * x + self.perspective[1] * y + 1.0;
+        Offset::new((a * x + c * y + e) / w + px, (b * x + d * y + f) / w + py)
     }
 
     /// The matrix in the coordinates of the box's parent, the box being at `at` with `size`.
@@ -434,6 +461,18 @@ impl BoxTree {
         }
         transformed.then_some(m)
     }
+    fn perspective_above(&self, id: BoxId) -> bool {
+        let mut cur = self.nodes[id.index()].parent;
+        while let Some(c) = cur {
+            if let Paint::Transform(tr) = &self.nodes[c.index()].paint {
+                if tr.perspective != [0.0; 2] {
+                    return true;
+                }
+            }
+            cur = self.nodes[c.index()].parent;
+        }
+        false
+    }
     /// `localToGlobal(Offset.zero)`: the sum of the offsets up to the root.
     pub fn global_offset(&self, id: BoxId) -> Offset {
         let mut o = Offset::ZERO;
@@ -450,9 +489,24 @@ impl BoxTree {
     /// The box's rectangle in the root's coordinates as `WidgetTester.getRect` measures it: its top-left and
     /// bottom-right corners mapped through the offsets and the transforms (`Paint::Transform`) of its ancestors
     /// (`localToGlobal`), then `Rect.fromPoints` (not the bounding box: a rotated box spans its two corners).
+    /// A point of a box in the root's coordinates, through every transform above it (perspective included).
+    fn project_to_root(&self, id: BoxId, mut p: Offset) -> Offset {
+        let mut cur = id;
+        while let Some(parent) = self.nodes[cur.index()].parent {
+            p = p.plus(self.nodes[cur.index()].offset);
+            let n = &self.nodes[parent.index()];
+            if let Paint::Transform(tr) = &n.paint {
+                p = tr.project(Offset::ZERO, n.size, p);
+            }
+            cur = parent;
+        }
+        p
+    }
+    /// `tester.getRect`: the box's top-left and bottom-right corners moved to the root (a `Rect.fromPoints`).
     pub fn global_rect(&self, id: BoxId) -> super::geom::Rect {
         let size = self.nodes[id.index()].size;
         let (p, q) = match self.transform_to_root(id) {
+            Some(_) if self.perspective_above(id) => (self.project_to_root(id, Offset::ZERO), self.project_to_root(id, Offset::new(size.w, size.h))),
             None => {
                 let o = self.global_offset(id);
                 (o, Offset::new(o.x + size.w, o.y + size.h))

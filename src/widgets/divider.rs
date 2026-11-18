@@ -63,35 +63,9 @@ pub fn dash_pattern(p: &Props) -> Option<Vec<f32>> {
     Some(units.iter().map(|u| (u * unit).round()).collect())
 }
 
-/// The line of a Divider (horizontal) or VerticalDivider as the canvas draws it in `rect`: solid, the line through the
-/// middle; a styled one (StyledDivider, `rect` its half-thick box: `build`), DottedDecoration's stroke along the box's
-/// bottom (left) edge, the line's centre, in the dashes of `dash_pattern`.
-pub fn paint_line(painter: &egui::Painter, rect: egui::Rect, horizontal: bool, stroke: egui::Stroke, p: &Props, scale: f32) {
-    painter.extend(line_shapes(rect, horizontal, stroke, p, scale));
-}
-
-/// `paint_line`'s shapes.
-fn line_shapes(rect: egui::Rect, horizontal: bool, stroke: egui::Stroke, p: &Props, scale: f32) -> Vec<egui::Shape> {
-    use egui::pos2;
-    let Some(pattern) = dash_pattern(p) else {
-        let line = match horizontal {
-            true => [pos2(rect.left(), rect.center().y), pos2(rect.right(), rect.center().y)],
-            false => [pos2(rect.center().x, rect.top()), pos2(rect.center().x, rect.bottom())],
-        };
-        return vec![egui::Shape::line_segment(line, stroke)];
-    };
-    let line = match horizontal {
-        true => [pos2(rect.left(), rect.bottom()), pos2(rect.right(), rect.bottom())],
-        false => [pos2(rect.left(), rect.top()), pos2(rect.left(), rect.bottom())],
-    };
-    let dashes: Vec<f32> = pattern.iter().step_by(2).map(|d| d * scale).collect();
-    let gaps: Vec<f32> = pattern.iter().skip(1).step_by(2).map(|g| g * scale).collect();
-    egui::Shape::dashed_line_with_offset(&line, stroke, &dashes, &gaps, 0.0)
-}
-
 /// The line's Container: solid, Divider's (`height` / `width` the thickness, the indents as margin, the border on the
 /// bottom / left edge); styled, styled_divider's (1.0.6, styled_divider.dart:299): half as thick, a margin of the other
-/// half after it, its box reserved (drawn by `paint_line`, DottedDecoration's stroke along that edge).
+/// half after it, its box painted with DottedDecoration's stroke along that edge (`layout::sketch`).
 pub(super) fn line_box(cx: &mut crate::layout::BuildCx, n: &Node, horizontal: bool) -> crate::layout::BoxId {
     use crate::layout::compose::{self, ContainerSpec};
     use crate::layout::geom::Edges;
@@ -120,9 +94,18 @@ pub(super) fn line_box(cx: &mut crate::layout::BuildCx, n: &Node, horizontal: bo
         false => ((Some(half), None), Edges::ltrb(half, indent, 0.0, end)),
     };
     let line = compose::container(&mut cx.tree, ContainerSpec { width: extent.0, height: extent.1, margin: Some(margin), ..ContainerSpec::default() });
-    // The box inside the margin (the Container's ConstrainedBox) is the line's: drawn by the old renderer.
+    // The box inside the margin (the Container's ConstrainedBox) is the line's: DottedDecoration's stroke along its
+    // bottom (left) edge, `thickness` wide, in the dashes of `dash_pattern` (`layout::sketch`, drawn by Skia).
     if let Some(&inner) = cx.tree.children(line).first() {
-        crate::layout::reserved::content(cx, n, inner);
+        use crate::layout::geom::{Offset, Rect};
+        use crate::layout::sketch::{self, Cap, SketchPaint};
+        let color = cx.color(&p.color);
+        let dash: Option<Vec<f64>> = dash_pattern(p).map(|d| d.iter().map(|v| *v as f64).collect());
+        let painter: sketch::SketchFn = std::rc::Rc::new(move |r: Rect| {
+            let (a, b) = if horizontal { (Offset::new(r.x, r.bottom()), Offset::new(r.right(), r.bottom())) } else { (Offset::new(r.x, r.y), Offset::new(r.x, r.bottom())) };
+            vec![sketch::line(a, b, SketchPaint::stroke(color, thickness, Cap::Butt).with_dash(dash.clone()))]
+        });
+        cx.special.insert(inner, crate::layout::build::Special::Sketch(painter));
     }
     line
 }
@@ -220,24 +203,16 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 mod tests {
     use crate::model::{Kind, Node, Project};
 
-    /// The canvas drew every line solid; a styled one (StyledDivider) is drawn as styled_divider 1.0.6 does: its
-    /// dashes (5 2, 1 1, 3 1 1 1 times the thickness) along the edge of its half-thick box, the line's centre; the
-    /// divider keeps its room (its outer box is the same as a solid one's).
+    /// A styled line (StyledDivider) has styled_divider 1.0.6's dashes (5 2, 1 1, 3 1 1 1 times the thickness; drawn
+    /// by `line_box`'s sketch); the divider keeps its room (its outer box is the same as a solid one's).
     #[test]
     fn a_styled_line_is_drawn_dashed() {
-        use egui::{pos2, Rect, Shape, Stroke, Color32};
         let mut p = Node::new(Kind::Divider).props;
         p.border_width = 2.0;
-        let stroke = Stroke::new(2.0, Color32::BLACK);
-        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 1.0));
-        let solid = super::line_shapes(rect, true, stroke, &p, 1.0);
-        assert!(matches!(solid.as_slice(), [Shape::LineSegment { points, .. }] if points[0].y == 0.5 && points[1].x == 100.0));
-        for (style, pattern, count) in [("Dashed", vec![10.0, 4.0], 8), ("Dotted", vec![2.0, 2.0], 25), ("Dash Dotted", vec![6.0, 2.0, 2.0, 2.0], 17)] {
+        assert_eq!(super::dash_pattern(&p), None);
+        for (style, pattern) in [("Dashed", vec![10.0, 4.0]), ("Dotted", vec![2.0, 2.0]), ("Dash Dotted", vec![6.0, 2.0, 2.0, 2.0])] {
             p.spec.insert("line_style".into(), style.into());
             assert_eq!(super::dash_pattern(&p), Some(pattern), "{style}");
-            let shapes = super::line_shapes(rect, true, stroke, &p, 1.0);
-            assert_eq!(shapes.len(), count, "{style}");
-            assert!(shapes.iter().all(|s| matches!(s, Shape::LineSegment { points, .. } if points[0].y == 1.0)), "{style}");
         }
         // The room it takes: its outer box, as a solid one's.
         let mut project = Project::blank("Lines");

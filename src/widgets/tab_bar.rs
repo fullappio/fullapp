@@ -803,7 +803,7 @@ fn tab_box(cx: &mut crate::layout::BuildCx, bar: &Node, tab: &Node, selected: bo
     let b = compose::proxy(&mut cx.tree, Paint::None, Some(b), "InkWell");
     // The tab is a node of the project: selectable on the canvas, though the export gives it no key.
     cx.nodes.push(crate::layout::build::NodeBoxes {
-        id: tab.id, kind: tab.kind, outer: center, placed: center, own, depth: cx.depth, accepts: false, in_component: cx.in_component, legacy: false,
+        id: tab.id, kind: tab.kind, outer: center, placed: center, own, depth: cx.depth, in_component: cx.in_component, parts: Vec::new(),
     });
     b
 }

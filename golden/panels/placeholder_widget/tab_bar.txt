@@ -143,6 +143,9 @@ rect 1421 1021 41.1 16 fill 1e2024ff stroke 1 333c43ff
 text 1429 1021 b4b4b4ff "Pick"
 line 1149 1052 1477 1052 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
+text 1317.4 4123.3 9e9e9eff "Example"
+text 1346.3 4153.6 9e9e9eff "\u{e097}"
+text 1321.9 4186.7 9e9e9eff "Column"
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"
 circle 1112 5128.7 15 17181cff

@@ -400,7 +400,14 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let mut span = crate::layout::style::span_in(cx, p, &p.style, text, crate::layout::style::LABEL_LARGE);
     span.font_weight = weight(p.bold, b.font_weight).unwrap_or(if cx.project.theme.style(&p.style).bold { 600 } else { 400 });
     span.gradient = None;
-    let text_color = if disabled && b.disabled_text_color != ColorRef::None { cx.color(&b.disabled_text_color) } else { cx.color(&p.color) };
+    // Without a colour of its own, the theme style's (`textStyle` without `color:`).
+    let text_color = if disabled && b.disabled_text_color != ColorRef::None {
+        cx.color(&b.disabled_text_color)
+    } else if p.color == ColorRef::None {
+        span.color.unwrap_or(0xFF00_0000)
+    } else {
+        cx.color(&p.color)
+    };
     span.color = Some(text_color);
     let mut spec = ParagraphSpec::new(vec![span]);
     spec.text_scale = cx.media.text_scale;

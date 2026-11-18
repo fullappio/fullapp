@@ -163,6 +163,10 @@ impl FixedShaped {
 }
 
 impl ShapedText for FixedShaped {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
     fn layout(&self, width: f64) -> Arc<dyn TextLines> {
         let key = width.to_bits();
         if let Some(l) = self.cache.borrow().get(&key) {
@@ -226,4 +230,21 @@ impl TextLines for FixedLines {
     fn as_any(&self) -> &dyn Any {
         self
     }
+}
+
+impl FixedShaped {
+    /// The text shaped (tests).
+    pub fn text(&self) -> String {
+        let lines: Vec<String> = self.hard_lines.iter().map(|words| words.iter().flatten().map(|g| g.ch).collect()).collect();
+        lines.join("\n")
+    }
+}
+
+/// The text of every paragraph of `tree` shaped by this engine, in box order (tests).
+#[cfg(test)]
+pub fn texts(tree: &crate::layout::tree::BoxTree) -> Vec<String> {
+    tree.nodes.iter().filter_map(|b| match &b.prim {
+        crate::layout::prim::Prim::Paragraph(p) => p.shaped.as_any().downcast_ref::<FixedShaped>().map(FixedShaped::text),
+        _ => None,
+    }).collect()
 }

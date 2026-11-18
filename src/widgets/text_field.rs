@@ -564,7 +564,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         Some(v) => v.text.clone(),
         None => crate::render::resolve_text(cx.project, cx.rt, &n.props.text_field.initial_value),
     };
-    let b = f::text_form_field(cx, &field, &value);
+    // A field that failed Validate Form in the preview shows the message under it until typed in.
+    let error = cx.rt.constants.get(&format!("error.{}", n.id)).cloned();
+    let b = f::text_form_field(cx, &field, &value, error, Some(n.id));
     match call.name.as_str() {
         "SizedBox" => {
             let w = call.get("width").and_then(|v| f::dart_len(cx, v));

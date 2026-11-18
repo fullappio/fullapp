@@ -3,7 +3,7 @@
 //! gives on the exported `KeyedSubtree`), and `own`, the widget's own top box (inside its padding and `Align`);
 //! `rect` is `[x, y, w, h]` (golden/canvas/README.md « Boîtes »: per id, the comparator takes the largest box whose
 //! role isn't `wrapper`, so the `outer` one). The command line writes it: `--layout-dump <project.json> <page> --device <name>
-//! [--out <file>]`, with the exact canvas on and the page as the running app shows it (Exact mode).
+//! [--out <file>]`, the page as the running app shows it (Exact mode).
 
 use super::build::BuildCx;
 use serde_json::{json, Value};
@@ -54,7 +54,6 @@ pub fn page_on(project: &crate::model::Project, page: &crate::model::Page, devic
     crate::setup_style(&ctx);
     let mut rt = crate::canvas::editor_runtime(project);
     rt.text_scale = Some(1.0);
-    rt.exact_canvas = true;
     // One pass, so fonts are downloaded on the spot rather than in the background.
     crate::text_engine::fonts::set_blocking(true);
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
@@ -70,7 +69,7 @@ pub fn page_on(project: &crate::model::Project, page: &crate::model::Page, devic
                 project, root: &page.root, page: Some(page), rt: &rt, dark: false, preview: true, time: 0.0, anim_t0: 0.0,
                 s: 1.0, viewport: size, scroll: 0.0, can_go_back: false, device,
             });
-            rows = out.exact_rows;
+            rows = Some(out.rows);
         });
     }
     rows.ok_or_else(|| "the exact canvas drew nothing".to_string())

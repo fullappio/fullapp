@@ -2,7 +2,7 @@
 
 use crate::app::*;
 use crate::model::*;
-use crate::render::{chip_rects, Renderer, Runtime};
+use crate::render::{Renderer, Runtime};
 use crate::screen::*;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
 
@@ -104,7 +104,14 @@ mod editor_interaction_tests {
             }
         }
         let out = frame(ctx, app, size, vec![]);
-        out.shapes.iter().find_map(|s| locate(&s.shape, label)).unwrap_or_else(|| panic!("no {label}"))
+        out.shapes.iter().find_map(|s| locate(&s.shape, label)).or_else(|| crate::audit::ui_test::canvas_text_at(ctx, app, label)).unwrap_or_else(|| panic!("no {label}"))
+    }
+
+    /// The centre of the `n`-th box the last frame placed for node `id` (a generated list's copies share the
+    /// template's id).
+    fn placed_center(ctx: &egui::Context, id: u64, n: usize) -> egui::Pos2 {
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        placed.iter().filter(|p| p.id == id && p.rect.is_positive()).nth(n).unwrap_or_else(|| panic!("no box {n} of {id}")).rect.center()
     }
 
     #[test]
@@ -204,6 +211,99 @@ mod editor_interaction_tests {
         assert_eq!((v.sel, v.num), (Some(10), Some(14.0)));
     }
 
+    /// The parts the last frame placed for node `id` (`Placed::parts`).
+    fn parts_of(ctx: &egui::Context, id: u64) -> Vec<Rect> {
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        placed.into_iter().find(|p| p.id == id).unwrap_or_else(|| panic!("no box for {id}")).parts
+    }
+
+    /// The preview's gestures land in the exact engine's boxes of each control (the canvas before step 8 guessed them:
+    /// 36 dp per option, thirds of a counter, a track 10 dp in…).
+    #[test]
+    fn preview_gestures_hit_the_exact_boxes() {
+        let size = [1600.0, 1000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Gestures");
+        let (slider, radio, group, rating, counter) = (Node::new(Kind::Slider), Node::new(Kind::RadioButton), Node::new(Kind::CheckboxGroup), Node::new(Kind::RatingBar), Node::new(Kind::CountController));
+        let (ids, start, step, max) = ([slider.id, radio.id, group.id, rating.id, counter.id], counter.props.value, if counter.props.step > 0.0 { counter.props.step } else { 1.0 }, slider.props.max);
+        let rating_node = rating.clone();
+        project.pages[0].root.children = vec![slider, radio, group, rating, counter];
+        app.open_project(project, None);
+        app.start_preview();
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let val = |app: &FlowApp, id: u64| app.preview.as_ref().unwrap().rt.vals.get(&id).cloned().unwrap_or_default();
+        // The slider's track ends 24 dp in: a tap past its end gives the maximum.
+        let track = parts_of(&ctx, ids[0])[0];
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, egui::pos2(track.right() - 2.0, track.center().y));
+        assert_eq!(val(&app, ids[0]).num, Some(max));
+        // The second radio, the third box of the group.
+        let radios = parts_of(&ctx, ids[1]);
+        assert_eq!(radios.len(), 3);
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, radios[1].center());
+        assert_eq!(val(&app, ids[1]).sel, Some(1));
+        frame(&ctx, &mut app, size, vec![]);
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, parts_of(&ctx, ids[2])[2].center());
+        assert_eq!(val(&app, ids[2]).multi, vec![2]);
+        // The third star, in its cell.
+        frame(&ctx, &mut app, size, vec![]);
+        let stars = crate::widgets::rating_bar::cells(&rating_node, parts_of(&ctx, ids[3])[0]);
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, stars[2].center());
+        assert_eq!(val(&app, ids[3]).num, Some(3.0));
+        // The counter's increment button.
+        frame(&ctx, &mut app, size, vec![]);
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, parts_of(&ctx, ids[4])[1].center());
+        assert_eq!(val(&app, ids[4]).num, Some(start + step));
+    }
+
+    /// A tab is picked by its own box; Scroll To Index scrolls the list (not the page, which never scrolls) so that
+    /// the item starts its view.
+    #[test]
+    fn preview_tabs_and_scroll_to_index_follow_the_exact_layout() {
+        use crate::bindings::{Binding, Source};
+        let size = [1600.0, 1000.0];
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut project = Project::blank("Tabs");
+        let mut items = Variable::new("items", VarType::String, &format!("[{}]", (0..30).map(|i| format!("\"Item {i}\"")).collect::<Vec<_>>().join(",")));
+        items.is_list = true;
+        project.app_state.push(items);
+        // A list sharing the page with the TabBar (both Expanded).
+        let mut list = Node::new(Kind::ListView);
+        list.props.flex = 1;
+        list.children = vec![Node::new(Kind::Text)];
+        let mut value = Binding::new(Source::AppState, "items");
+        value.ty = Some(VarType::String);
+        list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
+        let mut item = Binding::new(Source::DynamicItem, "item");
+        item.page = Some(list.id);
+        item.ty = Some(VarType::String);
+        list.children[0].props.bindings.insert("text".into(), item);
+        let (list_id, item_id) = (list.id, list.children[0].id);
+        // The TabBar takes the rest of the page (its TabBarView needs a bounded height).
+        let mut tabs = Node::new(Kind::TabBar);
+        tabs.props.flex = 1;
+        let (tab_bar, second_tab) = (tabs.id, crate::model::tab_bar_parts(&tabs).0[1].id);
+        project.pages[0].root.children = vec![list, tabs];
+        app.open_project(project, None);
+        app.start_preview();
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        let tab = placed.iter().find(|p| p.id == second_tab).expect("the second tab's box").rect;
+        crate::audit::ui_test::click_at(&ctx, &mut app, size, tab.center());
+        assert_eq!(app.preview.as_ref().unwrap().rt.vals.get(&tab_bar).and_then(|v| v.sel), Some(1));
+        app.preview.as_mut().unwrap().scroll_to_item = Some((list_id, 10, 0.0));
+        for _ in 0..3 { frame(&ctx, &mut app, size, vec![]); }
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        let view = placed.iter().find(|p| p.id == list_id).unwrap().rect;
+        let visible: Vec<Rect> = placed.iter().filter(|p| p.id == item_id && p.rect.is_positive()).map(|p| p.rect).collect();
+        assert!(app.preview.as_ref().unwrap().rt.vals.get(&list_id).is_some_and(|v| v.scroll > 0.0));
+        assert!((visible[0].top() - view.top()).abs() < 1.0, "{visible:?} in {view:?}");
+        assert!(crate::layout::paint::painted_texts(&ctx).iter().any(|(t, r)| t == "Item 10" && (r.top() - view.top()).abs() < 20.0));
+    }
+
     #[test]
     fn project_ages_follow_format_relative_timestamp() {
         // formatRelativeTimestamp 0x28996d4.
@@ -238,16 +338,19 @@ mod editor_interaction_tests {
         let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
         app.screenshot = None;
         let mut project = Project::blank("Overflow fixture");
+        // A Column in a Container 100 high (a Column's own height isn't exported: the app's Column takes the room).
         let mut column = Node::new(Kind::Column);
-        column.props.height_mode = SizeMode::Fixed;
-        column.props.height = 100.0;
         for _ in 0..3 {
             let mut boxed = Node::new(Kind::Container);
             boxed.props.height_mode = SizeMode::Fixed;
             boxed.props.height = 60.0;
             column.children.push(boxed);
         }
-        project.pages[0].root.children = vec![column];
+        let mut frame_box = Node::new(Kind::Container);
+        frame_box.props.height_mode = SizeMode::Fixed;
+        frame_box.props.height = 100.0;
+        frame_box.children = vec![column];
+        project.pages[0].root.children = vec![frame_box];
         app.open_project(project, None);
         let texts = |out: &egui::FullOutput| -> Vec<String> {
             fn walk(shape: &egui::Shape, v: &mut Vec<String>) {
@@ -383,26 +486,78 @@ mod editor_interaction_tests {
         assert_eq!(app.selected, Some(id));
     }
 
+    /// A widget dragged from the palette lands where the pointer is among the exact engine's boxes: below the lower
+    /// half of a Column's child, after it.
+    #[test]
+    fn a_palette_widget_dropped_on_the_canvas_is_inserted_at_the_pointer() {
+        let ctx = egui::Context::default();
+        let (mut app, _, parent) = fixture(&ctx);
+        let size = [1600.0, 1000.0];
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let target = crate::audit::ui_test::canvas_text_at(&ctx, &app, "Drop below me").expect("the text") + vec2(0.0, 4.0);
+        egui::DragAndDrop::set_payload(&ctx, DragItem::New(Kind::Image));
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(target)]);
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerButton { pos: target, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE }]);
+        let kids: Vec<Kind> = app.root().unwrap().find(parent).unwrap().children.iter().map(|c| c.kind).collect();
+        assert_eq!(kids, vec![Kind::Button, Kind::Text, Kind::Image]);
+    }
+
+    /// Hovering a widget outlines its exact box; the wheel moves the scroll view under the pointer (the page itself
+    /// never scrolls) and a pinch zooms the canvas.
+    #[test]
+    fn hover_wheel_and_zoom_follow_the_exact_canvas() {
+        let ctx = egui::Context::default();
+        let mut app = FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
+        app.screenshot = None;
+        let mut list = Node::new(Kind::ListView);
+        list.props.flex = 1;
+        list.children = (0..30).map(|_| Node::new(Kind::Container).with(|p| { p.height_mode = SizeMode::Fixed; p.height = 60.0; p.fill = ColorRef::theme("Primary"); })).collect();
+        let (list_id, first_id) = (list.id, list.children[0].id);
+        let mut project = Project::blank("Wheel");
+        project.pages[0].root.children = vec![list];
+        app.open_project(project, None);
+        app.zoom = Some(1.0);
+        let size = [1600.0, 1000.0];
+        for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        let view = placed.iter().find(|p| p.id == list_id).expect("the list").clone();
+        assert!(view.scroll_extent > 0.0);
+        // The hover outline (#8C82F8) around the deepest box under the pointer: an item.
+        let at = view.rect.center();
+        let out = frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at)]);
+        let item = placed.iter().filter(|p| p.rect.contains(at)).max_by_key(|p| p.depth).unwrap().rect;
+        let hovered = out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.stroke.color == Color32::from_rgb(0x8C, 0x82, 0xF8) && (r.rect.min - item.min).length() < 0.5));
+        assert!(hovered, "no hover outline on {item:?}");
+        for _ in 0..10 {
+            frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, -40.0), modifiers: egui::Modifiers::NONE }]);
+        }
+        for _ in 0..10 { frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at)]); }
+        let offset = app.canvas_view_scroll.get(&list_id).copied().unwrap_or(0.0);
+        assert!(offset > 0.0 && offset <= view.scroll_extent, "{offset}");
+        assert_eq!(app.canvas_scroll, 0.0);
+        let placed: Vec<crate::render::Placed> = ctx.data(|d| d.get_temp(egui::Id::new("canvas_placed"))).unwrap_or_default();
+        let first = placed.iter().find(|p| p.id == first_id).map_or(0.0, |p| p.rect.height());
+        assert!(first < 60.0, "the first item scrolled out of view: {first}");
+        frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at), egui::Event::Zoom(1.25)]);
+        assert!(app.zoom.is_some_and(|z| z > 1.0), "{:?}", app.zoom);
+    }
+
     #[test]
     fn dragging_a_canvas_widget_starts_a_move() {
         let ctx = egui::Context::default();
         let (mut app, id, _) = fixture(&ctx);
         for _ in 0..4 { frame(&ctx, &mut app, [1600.0, 1000.0], vec![]); }
         let output = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
-        let pos = output.shapes.iter().find_map(|s| match &s.shape {
-            egui::Shape::Text(t) if t.galley.job.text == "Drag this button" => Some(t.pos + t.galley.size() / 2.0),
-            _ => None,
-        }).unwrap();
+        let _ = output;
+        let pos = crate::audit::ui_test::canvas_text_at(&ctx, &app, "Drag this button").expect("the button");
         frame(&ctx, &mut app, [1600.0, 1000.0], vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton {
             pos, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE,
         }]);
         frame(&ctx, &mut app, [1600.0, 1000.0], vec![egui::Event::PointerMoved(pos + vec2(15.0, 20.0))]);
         assert!(matches!(egui::DragAndDrop::payload::<DragItem>(&ctx).as_deref(), Some(DragItem::Move(moving)) if *moving == id), "Dragging an existing canvas widget must move it");
         let output = frame(&ctx, &mut app, [1600.0, 1000.0], vec![]);
-        let target = output.shapes.iter().find_map(|s| match &s.shape {
-            egui::Shape::Text(t) if t.galley.job.text == "Drop below me" => Some(t.pos + t.galley.size() / 2.0 + vec2(0.0, 3.0)),
-            _ => None,
-        }).unwrap();
+        let _ = output;
+        let target = crate::audit::ui_test::canvas_text_at(&ctx, &app, "Drop below me").expect("the text") + vec2(0.0, 3.0);
         frame(&ctx, &mut app, [1600.0, 1000.0], vec![egui::Event::PointerMoved(target)]);
         frame(&ctx, &mut app, [1600.0, 1000.0], vec![egui::Event::PointerButton {
             pos: target, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE,
@@ -416,29 +571,27 @@ mod editor_interaction_tests {
         let ctx = egui::Context::default();
         let (mut app, id, parent) = fixture(&ctx);
         let size = [1600.0, 1000.0];
-        fn locate(output: &egui::FullOutput, label: &str) -> egui::Pos2 {
-            output.shapes.iter().find_map(|s| match &s.shape {
-                egui::Shape::Text(t) if t.galley.job.text == label => Some(t.pos + t.galley.size() / 2.0), _ => None,
-            }).unwrap_or_else(|| panic!("Missing {label}"))
+        fn locate(ctx: &egui::Context, app: &mut FlowApp, label: &str) -> egui::Pos2 {
+            super::editor_interaction_tests::text_at(ctx, app, [1600.0, 1000.0], label)
         }
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
-        let output = frame(&ctx, &mut app, size, vec![]);
-        let start = locate(&output, "Drag this button");
+        frame(&ctx, &mut app, size, vec![]);
+        let start = locate(&ctx, &mut app, "Drag this button");
         frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start), egui::Event::PointerButton {
             pos: start, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE,
         }]);
         frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start + vec2(15.0, 20.0))]);
         for _ in 0..4 { frame(&ctx, &mut app, size, vec![]); }
-        let output = frame(&ctx, &mut app, size, vec![]);
-        let target = locate(&output, "DropTarget") + vec2(0.0, 10.0);
+        frame(&ctx, &mut app, size, vec![]);
+        let target = locate(&ctx, &mut app, "DropTarget") + vec2(0.0, 10.0);
         frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(target)]);
         frame(&ctx, &mut app, size, vec![egui::Event::PointerButton {
             pos: target, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE,
         }]);
         assert_eq!(app.root().unwrap().find(parent).unwrap().children.last().unwrap().id, id);
-        let output = frame(&ctx, &mut app, size, vec![]);
-        let start = locate(&output, "CanvasButton");
-        let target = locate(&output, "DropTarget") - vec2(0.0, 10.0);
+        frame(&ctx, &mut app, size, vec![]);
+        let start = locate(&ctx, &mut app, "CanvasButton");
+        let target = locate(&ctx, &mut app, "DropTarget") - vec2(0.0, 10.0);
         frame(&ctx, &mut app, size, vec![egui::Event::PointerMoved(start), egui::Event::PointerButton {
             pos: start, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE,
         }]);
@@ -545,12 +698,11 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     // ButtonSettings, CardVocalList, Paycreditv1 captures, 2026-11-15).
     let component_size = if let Editing::Component(_) = app.editing {
         app.root().cloned().map(|root| {
-            let mut rt = editor_runtime(&app.project);
-            rt.exact_canvas = app.canvas_settings.exact_layout;
+            let rt = editor_runtime(&app.project);
             let mut r = Renderer::new(&app.project, &rt, painter.clone(), app.canvas_dark, 1.0, false, app.time);
             r.viewport = dsize;
-            // The exact canvas: the component laid out by the new engine at the device's width (conception § 3.8).
-            let sz = if crate::layout::canvas::enabled(&rt) { crate::layout::canvas::component_size(&mut r, &root, dsize) } else { r.size(&root, dsize.x, f32::INFINITY) };
+            // Laid out at the device's width, unbounded in height (conception § 3.8).
+            let sz = crate::layout::canvas::component_size(&mut r, &root, dsize, crate::layout::Platform::of_device(dev.name));
             vec2(sz.x.clamp(1.0, dsize.x), sz.y.max(1.0))
         })
     } else { None };
@@ -566,8 +718,6 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     if let Some(page) = app.page() { rt.page_state = page_state_defaults(page); }
     rt.text_scale = Some(app.canvas_settings.text_scale());
     rt.show_overflows = app.canvas_settings.show_overflows;
-    rt.exact_canvas = app.canvas_settings.exact_layout;
-    crate::layout::canvas::set_setting(app.canvas_settings.exact_layout);
     for (id, offset) in &app.canvas_view_scroll {
         rt.vals.entry(*id).or_default().scroll = *offset;
     }
@@ -593,6 +743,8 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
         device: dev,
     };
     let out = draw_screen(&painter, screen_rect, &args);
+    // What the canvas placed this frame (tools and tests find a widget there: its text is a texture).
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
     if app.canvas_keyboard { draw_keyboard(ui, screen_rect, dev, app.landscape, app.canvas_dark); }
 
     // scroll the canvas content with the wheel when it is taller than the screen
@@ -600,9 +752,9 @@ pub fn editor(app: &mut FlowApp, ui: &mut Ui) {
     if canvas_resp.hovered() {
         let (delta, zoom_delta) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
         let dy = delta.y;
-        // The exact canvas: the wheel moves the deepest scroll view under the pointer, the page itself never
-        // scrolls (conception § 3.8).
-        let view = if crate::layout::canvas::enabled(&rt) && delta != egui::Vec2::ZERO {
+        // The wheel moves the deepest scroll view under the pointer, the page itself never scrolls (conception
+        // § 3.8); a component taller than the window scrolls its frame.
+        let view = if delta != egui::Vec2::ZERO {
             canvas_resp.hover_pos().and_then(|at| out.placed.iter().filter(|p| p.scroll_extent > 0.0 && p.rect.contains(at)).max_by_key(|p| p.depth))
         } else {
             None
@@ -910,13 +1062,11 @@ pub struct CanvasSettings {
     pub canvas_color: Option<Color32>,
     pub show_overflows: bool,
     pub keep_collapsed: bool,
-    /// The phase 5 layout engine (crate::layout, docs/phase5/conception_mise_en_page.md): off until it is exact.
-    pub exact_layout: bool,
 }
 
 impl Default for CanvasSettings {
     fn default() -> Self {
-        Self { adjust_text: false, text_step: 3, snapping: false, snap: [SNAP_DEFAULT; 2], resize_bars: false, canvas_color: None, show_overflows: false, keep_collapsed: false, exact_layout: false }
+        Self { adjust_text: false, text_step: 3, snapping: false, snap: [SNAP_DEFAULT; 2], resize_bars: false, canvas_color: None, show_overflows: false, keep_collapsed: false }
     }
 }
 
@@ -1082,7 +1232,6 @@ fn canvas_settings_menu(ui: &mut Ui, cs: &mut CanvasSettings, project: &mut crat
     ui.separator();
     header(ui, "PREVIEW");
     toggle(ui, &mut cs.show_overflows, "Show Overflows", "Whether to show overflow errors as they will appear in Test Mode.");
-    toggle(ui, &mut cs.exact_layout, "Exact Layout (beta)", "Lay out the canvas with Flutter's rules, as the app does (Container, Row, Column, Stack, Wrap, Divider, Spacer and Text so far).");
     toggle(ui, &mut cs.adjust_text, "Adjust Text Sizing", "Preview the app with different text scale settings.");
     if cs.adjust_text {
         ui.horizontal(|ui| {
@@ -1242,7 +1391,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
 
     let Some(mut pv) = app.preview.take() else { return };
     pv.rt.text_scale = Some(app.canvas_settings.text_scale());
-    pv.rt.exact_canvas = app.canvas_settings.exact_layout;
+    pv.rt.live_inputs = true;
     let page_id = *pv.stack.last().unwrap_or(&app.project.initial_page);
     let Some(page) = app.project.page(page_id).cloned() else {
         app.preview = None;
@@ -1260,7 +1409,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         time: app.time,
         anim_t0: pv.t0,
         s,
-        scroll: pv.scroll,
+        // A page never scrolls as a whole (its scroll views do, in the runtime).
+        scroll: 0.0,
         can_go_back: pv.stack.len() > 1,
         device: dev,
     };
@@ -1284,7 +1434,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         ui.ctx().request_repaint();
     }
     let out = draw_screen(&screen_painter, shown, &args);
-    pv.scrollables = out.placed.iter().filter(|p| p.scroll_extent > 0.0).map(|p| p.id).collect();
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("canvas_placed"), out.placed.clone()));
     // The wheel over a scrollable moves it (its deepest one), not the page.
     let (delta, pointer) = ui.input(|i| (i.smooth_scroll_delta, i.pointer.hover_pos()));
     let wheel = delta.y;
@@ -1301,7 +1451,6 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         }
     }
     let _ = wheel_used;
-    let furthest = (out.content_h - out.body.height()).max(0.0);
     // Theme › Scrollbar: the thumb on the page and on each scrollable, always when "Thumb always
     // visible" is on, otherwise while it scrolls.
     {
@@ -1313,7 +1462,6 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         let (thick, radius, min_len, main_m, cross_m) = (num("thickness", 4.0) * s, num("radius", 8.0) * s, num("min_thumb", 18.0) * s, num("main_margin", 0.0) * s, num("cross_margin", 2.0) * s);
         let moving = wheel != 0.0;
         let mut bars: Vec<(Rect, f32, f32)> = Vec::new();
-        if furthest > 0.0 { bars.push((out.body, pv.scroll / furthest.max(1.0), out.body.height() / out.content_h.max(1.0))); }
         for area in out.placed.iter().filter(|p| p.scroll_extent > 0.0 && !p.scroll_horizontal) {
             let state = pv.rt.vals.get(&area.id);
             let offset = state.and_then(|v| v.scroll_fraction).unwrap_or_else(|| state.map(|v| v.scroll).unwrap_or(0.0) / area.scroll_extent.max(1.0));
@@ -1330,38 +1478,26 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
         }
     }
-    if let Some(fraction) = pv.scroll_fraction.take() {
-        pv.scroll = furthest * fraction;
-    }
-    // Scroll To Index: the page moves so the generated item's top sits at the alignment.
+    // Scroll To Index: the list scrolls so that the generated item's leading edge sits at the alignment of its view
+    // (ScrollablePositionedList's `scrollTo(index:, alignment:)`), from the items' whole boxes (the dump's rows, not
+    // cut to the view) and the list's offset now; applied from the next frame.
     if let Some((list, index, alignment)) = pv.scroll_to_item.take() {
         let template = crate::app::find_node(&app.project, list).and_then(|n| n.children.first()).map(|t| t.id);
-        if let (Some(area), Some(template)) = (out.placed.iter().find(|p| p.id == list).map(|p| p.rect), template) {
-            let items: Vec<Rect> = out.placed.iter().filter(|p| p.id == template && area.contains(p.rect.center())).map(|p| p.rect).collect();
-            if let Some(item) = items.get(index) {
-                pv.scroll = (pv.scroll + item.top() - out.body.top() - alignment * out.body.height()).max(0.0);
+        let area = out.placed.iter().find(|p| p.id == list && p.scroll_extent > 0.0);
+        let row = |id: u64| out.rows.iter().filter(move |r| r.id == id && r.role == "outer");
+        if let (Some(area), Some(template), Some(view)) = (area, template, row(list).next()) {
+            if let Some(item) = row(template).nth(index) {
+                let horizontal = area.scroll_horizontal;
+                let (at, start, extent) = if horizontal { (item.rect[0], view.rect[0], view.rect[2]) } else { (item.rect[1], view.rect[1], view.rect[3]) };
+                let state = pv.rt.vals.entry(list).or_default();
+                let now = state.scroll_fraction.take().map(|f| f * area.scroll_extent).unwrap_or(state.scroll);
+                state.scroll = ((now as f64 + at - start - alignment as f64 * extent) as f32).clamp(0.0, area.scroll_extent);
+                ui.ctx().request_repaint();
             }
         }
     }
-    pv.scroll = pv.scroll.min(furthest);
-    let renderer_for_chips = Renderer::new(&app.project, &pv.rt, painter.clone(), pv.dark, s, true, app.time);
-    let chip_layout: Vec<(u64, Vec<Rect>)> = out
-        .placed
-        .iter()
-        .filter(|p| p.kind == Kind::ChoiceChips)
-        .filter_map(|p| crate::app::find_node(&app.project, p.id).map(|n| (p.id, chip_rects(&renderer_for_chips, n, p.rect))))
-        .collect();
-    let calendar_layout: Vec<(u64, Vec<(u32, Rect)>)> =
-        out.placed.iter().filter(|p| p.kind == Kind::Calendar).map(|p| (p.id, crate::extra::calendar_days_for(&renderer_for_chips, p.rect, crate::app::find_node(&app.project, p.id).map(|n| &n.props)))).collect();
-    drop(renderer_for_chips);
-
-    // scrolling
-    let body_resp = ui.interact(out.body, ui.id().with("pvbody"), Sense::hover());
-    if body_resp.hovered() {
-        let dy = ui.input(|i| i.smooth_scroll_delta.y);
-        let max = (out.content_h - out.body.height()).max(0.0);
-        pv.scroll = (pv.scroll - dy).clamp(0.0, max);
-    }
+    // A chip's box: the exact engine's parts of the widget (`Placed::parts`).
+    let chip_layout: Vec<(u64, Vec<Rect>)> = out.placed.iter().filter(|p| p.kind == Kind::ChoiceChips).map(|p| (p.id, p.parts.clone())).collect();
 
     let mut to_run: Vec<Action> = vec![];
     let pointer = ui.input(|i| i.pointer.interact_pos());
@@ -1383,7 +1519,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 .iter()
                 .map(|item| match lv.drag_handle {
                     DragHandle::EntireItem => *item,
-                    DragHandle::Default => Rect::from_min_max(pos2(p.rect.right() - 40.0 * s, item.top()), pos2(p.rect.right(), item.bottom())),
+                    // On Android and iOS the default handle is the whole item (ReorderableListView's
+                    // `ReorderableDelayedDragStartListener`), as the exact canvas draws it (no handle icon).
+                    DragHandle::Default => *item,
                     DragHandle::Custom => Rect::from_min_max(pos2(item.right() - crate::extra::CUSTOM_HANDLE_ZONE * s, item.top()), item.max),
                 })
                 .collect();
@@ -1455,18 +1593,17 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
         }
         let key = (pl.id, pl.in_component);
         if k == Kind::TextField {
-            // A failed field's message line stays under the box.
-            let field = if pv.rt.constants.contains_key(&format!("error.{}", pl.id)) { Rect::from_min_size(pl.rect.min, vec2(pl.rect.width(), pl.rect.height() - 22.0 * s)) } else { pl.rect };
+            // The live text box over the field's input line (the exact engine's input box: its label, hint, border
+            // and error are the canvas's, which leaves the text to this box).
             let v = pv.rt.vals.entry(pl.id).or_default();
-            let mut inner = field.shrink2(vec2(14.0 * s, 8.0 * s));
-            if !node.props.icon.is_empty() && node.props.icon != "star" {
-                inner.min.x += 24.0 * s;
-            }
+            let inner = pl.parts.first().copied().unwrap_or(pl.rect);
+            let style = app.project.theme.style(&node.props.style);
+            let size = if node.props.font_size > 0.0 { node.props.font_size } else if node.props.style.is_empty() { 16.0 } else { style.size };
             let te = egui::TextEdit::singleline(&mut v.text)
-                .hint_text(RichText::new(&node.props.label).color(crate::render::c32(app.project.theme.color("Secondary Text", pv.dark))))
                 .password(node.props.obscure)
                 .frame(false)
-                .font(FontId::proportional(14.0 * s))
+                .margin(egui::Margin::ZERO)
+                .font(FontId::proportional(size * s))
                 .text_color(crate::render::c32(app.project.theme.color("Primary Text", pv.dark)))
                 .vertical_align(egui::Align::Center);
             let resp = ui.put(inner, te);
@@ -1486,7 +1623,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             continue;
         }
         if matches!(k, Kind::ChatPage | Kind::GenUIChat) {
-            let input = Rect::from_min_max(pos2(pl.rect.left() + 26.0 * s, pl.rect.bottom() - 54.0 * s), pl.rect.max - vec2(48.0 * s, 10.0 * s));
+            // The chat's input line: the room of its text field, between the hint's start and the send button.
+            let Some(input) = pl.parts.first().copied() else { continue };
             let v = pv.rt.vals.entry(pl.id).or_default();
             let te = egui::TextEdit::singleline(&mut v.draft)
                 .hint_text(RichText::new(&node.props.hint).color(Color32::TRANSPARENT))
@@ -1527,7 +1665,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::Slider => {
                 if resp.dragged() || resp.clicked() {
-                    let t = ((local.x - 10.0 * s) / (pl.rect.width() - 20.0 * s)).clamp(0.0, 1.0);
+                    // Along the track `slider::paint` draws in the slider's box.
+                    let (l, right) = crate::widgets::slider::track(pl.parts.first().copied().unwrap_or(pl.rect), s);
+                    let t = ((pointer.map_or(l, |q| q.x) - l) / (right - l).max(1.0)).clamp(0.0, 1.0);
                     v.num = Some(p.min + (p.max - p.min) * t);
                     changed = true;
                 }
@@ -1541,7 +1681,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::RadioButton => {
                 if resp.clicked() {
-                    let i = (local.y / (36.0 * s)) as usize;
+                    // The option's box (its radio and label) under the pointer.
+                    let i = pointer.and_then(|q| pl.parts.iter().position(|r| r.contains(q))).unwrap_or(usize::MAX);
                     if i < p.options.len() {
                         v.sel = Some(i);
                         changed = true;
@@ -1560,9 +1701,12 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::RatingBar => {
                 if resp.clicked() {
-                    let step = (p.icon_size + 4.0) * s;
-                    v.num = Some(((local.x / step).floor() + 1.0).clamp(0.0, p.max));
-                    changed = true;
+                    // The item under the pointer (its icon and padding), along the bar's direction.
+                    let cells = crate::widgets::rating_bar::cells(node, pl.parts.first().copied().unwrap_or(pl.rect));
+                    if let Some(i) = pointer.and_then(|q| cells.iter().position(|r| r.contains(q))) {
+                        v.num = Some(((i + 1) as f32).clamp(0.0, p.max));
+                        changed = true;
+                    }
                 }
             }
             Kind::CountController => {
@@ -1570,9 +1714,11 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                     // canDecrement / canIncrement: minimum == null || count -/+ step stays within it
                     let cur = v.num.unwrap_or(p.value);
                     let step = if p.step > 0.0 { p.step } else { 1.0 };
-                    let next = if local.x < pl.rect.width() / 3.0 {
+                    // Its IconButtons: decrement, increment.
+                    let on = |i: usize| pointer.is_some_and(|q| pl.parts.get(i).is_some_and(|r| r.contains(q)));
+                    let next = if on(0) {
                         Some(cur - step)
-                    } else if local.x > pl.rect.width() * 2.0 / 3.0 {
+                    } else if on(1) {
                         Some(cur + step)
                     } else {
                         None
@@ -1591,7 +1737,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 }
             }
             Kind::TabBar => {
-                let (_, tabs, _) = crate::render::tab_bar_geometry(node, pl.rect, s);
+                // The tab under the pointer: the boxes the TabBar gave its tabs.
+                let (tab_nodes, _) = crate::model::tab_bar_parts(node);
+                let tabs: Vec<Rect> = tab_nodes.iter().map(|tab| out.placed.iter().find(|q| q.id == tab.id).map_or(Rect::NOTHING, |q| q.rect)).collect();
                 if let Some(i) = resp.interact_pointer_pos().filter(|_| resp.clicked()).and_then(|at| tabs.iter().position(|r| r.contains(at))) {
                     v.sel = Some(i);
                 }
@@ -1607,7 +1755,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 if resp.clicked() {
                     use crate::widget_specs as ws;
                     let open = v.on.unwrap_or_else(|| ws::on(p, k, "initial"));
-                    let toggle = if local.y < 48.0 * s { ws::on(p, k, "tap_header") } else if open { ws::on(p, k, "tap_collapse") } else { ws::on(p, k, "tap_expand") };
+                    let header = pl.parts.first().copied().unwrap_or(Rect::from_min_size(pl.rect.min, vec2(pl.rect.width(), 48.0 * s)));
+                    let toggle = if pointer.is_some_and(|q| header.contains(q)) { ws::on(p, k, "tap_header") } else if open { ws::on(p, k, "tap_collapse") } else { ws::on(p, k, "tap_expand") };
                     if toggle {
                         v.on = Some(!open);
                         changed = true;
@@ -1666,8 +1815,10 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 } else if resp.clicked() {
                     let left = pl.rect.right() - pane_w;
                     if let (true, Some(q)) = (open && !actions.is_empty(), pointer) {
-                        if q.x >= left {
-                            let index = (((q.x - left) / (pane_w / actions.len() as f32)) as usize).min(actions.len() - 1);
+                        // The action under the pointer: its box in the open pane (the exact engine's parts).
+                        let hit = pl.parts.iter().position(|r| r.contains(q))
+                            .or_else(|| (q.x >= left).then(|| (((q.x - left) / (pane_w / actions.len() as f32)) as usize).min(actions.len() - 1)));
+                        if let Some(index) = hit.filter(|i| *i < actions.len()) {
                             for f in actions[index].flows.iter().filter(|f| f.trigger == Trigger::OnTap) {
                                 to_run.extend(f.actions.clone());
                             }
@@ -1696,7 +1847,7 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::CheckboxGroup => {
                 if resp.clicked() {
-                    let i = (local.y / (36.0 * s)) as usize;
+                    let i = pointer.and_then(|q| pl.parts.iter().position(|r| r.contains(q))).unwrap_or(usize::MAX);
                     if i < p.options.len() {
                         if let Some(pos) = v.multi.iter().position(|x| *x == i) {
                             v.multi.remove(pos);
@@ -1708,7 +1859,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 }
             }
             Kind::Signature => {
-                let norm = |q: egui::Pos2| (((q.x - pl.rect.left()) / pl.rect.width()).clamp(0.0, 1.0), ((q.y - pl.rect.top()) / pl.rect.height()).clamp(0.0, 1.0));
+                let pad = pl.parts.first().copied().unwrap_or(pl.rect);
+                let norm = |q: egui::Pos2| (((q.x - pad.left()) / pad.width()).clamp(0.0, 1.0), ((q.y - pad.top()) / pad.height()).clamp(0.0, 1.0));
                 if resp.double_clicked() {
                     v.points.clear();
                 } else if resp.drag_started() {
@@ -1734,7 +1886,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             }
             Kind::Calendar => {
                 if resp.clicked() {
-                    if let (Some(q), Some((_, days))) = (pointer, calendar_layout.iter().find(|c| c.0 == pl.id)) {
+                    // The day cells the exact canvas built (`BuildCx::hits`).
+                    let days: Vec<(u32, Rect)> = out.hits.iter().filter(|h| h.0 == pl.id && h.1 >= 1).map(|h| (h.1 as u32, h.2)).collect();
+                    if let Some(q) = pointer {
                         if let Some((d, _)) = days.iter().find(|(_, r)| r.contains(q)) {
                             // Date Range: the first tap starts the range, the next later day ends it.
                             let range = crate::widget_specs::text(p, k, "selection") == "Date Range";
@@ -1747,9 +1901,17 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                     }
                 }
             }
-            Kind::PaginatedDataTable | Kind::PdfViewer => {
+            Kind::PaginatedDataTable => {
+                // The page buttons of the exact canvas's footer.
+                if let (true, Some(q)) = (resp.clicked(), pointer) {
+                    if let Some(h) = out.hits.iter().find(|h| h.0 == pl.id && h.2.contains(q)) {
+                        v.sel = Some(h.1.max(0) as usize);
+                    }
+                }
+            }
+            Kind::PdfViewer => {
                 if resp.clicked() {
-                    let pages = if k == Kind::PdfViewer { 3 } else { 4 };
+                    let pages = 3;
                     v.sel = Some((v.sel.unwrap_or(0) + 1) % pages);
                 }
             }
@@ -1886,7 +2048,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let item_h = 48.0 * s;
                 let search_h = if search { 52.0 * s } else { 0.0 };
                 let query = pv.menu_search.to_lowercase();
-                let items: Vec<(usize, String)> = p.options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
+                // A LanguageSelector lists the app's languages (`localization::codes`, what its build shows).
+                let options = if k == Kind::LanguageSelector { crate::localization::codes(&app.project) } else { p.options.clone() };
+                let items: Vec<(usize, String)> = options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
                 let offset = if dd { vec2(ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)) * s } else { egui::Vec2::ZERO };
                 let natural = search_h + item_h * items.len().max(1) as f32 + 16.0 * s;
                 let max_h = if dd { ws::opt(p, k, "max_h").map(|h| h * s).unwrap_or(f32::INFINITY) } else { f32::INFINITY };
@@ -2230,21 +2394,21 @@ mod zoom_levels {
     }
 }
 
-/// The exact canvas (Canvas Settings › Exact Layout, docs/phase5/conception_mise_en_page.md, step 3), drawn off screen
-/// next to the old one. Where the two differ the canvas changes look on purpose, to show what the app shows; each test
-/// says why.
+/// The canvas laid out by the exact engine (docs/phase5/conception_mise_en_page.md, steps 3 to 8), drawn off screen.
+/// Where it differs from the canvas before step 8 (which imitated the builder's captures) it shows what the app shows;
+/// each test says why.
 #[cfg(test)]
 mod exact_canvas {
     use crate::model::*;
     use crate::screen::{draw_screen, Device, DeviceKind, ScreenArgs, ScreenChrome, ScreenOut};
 
     /// The page drawn at zoom 1 on a frameless screen of `size` (no status bar, no safe area), and the texts drawn.
-    fn draw(project: &Project, size: [f32; 2], exact: bool, preview: bool) -> (ScreenOut, Vec<String>) {
-        draw_with(project, size, exact, preview, |_| {})
+    fn draw(project: &Project, size: [f32; 2], preview: bool) -> (ScreenOut, Vec<String>) {
+        draw_with(project, size, preview, |_| {})
     }
 
-    /// `draw` with the runtime's values set by `f` (scroll offsets…).
-    fn draw_with(project: &Project, size: [f32; 2], exact: bool, preview: bool, f: impl Fn(&mut crate::render::Runtime)) -> (ScreenOut, Vec<String>) {
+    /// `draw` with the runtime's values set by `f` (scroll offsets, Show Overflows…).
+    fn draw_with(project: &Project, size: [f32; 2], preview: bool, f: impl Fn(&mut crate::render::Runtime)) -> (ScreenOut, Vec<String>) {
         fn walk(shape: &egui::Shape, v: &mut Vec<String>) {
             match shape {
                 egui::Shape::Text(t) => v.push(t.galley.job.text.clone()),
@@ -2258,7 +2422,6 @@ mod exact_canvas {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size[0], size[1]));
         let mut rt = super::editor_runtime(project);
         rt.text_scale = Some(1.0);
-        rt.exact_canvas = exact;
         f(&mut rt);
         let page = &project.pages[0];
         let mut last = None;
@@ -2313,15 +2476,14 @@ mod exact_canvas {
     const LONG: &str = "The quick brown fox jumps over the lazy dog, then naps in the warm afternoon sun.";
 
     /// A Text in a Row gets an unbounded width in Flutter (`_constraintsForNonFlexChild`): a long one doesn't wrap
-    /// but overflows the Row, with the yellow and black band. The old canvas gave it the Row's room and wrapped it.
+    /// but overflows the Row, with the yellow and black band (the app's, in the preview). The old canvas gave it the
+    /// Row's room and wrapped it.
     #[test]
     fn a_long_text_in_a_row_overflows_instead_of_wrapping() {
         let t = text(LONG);
         let id = t.id;
         let project = page(vec![with_children(Kind::Row, vec![t])]);
-        let (old, _) = draw(&project, [240.0, 160.0], false, false);
-        assert!(rect(&old, id).width() <= 240.5, "{:?}", rect(&old, id));
-        let (new, texts) = draw(&project, [240.0, 160.0], true, false);
+        let (new, texts) = draw(&project, [240.0, 160.0], true);
         assert!(rect(&new, id).width() > 400.0, "{:?}", rect(&new, id));
         assert!(rect(&new, id).height() < 30.0, "one line: {:?}", rect(&new, id));
         assert!(texts.iter().any(|t| t.starts_with("RIGHT OVERFLOWED BY")), "{texts:?}");
@@ -2334,9 +2496,7 @@ mod exact_canvas {
         let d = Node::new(Kind::Divider);
         let id = d.id;
         let project = page(vec![with_children(Kind::Row, vec![boxed(40.0, 40.0), d])]);
-        let (old, _) = draw(&project, [240.0, 160.0], false, false);
-        assert!(rect(&old, id).width() > 100.0, "{:?}", rect(&old, id));
-        let (new, _) = draw(&project, [240.0, 160.0], true, false);
+        let (new, _) = draw(&project, [240.0, 160.0], false);
         assert_eq!(rect(&new, id).width(), 0.0);
         assert_eq!(rect(&new, id).height(), 16.0);
     }
@@ -2352,9 +2512,7 @@ mod exact_canvas {
         c.children.push(boxed(40.0, 40.0));
         let id = c.id;
         let project = page(vec![c]);
-        let (old, _) = draw(&project, [240.0, 160.0], false, false);
-        assert!(rect(&old, id).width() < 240.0, "{:?}", rect(&old, id));
-        let (new, _) = draw(&project, [240.0, 160.0], true, false);
+        let (new, _) = draw(&project, [240.0, 160.0], false);
         assert_eq!(rect(&new, id), egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(240.0, 40.0)));
     }
 
@@ -2369,22 +2527,26 @@ mod exact_canvas {
         c.props.flex = 2;
         let (ib, ic) = (b.id, c.id);
         let project = page(vec![a, b, c]);
-        let (new, _) = draw(&project, [240.0, 160.0], true, false);
+        let (new, _) = draw(&project, [240.0, 160.0], false);
         let (rb, rc) = (rect(&new, ib), rect(&new, ic));
         assert!((rb.top() - 30.0).abs() < 0.01 && (rb.height() - 130.0 / 3.0).abs() < 0.01, "{rb:?}");
         assert!((rc.top() - (30.0 + 130.0 / 3.0)).abs() < 0.01 && (rc.bottom() - 160.0).abs() < 0.01, "{rc:?}");
     }
 
-    /// A page doesn't scroll (decision 4 of 17/11): taller than the screen, it overflows with the band, shown
-    /// whatever Show Overflows says (the old canvas only drew it with that setting on).
+    /// A page doesn't scroll (decision 4 of 17/11): taller than the screen, it overflows with the band. The preview
+    /// shows the band as the app in Test Mode does; the editor only with Show Overflows on, as before step 8.
     #[test]
     fn a_tall_page_overflows_instead_of_scrolling() {
         let project = page(vec![boxed(100.0, 300.0)]);
-        let (_, old_texts) = draw(&project, [240.0, 160.0], false, false);
-        assert!(!old_texts.iter().any(|t| t.contains("OVERFLOWED")));
-        let (new, texts) = draw(&project, [240.0, 160.0], true, false);
-        assert_eq!(new.content_h, 160.0);
-        assert!(texts.iter().any(|t| t == "BOTTOM OVERFLOWED BY 140 PIXELS"), "{texts:?}");
+        let band = |texts: &[String]| texts.iter().any(|t| t == "BOTTOM OVERFLOWED BY 140 PIXELS");
+        let (preview, texts) = draw(&project, [240.0, 160.0], true);
+        assert_eq!(preview.content_h, 160.0);
+        assert!(band(&texts), "{texts:?}");
+        let (editor, texts) = draw(&project, [240.0, 160.0], false);
+        assert_eq!(editor.content_h, 160.0);
+        assert!(!band(&texts), "{texts:?}");
+        let (_, texts) = draw_with(&project, [240.0, 160.0], false, |rt| rt.show_overflows = true);
+        assert!(band(&texts), "{texts:?}");
     }
 
     /// A hidden widget is left out of its Column's list in the app (`if (…)` before `.divide`): no spacing for it.
@@ -2397,10 +2559,10 @@ mod exact_canvas {
         let (hid, cid) = (hidden.id, c.id);
         let mut project = page(vec![a, hidden, c]);
         project.pages[0].root.props.spacing = 10.0;
-        let (preview, _) = draw(&project, [240.0, 200.0], true, true);
+        let (preview, _) = draw(&project, [240.0, 200.0], true);
         assert!(preview.placed.iter().all(|p| p.id != hid));
         assert_eq!(rect(&preview, cid).top(), 50.0);
-        let (editor, _) = draw(&project, [240.0, 200.0], true, false);
+        let (editor, _) = draw(&project, [240.0, 200.0], false);
         assert_eq!(rect(&editor, hid).top(), 50.0);
         assert_eq!(rect(&editor, cid).top(), 100.0);
     }
@@ -2411,20 +2573,18 @@ mod exact_canvas {
         let row = Node::new(Kind::Row);
         let id = row.id;
         let project = page(vec![row]);
-        let (editor, texts) = draw(&project, [240.0, 160.0], true, false);
+        let (editor, texts) = draw(&project, [240.0, 160.0], false);
         assert!(texts.iter().any(|t| t == "Example"), "{texts:?}");
         assert!(rect(&editor, id).height() > 20.0, "{:?}", rect(&editor, id));
-        let (preview, texts) = draw(&project, [240.0, 160.0], true, true);
+        let (preview, texts) = draw(&project, [240.0, 160.0], true);
         assert!(!texts.iter().any(|t| t == "Example"));
         assert_eq!(rect(&preview, id).height(), 0.0);
     }
 
-    /// Every widget is built by the new engine since step 7; the old renderer still draws the reserved content of a
-    /// package's widget in the box the new engine gave it (here a PaginatedDataTable, 200 high), and the migrated
-    /// widgets it holds come back to the new engine (the Text of a header): the bridge, both ways. (Until step 7 this
-    /// test put a Timer and a StickyHeader, not migrated then, in a page.)
+    /// The content of a package's widget is built by the exact engine too (conception § 3.18): a PaginatedDataTable,
+    /// 200 high, and the widgets it holds (the Text of a header, in its cell).
     #[test]
-    fn reserved_content_crosses_the_bridge_both_ways() {
+    fn reserved_content_draws_its_children_with_the_engine() {
         let above = boxed(60.0, 30.0);
         let mut table = Node::new(Kind::PaginatedDataTable);
         table.props.data_table.table_height = Some(200.0);
@@ -2432,13 +2592,13 @@ mod exact_canvas {
         let label = header.children[0].id;
         let (aid, tid) = (above.id, table.id);
         let project = page(vec![above, table]);
-        let (out, texts) = draw(&project, [300.0, 400.0], true, false);
+        let (out, texts) = draw(&project, [300.0, 400.0], false);
         // The table's box is the new engine's: the room's width, its height, under the Container.
         let r = rect(&out, tid);
         assert_eq!((r.left(), r.top(), r.width(), r.height()), (0.0, 30.0, 300.0, 200.0), "{r:?}");
         assert!(rect(&out, aid).bottom() <= r.top() + 0.5);
-        // The header's Text is inside it, in the cell the old renderer gives it (`bridge_draw`: tight to that cell,
-        // the old parent decided the size), laid out by SkParagraph and drawn as a texture, not as an egui text shape.
+        // The header's Text is inside it, in its cell, laid out by SkParagraph and drawn as a texture, not as an egui
+        // text shape.
         let l = rect(&out, label);
         assert!(r.contains_rect(l) && l.top() > r.top(), "{l:?} in {r:?}");
         assert!(!texts.iter().any(|t| t == "Edit Header 1"), "{texts:?}");
@@ -2446,7 +2606,7 @@ mod exact_canvas {
     }
 
     /// An Expanded in a scrollable Column is an error in Flutter (unbounded height): the box is hatched and the
-    /// project's diagnostics say so, with the exact canvas on.
+    /// project's diagnostics say so.
     #[test]
     fn a_constraint_error_is_reported() {
         let mut e = boxed(40.0, 40.0);
@@ -2455,9 +2615,11 @@ mod exact_canvas {
         column.props.scroll.scrollable = true;
         let cid = column.id;
         let project = page(vec![column]);
-        let (out, _) = draw(&project, [240.0, 160.0], true, false);
+        let (out, _) = draw(&project, [240.0, 160.0], false);
         let flex = "RenderFlex children have non-zero flex but incoming height constraints are unbounded";
-        assert!(out.exact_errors.iter().any(|e| e.message.starts_with(flex)), "{:?}", out.exact_errors);
+        assert!(out.errors.iter().any(|e| e.message.starts_with(flex)), "{:?}", out.errors);
+        let issues = crate::diagnostics::of_project(&project);
+        assert!(issues.iter().any(|d| d.at == Some((project.pages[0].id, cid)) && d.message.starts_with("Layout: RenderFlex")), "{issues:?}");
         let found = crate::layout::diagnose(&project);
         assert!(found.iter().any(|(page, node, m)| *page == project.pages[0].id && *node == cid && m.starts_with(flex)), "{found:?}");
     }
@@ -2470,8 +2632,8 @@ mod exact_canvas {
         inner.props.spec.insert("align_self".into(), "1,0".into());
         let id = inner.id;
         let project = page(vec![inner]);
-        let (out, _) = draw(&project, [240.0, 160.0], true, true);
-        let rows = out.exact_rows.expect("rows");
+        let (out, _) = draw(&project, [240.0, 160.0], true);
+        let rows = out.rows;
         let row = |role: &str| rows.iter().find(|r| r.id == id && r.role == role).unwrap_or_else(|| panic!("{role} of {id}")).rect;
         // The Align takes the Column's width; the Container (inside its Container padding) is at the right.
         assert_eq!(row("outer"), [0.0, 0.0, 240.0, 40.0]);
@@ -2490,15 +2652,15 @@ mod exact_canvas {
         let mut project = page(vec![]);
         project.pages[0].root = list;
         let rect = |out: &ScreenOut, id: u64| out.placed.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id}")).rect;
-        let (out, _) = draw_with(&project, [240.0, 160.0], true, true, |rt| rt.vals.entry(lid).or_default().scroll = 30.0);
+        let (out, _) = draw_with(&project, [240.0, 160.0], true, |rt| rt.vals.entry(lid).or_default().scroll = 30.0);
         let l = out.placed.iter().find(|p| p.id == lid).unwrap();
         assert_eq!((l.scroll_extent, l.scroll_horizontal), (40.0, false));
         assert_eq!(rect(&out, ids[0]), egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(240.0, 20.0)));
         assert_eq!(rect(&out, ids[3]), egui::Rect::from_min_max(egui::pos2(0.0, 120.0), egui::pos2(240.0, 160.0)));
-        let rows = out.exact_rows.expect("rows");
+        let rows = &out.rows;
         assert_eq!(rows.iter().find(|r| r.id == ids[0] && r.role == "outer").unwrap().rect, [0.0, -30.0, 240.0, 50.0]);
         // Scroll To (a fraction) wins over the offset: the end.
-        let (out, _) = draw_with(&project, [240.0, 160.0], true, true, |rt| {
+        let (out, _) = draw_with(&project, [240.0, 160.0], true, |rt| {
             let v = rt.vals.entry(lid).or_default();
             v.scroll = 30.0;
             v.scroll_fraction = Some(1.0);

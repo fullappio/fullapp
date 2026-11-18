@@ -57,7 +57,7 @@ golden/canvas/run.sh --compare    # comparaison seulement (références déjà l
 ```
 
 Variables : `FLUTTER` (défaut `~/development/flutter/bin/flutter`, testé avec 3.38.9), `PUB_CACHE`, `T6_OUT` (dossier
-de sortie, défaut `target/t6`), `FLOWCRAFT_EXACT_CANVAS=1` et `T6_DUMP` (boîtes du moteur exact, voir « Boîtes »). Les
+de sortie, défaut `target/t6`) et `T6_DUMP` (boîtes écrites d'avance par `--layout-dump`, voir « Boîtes »). Les
 étapes, une par une :
 
 1. `cargo test canvas_t6_export -- --ignored` : écrit `lib/` et `pubspec.yaml`.
@@ -230,16 +230,14 @@ plus grande des boîtes `outer` / `own` (elle contient les autres). Le comparate
 
 ### Source des boîtes du canevas
 
-- Par défaut : les `Placed` du canevas actuel (un rectangle par nœud, à l'échelle 1). Un `Placed` est la boîte du nœud
-  avec son padding mais **sans ce que gagne un Align autour de lui** (conception § 3.5) : les nœuds à `align_self`
-  restent faux tant que le dump ne remplace pas les `Placed`.
-- `FLOWCRAFT_EXACT_CANVAS=1` : le dump du moteur exact (`layout::dump`, appelé par `exact_dump` dans
-  `src/canvas_t6.rs`) ; un fichier `$T6_DUMP/<widget>/<cas>.json` (écrit par `--layout-dump`) le remplace s'il existe. La première ligne de
-  `t6.md` dit la source (`placed` ou `dump`).
+Depuis l'étape 8 (conception § 3.19), le canevas n'a plus qu'un moteur : ses boîtes sont le dump du moteur exact
+(`layout::dump`, appelé par `exact_dump` dans `src/canvas_t6.rs`) ; un fichier `$T6_DUMP/<widget>/<cas>.json` (écrit
+par `--layout-dump`) le remplace s'il existe. (Jusqu'à l'étape 7, sans `FLOWCRAFT_EXACT_CANVAS=1`, c'étaient les
+`Placed` de l'ancien canevas : les chiffres « interrupteur coupé » plus bas en viennent.)
 
 ```sh
-golden/canvas/run.sh --compare                                              # boîtes des Placed (chiffres de départ)
-FLOWCRAFT_EXACT_CANVAS=1 T6_DUMP=<dossier> golden/canvas/run.sh --compare   # boîtes du moteur exact
+golden/canvas/run.sh --compare                         # boîtes du moteur exact
+T6_DUMP=<dossier> golden/canvas/run.sh --compare       # boîtes d'un dump écrit d'avance
 ```
 
 ### Chiffres de départ (17/11/2026, canevas de `646b2c1`, boîtes des `Placed`)
@@ -492,3 +490,76 @@ Tous les cas (256) avec l'interrupteur : boîtes **100 % (857/857)**. Les pixels
 dessiné comme avant par l'ancien canevas dans la boîte exacte : le texte de Markdown et HTML (non analysé), les
 remplaçants `FFEmbed`, le calendrier, la table et le code-barres ; `lottie/sized` (l'animation réseau ne se charge pas
 sous `flutter test`, Flutter ne dessine rien, le canevas son repère).
+
+## Étape 7, suite · le contenu réservé (`reserved_cases()` bloc 700, `markdown_cases()` bloc 800, `table_cases()` bloc 900)
+
+Le contenu des widgets de paquets est désormais dessiné par le nouveau moteur (conception § 3.18, « Contenu réservé ») :
+plus rien n'est dessiné par l'ancien canevas. Le banc change sur trois points, sans toucher aux références existantes :
+
+- **Polices de `flutter test`** : une famille que le test ne charge pas (Roboto, la police par défaut de Material ; une
+  police de plate-forme) est dessinée par le canevas avec `FlutterTest`, la police de test du moteur (`FlutterTest.ttf`,
+  extraite de `runtime/test_font_data.cc`), comme `flutter test` la dessine (`layout::text::app::set_test_fonts`) ; les
+  textes Material se comparent donc à la même mise en page des deux côtés.
+- **Réseau factice** : `canvas_test.dart` installe des `HttpOverrides` ; `https://t6.flowcraft.test/<fichier>` sert
+  `images/<fichier>`, toute autre adresse répond 404 ; le canevas fait de même pendant le banc (`media::set_test_network`),
+  sans rien télécharger. `images/t6_lottie.json` est un petit fichier Lottie (rectangle arrondi plein, cercle tracé).
+- `T6_ONLY=<widget>,…` ne compare que ces widgets ; `scripts/t6_nouveaux_cas.sh '<widget>/<cas>' …` fait les références
+  des seuls nouveaux cas (une expression `--name`).
+
+Nouveaux cas (42, PNG faits sous Linux, à refaire sur le Mac ; leurs boîtes valent pour les deux) :
+
+| Bloc | Cas |
+|---|---|
+| 700 | chat/preview_wraps ; barcode/code128_text, ean13_text, data_matrix, pdf417, aztec ; swipeable_stack/three_cards ; flippable_card/both_faces ; chart/bar, pie, line_grid, titles, legend, labels ; media/network_image ; lottie/network_file ; audio/default |
+| 800 | markdown/headings, inline, lists, blocks, plain ; html/headings, inline, lists, blocks |
+| 900 | calendar/monday, no_navigation, outside_hidden, week_view, two_months, week_numbers, booked_styles, header_hidden ; data_table/widths, one_column ; paginated_data_table/default, selectable, pages, dividers, min_width, not_paginated |
+
+`lottie/sized` (adresse lottie.host) : sa référence est à refaire sur le Mac, le réseau factice répondant 404 (message de
+l'`ErrorWidget`) au lieu d'une erreur réseau ; le canevas dessine déjà ce message.
+
+Chiffres (Linux, interrupteur allumé), avant = 4e7ad17 avec le même banc, après = cette branche. Pixels, contenu, mise en
+page :
+
+| Cas | Pixels | Contenu | Mise en page |
+|---|---:|---:|---:|
+| barcode/qr | 84.5 → **99.7** | 44.4 → 98.4 | 56.9 → 94.3 |
+| calendar/fixed_weeks | 93.4 → **97.8** | 7.0 → 42.3 | 20.3 → 62.3 |
+| chart/line | 99.6 → **100.0** | 99.4 → 100.0 | 98.4 → 100.0 |
+| chat/preview | 91.5 → **99.2** | 81.2 → 98.2 | 87.1 → 95.9 |
+| data_table/rows | 84.1 → **98.7** | 79.2 → 90.7 | 10.7 → 83.2 |
+| embed/ad_banner | 69.0 → 73.1 | 0.9 → 13.9 | 1.9 → 100.0 |
+| embed/chat_page | 38.2 → **99.0** | 5.2 → 97.4 | 3.2 → 96.0 |
+| embed/mux_aspect | 63.0 → **99.3** | 56.2 → 99.2 | 88.0 → 95.1 |
+| html/expanded | 90.2 → **99.3** | 3.1 → 92.6 | 6.8 → 80.3 |
+| language_selector/default | 99.2 → **99.9** | 96.3 → 99.4 | 93.9 → 99.8 |
+| lottie/sized | 59.0 → **99.2** | 0.0 → 98.0 | 0.0 → 80.4 |
+| markdown/expanded | 76.7 → **98.6** | 4.8 → 93.9 | 8.5 → 92.8 |
+| place_picker/default | 97.5 → **99.1** | 87.9 → 95.5 | 97.8 → 93.3 |
+| progress_bar/circular | 99.1 → **99.4** | 87.7 → 91.6 | 98.2 → 99.5 |
+| progress_bar/circular_small | 99.9 → **100.0** | 95.7 → 100.0 | 98.4 → 100.0 |
+| progress_bar/linear | 100.0 → **100.0** | 99.4 → 100.0 | 100.0 → 100.0 |
+| les autres (composants, conditional_builder, flippable_card, sticky_header, swipeable_stack, expandable, timer, custom_widget) | inchangés (99.4 à 100) | | |
+| **famille 7, les 26 cas d’avant** | 90.1 → **98.5** (99.5 sans ad_banner) | 67.8 → 89.5 | 71.2 → 94.4 |
+
+Tous les cas de la famille 7 (68, nouveaux compris) : boîtes 100 % (169/169), pixels 99.1 ; chaque cas ≥ 97.8 en
+pixels sauf `embed/ad_banner` (73.1). Celui-ci, refait sur le Mac après le chantier C (export `FlutterFlowAdBanner`), est
+la boîte vide que l'app dessine quand `Platform.isAndroid` et `Platform.isIOS` sont faux : sous `flutter test`, `Platform`
+est l'OS hôte (`debugDefaultTargetPlatformOverride` ne le change pas) ; le canevas émule un téléphone, où l'app montre la
+boîte noire de chargement avant l'annonce : il dessine celle-ci. `embed/chat_page` compare l'`FFChat` du chantier C. Tous les cas (298) : boîtes **100 % (964/964)**. Effet des polices de test hors de la
+famille : credit_card_form/default 95.9 → 99.5 (son label Roboto). Les contenus bas qui restent (calendar, expandable,
+timer) viennent du texte Inter des références refaites sur le Mac (rendu macOS), pas de la mise en page.
+
+Hors banc, faute de pouvoir les dessiner sous `flutter test` comme dans l'app (raisons dans la conception § 3.18) :
+VideoPlayer et vidéo d'un Media Display, YouTube, WebView, Google Map, PdfViewer, Rive, shaders ; leurs boîtes restent en
+tests unitaires de `src/layout/reserved.rs`.
+## Étape 8 (bascule)
+
+L'interrupteur « Exact Layout (beta) » et `FLOWCRAFT_EXACT_CANVAS` n'existent plus : le moteur exact est le canevas
+(éditeur, aperçu, captures, `--layout-dump`, ce banc). Chiffres (17/11/2026, Linux, `golden/canvas/run.sh --compare`) :
+**boîtes 100 % (857/857) sur 256 cas**, pixels 98,7, contenu 91,1, mise en page 92,4 — identiques à ceux de l'étape 7
+avec l'interrupteur allumé (aucune référence changée).
+
+Après la fusion avec le contenu réservé (« Étape 7, suite ») : plus aucun dessin de l'ancien canevas ; **boîtes 100 %
+(964/964) sur 298 cas** (Linux, `--compare`), pixels 99,5, contenu 93,5, mise en page 94,7 ; famille 7 : 68 cas, 169/169,
+pixels 99,2. Aucune référence changée ; les PNG des 42 nouveaux cas (blocs 700, 800, 900) restent à refaire sur le Mac.
+

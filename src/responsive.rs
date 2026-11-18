@@ -232,11 +232,15 @@ mod tests {
         node.props.visible_if = "showDetails".into();
         node.props.show_in_builder = false;
         let mut rt = crate::render::Runtime::from_project(&project);
-        let painter = ctx.layer_painter(egui::LayerId::background());
-        assert!(!crate::render::Renderer::new(&project, &rt, painter.clone(), false, 1.0, false, 0.0).is_visible(&node));
-        assert!(crate::render::Renderer::new(&project, &rt, painter.clone(), false, 1.0, true, 0.0).is_visible(&node));
+        // The canvas's rule (`layout::wrap::shown`): the editor (Builder) hides it, the preview (Exact) reads the constant.
+        use crate::layout::{wrap::{shown, Shown}, BuildCx, Edges, Media, Mode, Platform, Size};
+        let engine = crate::layout::text::fixed::FixedTextEngine;
+        let media = Media { size: Size::new(402.0, 874.0), padding: Edges::ZERO, text_scale: 1.0 };
+        let shown_in = |rt: &crate::render::Runtime, mode: Mode| shown(&BuildCx::new(&project, rt, media, Platform::Android, mode, false, &engine, ctx.clone()), &node);
+        assert_eq!(shown_in(&rt, Mode::Builder), Shown::No);
+        assert_eq!(shown_in(&rt, Mode::Exact), Shown::Yes);
         rt.constants.insert("showDetails".into(), "false".into());
-        assert!(!crate::render::Renderer::new(&project, &rt, painter, false, 1.0, true, 0.0).is_visible(&node));
+        assert_eq!(shown_in(&rt, Mode::Exact), Shown::No);
     }
 
     #[test]

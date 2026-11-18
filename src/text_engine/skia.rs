@@ -347,7 +347,9 @@ fn paragraph_style(spec: &ParagraphSpec, p: &TxtParagraph, settings: &FlutterSet
     strut.set_font_size(s.font_size.map(|v| (spec.text_scale * v) as f32).unwrap_or(14.0));
     strut.set_height(s.height.map(|v| v as f32).unwrap_or(1.0));
     strut.set_height_override(s.height.is_some());
-    strut.set_half_leading(false);
+    // `_NativeParagraphBuilder`: the strut's leading distribution, else the paragraph's.
+    let distribution = s.leading_distribution.unwrap_or(spec.height_behavior.leading_distribution);
+    strut.set_half_leading(enabled && distribution == LeadingDistribution::Even);
     // Disabled: no families (StrutStyle's default; skia-safe can't pass an empty list). Enabled without a family:
     // "" (the platform default font).
     if enabled {
@@ -450,6 +452,8 @@ fn build(spec: &ParagraphSpec, settings: &FlutterSettings, collection: &FontColl
 struct Inner {
     para: skt::Paragraph,
     laid_out: Option<u32>,
+    /// The paragraph's text (what tests and tools read back from a painted paragraph).
+    text: Arc<str>,
 }
 
 impl Inner {
@@ -482,7 +486,7 @@ impl SkiaShaped {
         }
         let paint_margin = (size * spec.text_scale * 0.5 + shadow).ceil();
         Self {
-            inner: Arc::new(RefCell::new(Inner { para, laid_out: None })),
+            inner: Arc::new(RefCell::new(Inner { para, laid_out: None, text: spec.text().into() })),
             utf16_len: spec.text().encode_utf16().count() + spec.placeholders.len(),
             paint_margin,
             layouts: RefCell::new(HashMap::new()),
@@ -506,6 +510,10 @@ impl SkiaShaped {
 }
 
 impl ShapedText for SkiaShaped {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
     fn layout(&self, width: f64) -> Arc<dyn TextLines> {
         self.layout_lines(width)
     }
@@ -707,6 +715,13 @@ impl SkiaLines {
             return None;
         }
         Some(TextRaster { width: w, height: h, scale, origin, rgba_premultiplied: rgba })
+    }
+}
+
+impl SkiaLines {
+    /// The paragraph's text.
+    pub fn text(&self) -> Arc<str> {
+        self.inner.borrow().text.clone()
     }
 }
 

@@ -242,7 +242,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let component = project.component(id).filter(|_| !cx.components.iter().any(|s| s.component == id));
     let Some(component) = component else {
         if cx.mode == crate::layout::Mode::Builder {
-            return reserved::leaf(cx, n, LeafRule::Fixed(Size::new(120.0, 40.0)));
+            return reserved::painted_leaf(cx, n, LeafRule::Fixed(Size::new(120.0, 40.0)));
         }
         return compose::sized_box_shrink(&mut cx.tree, None);
     };
@@ -262,9 +262,12 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     // The component's tree goes into the same box tree, through a context lent the instance's runtime.
     let mut sub = BuildCx::new(project, &runtime, cx.media, cx.platform, cx.mode, cx.dark, cx.text, cx.ctx.clone());
     sub.time = cx.time;
+    sub.anim_t0 = cx.anim_t0;
     sub.tree = std::mem::replace(&mut cx.tree, crate::layout::BoxTree::new());
     sub.nodes = std::mem::take(&mut cx.nodes);
     sub.special = std::mem::take(&mut cx.special);
+    sub.scrolls = std::mem::take(&mut cx.scrolls);
+    sub.parts = std::mem::take(&mut cx.parts);
     sub.depth = cx.depth;
     sub.in_component = cx.in_component.or(Some(id));
     sub.components = std::mem::take(&mut cx.components);
@@ -274,6 +277,8 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     cx.tree = sub.tree;
     cx.nodes = sub.nodes;
     cx.special = sub.special;
+    cx.scrolls = sub.scrolls;
+    cx.parts = sub.parts;
     cx.components = sub.components;
     root
 }
@@ -351,5 +356,36 @@ mod tests {
         let depth = line.len() - line.trim_start().len();
         let next = code.lines().skip_while(|l| !l.trim_start().starts_with("content: Text('Inside',")).nth(1).unwrap();
         assert!(next.len() - next.trim_start().len() > depth, "{code}");
+    }
+
+    /// A widget painted in its box inside a component (conception § 3.18, the content of a package widget) gets the
+    /// instance's values: its node is resolved in the runtime of the instance (its parameters), not the page's.
+    #[test]
+    fn painted_content_reads_the_instance_runtime() {
+        use crate::layout::build::Special;
+        use crate::layout::{BuildCx, Constraints, Edges, Media, Mode, Platform, Size};
+        let mut p = Project::blank("Instances");
+        let mut root = Node::new(Kind::Column);
+        root.inspector.component_parameters = vec![Variable::new("site", VarType::String, "https://default.test")];
+        let mut web = Node::new(Kind::WebView);
+        web.props.bindings.insert("label".into(), serde_json::from_value(json!({ "source": "ComponentParameter", "name": "site", "ty": "String", "page": 78 })).unwrap());
+        root.children.push(web);
+        p.components.push(Component { id: 78, name: "Site".into(), root });
+        let mut i = Node::new(Kind::ComponentRef);
+        i.props.component = 78;
+        i.inspector.component_arguments.insert("site".into(), crate::bindings::Input::literal(VarType::String, "https://instance.test"));
+        p.pages[0].root.children.push(i);
+        let rt = crate::canvas::editor_runtime(&p);
+        let engine = crate::layout::text::fixed::FixedTextEngine;
+        let media = Media { size: Size::new(300.0, 800.0), padding: Edges::ZERO, text_scale: 1.0 };
+        let mut cx = BuildCx::new(&p, &rt, media, Platform::Android, Mode::Exact, false, &engine, egui::Context::default());
+        let page_root = p.pages[0].root.clone();
+        let top = crate::layout::wrap::node(&mut cx, &page_root, false).unwrap();
+        crate::layout::layout_root(&mut cx.tree, top, Constraints::loose(Size::new(300.0, 800.0)));
+        let painted: Vec<String> = cx.special.values().filter_map(|s| match s {
+            Special::Paint(n, _) if n.kind == Kind::WebView => Some(n.props.label.clone()),
+            _ => None,
+        }).collect();
+        assert_eq!(painted, ["https://instance.test"]);
     }
 }

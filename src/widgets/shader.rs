@@ -629,7 +629,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let dim = |key: &str, mode, value| cx.dimension(p, key, mode, value).filter(|d| d.is_finite());
     let (w, h) = (dim("width", p.width_mode, p.width), dim("height", p.height_mode, p.height));
     let fill = compose::single(&mut cx.tree, Prim::Custom(std::rc::Rc::new(ShaderFillBox { w, h })), None, "RenderCustomPaint");
-    let fill = reserved::content(cx, n, fill);
+    let fill = reserved::painted(cx, n, fill, 0);
     compose::proxy(&mut cx.tree, Paint::None, Some(fill), "LayoutBuilder")
 }
 

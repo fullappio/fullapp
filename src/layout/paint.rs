@@ -1,12 +1,12 @@
 //! The paint step (conception § 3.7): the laid-out tree becomes a display list in dp (`display_list`), which a
-//! backend draws; the egui backend (`paint_egui`) scales it by the zoom around the screen origin and hands the
-//! widgets the new engine doesn't build to the old renderer. The `Placed` of each node (selection, drop, handles,
-//! scroll) come from the boxes, never from a measure made again at paint.
+//! backend draws; the egui backend (`paint_egui`) scales it by the zoom around the screen origin, a part a widget
+//! draws itself (`Op::Widget`) by the widget. The `Placed` of each node (selection, drop, handles, scroll) come from
+//! the boxes, never from a measure made again at paint.
 //!
 //! What egui can't draw — a transform, a rounded or oval clip, an opacity layer, a shader mask — is a *layer*: the
 //! ops from its push to its pop are rasterized together by Skia (`paint_skia`, Flutter's own painter: the same
-//! anti-aliased clips, `saveLayer` opacity, blurred shadows) into a texture drawn by egui. A layer holding a widget
-//! of the old renderer (or another op Skia doesn't draw) is captured instead: its egui shapes are tessellated, then
+//! anti-aliased clips, `saveLayer` opacity, blurred shadows) into a texture drawn by egui. A layer holding an op
+//! Skia doesn't draw (a widget's own painting, a hint) is captured instead: its egui shapes are tessellated, then
 //! clipped to the shape and transformed vertex by vertex (`capture`), its opacity applied shape by shape as before.
 
 use super::build::{BuildCx, Special};
@@ -44,10 +44,6 @@ pub enum Op {
     /// `ShaderMaskLayer` (blend mode `modulate`): the ops up to its pop, then the gradient over `rect`.
     ShaderMaskPush { rect: Rect, gradient: ShaderGradient },
     ShaderMaskPop,
-    /// A widget the old renderer draws (with its subtree) at this depth of the widget tree.
-    Legacy { node: Rc<Node>, rect: Rect, depth: usize },
-    /// The content of a widget the new engine sized, drawn by the old renderer in its box (`layout::reserved`).
-    Reserved { node: Rc<Node>, rect: Rect, depth: usize },
     Hint { node: Rc<Node>, rect: Rect },
     EmptyRoot { node: Rc<Node>, rect: Rect },
     Dim { rect: Rect },
@@ -61,6 +57,8 @@ pub enum Op {
     Glyph { rect: Rect, icon: String, size: f64, color: u32 },
     /// A picture fitted in `rect`, its corners rounded by `radius` (infinite: a circle).
     Image { rect: Rect, source: String, fit: crate::model::ImageFit, radius: f64 },
+    /// `Canvas.drawPath` (`layout::sketch`), always drawn by Skia.
+    Path { path: Rc<super::sketch::Path>, paint: super::sketch::SketchPaint },
 }
 
 #[derive(Default, Clone)]
@@ -74,7 +72,6 @@ fn rect_at(cx: &BuildCx, id: BoxId, at: Offset) -> Rect {
 
 /// The display list of the tree under `root` (laid out).
 pub fn display_list(cx: &BuildCx, root: BoxId) -> DisplayList {
-    let depth: HashMap<BoxId, usize> = cx.nodes.iter().filter(|n| n.legacy).map(|n| (n.own, n.depth)).collect();
     // A node's error is hatched over its selection box.
     let placed_of: HashMap<u64, BoxId> = cx.nodes.iter().map(|n| (n.id, n.placed)).collect();
     let mut errors: HashMap<BoxId, ()> = HashMap::new();
@@ -83,7 +80,7 @@ pub fn display_list(cx: &BuildCx, root: BoxId) -> DisplayList {
         errors.insert(b, ());
     }
     let mut list = DisplayList::default();
-    visit(cx, root, Offset::ZERO, &depth, &errors, &mut list);
+    visit(cx, root, Offset::ZERO, &errors, &mut list);
     list
 }
 
@@ -91,7 +88,7 @@ fn radii(r: Option<[f64; 4]>) -> [f64; 4] {
     r.unwrap_or([0.0; 4])
 }
 
-fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>, errors: &HashMap<BoxId, ()>, out: &mut DisplayList) {
+fn visit(cx: &BuildCx, id: BoxId, parent: Offset, errors: &HashMap<BoxId, ()>, out: &mut DisplayList) {
     let b = cx.tree.node(id);
     let at = parent.plus(b.offset);
     let rect = rect_at(cx, id, at);
@@ -166,16 +163,15 @@ fn visit(cx: &BuildCx, id: BoxId, parent: Offset, depth: &HashMap<BoxId, usize>,
         }
     }
     match cx.special.get(&id) {
-        Some(Special::Legacy(n)) => out.ops.push(Op::Legacy { node: n.clone(), rect, depth: depth.get(&id).copied().unwrap_or(0) }),
         Some(Special::Hint(n)) => out.ops.push(Op::Hint { node: n.clone(), rect }),
         Some(Special::Glyph { icon, size, color }) => out.ops.push(Op::Glyph { rect, icon: icon.clone(), size: *size, color: *color }),
         Some(Special::Image { source, fit, radius }) => out.ops.push(Op::Image { rect, source: source.clone(), fit: *fit, radius: *radius }),
         Some(Special::Paint(n, part)) => out.ops.push(Op::Widget { node: n.clone(), part: *part, rect }),
-        Some(Special::Reserved(n, d)) => out.ops.push(Op::Reserved { node: n.clone(), rect, depth: *d }),
+        Some(Special::Sketch(f)) => out.ops.extend(f(rect)),
         _ => {}
     }
     for c in &b.children {
-        visit(cx, *c, at, depth, errors, out);
+        visit(cx, *c, at, errors, out);
     }
     if clips {
         out.ops.push(Op::ClipPop);
@@ -237,6 +233,59 @@ pub fn matching_pop(ops: &[Op], i: usize) -> usize {
     ops.len() - 1
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The paragraphs painted in the current pass of each context: (context, pass) → (text, rectangle on the screen).
+    static PAINTED: std::cell::RefCell<(u64, u64, Vec<(String, egui::Rect)>)> = const { std::cell::RefCell::new((0, 0, Vec::new())) };
+}
+
+#[cfg(test)]
+fn record_texts(list: &DisplayList, ctx: &egui::Context, to_screen: &dyn Fn(Rect) -> egui::Rect) {
+    let key = (super::text::app::context_token(ctx), ctx.cumulative_pass_nr());
+    PAINTED.with(|p| {
+        let mut p = p.borrow_mut();
+        if (p.0, p.1) != key {
+            *p = (key.0, key.1, Vec::new());
+        }
+        for op in &list.ops {
+            if let Op::Text { origin, lines } = op {
+                if let Some(l) = lines.as_any().downcast_ref::<crate::text_engine::skia::SkiaLines>() {
+                    let (x0, x1) = lines.lines().iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), m| (a.min(m.left), b.max(m.left + m.width)));
+                    let (x0, x1) = if x0.is_finite() { (x0, x1) } else { (0.0, 0.0) };
+                    p.2.push((l.text().to_string(), to_screen(Rect::new(origin.x + x0, origin.y, x1 - x0, lines.height()))));
+                }
+            }
+        }
+    });
+}
+
+/// Tests: the paragraphs the exact engine painted in the last pass of `ctx` (their text and screen rectangle), in
+/// painting order — the canvas's text is a texture, not an egui text shape.
+#[cfg(test)]
+pub fn painted_texts(ctx: &egui::Context) -> Vec<(String, egui::Rect)> {
+    let token = super::text::app::context_token(ctx);
+    PAINTED.with(|p| {
+        let p = p.borrow();
+        if p.0 == token { p.2.clone() } else { Vec::new() }
+    })
+}
+
+/// The box (dp) a leaf operation draws in, shadows and the overflow label apart (`paint_egui` adds a margin); `None`
+/// for the pushes and pops.
+fn leaf_bounds(op: &Op) -> Option<Rect> {
+    match op {
+        Op::Shadow { rect, shadow, .. } => {
+            let grow = shadow.blur_radius + shadow.spread_radius + shadow.dx.abs().max(shadow.dy.abs());
+            Some(Rect::new(rect.x - grow, rect.y - grow, rect.w + 2.0 * grow, rect.h + 2.0 * grow))
+        }
+        Op::Fill { rect, .. } | Op::Gradient { rect, .. } | Op::Border { rect, .. } | Op::Hint { rect, .. } | Op::EmptyRoot { rect, .. }
+        | Op::Dim { rect } | Op::Widget { rect, .. } | Op::OverflowBand { rect, .. } | Op::ErrorHatch { rect } | Op::Glyph { rect, .. }
+        | Op::Image { rect, .. } => Some(*rect),
+        Op::Text { origin, lines } => Some(Rect::new(origin.x, origin.y, lines.width().max(lines.longest_line()), lines.height())),
+        _ => None,
+    }
+}
+
 /// What a pop undoes in the egui backend.
 enum Frame {
     Clip(egui::Rect),
@@ -247,10 +296,12 @@ enum Frame {
     None,
 }
 
-/// Draws the list with the old renderer's painter, `origin` being the root's top left on the screen, at its zoom.
+/// Draws the list with the renderer's painter, `origin` being the root's top left on the screen, at its zoom.
 pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
     let s = r.s;
     let to_screen = |rc: Rect| egui::Rect::from_min_size(origin + vec2(rc.x as f32 * s, rc.y as f32 * s), vec2(rc.w as f32 * s, rc.h as f32 * s));
+    #[cfg(test)]
+    record_texts(list, r.painter.ctx(), &to_screen);
     let mut frames: Vec<Frame> = Vec::new();
     let ops = &list.ops;
     let mut i = 0;
@@ -270,7 +321,22 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 continue;
             }
         }
+        if let Op::Path { .. } = op {
+            // Paths are Skia's: a run of them is one texture.
+            let end = i + ops[i..].iter().take_while(|o| matches!(o, Op::Path { .. })).count();
+            super::paint_skia::layer(&ops[i..end], &r.painter, origin, s);
+            i = end;
+            continue;
+        }
         i += 1;
+        // A leaf entirely outside what the painter shows (a PageView's next pages, what a list scrolled away) is not
+        // drawn: egui would cull it at tessellation anyway, after its text and textures were made.
+        if let Some(bounds) = leaf_bounds(op) {
+            let margin = 32.0 * s;
+            if !to_screen(bounds).expand(margin).intersects(r.painter.clip_rect()) {
+                continue;
+            }
+        }
         let painter = r.painter.clone();
         match op {
             Op::Shadow { rect, radius, circle, shadow } => {
@@ -359,24 +425,6 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
                 }
                 Some(Frame::None) | None => {}
             },
-            Op::Legacy { node, rect, depth } => {
-                // Its `Placed` are cut to the clips around it (a widget scrolled out of its list's view).
-                let before = r.out.len();
-                r.draw(node, to_screen(*rect), *depth);
-                let clip = r.painter.clip_rect();
-                for p in &mut r.out[before..] {
-                    p.rect = p.rect.intersect(clip);
-                }
-            }
-            Op::Reserved { node, rect, depth } => {
-                // Like a legacy widget's: the `Placed` of the children it draws are cut to the clips around it.
-                let before = r.out.len();
-                r.draw_reserved(node, to_screen(*rect), *depth);
-                let clip = r.painter.clip_rect();
-                for p in &mut r.out[before..] {
-                    p.rect = p.rect.intersect(clip);
-                }
-            }
             Op::Hint { node, rect } => {
                 r.draw_hint(node, to_screen(*rect));
             }
@@ -385,12 +433,16 @@ pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
             Op::Dim { rect } => {
                 painter.rect_filled(to_screen(*rect), CornerRadius::ZERO, Color32::from_rgba_unmultiplied(128, 128, 128, 90));
             }
-            Op::OverflowBand { rect, axis, amount } => r.overflow_band(to_screen(*rect), *amount as f32 * s, *axis == Axis::Vertical),
+            // The app (the preview, T6) shows Flutter's band in debug; the editor only with Canvas Settings › Show
+            // Overflows (0x1e710e0: « as they will appear in Test Mode »).
+            Op::OverflowBand { rect, axis, amount } if r.preview || r.rt.show_overflows => r.overflow_band(to_screen(*rect), *amount as f32 * s, *axis == Axis::Vertical),
+            Op::OverflowBand { .. } => {}
             Op::ErrorHatch { rect } => hatch(&painter, to_screen(*rect).expand(0.5), s),
             Op::Glyph { rect, icon, size, color } => {
                 let font = crate::icon_picker::font(icon, *size as f32 * s);
                 painter.text(to_screen(*rect).center(), egui::Align2::CENTER_CENTER, crate::render::icon_glyph(icon), font, argb(*color));
             }
+            Op::Path { .. } => {}
             Op::Image { rect, source, fit, radius } => {
                 let rc = to_screen(*rect);
                 let radius = if radius.is_finite() { *radius as f32 * s } else { rc.width().min(rc.height()) / 2.0 };
@@ -557,43 +609,47 @@ fn hatch(painter: &egui::Painter, rc: egui::Rect, s: f32) {
     painter.rect_stroke(rc, CornerRadius::ZERO, Stroke::new(1.5, red), StrokeKind::Inside);
 }
 
-/// The `Placed` of the nodes the new engine built (the old renderer adds those it draws itself), `origin` being the
-/// root's top left on the screen. Each takes its box under the `Align` (§ 3.5), cut to the scroll views around it
+/// The `Placed` of the nodes the engine built, `origin` being the root's top left on the screen. Each takes its box under the `Align` (§ 3.5), cut to the scroll views around it
 /// (what is scrolled out of view can't be hovered or picked), and its own scroll view's extent and axis.
 pub fn placed(cx: &BuildCx, origin: egui::Pos2, s: f32, base_depth: usize) -> Vec<Placed> {
     let to_screen = |r: Rect| egui::Rect::from_min_size(origin + vec2(r.x as f32 * s, r.y as f32 * s), vec2(r.w as f32 * s, r.h as f32 * s));
     cx.nodes
         .iter()
-        .filter(|n| !n.legacy)
         .map(|n| {
-            let size = cx.tree.size(n.placed);
-            // Under a transform: the bounding box of the moved corners.
-            let (at, size) = match cx.tree.transform_to_root(n.placed) {
-                None => (cx.tree.global_offset(n.placed), size),
-                Some(m) => {
-                    let pts = [(0.0, 0.0), (size.w, 0.0), (0.0, size.h), (size.w, size.h)].map(|(x, y)| super::tree::apply(m, Offset::new(x, y)));
-                    let (x0, y0) = pts.iter().fold((f64::INFINITY, f64::INFINITY), |a, p| (a.0.min(p.x), a.1.min(p.y)));
-                    let (x1, y1) = pts.iter().fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |a, p| (a.0.max(p.x), a.1.max(p.y)));
-                    (Offset::new(x0, y0), super::geom::Size::new(x1 - x0, y1 - y0))
-                }
-            };
-            let mut rect = to_screen(Rect::from_origin_size(at, size));
-            if let Some(clip) = scroll_clip(cx, n.placed) {
-                rect = rect.intersect(to_screen(clip));
-            }
+            let rect = screen_rect(cx, n.placed, &to_screen);
+            let parts = n.parts.iter().map(|b| screen_rect(cx, *b, &to_screen)).collect();
             let (extent, horizontal) = scroll_of(cx, n.id, n.own);
             Placed {
                 id: n.id,
                 kind: n.kind,
                 rect,
                 depth: base_depth + n.depth,
-                accepts: n.accepts,
                 in_component: n.in_component,
                 scroll_extent: extent as f32,
                 scroll_horizontal: horizontal,
+                parts,
             }
         })
         .collect()
+}
+
+/// A box on the screen: under a transform, the bounding box of its moved corners; cut to the scroll views around it.
+fn screen_rect(cx: &BuildCx, b: BoxId, to_screen: &dyn Fn(Rect) -> egui::Rect) -> egui::Rect {
+    let size = cx.tree.size(b);
+    let (at, size) = match cx.tree.transform_to_root(b) {
+        None => (cx.tree.global_offset(b), size),
+        Some(m) => {
+            let pts = [(0.0, 0.0), (size.w, 0.0), (0.0, size.h), (size.w, size.h)].map(|(x, y)| super::tree::apply(m, Offset::new(x, y)));
+            let (x0, y0) = pts.iter().fold((f64::INFINITY, f64::INFINITY), |a, p| (a.0.min(p.x), a.1.min(p.y)));
+            let (x1, y1) = pts.iter().fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |a, p| (a.0.max(p.x), a.1.max(p.y)));
+            (Offset::new(x0, y0), super::geom::Size::new(x1 - x0, y1 - y0))
+        }
+    };
+    let mut rect = to_screen(Rect::from_origin_size(at, size));
+    if let Some(clip) = scroll_clip(cx, b) {
+        rect = rect.intersect(to_screen(clip));
+    }
+    rect
 }
 
 /// The visible part of the scroll views around a box (dp from the root), if any.

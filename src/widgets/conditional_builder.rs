@@ -174,7 +174,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `[branches][pick]` is the branch picked,
 /// with its wrappers, or `const SizedBox()` for a missing one. The app picks the first condition that holds (the
 /// app state's flag, as the canvas reads it), else ELSE (the last child); the editor shows the branch marked « Show in
-/// UI Builder », an empty one as its name in a 40 high row (the old canvas' drawing, reserved).
+/// UI Builder », an empty one as its name in a 40 high row (`widgets::platform_paint`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::reserved::{self, Dim};
     let p = &n.props;
@@ -190,7 +190,10 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         conditions.iter().position(|c| c.is_empty() || holds(c)).unwrap_or_else(|| else_branch(conditions.len(), n.children.len()))
     };
     match n.children.get(index) {
-        Some(c) if builder && c.kind == Kind::PlaceholderWidget && c.children.is_empty() => reserved::rule(cx, n, Dim::Max, Dim::Fixed(40.0)),
+        Some(c) if builder && c.kind == Kind::PlaceholderWidget && c.children.is_empty() => {
+            let line = crate::layout::compose::single(&mut cx.tree, crate::layout::prim::Prim::Custom(std::rc::Rc::new(reserved::RuleBox { w: Dim::Max, h: Dim::Fixed(40.0) })), None, "RenderBox");
+            reserved::painted(cx, n, line, index.min(255) as u8)
+        }
         Some(c) => {
             let c = c.clone();
             cx.child(&c)
