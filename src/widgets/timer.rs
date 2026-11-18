@@ -12,7 +12,7 @@ use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::app::MUTED;
 use crate::codegen::{dart_str, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props};
+use crate::model::{Kind, Node, WidgetProps};
 use crate::right::{dropdown, text_block, value_box};
 use egui::{vec2, RichText, Ui};
 use serde_json::{json, Value};
@@ -76,7 +76,7 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(panel))];
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
-    let p: &mut Props = &mut *ctx.props;
+    let p: &mut WidgetProps = &mut *ctx.props;
     // The form group edited as a copy next to the value, written back when changed.
     let mut form_v = p.form().clone();
     let f = &mut form_v;

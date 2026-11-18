@@ -18,7 +18,7 @@ use super::{choice_from, choice_value, color_from, color_value, from, spec_prop,
 use crate::app::MUTED;
 use crate::codegen::{dart_str, edge, focus_border_props, icon, style, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, Props, SizeMode, TextAlignment, Trigger, VarType};
+use crate::model::{ColorRef, Kind, Node, WidgetProps, SizeMode, TextAlignment, Trigger, VarType};
 use crate::right::{color_chip, dropdown, number_box, optional_box, padding_editor_labeled, size_mode, spec_ui, switch_line};
 use crate::widget_specs::{h, r, F, R};
 use egui::{RichText, Ui};
@@ -255,7 +255,7 @@ fn remove_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// "Password Field", then "Toggle Hide Password Icon" and its "Allow Keyboard Traversal", among the Additional
 /// Properties before Show Clear Field Icon (right/strips/textfield; crate::inspector::advanced_ui).
-pub fn password_rows(ui: &mut Ui, p: &mut Props) {
+pub fn password_rows(ui: &mut Ui, p: &mut WidgetProps) {
     crate::inspector::toggle(ui, "Password Field", p.obscure_mut());
     if p.obscure() {
         crate::inspector::toggle(ui, "Toggle Hide Password Icon", p.password_toggle_mut());

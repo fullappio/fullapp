@@ -8,7 +8,7 @@ use super::panel::PanelCtx;
 use super::{from, PropSpec, PropType};
 use crate::app::{LUCIDE_X, MUTED};
 use crate::codegen::Gen;
-use crate::model::{Node, Props, Trigger, VarType};
+use crate::model::{Node, WidgetProps, Trigger, VarType};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Stroke, Ui};
 use serde_json::json;
 
@@ -19,13 +19,13 @@ pub(super) const OPTIONS: PropSpec = PropSpec { name: "options", label: "Define 
     get: |p| json!(p.options()), set: |p, v| { *p.options_mut() = from("options", v)?; Ok(()) } };
 
 /// "Define Options" from a list variable (its ⚙), else the written options, as Dart: `[…]` of `written`.
-pub(super) fn options_code(g: &Gen, p: &Props, written: &[String]) -> String {
+pub(super) fn options_code(g: &Gen, p: &WidgetProps, written: &[String]) -> String {
     crate::bindings::dart_value(g.project, p, "options").unwrap_or_else(|| format!("[{}]", written.join(", ")))
 }
 
 /// The written options as Dart texts (each one translated when it has translations), or the variable set on one
 /// (its ⚙, "option_0", "option_1"…).
-pub(super) fn written(g: &Gen, p: &Props) -> Vec<String> {
+pub(super) fn written(g: &Gen, p: &WidgetProps) -> Vec<String> {
     p.options().iter().enumerate().map(|(i, o)| crate::bindings::dart_value(g.project, p, &format!("option_{i}")).unwrap_or_else(|| g.text(o))).collect()
 }
 
@@ -87,7 +87,7 @@ pub(super) fn add_option_clicked(ui: &mut Ui) -> bool {
 }
 
 /// A new option at the end: "Option N".
-pub(super) fn add_option(p: &mut Props) {
+pub(super) fn add_option(p: &mut WidgetProps) {
     let n = p.options().len() + 1;
     p.options_mut().push(format!("Option {n}"));
 }

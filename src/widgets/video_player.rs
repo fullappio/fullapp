@@ -13,7 +13,7 @@ use super::panel::{spec_rows, Editor, Row};
 use super::{spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{dart_str, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props};
+use crate::model::{Kind, Node, WidgetProps};
 use crate::widget_specs::{head, r, F, R, SOURCE};
 use serde_json::{json, Value};
 
@@ -108,7 +108,7 @@ pub(super) const PAUSE_ON_NAVIGATION: PropSpec = spec_prop!("pauseOnForwardNavig
     Some("pause_nav"), "pauses when another page opens over this one; null: on");
 
 /// `pauseOnNavigate: …` for the helper classes: only when off or from a variable (their default is on).
-pub(super) fn pause_on_navigation(g: &Gen, p: &Props, k: Kind) -> Option<String> {
+pub(super) fn pause_on_navigation(g: &Gen, p: &WidgetProps, k: Kind) -> Option<String> {
     let value = g.spec_on(p, k, "pause_nav");
     (value != "true").then_some(value)
 }
@@ -148,7 +148,7 @@ static MEDIA_PROPS: [PropSpec; 12] = [
 static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
 /// A source row as the agent reads it: true for Asset, false for Network, null while unset, else the text.
-fn is_asset_value(p: &Props) -> Value {
+fn is_asset_value(p: &WidgetProps) -> Value {
     match p.spec.get("source").map(String::as_str) {
         None => Value::Null,
         Some("Asset") => json!(true),
@@ -157,7 +157,7 @@ fn is_asset_value(p: &Props) -> Value {
     }
 }
 
-fn set_is_asset(p: &mut Props, v: Value) -> Result<(), String> {
+fn set_is_asset(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     let text = match v {
         Value::Null => {
             p.spec.remove("source");
@@ -220,7 +220,7 @@ fn media_asset(path: &str) -> bool {
 
 /// The photo a MediaDisplay shows without a Media Path: the stored `label` the canvas draws (a photo picked for each new
 /// one), else the photo of its stored image_seed (an old one).
-fn media_sample(p: &Props) -> String {
+fn media_sample(p: &WidgetProps) -> String {
     if p.label().trim().is_empty() { format!("https://picsum.photos/seed/{}/600", p.image_seed()) } else { p.label().trim().to_string() }
 }
 

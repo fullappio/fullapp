@@ -122,7 +122,7 @@ fn a_kind_reads_only_its_own_fields() {
                         Some(key) => { changed["spec"][key] = value.clone(); }
                         None => { changed[field] = value.clone(); }
                     }
-                    let Ok(changed) = serde_json::from_value::<Props>(changed) else { continue };
+                    let Ok(changed) = serde_json::from_value::<WidgetProps>(changed) else { continue };
                     let mut m = n.clone();
                     m.props = changed;
                     // A file loaded in the background (a Lottie's) changes the widget between two calls: compared again
@@ -177,7 +177,7 @@ fn painted_parts_read_their_kinds_fields() {
 #[test]
 #[ignore = "audit for docs/phase4/props_par_type.md (--nocapture)"]
 fn module_reads() {
-    let fields: Vec<String> = serde_json::to_value(Props::default()).unwrap().as_object().unwrap().keys().cloned().collect();
+    let fields: Vec<String> = serde_json::to_value(WidgetProps::default()).unwrap().as_object().unwrap().keys().cloned().collect();
     for entry in std::fs::read_dir("src/widgets").unwrap().flatten() {
         let path = entry.path();
         let text = std::fs::read_to_string(&path).unwrap();
@@ -235,7 +235,7 @@ fn old_fields_read_when_opening_survive_the_format_step() {
 }
 
 /// After reading any test file, a widget holds no field of another kind (`own_fields`) that differs from a new widget
-/// of its kind, and none of the groups (`Own`) it doesn't own is allocated.
+/// of its kind, and it stores no value of another kind (`WidgetProps::stored_names`).
 #[test]
 fn widgets_read_hold_only_their_kinds_fields() {
     for f in golden_files() {

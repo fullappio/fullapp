@@ -7,7 +7,7 @@
 
 use super::build::BuildCx;
 use super::text::{FontStyle, LeadingDistribution, Span, TextDecoration, TextShadow};
-use crate::model::{ColorRef, Props};
+use crate::model::{ColorRef, WidgetProps};
 
 /// Material 3 `bodyMedium` (the `DefaultTextStyle` of a `Material`): what a theme style doesn't set.
 pub const M3_BODY_MEDIUM_LETTER_SPACING: f64 = 0.25;
@@ -62,13 +62,13 @@ pub fn material_span(text: String, inherit: Inherited, size: Option<f64>, weight
 }
 
 /// The resolved style of a Text's props, with its text, in the `DefaultTextStyle` it lands in (`cx.text_inherit`).
-pub fn span(cx: &BuildCx, p: &Props, text: String) -> Span {
+pub fn span(cx: &BuildCx, p: &WidgetProps, text: String) -> Span {
     span_in(cx, p, p.style(), text, cx.text_inherit)
 }
 
 /// The resolved style of `FlutterFlowTheme.of(context).<style>.override(…)` written from `p` (the Text's override:
 /// colour, size, weight, family, italic, decorations, letter spacing, line height, shadows), merged into `inherited`.
-pub fn span_in(cx: &BuildCx, p: &Props, style: &str, text: String, inherited: Inherited) -> Span {
+pub fn span_in(cx: &BuildCx, p: &WidgetProps, style: &str, text: String, inherited: Inherited) -> Span {
     let theme = &cx.project.theme;
     let st = theme.style(style);
     let b = p.button();

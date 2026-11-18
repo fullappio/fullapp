@@ -129,7 +129,7 @@ fn preview_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 /// A ChatPreview's stored time (spec "time"), 12:30 while unset.
-pub fn time(p: &crate::model::Props) -> &str {
+pub fn time(p: &crate::model::WidgetProps) -> &str {
     p.spec.get("time").map_or(DEFAULT_TIME, String::as_str)
 }
 
@@ -172,7 +172,7 @@ pub fn uses_date_time(project: &Project) -> bool {
 
 /// The ListTile's trailing time: `const Text('12:30')` for a stored time, `Text(ffChatTime(…))` for a DateTime
 /// variable, `Text(…)` for another variable.
-fn time_code(g: &Gen, p: &crate::model::Props) -> String {
+fn time_code(g: &Gen, p: &crate::model::WidgetProps) -> String {
     match p.bindings.get("chat_time") {
         Some(b) if date_time(g.project, b) => format!("Text(ffChatTime({}))", b.dart(g.project)),
         Some(_) => format!("Text({})", g.bound_text(p, "chat_time", "")),
@@ -329,7 +329,7 @@ pub fn build_chat(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::B
 
 /// The time a ChatPreview shows at `now` (seconds since 1970), as `code()` writes it: typed, its variable's value, or
 /// `ffChatTime` of a DateTime variable (`time_label`).
-fn shown_time(project: &Project, rt: &crate::render::Runtime, viewport: egui::Vec2, dark: bool, p: &crate::model::Props, now: i64) -> String {
+fn shown_time(project: &Project, rt: &crate::render::Runtime, viewport: egui::Vec2, dark: bool, p: &crate::model::WidgetProps, now: i64) -> String {
     let Some(b) = p.bindings.get("chat_time") else { return time(p).to_string() };
     let value = crate::variable_sources::evaluate(b, Some(project), rt, viewport, dark).unwrap_or_default();
     if date_time(project, b) { time_label(&value, now) } else { value }

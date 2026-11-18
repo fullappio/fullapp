@@ -17,7 +17,7 @@ use super::panel::{Editor, PanelCtx, Row};
 use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{camel, list_literal, pascal, snake, state_literal, Gen};
 use crate::dart::Call;
-use crate::model::{Component, Kind, Node, Project, Props, VarType};
+use crate::model::{Component, Kind, Node, Project, WidgetProps, VarType};
 use egui::{RichText, Ui};
 use serde_json::{json, Value};
 
@@ -38,13 +38,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 
 /// A custom code widget's or a component instance's parameter values (stored `custom_args`), as the agent reads them:
 /// the text of each value by parameter name.
-pub fn parameters_value(p: &Props) -> Value {
+pub fn parameters_value(p: &WidgetProps) -> Value {
     json!(p.custom_args())
 }
 
 /// Parameter values from the agent: an object changes the parameters it names (a text as it is, another value as its
 /// JSON text: `4`, `true`, `["a","b"]`; null takes the value out), null takes them all out.
-pub fn set_parameters(p: &mut Props, name: &str, v: Value) -> Result<(), String> {
+pub fn set_parameters(p: &mut WidgetProps, name: &str, v: Value) -> Result<(), String> {
     match v {
         Value::Null => p.custom_args_mut().clear(),
         Value::Object(values) => {

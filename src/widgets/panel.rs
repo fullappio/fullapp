@@ -6,14 +6,14 @@
 
 use crate::app::{MUTED, PANEL2, TEXT};
 use crate::bindings::{Bindings, Choice};
-use crate::model::{ColorRef, Kind, Props, TextAlignment, TextOverflowMode, Theme, VarType};
+use crate::model::{ColorRef, Kind, WidgetProps, TextAlignment, TextOverflowMode, Theme, VarType};
 use crate::right::{align_grid_keyed, color_chip, dropdown, font_weight_label, number_box, optional_box, radius_rows, size_pair, style_combo, switch_line, toggle, value_box};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 
 pub struct PanelCtx<'a> {
     pub kind: Kind,
     pub id: u64,
-    pub props: &'a mut Props,
+    pub props: &'a mut WidgetProps,
     pub theme: &'a Theme,
     pub bindings: &'a mut Bindings,
     pub choices: &'a [Choice],
@@ -84,7 +84,7 @@ pub enum Row {
     /// The ⚙ beside the title of the section being drawn ("Icon Properties ⚙"): its label, key and type.
     TitleBinding(&'static str, &'static str, VarType),
     /// Rows shown only while the test holds.
-    When(fn(&Props) -> bool, &'static [Row]),
+    When(fn(&WidgetProps) -> bool, &'static [Row]),
     /// An editor drawing its own rows (shadows, a gradient…).
     Editor(Editor),
     Note(&'static str),
@@ -101,7 +101,7 @@ pub enum Section {
     /// Rows drawn whatever the search (Button's Disable Options and Hover Style rows, under their switches).
     Always(&'static [Row]),
     /// Sections drawn only while the test holds (a PaginatedDataTable's checkbox colours while rows are selectable).
-    When(fn(&Props) -> bool, &'static [Section]),
+    When(fn(&WidgetProps) -> bool, &'static [Section]),
 }
 
 pub struct Cell {
@@ -111,7 +111,7 @@ pub struct Cell {
     /// Drawn as a property row (bindings::row): the label above the editor, and the ⚙ its label names, if any.
     pub property: bool,
     /// The cell stays empty unless this holds.
-    pub when: Option<fn(&Props) -> bool>,
+    pub when: Option<fn(&WidgetProps) -> bool>,
     pub editor: Editor,
 }
 
@@ -134,7 +134,7 @@ impl Cell {
         Cell { label: "", binding: None, property: false, when: Some(|_| false), editor: Editor::Custom(|_, _| {}) }
     }
 
-    pub const fn when(mut self, test: fn(&Props) -> bool) -> Cell {
+    pub const fn when(mut self, test: fn(&WidgetProps) -> bool) -> Cell {
         self.when = Some(test);
         self
     }
@@ -313,7 +313,7 @@ pub fn draw_sections(ui: &mut Ui, q: &str, sections: &[Section], ctx: &mut Panel
 
 /// What an editor inside a binding row may touch (the bindings are the row's).
 struct PanelRest<'a> {
-    props: &'a mut Props,
+    props: &'a mut WidgetProps,
     theme: &'a Theme,
 }
 
@@ -337,12 +337,12 @@ fn edit_ctx(ui: &mut Ui, editor: &Editor, ctx: &mut PanelCtx) {
 }
 
 /// A prop's value through the widget's spec (crate::widgets).
-fn get(kind: Kind, p: &Props, prop: &str) -> serde_json::Value {
+fn get(kind: Kind, p: &WidgetProps, prop: &str) -> serde_json::Value {
     super::spec(kind).and_then(|s| s.props.iter().find(|x| x.name == prop)).map(|x| (x.get)(p)).unwrap_or_default()
 }
 
 /// Set a prop through the spec, only when the value changed (setters may do more than store it).
-fn set_if_changed(kind: Kind, p: &mut Props, prop: &str, value: serde_json::Value) {
+fn set_if_changed(kind: Kind, p: &mut WidgetProps, prop: &str, value: serde_json::Value) {
     if get(kind, p, prop) == value {
         return;
     }
@@ -495,7 +495,7 @@ fn edit(ui: &mut Ui, editor: &Editor, kind: Kind, id: u64, rest: &mut PanelRest)
     }
 }
 
-/// A widget's spec rows (widget_specs.rs, `Props.spec`), all of them, as right::spec_ui draws them: the section of
+/// A widget's spec rows (widget_specs.rs, `WidgetProps::spec`), all of them, as right::spec_ui draws them: the section of
 /// the widgets whose settings are only rows (MouseRegion, Draggable, SwipeableStack, FlippableCard).
 pub fn spec_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     crate::right::spec_ui(ui, ctx.kind, ctx.id, ctx.props, ctx.theme, ctx.bindings, ctx.choices, ctx.custom_icons, ctx.spacing_tokens, 0..usize::MAX);

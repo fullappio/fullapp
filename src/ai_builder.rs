@@ -1043,7 +1043,7 @@ fn fix_node_with(v: &mut serde_json::Value, seen: &mut std::collections::HashSet
 /// Set props given under the registry's names on a widget's JSON, writing back only the fields those props are
 /// stored in (anything else, even a misspelt field, stays for the unknown-field check).
 fn set_named_props(kind: crate::model::Kind, v: &mut serde_json::Value, mut named: serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
-    let mut props: crate::model::Props = serde_json::from_value(v["props"].clone()).map_err(|e| format!("{kind:?}: {e}"))?;
+    let mut props: crate::model::WidgetProps = serde_json::from_value(v["props"].clone()).map_err(|e| format!("{kind:?}: {e}"))?;
     crate::widgets::set_agent_props(kind, &mut props, &mut named).map_err(|e| format!("{kind:?}: {e}"))?;
     let stored = serde_json::to_value(&props).map_err(|e| e.to_string())?;
     for field in crate::widgets::spec(kind).map(|s| s.props).unwrap_or_default().iter().flat_map(|p| p.fields) {

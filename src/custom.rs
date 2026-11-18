@@ -1216,7 +1216,7 @@ mod tests {
         let node = &mut project.pages[0].root.children[1];
         let mut legacy = serde_json::to_value(&node.props).unwrap();
         legacy.as_object_mut().unwrap().remove("enforce_custom_widget_dimensions");
-        let props: Props = serde_json::from_value(legacy).unwrap();
+        let props: WidgetProps = serde_json::from_value(legacy).unwrap();
         assert!(props.enforce_custom_widget_dimensions());
         assert_eq!(crate::widgets::custom_widget::dimension_error(node), None);
         node.props.width_mode = SizeMode::Auto;

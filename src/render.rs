@@ -326,7 +326,7 @@ impl<'a> Renderer<'a> {
     }
 
     /// A property-sheet colour (widget_specs), its default when unset.
-    pub fn sc(&self, p: &Props, k: Kind, key: &str) -> Color32 {
+    pub fn sc(&self, p: &WidgetProps, k: Kind, key: &str) -> Color32 {
         self.color(&crate::widget_specs::color(p, k, key))
     }
 
@@ -362,7 +362,7 @@ impl<'a> Renderer<'a> {
     }
 
     /// "Preview in UI Builder" of … Disable Options: the disabled colour in `slot` when it is set.
-    pub(crate) fn preview_disabled(&self, p: &Props, slot: usize) -> Option<Color32> {
+    pub(crate) fn preview_disabled(&self, p: &WidgetProps, slot: usize) -> Option<Color32> {
         let f = p.form();
         (f.disable_options && f.disable_preview && f.disabled_colors[slot] != ColorRef::None).then(|| self.color(&f.disabled_colors[slot]))
     }

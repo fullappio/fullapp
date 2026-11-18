@@ -8,16 +8,16 @@ use super::panel::PanelCtx;
 use super::{color_from, color_value, from, PropSpec, PropType};
 use crate::app::{MUTED, TEXT};
 use crate::codegen::Gen;
-use crate::model::{ColorRef, Node, Props, Trigger, VarType};
+use crate::model::{ColorRef, Node, WidgetProps, Trigger, VarType};
 use crate::right::{color_chip, switch_line};
 use egui::{RichText, Ui};
 use serde_json::{json, Value};
 
-fn get_checked(p: &Props) -> Value {
+fn get_checked(p: &WidgetProps) -> Value {
     json!(p.checked())
 }
 
-fn set_checked(p: &mut Props, v: Value) -> Result<(), String> {
+fn set_checked(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     *p.checked_mut() = from("initialValue", v)?;
     Ok(())
 }

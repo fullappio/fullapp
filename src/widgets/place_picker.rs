@@ -19,7 +19,7 @@ use super::text::{BOLD, COLOR, FONT_FAMILY, FONT_SIZE, FONT_WEIGHT, LETTER_SPACI
 use super::{spec_prop, spec_size_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::{color, edge, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, Project, Props, TextAlignment, VarType};
+use crate::model::{ColorRef, Kind, Node, Project, WidgetProps, TextAlignment, VarType};
 use crate::widget_specs::{h, head, head_var, r, F, R};
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -90,7 +90,7 @@ static PANEL: [Row; 1] = [Row::Editor(Editor::Custom(spec_rows))];
 
 /// A size row of a widget's spec (Width "w", Height "h"…) as Dart: its variable (⚙) as a double, the row's default once
 /// emptied, else `widget_specs::dim` (a number, a share of the screen, double.infinity).
-pub(crate) fn spec_dim(g: &Gen, p: &Props, k: Kind, key: &str) -> String {
+pub(crate) fn spec_dim(g: &Gen, p: &WidgetProps, k: Kind, key: &str) -> String {
     use crate::widget_specs as ws;
     if let Some(v) = crate::bindings::dart_value(g.project, p, key) { return format!("({v}).toDouble()"); }
     if ws::raw(p, k, key).trim().is_empty() {

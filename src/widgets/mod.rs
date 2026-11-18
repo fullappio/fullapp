@@ -14,8 +14,10 @@
 //! A), ComponentRef, CustomWidget, ChildSlot and PlaceholderWidget (group B): every widget kind. Their canvas drawing
 //! still lives in render.rs (phase 5).
 //!
-//! Props keep living in `model::Props` for now: each prop here says how to read and write its fields there, under
-//! the name the agent uses (Flutter's argument name where there is one).
+//! A widget's values are kept in `model::WidgetProps` (crate::model::props): the fields every widget has, then its
+//! kind's own values, read and written by typed accessors (`p.text()`, `p.text_mut()`). The registry says which of
+//! those a kind keeps (`own_fields`); each prop here says how to read and write them, under the name the agent uses
+//! (Flutter's argument name where there is one).
 
 pub mod animation;
 pub mod aspect_ratio;
@@ -107,7 +109,7 @@ mod export_tests;
 #[cfg(test)]
 mod stored_tests;
 
-use crate::model::{ColorRef, Kind, Node, Project, Props};
+use crate::model::{ColorRef, Kind, Node, Project, WidgetProps};
 use serde_json::{json, Map, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -134,11 +136,11 @@ pub struct PropSpec {
     pub help: &'static str,
     /// The ⚙ binding key that can set it from a variable.
     pub binding: Option<&'static str>,
-    /// The `Props` fields it is stored in (serialized names, nested with '.'), so the agent's view shows the prop
+    /// The `WidgetProps` fields it is stored in (serialized names, nested with '.'), so the agent's view shows the prop
     /// instead of them. A field ending in "@*" stands for each numbered entry (`field_covers`: a Chart's series).
     pub fields: &'static [&'static str],
-    pub get: fn(&Props) -> Value,
-    pub set: fn(&mut Props, Value) -> Result<(), String>,
+    pub get: fn(&WidgetProps) -> Value,
+    pub set: fn(&mut WidgetProps, Value) -> Result<(), String>,
 }
 
 /// What a widget's `code()` gives the generator (crate::codegen::Gen::node writes it inside the common wrappers).
@@ -159,7 +161,7 @@ pub struct WidgetSpec {
     pub kind: Kind,
     /// Its code: the only way the export writes a widget (`Gen::node` adds the common wrappers around it).
     pub code: CodeFn,
-    /// Its spec rows (crate::widget_specs::R), drawn by `right::spec_ui`, values kept in `Props.spec`; empty for a
+    /// Its spec rows (crate::widget_specs::R), drawn by `right::spec_ui`, values kept in `WidgetProps::spec`; empty for a
     /// widget drawn by its own panel rows.
     pub rows: &'static [crate::widget_specs::R],
     /// The title of its spec rows' section, when it differs from "<Kind> Properties".
@@ -167,7 +169,7 @@ pub struct WidgetSpec {
     /// The packages its code needs (names in crate::codegen::pubspec's list), added to the pubspec only when the
     /// project uses the widget.
     pub packages: &'static [&'static str],
-    /// Stored fields of `Props` its code reads besides those of its props and spec rows (`own_fields`): top-level
+    /// Stored fields of `WidgetProps` its code reads besides those of its props and spec rows (`own_fields`): top-level
     /// names (`image_seed`), or spec entries (`spec.outer_padding`).
     pub stored: &'static [&'static str],
     pub description: &'static str,
@@ -266,7 +268,7 @@ pub fn own_bound_size(kind: Kind) -> (bool, bool) {
     }
 }
 
-/// The stored fields of `Props` every widget has: read by the common wrappers (`Gen::node`, `layout::wrap`), the
+/// The stored fields of `WidgetProps` every widget has (its plain fields): read by the common wrappers (`Gen::node`, `layout::wrap`), the
 /// common sections of the panel and the canvas's size.
 pub const COMMON_FIELDS: &[&str] = &["bindings", "widget_theme", "width_mode", "width", "height_mode", "height", "padding", "flex", "flexible",
     "visible", "visible_if", "responsive_visibility", "opacity", "show_in_builder"];
@@ -314,7 +316,7 @@ pub fn own_fields(kind: Kind) -> &'static OwnFields {
     }
     // What a new widget of the kind sets is its own.
     let fresh = serde_json::to_value(&template(kind).props).unwrap_or_default();
-    let default = serde_json::to_value(Props::default()).unwrap_or_default();
+    let default = serde_json::to_value(WidgetProps::default()).unwrap_or_default();
     for (k, v) in fresh.as_object().into_iter().flatten() {
         if k == "spec" {
             v.as_object().into_iter().flatten().for_each(|(key, _)| add(&format!("spec.{key}")));
@@ -447,12 +449,12 @@ pub fn choice_from(name: &str, choices: &[(&str, &'static str)], v: Value) -> Re
 
 /// The widget's width with its unit (spec "width_unit"), as the agent reads it: a number, or "<n>%" of the screen
 /// (IconButton's buttonSize, CircleImage's diameter).
-pub fn width_value(p: &Props) -> Value {
+pub fn width_value(p: &WidgetProps) -> Value {
     if p.spec.get("width_unit").is_some_and(|u| u == "%") { json!(format!("{}%", p.width)) } else { json!(p.width) }
 }
 
 /// The width and its unit from a number or "<n>%" (`name` is the prop's, for the error).
-pub fn set_width_value(p: &mut Props, name: &str, v: Value) -> Result<(), String> {
+pub fn set_width_value(p: &mut WidgetProps, name: &str, v: Value) -> Result<(), String> {
     let (value, percent) = match &v {
         Value::String(s) if s.ends_with('%') => (s.trim_end_matches('%').trim().parse::<f32>().map_err(|_| format!("\"{name}\" can't be {v}"))?, true),
         _ => (from(name, v)?, false),
@@ -496,7 +498,7 @@ fn hex(s: &str) -> Option<ColorRef> {
     }
 }
 
-/// How the agent reads an entry of a widget's spec rows (`Props.spec`, widget_specs.rs), which keeps every value as
+/// How the agent reads an entry of a widget's spec rows (`WidgetProps::spec`, widget_specs.rs), which keeps every value as
 /// the text the panel wrote.
 #[derive(Clone, Copy)]
 pub enum SpecValue {
@@ -518,7 +520,7 @@ pub enum SpecValue {
 /// when the stored text is that value's own form, or the text itself ("40.0" as typed in the panel, "" for an
 /// emptied number or an "Unset" colour), so that it reads back exactly (a colour written by hand in another form
 /// than the panel's comes back in the panel's).
-pub fn spec_value(p: &Props, key: &str, ty: SpecValue) -> Value {
+pub fn spec_value(p: &WidgetProps, key: &str, ty: SpecValue) -> Value {
     let Some(s) = p.spec.get(key) else { return Value::Null };
     let number = |s: &str| s.parse::<f32>().ok().filter(|v| v.is_finite() && v.to_string() == s).and_then(|_| serde_json::from_str::<Value>(s).ok());
     let typed = match ty {
@@ -539,7 +541,7 @@ pub fn spec_value(p: &Props, key: &str, ty: SpecValue) -> Value {
 
 /// A spec entry as the agent writes it (`name` is the prop's, for errors): null takes the entry out (the row's
 /// default), a typed value is stored in the panel's form, and a text as `spec_value` reads it back is kept as it is.
-pub fn set_spec_value(p: &mut Props, key: &str, ty: SpecValue, name: &str, v: Value) -> Result<(), String> {
+pub fn set_spec_value(p: &mut WidgetProps, key: &str, ty: SpecValue, name: &str, v: Value) -> Result<(), String> {
     let wrong = |v: &Value| format!("\"{name}\" can't be {v}");
     let text = match (ty, v) {
         (_, Value::Null) => {
@@ -579,7 +581,7 @@ pub(crate) use spec_prop;
 /// A size of a widget's spec rows (Width / Height: spec "<key>", its unit in "<key>_unit", as right::spec_ui's size
 /// cell writes them), as the agent reads it: "<n>%" of the screen while the unit is %, else as `spec_value` reads a
 /// number (null while unset, the row's default then holding; "inf" for ∞; "" emptied).
-pub fn spec_size_value(p: &Props, key: &str) -> Value {
+pub fn spec_size_value(p: &WidgetProps, key: &str) -> Value {
     if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") {
         return json!(format!("{}%", p.spec.get(key).map_or("", String::as_str)));
     }
@@ -588,7 +590,7 @@ pub fn spec_size_value(p: &Props, key: &str) -> Value {
 
 /// A spec size from the agent: "<n>%" (or "%" emptied) keeps the unit %, anything else is a number as
 /// `set_spec_value` takes it, without the unit (null: the row's default).
-pub fn set_spec_size_value(p: &mut Props, key: &str, name: &str, v: Value) -> Result<(), String> {
+pub fn set_spec_size_value(p: &mut WidgetProps, key: &str, name: &str, v: Value) -> Result<(), String> {
     let unit = format!("{key}_unit");
     if let Value::String(s) = &v {
         if let Some(n) = s.strip_suffix('%') {
@@ -617,12 +619,12 @@ pub(crate) use spec_size_prop;
 
 /// A spec entry holding one text per line (DropDown's option labels, ChoiceChips' option icons, CheckboxGroup's
 /// options initially selected), as the agent reads it: a list of texts, or null while it isn't stored.
-pub fn spec_lines(p: &Props, key: &str) -> Value {
+pub fn spec_lines(p: &WidgetProps, key: &str) -> Value {
     p.spec.get(key).map_or(Value::Null, |s| json!(s.split('\n').collect::<Vec<_>>()))
 }
 
 /// The lines of a spec entry from the agent's list (null takes the entry out).
-pub fn set_spec_lines(p: &mut Props, key: &str, name: &str, v: Value) -> Result<(), String> {
+pub fn set_spec_lines(p: &mut WidgetProps, key: &str, name: &str, v: Value) -> Result<(), String> {
     match from::<Option<Vec<String>>>(name, v)? {
         Some(lines) => { p.spec.insert(key.into(), lines.join("\n")); }
         None => { p.spec.remove(key); }
@@ -691,7 +693,7 @@ pub fn agent_props(n: &Node, stored: &mut Map<String, Value>) {
 
 /// Lay the agent's props over a widget's: the registry's props through their setters (in the registry's order),
 /// the rest left in `patch` for the stored fields. A registry prop given under a wrong type is refused.
-pub fn set_agent_props(kind: Kind, props: &mut Props, patch: &mut Map<String, Value>) -> Result<(), String> {
+pub fn set_agent_props(kind: Kind, props: &mut WidgetProps, patch: &mut Map<String, Value>) -> Result<(), String> {
     let Some(spec) = spec(kind) else { return Ok(()) };
     for prop in spec.props {
         // A stored field with the same name (text, color, italic…) goes through the prop too.
@@ -758,7 +760,7 @@ mod tests {
     /// (Container, Button, Divider…), else by the common SizedBox around it, never by both.
     #[test]
     fn a_bound_size_is_written_once() {
-        let bind = |p: &mut Props, key: &str, name: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": "Double" })).unwrap());
         };
         let both = [Kind::Container, Kind::Button, Kind::Image, Kind::PageView, Kind::Carousel, Kind::CountController, Kind::GoogleMap,
@@ -844,7 +846,7 @@ mod tests {
     #[test]
     fn containers_export_as_before() {
         use crate::model::{Align9, ColorRef, SizeMode};
-        let bind = |p: &mut Props, key: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap());
         };
         let mut p = Project::blank("Containers");
@@ -918,7 +920,7 @@ mod tests {
     #[test]
     fn rows_columns_and_flex_export_as_before() {
         use crate::model::{Action, ActionFlow, CrossAxis, MainAxis, ScrollPhysics, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let text = |s: &str| { let mut t = Node::new(Kind::Text); *t.props.text_mut() = s.into(); t };
@@ -1014,7 +1016,7 @@ mod tests {
     #[test]
     fn icons_and_badges_export_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let mut p = Project::blank("Icons");
@@ -1108,7 +1110,7 @@ mod tests {
     #[test]
     fn images_export_as_before() {
         use crate::model::{Align9, ImageFit, SizeMode, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let mut p = Project::blank("Images");
@@ -1206,7 +1208,7 @@ mod tests {
     #[test]
     fn buttons_export_as_before() {
         use crate::model::{Action, ActionFlow, Align9, ColorRef, SizeMode, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let mut p = Project::blank("Buttons");
@@ -1298,7 +1300,7 @@ mod tests {
     #[test]
     fn cards_and_rich_texts_export_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let text = |s: &str| { let mut t = Node::new(Kind::Text); *t.props.text_mut() = s.into(); t };
@@ -1518,7 +1520,7 @@ mod tests {
     #[test]
     fn form_toggles_export_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let flow = |trigger: Trigger, actions: Vec<Action>| ActionFlow { trigger, actions };
@@ -1646,13 +1648,13 @@ mod tests {
     #[test]
     fn form_options_export_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
-        let spec = |p: &mut Props, entries: &[(&str, &str)]| {
+        let spec = |p: &mut WidgetProps, entries: &[(&str, &str)]| {
             for (key, value) in entries { p.spec.insert((*key).into(), (*value).into()); }
         };
-        let styled = |p: &mut Props| {
+        let styled = |p: &mut WidgetProps| {
             *p.style_mut() = "Title Medium".into();
             p.button_mut().font_family = "Inter".into();
             p.button_mut().font_weight = 700;
@@ -1790,13 +1792,13 @@ mod tests {
     fn text_fields_export_as_before() {
         use crate::bindings::Input;
         use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let fields = |n: &mut Node, entries: &[(&str, VarType, &str)]| {
             for (key, ty, value) in entries { n.inspector.widget_fields.insert((*key).into(), Input::literal(*ty, *value)); }
         };
-        let spec = |p: &mut Props, entries: &[(&str, &str)]| {
+        let spec = |p: &mut WidgetProps, entries: &[(&str, &str)]| {
             for (key, value) in entries { p.spec.insert((*key).into(), (*value).into()); }
         };
         let flow = |n: &mut Node, trigger: Trigger, actions: Vec<Action>| n.flows.push(ActionFlow { trigger, actions });
@@ -1916,7 +1918,7 @@ mod tests {
     #[test]
     fn form_values_export_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, SizeMode, TextAlignment, TextOverflowMode, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let flow = |n: &mut Node, trigger: Trigger, actions: Vec<Action>| n.flows.push(ActionFlow { trigger, actions });
@@ -2052,14 +2054,14 @@ mod tests {
     #[test]
     fn form_specialised_widgets_export_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, SizeMode, TextAlignment, TextOverflowMode, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
-        let spec = |p: &mut Props, entries: &[(&str, &str)]| for (key, value) in entries { p.spec.insert((*key).into(), (*value).into()); };
+        let spec = |p: &mut WidgetProps, entries: &[(&str, &str)]| for (key, value) in entries { p.spec.insert((*key).into(), (*value).into()); };
         let flow = |n: &mut Node, trigger: Trigger, actions: Vec<Action>| n.flows.push(ActionFlow { trigger, actions });
         let snack = |m: &str| vec![Action::ShowSnackBar { message: m.into(), millis: 4000 }];
         let node = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
-        let styled_text = |p: &mut Props| {
+        let styled_text = |p: &mut WidgetProps| {
             *p.style_mut() = "Title Medium".into();
             p.button_mut().font_family = "Inter".into();
             p.button_mut().font_weight = 700;
@@ -2171,7 +2173,7 @@ mod tests {
     #[test]
     fn list_tiles_export_as_before() {
         use crate::model::{Action, ActionFlow, ColorRef, TextAlignment, TextOverflowMode, Trigger, VarType};
-        let bind = |p: &mut Props, key: &str, name: &str, ty: &str| {
+        let bind = |p: &mut WidgetProps, key: &str, name: &str, ty: &str| {
             p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         };
         let node = |kind: Kind, id: u64| { let mut n = Node::new(kind); n.id = id; n };
@@ -3331,7 +3333,7 @@ mod tests {
         p.app_state.push(crate::model::Variable::new("name", VarType::String, "Ada"));
         p.app_state.push(crate::model::Variable::new("tint", VarType::Color, "#FF5722"));
         let text = |id: u64, t: &str| { let mut n = Node::new(Kind::Text); n.id = id; *n.props.text_mut() = t.into(); n };
-        let styled = |p: &mut Props| {
+        let styled = |p: &mut WidgetProps| {
             *p.style_mut() = "Title Medium".into();
             p.button_mut().font_family = "Inter".into();
             p.button_mut().font_weight = 700;
@@ -5594,7 +5596,7 @@ mod tests {
         found
     }
 
-    fn bind_var(p: &mut Props, key: &str, name: &str, ty: &str) {
+    fn bind_var(p: &mut WidgetProps, key: &str, name: &str, ty: &str) {
         p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
     }
 
@@ -6059,7 +6061,7 @@ mod tests {
     /// fields, and the registry would read a field of another meaning as the prop (`width` on VerticalDivider).
     #[test]
     fn a_prop_name_never_shadows_another_stored_field() {
-        let stored: Vec<String> = serde_json::to_value(Props::default()).unwrap().as_object().unwrap().keys().cloned().collect();
+        let stored: Vec<String> = serde_json::to_value(WidgetProps::default()).unwrap().as_object().unwrap().keys().cloned().collect();
         let kinds: Vec<Kind> = crate::model::PALETTE.iter().flat_map(|c| c.kinds.iter().copied()).chain([Kind::VerticalDivider, Kind::Spacer, Kind::RichTextSpan, Kind::SlidableActionWidget, Kind::DataTableHeader, Kind::DataTable, Kind::Tab, Kind::HtmlView, Kind::ChatPage, Kind::ChatPreview, Kind::ComponentRef, Kind::CustomWidget, Kind::ChildSlot, Kind::PlaceholderWidget]).collect();
         for kind in kinds {
             let Some(spec) = spec(kind) else { continue };

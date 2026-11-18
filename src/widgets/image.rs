@@ -12,7 +12,7 @@ use super::{from, set_width_value, width_value, PropSpec, PropType, WidgetSpec};
 use crate::app::{MUTED, RED};
 use crate::codegen::{dart_str, esc, Gen};
 use crate::dart::Call;
-use crate::model::{Align9, ImageFit, Kind, Node, Project, Props, SizeMode, VarType};
+use crate::model::{Align9, ImageFit, Kind, Node, Project, WidgetProps, SizeMode, VarType};
 use crate::right::{align_grid_keyed, dropdown, lucide_text, seg_bar, toggle};
 use egui::{vec2, RichText, Ui};
 use serde_json::{json, Value};
@@ -57,7 +57,7 @@ const ERROR_ICON: &str = "(context, error, stackTrace) => const Center(child: Ic
 
 /// Mem Width / Mem Height (spec "mem_w" / "mem_h", as the panel's box writes them): a number, null when unset or
 /// unreadable.
-fn mem_value(p: &Props, key: &str) -> Value {
+fn mem_value(p: &WidgetProps, key: &str) -> Value {
     match p.spec.get(key).and_then(|s| s.parse::<f32>().ok()) {
         Some(v) if v.is_finite() && v.fract() == 0.0 => json!(v as i64),
         Some(v) => json!(v),
@@ -65,7 +65,7 @@ fn mem_value(p: &Props, key: &str) -> Value {
     }
 }
 
-fn set_mem(p: &mut Props, name: &str, key: &str, v: Value) -> Result<(), String> {
+fn set_mem(p: &mut WidgetProps, name: &str, key: &str, v: Value) -> Result<(), String> {
     match from::<Option<f32>>(name, v)? {
         Some(v) => { p.spec.insert(key.into(), v.to_string()); }
         None => { p.spec.remove(key); }
@@ -74,7 +74,7 @@ fn set_mem(p: &mut Props, name: &str, key: &str, v: Value) -> Result<(), String>
 }
 
 /// Whether an image shows a Blur Hash placeholder (Use Blur Hash on or set from a variable).
-pub fn uses_blur(p: &Props) -> bool {
+pub fn uses_blur(p: &WidgetProps) -> bool {
     p.spec.get("blur_hash").is_some_and(|v| v == "true") || p.bindings.contains_key("use_blur_hash")
 }
 
@@ -379,7 +379,7 @@ fn missing_file(n: &Node) -> Option<(u8, String)> {
 
 /// The picture: `Image(image: …)` from a variable (network or asset), else `Image.network('…'` (the sample photo
 /// when there is no path) or `Image.asset('…'`, with Mem Width / Height (cacheWidth, cacheHeight) set.
-fn picture(g: &Gen, p: &Props) -> Call {
+fn picture(g: &Gen, p: &WidgetProps) -> Call {
     if let Some(source) = crate::bindings::dart_value(g.project, p, "image_path") {
         return Call::new("Image").inline(format!("image: ({source}).startsWith('http') ? NetworkImage({source}) : AssetImage({source}) as ImageProvider"));
     }
@@ -453,7 +453,7 @@ fn cached_network(image: Call, path: &str) -> Call {
 
 /// Show Error Image on Failure: the broken-image icon (under its ⚙'s condition), as a CachedNetworkImage's
 /// errorWidget or an Image's errorBuilder.
-fn error_image(g: &Gen, p: &Props, image: Call, cached_widget: bool) -> Call {
+fn error_image(g: &Gen, p: &WidgetProps, image: Call, cached_widget: bool) -> Call {
     let arg = if cached_widget { "errorWidget" } else { "errorBuilder" };
     if let Some(v) = crate::bindings::dart_value(g.project, p, "error_image") {
         image.arg(arg, format!("({v}) ? {ERROR_ICON} : null"))
@@ -465,7 +465,7 @@ fn error_image(g: &Gen, p: &Props, image: Call, cached_widget: bool) -> Call {
 }
 
 /// Make Expandable: `c` in an InkWell opening the picture full screen.
-fn expandable(g: &Gen, p: &Props, c: Call) -> Call {
+fn expandable(g: &Gen, p: &WidgetProps, c: Call) -> Call {
     if !p.form().expandable {
         return c;
     }
@@ -537,7 +537,7 @@ impl crate::layout::prim::CustomBox for ImageBox {
 /// the path (from its variable, resolved), in the editor a variable's UI Builder image. A network picture not yet
 /// downloaded has no size (Flutter's 0 × 0 before it loads); in the editor it takes the old canvas's 200 × 140
 /// placeholder until then, so that it can be seen and picked.
-fn picture_source(cx: &crate::layout::BuildCx, p: &Props) -> (Option<String>, Option<crate::layout::Size>) {
+fn picture_source(cx: &crate::layout::BuildCx, p: &WidgetProps) -> (Option<String>, Option<crate::layout::Size>) {
     let label = |v: &str| v.trim().starts_with('[') && v.trim().ends_with(']');
     let builder = cx.mode == crate::layout::Mode::Builder;
     let shown = if (p.image_path().trim().is_empty() || label(p.image_path())) && builder { p.spec.get("builder_image").cloned().unwrap_or_default() } else { p.image_path().clone() };
@@ -553,7 +553,7 @@ fn picture_source(cx: &crate::layout::BuildCx, p: &Props) -> (Option<String>, Op
     (Some(source), natural)
 }
 
-fn image_leaf(cx: &mut crate::layout::BuildCx, p: &Props, width: Option<f64>, height: Option<f64>, radius: f64) -> crate::layout::BoxId {
+fn image_leaf(cx: &mut crate::layout::BuildCx, p: &WidgetProps, width: Option<f64>, height: Option<f64>, radius: f64) -> crate::layout::BoxId {
     let (source, natural) = picture_source(cx, p);
     // A picture that failed to load: the errorBuilder's broken-image icon, or Flutter's debug error widget.
     if let Some(error) = source.as_deref().and_then(|s| crate::layout::reserved::image_error(cx, s, p.form().error_image)) {

@@ -15,7 +15,7 @@ use super::{from, set_spec_lines, spec_lines, spec_prop, PropSpec, PropType, Spe
 use crate::app::{MUTED, TEXT};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props, VarType};
+use crate::model::{Kind, Node, WidgetProps, VarType};
 use crate::right::lucide_text;
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Stroke, StrokeKind, Ui};
 use serde_json::json;
@@ -57,7 +57,7 @@ pub(crate) fn else_branch(conditions: usize, children: usize) -> usize {
 }
 
 /// The conditions: the first (IF), then the Else If ones.
-fn conditions(p: &Props) -> Vec<String> {
+fn conditions(p: &WidgetProps) -> Vec<String> {
     std::iter::once(p.label().clone()).chain(p.spec.get("else_if").into_iter().flat_map(|s| s.split('\n').map(str::to_string))).collect()
 }
 

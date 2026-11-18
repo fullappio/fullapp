@@ -518,7 +518,7 @@ mod tests {
         }
     }
 
-    fn bind(p: &mut crate::model::Props, key: &str, name: &str, ty: &str) {
+    fn bind(p: &mut crate::model::WidgetProps, key: &str, name: &str, ty: &str) {
         p.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
     }
 

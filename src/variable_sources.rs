@@ -1107,7 +1107,7 @@ mod tests {
         let mut rt = Runtime::from_project(&p);
         let mut responsive = configured_binding(&p, Source::Responsive, "Responsive Value", VarType::Double);
         for (key, value) in [("mobile", "120"), ("tablet", "220"), ("desktop", "320"), ("wide", "420")] { responsive.args.get_mut(key).unwrap().value = value.into(); }
-        let mut props = Props::default(); props.bindings.insert("width".into(), responsive.clone());
+        let mut props = WidgetProps::default(); props.bindings.insert("width".into(), responsive.clone());
         for (width, expected) in [(479.0, 120.0), (480.0, 220.0), (768.0, 320.0), (1024.0, 420.0)] {
             let resolved = crate::bindings::resolve_in(&props, Some(&p), &rt, egui::vec2(width, 900.0), false); assert_eq!(resolved.width, expected);
         }
@@ -1118,7 +1118,7 @@ mod tests {
         rt.app_state.insert("enabled".into(), "false".into()); assert_eq!(evaluate(&conditional, Some(&p), &rt, Vec2::ZERO, false).as_deref(), Some("No"));
         rt.app_state.insert("enabled".into(), "true".into()); assert_eq!(evaluate(&conditional, Some(&p), &rt, Vec2::ZERO, false).as_deref(), Some("Yes"));
         props.bindings.insert("text".into(), conditional);
-        let restored: Props = serde_json::from_str(&serde_json::to_string(&props).unwrap()).unwrap(); assert_eq!(restored.bindings, props.bindings);
+        let restored: WidgetProps = serde_json::from_str(&serde_json::to_string(&props).unwrap()).unwrap(); assert_eq!(restored.bindings, props.bindings);
         assert!(dart(&responsive, &p).contains("width < 480"));
         let old: Binding = serde_json::from_str(r#"{"source":"AppState","name":"enabled"}"#).unwrap(); assert_eq!(old, Binding::new(Source::AppState, "enabled"));
     }

@@ -370,9 +370,9 @@ impl Binding {
 }
 
 #[cfg(test)]
-pub fn resolve(props: &Props, rt: &Runtime) -> Props { resolve_in(props, None, rt, egui::Vec2::ZERO, false) }
+pub fn resolve(props: &WidgetProps, rt: &Runtime) -> WidgetProps { resolve_in(props, None, rt, egui::Vec2::ZERO, false) }
 
-pub fn resolve_in(props: &Props, project: Option<&Project>, rt: &Runtime, viewport: egui::Vec2, dark: bool) -> Props {
+pub fn resolve_in(props: &WidgetProps, project: Option<&Project>, rt: &Runtime, viewport: egui::Vec2, dark: bool) -> WidgetProps {
     if props.bindings.is_empty() { return props.clone(); }
     let mut resolved = props.clone();
     resolved.data_table_mut().columns_dynamic = props.bindings.contains_key("num_columns");
@@ -425,7 +425,7 @@ pub fn resolve_in(props: &Props, project: Option<&Project>, rt: &Runtime, viewpo
     resolved
 }
 
-pub fn dart_value(project: &Project, props: &Props, key: &str) -> Option<String> {
+pub fn dart_value(project: &Project, props: &WidgetProps, key: &str) -> Option<String> {
     props.bindings.get(key).map(|b| b.dart(project))
 }
 
@@ -451,7 +451,7 @@ impl<T: std::fmt::Display> std::fmt::Display for Number<T> {
         match &self.expression { Some(expr) => f.write_str(expr), None => self.value.fmt(f) }
     }
 }
-pub fn number<T: std::fmt::Display>(project: &Project, props: &Props, key: &str, value: T) -> Number<T> {
+pub fn number<T: std::fmt::Display>(project: &Project, props: &WidgetProps, key: &str, value: T) -> Number<T> {
     let expression = dart_value(project, props, key).map(|s| if matches!(key, "columns" | "flex" | "num_columns") { format!("({s}).toInt()") } else { format!("({s}).toDouble()") });
     Number { value, expression }
 }
@@ -555,7 +555,7 @@ mod tests {
         rt.app_state.insert("width".into(), "240".into());
         rt.app_state.insert("color".into(), "#FF112233".into());
         rt.app_state.insert("shown".into(), "false".into());
-        let mut props = Props::default();
+        let mut props = WidgetProps::default();
         for (key, source, name) in [("text", Source::PageState, "title"), ("label", Source::AppState, "title"),
             ("width", Source::AppState, "width"), ("fill", Source::AppState, "color"), ("visible", Source::AppState, "shown")] {
             props.bindings.insert(key.into(), bind(source, name));

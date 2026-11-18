@@ -1,414 +1,447 @@
-//! A widget's props (`Node::props`).
+//! A widget's props (`Node::props`, docs/phase4/props_par_type.md, « Props par type en mémoire »).
+//!
+//! Two parts:
+//! - the props every widget has (`widgets::COMMON_FIELDS`: size, padding, flex, visibility, bindings… and the `spec`
+//!   table), plain fields read and written as `n.props.width`;
+//! - the props of its kind, rangées par le registre (`widgets::own_fields`: a kind's registry props, spec rows, `stored`
+//!   and what a new widget of the kind sets): typed values in a small store, only those that differ from their
+//!   default (`Field`), read and written by typed accessors (`n.props.text()`, `n.props.text_mut()`, `n.props.button()`).
+//!   An absent value reads as its default; a widget of another kind never has it (format 5).
+//!
+//! The catalog below (`widget_props!`) gives each stored field its file name, type, default and serde rule; the
+//! file format is unchanged: a widget's props serialize to the same JSON object as the old common `Props` did, in the
+//! same order, every field written (`storage` then keeps only the kind's own fields that differ from a new widget).
 
 use super::*;
+use serde::de::{Error as _, IgnoredAny, MapAccess, Visitor};
+use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Props {
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub bindings: crate::bindings::Bindings,
-    /// Named shared widget style; zero means independent styling.
-    #[serde(default)]
-    pub widget_theme: u64,
-    pub text: String,
-    pub style: String,
-    pub color: ColorRef,
-    pub fill: ColorRef,
-    pub border_color: ColorRef,
-    pub border_width: f32,
-    pub radius: f32,
-    pub elevation: f32,
-    pub gradient: bool,
-    pub gradient_to: ColorRef,
-    pub width_mode: SizeMode,
-    pub width: f32,
-    pub height_mode: SizeMode,
-    pub height: f32,
-    pub padding: [f32; 4],
-    pub main_axis: MainAxis,
-    pub cross_axis: CrossAxis,
-    pub spacing: f32,
-    pub align: Align9,
-    pub text_align: TextAlignment,
-    pub font_size: f32,
-    pub bold: bool,
-    pub icon: String,
-    pub icon_size: f32,
-    pub image_seed: u32,
-    /// Empty keeps the existing sample placeholder. Otherwise a local asset or HTTP(S) URL.
-    #[serde(default)]
-    pub image_path: String,
-    #[serde(default)]
-    pub image_fit: ImageFit,
-    pub hint: String,
-    pub label: String,
-    pub options: Vec<String>,
-    pub value: f32,
-    pub min: f32,
-    pub max: f32,
-    pub checked: bool,
-    pub obscure: bool,
-    pub columns: u32,
-    pub aspect: f32,
-    pub flex: u32,
-    /// Flexible instead of Expanded when the widget takes a share of its row or column.
-    #[serde(default)]
-    pub flexible: bool,
-    /// The Button's text and style settings beyond the shared ones.
-    #[serde(default)]
-    pub button: Own<ButtonExtras>,
-    /// The Container's settings beyond the shared ones.
-    #[serde(default)]
-    pub container: Own<ContainerExtras>,
-    pub max_lines: u32,
-    pub visible: bool,
-    pub visible_if: String,
-    #[serde(default)]
-    pub responsive_visibility: crate::responsive::Visibility,
-    #[serde(default)]
-    pub opacity: crate::opacity::Opacity,
-    #[serde(default = "super::enforce_custom_widget_dimensions")]
-    pub show_in_builder: bool,
-    pub circular: bool,
-    pub component: u64,
-    #[serde(default)]
-    pub custom_name: String,
-    /// Original custom widget inspector defaults to an explicit size wrapper.
-    #[serde(default = "super::enforce_custom_widget_dimensions")]
-    pub enforce_custom_widget_dimensions: bool,
-    #[serde(default)]
-    pub custom_args: BTreeMap<String, String>,
-    /// Count controller: amount added or removed per tap (template default stepSize = 1).
-    #[serde(default = "super::one")]
-    pub step: f32,
-    /// Count controller: stop at min/max (the template's optional minimum/maximum).
-    #[serde(default)]
-    pub limit: bool,
-    /// Flex "Is Horizontal"; the default proto (FFFlex(), 0xee5540) is vertical.
-    #[serde(default)]
-    pub flex_horizontal: bool,
-    /// Signature "Pen Stroke Width"; zero or less draws at 2.0 (FFSignatureClass 0xb8ca74).
-    #[serde(default)]
-    pub pen_stroke_width: f32,
-    /// Signature "Export Background Color"; the default proto uses white (0xeead3c).
-    #[serde(default = "super::white_color")]
-    pub export_background: ColorRef,
-    /// Text style "italic" (_createFFText 0xeea46c sets it on the RichText span "italics").
-    #[serde(default)]
-    pub italic: bool,
-    /// Text style "underline" (_createFFText 0xeea46c sets it on the RichText span "underline").
-    #[serde(default)]
-    pub underline: bool,
-    /// TabBar settings (FFTabBar); only TabBar nodes use them.
-    #[serde(default)]
-    pub tab_bar: Own<TabBarSettings>,
-    /// Tab "Align Horizontally": the icon sits left of the label instead of above it (0xe23714).
-    #[serde(default)]
-    pub icon_inline: bool,
-    /// Paginated Data Table settings (FFPaginatedDataTable); only those nodes use them.
-    #[serde(default)]
-    pub data_table: Own<DataTableSettings>,
-    /// Shader Wrapper / Shader Fill settings (FFShaderProperties); only those nodes use them.
-    #[serde(default)]
-    pub shader: Own<crate::shaders::ShaderSettings>,
-    /// DataTableHeader "Sortable" (FFDataTableHeaderClass 0xd07194).
-    #[serde(default)]
-    pub sortable: bool,
-    /// Text "Selectable" (FFTextClass.internalPropertyEditors 0xe28730).
-    #[serde(default)]
-    pub selectable: bool,
-    /// Text "Animate Changes" (FFTextStyleAnimation): duration in ms (600 when switched on,
-    /// 0xe29fb8) and the curve, unset by default.
-    #[serde(default)]
-    pub text_animation: Option<TextAnimation>,
-    /// Text "Gradient" (FFTextGradient) and "Auto Size" with "Min Font Size" (TextProperties 0x24bb58c).
-    #[serde(default)]
-    pub text_gradient: Option<TextGradient>,
-    #[serde(default)]
-    pub auto_size: bool,
-    #[serde(default)]
-    pub min_font_size: Option<f32>,
-    /// "Text Overflow Replacement" (FFText_OverflowReplacement); None is Unset.
-    #[serde(default)]
-    pub text_overflow: Option<TextOverflowMode>,
-    /// Text Field "Toggle Hide Password Icon": the eye icon that shows or hides a password.
-    #[serde(default)]
-    pub password_toggle: bool,
-    /// Its "Allow Keyboard Traversal" (FFTextField.passwordIconAllowKeyboardTraversal 0x480dfc);
-    /// unset counts as on (0x480ca4).
-    #[serde(default = "super::enforce_custom_widget_dimensions")]
-    pub password_icon_traversal: bool,
-    /// Slidable List Tile subtitle text style (LABEL_MEDIUM in its default proto 0xee7280).
-    #[serde(default = "super::label_medium")]
-    pub subtitle_style: String,
-    /// PageView settings (FFPageView); only PageView nodes use them.
-    #[serde(default)]
-    pub page_view: Own<PageViewSettings>,
-    /// Carousel settings (FFCarousel); only Carousel nodes use them.
-    #[serde(default)]
-    pub carousel: CarouselSettings,
-    /// Column / Row / Flex scrolling (FFColumn scrollable, primary, scrollPhysics).
-    #[serde(default)]
-    pub scroll: ScrollSettings,
-    /// ListView reordering and Start at End (FFListView); only ListView nodes use them.
-    #[serde(default)]
-    pub list_view: Own<ListViewSettings>,
-    #[serde(default)]
-    pub text_field: Own<TextFieldExtras>,
-    #[serde(default)]
-    pub chips: Own<ChipsExtras>,
-    #[serde(default)]
-    pub form: Own<FormExtras>,
-    /// Switch / Checkbox list tiles (round13/swlt, checkboxlisttile).
-    #[serde(default)]
-    pub list_tile: Own<ListTileExtras>,
-    /// The specialised widgets' settings (widget_specs.rs), as text by key.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub spec: BTreeMap<String, String>,
+/// The catalog: `<tag> <name> <name_mut>: <type> = <default>, <serde>;` in the file's order.
+/// Tags: `common` (a field of every widget), `copy` (a kind's value, read by copy), `inline` (a kind's value, read by
+/// reference), `boxed` (a kind's group, read by reference, kept behind a box). Serde: `req` (required in a whole
+/// widget's JSON, as before), `opt` (the default when missing), `skip_empty` (`opt`, not written when empty).
+macro_rules! widget_props {
+    (@split [$($c:tt)*] [$($o:tt)*] $all:tt) => { widget_props!(@emit [$($c)*] [$($o)*] $all); };
+    (@split [$($c:tt)*] [$($o:tt)*] $all:tt common $n:ident $m:ident : $t:ty = $d:expr, $s:ident; $($rest:tt)*) => {
+        widget_props!(@split [$($c)* {$n $t = $d}] [$($o)*] $all $($rest)*);
+    };
+    (@split [$($c:tt)*] [$($o:tt)*] $all:tt $tag:ident $n:ident $m:ident : $t:ty = $d:expr, $s:ident; $($rest:tt)*) => {
+        widget_props!(@split [$($c)*] [$($o)* {$tag $n $t = $d}] $all $($rest)*);
+    };
+    (@emit [$({$cn:ident $ct:ty = $cd:expr})*] [$({$otag:ident $on:ident $ot:ty = $od:expr})*]
+        [$($tag:ident $n:ident $m:ident : $t:ty = $d:expr, $s:ident;)*]) => {
+        /// A widget's props: the common ones, then its kind's in `own` (module doc).
+        #[derive(Clone)]
+        pub struct WidgetProps {
+            $(pub $cn: $ct,)*
+            /// Its kind's values that differ from their default (an absent one reads as its default).
+            own: Vec<Field>,
+        }
+
+        /// One stored value of a kind's props, named as the field it is.
+        #[allow(non_camel_case_types)]
+        #[derive(Clone, Debug)]
+        enum Field {
+            $($on(widget_props!(@store $otag $ot)),)*
+        }
+
+        impl Field {
+            #[allow(dead_code)]
+            fn name(&self) -> &'static str {
+                match self { $(Field::$on(_) => stringify!($on),)* }
+            }
+            fn is_default(&self) -> bool {
+                match self { $(Field::$on(v) => { let d: $ot = $od; widget_props!(@deref $otag v) == d })* }
+            }
+        }
+
+        impl WidgetProps {
+            $(widget_props!(@accessors $tag $n $m $t, $d);)*
+
+            /// The names of the kind's values it stores (tests: only its kind's, `widgets::own_fields`).
+            #[allow(dead_code)]
+            pub fn stored_names(&self) -> Vec<&'static str> {
+                self.own.iter().map(Field::name).collect()
+            }
+
+            /// Leaves out the stored values that are back to their default.
+            pub fn compact(&mut self) {
+                self.own.retain(|f| !f.is_default());
+                self.own.shrink_to_fit();
+            }
+        }
+
+        impl Default for WidgetProps {
+            fn default() -> Self {
+                WidgetProps { $($cn: $cd,)* own: Vec::new() }
+            }
+        }
+
+        impl PartialEq for WidgetProps {
+            fn eq(&self, other: &Self) -> bool {
+                $(self.$cn == other.$cn &&)* $(self.$on() == other.$on() &&)* true
+            }
+        }
+
+        impl std::fmt::Debug for WidgetProps {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                let mut d = f.debug_struct("Props");
+                $(widget_props!(@debug $tag d self $n);)*
+                d.finish()
+            }
+        }
+
+        impl Serialize for WidgetProps {
+            fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+                let mut st = s.serialize_struct("Props", FIELD_NAMES.len())?;
+                $(widget_props!(@ser $tag $s st self $n);)*
+                st.end()
+            }
+        }
+
+        impl<'de> Deserialize<'de> for WidgetProps {
+            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                struct V;
+                impl<'de> Visitor<'de> for V {
+                    type Value = WidgetProps;
+                    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        f.write_str("struct Props")
+                    }
+                    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<WidgetProps, A::Error> {
+                        let mut out = WidgetProps::default();
+                        let mut seen: Vec<&'static str> = Vec::new();
+                        while let Some(key) = map.next_key::<String>()? {
+                            $(if key == stringify!($n) {
+                                if seen.contains(&stringify!($n)) {
+                                    return Err(A::Error::duplicate_field(stringify!($n)));
+                                }
+                                seen.push(stringify!($n));
+                                widget_props!(@de $tag out map $n $m);
+                                continue;
+                            })*
+                            map.next_value::<IgnoredAny>()?;
+                        }
+                        $(widget_props!(@required $s seen $n);)*
+                        out.compact();
+                        Ok(out)
+                    }
+                }
+                d.deserialize_struct("Props", FIELD_NAMES, V)
+            }
+        }
+
+        /// Every field's name, in the file's order.
+        const FIELD_NAMES: &[&str] = &[$(stringify!($n)),*];
+    };
+
+    (@store boxed $t:ty) => { Box<$t> };
+    (@store $tag:ident $t:ty) => { $t };
+    (@deref boxed $v:ident) => { **$v };
+    (@deref $tag:ident $v:ident) => { *$v };
+
+    (@debug common $d:ident $self:ident $n:ident) => { $d.field(stringify!($n), &$self.$n) };
+    (@debug $tag:ident $d:ident $self:ident $n:ident) => { $d.field(stringify!($n), &$self.$n()) };
+
+    (@ser common skip_empty $st:ident $self:ident $n:ident) => {
+        if $self.$n.is_empty() { $st.skip_field(stringify!($n))?; } else { $st.serialize_field(stringify!($n), &$self.$n)?; }
+    };
+    (@ser common $s:ident $st:ident $self:ident $n:ident) => { $st.serialize_field(stringify!($n), &$self.$n)? };
+    (@ser $tag:ident $s:ident $st:ident $self:ident $n:ident) => { $st.serialize_field(stringify!($n), &$self.$n())? };
+
+    (@de common $out:ident $map:ident $n:ident $m:ident) => { $out.$n = $map.next_value()? };
+    (@de $tag:ident $out:ident $map:ident $n:ident $m:ident) => { *$out.$m() = $map.next_value()? };
+
+    (@required req $seen:ident $n:ident) => {
+        if !$seen.contains(&stringify!($n)) {
+            return Err(A::Error::missing_field(stringify!($n)));
+        }
+    };
+    (@required $s:ident $seen:ident $n:ident) => {};
+
+    (@accessors common $n:ident $m:ident $t:ty, $d:expr) => {};
+    (@accessors copy $n:ident $m:ident $t:ty, $d:expr) => {
+        #[inline]
+        pub fn $n(&self) -> $t {
+            for f in &self.own {
+                if let Field::$n(v) = f { return *v; }
+            }
+            $d
+        }
+        pub fn $m(&mut self) -> &mut $t {
+            let i = match self.own.iter().position(|f| matches!(f, Field::$n(_))) {
+                Some(i) => i,
+                None => { self.own.push(Field::$n($d)); self.own.len() - 1 }
+            };
+            match &mut self.own[i] { Field::$n(v) => v, _ => unreachable!() }
+        }
+    };
+    (@accessors inline $n:ident $m:ident $t:ty, $d:expr) => {
+        #[inline]
+        pub fn $n(&self) -> &$t {
+            for f in &self.own {
+                if let Field::$n(v) = f { return v; }
+            }
+            static DEFAULT: LazyLock<$t> = LazyLock::new(|| $d);
+            &DEFAULT
+        }
+        pub fn $m(&mut self) -> &mut $t {
+            let i = match self.own.iter().position(|f| matches!(f, Field::$n(_))) {
+                Some(i) => i,
+                None => { self.own.push(Field::$n($d)); self.own.len() - 1 }
+            };
+            match &mut self.own[i] { Field::$n(v) => v, _ => unreachable!() }
+        }
+    };
+    (@accessors boxed $n:ident $m:ident $t:ty, $d:expr) => {
+        #[inline]
+        pub fn $n(&self) -> &$t {
+            for f in &self.own {
+                if let Field::$n(v) = f { return v; }
+            }
+            static DEFAULT: LazyLock<$t> = LazyLock::new(|| $d);
+            &DEFAULT
+        }
+        pub fn $m(&mut self) -> &mut $t {
+            let i = match self.own.iter().position(|f| matches!(f, Field::$n(_))) {
+                Some(i) => i,
+                None => { self.own.push(Field::$n(Box::new($d))); self.own.len() - 1 }
+            };
+            match &mut self.own[i] { Field::$n(v) => v, _ => unreachable!() }
+        }
+    };
+    ($($all:tt)*) => { widget_props!(@split [] [] [$($all)*] $($all)*); };
 }
 
-impl Default for Props {
-    fn default() -> Self {
-        Props {
-            bindings: BTreeMap::new(),
-            widget_theme: 0,
-            text: String::new(),
-            style: "Body Medium".into(),
-            color: ColorRef::None,
-            fill: ColorRef::None,
-            border_color: ColorRef::None,
-            border_width: 0.0,
-            radius: 0.0,
-            elevation: 0.0,
-            gradient: false,
-            gradient_to: ColorRef::theme("Secondary"),
-            width_mode: SizeMode::Auto,
-            width: 100.0,
-            height_mode: SizeMode::Auto,
-            height: 100.0,
-            padding: [0.0; 4],
-            main_axis: MainAxis::Start,
-            cross_axis: CrossAxis::Center,
-            spacing: 0.0,
-            align: Align9::CENTER,
-            text_align: TextAlignment::Start,
-            font_size: 0.0,
-            bold: false,
-            icon: "star".into(),
-            icon_size: 24.0,
-            image_seed: 1,
-            image_path: String::new(),
-            image_fit: ImageFit::Cover,
-            hint: String::new(),
-            label: String::new(),
-            options: vec![],
-            value: 0.0,
-            min: 0.0,
-            max: 1.0,
-            checked: false,
-            obscure: false,
-            password_toggle: false,
-            password_icon_traversal: true,
-            columns: 2,
-            aspect: 1.0,
-            flex: 0,
-            flexible: false,
-            button: Own::default(),
-            container: Own::default(),
-            max_lines: 0,
-            visible: true,
-            visible_if: String::new(),
-            responsive_visibility: Default::default(),
-            opacity: Default::default(),
-            show_in_builder: true,
-            circular: false,
-            component: 0,
-            custom_name: String::new(),
-            enforce_custom_widget_dimensions: true,
-            custom_args: BTreeMap::new(),
-            step: 1.0,
-            limit: false,
-            flex_horizontal: false,
-            pen_stroke_width: 0.0,
-            export_background: white_color(),
-            italic: false,
-            underline: false,
-            tab_bar: Own::default(),
-            icon_inline: false,
-            data_table: Own::default(),
-            shader: Own::default(),
-            sortable: false,
-            selectable: false,
-            text_animation: None,
-            text_gradient: None,
-            auto_size: false,
-            min_font_size: None,
-            text_overflow: None,
-            subtitle_style: label_medium(),
-            page_view: Own::default(),
-            carousel: CarouselSettings::default(),
-            scroll: ScrollSettings::default(),
-            list_view: Own::default(),
-            text_field: Own::default(),
-            chips: Own::default(),
-            form: Own::default(),
-            list_tile: Own::default(),
-            spec: BTreeMap::new(),
+widget_props! {
+    common bindings bindings_mut: crate::bindings::Bindings = BTreeMap::new(), skip_empty;
+    // Named shared widget style; zero means independent styling.
+    common widget_theme widget_theme_mut: u64 = 0, opt;
+    inline text text_mut: String = String::new(), req;
+    inline style style_mut: String = "Body Medium".into(), req;
+    inline color color_mut: ColorRef = ColorRef::None, req;
+    inline fill fill_mut: ColorRef = ColorRef::None, req;
+    inline border_color border_color_mut: ColorRef = ColorRef::None, req;
+    copy border_width border_width_mut: f32 = 0.0, req;
+    copy radius radius_mut: f32 = 0.0, req;
+    copy elevation elevation_mut: f32 = 0.0, req;
+    copy gradient gradient_mut: bool = false, req;
+    inline gradient_to gradient_to_mut: ColorRef = ColorRef::theme("Secondary"), req;
+    common width_mode width_mode_mut: SizeMode = SizeMode::Auto, req;
+    common width width_mut: f32 = 100.0, req;
+    common height_mode height_mode_mut: SizeMode = SizeMode::Auto, req;
+    common height height_mut: f32 = 100.0, req;
+    common padding padding_mut: [f32; 4] = [0.0; 4], req;
+    copy main_axis main_axis_mut: MainAxis = MainAxis::Start, req;
+    copy cross_axis cross_axis_mut: CrossAxis = CrossAxis::Center, req;
+    copy spacing spacing_mut: f32 = 0.0, req;
+    copy align align_mut: Align9 = Align9::CENTER, req;
+    copy text_align text_align_mut: TextAlignment = TextAlignment::Start, req;
+    copy font_size font_size_mut: f32 = 0.0, req;
+    copy bold bold_mut: bool = false, req;
+    inline icon icon_mut: String = "star".into(), req;
+    copy icon_size icon_size_mut: f32 = 24.0, req;
+    copy image_seed image_seed_mut: u32 = 1, req;
+    // Empty keeps the existing sample placeholder. Otherwise a local asset or HTTP(S) URL.
+    inline image_path image_path_mut: String = String::new(), opt;
+    copy image_fit image_fit_mut: ImageFit = ImageFit::Cover, opt;
+    inline hint hint_mut: String = String::new(), req;
+    inline label label_mut: String = String::new(), req;
+    inline options options_mut: Vec<String> = Vec::new(), req;
+    copy value value_mut: f32 = 0.0, req;
+    copy min min_mut: f32 = 0.0, req;
+    copy max max_mut: f32 = 1.0, req;
+    copy checked checked_mut: bool = false, req;
+    copy obscure obscure_mut: bool = false, req;
+    copy columns columns_mut: u32 = 2, req;
+    copy aspect aspect_mut: f32 = 1.0, req;
+    common flex flex_mut: u32 = 0, req;
+    // Flexible instead of Expanded when the widget takes a share of its row or column.
+    common flexible flexible_mut: bool = false, opt;
+    // The Button's text and style settings beyond the shared ones.
+    boxed button button_mut: ButtonExtras = ButtonExtras::default(), opt;
+    // The Container's settings beyond the shared ones.
+    boxed container container_mut: ContainerExtras = ContainerExtras::default(), opt;
+    copy max_lines max_lines_mut: u32 = 0, req;
+    common visible visible_mut: bool = true, req;
+    common visible_if visible_if_mut: String = String::new(), req;
+    common responsive_visibility responsive_visibility_mut: crate::responsive::Visibility = Default::default(), opt;
+    common opacity opacity_mut: crate::opacity::Opacity = Default::default(), opt;
+    common show_in_builder show_in_builder_mut: bool = true, opt;
+    copy circular circular_mut: bool = false, req;
+    copy component component_mut: u64 = 0, req;
+    inline custom_name custom_name_mut: String = String::new(), opt;
+    // Original custom widget inspector defaults to an explicit size wrapper.
+    copy enforce_custom_widget_dimensions enforce_custom_widget_dimensions_mut: bool = true, opt;
+    inline custom_args custom_args_mut: BTreeMap<String, String> = BTreeMap::new(), opt;
+    // Count controller: amount added or removed per tap (template default stepSize = 1).
+    copy step step_mut: f32 = 1.0, opt;
+    // Count controller: stop at min/max (the template's optional minimum/maximum).
+    copy limit limit_mut: bool = false, opt;
+    // Flex "Is Horizontal"; the default proto (FFFlex(), 0xee5540) is vertical.
+    copy flex_horizontal flex_horizontal_mut: bool = false, opt;
+    // Signature "Pen Stroke Width"; zero or less draws at 2.0 (FFSignatureClass 0xb8ca74).
+    copy pen_stroke_width pen_stroke_width_mut: f32 = 0.0, opt;
+    // Signature "Export Background Color"; the default proto uses white (0xeead3c).
+    inline export_background export_background_mut: ColorRef = super::white_color(), opt;
+    // Text style "italic" / "underline" (_createFFText 0xeea46c sets them on the RichText span).
+    copy italic italic_mut: bool = false, opt;
+    copy underline underline_mut: bool = false, opt;
+    // TabBar settings (FFTabBar); only TabBar nodes use them.
+    boxed tab_bar tab_bar_mut: TabBarSettings = TabBarSettings::default(), opt;
+    // Tab "Align Horizontally": the icon sits left of the label instead of above it (0xe23714).
+    copy icon_inline icon_inline_mut: bool = false, opt;
+    // Paginated Data Table settings (FFPaginatedDataTable); only those nodes use them.
+    boxed data_table data_table_mut: DataTableSettings = DataTableSettings::default(), opt;
+    // Shader Wrapper / Shader Fill settings (FFShaderProperties); only those nodes use them.
+    boxed shader shader_mut: crate::shaders::ShaderSettings = Default::default(), opt;
+    // DataTableHeader "Sortable" (FFDataTableHeaderClass 0xd07194).
+    copy sortable sortable_mut: bool = false, opt;
+    // Text "Selectable" (FFTextClass.internalPropertyEditors 0xe28730).
+    copy selectable selectable_mut: bool = false, opt;
+    // Text "Animate Changes" (FFTextStyleAnimation): duration in ms (600 when switched on, 0xe29fb8) and the curve.
+    boxed text_animation text_animation_mut: Option<TextAnimation> = None, opt;
+    // Text "Gradient" (FFTextGradient) and "Auto Size" with "Min Font Size" (TextProperties 0x24bb58c).
+    boxed text_gradient text_gradient_mut: Option<TextGradient> = None, opt;
+    copy auto_size auto_size_mut: bool = false, opt;
+    copy min_font_size min_font_size_mut: Option<f32> = None, opt;
+    // "Text Overflow Replacement" (FFText_OverflowReplacement); None is Unset.
+    copy text_overflow text_overflow_mut: Option<TextOverflowMode> = None, opt;
+    // Text Field "Toggle Hide Password Icon": the eye icon that shows or hides a password.
+    copy password_toggle password_toggle_mut: bool = false, opt;
+    // Its "Allow Keyboard Traversal" (FFTextField.passwordIconAllowKeyboardTraversal 0x480dfc); unset counts as on.
+    copy password_icon_traversal password_icon_traversal_mut: bool = true, opt;
+    // Slidable List Tile subtitle text style (LABEL_MEDIUM in its default proto 0xee7280).
+    inline subtitle_style subtitle_style_mut: String = super::label_medium(), opt;
+    // PageView settings (FFPageView); only PageView nodes use them.
+    boxed page_view page_view_mut: PageViewSettings = PageViewSettings::default(), opt;
+    // Carousel settings (FFCarousel); only Carousel nodes use them.
+    boxed carousel carousel_mut: CarouselSettings = CarouselSettings::default(), opt;
+    // Column / Row / Flex scrolling (FFColumn scrollable, primary, scrollPhysics).
+    boxed scroll scroll_mut: ScrollSettings = ScrollSettings::default(), opt;
+    // ListView reordering and Start at End (FFListView); only ListView nodes use them.
+    boxed list_view list_view_mut: ListViewSettings = ListViewSettings::default(), opt;
+    boxed text_field text_field_mut: TextFieldExtras = TextFieldExtras::default(), opt;
+    boxed chips chips_mut: ChipsExtras = ChipsExtras::default(), opt;
+    boxed form form_mut: FormExtras = FormExtras::default(), opt;
+    // Switch / Checkbox list tiles (round13/swlt, checkboxlisttile).
+    boxed list_tile list_tile_mut: ListTileExtras = ListTileExtras::default(), opt;
+    // The specialised widgets' settings (widget_specs.rs), as text by key.
+    common spec spec_mut: BTreeMap<String, String> = BTreeMap::new(), skip_empty;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The top-level keys of a JSON object, in the order they are written.
+    fn keys_in_order(text: &str) -> Vec<String> {
+        struct Keys;
+        impl<'de> Visitor<'de> for Keys {
+            type Value = Vec<String>;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("an object")
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Vec<String>, A::Error> {
+                let mut out = vec![];
+                while let Some(k) = map.next_key::<String>()? {
+                    map.next_value::<IgnoredAny>()?;
+                    out.push(k);
+                }
+                Ok(out)
+            }
+        }
+        serde::Deserializer::deserialize_map(&mut serde_json::Deserializer::from_str(text), Keys).unwrap()
+    }
+
+    fn widgets_of_test_projects() -> Vec<Node> {
+        fn walk(n: &Node, out: &mut Vec<Node>) {
+            out.push(n.clone());
+            n.children.iter().for_each(|c| walk(c, out));
+        }
+        let mut out: Vec<Node> = crate::widgets::ALL.iter().map(|s| Node::new(s.kind)).collect();
+        for dir in ["golden/projects", "golden/format2", "golden/format3", "golden/format4", "golden/format5"] {
+            let Ok(entries) = std::fs::read_dir(dir) else { continue };
+            for f in entries.flatten().map(|e| e.path()).filter(|f| f.extension().is_some_and(|x| x == "json")) {
+                let Ok(p) = crate::model::project_from_json(&std::fs::read_to_string(&f).unwrap()) else { continue };
+                p.pages.iter().map(|pg| &pg.root).chain(p.components.iter().map(|c| &c.root)).for_each(|r| walk(r, &mut out));
+            }
+        }
+        out
+    }
+
+    /// A widget's props are written as the old common `Props` wrote them: every field, in the catalog's order (the
+    /// bindings and the spec table only when not empty), and read back as the same props.
+    #[test]
+    fn props_write_every_field_in_order_and_read_back() {
+        for n in widgets_of_test_projects() {
+            let text = serde_json::to_string(&n.props).unwrap();
+            let expected: Vec<&str> = FIELD_NAMES.iter().copied()
+                .filter(|k| !(*k == "bindings" && n.props.bindings.is_empty() || *k == "spec" && n.props.spec.is_empty())).collect();
+            assert_eq!(keys_in_order(&text), expected, "{:?} #{}", n.kind, n.id);
+            let back: WidgetProps = serde_json::from_str(&text).unwrap();
+            assert!(back == n.props, "{:?} #{}", n.kind, n.id);
+            assert_eq!(format!("{back:?}"), format!("{:?}", n.props));
         }
     }
-}
 
-// Typed accessors of the kind-specific props (transitional: backed by the fields until the store replaces them).
-#[allow(dead_code)]
-impl Props {
-    #[inline] pub fn text(&self) -> &String { &self.text }
-    #[inline] pub fn text_mut(&mut self) -> &mut String { &mut self.text }
-    #[inline] pub fn style(&self) -> &String { &self.style }
-    #[inline] pub fn style_mut(&mut self) -> &mut String { &mut self.style }
-    #[inline] pub fn color(&self) -> &ColorRef { &self.color }
-    #[inline] pub fn color_mut(&mut self) -> &mut ColorRef { &mut self.color }
-    #[inline] pub fn fill(&self) -> &ColorRef { &self.fill }
-    #[inline] pub fn fill_mut(&mut self) -> &mut ColorRef { &mut self.fill }
-    #[inline] pub fn border_color(&self) -> &ColorRef { &self.border_color }
-    #[inline] pub fn border_color_mut(&mut self) -> &mut ColorRef { &mut self.border_color }
-    #[inline] pub fn border_width(&self) -> f32 { self.border_width }
-    #[inline] pub fn border_width_mut(&mut self) -> &mut f32 { &mut self.border_width }
-    #[inline] pub fn radius(&self) -> f32 { self.radius }
-    #[inline] pub fn radius_mut(&mut self) -> &mut f32 { &mut self.radius }
-    #[inline] pub fn elevation(&self) -> f32 { self.elevation }
-    #[inline] pub fn elevation_mut(&mut self) -> &mut f32 { &mut self.elevation }
-    #[inline] pub fn gradient(&self) -> bool { self.gradient }
-    #[inline] pub fn gradient_mut(&mut self) -> &mut bool { &mut self.gradient }
-    #[inline] pub fn gradient_to(&self) -> &ColorRef { &self.gradient_to }
-    #[inline] pub fn gradient_to_mut(&mut self) -> &mut ColorRef { &mut self.gradient_to }
-    #[inline] pub fn main_axis(&self) -> MainAxis { self.main_axis }
-    #[inline] pub fn main_axis_mut(&mut self) -> &mut MainAxis { &mut self.main_axis }
-    #[inline] pub fn cross_axis(&self) -> CrossAxis { self.cross_axis }
-    #[inline] pub fn cross_axis_mut(&mut self) -> &mut CrossAxis { &mut self.cross_axis }
-    #[inline] pub fn spacing(&self) -> f32 { self.spacing }
-    #[inline] pub fn spacing_mut(&mut self) -> &mut f32 { &mut self.spacing }
-    #[inline] pub fn align(&self) -> Align9 { self.align }
-    #[inline] pub fn align_mut(&mut self) -> &mut Align9 { &mut self.align }
-    #[inline] pub fn text_align(&self) -> TextAlignment { self.text_align }
-    #[inline] pub fn text_align_mut(&mut self) -> &mut TextAlignment { &mut self.text_align }
-    #[inline] pub fn font_size(&self) -> f32 { self.font_size }
-    #[inline] pub fn font_size_mut(&mut self) -> &mut f32 { &mut self.font_size }
-    #[inline] pub fn bold(&self) -> bool { self.bold }
-    #[inline] pub fn bold_mut(&mut self) -> &mut bool { &mut self.bold }
-    #[inline] pub fn icon(&self) -> &String { &self.icon }
-    #[inline] pub fn icon_mut(&mut self) -> &mut String { &mut self.icon }
-    #[inline] pub fn icon_size(&self) -> f32 { self.icon_size }
-    #[inline] pub fn icon_size_mut(&mut self) -> &mut f32 { &mut self.icon_size }
-    #[inline] pub fn image_seed(&self) -> u32 { self.image_seed }
-    #[inline] pub fn image_seed_mut(&mut self) -> &mut u32 { &mut self.image_seed }
-    #[inline] pub fn image_path(&self) -> &String { &self.image_path }
-    #[inline] pub fn image_path_mut(&mut self) -> &mut String { &mut self.image_path }
-    #[inline] pub fn image_fit(&self) -> ImageFit { self.image_fit }
-    #[inline] pub fn image_fit_mut(&mut self) -> &mut ImageFit { &mut self.image_fit }
-    #[inline] pub fn hint(&self) -> &String { &self.hint }
-    #[inline] pub fn hint_mut(&mut self) -> &mut String { &mut self.hint }
-    #[inline] pub fn label(&self) -> &String { &self.label }
-    #[inline] pub fn label_mut(&mut self) -> &mut String { &mut self.label }
-    #[inline] pub fn options(&self) -> &Vec<String> { &self.options }
-    #[inline] pub fn options_mut(&mut self) -> &mut Vec<String> { &mut self.options }
-    #[inline] pub fn value(&self) -> f32 { self.value }
-    #[inline] pub fn value_mut(&mut self) -> &mut f32 { &mut self.value }
-    #[inline] pub fn min(&self) -> f32 { self.min }
-    #[inline] pub fn min_mut(&mut self) -> &mut f32 { &mut self.min }
-    #[inline] pub fn max(&self) -> f32 { self.max }
-    #[inline] pub fn max_mut(&mut self) -> &mut f32 { &mut self.max }
-    #[inline] pub fn checked(&self) -> bool { self.checked }
-    #[inline] pub fn checked_mut(&mut self) -> &mut bool { &mut self.checked }
-    #[inline] pub fn obscure(&self) -> bool { self.obscure }
-    #[inline] pub fn obscure_mut(&mut self) -> &mut bool { &mut self.obscure }
-    #[inline] pub fn columns(&self) -> u32 { self.columns }
-    #[inline] pub fn columns_mut(&mut self) -> &mut u32 { &mut self.columns }
-    #[inline] pub fn aspect(&self) -> f32 { self.aspect }
-    #[inline] pub fn aspect_mut(&mut self) -> &mut f32 { &mut self.aspect }
-    #[inline] pub fn button(&self) -> &ButtonExtras { &self.button }
-    #[inline] pub fn button_mut(&mut self) -> &mut ButtonExtras { &mut self.button }
-    #[inline] pub fn container(&self) -> &ContainerExtras { &self.container }
-    #[inline] pub fn container_mut(&mut self) -> &mut ContainerExtras { &mut self.container }
-    #[inline] pub fn max_lines(&self) -> u32 { self.max_lines }
-    #[inline] pub fn max_lines_mut(&mut self) -> &mut u32 { &mut self.max_lines }
-    #[inline] pub fn circular(&self) -> bool { self.circular }
-    #[inline] pub fn circular_mut(&mut self) -> &mut bool { &mut self.circular }
-    #[inline] pub fn component(&self) -> u64 { self.component }
-    #[inline] pub fn component_mut(&mut self) -> &mut u64 { &mut self.component }
-    #[inline] pub fn custom_name(&self) -> &String { &self.custom_name }
-    #[inline] pub fn custom_name_mut(&mut self) -> &mut String { &mut self.custom_name }
-    #[inline] pub fn enforce_custom_widget_dimensions(&self) -> bool { self.enforce_custom_widget_dimensions }
-    #[inline] pub fn enforce_custom_widget_dimensions_mut(&mut self) -> &mut bool { &mut self.enforce_custom_widget_dimensions }
-    #[inline] pub fn custom_args(&self) -> &BTreeMap<String, String> { &self.custom_args }
-    #[inline] pub fn custom_args_mut(&mut self) -> &mut BTreeMap<String, String> { &mut self.custom_args }
-    #[inline] pub fn step(&self) -> f32 { self.step }
-    #[inline] pub fn step_mut(&mut self) -> &mut f32 { &mut self.step }
-    #[inline] pub fn limit(&self) -> bool { self.limit }
-    #[inline] pub fn limit_mut(&mut self) -> &mut bool { &mut self.limit }
-    #[inline] pub fn flex_horizontal(&self) -> bool { self.flex_horizontal }
-    #[inline] pub fn flex_horizontal_mut(&mut self) -> &mut bool { &mut self.flex_horizontal }
-    #[inline] pub fn pen_stroke_width(&self) -> f32 { self.pen_stroke_width }
-    #[inline] pub fn pen_stroke_width_mut(&mut self) -> &mut f32 { &mut self.pen_stroke_width }
-    #[inline] pub fn export_background(&self) -> &ColorRef { &self.export_background }
-    #[inline] pub fn export_background_mut(&mut self) -> &mut ColorRef { &mut self.export_background }
-    #[inline] pub fn italic(&self) -> bool { self.italic }
-    #[inline] pub fn italic_mut(&mut self) -> &mut bool { &mut self.italic }
-    #[inline] pub fn underline(&self) -> bool { self.underline }
-    #[inline] pub fn underline_mut(&mut self) -> &mut bool { &mut self.underline }
-    #[inline] pub fn tab_bar(&self) -> &TabBarSettings { &self.tab_bar }
-    #[inline] pub fn tab_bar_mut(&mut self) -> &mut TabBarSettings { &mut self.tab_bar }
-    #[inline] pub fn icon_inline(&self) -> bool { self.icon_inline }
-    #[inline] pub fn icon_inline_mut(&mut self) -> &mut bool { &mut self.icon_inline }
-    #[inline] pub fn data_table(&self) -> &DataTableSettings { &self.data_table }
-    #[inline] pub fn data_table_mut(&mut self) -> &mut DataTableSettings { &mut self.data_table }
-    #[inline] pub fn shader(&self) -> &crate::shaders::ShaderSettings { &self.shader }
-    #[inline] pub fn shader_mut(&mut self) -> &mut crate::shaders::ShaderSettings { &mut self.shader }
-    #[inline] pub fn sortable(&self) -> bool { self.sortable }
-    #[inline] pub fn sortable_mut(&mut self) -> &mut bool { &mut self.sortable }
-    #[inline] pub fn selectable(&self) -> bool { self.selectable }
-    #[inline] pub fn selectable_mut(&mut self) -> &mut bool { &mut self.selectable }
-    #[inline] pub fn text_animation(&self) -> &Option<TextAnimation> { &self.text_animation }
-    #[inline] pub fn text_animation_mut(&mut self) -> &mut Option<TextAnimation> { &mut self.text_animation }
-    #[inline] pub fn text_gradient(&self) -> &Option<TextGradient> { &self.text_gradient }
-    #[inline] pub fn text_gradient_mut(&mut self) -> &mut Option<TextGradient> { &mut self.text_gradient }
-    #[inline] pub fn auto_size(&self) -> bool { self.auto_size }
-    #[inline] pub fn auto_size_mut(&mut self) -> &mut bool { &mut self.auto_size }
-    #[inline] pub fn min_font_size(&self) -> Option<f32> { self.min_font_size }
-    #[inline] pub fn min_font_size_mut(&mut self) -> &mut Option<f32> { &mut self.min_font_size }
-    #[inline] pub fn text_overflow(&self) -> Option<TextOverflowMode> { self.text_overflow }
-    #[inline] pub fn text_overflow_mut(&mut self) -> &mut Option<TextOverflowMode> { &mut self.text_overflow }
-    #[inline] pub fn password_toggle(&self) -> bool { self.password_toggle }
-    #[inline] pub fn password_toggle_mut(&mut self) -> &mut bool { &mut self.password_toggle }
-    #[inline] pub fn password_icon_traversal(&self) -> bool { self.password_icon_traversal }
-    #[inline] pub fn password_icon_traversal_mut(&mut self) -> &mut bool { &mut self.password_icon_traversal }
-    #[inline] pub fn subtitle_style(&self) -> &String { &self.subtitle_style }
-    #[inline] pub fn subtitle_style_mut(&mut self) -> &mut String { &mut self.subtitle_style }
-    #[inline] pub fn page_view(&self) -> &PageViewSettings { &self.page_view }
-    #[inline] pub fn page_view_mut(&mut self) -> &mut PageViewSettings { &mut self.page_view }
-    #[inline] pub fn carousel(&self) -> &CarouselSettings { &self.carousel }
-    #[inline] pub fn carousel_mut(&mut self) -> &mut CarouselSettings { &mut self.carousel }
-    #[inline] pub fn scroll(&self) -> &ScrollSettings { &self.scroll }
-    #[inline] pub fn scroll_mut(&mut self) -> &mut ScrollSettings { &mut self.scroll }
-    #[inline] pub fn list_view(&self) -> &ListViewSettings { &self.list_view }
-    #[inline] pub fn list_view_mut(&mut self) -> &mut ListViewSettings { &mut self.list_view }
-    #[inline] pub fn text_field(&self) -> &TextFieldExtras { &self.text_field }
-    #[inline] pub fn text_field_mut(&mut self) -> &mut TextFieldExtras { &mut self.text_field }
-    #[inline] pub fn chips(&self) -> &ChipsExtras { &self.chips }
-    #[inline] pub fn chips_mut(&mut self) -> &mut ChipsExtras { &mut self.chips }
-    #[inline] pub fn form(&self) -> &FormExtras { &self.form }
-    #[inline] pub fn form_mut(&mut self) -> &mut FormExtras { &mut self.form }
-    #[inline] pub fn list_tile(&self) -> &ListTileExtras { &self.list_tile }
-    #[inline] pub fn list_tile_mut(&mut self) -> &mut ListTileExtras { &mut self.list_tile }
+    /// Read from a file (or new), a widget stores only its kind's values that differ from their defaults.
+    #[test]
+    fn widgets_store_only_values_that_differ_from_their_defaults() {
+        let default = serde_json::to_value(WidgetProps::default()).unwrap();
+        for n in widgets_of_test_projects() {
+            let props = serde_json::to_value(&n.props).unwrap();
+            for name in n.props.stored_names() {
+                assert_ne!(props[name], default[name], "{:?} #{} stores {name} at its default", n.kind, n.id);
+            }
+            let read: WidgetProps = serde_json::from_value(props.clone()).unwrap();
+            let stored = |p: &WidgetProps| { let mut v = p.stored_names(); v.sort(); v };
+            let common = |k: &str| k == "spec" || crate::widgets::COMMON_FIELDS.contains(&k);
+            let mut differing: Vec<&str> = FIELD_NAMES.iter().copied().filter(|k| !common(k) && props[*k] != default[*k]).collect();
+            differing.sort();
+            assert_eq!(stored(&read), differing, "{:?} #{}", n.kind, n.id);
+        }
+    }
 
-    /// The names of the kind's values it keeps apart from the common ones (tests: only its kind's,
-    /// `widgets::own_fields`): the groups allocated.
-    #[cfg(test)]
-    pub fn stored_names(&self) -> Vec<&'static str> {
-        [("form", self.form.is_set()), ("chips", self.chips.is_set()), ("data_table", self.data_table.is_set()),
-            ("tab_bar", self.tab_bar.is_set()), ("list_tile", self.list_tile.is_set()), ("shader", self.shader.is_set()),
-            ("button", self.button.is_set()), ("text_field", self.text_field.is_set()), ("list_view", self.list_view.is_set()),
-            ("page_view", self.page_view.is_set()), ("container", self.container.is_set())]
-            .into_iter().filter(|(_, set)| *set).map(|(g, _)| g).collect()
+    /// An absent value reads as its default; written, it is stored; set back to its default, `compact` leaves it out.
+    #[test]
+    fn absent_values_read_as_their_defaults() {
+        let mut p = WidgetProps::default();
+        assert_eq!((p.style().as_str(), p.icon().as_str(), p.max(), p.columns(), p.password_icon_traversal()), ("Body Medium", "star", 1.0, 2, true));
+        assert_eq!(*p.export_background(), ColorRef::Custom([255, 255, 255, 255]));
+        assert!(p.stored_names().is_empty());
+        *p.text_mut() = "Hello".into();
+        p.button_mut().font_weight = 700;
+        *p.font_size_mut() = 0.0;
+        assert_eq!(p.stored_names(), ["text", "button", "font_size"]);
+        assert_eq!((p.text().as_str(), p.button().font_weight), ("Hello", 700));
+        p.button_mut().font_weight = ButtonExtras::default().font_weight;
+        p.compact();
+        assert_eq!(p.stored_names(), ["text"]);
+        assert!(p == serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap());
+    }
+
+    /// Reading keeps the old struct's rules: a whole widget's JSON must give its required fields, a field given twice
+    /// is refused, an unknown one is left out.
+    #[test]
+    fn reading_keeps_the_rules_of_the_old_struct() {
+        let mut v = serde_json::to_value(WidgetProps::default()).unwrap();
+        v.as_object_mut().unwrap().remove("text");
+        let e = serde_json::from_value::<WidgetProps>(v.clone()).unwrap_err().to_string();
+        assert!(e.contains("missing field `text`"), "{e}");
+        v["text"] = json!("a");
+        v["unknown"] = json!(1);
+        v.as_object_mut().unwrap().remove("custom_name");
+        let p: WidgetProps = serde_json::from_value(v).unwrap();
+        assert_eq!((p.text().as_str(), p.custom_name().as_str()), ("a", ""));
+        let text = serde_json::to_string(&p).unwrap();
+        let twice = text.replacen("\"text\":\"a\"", "\"text\":\"a\",\"text\":\"b\"", 1);
+        let e = serde_json::from_str::<WidgetProps>(&twice).unwrap_err().to_string();
+        assert!(e.contains("duplicate field `text`"), "{e}");
+        let e = serde_json::from_value::<WidgetProps>(json!("a")).unwrap_err().to_string();
+        assert!(e.contains("expected struct Props"), "{e}");
     }
 }

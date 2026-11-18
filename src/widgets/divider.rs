@@ -5,7 +5,7 @@ use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, spec_prop, PropSpec, PropType, SpecValue, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node, Project, Props, VarType};
+use crate::model::{Kind, Node, Project, WidgetProps, VarType};
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -45,7 +45,7 @@ pub(super) const LINE_STYLE_PROP: PropSpec = spec_prop!("lineStyle", "Line Style
     "line_style", None, "null: solid; another style writes the styled_divider package's StyledDivider");
 
 /// The line's DividerLineStyle name ("solid" while unset or unknown).
-pub(super) fn line_style_name(p: &Props) -> &'static str {
+pub(super) fn line_style_name(p: &WidgetProps) -> &'static str {
     p.spec.get("line_style").and_then(|l| LINE_STYLES.iter().find(|(label, _)| label == l)).map_or("solid", |(_, name)| *name)
 }
 
@@ -57,7 +57,7 @@ pub fn uses_styled_divider(project: &Project) -> bool {
 
 /// The dashes and gaps of a line that isn't solid, in logical pixels: styled_divider's `_dashPattern` (1.0.6,
 /// styled_divider.dart:335): units of the thickness (at least 1), rounded; dotted 1 1, dashed 5 2, dash-dotted 3 1 1 1.
-pub fn dash_pattern(p: &Props) -> Option<Vec<f32>> {
+pub fn dash_pattern(p: &WidgetProps) -> Option<Vec<f32>> {
     let units: &[f32] = match line_style_name(p) {
         "dotted" => &[1.0, 1.0],
         "dashed" => &[5.0, 2.0],
@@ -116,7 +116,7 @@ pub(super) fn line_box(cx: &mut crate::layout::BuildCx, n: &Node, horizontal: bo
 }
 
 /// `name` for a solid line, else the styled_divider package's `styled` with its lineStyle (written last).
-pub(super) fn styled(p: &Props, name: &str, styled: &str, args: impl FnOnce(Call) -> Call) -> Call {
+pub(super) fn styled(p: &WidgetProps, name: &str, styled: &str, args: impl FnOnce(Call) -> Call) -> Call {
     match line_style_name(p) {
         "solid" => args(Call::new(name)),
         style => args(Call::new(styled)).arg("lineStyle", format!("DividerLineStyle.{style}")).import(STYLED_IMPORT),

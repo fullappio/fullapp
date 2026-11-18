@@ -438,7 +438,7 @@ fn video_controls(r: &Renderer, rect: Rect, playing: bool, progress: f32, speed:
 
 /// The Video Player's source: its Path (the original's sample video for a new one), an asset
 /// imported from a project, or the legacy label.
-fn video_source(p: &Props) -> String {
+fn video_source(p: &WidgetProps) -> String {
     if p.spec.contains_key("path") { crate::widget_specs::text(p, Kind::VideoPlayer, "path") }
     else if (p.label().starts_with("http") || std::path::Path::new(p.label()).exists()) && !p.label().contains("example.com") { p.label().clone() }
     else { crate::widget_specs::text(p, Kind::VideoPlayer, "path") }

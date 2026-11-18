@@ -6,7 +6,7 @@ use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{choice_from, choice_value, color_from, color_value, from, list_tile, toggle, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, Props, VarType};
+use crate::model::{ColorRef, Kind, Node, WidgetProps, VarType};
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -143,7 +143,7 @@ fn check_radius(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
 
 /// The box's corners (top left, top right, bottom left, bottom right): spec "check_radii" when they differ, else
 /// Border Radius (`form.check_radius`) on each.
-fn check_corners(p: &Props) -> [f32; 4] {
+fn check_corners(p: &WidgetProps) -> [f32; 4] {
     p.spec.get("check_radii").and_then(|s| {
         let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
@@ -151,7 +151,7 @@ fn check_corners(p: &Props) -> [f32; 4] {
 }
 
 /// Keep the corners: Border Radius the top left one, spec "check_radii" all four while they differ.
-fn set_check_corners(p: &mut Props, r: [f32; 4]) {
+fn set_check_corners(p: &mut WidgetProps, r: [f32; 4]) {
     p.form_mut().check_radius = r[0];
     if r.iter().all(|v| *v == r[0]) { p.spec.remove("check_radii"); } else { p.spec.insert("check_radii".into(), format!("{},{},{},{}", r[0], r[1], r[2], r[3])); }
 }

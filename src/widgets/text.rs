@@ -5,14 +5,14 @@ use super::panel::{Cell, Editor, PanelCtx, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::{color, style, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Node, Project, Props, TextAlignment, TextOverflowMode, VarType};
+use crate::model::{ColorRef, Node, Project, WidgetProps, TextAlignment, TextOverflowMode, VarType};
 use serde_json::json;
 
 pub(super) const ALIGNS: &[&str] = &["start", "center", "end", "justify"];
 
 /// The text block's Text Align and Text Overflow Replacement as a Text's arguments (`textAlign`, `overflow`), each only
 /// when set, as the Text arm writes them: the Timer's, ProgressBar's, Tooltip's and AudioPlayer's text.
-pub(super) fn align_overflow(p: &Props) -> Vec<(&'static str, String)> {
+pub(super) fn align_overflow(p: &WidgetProps) -> Vec<(&'static str, String)> {
     let mut args = vec![];
     if p.text_align() != TextAlignment::Start {
         args.push(("textAlign", format!("TextAlign.{}", match p.text_align() { TextAlignment::Center => "center", TextAlignment::Justify => "justify", _ => "end" })));
@@ -22,7 +22,7 @@ pub(super) fn align_overflow(p: &Props) -> Vec<(&'static str, String)> {
 }
 
 /// `, textAlign: …, overflow: …` (each only when set) to close a `Text(…` written on one line.
-pub(super) fn align_overflow_tail(p: &Props) -> String {
+pub(super) fn align_overflow_tail(p: &WidgetProps) -> String {
     align_overflow(p).into_iter().map(|(name, value)| format!(", {name}: {value}")).collect()
 }
 pub(super) const OVERFLOWS: &[&str] = &["clip", "ellipsis", "fade", "visible"];
@@ -42,7 +42,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
     build: Some(build),
 };
 
-fn no_gradient(p: &Props) -> bool { p.text_gradient().is_none() }
+fn no_gradient(p: &WidgetProps) -> bool { p.text_gradient().is_none() }
 
 /// The rows of the text block Text shares with TextField (crate::widgets::text_field): Theme Text Style, Font Family,
 /// Font Weight | Styling, Font Size ⚙ | Text Color ⚙ (an unset size shows the style's), Line Height ⚙ | Letter

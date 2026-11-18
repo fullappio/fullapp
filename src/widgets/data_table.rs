@@ -23,7 +23,7 @@ use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::app::{FlowApp, MUTED};
 use crate::codegen::{color, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, DataTableSettings, Kind, Node, Props, SizeMode};
+use crate::model::{ColorRef, DataTableSettings, Kind, Node, WidgetProps, SizeMode};
 use crate::right::{color_chip, color_field, corner_radius_editor, number_box, row, size_cell, switch_line, toggle, value_box};
 use egui::{vec2, RichText, Ui};
 use serde_json::{json, Value};
@@ -76,7 +76,7 @@ pub static DATA_TABLE: WidgetSpec = WidgetSpec {
 /// A size of the table (`data_table.<key>` with its unit in spec "<key>_unit") as the agent reads it: null while
 /// unset, a number in px, "<n>%" of the screen, "infinity"; the panel's PX | % switch is kept with no size ("%") and
 /// with ∞ ("infinity%").
-fn size_value(p: &Props, value: Option<f32>, key: &str) -> Value {
+fn size_value(p: &WidgetProps, value: Option<f32>, key: &str) -> Value {
     let percent = if p.spec.get(&format!("{key}_unit")).is_some_and(|u| u == "%") { "%" } else { "" };
     match value {
         None if percent.is_empty() => Value::Null,
@@ -88,7 +88,7 @@ fn size_value(p: &Props, value: Option<f32>, key: &str) -> Value {
 }
 
 /// A size of the table from the agent's value (`size_value`'s forms).
-fn set_size_value(p: &mut Props, key: &str, name: &str, v: Value) -> Result<Option<f32>, String> {
+fn set_size_value(p: &mut WidgetProps, key: &str, name: &str, v: Value) -> Result<Option<f32>, String> {
     let wrong = || format!("\"{name}\" can't be {v}: write a number, \"<n>%\", \"infinity\" or null");
     let (value, percent) = match &v {
         Value::Null => (None, false),

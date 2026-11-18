@@ -73,11 +73,11 @@ static PROPS: [PropSpec; 23] = [
 ];
 
 /// The diameter with its unit (spec "diameter_unit"), as the agent reads it: a number, or "<n>%" of the screen width.
-fn diameter_value(p: &crate::model::Props) -> Value {
+fn diameter_value(p: &crate::model::WidgetProps) -> Value {
     if p.spec.get("diameter_unit").is_some_and(|u| u == "%") { json!(format!("{}%", p.form().diameter)) } else { json!(p.form().diameter) }
 }
 
-fn set_diameter(p: &mut crate::model::Props, v: Value) -> Result<(), String> {
+fn set_diameter(p: &mut crate::model::WidgetProps, v: Value) -> Result<(), String> {
     let (value, percent) = match &v {
         Value::String(s) if s.ends_with('%') => (s.trim_end_matches('%').trim().parse::<f32>().map_err(|_| format!("\"diameter\" can't be {v}"))?, true),
         _ => (from("diameter", v)?, false),

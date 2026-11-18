@@ -13,7 +13,7 @@ use super::{from, PropSpec, PropType, WidgetSpec};
 use crate::app::{FlowApp, ACCENT_HI, LUCIDE_TRASH, MUTED, TEXT as TEXT_COLOR};
 use crate::codegen::{app_text_selection, focus_border_props, style, Gen};
 use crate::dart::Call;
-use crate::model::{Action, ColorRef, Kind, Node, Props, TextAlignment, Trigger, VarType};
+use crate::model::{Action, ColorRef, Kind, Node, WidgetProps, TextAlignment, Trigger, VarType};
 use crate::right::{color_chip, color_field, dropdown, font_weight_label, lucide_text, number_box, row, section, seg_bar, style_combo, value_box};
 use egui::{vec2, Color32, RichText, Ui};
 use serde_json::json;
@@ -323,7 +323,7 @@ pub fn span_panel(app: &mut FlowApp, ui: &mut Ui) {
 
 /// A span's text style: its theme style, overridden by what the span changes (the default "bold" span is
 /// FontWeight.w700, 0xee9eb4).
-fn span_style(g: &Gen, sp: &Props) -> String {
+fn span_style(g: &Gen, sp: &WidgetProps) -> String {
     let mut extra = Vec::new();
     if *sp.color() != ColorRef::None || sp.bindings.contains_key("color") {
         extra.push(format!("color: {}", g.bound_color(sp, "color", sp.color())));
@@ -381,7 +381,7 @@ fn span_code(g: &mut Gen, span: &Node, ind: usize) -> Call {
 /// The style under the spans: the theme text style (Body Medium while unset) with the RichText's Text Color, Font
 /// Size, Font Weight (Bold: 600), Font Family (the theme's Primary / Secondary Family named so), Letter Spacing and
 /// Line Height, each from its ⚙ when one is set, in a Text's order.
-fn rich_style(g: &Gen, p: &Props) -> String {
+fn rich_style(g: &Gen, p: &WidgetProps) -> String {
     let b = p.button();
     let mut extra: Vec<String> = vec![];
     if *p.color() != ColorRef::None || p.bindings.contains_key("text_color") {

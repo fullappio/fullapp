@@ -17,7 +17,7 @@ use super::{choice_from, choice_value, color_from, color_value, from, PropSpec, 
 use crate::app::MUTED;
 use crate::codegen::{color, esc, Gen};
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props};
+use crate::model::{Kind, Node, WidgetProps};
 use crate::right::{color_field, row, toggle};
 use crate::shaders::{dart_double, default_params, preset, presets_for, AnimationMode, Preset, ShaderSettings, TapAnimation, PRESETS};
 use egui::{RichText, Ui};
@@ -86,7 +86,7 @@ const CURVES: &[(&str, &str)] = &[("Ease In", "easeIn"), ("Ease Out", "easeOut")
 /// A preset as the agent writes it: one of the 38 presets' names, or "" (Unset). The panel offers the kind's own; a preset
 /// of the other kind, as an unknown one, is exported as the kind's first (stored projects may hold one). Another preset
 /// starts from its default parameters, as in the panel.
-fn set_preset(p: &mut Props, v: Value) -> Result<(), String> {
+fn set_preset(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     let name: String = from("preset", v)?;
     if !name.is_empty() && preset(&name).is_none() {
         return Err(format!("\"preset\": {name:?} isn't a shader preset"));
@@ -108,7 +108,7 @@ fn params_value(s: &ShaderSettings) -> Value {
 
 /// The numbers from null (the preset's defaults), `[[name, value], …]` (all of them, in order), or `{name: value}` (those
 /// named changed, a new one added after the others).
-fn set_params(p: &mut Props, v: Value) -> Result<(), String> {
+fn set_params(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     let s = p.shader_mut();
     match v {
         Value::Null => s.values = default_params(&s.preset).0,
@@ -135,7 +135,7 @@ fn colors_value(s: &ShaderSettings) -> Value {
 }
 
 /// The colours as `set_params` takes the numbers.
-fn set_colors(p: &mut Props, v: Value) -> Result<(), String> {
+fn set_colors(p: &mut WidgetProps, v: Value) -> Result<(), String> {
     let s = p.shader_mut();
     match v {
         Value::Null => s.colors = default_params(&s.preset).1,
@@ -527,7 +527,7 @@ fn custom_properties(c: Call, s: &ShaderSettings, running: Option<&str>) -> Call
 
 /// _shaderDimensionsCode (0x471434): a fixed size (a number, a share of the screen, or its variable: Gen::dimension), or
 /// the space the parent gives (200.0 when unbounded), read inside a LayoutBuilder.
-fn fill_dimension(g: &Gen, p: &Props, width: bool) -> String {
+fn fill_dimension(g: &Gen, p: &WidgetProps, width: bool) -> String {
     let (key, mode, value) = if width { ("width", p.width_mode, p.width) } else { ("height", p.height_mode, p.height) };
     match g.dimension(p, key, mode, value).filter(|d| d != "double.infinity") {
         Some(d) => d,

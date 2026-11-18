@@ -498,93 +498,7 @@ impl ImageFit {
     }
 }
 
-/// A group of props that only some widget kinds use (a Checkbox's, a TabBar's…): absent while it keeps its defaults,
-/// allocated the first time it is changed. Reading goes to the group's defaults (`p.form.check_color`), writing
-/// (`p.form.check_color = …`, `&mut p.form`) allocates it; saved and compared as the whole group, as before.
-pub struct Own<T: OwnDefault>(Option<Box<T>>);
-
-/// A group's defaults, made once (`Own` reads them while the group is absent).
-pub trait OwnDefault: Default + Clone + PartialEq + Sync + Send + 'static {
-    fn defaults() -> &'static Self;
-}
-
-macro_rules! own_default {
-    ($($t:ty),*) => {$(
-        impl OwnDefault for $t {
-            fn defaults() -> &'static Self {
-                static DEFAULTS: std::sync::OnceLock<$t> = std::sync::OnceLock::new();
-                DEFAULTS.get_or_init(Default::default)
-            }
-        }
-    )*};
-}
-own_default!(ButtonExtras, ContainerExtras, TabBarSettings, DataTableSettings, crate::shaders::ShaderSettings, PageViewSettings, ListViewSettings, TextFieldExtras, ChipsExtras, FormExtras, ListTileExtras);
-
-impl<T: OwnDefault> Own<T> {
-    /// The group, allocated only when it differs from its defaults.
-    pub fn new(value: T) -> Self {
-        Own((value != *T::defaults()).then(|| Box::new(value)))
-    }
-    /// Whether the group is allocated (it may still equal its defaults after a write).
-    #[cfg(test)]
-    pub fn is_set(&self) -> bool {
-        self.0.is_some()
-    }
-}
-
-impl<T: OwnDefault> Default for Own<T> {
-    fn default() -> Self {
-        Own(None)
-    }
-}
-
-impl<T: OwnDefault> Clone for Own<T> {
-    fn clone(&self) -> Self {
-        Own(self.0.clone())
-    }
-}
-
-impl<T: OwnDefault> std::ops::Deref for Own<T> {
-    type Target = T;
-    fn deref(&self) -> &T {
-        match &self.0 {
-            Some(group) => group,
-            None => T::defaults(),
-        }
-    }
-}
-
-impl<T: OwnDefault> std::ops::DerefMut for Own<T> {
-    fn deref_mut(&mut self) -> &mut T {
-        self.0.get_or_insert_with(|| Box::new(T::defaults().clone()))
-    }
-}
-
-impl<T: OwnDefault> PartialEq for Own<T> {
-    fn eq(&self, other: &Self) -> bool {
-        **self == **other
-    }
-}
-
-impl<T: OwnDefault + std::fmt::Debug> std::fmt::Debug for Own<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        (**self).fmt(f)
-    }
-}
-
-impl<T: OwnDefault + Serialize> Serialize for Own<T> {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        (**self).serialize(s)
-    }
-}
-
-impl<'de, T: OwnDefault + Deserialize<'de>> Deserialize<'de> for Own<T> {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        T::deserialize(d).map(Own::new)
-    }
-}
-
-pub use props::Props;
+pub use props::WidgetProps;
 
 /// Settings of the captured form and display widgets (right/checkbox, switch, slider, divider,
 /// progressbar, image, circleimage, iconbutton, dropdown, radiobutton).
@@ -1428,7 +1342,7 @@ pub const TEXT_GRADIENT_RADIUS: f32 = 1.0;
 
 /// The Text "Gradient" switch (0xe2a0f0): on copies the template and turns Auto Size off; off
 /// removes the gradient.
-pub fn set_text_gradient(p: &mut Props, on: bool) {
+pub fn set_text_gradient(p: &mut WidgetProps, on: bool) {
     if on {
         *p.auto_size_mut() = false;
         *p.text_gradient_mut() = Some(TextGradient::default());
@@ -1611,16 +1525,8 @@ pub fn lays_out_horizontally(n: &Node) -> bool {
 }
 
 /// Pen width a signature draws with: its own value, or 2.0 when unset (0xb8ca74).
-pub fn signature_pen_width(p: &Props) -> f32 {
+pub fn signature_pen_width(p: &WidgetProps) -> f32 {
     if p.pen_stroke_width() > 0.0 { p.pen_stroke_width() } else { 2.0 }
-}
-
-fn one() -> f32 {
-    1.0
-}
-
-fn enforce_custom_widget_dimensions() -> bool {
-    true
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -2005,7 +1911,7 @@ pub struct Node {
     pub kind: Kind,
     #[serde(default)]
     pub name: String,
-    pub props: Props,
+    pub props: WidgetProps,
     pub children: Vec<Node>,
     #[serde(default)]
     pub flows: Vec<ActionFlow>,
@@ -2017,7 +1923,7 @@ pub struct Node {
 
 impl Node {
     pub fn new(kind: Kind) -> Node {
-        let mut p = Props::default();
+        let mut p = WidgetProps::default();
         match kind {
             Kind::Container => {
                 p.width_mode = SizeMode::Fixed;
@@ -2292,11 +2198,13 @@ impl Node {
             p.flex = 1;
         }
         if kind == Kind::Slider { p.form_mut().platform_android = true; }
+        // What was set back to its default above is not kept.
+        p.compact();
         let children = crate::extra::default_children(kind);
         Node { id: new_id(), kind, name: String::new(), props: p, children, flows: vec![], animations: vec![], inspector: Default::default() }
     }
 
-    pub fn with(mut self, f: impl FnOnce(&mut Props)) -> Node {
+    pub fn with(mut self, f: impl FnOnce(&mut WidgetProps)) -> Node {
         f(&mut self.props);
         self
     }
@@ -2542,7 +2450,7 @@ pub fn default_photo() -> String {
 
 /// What a new page's root has that a new widget of its kind hasn't: the page's whole size. The agent's views compare
 /// a page's root with it (storage::page_root_template).
-pub fn new_page_root(p: &mut Props) {
+pub fn new_page_root(p: &mut WidgetProps) {
     p.width_mode = SizeMode::Fill;
     p.height_mode = SizeMode::Fill;
 }
@@ -2815,7 +2723,7 @@ pub struct WidgetTheme {
     pub id: u64,
     pub name: String,
     pub kind: Kind,
-    pub props: Props,
+    pub props: WidgetProps,
 }
 
 fn hex(v: u32) -> [u8; 4] {

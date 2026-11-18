@@ -8,7 +8,7 @@ use super::{choice_from, choice_value, color_from, color_value, from, PropSpec, 
 use crate::app::{LUCIDE_CHEVRON_DOWN, LUCIDE_CHEVRON_RIGHT, LUCIDE_SCAN, LUCIDE_SQUARE, MUTED, PANEL2, TEXT};
 use crate::codegen::{edge, Gen};
 use crate::dart::Call;
-use crate::model::{ColorRef, Kind, Node, Props, VarType};
+use crate::model::{ColorRef, Kind, Node, WidgetProps, VarType};
 use crate::right::{align_grid_keyed, color_chip, dropdown, lucide_text, size_cell, square_check, sub_section, switch_line, toggle};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 use serde_json::{json, Value};
@@ -41,23 +41,23 @@ const EDGES: [&str; 4] = ["top", "left", "right", "bottom"];
 const CORNERS: [&str; 4] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
 
 /// The size limits: the prop's name, the stored field's key (its ⚙ key, and its unit in spec "<key>_unit").
-fn limit(p: &Props, key: &str) -> f32 {
+fn limit(p: &WidgetProps, key: &str) -> f32 {
     let c = p.container();
     match key { "min_width" => c.min_width, "min_height" => c.min_height, "max_width" => c.max_width, _ => c.max_height }
 }
 
-fn limit_mut<'a>(p: &'a mut Props, key: &str) -> &'a mut f32 {
+fn limit_mut<'a>(p: &'a mut WidgetProps, key: &str) -> &'a mut f32 {
     let c = p.container_mut();
     match key { "min_width" => &mut c.min_width, "min_height" => &mut c.min_height, "max_width" => &mut c.max_width, _ => &mut c.max_height }
 }
 
 /// A limit as the agent reads it: a number (0 for none), "infinity", or "<n>%" of the screen.
-fn limit_value(p: &Props, key: &str) -> Value {
+fn limit_value(p: &WidgetProps, key: &str) -> Value {
     let v = limit(p, key);
     if p.spec.contains_key(&format!("{key}_unit")) { json!(format!("{v}%")) } else if v.is_infinite() { json!("infinity") } else { json!(v) }
 }
 
-fn set_limit(p: &mut Props, name: &str, key: &str, v: Value) -> Result<(), String> {
+fn set_limit(p: &mut WidgetProps, name: &str, key: &str, v: Value) -> Result<(), String> {
     let unit = format!("{key}_unit");
     let (value, percent) = match &v {
         Value::Null => (0.0, false),
@@ -88,14 +88,14 @@ fn names_from(name: &str, names: &[&str; 4], v: Value) -> Result<[bool; 4], Stri
 /// Each corner (spec "radii"), when they are set one by one.
 /// `g.radius_code(p)` resolved: every corner, or each one (spec "radii", stored top-left, top-right, bottom-left,
 /// bottom-right), clockwise from the top left as a decoration takes them.
-pub(super) fn radii(p: &Props) -> [f64; 4] {
+pub(super) fn radii(p: &WidgetProps) -> [f64; 4] {
     match corners(p) {
         Some(v) => [v[0] as f64, v[1] as f64, v[3] as f64, v[2] as f64],
         None => [p.radius() as f64; 4],
     }
 }
 
-fn corners(p: &Props) -> Option<Vec<f32>> {
+fn corners(p: &WidgetProps) -> Option<Vec<f32>> {
     p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4)
 }
 
@@ -400,7 +400,7 @@ fn safe_area(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// `BoxDecoration(…)`: the background image, the circle, the gradient or the colour, the shadow, the corners, the
 /// border, each when set.
-fn decoration(g: &Gen, p: &Props) -> Call {
+fn decoration(g: &Gen, p: &WidgetProps) -> Call {
     let x = p.container();
     let mut d = Call::new("BoxDecoration");
     if !x.background_image.is_empty() {
@@ -432,7 +432,7 @@ fn decoration(g: &Gen, p: &Props) -> Call {
 }
 
 /// `BoxConstraints(…)` of the limits set: a number, ∞, a share of the screen (%) or a variable.
-fn constraints(g: &Gen, p: &Props) -> Option<String> {
+fn constraints(g: &Gen, p: &WidgetProps) -> Option<String> {
     let limits = [("minWidth", "min_width"), ("minHeight", "min_height"), ("maxWidth", "max_width"), ("maxHeight", "max_height")];
     let parts: Vec<String> = limits.iter().filter_map(|(arg, key)| {
         let v = limit(p, key);
@@ -647,7 +647,7 @@ mod tests {
         assert!(code.contains("SafeArea(child:\n            AnimatedContainer(\n") && code.contains("constraints: BoxConstraints(maxHeight: 300.0),\n"), "{code}");
         assert!(code.contains("shape: BoxShape.circle,\n                gradient: LinearGradient(colors: [Color(0xFFFF5722), Colors.transparent]"), "{code}");
         // ∞ as the panel's button stores it (f32::INFINITY), read back as "infinity"; "<n>%" with ∞ too.
-        let mut props = crate::model::Props::default();
+        let mut props = crate::model::WidgetProps::default();
         let max_width = super::SPEC.props.iter().find(|p| p.name == "maxWidth").unwrap();
         for value in [json!("infinity"), json!("inf%"), json!("12.5%"), json!(0.0), json!(320.0)] {
             (max_width.set)(&mut props, value.clone()).unwrap();

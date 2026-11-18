@@ -1122,10 +1122,10 @@ mod tests {
         use_image(&mut app, "second.png".into());
         assert_eq!(app.root().unwrap().children.len(), count + 1);
         assert_eq!(app.selected_node().unwrap().props.image_path(), "second.png");
-        let mut old = serde_json::to_value(Props::default()).unwrap();
+        let mut old = serde_json::to_value(WidgetProps::default()).unwrap();
         old.as_object_mut().unwrap().remove("image_path");
         old.as_object_mut().unwrap().remove("image_fit");
-        let restored: Props = serde_json::from_value(old).unwrap();
+        let restored: WidgetProps = serde_json::from_value(old).unwrap();
         assert_eq!(restored.image_fit(), ImageFit::Cover);
         assert!(restored.image_path().is_empty());
     }

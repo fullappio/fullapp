@@ -49,12 +49,12 @@ fn text_look_widget(text: &str, look: &crate::model::TextLook) -> String {
 }
 
 /// Whether a Text under `root` has one of these settings.
-pub fn uses_text(root: &Node, test: impl Fn(&Props) -> bool) -> bool {
+pub fn uses_text(root: &Node, test: impl Fn(&WidgetProps) -> bool) -> bool {
     root.any(&|n| n.kind == Kind::Text && test(&n.props))
 }
 
 /// Whether any page or component has a Text with one of these settings.
-pub fn project_uses_text(project: &Project, test: impl Fn(&Props) -> bool) -> bool {
+pub fn project_uses_text(project: &Project, test: impl Fn(&WidgetProps) -> bool) -> bool {
     project.pages.iter().map(|p| &p.root).chain(project.components.iter().map(|c| &c.root)).any(|root| uses_text(root, &test))
 }
 
@@ -62,20 +62,20 @@ impl Gen<'_> {
     /// An icon's IconData: its binding when that gives one, else the icon set. An icon passed to a
     /// component by name (an imported widget-property parameter, typed String) can't become
     /// IconData in Dart, so the generated widget keeps the icon set on it.
-    pub(crate) fn icon_code(&self, p: &Props) -> String {
+    pub(crate) fn icon_code(&self, p: &WidgetProps) -> String {
         self.bound_icon(p, "icon", p.icon())
     }
 
     /// The IconData of the icon `name` or of the variable on `key`, as `icon_code` (an icon from a String variable
     /// keeps `name`).
-    pub(crate) fn bound_icon(&self, p: &Props, key: &str, name: &str) -> String {
+    pub(crate) fn bound_icon(&self, p: &WidgetProps, key: &str, name: &str) -> String {
         if p.bindings.get(key).is_some_and(|b| b.ty == Some(VarType::String)) { return icon(name); }
         crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| icon(name))
     }
 
     /// A widget's Border Radius: each corner (spec "radii", or a corner set from a variable) as
     /// BorderRadius.only, else BorderRadius.circular of the radius or its variable (Container, Card).
-    pub(crate) fn radius_code(&self, p: &Props) -> String {
+    pub(crate) fn radius_code(&self, p: &WidgetProps) -> String {
         let corners: Option<Vec<f32>> = p.spec.get("radii").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).filter(|v: &Vec<f32>| v.len() == 4);
         let corner_bound = crate::right::RADIUS_KEYS.iter().any(|k| p.bindings.contains_key(*k));
         if corners.is_some() || corner_bound {
@@ -90,7 +90,7 @@ impl Gen<'_> {
 
     /// A list tile's Title / Subtitle with the variables set on its Font Size, Text Color, Line
     /// Height and Letter Spacing.
-    pub(crate) fn bound_look(&self, p: &Props, text: &str, look: &crate::model::TextLook, text_key: &str) -> String {
+    pub(crate) fn bound_look(&self, p: &WidgetProps, text: &str, look: &crate::model::TextLook, text_key: &str) -> String {
         let keys = crate::right::look_keys(text_key);
         let names = ["fontSize", "color", "lineHeight", "letterSpacing"];
         let values = keys.map(|k| crate::bindings::dart_value(self.project, p, k));
@@ -116,7 +116,7 @@ impl Gen<'_> {
 
     /// A generated list's items expression and item variable name.
     /// A spec colour (widget_specs.rs) as Dart, or None while Unset.
-    pub(crate) fn spec_color(&self, p: &Props, kind: Kind, key: &str) -> Option<String> {
+    pub(crate) fn spec_color(&self, p: &WidgetProps, kind: Kind, key: &str) -> Option<String> {
         // A colour row set from a variable (its ⚙ in the panel) exports the variable.
         if let Some(v) = crate::bindings::dart_value(self.project, p, key) { return Some(v); }
         let c = crate::widget_specs::color(p, kind, key);
@@ -124,17 +124,17 @@ impl Gen<'_> {
     }
 
     /// A switch row of a widget's table, or the variable set on it.
-    pub(crate) fn spec_on(&self, p: &Props, kind: Kind, key: &str) -> String {
+    pub(crate) fn spec_on(&self, p: &WidgetProps, kind: Kind, key: &str) -> String {
         crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| crate::widget_specs::on(p, kind, key).to_string())
     }
 
     /// A text row of a widget's table as a Dart string, or the variable set on it.
-    pub(crate) fn spec_text(&self, p: &Props, kind: Kind, key: &str) -> String {
+    pub(crate) fn spec_text(&self, p: &WidgetProps, kind: Kind, key: &str) -> String {
         crate::bindings::dart_value(self.project, p, key).unwrap_or_else(|| dart_str(&crate::widget_specs::text(p, kind, key)))
     }
 
     /// A short custom style (Theme Text Style, Font Size, Text Color) kept under `prefix` in the spec.
-    pub(crate) fn spec_style(&self, p: &Props, kind: Kind, prefix: &str) -> String {
+    pub(crate) fn spec_style(&self, p: &WidgetProps, kind: Kind, prefix: &str) -> String {
         use crate::widget_specs as ws;
         let mut extra = vec![];
         // Font Size, or the variable set on it (its ⚙).
@@ -148,7 +148,7 @@ impl Gen<'_> {
 
     /// A text style with the Text block's settings (colour, size, weight, family, styling, letter
     /// spacing, line height, shadows) over a theme style, as the Text arm writes it.
-    pub(crate) fn text_style_code(&self, p: &Props, base: &str) -> String {
+    pub(crate) fn text_style_code(&self, p: &WidgetProps, base: &str) -> String {
         let mut extra = String::new();
         if *p.color() != ColorRef::None || p.bindings.contains_key("color") { extra.push_str(&format!("color: {}, ", self.bound_color(p, "color", p.color()))); }
         if p.font_size() > 0.0 || p.bindings.contains_key("font_size") { extra.push_str(&format!("fontSize: {:.1}, ", self.number(p, "font_size", p.font_size()))); }

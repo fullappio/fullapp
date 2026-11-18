@@ -611,7 +611,7 @@ fn size_cell_with(ui: &mut Ui, salt: impl std::hash::Hash + Copy, label: &str, v
 }
 
 /// The widget's own Width and Height as the original's pair (two half columns).
-pub(crate) fn size_pair(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
+pub(crate) fn size_pair(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
     ui.columns(2, |cols| {
         for (col, (label, key)) in [("Width", "width"), ("Height", "height")].into_iter().enumerate() {
             let ui = &mut cols[col];
@@ -749,7 +749,7 @@ pub(crate) fn switch_line(ui: &mut Ui, label: &str, bold: bool, value: &mut bool
 /// DropDown, RadioButton, list tiles): Theme Text Style, Font Family, Font Weight | Styling, Font
 /// Size | Text Color, Line Height | Letter Spacing, Text Align, Shadows, Text Overflow Replacement.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], heading: Option<&str>) {
+pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice], heading: Option<&str>) {
     // The heading is a section of its own in the original ("DropDown Text Style", "Radio Button
     // Text Style": right/strips/dropdown, radiobutton).
     if let Some(h) = heading {
@@ -889,7 +889,7 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
 #[allow(clippy::too_many_arguments)]
 /// "Set from Variable" for a Google Map marker source: app state variables of the marker type
 /// (LatLng or a data type), lists for Multiple.
-fn marker_variable_menu(ui: &mut Ui, k: Kind, key: &str, p: &mut Props, choices: &[crate::bindings::Choice]) {
+fn marker_variable_menu(ui: &mut Ui, k: Kind, key: &str, p: &mut WidgetProps, choices: &[crate::bindings::Choice]) {
     use crate::widget_specs as ws;
     let want = if ws::text(p, k, "marker_type") == "Data Type" { VarType::DataType } else { VarType::LatLng };
     if ws::text(p, k, "marker_type") == "Document" { return; }
@@ -907,7 +907,7 @@ fn marker_variable_menu(ui: &mut Ui, k: Kind, key: &str, p: &mut Props, choices:
     });
 }
 
-pub(crate) fn spec_ui(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice],
+pub(crate) fn spec_ui(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice],
     custom_icons: &[String], tokens: &[(String, f32)], range: std::ops::Range<usize>) {
     let rows = crate::widget_specs::rows(k);
     let end = range.end.min(rows.len());
@@ -950,7 +950,7 @@ pub(crate) fn spec_ui(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Them
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice],
+pub(crate) fn spec_cell(ui: &mut Ui, k: Kind, id: u64, p: &mut WidgetProps, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice],
     custom_icons: &[String], tokens: &[(String, f32)], row: &crate::widget_specs::R) {
     use crate::widget_specs::{self as ws, F};
     let key = row.key;
@@ -1336,7 +1336,7 @@ pub(crate) fn options_editor(ui: &mut Ui, opts: &mut Vec<String>) {
 }
 
 /// A Button's padding around it (spec "outer_padding", "start,top,end,bottom"); none while unset or unreadable.
-pub(crate) fn outer_padding(p: &Props) -> [f32; 4] {
+pub(crate) fn outer_padding(p: &WidgetProps) -> [f32; 4] {
     let v: Vec<f32> = p.spec.get("outer_padding").map(|s| s.split(',').filter_map(|x| x.trim().parse().ok()).collect()).unwrap_or_default();
     if v.len() == 4 { [v[0], v[1], v[2], v[3]] } else { [0.0; 4] }
 }
@@ -1357,7 +1357,7 @@ pub(crate) fn align_grid_keyed(ui: &mut Ui, key: &'static str, a: &mut Align9) {
 
 /// The common Alignment section: where the widget sits in its parent ("align_self", the Align around it), unset at
 /// the centre.
-pub(crate) fn align_self_grid(ui: &mut Ui, p: &mut Props) {
+pub(crate) fn align_self_grid(ui: &mut Ui, p: &mut WidgetProps) {
     let (mut x, mut y) = p.spec.get("align_self").and_then(|v| v.split_once(','))
         .and_then(|(x, y)| Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))).unwrap_or((0.0, 0.0));
     if align_grid_values(ui, "align-dot", &mut x, &mut y) {
@@ -1422,7 +1422,7 @@ pub(crate) fn look_keys(text_key: &str) -> [&'static str; 4] {
 
 /// A list tile's Title (`text_key` "text") or Subtitle ("label"): Text ⚙ 文A, then its full text look whose size,
 /// colour and spacing carry ⚙ (right/strips/listtile, switchlisttile).
-pub(crate) fn list_tile_text(ui: &mut Ui, id: u64, text_key: &'static str, p: &mut Props, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
+pub(crate) fn list_tile_text(ui: &mut Ui, id: u64, text_key: &'static str, p: &mut WidgetProps, theme: &Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
     let title = text_key == "text";
     text_with_translate(ui, id, text_key, bindings, choices, if title { p.text_mut() } else { p.label_mut() });
     let look = if title { &mut p.list_tile_mut().title } else { &mut p.list_tile_mut().subtitle };
@@ -1535,7 +1535,7 @@ pub(crate) fn corner_radius_editor(ui: &mut Ui, salt: (&str, u64), radius: &mut 
 
 /// The widget's Border Radius (p.radius, or each corner in spec "radii") in the corner editor with
 /// ⚙ (Container, Button: right/strips/container, button).
-pub(crate) fn radius_rows(ui: &mut Ui, salt: (&str, u64), id: u64, p: &mut Props, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
+pub(crate) fn radius_rows(ui: &mut Ui, salt: (&str, u64), id: u64, p: &mut WidgetProps, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
     let corners = p.spec.get("radii").and_then(|s| {
         let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])

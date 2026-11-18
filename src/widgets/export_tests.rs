@@ -380,7 +380,7 @@ fn gradient_and_auto_size_text_follow_the_original() {
     *auto.props.min_font_size_mut() = Some(10.0);
     *auto.props.text_animation_mut() = Some(crate::model::TextAnimation::default());
     // 0xe2a0f0: switching the gradient on turns Auto Size off and sets the radius to 1.0.
-    let mut switched = Props::default();
+    let mut switched = WidgetProps::default();
     *switched.auto_size_mut() = true;
     crate::model::set_text_gradient(&mut switched, true);
     assert!(!switched.auto_size() && switched.text_gradient().as_ref().is_some_and(|g| g.radius == 1.0 && g.direction == crate::model::GradientDirection::Ltr && !g.radial));

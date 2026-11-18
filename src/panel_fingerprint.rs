@@ -144,7 +144,7 @@ mod tests {
         lines.join("\n") + "\n"
     }
 
-    fn text(f: impl FnOnce(&mut Props)) -> Node {
+    fn text(f: impl FnOnce(&mut WidgetProps)) -> Node {
         let mut n = Node::new(Kind::Text);
         n.id = 4242;
         f(&mut n.props);
@@ -198,7 +198,7 @@ mod tests {
         (ctx, app, id)
     }
 
-    fn props(app: &FlowApp, id: u64) -> Props {
+    fn props(app: &FlowApp, id: u64) -> WidgetProps {
         app.project.pages[0].root.find(id).unwrap().props.clone()
     }
 
@@ -457,7 +457,7 @@ mod tests {
 
     /// TextField shared its panel code with Text: its own reference shows the move left it as it was.
     fn text_field_configurations() -> Vec<(&'static str, Node)> {
-        let field = |f: fn(&mut Props)| { let mut n = Node::new(Kind::TextField); n.id = 4243; f(&mut n.props); n };
+        let field = |f: fn(&mut WidgetProps)| { let mut n = Node::new(Kind::TextField); n.id = 4243; f(&mut n.props); n };
         vec![
             ("plain", field(|_| {})),
             ("styled", field(|p| { *p.font_size_mut() = 18.0; p.button_mut().font_weight = 500; *p.italic_mut() = true; *p.text_align_mut() = TextAlignment::End; p.button_mut().text_shadows = vec![[1.0, 1.0, 2.0]]; *p.text_overflow_mut() = Some(TextOverflowMode::Fade); })),
@@ -560,14 +560,14 @@ mod tests {
         compare("text", text_configurations());
     }
 
-    fn node(kind: Kind, f: impl FnOnce(&mut Props)) -> Node {
+    fn node(kind: Kind, f: impl FnOnce(&mut WidgetProps)) -> Node {
         let mut n = Node::new(kind);
         n.id = 4244;
         f(&mut n.props);
         n
     }
 
-    fn bind(p: &mut Props, key: &str, ty: &str) {
+    fn bind(p: &mut WidgetProps, key: &str, ty: &str) {
         p.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap());
     }
 
@@ -736,7 +736,7 @@ mod tests {
     }
 
     /// Variables on Main Axis Size, Main / Cross Axis Alignment, Items Spacing, Start / End Spacing.
-    fn bind_layout(p: &mut Props) {
+    fn bind_layout(p: &mut WidgetProps) {
         bind(p, "main_axis_size", "String");
         bind(p, "main_axis", "String");
         bind(p, "cross_axis", "String");
@@ -1374,7 +1374,7 @@ mod tests {
     }
 
     /// An image with the sample photo (no path: the field shows the picsum.photos URL), changed by `f`.
-    fn image(kind: Kind, f: impl FnOnce(&mut Props)) -> Node {
+    fn image(kind: Kind, f: impl FnOnce(&mut WidgetProps)) -> Node {
         node(kind, |p| { *p.image_path_mut() = String::new(); f(p) })
     }
 
@@ -1688,7 +1688,7 @@ mod tests {
     }
 
     /// A list tile's Title and Subtitle with every text setting changed.
-    fn styled_looks(p: &mut Props) {
+    fn styled_looks(p: &mut WidgetProps) {
         let t = &mut p.list_tile_mut().title;
         t.style = "Headline Small".into();
         t.family = "Inter".into();
@@ -1713,7 +1713,7 @@ mod tests {
     }
 
     /// The tile settings both list tiles share: Tile Color, Content Padding, corners, Dense, Leading.
-    fn styled_tile(p: &mut Props) {
+    fn styled_tile(p: &mut WidgetProps) {
         *p.checked_mut() = false;
         *p.fill_mut() = ColorRef::Custom([0x12, 0x34, 0x56, 0xFF]);
         p.list_tile_mut().content_padding = Some([16.0, 4.0, 8.0, 2.0]);
@@ -1723,7 +1723,7 @@ mod tests {
     }
 
     /// The variables both list tiles can take: the value, Tile Color, the title and subtitle, their looks, a corner.
-    fn bound_tile(p: &mut Props) {
+    fn bound_tile(p: &mut WidgetProps) {
         for (key, ty) in [("checked", "Boolean"), ("fill", "Color"), ("text", "String"), ("label", "String"), ("title_font_size", "Double"), ("title_text_color", "Color"),
             ("title_line_height", "Double"), ("title_letter_spacing", "Double"), ("subtitle_font_size", "Double"), ("subtitle_text_color", "Color"), ("subtitle_line_height", "Double"),
             ("subtitle_letter_spacing", "Double"), ("radius_tl", "Double"), ("color", "Color")] {
@@ -2515,7 +2515,7 @@ mod tests {
 
     /// The widget's own Width and Height as the size pair stores them (`None`: unset, ∞: Fill), a share of the screen
     /// when `percent`.
-    fn sized(p: &mut Props, width: Option<f32>, height: Option<f32>, percent: bool) {
+    fn sized(p: &mut WidgetProps, width: Option<f32>, height: Option<f32>, percent: bool) {
         let mode = |v: Option<f32>| match v { None => SizeMode::Auto, Some(x) if x.is_infinite() => SizeMode::Fill, Some(_) => SizeMode::Fixed };
         p.width_mode = mode(width);
         p.height_mode = mode(height);
@@ -2790,7 +2790,7 @@ mod tests {
     }
 
     /// A Data Source set to the list variable `name` (the harness gives this widget `points` and `counts`).
-    fn chart_source(p: &mut Props, key: &str, name: &str, ty: &str) {
+    fn chart_source(p: &mut WidgetProps, key: &str, name: &str, ty: &str) {
         p.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
     }
 
@@ -3069,7 +3069,7 @@ mod tests {
     /// other not), with a variable; a definition left out of compilation; Enforce Width and Height off; a size in %
     /// and from a variable; a callback's trigger menu open (the widget menu can't be: its label is also the code's).
     fn custom_widget_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
-        let widget = |name: &'static str, f: fn(&mut Props)| paged(Kind::CustomWidget, |n| {
+        let widget = |name: &'static str, f: fn(&mut WidgetProps)| paged(Kind::CustomWidget, |n| {
             n.name = "Rater".into();
             *n.props.custom_name_mut() = name.into();
             n.props.width_mode = SizeMode::Fixed;
@@ -3137,7 +3137,7 @@ mod tests {
     }
 
     /// Entries of the widget's spec rows (widget_specs.rs), as the panel stores them.
-    fn spec(p: &mut Props, entries: &[(&str, &str)]) {
+    fn spec(p: &mut WidgetProps, entries: &[(&str, &str)]) {
         for (key, value) in entries {
             p.spec.insert((*key).into(), (*value).into());
         }
@@ -3145,7 +3145,7 @@ mod tests {
 
     /// The text block's settings changed (Theme Text Style, family, weight, styling, size, colour, spacing, align,
     /// shadows, overflow).
-    fn styled_text_block(p: &mut Props) {
+    fn styled_text_block(p: &mut WidgetProps) {
         *p.style_mut() = "Title Medium".into();
         p.button_mut().font_family = "Inter".into();
         p.button_mut().font_weight = 700;
@@ -3301,7 +3301,7 @@ mod tests {
     /// decimal places; disabled; every ⚙ from a variable; the Platform section (folded by default) opened, Android
     /// then Adaptive.
     fn slider_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
-        let slider = |f: fn(&mut Props)| node(Kind::Slider, f);
+        let slider = |f: fn(&mut WidgetProps)| node(Kind::Slider, f);
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", slider(|_| {}), &[]),
             ("values", slider(|p| {
@@ -3359,7 +3359,7 @@ mod tests {
     /// the Container Properties changed (size, colours, corners, elevation, border); the content padding; every ⚙
     /// from a variable; Style Properties, Count Text Style and Container Properties folded.
     fn count_controller_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
-        let counter = |f: fn(&mut Props)| node(Kind::CountController, f);
+        let counter = |f: fn(&mut WidgetProps)| node(Kind::CountController, f);
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", counter(|_| {}), &[]),
             ("values", counter(|p| { *p.value_mut() = 3.0; *p.step_mut() = 2.0; p.form_mut().count_min = Some(1.0); p.form_mut().count_max = Some(9.0); }), &[]),
@@ -3404,7 +3404,7 @@ mod tests {
     /// colour); hint and cursor off (their rows hidden) and the duration emptied; the Pin Code Text Style changed;
     /// every ⚙ from a variable; Pin Code Text Style folded.
     fn pin_code_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
-        let pin = |f: fn(&mut Props)| node(Kind::PinCode, f);
+        let pin = |f: fn(&mut WidgetProps)| node(Kind::PinCode, f);
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", pin(|_| {}), &[]),
             ("styled", pin(|p| {
@@ -3434,7 +3434,7 @@ mod tests {
     /// border type, filled, colours, one unset, border width and radius, content padding, dense); the Text Style
     /// changed; every ⚙ from a variable; Text Style and Input Decoration Properties folded.
     fn credit_card_form_configurations() -> Vec<(&'static str, Node, u64, &'static [&'static str])> {
-        let card = |f: fn(&mut Props)| node(Kind::CreditCardForm, f);
+        let card = |f: fn(&mut WidgetProps)| node(Kind::CreditCardForm, f);
         let configs: Vec<(&'static str, Node, &'static [&'static str])> = vec![
             ("plain", card(|_| {}), &[]),
             ("styled", card(|p| {

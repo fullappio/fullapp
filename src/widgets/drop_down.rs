@@ -192,7 +192,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// The DropDown's text style (right/strips/dropdown): no Styling or Text Align, the weight full width; an empty
 /// theme style shows as Body Medium (the export's) and stays empty until one is picked; Shadows (each one's x / y /
 /// blur with ×, then "Add Shadow") and Text Overflow Replacement as the text block's (right::text_block).
-fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::Props, theme: &crate::model::Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
+fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::WidgetProps, theme: &crate::model::Theme, bindings: &mut crate::bindings::Bindings, choices: &[crate::bindings::Choice]) {
     ui.label(RichText::new("Theme Text Style").color(MUTED).size(12.5));
     let mut style = if p.style().is_empty() { "Body Medium".to_string() } else { p.style().clone() };
     let shown = style.clone();
@@ -319,7 +319,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 
 /// The props the text style is written from: Text Color's variable as the panel keeps it ("text_color", the agent's
 /// "color" first), "Primary Family" as the theme's primary font.
-fn text_props(g: &Gen, p: &crate::model::Props) -> crate::model::Props {
+fn text_props(g: &Gen, p: &crate::model::WidgetProps) -> crate::model::WidgetProps {
     let mut look = p.clone();
     if let Some(b) = p.bindings.get("text_color").filter(|_| !p.bindings.contains_key("color")) { look.bindings.insert("color".into(), b.clone()); }
     if look.button().font_family == "Primary Family" { look.button_mut().font_family = g.project.theme.heading_font.clone(); }
@@ -448,7 +448,7 @@ mod tests {
     }
 
     /// One frame of the DropDown's text style in the panel, the font set up as the editor's.
-    fn look_frame(ctx: &egui::Context, props: &mut crate::model::Props, events: Vec<egui::Event>) -> egui::FullOutput {
+    fn look_frame(ctx: &egui::Context, props: &mut crate::model::WidgetProps, events: Vec<egui::Event>) -> egui::FullOutput {
         let theme = Project::blank("Look").theme;
         let mut bindings = crate::bindings::Bindings::new();
         ctx.run(egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 1400.0))), events, ..Default::default() }, |ctx| {

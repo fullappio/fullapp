@@ -19,7 +19,7 @@ use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::app::{FlowApp, LUCIDE_ROTATE_CW, LUCIDE_SCAN, LUCIDE_SQUARE, MUTED, PANEL2, TEXT};
 use crate::codegen::{color, edge, icon, style, Gen};
 use crate::dart::Call;
-use crate::model::{Action, ColorRef, Kind, Node, Props, TabBarStyle, TextAlignment, TextOverflowMode, Theme, Trigger, VarType};
+use crate::model::{Action, ColorRef, Kind, Node, WidgetProps, TabBarStyle, TextAlignment, TextOverflowMode, Theme, Trigger, VarType};
 use crate::right::{color_chip, color_field, dropdown, font_weight_label, lucide_text, number_box, optional_box, padding_editor, padding_editor_labeled, row, seg_bar, style_combo, sub_section, switch_line, toggle, value_box};
 use egui::{vec2, Align2, Color32, FontId, RichText, Sense, Ui};
 use serde_json::{json, Value};
@@ -686,7 +686,7 @@ fn bar(g: &mut Gen, n: &Node, ind: usize) -> Call {
 
 /// The custom Unselected Label Style: its theme style with what it changes (family, weight, size, letter spacing, line
 /// height, each of the last three possibly a variable, and shadows).
-fn unselected_style(g: &Gen, p: &Props) -> String {
+fn unselected_style(g: &Gen, p: &WidgetProps) -> String {
     let t = p.tab_bar();
     let mut extra = String::new();
     if !t.unselected_family.is_empty() { extra.push_str(&format!("fontFamily: '{}', ", t.unselected_family.replace('\'', ""))); }

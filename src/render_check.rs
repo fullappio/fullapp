@@ -154,7 +154,7 @@ mod tests {
             }
             let before = drawn(&project, &base);
             // The style fields most panels share.
-            let edits: Vec<(&str, Box<dyn Fn(&mut crate::model::Props)>)> = vec![
+            let edits: Vec<(&str, Box<dyn Fn(&mut crate::model::WidgetProps)>)> = vec![
                 ("Fill Color", Box::new(|p| *p.fill_mut() = ColorRef::Custom([255, 0, 0, 255]))),
                 ("Color", Box::new(|p| *p.color_mut() = ColorRef::Custom([255, 0, 0, 255]))),
                 ("Border Color", Box::new(|p| { *p.border_color_mut() = ColorRef::Custom([255, 0, 0, 255]); *p.border_width_mut() = 3.0; })),

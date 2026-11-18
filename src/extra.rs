@@ -68,16 +68,16 @@ pub fn label(k: Kind) -> &'static str {
 }
 
 
-fn fill_w(p: &mut Props) {
+fn fill_w(p: &mut WidgetProps) {
     p.width_mode = SizeMode::Fill;
 }
 
-fn fixed_h(p: &mut Props, h: f32) {
+fn fixed_h(p: &mut WidgetProps, h: f32) {
     p.height_mode = SizeMode::Fixed;
     p.height = h;
 }
 
-pub fn defaults(k: Kind, p: &mut Props) {
+pub fn defaults(k: Kind, p: &mut WidgetProps) {
     defaults_by_kind(k, p);
     // round19/code: these are exported in Expanded when added to a page (the GoogleMap panel
     // shows Expansion: expanded).
@@ -86,7 +86,7 @@ pub fn defaults(k: Kind, p: &mut Props) {
     }
 }
 
-fn defaults_by_kind(k: Kind, p: &mut Props) {
+fn defaults_by_kind(k: Kind, p: &mut WidgetProps) {
     match k {
         // round18/tabbar-code.dart: a Tab Bar added to a page is exported in Expanded.
         Kind::TabBar => {
@@ -232,7 +232,7 @@ fn defaults_by_kind(k: Kind, p: &mut Props) {
             *p.color_mut() = ColorRef::theme("Secondary Text");
         }
         // FFSlidableListTileClass.defaultProto (0xee7280): a ListTile titled "Title" (Title
-        // Large) and "Subtitle" (Label Medium: the looks of Props.list_tile) on Secondary
+        // Large) and "Subtitle" (Label Medium: the looks of the `list_tile` group) on Secondary
         // Background, with one action. `style` and `subtitle_style` are no longer read (project
         // format 3) but stay as they were: saved files rely on this template (golden/templates/).
         Kind::SlidableListTile => {
@@ -516,7 +516,7 @@ pub fn upgrade_data_tables(project: &mut crate::model::Project) {
             resize_table_columns(n, names.len().max(1));
             for (header, name) in n.children.iter_mut().filter(|c| c.kind == Kind::DataTableHeader).zip(&names) {
                 if let Some(label) = header.children.first_mut() {
-                    label.props.text = name.clone();
+                    *label.props.text_mut() = name.clone();
                 }
             }
         }

@@ -1,6 +1,6 @@
 //! Button in the widget registry (PLAN_MIGRATION.md, phase 4, family 2): FlutterFlow's FFButtonWidget with its
 //! FFButtonOptions, after the original's ButtonCodeGen. The text style props are Text's (crate::widgets::text), kept
-//! in the same fields (`Props.button` holds Text's font settings too).
+//! in the same fields (the `button` group of `WidgetProps` holds Text's font settings too).
 //!
 //! What stays outside: "has no action" is a shared rule (crate::widgets::rules::missing_action, with IconButton)
 //! checked by `project_issues` at its place; the focus border (FFFocusIndicator around the button, outside its

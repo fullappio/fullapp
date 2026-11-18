@@ -57,7 +57,7 @@ mod tests {
         })
     }
 
-    fn layout(kind: Kind, children: Vec<Node>, f: impl FnOnce(&mut crate::model::Props)) -> Node {
+    fn layout(kind: Kind, children: Vec<Node>, f: impl FnOnce(&mut crate::model::WidgetProps)) -> Node {
         let mut n = Node::new(kind).with(f);
         n.children = children;
         n
@@ -120,11 +120,11 @@ mod tests {
         colors.iter().enumerate().map(|(i, c)| boxed(50.0, if uneven { [30.0, 50.0, 40.0][i % 3] } else { 40.0 }, c)).collect()
     }
 
-    fn wrap(children: Vec<Node>, f: impl FnOnce(&mut crate::model::Props)) -> Node {
+    fn wrap(children: Vec<Node>, f: impl FnOnce(&mut crate::model::WidgetProps)) -> Node {
         layout(Kind::Wrap, children, f)
     }
 
-    fn divider(f: impl FnOnce(&mut crate::model::Props)) -> Node {
+    fn divider(f: impl FnOnce(&mut crate::model::WidgetProps)) -> Node {
         Node::new(Kind::Divider).with(f)
     }
 
@@ -436,16 +436,16 @@ mod tests {
         let b = |w, h, color| boxed(w, h, color);
         let top = |children| column(MainAxis::Start, CrossAxis::Start, children);
         let icon = |size: f32| Node::new(Kind::Icon).with(|p| *p.icon_size_mut() = size);
-        let icon_button = |f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::IconButton).with(f);
-        let toggle = |f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::ToggleIcon).with(f);
-        let button = |f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::Button).with(f);
-        let card = |child: Node, f: &dyn Fn(&mut crate::model::Props)| with_child(Node::new(Kind::Card).with(f), child);
-        let span = |t: &str, style: &str, f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::RichTextSpan).with(|p| { *p.text_mut() = t.into(); *p.style_mut() = style.into(); f(p); });
-        let rich = |spans: Vec<Node>, f: &dyn Fn(&mut crate::model::Props)| layout(Kind::RichText, spans, f);
-        let badge = |child: Option<Node>, f: &dyn Fn(&mut crate::model::Props)| { let mut n = Node::new(Kind::Badge).with(f); n.children = child.into_iter().collect(); n };
-        let image = |path: &str, f: &dyn Fn(&mut crate::model::Props)| Node::new(Kind::Image).with(|p| { *p.image_path_mut() = path.into(); f(p); });
-        let auto_size = |p: &mut crate::model::Props| { p.width_mode = SizeMode::Auto; p.height_mode = SizeMode::Auto; };
-        let wrapper = |kind: Kind, child: Option<Node>, f: &dyn Fn(&mut crate::model::Props)| { let mut n = Node::new(kind).with(f); n.children = child.into_iter().collect(); n };
+        let icon_button = |f: &dyn Fn(&mut crate::model::WidgetProps)| Node::new(Kind::IconButton).with(f);
+        let toggle = |f: &dyn Fn(&mut crate::model::WidgetProps)| Node::new(Kind::ToggleIcon).with(f);
+        let button = |f: &dyn Fn(&mut crate::model::WidgetProps)| Node::new(Kind::Button).with(f);
+        let card = |child: Node, f: &dyn Fn(&mut crate::model::WidgetProps)| with_child(Node::new(Kind::Card).with(f), child);
+        let span = |t: &str, style: &str, f: &dyn Fn(&mut crate::model::WidgetProps)| Node::new(Kind::RichTextSpan).with(|p| { *p.text_mut() = t.into(); *p.style_mut() = style.into(); f(p); });
+        let rich = |spans: Vec<Node>, f: &dyn Fn(&mut crate::model::WidgetProps)| layout(Kind::RichText, spans, f);
+        let badge = |child: Option<Node>, f: &dyn Fn(&mut crate::model::WidgetProps)| { let mut n = Node::new(Kind::Badge).with(f); n.children = child.into_iter().collect(); n };
+        let image = |path: &str, f: &dyn Fn(&mut crate::model::WidgetProps)| Node::new(Kind::Image).with(|p| { *p.image_path_mut() = path.into(); f(p); });
+        let auto_size = |p: &mut crate::model::WidgetProps| { p.width_mode = SizeMode::Auto; p.height_mode = SizeMode::Auto; };
+        let wrapper = |kind: Kind, child: Option<Node>, f: &dyn Fn(&mut crate::model::WidgetProps)| { let mut n = Node::new(kind).with(f); n.children = child.into_iter().collect(); n };
         vec![
             // Icon: SizedBox(size) › Center › glyph.
             c("icon", "sizes", s, top(vec![icon(24.0), icon(40.0).with(|p| p.padding = [8.0; 4]), icon(16.0)])),
@@ -530,7 +530,7 @@ mod tests {
         n
     }
 
-    fn list(children: Vec<Node>, f: impl FnOnce(&mut crate::model::Props)) -> Node {
+    fn list(children: Vec<Node>, f: impl FnOnce(&mut crate::model::WidgetProps)) -> Node {
         layout(Kind::ListView, children, f)
     }
 
@@ -548,7 +548,7 @@ mod tests {
         layout(Kind::PlaceholderWidget, vec![child], |_| {})
     }
 
-    fn page_view(pages: Vec<Node>, f: impl FnOnce(&mut crate::model::Props)) -> Node {
+    fn page_view(pages: Vec<Node>, f: impl FnOnce(&mut crate::model::WidgetProps)) -> Node {
         layout(Kind::PageView, pages.into_iter().map(slot).collect(), |p| {
             p.width_mode = SizeMode::Fill;
             p.height_mode = SizeMode::Fixed;
@@ -557,7 +557,7 @@ mod tests {
         })
     }
 
-    fn tab_bar(pages: Vec<Node>, f: impl FnOnce(&mut crate::model::Props)) -> Node {
+    fn tab_bar(pages: Vec<Node>, f: impl FnOnce(&mut crate::model::WidgetProps)) -> Node {
         let children = pages.into_iter().enumerate().flat_map(|(i, page)| [crate::extra::default_tab(i), slot(page)]).collect();
         layout(Kind::TabBar, children, f)
     }
@@ -672,7 +672,7 @@ mod tests {
         let n = Node::new;
         // A form widget alone at the top of a Column (start, start), as it is dropped on a page.
         let top = |w: Node| column(MainAxis::Start, CrossAxis::Start, vec![w]);
-        let tile = |kind: Kind, f: fn(&mut crate::model::Props)| top(n(kind).with(f));
+        let tile = |kind: Kind, f: fn(&mut crate::model::WidgetProps)| top(n(kind).with(f));
         vec![
             // ListTile (Material › ListTile): two lines, one line, dense, a leading icon, Content Padding, stacked.
             c("list_tile", "default", s, tile(Kind::ListTile, |_| {})),
@@ -727,13 +727,13 @@ mod tests {
         let s = [240.0, 160.0];
         let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
         let stretch = |kids: Vec<Node>| column(MainAxis::Start, CrossAxis::Stretch, kids);
-        let w = |kind: Kind, f: &dyn Fn(&mut crate::model::Props)| {
+        let w = |kind: Kind, f: &dyn Fn(&mut crate::model::WidgetProps)| {
             let mut n = Node::new(kind);
             f(&mut n.props);
             n.children.clear();
             n
         };
-        let spec = |p: &mut crate::model::Props, pairs: &[(&str, &str)]| {
+        let spec = |p: &mut crate::model::WidgetProps, pairs: &[(&str, &str)]| {
             for (k, v) in pairs {
                 p.spec.insert((*k).into(), (*v).into());
             }
@@ -809,13 +809,13 @@ mod tests {
         };
         let s = [240.0, 160.0];
         let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
-        let w = |kind: Kind, f: &dyn Fn(&mut crate::model::Props)| {
+        let w = |kind: Kind, f: &dyn Fn(&mut crate::model::WidgetProps)| {
             let mut n = Node::new(kind);
             f(&mut n.props);
             n.children.clear();
             n
         };
-        let spec = |p: &mut crate::model::Props, pairs: &[(&str, &str)]| {
+        let spec = |p: &mut crate::model::WidgetProps, pairs: &[(&str, &str)]| {
             for (k, v) in pairs {
                 p.spec.insert((*k).into(), (*v).into());
             }
@@ -1093,7 +1093,7 @@ mod tests {
         let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
         let s = [240.0, 160.0];
         let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
-        let sized = |kind: Kind, f: &dyn Fn(&mut crate::model::Props)| {
+        let sized = |kind: Kind, f: &dyn Fn(&mut crate::model::WidgetProps)| {
             let mut n = Node::new(kind);
             n.children.clear();
             (n.props.width_mode, n.props.width, n.props.height_mode, n.props.height) = (SizeMode::Fixed, 200.0, SizeMode::Fixed, 120.0);

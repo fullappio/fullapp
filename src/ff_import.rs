@@ -165,7 +165,7 @@ fn padding_of(v: &Value) -> Option<[f32; 4]> {
 
 /// Width and height from `dimensions` (pixels, Infinity to fill, or a share of the screen). A
 /// size the YAML leaves out is the widget's natural one, never the editor's default for a new widget.
-fn dimensions(p: &mut Props, v: &Value, path: &str) {
+fn dimensions(p: &mut WidgetProps, v: &Value, path: &str) {
     p.width_mode = SizeMode::Auto;
     p.height_mode = SizeMode::Auto;
     p.spec.remove("width_unit");
@@ -368,7 +368,7 @@ impl Reader<'_> {
 
     /// A value bound to one of the component's parameters stays bound to it (`key` is the
     /// property it sets); true when it was.
-    fn bind_parameter(&mut self, p: &mut Props, key: &str, value: Option<&Value>, owner: Option<u64>, ty: VarType) -> bool {
+    fn bind_parameter(&mut self, p: &mut WidgetProps, key: &str, value: Option<&Value>, owner: Option<u64>, ty: VarType) -> bool {
         let Some(var) = value.and_then(|v| v.get("variable")) else { return false };
         let (Some(component), Some((name, _))) = (owner, self.parameter_of(var, owner)) else { return false };
         if text_of(var, "source").as_deref() != Some("WIDGET_CLASS_PARAMETER") { return false; }
@@ -407,7 +407,7 @@ impl Reader<'_> {
     /// bound as a Conditional Value, so an instance paints what its arguments pick, as the
     /// original's builder does (VocoStar Header's "Audio" tab, Primary for menu "audio").
     /// Other conditions stay on their "else" colour (`colour`).
-    fn bind_conditional_colour(&mut self, p: &mut Props, key: &str, value: Option<&Value>, owner: Option<u64>) {
+    fn bind_conditional_colour(&mut self, p: &mut WidgetProps, key: &str, value: Option<&Value>, owner: Option<u64>) {
         let Some(cv) = value.and_then(|v| at(v, "variable.functionCall.conditionalValue")) else { return };
         let Some(component) = owner else { return };
         let colour_input = |v: &Value| -> Option<Input> {
@@ -457,7 +457,7 @@ impl Reader<'_> {
 impl Reader<'_> {
     /// A text value: typed, translated, or bound (a component parameter stays bound; app state
     /// too; anything else shows as "[name]").
-    fn text(&mut self, p: &mut Props, field: &str, v: Option<&Value>, owner: Option<u64>) -> Option<String> {
+    fn text(&mut self, p: &mut WidgetProps, field: &str, v: Option<&Value>, owner: Option<u64>) -> Option<String> {
         let v = v?;
         if let Some(s) = text_of(v, "textValue.inputValue").or_else(|| text_of(v, "translatableText.textValue.inputValue")).or_else(|| text_of(v, "inputValue")) { return Some(s); }
         let var = at(v, "textValue.variable").or_else(|| v.get("variable"))?;
@@ -745,7 +745,7 @@ impl Reader<'_> {
 
     /// What every widget may have: padding, expansion, its own alignment (an Align around it)
     /// and opacity.
-    fn common(&mut self, p: &mut Props, v: &Value) {
+    fn common(&mut self, p: &mut WidgetProps, v: &Value) {
         if let Some(pad) = v.get("padding").and_then(padding_of) { p.padding = pad; }
         // Conditional visibility: the builder hides a widget bound to a condition whose most recent
         // value is false (VocoStar CardCloneList's Lottie, hidden in the person's FlutterFlow; the

@@ -5,7 +5,7 @@ use super::panel::{Cell, Editor, Row};
 use super::{color_from, color_value, from, PropSpec, PropType, WidgetSpec};
 use crate::codegen::Gen;
 use crate::dart::Call;
-use crate::model::{Kind, Node, Props, VarType};
+use crate::model::{Kind, Node, WidgetProps, VarType};
 use serde_json::json;
 
 pub static SPEC: WidgetSpec = WidgetSpec {
@@ -49,7 +49,7 @@ static PANEL: [Row; 4] = [
 
 /// `Icon(icon, color: …, size: …)` on one line, from the props' icon (or its variable), `color` and `icon_size`
 /// (or theirs): the Icon itself and the icon of an IconButton or a ToggleIcon (on).
-pub(super) fn icon_call(g: &Gen, p: &Props) -> Call {
+pub(super) fn icon_call(g: &Gen, p: &WidgetProps) -> Call {
     Call::new("Icon").one_line().inline(g.icon_code(p))
         .arg("color", g.bound_color(p, "color", p.color()))
         .arg("size", format!("{:.1}", g.number(p, "icon_size", p.icon_size())))

@@ -2,7 +2,7 @@
 //! editor's panels will as their widgets move to the registry (phase 4). Each command checks what it is given and
 //! changes nothing when it refuses.
 
-use crate::model::{Component, DataType, Node, Page, Project, Props, Variable};
+use crate::model::{Component, DataType, Node, Page, Project, WidgetProps, Variable};
 use serde_json::Value;
 
 pub enum Command {
@@ -168,12 +168,12 @@ pub fn apply(p: &mut Project, c: Command) -> Result<String, String> {
 
 /// `props` with `patch` laid over it (objects field by field, colours and other whole values replaced). A field
 /// that doesn't exist is refused, with the nearest real name (a stored field or one of `names`).
-fn patched_props(props: &Props, patch: &Value, names: &[String]) -> Result<Props, String> {
+fn patched_props(props: &WidgetProps, patch: &Value, names: &[String]) -> Result<WidgetProps, String> {
     let before = serde_json::to_value(props).map_err(|e| e.to_string())?;
     let mut v = before.clone();
     lay_over(&mut v, patch);
     let mut unknown = vec![];
-    let next: Props = serde_ignored::deserialize(v, |path| unknown.push(path.to_string())).map_err(|e: serde_json::Error| e.to_string())?;
+    let next: WidgetProps = serde_ignored::deserialize(v, |path| unknown.push(path.to_string())).map_err(|e: serde_json::Error| e.to_string())?;
     if let Some(path) = unknown.first() {
         let (parent, field) = path.rsplit_once('.').unwrap_or(("", path));
         let mut known: Vec<String> = parent.split('.').filter(|s| !s.is_empty()).try_fold(&before, |v, k| v.get(k))

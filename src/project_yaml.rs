@@ -176,7 +176,7 @@ fn radius_yaml(out: &mut String, indent: &str, r: f32) {
     if r > 0.0 { let _ = write!(out, "{indent}borderRadius:\n{indent}  type: FF_BORDER_RADIUS_ALL\n{indent}  allValue:\n{indent}    inputValue: {}\n", number(r)); }
 }
 
-fn dimensions_yaml(out: &mut String, indent: &str, p: &crate::model::Props) {
+fn dimensions_yaml(out: &mut String, indent: &str, p: &crate::model::WidgetProps) {
     use crate::model::SizeMode;
     let side = |mode: SizeMode, v: f32| match mode { SizeMode::Fixed => Some(v), SizeMode::Fill => Some(f32::INFINITY), SizeMode::Auto => None };
     let (w, h) = (side(p.width_mode, p.width), side(p.height_mode, p.height));
@@ -200,11 +200,11 @@ fn padding_yaml(out: &mut String, p: &[f32; 4]) {
 }
 
 /// `expanded:` for a widget that fills its Row or Column.
-fn expanded_yaml(out: &mut String, p: &crate::model::Props) {
+fn expanded_yaml(out: &mut String, p: &crate::model::WidgetProps) {
     if p.flex > 0 { let _ = write!(out, "  expanded:\n    expandedType: {}\n", if p.flexible { "FLEXIBLE" } else { "EXPANDED" }); }
 }
 
-fn axis_names(p: &crate::model::Props) -> (&'static str, &'static str) {
+fn axis_names(p: &crate::model::WidgetProps) -> (&'static str, &'static str) {
     use crate::model::{CrossAxis, MainAxis};
     let main = match p.main_axis() { MainAxis::Start => "main_axis_start", MainAxis::Center => "main_axis_center", MainAxis::End => "main_axis_end",
         MainAxis::SpaceBetween => "main_axis_space_between", MainAxis::SpaceAround => "main_axis_space_around", MainAxis::SpaceEvenly => "main_axis_space_evenly" };

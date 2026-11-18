@@ -150,7 +150,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 }
 
 /// Wait / Show Duration as a `Duration`: the ms written (`default` while empty), or the variable on its ⚙ (not const).
-fn duration(g: &Gen, p: &crate::model::Props, k: Kind, key: &str, default: f32) -> String {
+fn duration(g: &Gen, p: &crate::model::WidgetProps, k: Kind, key: &str, default: f32) -> String {
     use crate::widget_specs as ws;
     match crate::bindings::dart_value(g.project, p, key) {
         Some(v) => format!("Duration(milliseconds: ({v}).toInt())"),
