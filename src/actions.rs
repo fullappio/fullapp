@@ -3700,7 +3700,7 @@ mod tests {
         column.children.push(Node::new(Kind::Text));
         project.pages[0].root.children.push(column);
         let mut field = Node::new(Kind::TextField);
-        field.props.text_field = crate::model::TextFieldExtras { initial_value: "Marie".into(), align_label_with_hint: true, border_type: "Underline".into(), not_filled: true,
+        *field.props.text_field = crate::model::TextFieldExtras { initial_value: "Marie".into(), align_label_with_hint: true, border_type: "Underline".into(), not_filled: true,
             focus_border_color: ColorRef::theme("Primary"), error_border_color: ColorRef::theme("Error"), hover_color: ColorRef::theme("Alternate"), content_padding: [12.0, 8.0, 12.0, 8.0], dense: true };
         field.props.text_align = crate::model::TextAlignment::Center;
         field.props.button.letter_spacing = 0.5;

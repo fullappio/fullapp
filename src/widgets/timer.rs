@@ -76,7 +76,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
     let p: &mut Props = &mut *ctx.props;
-    let f = &mut p.form;
+    let f = &mut *p.form;
     ui.label(RichText::new("Type").color(MUTED).size(12.5));
     dropdown(ui, if f.count_up { "Count Up" } else { "Count Down" }, |ui| {
         if ui.selectable_label(!f.count_up, "Count Down").clicked() { f.count_up = false; ui.close(); }

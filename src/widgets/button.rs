@@ -190,7 +190,7 @@ fn theme_style(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// Empty while unset, "Theme font" to unset it.
 fn font_family(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = &mut ctx.props.button;
+    let b = &mut *ctx.props.button;
     let family = if b.font_family.is_empty() { String::new() } else { b.font_family.clone() };
     crate::right::dropdown(ui, &family, |ui| {
         if ui.selectable_label(b.font_family.is_empty(), "Theme font").clicked() { b.font_family.clear(); ui.close(); }
@@ -225,7 +225,7 @@ fn weight(bold: bool, font_weight: u16) -> Option<u16> {
 
 /// "Shadows" in bold, x / y / blur each, and "Add Shadow".
 fn shadows(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = &mut ctx.props.button;
+    let b = &mut *ctx.props.button;
     ui.add_space(4.0);
     ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT_COLOR));
     let mut remove = None;

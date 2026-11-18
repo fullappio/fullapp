@@ -137,7 +137,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     icons.truncate(p.options.len());
     if icons != before { p.spec.insert("option_icons".into(), icons.join("\n")); }
     ui.separator();
-    let c = &mut p.chips;
+    let c = &mut *p.chips;
     options::text_with_translate_labeled(ui, id, "Initial Option", "initial_option", ctx.bindings, ctx.choices, &mut c.initial_option);
     switch_line(ui, "Allow Multiselect", false, &mut c.multiselect);
     // Require Selection carries ⚙ (right/strips/choicechips).

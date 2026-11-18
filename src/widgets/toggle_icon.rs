@@ -98,7 +98,7 @@ fn off_icon(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, custom_icons) = (ctx.id, ctx.theme, ctx.custom_icons);
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let f = &mut p.form;
+    let f = &mut *p.form;
     let mut off = if f.off_icon.is_empty() { crate::render::toggle_off_icon(&p.icon) } else { f.off_icon.clone() };
     if crate::icon_picker::button(ui, ("off-icon", id), &mut off, custom_icons) { f.off_icon = off; }
     let mut size = f.off_icon_size.unwrap_or(p.icon_size);

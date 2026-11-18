@@ -862,7 +862,7 @@ fn reorderable_lists_export_like_the_original_generator() {
         let mut value = Binding::new(Source::AppState, "items");
         value.ty = Some(VarType::String);
         list.inspector.dynamic = Some(crate::inspector::DynamicChildren { variable: "item".into(), value: Some(value), max_items: 0 });
-        list.props.list_view = crate::model::ListViewSettings { reorderable: true, drag_handle: handle, drag_component: grip_id, start_at_end, ..Default::default() };
+        *list.props.list_view = crate::model::ListViewSettings { reorderable: true, drag_handle: handle, drag_component: grip_id, start_at_end, ..Default::default() };
         list.flows.push(ActionFlow { trigger: Trigger::OnReorder, actions: vec![Action::NavigateBack] });
         list
     };
@@ -1227,7 +1227,7 @@ fn list_view_settings_report_the_original_errors() {
     let mut app = crate::app::FlowApp::new_with_context(&ctx, Some("unused.png".into()), false);
     let mut project = Project::blank("List errors");
     let mut list = Node::new(Kind::ListView).kids(vec![Node::new(Kind::Text)]);
-    list.props.list_view = crate::model::ListViewSettings { reorderable: true, drag_handle: DragHandle::Custom, drag_component: 0, start_at_end: true, ..Default::default() };
+    *list.props.list_view = crate::model::ListViewSettings { reorderable: true, drag_handle: DragHandle::Custom, drag_component: 0, start_at_end: true, ..Default::default() };
     list.inspector.backend = Some(crate::inspector::BackendQuery { infinite_scroll: true, ..Default::default() });
     project.pages[0].root.children = vec![list.clone()];
     app.open_project(project.clone(), None);

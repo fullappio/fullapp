@@ -88,7 +88,7 @@ pub(super) const CHECK_DISABLE: DisableSpec = ("Checkbox Disable Options", "Turn
 /// Boolean is bound), "Preview in UI Builder" and the disabled colours.
 pub(super) fn disable_block(ui: &mut Ui, ctx: &mut PanelCtx, spec: DisableSpec) {
     let (id, theme) = (ctx.id, ctx.theme);
-    let f = &mut ctx.props.form;
+    let f = &mut *ctx.props.form;
     let (title, tip, colors) = spec;
     ui.separator();
     switch_line(ui, title, true, &mut f.disable_options).on_hover_text(tip);

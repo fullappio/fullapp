@@ -223,7 +223,7 @@ fn table_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
             .response.on_hover_text("If the number of Columns is set from a variable, this Data Table will generate its columns dynamically. Simply edit the first column in this Data Table to set how each column will look.\n\nTip: Use the \"Dynamic Column Index\" variable to show the right information for the given column.");
     });
     let dynamic = ctx.bindings.contains_key("num_columns");
-    let t = &mut ctx.props.data_table;
+    let t = &mut *ctx.props.data_table;
     ui.add_space(4.0);
     ui.label(RichText::new("Number of Rows (Optional)").color(MUTED).size(12.5))
         .on_hover_text("Specify the total number of rows in order to indicate that more should be loaded. Otherwise, the total number of rows will be assumed to be the generated list length.");
@@ -294,7 +294,7 @@ fn layout(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// thickness of each kind while it is on.
 fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
-    let t = &mut ctx.props.data_table;
+    let t = &mut *ctx.props.data_table;
     ui.columns(2, |cols| {
         row(&mut cols[0], "Header Row Color", |ui| color_chip(ui, ("dt-head", id), &mut t.heading_row_color, theme, ColorRef::None));
         row(&mut cols[1], "Row Color", |ui| color_chip(ui, ("dt-row", id), &mut t.row_color, theme, ColorRef::None));
@@ -327,7 +327,7 @@ fn style(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// The checkbox colours, each a colour field.
 fn checkbox_colors(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme) = (ctx.id, ctx.theme);
-    let t = &mut ctx.props.data_table;
+    let t = &mut *ctx.props.data_table;
     row(ui, "Selected Fill Color", |ui| color_field(ui, ("dt-cbsf", id), &mut t.checkbox_selected_fill, theme, false));
     row(ui, "Unselected Fill Color", |ui| color_field(ui, ("dt-cbuf", id), &mut t.checkbox_unselected_fill, theme, false));
     row(ui, "Unselected Border Color", |ui| color_field(ui, ("dt-cbub", id), &mut t.checkbox_unselected_border, theme, false));

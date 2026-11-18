@@ -162,7 +162,7 @@ fn properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
     size_pair(ui, k, id, p, bindings, choices);
-    let v = &mut p.page_view;
+    let v = &mut *p.page_view;
     ui.label(RichText::new("Axis").color(MUTED).size(12.5));
     dropdown(ui, if v.vertical { "Vertical" } else { "Horizontal" }, |ui| {
         for (vert, t) in [(false, "Horizontal"), (true, "Vertical")] { if ui.selectable_label(v.vertical == vert, t).clicked() { v.vertical = vert; ui.close(); } }

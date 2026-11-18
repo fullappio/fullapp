@@ -102,7 +102,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut p.text).hint_text("Message...").vertical_align(egui::Align::Center));
     });
     text_block(ui, k, id, p, theme, bindings, choices, None);
-    let f = &mut p.form;
+    let f = &mut *p.form;
     ui.label(RichText::new("Trigger Mode").color(MUTED).size(12.5));
     let trigger = f.tooltip_trigger.clone();
     dropdown(ui, &trigger, |ui| {

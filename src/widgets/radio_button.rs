@@ -98,7 +98,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     options::define_options(ui, ctx);
     ui.separator();
     let p = &mut *ctx.props;
-    let f = &mut p.form;
+    let f = &mut *p.form;
     ui.label(RichText::new("Initial Option").color(MUTED).size(12.5));
     ui.add_sized([ui.available_width(), 30.0], egui::TextEdit::singleline(&mut f.initial_option).vertical_align(egui::Align::Center));
     crate::right::text_block(ui, k, id, p, ctx.theme, ctx.bindings, ctx.choices, Some("Radio Button Text Style"));

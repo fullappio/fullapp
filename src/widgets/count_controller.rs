@@ -138,7 +138,7 @@ fn count_limits(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let f = &mut p.form;
+    let f = &mut *p.form;
     let (value, step) = (&mut p.value, &mut p.step);
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Initial Count", id, "value", VarType::Integer, b, ch, |ui| { int_box(ui, ("cc-count", id), value); });
@@ -160,7 +160,7 @@ fn style_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     if !sub_section(ui, ctx.query, "Style Properties") { return; }
     let (id, theme, custom_icons) = (ctx.id, ctx.theme, ctx.custom_icons);
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
-    let f = &mut ctx.props.form;
+    let f = &mut *ctx.props.form;
     for (title, icon, color, salt, icon_key, color_key) in [("Decrement Icon", &mut f.decrement_icon, &mut f.decrement_color, "dec", "decrement_icon", "decrement_color"), ("Increment Icon", &mut f.increment_icon, &mut f.increment_color, "inc", "increment_icon", "increment_color")] {
         crate::bindings::row_keyed(ui, title, id, icon_key, VarType::String, b, ch, |ui| { crate::icon_picker::button_clearable(ui, ("cc-icon", salt, id), icon, custom_icons); });
         let size = &mut f.control_icon_size;

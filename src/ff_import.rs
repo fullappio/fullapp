@@ -1090,7 +1090,7 @@ impl Reader<'_> {
                 let pv = v.get("pageView").cloned().unwrap_or(Value::Null);
                 dimensions(p, &pv, "dimensions");
                 // Indicator Properties: shown or not, and its dots (VocoStar's onboarding has none).
-                let pv_props = &mut p.page_view;
+                let pv_props = &mut *p.page_view;
                 // Its margin as written: "margin: {}" is none (a new PageView's 40 below is only
                 // the palette default; VocoStar onboard00 measured 40 dp too short without this).
                 let side = |k: &str| num(&pv, &format!("margin.{k}Value.inputValue")).unwrap_or(0.0);

@@ -103,7 +103,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
         if ui.selectable_label(p.circular, "Circular").clicked() { p.circular = true; ui.close(); }
         if ui.selectable_label(!p.circular, "Linear").clicked() { p.circular = false; ui.close(); }
     });
-    let f = &mut p.form;
+    let f = &mut *p.form;
     if !p.circular {
         crate::bindings::row(ui, "Width", k, id, bindings, ch, |ui| size_mode(ui, "w", &mut p.width_mode, &mut p.width));
     }

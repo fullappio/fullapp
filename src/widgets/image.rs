@@ -255,7 +255,7 @@ fn image_type(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// CircleImage's Cached, beside Image Type.
 fn cached_toggle(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = &mut ctx.props.form;
+    let f = &mut *ctx.props.form;
     ui.horizontal(|ui| { toggle(ui, &mut f.cached).on_hover_text(CACHED_HELP); });
 }
 

@@ -72,7 +72,7 @@ fn main_spacing(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (bindings, binding_choices) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let f = &mut p.form;
+    let f = &mut *p.form;
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
         crate::bindings::row_keyed(ui, "Main Axis Spacing", id, "main_axis_spacing", VarType::Double, bindings, binding_choices, |ui| {
             let mut main = f.main_spacing.unwrap_or(p.spacing);

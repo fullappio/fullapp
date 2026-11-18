@@ -141,7 +141,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     if switch_line(ui, "Add Option Labels", false, &mut on).changed() { p.spec.insert("option_labels".into(), on.to_string()); }
     if labels_on { p.spec.insert("option_label_list".into(), option_labels.join("\n")); }
     if sub_section(ui, "", "Initial Configuration") {
-        let f = &mut p.form;
+        let f = &mut *p.form;
         options::text_with_translate_labeled(ui, id, "Initial Option Value", "initial_option", bindings, choices, &mut f.initial_option);
         options::text_with_translate_labeled(ui, id, "Hint Text", "hint", bindings, choices, &mut p.hint);
     }
@@ -197,7 +197,7 @@ fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::Props, theme: &crate::m
     let shown = style.clone();
     style_combo(ui, ("dd-style", id), &mut style, theme);
     if style != shown { p.style = style; }
-    let b = &mut p.button;
+    let b = &mut *p.button;
     ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
     let family = if b.font_family.is_empty() { "Secondary Family".to_string() } else { b.font_family.clone() };
     dropdown(ui, &family, |ui| {
@@ -229,7 +229,7 @@ fn text_look(ui: &mut Ui, id: u64, p: &mut crate::model::Props, theme: &crate::m
         crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("dd-ls", id), &mut p.button.letter_spacing); });
     });
     ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-    let b = &mut p.button;
+    let b = &mut *p.button;
     let mut remove = None;
     for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
         ui.horizontal(|ui| {

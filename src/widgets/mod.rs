@@ -2268,7 +2268,7 @@ mod tests {
         positions.props.spacing = 0.0;
         let mut empty_component = list_view(9814);
         generated_from_items(&mut empty_component);
-        let lv = &mut empty_component.props.list_view;
+        let lv = &mut *empty_component.props.list_view;
         lv.show_empty = true;
         lv.empty_kind = "Component".into();
         lv.empty_component = 9853;
@@ -2282,7 +2282,7 @@ mod tests {
         offset.flows.push(ActionFlow { trigger: Trigger::OnScrolledToEnd, actions: vec![snack("More")] });
         let mut empty_image = list_view(9817);
         generated_from_items(&mut empty_image);
-        let lv = &mut empty_image.props.list_view;
+        let lv = &mut *empty_image.props.list_view;
         lv.show_empty = true;
         lv.empty_kind = "Image".into();
         lv.empty_image = "https://example.com/empty.png".into();
@@ -2592,7 +2592,7 @@ mod tests {
         let mut generated = data_table(9902);
         rows_from_items(&mut generated);
         {
-            let t = &mut generated.props.data_table;
+            let t = &mut *generated.props.data_table;
             t.selectable = true;
             t.rebuild_on_select = true;
             t.paginated = false;
@@ -2614,7 +2614,7 @@ mod tests {
         let mut unset = data_table(9905);
         rows_from_items(&mut unset);
         {
-            let t = &mut unset.props.data_table;
+            let t = &mut *unset.props.data_table;
             t.selectable = true;
             t.add_vertical_dividers = true;
             for c in [&mut t.heading_row_color, &mut t.alternate_row_color, &mut t.sort_icon_color, &mut t.horizontal_divider_color, &mut t.vertical_divider_color,
@@ -2626,7 +2626,7 @@ mod tests {
         let mut styled = data_table(9906);
         rows_from_items(&mut styled);
         {
-            let t = &mut styled.props.data_table;
+            let t = &mut *styled.props.data_table;
             t.heading_row_height = 64.0;
             t.data_row_height = 40.5;
             t.column_spacing = 12.0;
@@ -2801,7 +2801,7 @@ mod tests {
         inline_bare.children[1].children[0].children.push(text);
         let mut button = tab_bar(9803);
         {
-            let t = &mut button.props.tab_bar;
+            let t = &mut *button.props.tab_bar;
             t.style = TabBarStyle::Button;
             t.fill_color = custom(0x40);
             t.idle_fill_color = ColorRef::theme("Secondary Background");
@@ -2817,7 +2817,7 @@ mod tests {
         }
         let mut toggle = tab_bar(9804);
         {
-            let t = &mut toggle.props.tab_bar;
+            let t = &mut *toggle.props.tab_bar;
             t.style = TabBarStyle::ToggleButton;
             t.keep_alive = true;
             t.prevent_swipe = true;
@@ -2837,7 +2837,7 @@ mod tests {
             p.button.text_shadows = vec![[1.0, 2.0, 3.0]];
             p.text_overflow = Some(TextOverflowMode::Ellipsis);
             p.italic = true;
-            let t = &mut p.tab_bar;
+            let t = &mut *p.tab_bar;
             t.unselected_label_color = custom(0x70);
             t.indicator_color = custom(0x80);
             t.indicator_weight = 3.0;
@@ -2984,7 +2984,7 @@ mod tests {
         // Index beyond the pages, no indicator; Additional Flutter Properties.
         let mut options = numbered(Kind::PageView, 7002);
         {
-            let v = &mut options.props.page_view;
+            let v = &mut *options.props.page_view;
             v.vertical = true;
             v.allow_swipe = false;
             v.keep_alive = true;
@@ -2997,7 +2997,7 @@ mod tests {
         // The indicator styled (ExpandingDotsEffect), no margin, On Page Swipe actions (Update Page on Swipe left out).
         let mut styled = numbered(Kind::PageView, 7003);
         {
-            let v = &mut styled.props.page_view;
+            let v = &mut *styled.props.page_view;
             v.margin = [0.0; 4];
             v.update_on_swipe = true;
             v.indicator_x = -1.0;
@@ -5500,7 +5500,8 @@ mod tests {
         for (i, kind) in [Kind::ListTile, Kind::CheckboxListTile, Kind::SwitchListTile].into_iter().enumerate() {
             let mut n = Node::new(kind);
             n.id = 9500 + i as u64;
-            for look in [&mut n.props.list_tile.title, &mut n.props.list_tile.subtitle] {
+            let tile = &mut *n.props.list_tile;
+            for look in [&mut tile.title, &mut tile.subtitle] {
                 look.size = 14.0;
                 look.color = ColorRef::theme("Primary");
                 look.line_height = 1.5;

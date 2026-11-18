@@ -209,7 +209,7 @@ fn tile_color(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// Content Padding, 12 / 0 / 12 / 0 while unset; set once changed.
 fn tile_padding(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let lt = &mut ctx.props.list_tile;
+    let lt = &mut *ctx.props.list_tile;
     let mut pad = lt.content_padding.unwrap_or(DEFAULT_PADDING);
     crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, ctx.spacing_tokens);
     if pad != lt.content_padding.unwrap_or(DEFAULT_PADDING) { lt.content_padding = Some(pad); }
@@ -273,7 +273,7 @@ fn trailing_icon_section(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 fn content_padding(ui: &mut egui::Ui, ctx: &mut PanelCtx) {
-    let lt = &mut ctx.props.list_tile;
+    let lt = &mut *ctx.props.list_tile;
     let mut pad = lt.content_padding.unwrap_or([0.0; 4]);
     crate::right::padding_editor_labeled(ui, Some("Content\nPadding"), &mut pad, ctx.spacing_tokens);
     if pad != lt.content_padding.unwrap_or([0.0; 4]) { lt.content_padding = Some(pad); }

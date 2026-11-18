@@ -91,7 +91,7 @@ fn step_width(ui: &mut Ui, ctx: &mut PanelCtx) {
     let id = ctx.id;
     let (b, ch) = (&mut *ctx.bindings, ctx.choices);
     let p = &mut *ctx.props;
-    let f = &mut p.form;
+    let f = &mut *p.form;
     let (mode, width) = (&mut p.width_mode, &mut p.width);
     ui.columns(2, |cols| {
         cols[0].label(RichText::new("Step Size").color(MUTED).size(12.5));

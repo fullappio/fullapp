@@ -3367,7 +3367,7 @@ mod compact_tests {
         let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
         let mut table = Node::new(Kind::PaginatedDataTable);
         {
-            let t = &mut table.props.data_table;
+            let t = &mut *table.props.data_table;
             t.num_rows = Some(30);
             t.builder_rows = 7;
             t.builder_columns = Some(2);
@@ -3455,7 +3455,7 @@ mod compact_tests {
             p.underline = true;
             p.button.strikethrough = true;
             p.button.hover_style = true;
-            let t = &mut p.tab_bar;
+            let t = &mut *p.tab_bar;
             t.style = TabBarStyle::ToggleButton;
             t.unselected_label_color = ColorRef::None;
             t.custom_unselected_style = false;
@@ -3526,7 +3526,7 @@ mod compact_tests {
         let bind = |n: &mut Node, key: &str, ty: &str| { n.props.bindings.insert(key.into(), serde_json::from_value(serde_json::json!({ "source": "AppState", "name": "value", "ty": ty })).unwrap()); };
         let mut view = Node::new(Kind::PageView);
         {
-            let v = &mut view.props.page_view;
+            let v = &mut *view.props.page_view;
             v.vertical = true;
             v.allow_swipe = false;
             v.keep_alive = true;
@@ -4381,7 +4381,7 @@ mod compact_tests {
         };
         let mut full = Node::new(Kind::TextField);
         let p = &mut full.props;
-        p.text_field = crate::model::TextFieldExtras { initial_value: "It's".into(), align_label_with_hint: true, border_type: "Underline".into(), not_filled: true,
+        *p.text_field = crate::model::TextFieldExtras { initial_value: "It's".into(), align_label_with_hint: true, border_type: "Underline".into(), not_filled: true,
             focus_border_color: ColorRef::theme("Secondary"), error_border_color: ColorRef::Custom([1, 2, 3, 4]), hover_color: ColorRef::theme("Accent 1"),
             content_padding: [8.5, 4.0, 8.0, 0.1], dense: true };
         p.label.clear();

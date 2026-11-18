@@ -84,12 +84,12 @@ fn heading(ui: &mut Ui, _: &mut PanelCtx) {
 
 /// "Show Badge" as a property row with a checkbox.
 fn show_badge(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = &mut ctx.props.form;
+    let f = &mut *ctx.props.form;
     crate::bindings::row(ui, "Show Badge", ctx.kind, ctx.id, ctx.bindings, ctx.choices, |ui| { ui.checkbox(&mut f.show_badge, "Show Badge"); });
 }
 
 fn position(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let f = &mut ctx.props.form;
+    let f = &mut *ctx.props.form;
     if let Some(i) = crate::right::seg_bar(ui, ("badge-pos", ctx.id), &[('\u{e279}', "Start"), ('\u{e278}', "End")], if f.badge_start { 0 } else { 1 }) { f.badge_start = i == 0; }
 }
 

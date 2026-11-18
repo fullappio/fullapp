@@ -201,7 +201,7 @@ fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme, choices, tokens) = (ctx.kind, ctx.id, ctx.theme, ctx.choices, ctx.spacing_tokens);
     let bindings = &mut *ctx.bindings;
     let p = &mut *ctx.props;
-    let tf = &mut p.text_field;
+    let tf = &mut *p.text_field;
     ui.label(RichText::new("Input Border Type").color(MUTED).size(12.5));
     let shown = if tf.border_type.is_empty() { "Outline".to_string() } else { tf.border_type.clone() };
     dropdown(ui, &shown, |ui| {
@@ -213,7 +213,7 @@ fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         crate::bindings::row(&mut cols[0], "Border Color", k, id, bindings, choices, |ui| color_chip(ui, ("tfb", id), &mut p.border_color, theme, ColorRef::None));
         crate::bindings::row(&mut cols[1], "Fill Color", k, id, bindings, choices, |ui| color_chip(ui, ("tff", id), &mut p.fill, theme, ColorRef::None));
     });
-    let tf = &mut p.text_field;
+    let tf = &mut *p.text_field;
     ui.columns(2, |cols| {
         cols[0].label(RichText::new("Focus Border Color").color(MUTED).size(12.5));
         color_chip(&mut cols[0], ("tffb", id), &mut tf.focus_border_color, theme, ColorRef::None);
@@ -226,7 +226,7 @@ fn decoration_rows(ui: &mut Ui, ctx: &mut PanelCtx) {
         crate::bindings::row(&mut cols[0], "Border Width", k, id, bindings, choices, |ui| { number_box(ui, ("tf-border-width", id), &mut p.border_width); });
         crate::bindings::row(&mut cols[1], "Border Radius", k, id, bindings, choices, |ui| { number_box(ui, ("tf-radius", id), &mut p.radius); });
     });
-    let tf = &mut p.text_field;
+    let tf = &mut *p.text_field;
     ui.columns(2, |cols| {
         cols[0].label(RichText::new("Hover Color").color(MUTED).size(12.5));
         color_chip(&mut cols[0], ("tfh", id), &mut tf.hover_color, theme, ColorRef::None);

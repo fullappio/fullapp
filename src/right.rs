@@ -756,7 +756,7 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
         if !sub_section(ui, "", h) { return; }
     }
     crate::bindings::row(ui, "Theme Text Style", k, id, bindings, choices, |ui| style_combo(ui, ("tb-style", id), &mut p.style, theme));
-    let b = &mut p.button;
+    let b = &mut *p.button;
     ui.label(RichText::new("Font Family").color(MUTED).size(12.5));
     let family = if b.font_family.is_empty() { "Primary Family".to_string() } else { b.font_family.clone() };
     dropdown(ui, &family, |ui| {
@@ -820,7 +820,7 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
             if stored.is_empty() { p.spec.remove("text_color"); } else { p.spec.insert("text_color".into(), stored); }
         }
     }
-    let b = &mut p.button;
+    let b = &mut *p.button;
     ui.columns(2, |cols| {
         crate::bindings::row_keyed(&mut cols[0], "Line Height", id, "line_height", VarType::Double, bindings, choices, |ui| { number_box(ui, ("tb-line", id), &mut b.line_height); });
         crate::bindings::row_keyed(&mut cols[1], "Letter Spacing", id, "letter_spacing", VarType::Double, bindings, choices, |ui| { number_box(ui, ("tb-spacing", id), &mut b.letter_spacing); });
@@ -851,7 +851,7 @@ pub(crate) fn text_block(ui: &mut Ui, k: Kind, id: u64, p: &mut Props, theme: &T
     }
     ui.add_space(8.0);
     ui.label(RichText::new("Shadows").font(FontId::new(13.0, crate::render::bold_family())).color(TEXT));
-    let b = &mut p.button;
+    let b = &mut *p.button;
     let mut remove = None;
     for (i, shadow) in b.text_shadows.iter_mut().enumerate() {
         ui.horizontal(|ui| {
@@ -1778,7 +1778,7 @@ fn widget_props(app: &mut FlowApp, ui: &mut Ui) {
     if matches!(k, Kind::Switch | Kind::SwitchListTile | Kind::Slider) {
         section(ui, &q, "Platform", "platform type adaptive android", |ui| {
             ui.label(RichText::new("Platform Type").color(MUTED).size(12.5));
-            let f = &mut p.form;
+            let f = &mut *p.form;
             dropdown(ui, if f.platform_android { "Android" } else { "Adaptive" }, |ui| {
                 for (android, label) in [(false, "Adaptive"), (true, "Android")] {
                     if ui.selectable_label(f.platform_android == android, label).clicked() { f.platform_android = android; ui.close(); }

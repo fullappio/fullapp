@@ -46,7 +46,7 @@ fn limit(p: &Props, key: &str) -> f32 {
 }
 
 fn limit_mut<'a>(p: &'a mut Props, key: &str) -> &'a mut f32 {
-    let c = &mut p.container;
+    let c = &mut *p.container;
     match key { "min_width" => &mut c.min_width, "min_height" => &mut c.min_height, "max_width" => &mut c.max_width, _ => &mut c.max_height }
 }
 
@@ -247,7 +247,7 @@ fn shape(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// Border Sides: four panel icons, each side on or off (lucide panel-top e435, panel-right e431, panel-bottom e42c,
 /// panel-left e12a).
 fn border_sides(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let c = &mut ctx.props.container;
+    let c = &mut *ctx.props.container;
     ui.horizontal(|ui| {
         ui.label(RichText::new("Border Sides").color(MUTED).size(12.5));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -333,7 +333,7 @@ fn background_image(ui: &mut Ui, ctx: &mut PanelCtx) {
     });
     ui.data_mut(|d| d.insert_temp(bg_open, open));
     if open {
-        let c = &mut p.container;
+        let c = &mut *p.container;
         let shown = if c.background_image.is_empty() { "None".to_string() } else { crate::media::name(&c.background_image) };
         dropdown(ui, &shown, |ui| {
             if ui.selectable_label(c.background_image.is_empty(), "None").clicked() { c.background_image.clear(); ui.close(); }
@@ -350,7 +350,7 @@ fn child_alignment(ui: &mut Ui, ctx: &mut PanelCtx) {
 }
 
 fn implicit_animated(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let c = &mut ctx.props.container;
+    let c = &mut *ctx.props.container;
     ui.horizontal(|ui| {
         ui.label(RichText::new("Implicit Animated").font(FontId::new(13.5, crate::render::bold_family())).color(TEXT));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { toggle(ui, &mut c.implicit_animated); });
@@ -366,7 +366,7 @@ fn safe_area(ui: &mut Ui, ctx: &mut PanelCtx) {
     }).unwrap_or([true; 4]);
     let mut each = p.spec.contains_key("safe_edges");
     let before = (edges, each);
-    let c = &mut p.container;
+    let c = &mut *p.container;
     ui.horizontal(|ui| {
         ui.label(RichText::new("Safe Area").color(MUTED).size(12.5));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

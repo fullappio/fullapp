@@ -103,7 +103,7 @@ fn theme_style(ui: &mut Ui, ctx: &mut PanelCtx) {
 
 /// Secondary Family while unset; choosing it unsets the family again.
 fn font_family(ui: &mut Ui, ctx: &mut PanelCtx) {
-    let b = &mut ctx.props.button;
+    let b = &mut *ctx.props.button;
     let family = if b.font_family.is_empty() { "Secondary Family".to_string() } else { b.font_family.clone() };
     dropdown(ui, &family, |ui| {
         for name in ["Primary Family", "Secondary Family"] { if ui.selectable_label(family == name, name).clicked() { b.font_family = if name == "Secondary Family" { String::new() } else { name.into() }; ui.close(); } }

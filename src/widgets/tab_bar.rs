@@ -261,7 +261,7 @@ fn label_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     // "Label Style ⌄" and "Unselected Label Style ⌄" fold; Font Size, Line Height and
     // Letter Spacing carry ⚙ (right/strips/tabbar).
     if sub_section(ui, "", "Label Style") {
-        let b = &mut p.button;
+        let b = &mut *p.button;
         let mut weight = if p.bold { 600 } else if b.font_weight == 400 { theme_weight(theme, &p.style) } else { b.font_weight };
         let before = weight;
         label_style(ui, ("tb-label", id), theme, &mut p.style, &mut b.font_family, &mut weight, &mut p.font_size,
@@ -271,7 +271,7 @@ fn label_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     }
     switch_line(ui, "Custom Unselected Label Style", false, &mut p.tab_bar.custom_unselected_style);
     if p.tab_bar.custom_unselected_style && sub_section(ui, "", "Unselected Label Style") {
-        let t = &mut p.tab_bar;
+        let t = &mut *p.tab_bar;
         let mut weight = if t.unselected_weight == 0 { theme_weight(theme, &t.unselected_style) } else { t.unselected_weight };
         let before = weight;
         label_style(ui, ("tb-unlabel", id), theme, &mut t.unselected_style, &mut t.unselected_family, &mut weight, &mut t.unselected_size,
@@ -286,7 +286,7 @@ fn label_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn tab_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
-    let t = &mut ctx.props.tab_bar;
+    let t = &mut *ctx.props.tab_bar;
     ui.label(RichText::new("Tab Bar Style").color(MUTED).size(12.5))
         .on_hover_text("Appearance properties for the tabs that tells the user which tab is selected/unselected.");
     dropdown(ui, t.style.label(), |ui| {
@@ -325,7 +325,7 @@ fn tab_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
 fn general_properties(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, choices) = (ctx.id, ctx.choices);
     let bindings = &mut *ctx.bindings;
-    let t = &mut ctx.props.tab_bar;
+    let t = &mut *ctx.props.tab_bar;
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
         crate::bindings::row_keyed(ui, "Initial Tab Index", id, "initial_tab_index", VarType::Integer, bindings, choices, |ui| {
             let mut index = (t.initial_index > 0).then_some(t.initial_index as f32);
