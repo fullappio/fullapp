@@ -2452,8 +2452,9 @@ impl Node {
             Kind::ComponentRef => {}
             other => crate::extra::defaults(other, &mut p),
         }
-        // round19/code: exported in Expanded when added to a page; a new Slider is the plain one.
-        if matches!(kind, Kind::GridView | Kind::Markdown | Kind::GoogleMap | Kind::PageView | Kind::StaggeredView | Kind::SwipeableStack | Kind::Expandable | Kind::TabBar) {
+        // round19/code (round20/code/DataTable.dart for the PaginatedDataTable, its Expansion strip on Expanded):
+        // exported in Expanded when added to a page; a new Slider is the plain one.
+        if matches!(kind, Kind::GridView | Kind::Markdown | Kind::GoogleMap | Kind::PageView | Kind::StaggeredView | Kind::SwipeableStack | Kind::Expandable | Kind::TabBar | Kind::PaginatedDataTable) {
             p.flex = 1;
         }
         if kind == Kind::Slider { p.form.platform_android = true; }

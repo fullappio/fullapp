@@ -544,6 +544,10 @@ fn picture_source(cx: &crate::layout::BuildCx, p: &Props) -> (Option<String>, Op
 
 fn image_leaf(cx: &mut crate::layout::BuildCx, p: &Props, width: Option<f64>, height: Option<f64>, radius: f64) -> crate::layout::BoxId {
     let (source, natural) = picture_source(cx, p);
+    // A picture that failed to load: the errorBuilder's broken-image icon, or Flutter's debug error widget.
+    if let Some(error) = source.as_deref().and_then(|s| crate::layout::reserved::image_error(cx, s, p.form.error_image)) {
+        return error;
+    }
     let b = crate::layout::compose::single(&mut cx.tree, crate::layout::Prim::Custom(std::rc::Rc::new(ImageBox { width, height, natural })), None, "Image");
     if let Some(source) = source {
         cx.special.insert(b, crate::layout::build::Special::Image { source, fit: p.image_fit, radius });

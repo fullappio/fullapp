@@ -57,7 +57,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
 /// `Icon(icon, size: size, color: color)` lowered (widgets/icon.dart `build`): `SizedBox(size, size)` › `Center` ›
 /// the glyph's `RichText` (a `size` square: the Material and Font Awesome glyphs are one em wide and the style is
 /// `height: 1.0`). Shared with IconButton, ToggleIcon and Button.
-pub(super) fn icon_box(cx: &mut crate::layout::BuildCx, icon: &str, size: f64, color: u32) -> crate::layout::BoxId {
+pub(crate) fn icon_box(cx: &mut crate::layout::BuildCx, icon: &str, size: f64, color: u32) -> crate::layout::BoxId {
     use crate::layout::{compose, prim::LeafRule, Size};
     let glyph = compose::leaf(&mut cx.tree, LeafRule::Fixed(Size::new(size, size)));
     cx.tree.node_mut(glyph).origin.flutter = "RichText";

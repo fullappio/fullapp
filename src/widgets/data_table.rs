@@ -1099,6 +1099,26 @@ mod tests {
     use crate::model::{ColorRef, Kind, Node, Project, SizeMode};
     use serde_json::{json, Value};
 
+    /// A new PaginatedDataTable is Expanded, as FlutterFlow adds it (round20/code/DataTable.dart: `Expanded(child:
+    /// FlutterFlowDataTable<dynamic>(…))`, its Expansion strip on Expanded): without a Table Height its
+    /// `PaginatedDataTable2` (a Column with an Expanded) then gets the page's bounded height instead of an unbounded
+    /// one, which the app would throw on; the canvas has no constraint error for it any more. Without Expanded nor a
+    /// height it is still the app's error.
+    #[test]
+    fn a_new_table_is_expanded_and_lays_out_without_error() {
+        let mut p = Project::blank("Tables");
+        let table = Node::new(Kind::PaginatedDataTable);
+        assert_eq!((table.props.flex, table.props.data_table.table_height), (1, None));
+        p.pages[0].root.children.push(table);
+        let code = crate::codegen::page_file(&p, &p.pages[0]).text;
+        let at = code.find("FlutterFlowDataTable<").expect("the table");
+        let before: String = code[..at].chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(before.ends_with("Expanded(child:") || before.ends_with("Expanded(flex:1,child:"), "{code}");
+        assert!(crate::layout::diagnose(&p).is_empty(), "{:?}", crate::layout::diagnose(&p));
+        p.pages[0].root.children[0].props.flex = 0;
+        assert!(crate::layout::diagnose(&p).iter().any(|(_, _, m)| m.contains("non-zero flex but incoming height constraints are unbounded")));
+    }
+
     #[test]
     fn the_schemas_tell_every_prop() {
         let schema = crate::widgets::schema(Kind::PaginatedDataTable).unwrap();

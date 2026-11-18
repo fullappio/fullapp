@@ -322,6 +322,33 @@ pub fn test_network_file(source: &str) -> Option<std::path::PathBuf> {
     })
 }
 
+/// The HTTP status of the last failed download of each address (curl's « returned error: 404 », the bench's 404):
+/// what `NetworkImageLoadException` reports in the app (`media::error_text`).
+static HTTP_STATUS: std::sync::Mutex<Option<HashMap<String, u16>>> = std::sync::Mutex::new(None);
+
+fn set_http_status(source: &str, status: Option<u16>) {
+    let mut map = HTTP_STATUS.lock().unwrap_or_else(|e| e.into_inner());
+    let map = map.get_or_insert_with(HashMap::new);
+    match status {
+        Some(code) => {
+            map.insert(source.to_string(), code);
+        }
+        None => {
+            map.remove(source);
+        }
+    }
+}
+
+/// The text of a picture's load error as the app's `Image` shows it in debug (`_debugBuildErrorWidget`: `'$error'`):
+/// `HTTP request failed, statusCode: <n>, <url>` when the server answered an error status, else the canvas's error.
+pub fn error_text(source: &str, error: &str) -> String {
+    let status = HTTP_STATUS.lock().ok().and_then(|m| m.as_ref().and_then(|m| m.get(source).copied()));
+    match status {
+        Some(code) => format!("HTTP request failed, statusCode: {code}, {source}"),
+        None => error.to_string(),
+    }
+}
+
 pub fn load(ctx: &Context, source: &str) -> ImageState {
     let cache = cache(ctx);
     {
@@ -364,6 +391,8 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
             Err(e) => ImageState::Error(e),
         };
     if let Some(file) = test_network_file(source) {
+        // The bench's network answers 404 for what it doesn't serve.
+        set_http_status(source, (!file.is_file()).then_some(404));
         let state = finish(std::fs::read(&file).map_err(|e| e.to_string()), ctx);
         cache.lock().unwrap().insert(source.into(), (Instant::now(), state.clone()));
         return state;
@@ -397,6 +426,10 @@ pub fn load(ctx: &Context, source: &str) -> ImageState {
                 .output()
                 .map_err(|e| format!("Image download unavailable: {e}"))
                 .and_then(|o| {
+                    // `--fail`: « The requested URL returned error: 401 ».
+                    let stderr = String::from_utf8_lossy(&o.stderr);
+                    let status = stderr.split_once("returned error: ").and_then(|(_, rest)| rest.trim().get(..3)).and_then(|c| c.parse::<u16>().ok());
+                    set_http_status(&source, status.filter(|_| !o.status.success()));
                     if o.status.success() && o.stdout.len() as u64 <= MAX_BYTES {
                         Ok(o.stdout)
                     } else {

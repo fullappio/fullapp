@@ -112,6 +112,9 @@ pub enum Prim {
     /// `RenderRotatedBox`: the child laid out in the constraints turned a quarter (an odd count), the box its size
     /// turned, the child centred (its paint turned by the box's `Paint::Transform`).
     RotatedBox { quarter_turns: u8 },
+    /// `RenderFittedBox` (`BoxFit.contain`, `Alignment.center`): the child laid out without constraints, the box its
+    /// size constrained in its ratio, the child scaled into it by the box's `Paint::Transform` (set at layout).
+    FittedBox,
     /// A `ConstrainedBox` whose added constraints are a function of the room it gets (a `LayoutBuilder`'s child reading
     /// `constraints.maxWidth`: FFChat's bubbles, `maxWidth: box.maxWidth * 0.62 + 24`).
     ConstrainedBy(ConstraintsRule),
@@ -150,6 +153,7 @@ impl Prim {
             Prim::StickyHeader { .. } => "RenderStickyHeader",
             Prim::Slidable(_) => "RenderStack",
             Prim::RotatedBox { .. } => "RenderRotatedBox",
+            Prim::FittedBox => "RenderFittedBox",
             Prim::ConstrainedBy(_) => "RenderConstrainedBox",
             Prim::Table(_) => "RenderTable",
             Prim::LayoutBuilder(h) => h.name(),
@@ -289,6 +293,25 @@ fn perform(t: &mut BoxTree, id: BoxId, c: Constraints, dry: bool) -> Size {
             }
             size
         }
+        Prim::FittedBox => {
+            let Some(child) = first_child(t, id) else { return c.smallest() };
+            let cs = layout(t, child, Constraints::default(), dry);
+            let size = c.constrain_size_and_attempt_to_preserve_aspect_ratio(cs);
+            if !dry {
+                // `_updatePaintData`: `applyBoxFit(contain)`, the scaled child centred (`Alignment.inscribe`); an empty
+                // box or child paints nothing.
+                let scale = if cs.w > 0.0 && cs.h > 0.0 && size.w > 0.0 && size.h > 0.0 { (size.w / cs.w).min(size.h / cs.h) } else { 0.0 };
+                let (dx, dy) = ((size.w - cs.w * scale) / 2.0, (size.h - cs.h * scale) / 2.0);
+                t.nodes[child.index()].offset = crate::layout::geom::Offset::ZERO;
+                t.nodes[id.index()].paint = crate::layout::tree::Paint::Transform(crate::layout::tree::Transform {
+                    matrix: [scale, 0.0, 0.0, scale, dx, dy],
+                    origin: crate::layout::geom::Offset::ZERO,
+                    alignment: None,
+                    perspective: [0.0; 2],
+                });
+            }
+            size
+        }
         Prim::ConstrainedBy(rule) => basic::perform(t, id, &Prim::ConstrainedBox((rule.0)(c)), first_child(t, id), c, dry),
         Prim::Table(s) => table::perform(t, id, &s, c, dry),
         Prim::LayoutBuilder(h) => table::layout_builder(t, id, &h, c, dry),
@@ -324,6 +347,8 @@ fn compute_intrinsic(t: &mut BoxTree, id: BoxId, dim: Intrinsic, extent: f64) ->
             };
             first_child(t, id).map_or(0.0, |c| intrinsic(t, c, turned, extent))
         }
+        // A `RenderProxyBox`'s: the child's.
+        Prim::FittedBox => first_child(t, id).map_or(0.0, |c| intrinsic(t, c, dim, extent)),
         Prim::ConstrainedBy(rule) => basic::intrinsic_size(t, &Prim::ConstrainedBox((rule.0)(Constraints::default())), first_child(t, id), dim, extent),
         Prim::Table(s) => table::intrinsic_size(t, id, &s, dim, extent),
         // `RenderLayoutBuilder` can't compute intrinsics (0 in release).
@@ -344,7 +369,7 @@ fn compute_dry_baseline(t: &mut BoxTree, id: BoxId, c: Constraints, which: TextB
         // Their dry baseline: a real layout of a copy is not available; the dry layout positions nothing, so the
         // boxes answer with the real one when laid out (none of the export's parents asks for it dry).
         Prim::ListTile(_) | Prim::InputDecorator(_) | Prim::Chip(_) => None,
-        Prim::StickyHeader { .. } | Prim::Slidable(_) | Prim::RotatedBox { .. } => None,
+        Prim::StickyHeader { .. } | Prim::Slidable(_) | Prim::RotatedBox { .. } | Prim::FittedBox => None,
         Prim::ConstrainedBy(rule) => basic::baseline_dry(t, &Prim::ConstrainedBox((rule.0)(c)), first_child(t, id), c, which),
         // No dry layout for a `RenderLayoutBuilder`; a table's cells are never baseline-aligned here.
         Prim::Table(_) | Prim::LayoutBuilder(_) => None,
@@ -369,7 +394,7 @@ fn compute_actual_baseline(t: &mut BoxTree, id: BoxId, which: TextBaseline) -> O
         Prim::ListTile(s) => forms::list_tile_baseline(t, id, &s, which),
         Prim::InputDecorator(s) => forms::decorator_baseline(t, id, &s, which),
         Prim::Chip(_) => first_baseline(t, id, which),
-        Prim::StickyHeader { .. } | Prim::Slidable(_) | Prim::RotatedBox { .. } => None,
+        Prim::StickyHeader { .. } | Prim::Slidable(_) | Prim::RotatedBox { .. } | Prim::FittedBox => None,
         // `_baselineDistance`: only set by baseline-aligned cells.
         Prim::Table(_) => None,
         Prim::Leaf(_) => None,
