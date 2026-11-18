@@ -63,7 +63,7 @@ fn read(source: &str) -> Option<Arc<Anim>> {
             .output().ok()?;
         return o.status.success().then(|| parse(&String::from_utf8_lossy(&o.stdout))).flatten();
     }
-    parse(&std::fs::read_to_string(source).ok()?)
+    parse(&std::fs::read_to_string(crate::media::local_path(source)).ok()?)
 }
 
 /// The sources that couldn't be read (as opposed to a download still running).
