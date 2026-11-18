@@ -70,7 +70,7 @@ fn num(v: &Value) -> Option<f64> {
 /// What `flutter test` has: Inter (the editor's assets = google_fonts 6.3.3's files) loaded with FontLoader, no
 /// system fallback.
 fn engine() -> SkiaTextEngine {
-    let e = SkiaTextEngine::new(EngineConfig { fallback: false, default_families: vec![default_family().into()] });
+    let e = SkiaTextEngine::new(EngineConfig { fallback: false, default_families: vec![default_family().into()], emoji: None });
     for f in ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf"] {
         let bytes = std::fs::read(format!("{}/assets/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap();
         e.register_font("Inter", &bytes).unwrap();
@@ -504,4 +504,51 @@ fn font_store_offline() {
     let w = e.shape(&ParagraphSpec::new(vec![span])).max_intrinsic_width();
     let direct = Span { font_weight: 600, ..inter("Hello World", 14.0) };
     assert_eq!(w, engine().shape(&ParagraphSpec::new(vec![direct])).max_intrinsic_width());
+}
+
+
+/// Emoji are drawn with the platform's colour emoji font (`EngineConfig::emoji`), named after a style's families
+/// rather than left to the host's fallback. A style whose families aren't there keeps the default family for its
+/// other characters (without it, SkParagraph would take the emoji font alone and draw the spaces with it). Without
+/// fallback (`flutter test`), nothing is added.
+#[test]
+fn emoji_are_drawn_in_colour() {
+    use super::skia::{default_emoji_family, has_emoji};
+    assert!(has_emoji("\u{1F1EB}\u{1F1F7}") && has_emoji("ok \u{1F600}") && has_emoji("\u{2764}\u{FE0F}") && !has_emoji("Hello, World — «ok» ©"));
+    let app = || {
+        let e = SkiaTextEngine::new(EngineConfig::default());
+        for f in ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf"] {
+            e.register_font("Inter", &std::fs::read(format!("{}/assets/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap();
+        }
+        // As layout::text::app settles it: the system's font, else the pinned Noto Color Emoji.
+        if !e.has_family(default_emoji_family()) {
+            assert!(matches!(e.pinned_font(&FontStore::default(), "Emoji", &fonts::NOTO_COLOR_EMOJI, true), super::skia::GoogleFont::Ready(..)));
+            e.set_emoji_family(Some("Emoji".into()));
+        }
+        e
+    };
+    // [blue, red] pixels of the paragraph drawn at ×2.
+    let colours = |e: &SkiaTextEngine, span: Span| {
+        let lines = e.shape(&ParagraphSpec::new(vec![span])).layout(f64::INFINITY);
+        let r = skia(&lines).raster(2.0).unwrap();
+        let mut n = [0usize; 2];
+        for p in r.rgba_premultiplied.chunks(4).filter(|p| p[3] == 255) {
+            let [r, g, b] = [p[0] as i32, p[1] as i32, p[2] as i32];
+            n[0] += (b > 100 && r < 60 && g < 110) as usize;
+            n[1] += (r > 150 && g < 80 && b < 90) as usize;
+        }
+        n
+    };
+    let e = app();
+    assert!(e.emoji_family().is_some_and(|f| e.has_family(&f)));
+    let [blue, red] = colours(&e, inter("\u{1F1EB}\u{1F1F7}", 24.0));
+    assert!(blue > 100 && red > 100, "the French flag: blue {blue}, red {red}");
+    // Under `flutter test` (no fallback) no emoji font is added: no colour.
+    assert_eq!(colours(&engine(), inter("\u{1F1EB}\u{1F1F7}", 24.0)), [0, 0]);
+    // A family that isn't there: its letters in the default family, as without emoji.
+    let missing = |text: &str| Span { font_family: "No Such Family".into(), ..Span::new(text, 20.0) };
+    let w = |text: &str| e.shape(&ParagraphSpec::new(vec![missing(text)])).max_intrinsic_width();
+    assert!(!e.has_family("No Such Family"));
+    let (both, letters, flag) = (w("Hello \u{1F1EB}\u{1F1F7}"), w("Hello "), w("\u{1F1EB}\u{1F1F7}"));
+    assert!((both - letters - flag).abs() < 0.5, "{both} ≠ {letters} + {flag}");
 }
