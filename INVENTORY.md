@@ -1,21 +1,13 @@
 # Inventaire des fonctions de FlutterFlow 7.2.41 et intégration dans la reconstruction
 
-Source : les noms de fonctions du programme original (App.framework, SHA-256 f83aba2e…e0, 43879 fonctions de l'application FlutterFlow) et ses 94 classes d'actions (`flutter_webapp/src/actions/actions/*`). Chaque ligne indique où la fonction se trouve dans la reconstruction. Généré par `evidence/editor-chrome-deep20261112/inventory.py`.
+Source : les noms de fonctions du programme original (App.framework, SHA-256 f83aba2e…e0, 43879 fonctions de l'application FlutterFlow) et ses 94 classes d'actions (`flutter_webapp/src/actions/actions/*`). Chaque ligne indique où la fonction se trouve dans la reconstruction. Généré par `scripts/inventory.py`.
 
 ## Actions (94 dans l'original)
 
-intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 18/11/2026). Toutes s'exportent en code Flutter, celui des générateurs de l'original : `src/actions.rs` (catalogue, éditeur, aperçu, générateurs des premières actions), `src/online_actions.rs` (les huit qui appellent les services du projet), `src/action_exports.rs` et `action_exports_code.rs`, `_dart.rs`, `_files.rs` (les 51 qui n'écrivaient qu'un commentaire avant le 17/11) ; le test `every_catalogue_action_exports_code` le garde. Détails : MECHANICS.md, première section.
+intégré : 94 · non intégré : 0 · partiel : 0. Toutes s'exportent en code Flutter, celui des générateurs de l'original : `src/actions.rs` (catalogue, éditeur, aperçu, générateurs des premières actions), `src/online_actions.rs` (les huit qui appellent les services du projet), `src/action_exports.rs` et `action_exports_code.rs`, `_dart.rs`, `_files.rs` (les 51 qui n'écrivaient qu'un commentaire avant le 17/11) ; le test `every_catalogue_action_exports_code` le garde. Détails : MECHANICS.md, première section.
 
 | Action (original) | Fonction | Dans la reconstruction | Statut | Remarque |
 |---|---|---|---|---|
-| Call Method / Set Field / Call Static Method / Set Static Field (`CustomInterfaceMethodCallActionClass`) | 0x244c680 | class_call_method, class_set_field, class_call_static_method, class_set_static_field | intégré | ajouté (src/custom_classes.rs) |
-| Cancel Streaming Response Subscription (`CancelStreamingResponseSubscriptionActionClass`) | 0x244ad50 | cancel_streaming_response | intégré | ajouté avec les réponses d'API en continu (« Process Streaming Response ») ; export selon le pool 0x6bbf0 |
-| Custom Cloud Function Call (`CustomCloudFunctionCallActionClass`) | 0x244c9a4 | cloud_function_call | intégré | ajouté ; export selon le pool 0x6b820…0x6b900 (cloud_functions) |
-| Delete Data (`DeleteDataActionClass`) | 0x244e614 | delete_data | intégré | ajouté ; Firebase Storage ou Supabase Storage (pool 0x6b270…0x6b290) |
-| Generate Current Page Link (`GenerateCurrentPageLinkActionClass`) | 0x244fc5c | generate_current_page_link | intégré | ajouté ; lien profond ordinaire (Firebase Dynamic Links arrêté) ; les liens courts FlutterFlow Dynamic Links dépendent du compte FlutterFlow |
-| Group Chat Action (`ChatActionActionClass`) | 0x244b020 | group_chat | intégré | ajouté ; FFChatManager sur Firestore (pool 0x6bb38…0x6bb90) |
-| Supabase Edge Function Call (`SupabaseEdgeFunctionCallActionClass`) | 0x2454ddc | supabase_edge_function_call | intégré | ajouté ; Edge Functions déclarées dans l'onglet Cloud Functions (pool 0x6b770…0x6b7c8) |
-| Supabase Rpc Call (`SupabaseRpcCallActionClass`) | 0x24551c4 | supabase_rpc_call | intégré | ajouté ; fonctions Postgres du schéma importé (pool 0x6b628…0x6b698) |
 | AI Agent (`AiAgentActionClass`) | 0x2449258 | ai_agent | intégré |  |
 | AdMob (`AdMobActionClass`) | 0x2448d24 | admob | intégré |  |
 | Add Local App Event Handler (`AddLocalAppEventHandlerActionClass`) | 0x2448bd4 | add_local_app_event_handler | intégré | ajouté ; export selon 0x1134ec0 |
@@ -25,8 +17,10 @@ intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 18
 | Biometric Verification (`BiometricVerificationActionClass`) | 0x244a62c | biometric_verification | intégré | ajouté |
 | Bottom Sheet (`BottomSheetActionClass`) | 0x244a774 | bottom_sheet | intégré |  |
 | Braintree Payment (`BraintreeActionClass`) | 0x244a9e0 | braintree | intégré |  |
+| Call Method / Set Field / Call Static Method / Set Static Field (`CustomInterfaceMethodCallActionClass`) | 0x244c680 | class_call_method, class_set_field, class_call_static_method, class_set_static_field | intégré | ajouté (src/custom_classes.rs) |
 | Call Number (`CallNumberActionClass`) | 0x244aaf0 | call_number | intégré | ajouté |
 | Cancel Local App Event Handler (`CancelLocalAppEventHandlerActionClass`) | 0x244ac04 | cancel_local_app_event_handler | intégré | ajouté ; export selon 0x1140a74 |
+| Cancel Streaming Response Subscription (`CancelStreamingResponseSubscriptionActionClass`) | 0x244ad50 | cancel_streaming_response | intégré | ajouté avec les réponses d'API en continu (« Process Streaming Response ») ; export selon le pool 0x6bbf0 |
 | Clear All/Select All (`MultiselectWidgetActionClass`) | 0x24506c4 | multiselect | intégré |  |
 | Clear Query Cache (`ClearQueryCacheActionClass`) | 0x244b12c | clear_query_cache | intégré | ajouté ; export selon 0x1141860 |
 | Clear Signatures (`ClearSignatureActionClass`) | 0x244b28c | clear_signatures | intégré | ajouté ; export selon 0x1141cc0 |
@@ -41,8 +35,10 @@ intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 18
 | Control Tab Bar (`TabBarActionClass`) | 0x2455814 | tab_bar | intégré |  |
 | Copy to Clipboard (`CopyToClipboardActionClass`) | 0x244b9b4 | copy_to_clipboard | intégré |  |
 | Custom Action (`CustomActionActionClass`) | 0x244bab4 | custom_action | intégré |  |
+| Custom Cloud Function Call (`CustomCloudFunctionCallActionClass`) | 0x244c9a4 | cloud_function_call | intégré | ajouté ; export selon le pool 0x6b820…0x6b900 (cloud_functions) |
 | Date/Time Picker (`DatePickerActionClass`) | 0x244e398 | date_time_picker | intégré | ajouté |
 | Debug Log (`DebugLogActionClass`) | 0x244e4bc | debug_log | intégré |  |
+| Delete Data (`DeleteDataActionClass`) | 0x244e614 | delete_data | intégré | ajouté ; Firebase Storage ou Supabase Storage (pool 0x6b270…0x6b290) |
 | Disable Action (`DisableActionClass`) | 0xc14aec | — | intégré | option « Disable Action » de l'éditeur d'actions |
 | Dismiss Custom Dialog (`AlertDialogActionClass`) | 0x2449bfc | alert_dialog | intégré |  |
 | Download File (`DownloadFileActionClass`) | 0x244e748 | download_file | intégré |  |
@@ -51,8 +47,10 @@ intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 18
 | Execute Custom Code (`CustomCodeCallActionClass`) | 0x244d018 | custom_function | intégré |  |
 | Expand Image (`ExpandImageActionClass`) | 0x244f6dc | expand_image | intégré |  |
 | Gemini (`GeminiActionClass`) | 0x244f908 | gemini | intégré |  |
+| Generate Current Page Link (`GenerateCurrentPageLinkActionClass`) | 0x244fc5c | generate_current_page_link | intégré | ajouté ; lien profond ordinaire (Firebase Dynamic Links arrêté) ; les liens courts FlutterFlow Dynamic Links dépendent du compte FlutterFlow |
 | Google Analytics Event (`FirebaseAnalyticsActionActionClass`) | 0x244f7e8 | firebase_analytics | intégré |  |
 | Google Map (`GoogleMapActionClass`) | 0x244fe30 | google_map | intégré |  |
+| Group Chat Action (`ChatActionActionClass`) | 0x244b020 | group_chat | intégré | ajouté ; FFChatManager sur Firestore (pool 0x6bb38…0x6bb90) |
 | Haptic Feedback (`HapticFeedbackActionClass`) | 0x244ff74 | haptic_feedback | intégré |  |
 | Hide Snack Bar (`HideSnackBarActionClass`) | 0x2450098 | hide_snack_bar | intégré |  |
 | Image Generation Agent (`AiImageGenActionClass`) | 0x2449490 | image_gen | intégré |  |
@@ -87,6 +85,8 @@ intégré : 94 · non intégré : 0 · partiel : 0 (mis à jour à la main le 18
 | Stop Periodic Action (`StopPeriodicActionClass`) | 0x2454918 | stop_periodic_action | intégré | ajouté |
 | Stop Sound (`StopSoundActionClass`) | 0x2454a4c | stop_sound | intégré | ajouté |
 | Stripe Payment (`StripeActionClass`) | 0x2454ccc | stripe_payment | intégré |  |
+| Supabase Edge Function Call (`SupabaseEdgeFunctionCallActionClass`) | 0x2454ddc | supabase_edge_function_call | intégré | ajouté ; Edge Functions déclarées dans l'onglet Cloud Functions (pool 0x6b770…0x6b7c8) |
+| Supabase Rpc Call (`SupabaseRpcCallActionClass`) | 0x24551c4 | supabase_rpc_call | intégré | ajouté ; fonctions Postgres du schéma importé (pool 0x6b628…0x6b698) |
 | TTS Agent (`AiTtsActionClass`) | 0x2449858 | text_to_speech | intégré |  |
 | Timer (`TimerActionClass`) | 0x2455998 | timer | intégré |  |
 | Toggle Expandable Widget (`ToggleExpandableWidgetActionClass`) | 0x2455b4c | toggle_expandable | intégré |  |
