@@ -94,7 +94,7 @@ pub enum Prim {
     Viewport(ViewportSpec),
     /// A box without children whose size follows a fixed rule.
     Leaf(LeafRule),
-    /// A box without children with its own layout (tests' render boxes, later the legacy bridge or ListTile).
+    /// A box without children with its own layout (tests' render boxes, the builder's hint).
     Custom(Rc<dyn CustomBox>),
     /// `button_style_button.dart` `_RenderInputPadding`: at least `minSize` (the 48 × 48 tap target of a Material
     /// button on a phone), the child centred.

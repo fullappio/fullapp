@@ -61,6 +61,71 @@ rect 1149 321 34 20 fill 3a3c42ff stroke 0 00000000
 circle 1159 331 7 ffffffff
 line 1149 354 1477 354 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+line 1110.1 4042.2 671.4 4480.9 1 e53935ff
+line 1121.6 4042.2 682.9 4480.9 1 e53935ff
+line 1133.1 4042.2 694.4 4480.9 1 e53935ff
+line 1144.7 4042.2 706 4480.9 1 e53935ff
+line 1156.2 4042.2 717.5 4480.9 1 e53935ff
+line 1167.7 4042.2 729 4480.9 1 e53935ff
+line 1179.2 4042.2 740.5 4480.9 1 e53935ff
+line 1190.7 4042.2 752 4480.9 1 e53935ff
+line 1202.2 4042.2 763.5 4480.9 1 e53935ff
+line 1213.8 4042.2 775.1 4480.9 1 e53935ff
+line 1225.3 4042.2 786.6 4480.9 1 e53935ff
+line 1236.8 4042.2 798.1 4480.9 1 e53935ff
+line 1248.3 4042.2 809.6 4480.9 1 e53935ff
+line 1259.8 4042.2 821.1 4480.9 1 e53935ff
+line 1271.4 4042.2 832.7 4480.9 1 e53935ff
+line 1282.9 4042.2 844.2 4480.9 1 e53935ff
+line 1294.4 4042.2 855.7 4480.9 1 e53935ff
+line 1305.9 4042.2 867.2 4480.9 1 e53935ff
+line 1317.4 4042.2 878.7 4480.9 1 e53935ff
+line 1329 4042.2 890.2 4480.9 1 e53935ff
+line 1340.5 4042.2 901.8 4480.9 1 e53935ff
+line 1352 4042.2 913.3 4480.9 1 e53935ff
+line 1363.5 4042.2 924.8 4480.9 1 e53935ff
+line 1375 4042.2 936.3 4480.9 1 e53935ff
+line 1386.5 4042.2 947.8 4480.9 1 e53935ff
+line 1398.1 4042.2 959.4 4480.9 1 e53935ff
+line 1409.6 4042.2 970.9 4480.9 1 e53935ff
+line 1421.1 4042.2 982.4 4480.9 1 e53935ff
+line 1432.6 4042.2 993.9 4480.9 1 e53935ff
+line 1444.1 4042.2 1005.4 4480.9 1 e53935ff
+line 1455.7 4042.2 1017 4480.9 1 e53935ff
+line 1467.2 4042.2 1028.5 4480.9 1 e53935ff
+line 1478.7 4042.2 1040 4480.9 1 e53935ff
+line 1490.2 4042.2 1051.5 4480.9 1 e53935ff
+line 1501.7 4042.2 1063 4480.9 1 e53935ff
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"
 circle 1112 5128.7 15 17181cff

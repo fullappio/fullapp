@@ -1,5 +1,5 @@
 //! The rest of the original's widget set: names, defaults, sample children, the upgrades of older projects and the
-//! preview's gesture constants. (Their old drawing of reserved content is in `layout::legacy::paint`.)
+//! preview's gesture constants.
 
 use crate::model::*;
 

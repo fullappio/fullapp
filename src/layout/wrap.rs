@@ -1,7 +1,7 @@
 //! The common wrappers of `Gen::node_inner` (codegen.rs:480-623), in the same order from the outside in
 //! (conception § 3.5): backend query, `FFAnimatedWidget`, opacity, `KeyedSubtree`, `Semantics` (proxies), visibility,
 //! `Expanded` / `Flexible` (parent data), a size bound to a variable (`SizedBox`), the tap wrapper (proxy), the
-//! widget's own `Align`, its `Padding`, then the widget (`spec.build`, or the old renderer).
+//! widget's own `Align`, its `Padding`, then the widget (`spec.build`).
 
 use super::build::{BuildCx, Mode, NodeBoxes, Special};
 use super::compose;
@@ -195,7 +195,7 @@ pub fn edges(p: [f32; 4]) -> Edges {
 pub fn hint_leaf(cx: &mut BuildCx, n: &Node, fixed: Option<super::geom::Size>) -> BoxId {
     let b = match fixed {
         Some(s) => compose::leaf(&mut cx.tree, LeafRule::Fixed(s)),
-        None => compose::single(&mut cx.tree, Prim::Custom(Rc::new(super::legacy::HintBox::new(n))), None, "Hint"),
+        None => compose::single(&mut cx.tree, Prim::Custom(Rc::new(super::hint::HintBox::new(n))), None, "Hint"),
     };
     cx.special.insert(b, Special::Hint(Rc::new(n.clone())));
     b

@@ -16,15 +16,15 @@ text 1465.4 8978.5 b4b4b4ff "Help"
 rect 1381.7 8974 55.7 24 fill 00000000 stroke 0 00000000
 text 1381.7 8979 b4b4b4ff "\u{e077}"
 text 1399.7 8978.5 b4b4b4ff "1 Error"
-rect 1299.2 8974 72.5 24 fill 00000000 stroke 0 00000000
-text 1299.2 8979 b4b4b4ff "\u{e193}"
-text 1317.2 8978.5 b4b4b4ff "Warnings"
-rect 1198.7 8974 90.5 24 fill 00000000 stroke 0 00000000
-text 1198.7 8979 b4b4b4ff "\u{e1c2}"
-text 1216.7 8978.5 b4b4b4ff "Suggestions"
-rect 1107.1 8974 81.5 24 fill 00000000 stroke 0 00000000
-text 1107.1 8979 b4b4b4ff "\u{e117}"
-text 1125.1 8978.5 b4b4b4ff "Comments"
+rect 1296.1 8974 75.6 24 fill 00000000 stroke 0 00000000
+text 1296.1 8979 b4b4b4ff "\u{e193}"
+text 1314.1 8978.5 b4b4b4ff "1 Warning"
+rect 1195.6 8974 90.5 24 fill 00000000 stroke 0 00000000
+text 1195.6 8979 b4b4b4ff "\u{e1c2}"
+text 1213.6 8978.5 b4b4b4ff "Suggestions"
+rect 1104 8974 81.5 24 fill 00000000 stroke 0 00000000
+text 1104 8979 b4b4b4ff "\u{e117}"
+text 1122 8978.5 b4b4b4ff "Comments"
 shape inf inf -inf -inf
 shape inf inf -inf -inf
 rect 1130 45 370 8927 fill 131416ff stroke 0 00000000
@@ -271,6 +271,83 @@ rect 1443 2105 34 20 fill 3a3c42ff stroke 0 00000000
 circle 1453 2115 7 ffffffff
 line 1149 2143 1477 2143 1 2a2c31ff
 line 1130 45 1130 8972 0 00000000
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+shape inf inf -inf -inf
+line 1102.9 4042.2 472.7 4672.4 1 e53935ff
+line 1114.4 4042.2 484.2 4672.4 1 e53935ff
+line 1125.9 4042.2 495.7 4672.4 1 e53935ff
+line 1137.5 4042.2 507.3 4672.4 1 e53935ff
+line 1149 4042.2 518.8 4672.4 1 e53935ff
+line 1160.5 4042.2 530.3 4672.4 1 e53935ff
+line 1172 4042.2 541.8 4672.4 1 e53935ff
+line 1183.5 4042.2 553.3 4672.4 1 e53935ff
+line 1195.1 4042.2 564.9 4672.4 1 e53935ff
+line 1206.6 4042.2 576.4 4672.4 1 e53935ff
+line 1218.1 4042.2 587.9 4672.4 1 e53935ff
+line 1229.6 4042.2 599.4 4672.4 1 e53935ff
+line 1241.1 4042.2 610.9 4672.4 1 e53935ff
+line 1252.6 4042.2 622.4 4672.4 1 e53935ff
+line 1264.2 4042.2 634 4672.4 1 e53935ff
+line 1275.7 4042.2 645.5 4672.4 1 e53935ff
+line 1287.2 4042.2 657 4672.4 1 e53935ff
+line 1298.7 4042.2 668.5 4672.4 1 e53935ff
+line 1310.2 4042.2 680 4672.4 1 e53935ff
+line 1321.8 4042.2 691.6 4672.4 1 e53935ff
+line 1333.3 4042.2 703.1 4672.4 1 e53935ff
+line 1344.8 4042.2 714.6 4672.4 1 e53935ff
+line 1356.3 4042.2 726.1 4672.4 1 e53935ff
+line 1367.8 4042.2 737.6 4672.4 1 e53935ff
+line 1379.3 4042.2 749.1 4672.4 1 e53935ff
+line 1390.9 4042.2 760.7 4672.4 1 e53935ff
+line 1402.4 4042.2 772.2 4672.4 1 e53935ff
+line 1413.9 4042.2 783.7 4672.4 1 e53935ff
+line 1425.4 4042.2 795.2 4672.4 1 e53935ff
+line 1436.9 4042.2 806.7 4672.4 1 e53935ff
+line 1448.5 4042.2 818.3 4672.4 1 e53935ff
+line 1460 4042.2 829.8 4672.4 1 e53935ff
+line 1471.5 4042.2 841.3 4672.4 1 e53935ff
+line 1483 4042.2 852.8 4672.4 1 e53935ff
+line 1494.5 4042.2 864.3 4672.4 1 e53935ff
+line 1506.1 4042.2 875.9 4672.4 1 e53935ff
+line 1517.6 4042.2 887.4 4672.4 1 e53935ff
+line 1529.1 4042.2 898.9 4672.4 1 e53935ff
+line 1540.6 4042.2 910.4 4672.4 1 e53935ff
+line 1552.1 4042.2 921.9 4672.4 1 e53935ff
+line 1563.6 4042.2 933.4 4672.4 1 e53935ff
+line 1575.2 4042.2 945 4672.4 1 e53935ff
+line 1586.7 4042.2 956.5 4672.4 1 e53935ff
+line 1598.2 4042.2 968 4672.4 1 e53935ff
+line 1609.7 4042.2 979.5 4672.4 1 e53935ff
+line 1621.2 4042.2 991 4672.4 1 e53935ff
+line 1632.8 4042.2 1002.6 4672.4 1 e53935ff
+line 1644.3 4042.2 1014.1 4672.4 1 e53935ff
+line 1655.8 4042.2 1025.6 4672.4 1 e53935ff
+line 1667.3 4042.2 1037.1 4672.4 1 e53935ff
+line 1678.8 4042.2 1048.6 4672.4 1 e53935ff
+line 1690.3 4042.2 1060.1 4672.4 1 e53935ff
 circle 1112 3898.3 15 17181cff
 text 1103.5 3889.8 969aa1ff "\u{e6de}"
 circle 1112 5128.7 15 17181cff

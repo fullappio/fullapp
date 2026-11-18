@@ -174,7 +174,7 @@ pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `[branches][pick]` is the branch picked,
 /// with its wrappers, or `const SizedBox()` for a missing one. The app picks the first condition that holds (the
 /// app state's flag, as the canvas reads it), else ELSE (the last child); the editor shows the branch marked « Show in
-/// UI Builder », an empty one as its name in a 40 high row (the old canvas' drawing, reserved).
+/// UI Builder », an empty one as its name in a 40 high row (`widgets::platform_paint`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::reserved::{self, Dim};
     let p = &n.props;

@@ -1,26 +1,20 @@
 //! The exact engine in the canvas (conception § 3.8, § 3.19): a page body or a component laid out and drawn with it
 //! (`draw_root`), and any node outside a page (`measure`, `draw_in`, `component_size`: a component edited on its own,
-//! the thumbnails and previews that draw a widget, the children a reserved content draws in its cells).
+//! the thumbnails and previews that draw a widget).
 
 use super::build::{BuildCx, Media, Mode, Platform};
 use super::geom::{Constraints, Edges, Size};
-use super::legacy::Measurer;
+use super::hint::Measurer;
 use super::LayoutError;
 use crate::model::Node;
 use crate::render::{Placed, Renderer};
 
-/// The renderer of the frame as the measurer of what the old canvas still measures: the builder's hints and the
-/// reserved content whose size is the old canvas' (`layout::legacy`), its zoom `s` divided out.
+/// The renderer of the frame as the measurer of the builder's hints (`layout::hint`), its zoom `s` divided out.
 struct RendererMeasurer<'r, 'a> {
     r: &'r mut Renderer<'a>,
 }
 
 impl Measurer for RendererMeasurer<'_, '_> {
-    fn legacy_size(&mut self, node: &Node, max_w: f64, max_h: f64) -> Size {
-        let s = self.r.s;
-        let v = super::legacy::measure::size(self.r, node, (max_w * s as f64) as f32, (max_h * s as f64) as f32);
-        Size::new(v.x as f64 / s as f64, v.y as f64 / s as f64)
-    }
     fn hint_size(&mut self, node: &Node, max_w: f64) -> Option<Size> {
         let s = self.r.s;
         self.r.hint_size(node, (max_w * s as f64) as f32).map(|v| Size::new(v.x as f64 / s as f64, v.y as f64 / s as f64))
@@ -66,16 +60,13 @@ pub fn draw_root(r: &mut Renderer, root: &Node, a: &RootArgs) -> RootOut {
     super::fill_origins(&mut cx.tree, top);
     let size = {
         let mut m = RendererMeasurer { r: &mut *r };
-        super::legacy::with_measurer(&mut m, || super::layout_root(&mut cx.tree, top, a.constraints))
+        super::hint::with_measurer(&mut m, || super::layout_root(&mut cx.tree, top, a.constraints))
     };
     let s = r.s;
-    let mut placed = super::paint::placed(&cx, a.origin, s, a.depth);
+    let placed = super::paint::placed(&cx, a.origin, s, a.depth);
     if a.paint {
         let list = super::paint::display_list(&cx, top);
-        // What a reserved content draws through the engine again (a table's cells) comes after.
-        let before = r.out.len();
         super::paint::paint_egui(&list, r, a.origin);
-        placed.extend(r.out.drain(before..));
     }
     let offset = egui::vec2((a.origin.x - a.screen.x) / s, (a.origin.y - a.screen.y) / s);
     let rows = super::dump::rows(&cx, (offset.x as f64, offset.y as f64));
@@ -172,10 +163,4 @@ pub fn component_size(r: &mut Renderer, root: &Node, device: egui::Vec2, platfor
     };
     let out = draw_root(r, root, &args);
     egui::vec2(out.size.w as f32 * s, out.size.h as f32 * s)
-}
-
-/// Runs `f` (the old canvas measuring a reserved content, `layout::reserved`). Since step 8 nothing is routed
-/// between two engines any more: kept so `layout::reserved` stays as the reserved-content work left it.
-pub fn unrouted<R>(_id: u64, f: impl FnOnce() -> R) -> R {
-    f()
 }

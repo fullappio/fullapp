@@ -247,6 +247,8 @@ pub trait ShapedText {
     fn min_intrinsic_width(&self) -> f64;
     /// `ui.Paragraph.maxIntrinsicWidth` (the text without soft line breaks).
     fn max_intrinsic_width(&self) -> f64;
+    /// The engine's own object (tests read the text the test engine shaped).
+    fn as_any(&self) -> &dyn Any;
 }
 
 /// A laid-out `ui.Paragraph` (the result of `layout(width)`), in logical pixels.

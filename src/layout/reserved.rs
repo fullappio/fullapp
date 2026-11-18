@@ -352,7 +352,7 @@ mod tests {
         assert_eq!(rect(&rows, ids[1]), [0.0, 130.0, 240.0, 200.0]);
     }
 
-    /// Since step 7 every widget is built by the new engine (none goes through the old renderer's bridge), but the
+    /// Every widget is built by the new engine (there is no other since step 8), but the
     /// three that only exist inside their parent, which builds them: a RichText's spans, a TabBar's tabs, a
     /// SlidableListTile's actions (conception § 3.18).
     #[test]

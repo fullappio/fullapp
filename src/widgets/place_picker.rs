@@ -177,6 +177,11 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     *bp = p.clone();
     // No Styling row: italic, underline and strikethrough aren't written.
     (bp.italic, bp.underline, bp.button.strikethrough) = (false, false, false);
+    // A place picked in the preview: its name is the button's text.
+    if let Some(name) = crate::layout::forms::rt_val(cx, n).map(|v| v.text.clone()).filter(|t| cx.preview() && !t.is_empty()) {
+        bp.text = name;
+        bp.bindings.remove("text");
+    }
     if bp.style.is_empty() {
         bp.style = "Title Small".into();
     }
@@ -207,6 +212,21 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
+
+    /// A place picked in the preview (a tap: `RtVal.text`) is the button's text, as the app writes the place's name
+    /// there; the editor keeps the stored text.
+    #[test]
+    fn a_place_picked_in_the_preview_names_the_button() {
+        let mut p = Project::blank("Places");
+        let picker = Node::new(Kind::PlacePicker);
+        let (id, stored) = (picker.id, picker.props.text.clone());
+        p.pages[0].root.children.push(picker);
+        let mut rt = crate::canvas::editor_runtime(&p);
+        rt.vals.entry(id).or_default().text = "Location picked".into();
+        let texts = |mode| crate::layout::built_texts_and_icons(&p, &rt, mode).0;
+        assert!(texts(crate::layout::Mode::Exact).iter().any(|t| t == "Location picked"));
+        assert!(texts(crate::layout::Mode::Builder).contains(&stored), "{stored}");
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

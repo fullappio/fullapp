@@ -84,7 +84,7 @@ pub fn orphaned(component: &Component) -> Vec<(u8, String)> {
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7): `widget.<slot> ?? const
 /// SizedBox.shrink()`: inside an instance (`ComponentScope`), the widget its slot is filled with; else nothing. The
-/// editor shows an unfilled slot at its Preview Dimensions (the old drawing, reserved).
+/// editor shows an unfilled slot at its Preview Dimensions (`widgets::platform_paint`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{compose, prim::LeafRule, reserved, Size};
     let p = &n.props;

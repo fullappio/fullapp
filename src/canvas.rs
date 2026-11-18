@@ -1623,9 +1623,8 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
             continue;
         }
         if matches!(k, Kind::ChatPage | Kind::GenUIChat) {
-            // The chat's input line, at the bottom of the box its drawing fills.
-            let content = pl.parts.first().copied().unwrap_or(pl.rect);
-            let input = Rect::from_min_max(pos2(content.left() + 26.0 * s, content.bottom() - 54.0 * s), content.max - vec2(48.0 * s, 10.0 * s));
+            // The chat's input line: the room of its text field, between the hint's start and the send button.
+            let Some(input) = pl.parts.first().copied() else { continue };
             let v = pv.rt.vals.entry(pl.id).or_default();
             let te = egui::TextEdit::singleline(&mut v.draft)
                 .hint_text(RichText::new(&node.props.hint).color(Color32::TRANSPARENT))
@@ -2049,7 +2048,9 @@ pub fn preview(app: &mut FlowApp, ui: &mut Ui) {
                 let item_h = 48.0 * s;
                 let search_h = if search { 52.0 * s } else { 0.0 };
                 let query = pv.menu_search.to_lowercase();
-                let items: Vec<(usize, String)> = p.options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
+                // A LanguageSelector lists the app's languages (`localization::codes`, what its build shows).
+                let options = if k == Kind::LanguageSelector { crate::localization::codes(&app.project) } else { p.options.clone() };
+                let items: Vec<(usize, String)> = options.iter().enumerate().filter(|(_, o)| query.is_empty() || o.to_lowercase().contains(&query)).map(|(i, o)| (i, o.clone())).collect();
                 let offset = if dd { vec2(ws::opt(p, k, "offset_x").unwrap_or(0.0), ws::opt(p, k, "offset_y").unwrap_or(0.0)) * s } else { egui::Vec2::ZERO };
                 let natural = search_h + item_h * items.len().max(1) as f32 + 16.0 * s;
                 let max_h = if dd { ws::opt(p, k, "max_h").map(|h| h * s).unwrap_or(f32::INFINITY) } else { f32::INFINITY };
@@ -2580,9 +2581,8 @@ mod exact_canvas {
         assert_eq!(rect(&preview, id).height(), 0.0);
     }
 
-    /// Every widget is built by the exact engine since step 7; the old canvas still draws the reserved content of a
-    /// package's widget in the box the engine gave it (here a PaginatedDataTable, 200 high, `layout::legacy::paint`),
-    /// and the widgets it holds go back to the engine (the Text of a header, in its cell).
+    /// The content of a package's widget is built by the exact engine too (conception § 3.18): a PaginatedDataTable,
+    /// 200 high, and the widgets it holds (the Text of a header, in its cell).
     #[test]
     fn reserved_content_draws_its_children_with_the_engine() {
         let above = boxed(60.0, 30.0);
@@ -2597,8 +2597,8 @@ mod exact_canvas {
         let r = rect(&out, tid);
         assert_eq!((r.left(), r.top(), r.width(), r.height()), (0.0, 30.0, 300.0, 200.0), "{r:?}");
         assert!(rect(&out, aid).bottom() <= r.top() + 0.5);
-        // The header's Text is inside it, in the cell the old drawing gives it (`Renderer::draw`: tight to that cell),
-        // laid out by SkParagraph and drawn as a texture, not as an egui text shape.
+        // The header's Text is inside it, in its cell, laid out by SkParagraph and drawn as a texture, not as an egui
+        // text shape.
         let l = rect(&out, label);
         assert!(r.contains_rect(l) && l.top() > r.top(), "{l:?} in {r:?}");
         assert!(!texts.iter().any(|t| t == "Edit Header 1"), "{texts:?}");

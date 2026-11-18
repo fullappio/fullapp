@@ -3,8 +3,8 @@
 //! (`prim`), the text engine interface and its test double (`text`), and the compositions of Flutter's own widgets
 //! (`compose`). Step 3, the canvas: the lowering of the registry's widgets (`build`, the common wrappers `wrap`, the
 //! editor's substitutions `editor`, the widgets' `build` next to their `code()`), the paint step (`paint`), the
-//! canvas's entry points (`canvas`), the T6 rows (`dump`). Since step 8 it is the canvas's only layout engine; what
-//! is left of the old canvas draws the reserved content of package widgets (`legacy`, `reserved`).
+//! canvas's entry points (`canvas`), the T6 rows (`dump`). Since step 8 it is the canvas's only layout engine, and it
+//! builds and draws the content of package widgets too (`reserved`, `markdown`, `html`, `sketch`).
 //!
 //! The protocol is Flutter's: a parent gives constraints to each child (`prim::layout`), the child picks a size that
 //! satisfies them, the parent writes the child's offset. Logical pixels (dp), `f64`; the zoom only exists at paint.
@@ -17,8 +17,8 @@ pub mod dump;
 pub mod editor;
 pub mod forms;
 pub mod geom;
+pub mod hint;
 pub mod html;
-pub mod legacy;
 pub mod markdown;
 pub mod paint;
 pub mod paint_skia;
@@ -127,4 +127,22 @@ fn diagnose_in(project: &crate::model::Project, ctx: &egui::Context) -> Vec<(u64
         }
     }
     out
+}
+
+/// Tests: the first page of `project` built and laid out in `mode` (300 × 800, Android, the test font) with the
+/// preview's values of `rt`: the text of its paragraphs and the icons it draws, in box order.
+#[cfg(test)]
+pub fn built_texts_and_icons(project: &crate::model::Project, rt: &crate::render::Runtime, mode: Mode) -> (Vec<String>, Vec<String>) {
+    let engine = text::fixed::FixedTextEngine;
+    let media = Media { size: Size::new(300.0, 800.0), padding: Edges::ZERO, text_scale: 1.0 };
+    let mut cx = BuildCx::new(project, rt, media, Platform::Android, mode, false, &engine, egui::Context::default());
+    let root = project.pages[0].root.clone();
+    let top = wrap::node(&mut cx, &root, false).expect("a root is always lowered");
+    layout_root(&mut cx.tree, top, Constraints::loose(Size::new(300.0, 800.0)));
+    let mut glyphs: Vec<(BoxId, String)> = cx.special.iter().filter_map(|(b, s)| match s {
+        build::Special::Glyph { icon, .. } => Some((*b, icon.clone())),
+        _ => None,
+    }).collect();
+    glyphs.sort_by_key(|g| g.0.index());
+    (text::fixed::texts(&cx.tree), glyphs.into_iter().map(|g| g.1).collect())
 }

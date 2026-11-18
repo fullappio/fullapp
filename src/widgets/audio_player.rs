@@ -156,7 +156,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         c => Some(c),
     };
     let button_color = color("button").map_or(crate::layout::forms::ON_SURFACE_VARIANT, |c| cx.color(&c));
-    let icon = super::icon::icon_box(cx, "play_circle_fill", 40.0, button_color);
+    // `playing ? Icons.pause_circle_filled : Icons.play_circle_fill`: playing once tapped in the preview (`RtVal.on`).
+    let playing = cx.preview() && crate::layout::forms::rt_val(cx, n).and_then(|v| v.on).unwrap_or(false);
+    let icon = super::icon::icon_box(cx, if playing { "pause_circle_filled" } else { "play_circle_fill" }, 40.0, button_color);
     let icon = compose::padding(&mut cx.tree, Edges::all(8.0), Some(icon));
     let icon = compose::constrained_box(&mut cx.tree, crate::layout::Constraints { min_w: 48.0, max_w: f64::INFINITY, min_h: 48.0, max_h: f64::INFINITY }, Some(icon));
     // Slider(value: 0, activeColor:, inactiveColor:): the Slider of the registry, at its start.
@@ -184,6 +186,20 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
+
+    /// FFAudioPlayer's button is `pause_circle_filled` while playing (a tap in the preview: `RtVal.on`).
+    #[test]
+    fn the_preview_plays_and_pauses() {
+        let mut p = Project::blank("Audio");
+        let player = Node::new(Kind::AudioPlayer);
+        let id = player.id;
+        p.pages[0].root.children.push(player);
+        let mut rt = crate::canvas::editor_runtime(&p);
+        let icons = |rt: &crate::render::Runtime| crate::layout::built_texts_and_icons(&p, rt, crate::layout::Mode::Exact).1;
+        assert!(icons(&rt).iter().any(|i| i == "play_circle_fill"), "{:?}", icons(&rt));
+        rt.vals.entry(id).or_default().on = Some(true);
+        assert!(icons(&rt).iter().any(|i| i == "pause_circle_filled"), "{:?}", icons(&rt));
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

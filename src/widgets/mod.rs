@@ -144,8 +144,8 @@ pub struct WidgetSpec {
     /// The sections drawn after its own (IconButton's Icon Properties…), in order.
     pub sections: &'static [panel::Section],
     /// Its lowering into the exact layout engine's boxes (docs/phase5/conception_mise_en_page.md § 3.5), read next
-    /// to `code()`: `None` while the widget isn't migrated (the engine then measures and draws it with the old
-    /// renderer, `layout::legacy`).
+    /// to `code()`: `None` for a kind only its parent builds (a RichText's spans, a TabBar's tabs, a SlidableListTile's
+    /// actions), a `SizedBox.shrink` on its own.
     pub build: Option<crate::layout::BuildFn>,
 }
 

@@ -5,7 +5,7 @@
 #
 # Exporte les cas (golden/canvas/lib/), prépare test_fonts/ comme golden/canvas/run.sh, puis lance `flutter test
 # --update-goldens` sur les seuls tests dont le nom contient un des motifs : les références des autres cas ne sont pas
-# réécrites. Comparer ensuite avec `FLOWCRAFT_EXACT_CANVAS=1 T6_ONLY=<widgets> golden/canvas/run.sh --compare`.
+# réécrites. Comparer ensuite avec `T6_ONLY=<widgets> golden/canvas/run.sh --compare`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $# -gt 0 ]] || { echo "usage : $0 <motif du nom de cas>…" >&2; exit 2; }

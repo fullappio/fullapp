@@ -510,6 +510,10 @@ impl SkiaShaped {
 }
 
 impl ShapedText for SkiaShaped {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
     fn layout(&self, width: f64) -> Arc<dyn TextLines> {
         self.layout_lines(width)
     }

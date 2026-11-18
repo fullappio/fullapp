@@ -138,7 +138,9 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
     let codes = crate::localization::codes(cx.project);
     let default = crate::settings::get(cx.project, "lang.default", "en").replace('-', "_");
     let preview = crate::settings::get(cx.project, "lang.preview", &default).replace('-', "_");
-    let code = [preview, default].into_iter().find(|c| codes.contains(c)).unwrap_or_else(|| codes[0].clone());
+    // The language picked in the preview's menu (`RtVal.sel`, an index of `codes`), else the Display Language.
+    let picked = crate::layout::forms::rt_val(cx, n).and_then(|v| v.sel).filter(|_| cx.preview()).and_then(|i| codes.get(i).cloned());
+    let code = picked.or_else(|| [preview, default].into_iter().find(|c| codes.contains(c))).unwrap_or_else(|| codes[0].clone());
     let g = crate::codegen::Gen::new(cx.project);
     let text_style = g.text_style_code(p, if p.style.is_empty() { "Body Medium" } else { &p.style });
     let mut span = style::dart_span(cx, &text_style, code.clone(), style::NOTHING);
@@ -208,6 +210,24 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
 mod tests {
     use crate::model::{Kind, Node, Project};
     use serde_json::{json, Value};
+
+    /// The preview's menu lists the app's languages (`localization::codes`) and the language picked there
+    /// (`RtVal.sel`) is the one the selector shows.
+    #[test]
+    fn the_language_picked_in_the_preview_is_shown() {
+        let mut p = Project::blank("Languages");
+        crate::settings::set_rows(&mut p, "lang.list", &[vec!["en".into(), "English".into()], vec!["fr".into(), "French".into()]]);
+        let selector = Node::new(Kind::LanguageSelector);
+        let id = selector.id;
+        p.pages[0].root.children.push(selector);
+        let codes = crate::localization::codes(&p);
+        assert_eq!(codes, ["en", "fr"]);
+        let mut rt = crate::canvas::editor_runtime(&p);
+        let shown = |rt: &crate::render::Runtime| crate::layout::built_texts_and_icons(&p, rt, crate::layout::Mode::Exact).0;
+        assert!(shown(&rt).contains(&codes[0]), "{:?}", shown(&rt));
+        rt.vals.entry(id).or_default().sel = Some(1);
+        assert!(shown(&rt).contains(&codes[1]) && !shown(&rt).contains(&codes[0]), "{:?}", shown(&rt));
+    }
 
     #[test]
     fn the_schema_tells_every_prop() {

@@ -22,8 +22,8 @@ use std::sync::Arc;
 /// The largest layer (pixels); a larger one is cut to the visible part of the screen.
 const LAYER_LIMIT: f64 = (16 << 20) as f64;
 
-/// Whether Skia draws every op of the layer (the old renderer's widgets, the editor's hints and the overflow band
-/// are egui's).
+/// Whether Skia draws every op of the layer (a widget's own painting, the editor's hints and the overflow band are
+/// egui's).
 fn drawable(ops: &[Op]) -> bool {
     ops.iter().all(|op| match op {
         Op::Shadow { .. } | Op::Fill { .. } | Op::Gradient { .. } | Op::Border { .. } | Op::Path { .. } => true,

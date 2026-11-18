@@ -1,6 +1,6 @@
 //! What the canvas paints with: the preview's runtime values (`Runtime`), the boxes the editor hit-tests (`Placed`)
 //! and the `Renderer`, the painter, zoom and theme a widget's own drawing uses (`widgets::<w>::paint`, the builder's
-//! hints, the overflow band, the old drawing of reserved content in `layout::legacy`). The layout itself is the exact
+//! hints, the overflow band, `widgets::platform_paint`). The layout itself is the exact
 //! engine's (`crate::layout`, docs/phase5/conception_mise_en_page.md): `Renderer::size` and `Renderer::draw` lay a
 //! node out and draw it with it, outside a page (thumbnails, previews of a component or of a dragged item).
 
@@ -330,55 +330,13 @@ impl<'a> Renderer<'a> {
         self.color(&crate::widget_specs::color(p, k, key))
     }
 
-    /// A text look from the property sheet: "<prefix>.style" / ".size" / ".color", used when
-    /// `custom` is on (or there's no switch): its font and colour, else the defaults.
-    pub(crate) fn spec_text_look(&self, p: &Props, k: Kind, prefix: &str, custom: bool, size: f32, color: Color32) -> (FontId, Color32) {
-        use crate::widget_specs as ws;
-        if !custom { return (FontId::proportional(size * self.s), color); }
-        let style = ws::text(p, k, &format!("{prefix}.style"));
-        let def = self.project.theme.style(&style);
-        let px = ws::opt(p, k, &format!("{prefix}.size")).unwrap_or(if style.is_empty() { size } else { def.size });
-        let c = match ws::color(p, k, &format!("{prefix}.color")) { ColorRef::None => color, c => self.color(&c) };
-        (if def.bold { FontId::new(px * self.s, bold_family()) } else { FontId::proportional(px * self.s) }, c)
-    }
-
     /// Replace {{variable}} with the app state value.
     pub fn resolve(&self, text: &str) -> String {
         resolve_text(self.project, self.rt, text)
     }
 
-    pub(crate) fn font(&self, style: &str, override_size: f32, bold: bool) -> (FontId, bool) {
-        let st = self.project.theme.style(style);
-        let size = if override_size > 0.0 { override_size } else { st.size };
-        let b = bold || st.bold;
-        // The theme's own font when it was found and loaded (icon_picker::register_project_fonts).
-        let theme_font = if st.heading_font { &self.project.theme.heading_font } else { &self.project.theme.body_font };
-        let fam = crate::icon_picker::text_family(theme_font, b).unwrap_or(if b { bold_family() } else { FontFamily::Proportional });
-        // egui panics on a glyph size of 0 (a theme style of size 0, a text scale of 0): drawn tiny instead.
-        let size = size * self.s * self.rt.text_scale.unwrap_or(1.0);
-        (FontId::new(if size.is_finite() { size.max(0.1) } else { 0.1 }, fam), b)
-    }
-
     pub(crate) fn rt(&self, id: u64) -> Option<&RtVal> {
         self.rt.vals.get(&id)
-    }
-
-    pub fn is_visible(&self, n: &Node) -> bool {
-        if !n.props.bindings.is_empty() {
-            let mut resolved = n.clone();
-            resolved.props = crate::bindings::resolve_in(&n.props, Some(self.project), self.rt, self.viewport, self.dark);
-            return self.is_visible(&resolved);
-        }
-        if !n.props.responsive_visibility.allows(self.project.theme.breakpoints, self.viewport.x) { return false; }
-        if !self.preview && !n.props.visible_if.is_empty() && !n.props.show_in_builder { return false; }
-        if !n.props.visible {
-            return !self.preview;
-        }
-        if !n.props.visible_if.is_empty() && self.preview {
-            let v = self.rt.app_state.get(&n.props.visible_if).or_else(|| self.rt.page_state.get(&n.props.visible_if)).or_else(|| self.rt.constants.get(&n.props.visible_if)).map(|s| s.as_str()).unwrap_or("false");
-            return !(v == "false" || v == "0" || v.is_empty());
-        }
-        true
     }
 
     // ------------------------------------------------------------ the exact engine outside a page

@@ -1,12 +1,12 @@
 //! The paint step (conception § 3.7): the laid-out tree becomes a display list in dp (`display_list`), which a
-//! backend draws; the egui backend (`paint_egui`) scales it by the zoom around the screen origin and hands the
-//! widgets the new engine doesn't build to the old renderer. The `Placed` of each node (selection, drop, handles,
-//! scroll) come from the boxes, never from a measure made again at paint.
+//! backend draws; the egui backend (`paint_egui`) scales it by the zoom around the screen origin, a part a widget
+//! draws itself (`Op::Widget`) by the widget. The `Placed` of each node (selection, drop, handles, scroll) come from
+//! the boxes, never from a measure made again at paint.
 //!
 //! What egui can't draw — a transform, a rounded or oval clip, an opacity layer, a shader mask — is a *layer*: the
 //! ops from its push to its pop are rasterized together by Skia (`paint_skia`, Flutter's own painter: the same
-//! anti-aliased clips, `saveLayer` opacity, blurred shadows) into a texture drawn by egui. A layer holding a widget
-//! of the old renderer (or another op Skia doesn't draw) is captured instead: its egui shapes are tessellated, then
+//! anti-aliased clips, `saveLayer` opacity, blurred shadows) into a texture drawn by egui. A layer holding an op
+//! Skia doesn't draw (a widget's own painting, a hint) is captured instead: its egui shapes are tessellated, then
 //! clipped to the shape and transformed vertex by vertex (`capture`), its opacity applied shape by shape as before.
 
 use super::build::{BuildCx, Special};
@@ -271,7 +271,7 @@ pub fn painted_texts(ctx: &egui::Context) -> Vec<(String, egui::Rect)> {
 }
 
 /// The box (dp) a leaf operation draws in, shadows and the overflow label apart (`paint_egui` adds a margin); `None`
-/// for the pushes and pops, and for a reserved content (the `Placed` of the children it draws are wanted, cut).
+/// for the pushes and pops.
 fn leaf_bounds(op: &Op) -> Option<Rect> {
     match op {
         Op::Shadow { rect, shadow, .. } => {
@@ -296,7 +296,7 @@ enum Frame {
     None,
 }
 
-/// Draws the list with the old renderer's painter, `origin` being the root's top left on the screen, at its zoom.
+/// Draws the list with the renderer's painter, `origin` being the root's top left on the screen, at its zoom.
 pub fn paint_egui(list: &DisplayList, r: &mut Renderer, origin: egui::Pos2) {
     let s = r.s;
     let to_screen = |rc: Rect| egui::Rect::from_min_size(origin + vec2(rc.x as f32 * s, rc.y as f32 * s), vec2(rc.w as f32 * s, rc.h as f32 * s));
