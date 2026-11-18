@@ -20,6 +20,7 @@ pub(super) const FONT_ASSET: u64 = 141;
 pub(super) const AUDIO_ASSET: u64 = 406;
 pub(super) const FILE_ASSET_CONTENTS: u64 = 106;
 pub(super) const MESH_VERTEX: u64 = 108;
+pub(super) const CONTOUR_MESH_VERTEX: u64 = 111;
 
 /// One `FileAsset` of the file.
 pub struct Asset {
@@ -28,6 +29,7 @@ pub struct Asset {
     /// The embedded bytes (`FileAssetContents`).
     pub(super) bytes: Option<Arc<Vec<u8>>>,
     image: OnceLock<Option<SkImage>>,
+    font: OnceLock<Option<Arc<super::text::HbFont>>>,
 }
 
 /// The file's assets (`fileAssets`, by the index referencers give).
@@ -47,7 +49,7 @@ impl Assets {
             self.index.push(i);
             return None;
         }
-        self.list.push(Asset { kind, props, bytes: None, image: OnceLock::new() });
+        self.list.push(Asset { kind, props, bytes: None, image: OnceLock::new(), font: OnceLock::new() });
         self.index.push(self.list.len() - 1);
         Some(self.list.len() - 1)
     }
@@ -90,6 +92,16 @@ impl Asset {
             return Some(b.clone());
         }
         cdn(&self.cdn_url()?)
+    }
+
+    /// The decoded font (`Font.decode`; None until its bytes are there, or when HarfBuzz can't read them).
+    pub(super) fn font(&self) -> Option<Arc<super::text::HbFont>> {
+        if let Some(f) = self.font.get() {
+            return f.clone();
+        }
+        let bytes = self.data()?;
+        let font = super::text::HbFont::decode(&bytes);
+        self.font.get_or_init(|| font).clone()
     }
 
     /// The decoded image (None until its bytes are there, or when they aren't an image the engine decodes).
@@ -183,7 +195,8 @@ impl Scene<'_> {
     }
 
     fn mesh_vertices(&self, mesh: usize) -> Vec<usize> {
-        self.children[mesh].iter().copied().filter(|c| self.pose.kind(*c) == Some(MESH_VERTEX)).collect()
+        // MeshVertex and ContourMeshVertex.
+        self.children[mesh].iter().copied().filter(|c| matches!(self.pose.kind(*c), Some(MESH_VERTEX) | Some(CONTOUR_MESH_VERTEX))).collect()
     }
 
     /// A mesh's skin (`Skinnable.addSkin`: the last added).

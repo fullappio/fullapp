@@ -172,6 +172,8 @@ impl<'a> Mounted<'a> {
     /// The scene of this instance drawn inside the nested artboard `id` of `outer` (its opacity the nested
     /// artboard's render opacity, its size changed by `resizeArtboard`).
     pub(super) fn scene(&self, outer: &Scene, id: usize) -> Scene<'a> {
+        // Its fills keep the opacity of its first update (at mounting: the file's).
+        let fill_opacity = self.pose.board.objects.first().and_then(|o| o.as_ref()).map_or(1.0, |o| num_of(&o.props, 18, 1.0));
         let mut pose = Pose { board: self.pose.board, vals: self.pose.vals.clone() };
         if let Some(root) = pose.vals.get_mut(0) {
             root.insert(18, Prop::Double(outer.opacity[id] as f32));
@@ -182,6 +184,7 @@ impl<'a> Mounted<'a> {
             }
         }
         let mut scene = Scene::build(pose);
+        scene.fill_opacity = Some(fill_opacity);
         for (c, m) in &self.children {
             let inner = m.scene(&scene, *c);
             scene.nested.insert(*c, Box::new(inner));

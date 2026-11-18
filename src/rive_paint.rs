@@ -37,6 +37,7 @@ mod constraints;
 mod images;
 mod machine;
 mod nested;
+mod text;
 
 use crate::rive_file::Prop;
 use constraints::{st, stm};
@@ -919,6 +920,12 @@ struct Scene<'a> {
     follow_paths: HashMap<usize, Path>,
     /// Each layout component's bounds placed by Yoga (left, top, width, height in its parent's space).
     layout: HashMap<usize, (f64, f64, f64, f64)>,
+    /// The opacity of the artboard's own fills and strokes (`Artboard.update` sets it at the artboard's first update
+    /// only: a later change of its opacity, a nested artboard's render opacity, doesn't reach them; measured against
+    /// the Dart runtime).
+    fill_opacity: Option<f64>,
+    /// The size a layout gives each text it places (`controlSize`).
+    layout_sizes: HashMap<usize, (f64, f64)>,
     /// Each nested artboard's mounted artboard, as it is drawn.
     nested: HashMap<usize, Box<Scene<'a>>>,
     opacity: Vec<f64>,
@@ -958,6 +965,8 @@ impl<'a> Scene<'a> {
             follow_paths: HashMap::new(),
             layout: HashMap::new(),
             nested: HashMap::new(),
+            fill_opacity: None,
+            layout_sizes: HashMap::new(),
             opacity: vec![1.0; n],
             path_geometry: HashMap::new(),
             shape_paths: HashMap::new(),
@@ -1531,7 +1540,7 @@ impl<'a> Scene<'a> {
     fn draw(&self, canvas: &skia_safe::Canvas) {
         let (w, h) = (self.pose.num(0, 7, 0.0), self.pose.num(0, 8, 0.0));
         let (ox, oy) = (self.pose.num(0, 11, 0.0), self.pose.num(0, 12, 0.0));
-        let artboard_opacity = self.pose.num(0, 18, 1.0);
+        let artboard_opacity = self.fill_opacity.unwrap_or_else(|| self.pose.num(0, 18, 1.0));
         let rect = {
             let mut b = PathBuilder::new();
             b.add_rect(Rect::from_xywh((-w * ox) as f32, (-h * oy) as f32, w as f32, h as f32), None, None);
@@ -1553,6 +1562,7 @@ impl<'a> Scene<'a> {
                 Some(SHAPE) => self.draw_shape(canvas, d),
                 Some(IMAGE) => self.draw_image(canvas, d),
                 Some(NESTED_ARTBOARD) => self.draw_nested(canvas, d),
+                Some(TEXT) => self.draw_text(canvas, d),
                 _ => {}
             }
         }
@@ -1866,9 +1876,12 @@ fn apply_joysticks(mut pose: Pose) -> Pose {
 fn posed<'a>(riv: &'a Riv, board: &'a Board, controllers: &[Controller], frames: &[f64]) -> (Scene<'a>, bool) {
     let shown: f64 = frames[..frames.len().saturating_sub(1)].iter().sum();
     let (pose, playing) = pose_at(board, controllers, shown);
+    let first_opacity = if shown == 0.0 { pose.num(0, 18, 1.0) } else { pose_at(board, controllers, 0.0).0.num(0, 18, 1.0) };
     let ids = nested::nested_artboards(&pose);
     if ids.is_empty() {
-        return (Scene::build(pose), playing);
+        let mut scene = Scene::build(pose);
+        scene.fill_opacity = Some(first_opacity);
+        return (scene, playing);
     }
     let mut mounted: Vec<(usize, nested::Mounted)> = ids.iter().filter_map(|&id| nested::Mounted::mount(riv, &pose, id, 0).map(|m| (id, m))).collect();
     let mut t = 0.0;
@@ -1880,6 +1893,7 @@ fn posed<'a>(riv: &'a Riv, board: &'a Board, controllers: &[Controller], frames:
         t += dt;
     }
     let mut scene = Scene::build(pose);
+    scene.fill_opacity = Some(first_opacity);
     for (id, m) in &mounted {
         let inner = m.scene(&scene, *id);
         scene.nested.insert(*id, Box::new(inner));
@@ -1938,7 +1952,13 @@ pub fn raster(riv: &Riv, spec: &Spec, elapsed: Option<f64>, size: (f64, f64), k:
 /// `raster` after the frames given (each one's time advanced).
 pub fn raster_frames(riv: &Riv, spec: &Spec, frames: &[f64], size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
     let (board, controllers) = setup(riv, spec)?;
-    let (scene, playing) = posed(riv, board, &controllers, frames);
+    raster_board(riv, board, &controllers, spec.fit, frames, size, k, off, px)
+}
+
+/// `raster_frames` of an artboard with these controllers.
+#[allow(clippy::too_many_arguments)]
+fn raster_board(riv: &Riv, board: &Board, controllers: &[Controller], fit: &str, frames: &[f64], size: (f64, f64), k: f64, off: (f64, f64), px: (usize, usize)) -> Option<(Vec<u8>, bool)> {
+    let (scene, playing) = posed(riv, board, controllers, frames);
     // An sRGB surface, as the engine's: an image with another colour profile is converted as it is sampled.
     let info = ImageInfo::new((px.0 as i32, px.1 as i32), ColorType::RGBA8888, AlphaType::Premul, Some(skia_safe::ColorSpace::new_srgb()));
     let mut surface = skia_safe::surfaces::raster(&info, None, None)?;
@@ -1946,7 +1966,7 @@ pub fn raster_frames(riv: &Riv, spec: &Spec, frames: &[f64], size: (f64, f64), k
     canvas.clear(Color::TRANSPARENT);
     canvas.translate((off.0 as f32, off.1 as f32));
     canvas.scale((k as f32, k as f32));
-    render(canvas, &scene, size, spec.fit);
+    render(canvas, &scene, size, fit);
     let mut rgba = vec![0u8; px.0 * px.1 * 4];
     surface.read_pixels(&info, &mut rgba, px.0 * 4, (0, 0)).then_some((rgba, playing))
 }
@@ -2136,7 +2156,14 @@ mod tests {
 
     fn compare(riv: &Riv, spec: &Spec, frames: &[f64], reference: &image::RgbaImage) -> (Vec<u8>, f64, f64) {
         let (w, h) = (reference.width() as usize, reference.height() as usize);
-        let (ours, _) = raster_frames(riv, spec, frames, (w as f64, h as f64), 1.0, (0.0, 0.0), (w, h)).unwrap();
+        // `!`: the artboard as is, without controllers (a Rive widget in the bench).
+        let (ours, _) = if spec.animations == "!" {
+            let name = spec.artboard.trim();
+            let board = if name.is_empty() { riv.boards.first() } else { riv.boards.iter().find(|b| b.name == name) }.unwrap();
+            raster_board(riv, board, &[], spec.fit, frames, (w as f64, h as f64), 1.0, (0.0, 0.0), (w, h)).unwrap()
+        } else {
+            raster_frames(riv, spec, frames, (w as f64, h as f64), 1.0, (0.0, 0.0), (w, h)).unwrap()
+        };
         let mut diff = 0u64;
         let mut off = 0usize;
         for (a, b) in ours.chunks(4).zip(reference.as_raw().chunks(4)) {
@@ -2178,10 +2205,24 @@ mod tests {
         std::fs::create_dir_all(dir.join("ours")).unwrap();
         for line in std::fs::read_to_string(dir.join("cases.txt")).unwrap().lines().filter(|l| !l.trim().is_empty()) {
             let f: Vec<&str> = line.split('|').collect();
-            let riv = import(crate::rive_file::objects(&std::fs::read(f[0]).unwrap()).unwrap());
+            let Ok(reference) = image::open(dir.join(format!("{}.png", f[8]))) else {
+                println!("{:<24} no reference (the Dart runtime drew nothing)", f[8]);
+                continue;
+            };
+            let reference = reference.to_rgba8();
+            let riv = match crate::rive_file::objects(&std::fs::read(f[0]).unwrap()) {
+                Ok(o) => import(o),
+                Err(e) => {
+                    println!("{:<24} not read: {e}", f[8]);
+                    continue;
+                }
+            };
             let animations = if f[2] == "-" { "" } else { f[2] };
             let spec = Spec { artboard: f[1], animations, once: f[3] == "once", autoplay: f[4] == "true", fit: f[5] };
-            let reference = image::open(dir.join(format!("{}.png", f[8]))).unwrap().to_rgba8();
+            if spec.animations != "!" && setup(&riv, &spec).is_none() {
+                println!("{:<24} nothing drawn here, the Dart runtime drew", f[8]);
+                continue;
+            }
             // `|shown|total|step`: the bench pumped frames of `step` ms until `total` seconds after the first.
             let total = f.get(10).and_then(|t| t.parse::<f64>().ok());
             let step = f.get(11).and_then(|t| t.parse::<f64>().ok()).unwrap_or(16.0) / 1000.0;

@@ -515,11 +515,13 @@ impl Scene<'_> {
         }
     }
 
-    /// The bounds a transform constraint places its origin in (`constraintBounds`: empty at the origin, a layout's
-    /// local bounds), as (left, top, width, height).
+    /// The bounds a transform constraint places its origin in (`constraintBounds`: empty at the origin, a layout's or a
+    /// text's local bounds), as (left, top, width, height).
     fn constraint_bounds(&self, t: usize) -> (f64, f64, f64, f64) {
-        match self.layout.get(&t) {
-            Some(b) if self.pose.kind(t) == Some(LAYOUT_COMPONENT) => (0.0, 0.0, b.2, b.3),
+        match self.pose.kind(t) {
+            Some(LAYOUT_COMPONENT) => self.layout.get(&t).map_or((0.0, 0.0, 0.0, 0.0), |b| (0.0, 0.0, b.2, b.3)),
+            // Text.constraintBounds: its local bounds.
+            Some(TEXT) => self.text_render(t).map_or((0.0, 0.0, 0.0, 0.0), |r| r.local_bounds),
             _ => (0.0, 0.0, 0.0, 0.0),
         }
     }
