@@ -356,6 +356,7 @@ safeSetState(() { _ffValues['9401'] = v; });
             ),
             FFButtonWidget(
               onPressed: () async {
+                // ignore: unused_local_variable
                 String paymentId = '';
                 {
                 final paymentResponse = await processStripePayment(context, amount: 1000.0, currency: 'usd', customerEmail: 'ada@example.com', description: '', allowGooglePay: false, allowApplePay: false, themeStyle: ThemeMode.system,);

@@ -794,7 +794,7 @@ impl<'a> Reader<'a> {
             ExprKind::Num(n) => match serde_json::from_str::<serde_json::Number>(n) {
                 // Past an f32 (sizes, colours' parts…) a number is infinite once read, then written `null`: the error
                 // was "invalid type: null, expected f32", with no word of the number.
-                Ok(x) if x.is_f64() && x.as_f64().is_some_and(|f| f.abs() > f32::MAX as f64) => {
+                Ok(x) if x.is_f64() && x.as_f64().is_some_and(|f| (f as f32).is_infinite()) => {
                     self.error(e.pos, widget, format!("{n} is too big: numbers go up to 3.4e38"));
                     return None;
                 }

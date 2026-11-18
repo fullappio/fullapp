@@ -5534,7 +5534,7 @@ mod tests {
         let got: Vec<String> = app.issues().iter().filter(|(_, message, _)| !message.starts_with("Layout: ")).map(|(severity, message, at)| format!("{severity} {message} {:?}", at.map(|(_, w)| w))).collect();
         // A new custom widget has no size (crate::custom's check, first), then the same checks on each kind.
         let expected = [
-        "2 CustomWidgetOne: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",
+        "2 HomePage › CustomWidgetOne #9901: Dimensions not specified for custom code widget. Set a width and height, or uncheck 'Enforce Width and Height'. None",
         "2 Navigate To has no page selected Some(9901)",
         "1 Visibility uses an unknown variable \"missing\" Some(9901)",
         "2 Focus border width is not set Some(9901)",

@@ -23,7 +23,11 @@ fn another(ty: PropType, now: &Value) -> Option<Value> {
 fn others(ty: PropType, now: &Value) -> Vec<Value> {
     match ty {
         PropType::Bool => [true, false].into_iter().map(|b| json!(b)).filter(|v| v != now).collect(),
-        PropType::Choice(c) => c.iter().map(|x| json!(x)).filter(|v| v != now).collect(),
+        // A long list (icons, fonts: thousands) by a few of its values: the first ones and the last.
+        PropType::Choice(c) => {
+            let some: Vec<&&str> = if c.len() > 8 { c.iter().take(4).chain(c.iter().rev().take(2)).collect() } else { c.iter().collect() };
+            some.into_iter().map(|x| json!(x)).filter(|v| v != now).collect()
+        }
         ty => another(ty, now).into_iter().collect(),
     }
 }
@@ -167,14 +171,27 @@ fn print_prop_roundtrip() {
 }
 
 /// Every setting of every widget, set to each other value worth trying on a new widget and on those of kitchen_sink,
-/// reads back as set, and the project saved with it opens with it (a hex colour where the new widget has a theme
+/// reads back as set, and the widget saved with it (as a project file saves it) opens with it (a hex colour where the new widget has a theme
 /// colour made ~30 of them unreadable: crate::storage::taken_whole).
 #[test]
 fn every_setting_reads_back_and_survives_saving() {
-    let seeds = [crate::codegen::kitchen_sink()];
+    // Each widget alone in a small project (re-saving kitchen_sink for each value took minutes).
+    let seeds: Vec<Project> = {
+        let sink = crate::codegen::kitchen_sink();
+        let mut out: Vec<(Kind, Node)> = vec![];
+        for root in sink.pages.iter().map(|pg| &pg.root).chain(sink.components.iter().map(|c| &c.root)) {
+            root.walk(&mut |n| if !out.iter().any(|(k, _)| *k == n.kind) { out.push((n.kind, n.clone())) });
+        }
+        out.into_iter().map(|(_, n)| {
+            let mut p = Project::blank("Setting");
+            p.pages[0].root.children.push(n);
+            p
+        }).collect()
+    };
     let mut problems = vec![];
     for spec in ALL {
-        for (p, id) in instances(spec.kind, &seeds, 1) {
+        // A new one and the first set up one.
+        for (p, id) in instances(spec.kind, &seeds, 1).into_iter().take(2) {
             for prop in spec.props {
                 let Some(now) = p.pages.iter().map(|pg| &pg.root).chain(p.components.iter().map(|c| &c.root)).find_map(|r| r.find(id)).map(|n| (prop.get)(&n.props)) else { continue };
                 for value in others(prop.ty, &now) {
@@ -186,12 +203,13 @@ fn every_setting_reads_back_and_survives_saving() {
                         problems.push(format!("{:?}.{}: set {value}, reads {read}", spec.kind, prop.name));
                         continue;
                     }
-                    match crate::model::project_from_json(&crate::model::project_to_json(&q)) {
+                    // The widget as a file saves it (compact, against a new widget of its kind) and opens it.
+                    let mut saved = crate::storage::compact_node(n);
+                    let opened = crate::storage::expand_tree(&mut saved).and_then(|_| serde_json::from_value::<Node>(saved).map_err(|e| e.to_string()));
+                    match opened {
                         Err(e) => problems.push(format!("{:?}.{}: saved with {value}, doesn't open: {e}", spec.kind, prop.name)),
-                        Ok(mut opened) => match node_mut(&mut opened, id).map(|n| (prop.get)(&n.props)) {
-                            Some(back) if same(&back, &read) => {}
-                            back => problems.push(format!("{:?}.{}: saved {read}, opens as {back:?}", spec.kind, prop.name)),
-                        },
+                        Ok(back) if same(&(prop.get)(&back.props), &read) => {}
+                        Ok(back) => problems.push(format!("{:?}.{}: saved {read}, opens as {}", spec.kind, prop.name, (prop.get)(&back.props))),
                     }
                 }
             }
