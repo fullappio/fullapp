@@ -302,6 +302,11 @@ pub fn input_padding(t: &mut BoxTree, min: super::geom::Size, child: Option<BoxI
     single(t, Prim::InputPadding(min), child, "_InputPadding")
 }
 
+/// `FittedBox(child:)` (`BoxFit.contain`, centred: `Prim::FittedBox`).
+pub fn fitted_box(t: &mut BoxTree, child: Option<BoxId>) -> BoxId {
+    single(t, Prim::FittedBox, child, "FittedBox")
+}
+
 /// `RotatedBox(quarterTurns:)`: the layout turned (`Prim::RotatedBox`), the paint turned about the box's centre.
 pub fn rotated_box(t: &mut BoxTree, quarter_turns: u8, child: Option<BoxId>) -> BoxId {
     let b = single(t, Prim::RotatedBox { quarter_turns }, child, "RotatedBox");

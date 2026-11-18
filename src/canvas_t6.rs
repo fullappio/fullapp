@@ -880,6 +880,8 @@ mod tests {
         let paginated = |height: f32, f: &dyn Fn(&mut Node)| {
             let mut n = Node::new(Kind::PaginatedDataTable);
             n.props.data_table.table_height = Some(height);
+            // Its own height, not Expanded as a new table is (these references were made so).
+            n.props.flex = 0;
             f(&mut n);
             n
         };
@@ -1083,10 +1085,34 @@ mod tests {
         ]
     }
 
+    /// A network picture that fails to load (the bench's network answers 404 for a file it doesn't serve), block 1200:
+    /// `Image`'s `_debugBuildErrorWidget` in the app in debug (the dark red Placeholder and the
+    /// `NetworkImageLoadException` text in a FittedBox), or an Image's errorBuilder (Show Error Image on Failure: the
+    /// broken-image icon); a Static Map whose Mapbox address the bench doesn't serve, and a Media Display's picture.
+    fn image_error_cases() -> Vec<Case> {
+        let c = |widget, name, size: [f32; 2], root| Case { widget, name, size, root };
+        let s = [240.0, 160.0];
+        let col = |kids: Vec<Node>| layout(Kind::Column, kids, |_| {});
+        let sized = |kind: Kind, f: &dyn Fn(&mut crate::model::Props)| {
+            let mut n = Node::new(kind);
+            n.children.clear();
+            (n.props.width_mode, n.props.width, n.props.height_mode, n.props.height) = (SizeMode::Fixed, 200.0, SizeMode::Fixed, 120.0);
+            f(&mut n.props);
+            n
+        };
+        let missing = "https://t6.flowcraft.test/missing.png";
+        vec![
+            c("image", "network_404", s, col(vec![sized(Kind::Image, &|p| p.image_path = missing.into())])),
+            c("image", "network_404_icon", s, col(vec![sized(Kind::Image, &|p| { p.image_path = missing.into(); p.form.error_image = true; })])),
+            c("static_map", "not_served", s, col(vec![sized(Kind::StaticMap, &|p| { p.spec.insert("key".into(), "pk.t6".into()); })])),
+            c("media", "network_404", s, col(vec![sized(Kind::MediaDisplay, &|p| { p.spec.insert("path".into(), missing.into()); })])),
+        ]
+    }
+
     /// The sets of cases with the block of ids each starts at.
     fn case_sets() -> Vec<(u64, Vec<Case>)> {
         vec![(0, cases()), (200, family2_cases()), (300, scroll_cases()), (400, forms_cases()), (500, rest_cases()), (600, paint_cases()), (700, reserved_cases()), (800, markdown_cases()), (900, table_cases()),
-            (1100, emoji_cases())]
+            (1100, emoji_cases()), (1200, image_error_cases())]
     }
 
     /// The project with one page per case (no app bar, no safe area), set after set. The nodes of the j-th case (from

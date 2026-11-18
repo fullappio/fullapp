@@ -2955,7 +2955,7 @@ mod check_tests {
             projects.push(crate::model::project_from_json(&std::fs::read_to_string(format!("golden/projects/{name}.json")).unwrap()).unwrap());
         }
         for p in projects {
-            // The project as format 4 keeps it: the kitchen sink is built in memory, with fields of other kinds.
+            // The project as format 5 keeps it: the kitchen sink is built in memory, with fields of other kinds.
             let p = crate::widgets::own_only_project(&p);
             write_project_file(&dir, &p).unwrap();
             let text = std::fs::read_to_string(dir.join(PROJECT_FILE)).unwrap();
@@ -4382,7 +4382,7 @@ mod compact_tests {
         signature.props.spec.insert("width_unit".into(), "%".into());
         let (pv, cv, sv) = (compact_node(&pin), compact_node(&card), compact_node(&signature));
         assert_eq!((&pv["props"]["length"], &pv["props"]["animationCurve"], &pv["props"]["animationDuration"], &pv["props"]["mainAxisAlignment"]), (&serde_json::json!(4), &serde_json::json!("unset"), &serde_json::json!(""), &serde_json::json!("spaceBetween")));
-        // `spacing` (a stored field of other kinds) isn't the card's: format 4 leaves it out.
+        // `spacing` (a stored field of other kinds) isn't the card's: format 5 leaves it out.
         assert_eq!((&cv["props"]["borderType"], &cv["props"]["lineSpacing"], &cv["props"]["spacing"]), (&serde_json::json!("none"), &serde_json::json!(16), &serde_json::Value::Null));
         assert_eq!((&sv["props"]["penColor"], &sv["props"]["penStrokeWidth"]), (&serde_json::json!("#04010203"), &serde_json::json!(0.0)));
         for n in [pin, card, signature, Node::new(Kind::PinCode), Node::new(Kind::CreditCardForm), Node::new(Kind::Signature)] {

@@ -1,4 +1,4 @@
-//! Project format 4 (docs/phase4/props_par_type.md): a widget keeps only its kind's stored fields (`own_fields`). These
+//! Project format 5 (docs/phase4/props_par_type.md): a widget keeps only its kind's stored fields (`own_fields`). These
 //! tests check that no code of a kind reads another field, that older files read the same project, and that a
 //! widget in memory holds only its kind's groups.
 
@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn golden_files() -> Vec<std::path::PathBuf> {
-    let mut files: Vec<_> = ["golden/projects", "golden/format2", "golden/format3"].iter()
+    let mut files: Vec<_> = ["golden/projects", "golden/format2", "golden/format3", "golden/format4"].iter()
         .flat_map(|d| std::fs::read_dir(d).unwrap().flatten().map(|e| e.path())).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
     files.sort();
     files
@@ -52,7 +52,7 @@ fn signature(project: &Project, rt: &crate::render::Runtime, ctx: &egui::Context
 
 /// Every stored field and spec entry that isn't a kind's own (`own_fields`), set on widgets of the kind (a new one
 /// and those of the test projects) to the values other widgets of the test projects give it, changes nothing the
-/// widget gives the app: no code of the kind reads it, so format 4 can leave it out.
+/// widget gives the app: no code of the kind reads it, so format 5 can leave it out.
 #[test]
 fn a_kind_reads_only_its_own_fields() {
     // The values each field and spec entry takes in the test files (as saved: a format-1 file has every field).
@@ -311,15 +311,15 @@ fn the_props_step_changes_nothing_the_app_shows() {
     }
 }
 
-/// The test projects saved in format 3 by the previous build (golden/format3/) open as the format-1 files they were
-/// saved from.
+/// The test projects saved in format 3 by an earlier build (golden/format3/) and in format 4 (golden/format4/: the
+/// format-3 file of a project without a PaginatedDataTable, the only widget format 4 changed, with its number) open as
+/// the format-1 files they were saved from.
 #[test]
-fn format_3_files_open_as_the_files_they_were_saved_from() {
-    for name in ["travel_app", "rendez_vous"] {
+fn format_3_and_4_files_open_as_the_files_they_were_saved_from() {
+    for (format, name) in [(3, "travel_app"), (3, "rendez_vous"), (4, "travel_app")] {
         let old = project_from_json(&std::fs::read_to_string(format!("golden/projects/{name}.json")).unwrap()).unwrap();
-        let text = std::fs::read_to_string(format!("golden/format3/{name}.json")).unwrap();
-        assert!(text.contains("\"format_version\": 3"), "{name}");
-        assert!(project_from_json(&text).unwrap() == old, "{name}: the format-3 file opens as another project");
+        let text = std::fs::read_to_string(format!("golden/format{format}/{name}.json")).unwrap();
+        assert!(text.contains(&format!("\"format_version\": {format}")), "{name}");
+        assert!(project_from_json(&text).unwrap() == old, "{name}: the format-{format} file opens as another project");
     }
 }
-

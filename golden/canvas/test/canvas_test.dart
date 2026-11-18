@@ -82,6 +82,21 @@ Future<void> boxes(WidgetTester tester, T6Case c) async {
 }
 
 Future<void> render(WidgetTester tester, T6Case c) async {
+  // A network picture that fails (the bench's network answers 404 for a file it doesn't serve) is the app's error:
+  // reported to the console (in debug an Image without errorBuilder rethrows it there), the Image then showing its
+  // errorBuilder or its debug error widget. Only that exception is let through.
+  final reported = FlutterError.onError;
+  FlutterError.onError = (details) {
+    if (details.exception is! NetworkImageLoadException) reported?.call(details);
+  };
+  try {
+    await _render(tester, c);
+  } finally {
+    FlutterError.onError = reported;
+  }
+}
+
+Future<void> _render(WidgetTester tester, T6Case c) async {
   final key = GlobalKey();
   // As the generated main.dart shows a page: its app state, the light theme.
   await tester.pumpWidget(RepaintBoundary(
@@ -103,7 +118,9 @@ Future<void> render(WidgetTester tester, T6Case c) async {
   if (images.isNotEmpty) {
     await tester.runAsync(() async {
       for (final element in images) {
-        await precacheImage((element.widget as Image).image, element);
+        await precacheImage((element.widget as Image).image, element, onError: (error, stack) {
+          FlutterError.reportError(FlutterErrorDetails(exception: error, stack: stack, context: ErrorDescription('image failed to precache')));
+        });
       }
     });
     await tester.pumpAndSettle();

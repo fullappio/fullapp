@@ -825,8 +825,17 @@ mod tests {
         let data = "- one\n- two\n  - nested a\n\n1. first\n\n> quoted line\n> second\n\n```\ncode block\nline 2\n```\n\n---\n#### H4";
         let rows = rects(240.0, 320.0, |cx| super::markdown_body(cx, data, true));
         assert_rects(&of(&rows, "Row"), &[[0.0, 0.0, 73.75, 20.0], [0.0, 28.0, 173.0, 48.0], [28.0, 56.0, 145.0, 20.0], [0.0, 84.0, 102.25, 40.0]]);
-        assert_rects(&of(&rows, "DecoratedBox"), &[[0.0, 132.0, 175.75, 56.0], [0.0, 196.0, 140.406, 50.0], [0.0, 254.0, 240.0, 5.0]]);
-        assert_rects(&of(&rows, "SelectableText")[5..], &[[8.0, 204.0, 124.406, 34.0], [0.0, 267.0, 36.0, 24.0]]);
+        // The code block: "code block", 10 glyphs of the test font (1 em each) at 14 × 0.85 = 11.9, letter spacing
+        // 0.25, the caret's 3. Flutter's own width depends on the system's scaler: FreeType (Linux) sets the size in
+        // 26.6 fixed point, 761/64 = 11.890625 a glyph (124.406), CoreText (macOS) keeps 11.9 (124.49994: Flutter
+        // 3.38.9's TextPainter on the Mac, 121.49994 without the caret). The canvas creates the font as Flutter does
+        // (the platform's font manager), so it gives each system's Flutter value.
+        #[cfg(target_os = "macos")]
+        let code = 124.49994;
+        #[cfg(not(target_os = "macos"))]
+        let code = 124.406;
+        assert_rects(&of(&rows, "DecoratedBox"), &[[0.0, 132.0, 175.75, 56.0], [0.0, 196.0, code + 16.0, 50.0], [0.0, 254.0, 240.0, 5.0]]);
+        assert_rects(&of(&rows, "SelectableText")[5..], &[[8.0, 204.0, code, 34.0], [0.0, 267.0, 36.0, 24.0]]);
         // Not selectable: `Text.rich`, without the caret's 3.
         let rows = rects(240.0, 320.0, |cx| super::markdown_body(cx, "Some *mixed* **bold** text and a [link](https://x.y).\n\n- one", false));
         assert_rects(&of(&rows, "Text"), &[[0.0, 0.0, 240.0, 40.0], [0.0, 48.0, 24.0, 20.0], [28.0, 48.0, 42.75, 20.0]]);

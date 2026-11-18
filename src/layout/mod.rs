@@ -133,9 +133,16 @@ fn diagnose_in(project: &crate::model::Project, ctx: &egui::Context) -> Vec<(u64
 /// preview's values of `rt`: the text of its paragraphs and the icons it draws, in box order.
 #[cfg(test)]
 pub fn built_texts_and_icons(project: &crate::model::Project, rt: &crate::render::Runtime, mode: Mode) -> (Vec<String>, Vec<String>) {
+    let (texts, icons, _) = built_in(&egui::Context::default(), project, rt, mode);
+    (texts, icons)
+}
+
+/// Tests: [`built_texts_and_icons`] with the media cache of `ctx`, and the names (`origin.flutter`) of the boxes.
+#[cfg(test)]
+pub fn built_in(ctx: &egui::Context, project: &crate::model::Project, rt: &crate::render::Runtime, mode: Mode) -> (Vec<String>, Vec<String>, Vec<&'static str>) {
     let engine = text::fixed::FixedTextEngine;
     let media = Media { size: Size::new(300.0, 800.0), padding: Edges::ZERO, text_scale: 1.0 };
-    let mut cx = BuildCx::new(project, rt, media, Platform::Android, mode, false, &engine, egui::Context::default());
+    let mut cx = BuildCx::new(project, rt, media, Platform::Android, mode, false, &engine, ctx.clone());
     let root = project.pages[0].root.clone();
     let top = wrap::node(&mut cx, &root, false).expect("a root is always lowered");
     layout_root(&mut cx.tree, top, Constraints::loose(Size::new(300.0, 800.0)));
@@ -144,5 +151,6 @@ pub fn built_texts_and_icons(project: &crate::model::Project, rt: &crate::render
         _ => None,
     }).collect();
     glyphs.sort_by_key(|g| g.0.index());
-    (text::fixed::texts(&cx.tree), glyphs.into_iter().map(|g| g.1).collect())
+    let names = cx.tree.nodes.iter().map(|b| b.origin.flutter).collect();
+    (text::fixed::texts(&cx.tree), glyphs.into_iter().map(|g| g.1).collect(), names)
 }

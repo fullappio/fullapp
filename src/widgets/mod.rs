@@ -274,7 +274,7 @@ pub const COMMON_FIELDS: &[&str] = &["bindings", "widget_theme", "width_mode", "
 /// The spec entries every widget has: its own alignment (the Align around it) and its size's % units.
 pub const COMMON_SPEC: &[&str] = &["align_self", "width_unit", "height_unit"];
 
-/// The stored fields of a kind (project format 4, docs/phase4/props_par_type.md): the common ones, those of its
+/// The stored fields of a kind (project format 5, docs/phase4/props_par_type.md): the common ones, those of its
 /// registry props, its spec rows and its `stored`, and whatever a new widget of the kind sets. A widget keeps only
 /// these; the others are a new widget's, never read (`strip_foreign`).
 pub struct OwnFields {
@@ -345,7 +345,7 @@ pub fn strip_foreign(kind: Kind, props: &mut Value, template_props: &Value) {
     }
 }
 
-/// A widget as format 4 keeps it (tests): its tree with only its kinds' fields (`strip_foreign`).
+/// A widget as format 5 keeps it (tests): its tree with only its kinds' fields (`strip_foreign`).
 #[cfg(test)]
 pub fn own_only(n: &Node) -> Node {
     let mut v = serde_json::to_value(n).unwrap_or_default();
@@ -364,7 +364,7 @@ pub fn node_diff(a: &Node, b: &Node) -> String {
     a.lines().zip(b.lines()).enumerate().filter(|(_, (x, y))| x != y).take(6).map(|(i, (x, y))| format!("{i}: {} | {}", x.trim(), y.trim())).collect::<Vec<_>>().join("\n")
 }
 
-/// A project as format 4 keeps it (tests): every widget with only its kind's fields (`own_only`).
+/// A project as format 5 keeps it (tests): every widget with only its kind's fields (`own_only`).
 #[cfg(test)]
 pub fn own_only_project(p: &Project) -> Project {
     let mut p = p.clone();
@@ -674,7 +674,7 @@ pub fn agent_props(n: &Node, stored: &mut Map<String, Value>) {
         let empty = Map::new();
         let Some(cur) = full.get(parent).and_then(|v| v.as_object()) else { continue };
         let new = fresh_full.get(parent).and_then(|v| v.as_object()).unwrap_or(&empty);
-        // A spec entry of another kind isn't the widget's (format 4, `own_fields`).
+        // A spec entry of another kind isn't the widget's (format 5, `own_fields`).
         let own = own_fields(n.kind);
         let rest: Map<String, Value> = cur.iter().filter(|(k, v)| !covered.iter().any(|f| field_covers(f, &format!("{parent}.{k}"))) && new.get(*k) != Some(*v) && (parent != "spec" || own.has_spec(k))).map(|(k, v)| (k.clone(), v.clone())).collect();
         if !rest.is_empty() {
@@ -2670,6 +2670,9 @@ mod tests {
     fn data_table(id: u64) -> Node {
         let mut n = Node::new(Kind::PaginatedDataTable);
         n.id = id;
+        // As before a new table was Expanded (data_table::a_new_table_is_expanded_and_lays_out_without_error): the
+        // export of its options alone.
+        n.props.flex = 0;
         let mut next = id * 10;
         for c in n.children.iter_mut() {
             c.id = next;
