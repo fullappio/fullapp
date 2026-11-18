@@ -546,6 +546,11 @@ fn picture_source(cx: &crate::layout::BuildCx, p: &WidgetProps) -> (Option<Strin
     let label = |v: &str| v.trim().starts_with('[') && v.trim().ends_with(']');
     let builder = cx.mode == crate::layout::Mode::Builder;
     let mut shown = if (p.image_path().trim().is_empty() || label(p.image_path())) && builder { p.spec.get("builder_image").cloned().unwrap_or_default() } else { p.image_path().clone() };
+    // An imported image without a path (spec "image_unset", FlutterFlow's empty network image): the original's builder
+    // draws nothing (VocoStar index, compared with FlutterFlow).
+    if builder && shown.trim().is_empty() && p.spec.contains_key("image_unset") {
+        return (None, None);
+    }
     // No path and no variable: the sample photo the export writes (`picture`), not an empty box (travel_app's cards).
     if shown.trim().is_empty() && p.image_path().trim().is_empty() && !p.bindings.contains_key("image_path") {
         shown = sample_photo(p);

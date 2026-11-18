@@ -570,3 +570,34 @@ fn a_huge_months_shown_draws_a_bounded_calendar() {
     let code = crate::codegen::all_files(&app.project).into_iter().map(|f| f.text).collect::<String>();
     assert!(code.contains("monthsShown: 100000"), "l'export garde la valeur");
 }
+
+/// Ce que l'import FlutterFlow marque pour la vue du builder (liste générée, valeur « UI Builder » d'un champ lié,
+/// image sans chemin, texte plus léger que son style, padding autour d'un bouton…) survit à l'enregistrement : le
+/// format 5 ne gardait que les clés connues du type, et un projet importé puis rouvert (golden/projects/vocostar.json)
+/// perdait les copies de ses listes, ses « textRight » devenus « [userCredits] », l'image vide redevenue une photo.
+#[test]
+fn import_marks_survive_saving_the_project() {
+    let mut project = Project::blank("Marks");
+    let mut list = Node::new(Kind::ListView).kids(vec![Node::new(Kind::Text)]);
+    list.props.spec.insert("generator".into(), "menu".into());
+    let mut grid = Node::new(Kind::GridView).kids(vec![Node::new(Kind::Container)]);
+    grid.props.spec.insert("generator".into(), "appCategory".into());
+    let mut text = Node::new(Kind::Text);
+    text.props.spec.insert("builder_text".into(), "textRight".into());
+    text.props.spec.insert("weight_regular".into(), "1".into());
+    let mut image = Node::new(Kind::Image);
+    image.props.spec.insert("image_unset".into(), "1".into());
+    image.props.spec.insert("builder_image".into(), "https://example.com/a.png".into());
+    let mut button = Node::new(Kind::Button);
+    button.props.spec.insert("outer_padding".into(), "8,12,8,4".into());
+    let mut boxed = Node::new(Kind::Container);
+    boxed.props.spec.insert("fill_child".into(), "1".into());
+    let mut drop = Node::new(Kind::DropDown);
+    drop.props.spec.insert("initial_label".into(), "[If/Then/Else (7 Conditions) Label]".into());
+    let mut page_view = Node::new(Kind::PageView);
+    page_view.props.spec.insert("generator".into(), "appOnBoard".into());
+    project.pages[0].root.children = vec![list, grid, text, image, button, boxed, drop, page_view];
+    let back = crate::model::project_from_json(&crate::model::project_to_json(&project)).unwrap();
+    let marks = |p: &Project| { let mut v = vec![]; p.pages[0].root.walk(&mut |n| v.push((n.id, n.props.spec.clone()))); v };
+    assert_eq!(marks(&back), marks(&project));
+}
