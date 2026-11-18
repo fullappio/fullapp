@@ -271,10 +271,11 @@ mod tests {
         assert_eq!(codes, ["en", "fr"]);
         let mut rt = crate::canvas::editor_runtime(&p);
         let shown = |rt: &crate::render::Runtime| crate::layout::built_texts_and_icons(&p, rt, crate::layout::Mode::Exact).0;
-        let (first, second) = (super::language_name(&codes[0]), super::language_name(&codes[1]));
-        assert!(shown(&rt).contains(&first), "{:?}", shown(&rt));
+        // Named as the exported selector names them (ffLanguageName): « English », « français ».
+        let (en, fr) = (super::language_name("en"), super::language_name("fr"));
+        assert!(shown(&rt).contains(&en), "{:?}", shown(&rt));
         rt.vals.entry(id).or_default().sel = Some(1);
-        assert!(shown(&rt).contains(&second) && !shown(&rt).contains(&first), "{:?}", shown(&rt));
+        assert!(shown(&rt).contains(&fr) && !shown(&rt).contains(&en), "{:?}", shown(&rt));
     }
 
     #[test]
