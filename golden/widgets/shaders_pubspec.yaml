@@ -22,8 +22,22 @@ flutter:
   uses-material-design: true
   config:
     enable-swift-package-manager: true
-  assets:
   shaders:
     - assets/shaders/wave_lines_de98c063cd1fab6a.frag
     - assets/shaders/glow_e200f2dda051545f.frag
     - assets/shaders/noise_caadfdad0c921696.frag
+    - packages/material_palette/shaders/burn.frag
+    - packages/material_palette/shaders/click_ripple.frag
+    - packages/material_palette/shaders/fur_planar.frag
+    - packages/material_palette/shaders/gritty_gradient.frag
+    - packages/material_palette/shaders/iridescent_liquid_wrap.frag
+    - packages/material_palette/shaders/kuwahara.frag
+    - packages/material_palette/shaders/liquid_patina.frag
+    - packages/material_palette/shaders/metal_smoke.frag
+    - packages/material_palette/shaders/perlin_gradient.frag
+    - packages/material_palette/shaders/pixel_dissolve.frag
+    - packages/material_palette/shaders/ripple.frag
+    - packages/material_palette/shaders/smoke.frag
+    - packages/material_palette/shaders/tappable_burn.frag
+    - packages/material_palette/shaders/turbulence_wrap.frag
+    - packages/material_palette/shaders/voronoi_gradient.frag
