@@ -300,7 +300,7 @@ pub(crate) fn data_source(ui: &mut Ui, p: &mut Props, bindings: &mut crate::bind
         }
         if ui.selectable_label(typed, "Values").on_hover_text("Type the values, comma separated").clicked() {
             bindings.remove(key);
-            if !typed { p.spec.insert(key.into(), if p.options.is_empty() { "3, 7, 4, 9, 6".into() } else { p.options.join(", ") }); }
+            if !typed { p.spec.insert(key.into(), if p.options().is_empty() { "3, 7, 4, 9, 6".into() } else { p.options().join(", ") }); }
             ui.close();
         }
     });
@@ -540,7 +540,7 @@ pub fn code(g: &Gen, n: &Node) -> Call {
     // An old chart's type (its hint, read by widget_specs::raw as the panel shows it) and points (its options), while the
     // rows are unset.
     let kind = ws::text(p, k, "type");
-    let raw_values = if p.spec.contains_key("values") || p.options.is_empty() { ws::text(p, k, "values") } else { p.options.join(",") };
+    let raw_values = if p.spec.contains_key("values") || p.options().is_empty() { ws::text(p, k, "values") } else { p.options().join(",") };
     let values = points(&raw_values);
     let line_color = g.spec_color(p, k, "color").unwrap_or_else(|| "Colors.indigo".into());
     let grid = format!("FlGridData(show: {})", g.spec_on(p, k, "grid"));
@@ -700,7 +700,7 @@ pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId 
         let v = crate::variable_sources::evaluate(b, Some(cx.project), cx.rt, cx.viewport(), cx.dark)?;
         Some(points(v.trim_start_matches('[').trim_end_matches(']')))
     };
-    let raw_values = if p.spec.contains_key("values") || p.options.is_empty() { ws::text(p, k, "values") } else { p.options.join(",") };
+    let raw_values = if p.spec.contains_key("values") || p.options().is_empty() { ws::text(p, k, "values") } else { p.options().join(",") };
     let first = list_points("values").unwrap_or_else(|| points(&raw_values));
     let series = |i: usize| -> Vec<f64> {
         if i == 0 {
@@ -1303,9 +1303,9 @@ mod tests {
         assert_eq!(names, [("color@1", "tint"), ("values@1", "third")]);
         assert_eq!((chart.props.spec.get("legend@1").map(String::as_str), chart.props.spec.get("series").map(String::as_str)), (Some("Third"), Some("2")));
         let mut old = Node::new(Kind::Chart);
-        old.props.hint = "Pie".into();
+        *old.props.hint_mut() = "Pie".into();
         assert_eq!(crate::widget_specs::text(&old.props, Kind::Chart, "type"), "Pie");
-        old.props.hint = "Area".into();
+        *old.props.hint_mut() = "Area".into();
         assert_eq!(crate::widget_specs::text(&old.props, Kind::Chart, "type"), "Line");
     }
 }

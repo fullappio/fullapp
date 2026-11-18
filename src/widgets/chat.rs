@@ -74,9 +74,9 @@ pub static PREVIEW: WidgetSpec = WidgetSpec {
 // ChatPage and GenUIChat: not `hint` / `fill`, the stored fields (a TextField's hint, a fill), named after what they are.
 static CHAT_PROPS: [PropSpec; 2] = [
     PropSpec { name: "hintText", label: "Input hint", ty: PropType::Text, optional: false, help: "the hint of the message input (FFChat's hintText)", binding: Some("hint"),
-        fields: &["hint"], get: |p| json!(p.hint), set: |p, v| { p.hint = from("hintText", v)?; Ok(()) } },
+        fields: &["hint"], get: |p| json!(p.hint()), set: |p, v| { *p.hint_mut() = from("hintText", v)?; Ok(()) } },
     PropSpec { name: "bubbleColor", label: "Bubble Color", ty: PropType::Color, optional: true, help: "the colour of the user's message bubbles and of the send button (FFChat's bubbleColor); null: none",
-        binding: Some("fill"), fields: &["fill"], get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("bubbleColor", v)?; Ok(()) } },
+        binding: Some("fill"), fields: &["fill"], get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("bubbleColor", v)?; Ok(()) } },
 ];
 
 /// The ChatPreview's time while it isn't set (spec "time"): the one every ChatPreview showed before it was a setting.
@@ -84,12 +84,12 @@ pub const DEFAULT_TIME: &str = "12:30";
 
 static PREVIEW_PROPS: [PropSpec; 4] = [
     PropSpec { name: "title", label: "Name", ty: PropType::Text, optional: false, help: "the name of the chat (ListTile's title); its first letter is the CircleAvatar's", binding: Some("text"),
-        fields: &["text"], get: |p| json!(p.text), set: |p, v| { p.text = from("title", v)?; Ok(()) } },
+        fields: &["text"], get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("title", v)?; Ok(()) } },
     PropSpec { name: "subtitle", label: "Last message", ty: PropType::Text, optional: false, help: "the last message (ListTile's subtitle)", binding: Some("label"),
-        fields: &["label"], get: |p| json!(p.label), set: |p, v| { p.label = from("subtitle", v)?; Ok(()) } },
+        fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("subtitle", v)?; Ok(()) } },
     spec_prop!("time", "Time", PropType::Text, SpecValue::Text, "time", Some("chat_time"), "the last message's time (ListTile's trailing text); its variable (⚙) is a DateTime shown as FlutterFlow's chat preview does (\"5 minutes ago\", \"3:05 PM\", \"Yesterday\", \"November 17\"); null: 12:30"),
     PropSpec { name: "tileColor", label: "Tile Color", ty: PropType::Color, optional: true, help: "the ListTile's tileColor (Tile Color); null: transparent", binding: Some("fill"),
-        fields: &["fill"], get: |p| color_value(&p.fill), set: |p, v| { p.fill = color_from("tileColor", v)?; Ok(()) } },
+        fields: &["fill"], get: |p| color_value(p.fill()), set: |p, v| { *p.fill_mut() = color_from("tileColor", v)?; Ok(()) } },
 ];
 
 /// The ChatPage / GenUI Chat Properties section: Input hint, Bubble Color.
@@ -103,9 +103,9 @@ fn chat_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let p = &mut *ctx.props;
     crate::bindings::row_keyed(ui, "Input hint", id, "hint", VarType::String, ctx.bindings, choices, |ui| {
-        ui.text_edit_singleline(&mut p.hint);
+        ui.text_edit_singleline(p.hint_mut());
     });
-    crate::bindings::row_keyed(ui, "Bubble Color", id, "fill", VarType::Color, ctx.bindings, choices, |ui| color_field(ui, ("ch", id), &mut p.fill, theme, false));
+    crate::bindings::row_keyed(ui, "Bubble Color", id, "fill", VarType::Color, ctx.bindings, choices, |ui| color_field(ui, ("ch", id), p.fill_mut(), theme, false));
 }
 
 /// Name, Last message, Time and Tile Color, each with its ⚙ (the variables "text", "label", "chat_time" and "fill"
@@ -114,10 +114,10 @@ fn preview_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, theme, choices) = (ctx.id, ctx.theme, ctx.choices);
     let p = &mut *ctx.props;
     crate::bindings::row_keyed(ui, "Name", id, "text", VarType::String, ctx.bindings, choices, |ui| {
-        ui.text_edit_singleline(&mut p.text);
+        ui.text_edit_singleline(p.text_mut());
     });
     crate::bindings::row_keyed(ui, "Last message", id, "label", VarType::String, ctx.bindings, choices, |ui| {
-        ui.text_edit_singleline(&mut p.label);
+        ui.text_edit_singleline(p.label_mut());
     });
     crate::bindings::row_keyed(ui, "Time", id, "chat_time", VarType::DateTime, ctx.bindings, choices, |ui| {
         let mut time = time(p).to_string();
@@ -125,7 +125,7 @@ fn preview_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
             p.spec.insert("time".into(), time);
         }
     });
-    crate::bindings::row_keyed(ui, "Tile Color", id, "fill", VarType::Color, ctx.bindings, choices, |ui| color_field(ui, ("cp", id), &mut p.fill, theme, false));
+    crate::bindings::row_keyed(ui, "Tile Color", id, "fill", VarType::Color, ctx.bindings, choices, |ui| color_field(ui, ("cp", id), p.fill_mut(), theme, false));
 }
 
 /// A ChatPreview's stored time (spec "time"), 12:30 while unset.
@@ -148,7 +148,7 @@ fn chat_code(g: &Gen, n: &Node, ai: bool) -> Call {
     let p = &n.props;
     let c = Call::new("FFChat").one_line();
     let c = if ai { c.arg("ai", "true") } else { c };
-    c.arg("hintText", g.bound_text(p, "hint", &p.hint)).arg("bubbleColor", g.bound_color(p, "fill", &p.fill)).arg("height", format!("{:.1}", p.height))
+    c.arg("hintText", g.bound_text(p, "hint", p.hint())).arg("bubbleColor", g.bound_color(p, "fill", p.fill())).arg("height", format!("{:.1}", p.height))
 }
 
 /// The type of the variable a binding reads: its own, or the declared variable's.
@@ -187,14 +187,14 @@ pub fn preview_code(g: &Gen, n: &Node) -> Call {
     // The name's first letter, or the variable's (⚙) at run time.
     let initial = match crate::bindings::dart_value(g.project, p, "text") {
         Some(v) => Call::new("Text").inline(format!("({v}).toString().characters.take(1).toString()")),
-        None => Call::new("Text").inline(g.text(&p.text.chars().next().map(|c| c.to_string()).unwrap_or_default())),
+        None => Call::new("Text").inline(g.text(&p.text().chars().next().map(|c| c.to_string()).unwrap_or_default())),
     };
     Call::new("ListTile").one_line()
         .arg_call("leading", Call::new("CircleAvatar").arg_call("child", initial))
-        .arg_call("title", Call::new("Text").inline(g.bound_text(p, "text", &p.text)).arg("style", style("Title Medium")))
-        .arg_call("subtitle", Call::new("Text").inline(g.bound_text(p, "label", &p.label)))
+        .arg_call("title", Call::new("Text").inline(g.bound_text(p, "text", p.text())).arg("style", style("Title Medium")))
+        .arg_call("subtitle", Call::new("Text").inline(g.bound_text(p, "label", p.label())))
         .arg("trailing", time_code(g, p))
-        .arg("tileColor", g.bound_color(p, "fill", &p.fill))
+        .arg("tileColor", g.bound_color(p, "fill", p.fill()))
 }
 
 /// The time the canvas shows: a date ("2026-11-17T15:05:00", "2026-11-17 15:05", a date alone), the value of a
@@ -276,7 +276,7 @@ pub fn build_chat(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::B
     let ai = n.kind == Kind::GenUIChat;
     let t = |name: &str| cx.theme_color(name);
     let (background, card, primary, text_color, secondary) = (t("Primary Background"), t("Secondary Background"), t("Primary"), t("Primary Text"), t("Secondary Text"));
-    let bubble = if p.fill == crate::model::ColorRef::None { 0 } else { cx.color(&p.fill) };
+    let bubble = if *p.fill() == crate::model::ColorRef::None { 0 } else { cx.color(p.fill()) };
     let span = |text: &str, size: f64, weight: u16, color: u32| style::material_span(text.into(), style::BODY_MEDIUM, Some(size), weight, Some(color));
     let mut rows = Vec::new();
     if ai {
@@ -308,7 +308,7 @@ pub fn build_chat(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::B
     let list = compose::scroll_view(&mut cx.tree, Axis::Vertical, 0.0, Some(list));
     cx.tree.node_mut(list).origin.flutter = "ListView";
     rows.push(compose::expanded(&mut cx.tree, 1, list));
-    let hint = if typing { String::new() } else { crate::render::resolve_text(cx.project, cx.rt, &p.hint) };
+    let hint = if typing { String::new() } else { crate::render::resolve_text(cx.project, cx.rt, p.hint()) };
     // The InputDecorator's hint: one line, `TextOverflow.ellipsis`.
     let hint = crate::layout::forms::text(cx, style::material_span(hint, style::BODY_LARGE, Some(14.0), 400, Some(secondary)), TextAlign::Start, Some(1), true, crate::layout::prim::TextOverflow::Ellipsis);
     let hint = compose::expanded(&mut cx.tree, 1, hint);
@@ -348,8 +348,8 @@ pub fn build_preview(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout
     use crate::layout::tree::{BoxShape, Decoration, DecorationPosition, Paint};
     use crate::layout::{compose, reserved, style};
     let p = &n.props;
-    let name = crate::render::resolve_text(cx.project, cx.rt, &p.text);
-    let message = crate::render::resolve_text(cx.project, cx.rt, &p.label);
+    let name = crate::render::resolve_text(cx.project, cx.rt, p.text());
+    let message = crate::render::resolve_text(cx.project, cx.rt, p.label());
     let initial: String = name.chars().next().map(|c| c.to_string()).unwrap_or_default();
     // CircleAvatar: `AnimatedContainer(constraints: 40 × 40, decoration: circle) › Center › DefaultTextStyle › child`.
     let letter = style::material_span(initial, style::TITLE_MEDIUM, None, 500, Some(0xFF4F_378B));
@@ -366,7 +366,7 @@ pub fn build_preview(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout
     let shown_time = shown_time(cx.project, cx.rt, cx.viewport(), cx.dark, p, now);
     let trailing = style::material_span(shown_time, style::LABEL_SMALL, None, 500, Some(ON_SURFACE_VARIANT));
     let trailing = reserved::span_text(cx, trailing, TextAlign::Start, None);
-    let color = match p.fill {
+    let color = match p.fill() {
         crate::model::ColorRef::None => None,
         ref c => Some(cx.color(c)),
     };
@@ -421,8 +421,8 @@ mod tests {
         assert!(code.contains("ListTile(leading: CircleAvatar(child: Text('A')), title: Text('Ada', style: FlutterFlowTheme.of(context).titleMedium), subtitle: Text('It\\'s late'), trailing: const Text('9:41'), tileColor: FlutterFlowTheme.of(context).primary),"), "{code}");
         let root = &p.pages[0].root;
         let (chat, genui) = (root.find(chat_id).unwrap(), root.find(genui_id).unwrap());
-        assert_eq!((chat.props.hint.as_str(), &chat.props.fill), ("Say hi", &crate::model::ColorRef::Custom([0x12, 0x34, 0x56, 0xFF])));
-        assert_eq!((genui.props.hint.as_str(), &genui.props.fill), ("Ask", &crate::model::ColorRef::None));
+        assert_eq!((chat.props.hint().as_str(), chat.props.fill()), ("Say hi", &crate::model::ColorRef::Custom([0x12, 0x34, 0x56, 0xFF])));
+        assert_eq!((genui.props.hint().as_str(), genui.props.fill()), ("Ask", &crate::model::ColorRef::None));
         let view = crate::ai_builder::compact_node(root.find(preview_id).unwrap());
         assert_eq!((&view["props"]["title"], &view["props"]["subtitle"], &view["props"]["tileColor"], &view["props"]["time"]), (&json!("Ada"), &json!("It's late"), &json!("Primary"), &json!("9:41")));
         assert!(!view["props"].as_object().unwrap().contains_key("text"), "{view}");
@@ -515,7 +515,7 @@ mod tests {
         // The chat fills the 300 wide room: 10 + 16 before the field, 32 + 6 + 10 after it.
         assert_eq!(parts.len(), 1, "{parts:?}");
         assert_eq!((parts[0].x, parts[0].w), (26.0, 300.0 - 26.0 - 48.0), "{parts:?}");
-        let hint = p.pages[0].root.children[0].props.hint.clone();
+        let hint = p.pages[0].root.children[0].props.hint().clone();
         assert!(!hint.is_empty() && texts.contains(&hint), "{texts:?}");
         rt.vals.entry(id).or_default().draft = "Hel".into();
         assert!(!built(&rt).1.contains(&hint), "the hint goes while typing");

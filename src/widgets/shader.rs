@@ -91,8 +91,8 @@ fn set_preset(p: &mut Props, v: Value) -> Result<(), String> {
     if !name.is_empty() && preset(&name).is_none() {
         return Err(format!("\"preset\": {name:?} isn't a shader preset"));
     }
-    if p.shader.preset != name {
-        crate::shaders::set_preset(&mut p.shader, &name);
+    if p.shader().preset != name {
+        crate::shaders::set_preset(p.shader_mut(), &name);
     }
     Ok(())
 }
@@ -109,7 +109,7 @@ fn params_value(s: &ShaderSettings) -> Value {
 /// The numbers from null (the preset's defaults), `[[name, value], …]` (all of them, in order), or `{name: value}` (those
 /// named changed, a new one added after the others).
 fn set_params(p: &mut Props, v: Value) -> Result<(), String> {
-    let s = &mut *p.shader;
+    let s = p.shader_mut();
     match v {
         Value::Null => s.values = default_params(&s.preset).0,
         Value::Object(o) => {
@@ -136,7 +136,7 @@ fn colors_value(s: &ShaderSettings) -> Value {
 
 /// The colours as `set_params` takes the numbers.
 fn set_colors(p: &mut Props, v: Value) -> Result<(), String> {
-    let s = &mut *p.shader;
+    let s = p.shader_mut();
     match v {
         Value::Null => s.colors = default_params(&s.preset).1,
         Value::Object(o) => {
@@ -171,71 +171,71 @@ macro_rules! shader_props {
         [
             PropSpec { name: "shaderMode", label: "Shader Mode", ty: PropType::Choice(&["preset", "asset"]), optional: false,
                 help: "preset: one of material_palette's effects; asset: a fragment shader file of the project (shaderPath)", binding: None, fields: &["shader.custom"],
-                get: |p| json!(if p.shader.custom { "asset" } else { "preset" }),
-                set: |p, v| { p.shader.custom = choice_from("shaderMode", MODES, v)? == "Shader Asset"; Ok(()) } },
+                get: |p| json!(if p.shader().custom { "asset" } else { "preset" }),
+                set: |p, v| { p.shader_mut().custom = choice_from("shaderMode", MODES, v)? == "Shader Asset"; Ok(()) } },
             PropSpec { name: "shaderPath", label: "Shader Asset", ty: PropType::Text, optional: false,
                 help: "the .frag file of a custom shader (exported under assets/shaders/); empty: the preset is exported", binding: None, fields: &["shader.asset"],
-                get: |p| json!(p.shader.asset), set: |p, v| { p.shader.asset = from("shaderPath", v)?; Ok(()) } },
+                get: |p| json!(p.shader().asset), set: |p, v| { p.shader_mut().asset = from("shaderPath", v)?; Ok(()) } },
             PropSpec { name: "uniforms", label: "Uniform", ty: PropType::Object, optional: false,
                 help: "a custom shader's float uniforms, in order after the size and time ([0.5, 2.0])", binding: None, fields: &["shader.uniforms"],
-                get: |p| json!(p.shader.uniforms), set: |p, v| { p.shader.uniforms = from("uniforms", v)?; Ok(()) } },
+                get: |p| json!(p.shader().uniforms), set: |p, v| { p.shader_mut().uniforms = from("uniforms", v)?; Ok(()) } },
             PropSpec { name: "preset", label: "Preset", ty: PropType::Choice($presets), optional: false,
                 help: "the effect; another preset starts from its default params and colors (\"\": Unset, exported as the first)", binding: None,
-                fields: &["shader.preset"], get: |p| json!(p.shader.preset), set: set_preset },
+                fields: &["shader.preset"], get: |p| json!(p.shader().preset), set: set_preset },
             PropSpec { name: "params", label: "Parameters", ty: PropType::Object, optional: true,
                 help: "the preset's numbers (ShaderParams values): null for its defaults, [[name, value], …] in order, or {name: value} to change some",
-                binding: None, fields: &["shader.values"], get: |p| params_value(&p.shader), set: set_params },
+                binding: None, fields: &["shader.values"], get: |p| params_value(p.shader()), set: set_params },
             PropSpec { name: "colors", label: "Colors", ty: PropType::Object, optional: true,
                 help: "the preset's colours (ShaderParams colors, a background colour among them): null for its defaults, [[name, colour], …] in order, or {name: colour} to change some",
-                binding: None, fields: &["shader.colors"], get: |p| colors_value(&p.shader), set: set_colors },
+                binding: None, fields: &["shader.colors"], get: |p| colors_value(p.shader()), set: set_colors },
             PropSpec { name: "interactive", label: "Interactive", ty: PropType::Bool, optional: true,
                 help: "a tap preset reacts to taps (null: unset, not written, on in the panel)", binding: None, fields: &["shader.interactive"],
-                get: |p| json!(p.shader.interactive), set: |p, v| { p.shader.interactive = from("interactive", v)?; Ok(()) } },
+                get: |p| json!(p.shader().interactive), set: |p, v| { p.shader_mut().interactive = from("interactive", v)?; Ok(()) } },
             PropSpec { name: "animationMode", label: "Time Animation Behavior", ty: PropType::Choice(&["implicit", "continuous", "explicit"]), optional: false,
                 help: "continuous: the effect runs; implicit: frozen at time; explicit: played with curve, duration, delay…", binding: None,
-                fields: &["shader.animation_mode"], get: |p| choice_value(ANIMATION_MODES, p.shader.animation_mode.label()),
+                fields: &["shader.animation_mode"], get: |p| choice_value(ANIMATION_MODES, p.shader().animation_mode.label()),
                 set: |p, v| {
                     let label = choice_from("animationMode", ANIMATION_MODES, v)?;
-                    p.shader.animation_mode = AnimationMode::ALL.into_iter().find(|m| m.label() == label).unwrap_or_default();
+                    p.shader_mut().animation_mode = AnimationMode::ALL.into_iter().find(|m| m.label() == label).unwrap_or_default();
                     Ok(())
                 } },
             PropSpec { name: "time", label: "Time", ty: PropType::Number, optional: false, help: "the time an implicit animation shows (0–10)", binding: None,
-                fields: &["shader.time"], get: |p| json!(p.shader.time), set: |p, v| { p.shader.time = from("time", v)?; Ok(()) } },
+                fields: &["shader.time"], get: |p| json!(p.shader().time), set: |p, v| { p.shader_mut().time = from("time", v)?; Ok(()) } },
             PropSpec { name: "curve", label: "Animation Curve", ty: PropType::Choice(CURVE_NAMES), optional: true, help: "an explicit animation's curve (null: unset)",
-                binding: None, fields: &["shader.curve"], get: |p| curve_value(&p.shader.curve), set: |p, v| { p.shader.curve = curve_from("curve", v)?; Ok(()) } },
+                binding: None, fields: &["shader.curve"], get: |p| curve_value(&p.shader().curve), set: |p, v| { p.shader_mut().curve = curve_from("curve", v)?; Ok(()) } },
             PropSpec { name: "duration", label: "Duration (ms)", ty: PropType::Number, optional: true, help: "an explicit animation's duration in ms (null: 2000)",
-                binding: None, fields: &["shader.duration_ms"], get: |p| json!(p.shader.duration_ms), set: |p, v| { p.shader.duration_ms = from("duration", v)?; Ok(()) } },
+                binding: None, fields: &["shader.duration_ms"], get: |p| json!(p.shader().duration_ms), set: |p, v| { p.shader_mut().duration_ms = from("duration", v)?; Ok(()) } },
             PropSpec { name: "delay", label: "Delay (ms)", ty: PropType::Number, optional: true, help: "an explicit animation's delay in ms (null: 0)",
-                binding: None, fields: &["shader.delay_ms"], get: |p| json!(p.shader.delay_ms), set: |p, v| { p.shader.delay_ms = from("delay", v)?; Ok(()) } },
+                binding: None, fields: &["shader.delay_ms"], get: |p| json!(p.shader().delay_ms), set: |p, v| { p.shader_mut().delay_ms = from("delay", v)?; Ok(()) } },
             PropSpec { name: "loop", label: "Loop", ty: PropType::Bool, optional: false, help: "an explicit animation loops", binding: None, fields: &["shader.looping"],
-                get: |p| json!(p.shader.looping), set: |p, v| { p.shader.looping = from("loop", v)?; Ok(()) } },
+                get: |p| json!(p.shader().looping), set: |p, v| { p.shader_mut().looping = from("loop", v)?; Ok(()) } },
             PropSpec { name: "reverse", label: "Reverse", ty: PropType::Bool, optional: false, help: "an explicit animation plays backwards", binding: None,
-                fields: &["shader.reverse"], get: |p| json!(p.shader.reverse), set: |p, v| { p.shader.reverse = from("reverse", v)?; Ok(()) } },
+                fields: &["shader.reverse"], get: |p| json!(p.shader().reverse), set: |p, v| { p.shader_mut().reverse = from("reverse", v)?; Ok(()) } },
             PropSpec { name: "invert", label: "Invert", ty: PropType::Bool, optional: false, help: "an explicit animation's progress is inverted", binding: None,
-                fields: &["shader.invert"], get: |p| json!(p.shader.invert), set: |p, v| { p.shader.invert = from("invert", v)?; Ok(()) } },
+                fields: &["shader.invert"], get: |p| json!(p.shader().invert), set: |p, v| { p.shader_mut().invert = from("invert", v)?; Ok(()) } },
             PropSpec { name: "rangeStart", label: "Range Start", ty: PropType::Number, optional: true, help: "where an explicit animation starts (0–1; null: 0)",
-                binding: None, fields: &["shader.range_start"], get: |p| json!(p.shader.range_start), set: |p, v| { p.shader.range_start = from("rangeStart", v)?; Ok(()) } },
+                binding: None, fields: &["shader.range_start"], get: |p| json!(p.shader().range_start), set: |p, v| { p.shader_mut().range_start = from("rangeStart", v)?; Ok(()) } },
             PropSpec { name: "rangeEnd", label: "Range End", ty: PropType::Number, optional: true, help: "where an explicit animation ends (0–1; null: 1)",
-                binding: None, fields: &["shader.range_end"], get: |p| json!(p.shader.range_end), set: |p, v| { p.shader.range_end = from("rangeEnd", v)?; Ok(()) } },
+                binding: None, fields: &["shader.range_end"], get: |p| json!(p.shader().range_end), set: |p, v| { p.shader_mut().range_end = from("rangeEnd", v)?; Ok(()) } },
             PropSpec { name: "persistTaps", label: "Persist Taps", ty: PropType::Bool, optional: true,
                 help: "a tap preset keeps its tap effects after the touch ends (null: unset, not written)", binding: None, fields: &["shader.persist_taps"],
-                get: |p| json!(p.shader.persist_taps), set: |p, v| { p.shader.persist_taps = from("persistTaps", v)?; Ok(()) } },
+                get: |p| json!(p.shader().persist_taps), set: |p, v| { p.shader_mut().persist_taps = from("persistTaps", v)?; Ok(()) } },
             PropSpec { name: "tapCurve", label: "Curve", ty: PropType::Choice(CURVE_NAMES), optional: true, help: "Tap Animation (tapConfig) of a tap preset: its curve (null: unset)",
-                binding: None, fields: &["shader.tap"], get: |p| curve_value(&p.shader.tap.curve), set: |p, v| { p.shader.tap.curve = curve_from("tapCurve", v)?; Ok(()) } },
+                binding: None, fields: &["shader.tap"], get: |p| curve_value(&p.shader().tap.curve), set: |p, v| { p.shader_mut().tap.curve = curve_from("tapCurve", v)?; Ok(()) } },
             PropSpec { name: "tapDuration", label: "Duration (ms)", ty: PropType::Number, optional: true, help: "Tap Animation: its duration in ms (null: unset)",
-                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader.tap.duration_ms), set: |p, v| { p.shader.tap.duration_ms = from("tapDuration", v)?; Ok(()) } },
+                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader().tap.duration_ms), set: |p, v| { p.shader_mut().tap.duration_ms = from("tapDuration", v)?; Ok(()) } },
             PropSpec { name: "tapDelay", label: "Delay (ms)", ty: PropType::Number, optional: true, help: "Tap Animation: its delay in ms (null: unset)",
-                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader.tap.delay_ms), set: |p, v| { p.shader.tap.delay_ms = from("tapDelay", v)?; Ok(()) } },
+                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader().tap.delay_ms), set: |p, v| { p.shader_mut().tap.delay_ms = from("tapDelay", v)?; Ok(()) } },
             PropSpec { name: "tapReverse", label: "Reverse", ty: PropType::Bool, optional: true, help: "Tap Animation: played backwards (null: unset)",
-                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader.tap.reverse), set: |p, v| { p.shader.tap.reverse = from("tapReverse", v)?; Ok(()) } },
+                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader().tap.reverse), set: |p, v| { p.shader_mut().tap.reverse = from("tapReverse", v)?; Ok(()) } },
             PropSpec { name: "tapInvert", label: "Invert", ty: PropType::Bool, optional: true, help: "Tap Animation: progress inverted (null: unset)",
-                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader.tap.invert), set: |p, v| { p.shader.tap.invert = from("tapInvert", v)?; Ok(()) } },
+                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader().tap.invert), set: |p, v| { p.shader_mut().tap.invert = from("tapInvert", v)?; Ok(()) } },
             PropSpec { name: "tapRangeStart", label: "Range Start", ty: PropType::Number, optional: true, help: "Tap Animation: where it starts (0–1; null: unset)",
-                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader.tap.range_start), set: |p, v| { p.shader.tap.range_start = from("tapRangeStart", v)?; Ok(()) } },
+                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader().tap.range_start), set: |p, v| { p.shader_mut().tap.range_start = from("tapRangeStart", v)?; Ok(()) } },
             PropSpec { name: "tapRangeEnd", label: "Range End", ty: PropType::Number, optional: true, help: "Tap Animation: where it ends (0–1; null: unset)",
-                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader.tap.range_end), set: |p, v| { p.shader.tap.range_end = from("tapRangeEnd", v)?; Ok(()) } },
+                binding: None, fields: &["shader.tap"], get: |p| json!(p.shader().tap.range_end), set: |p, v| { p.shader_mut().tap.range_end = from("tapRangeEnd", v)?; Ok(()) } },
             PropSpec { name: "cache", label: "Cache", ty: PropType::Bool, optional: true, help: "cache the shader's output (null: unset, not written)",
-                binding: None, fields: &["shader.cache"], get: |p| json!(p.shader.cache), set: |p, v| { p.shader.cache = from("cache", v)?; Ok(()) } },
+                binding: None, fields: &["shader.cache"], get: |p| json!(p.shader().cache), set: |p, v| { p.shader_mut().cache = from("cache", v)?; Ok(()) } },
         ]
     };
 }
@@ -254,7 +254,7 @@ static FILL_PANEL: [Row; 2] = [Row::Editor(Editor::Size), Row::Editor(Editor::Cu
 fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme) = (ctx.kind, ctx.id, ctx.theme);
     let fill = k == Kind::ShaderFill;
-    let s = &mut *ctx.props.shader;
+    let s = ctx.props.shader_mut();
     row(ui, "Shader Mode", |ui| {
         egui::ComboBox::from_id_salt(("shader-mode", id)).selected_text(if s.custom { "Shader Asset" } else { "Preset" }).show_ui(ui, |ui| {
             ui.selectable_value(&mut s.custom, true, "Shader Asset");
@@ -549,7 +549,7 @@ fn short(v: f32) -> String {
 /// with its width and height (_shaderDimensionsCode 0x471434) and the settings, `);`, `},`.
 pub fn code(g: &mut Gen, n: &Node, ind: usize) -> Call {
     let p = &n.props;
-    let s = &p.shader;
+    let s = p.shader();
     let running = crate::actions::shader_animation_targets(g.project).contains(&n.id.to_string()).then(|| format!("(_ffShaderAnimRunning['{}'] ?? false)", n.id));
     let custom = s.custom && !s.asset.trim().is_empty();
     let path = || format!("'{}'", esc(&crate::media::export_path(s.asset.trim())));
@@ -705,7 +705,7 @@ mod tests {
         let mut p = Project::blank("Shaders");
         let mut wrapper = Node::new(Kind::ShaderWrapper);
         let mut text = Node::new(Kind::Text);
-        text.props.text = "Hot".into();
+        *text.props.text_mut() = "Hot".into();
         wrapper.children.push(text);
         let fill = Node::new(Kind::ShaderFill);
         let (wid, fid) = (wrapper.id, fill.id);
@@ -751,7 +751,7 @@ mod tests {
             ),
 ");
         assert!(code.contains(&expected), "{code}");
-        let stored = &p.pages[0].root.find(wid).unwrap().props.shader;
+        let stored = p.pages[0].root.find(wid).unwrap().props.shader();
         assert_eq!((stored.preset.as_str(), stored.values.iter().find(|(k, _)| k == "speed").map(|v| v.1), stored.curve.as_deref()), ("TAPPABLE_BURN", Some(0.5), Some("Bounce Out")));
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(wid).unwrap());
         assert_eq!((&view["props"]["preset"], &view["props"]["curve"], &view["props"]["tapInvert"]), (&json!("TAPPABLE_BURN"), &json!("bounceOut"), &json!(true)));
@@ -759,9 +759,9 @@ mod tests {
         assert!(!view["props"].as_object().unwrap().contains_key("shader"), "{view}");
         // null: the preset's defaults again; another preset starts from its own.
         set(&mut p, wid, json!({ "params": null, "colors": null })).unwrap();
-        assert_eq!(p.pages[0].root.find(wid).unwrap().props.shader.values, default_params("TAPPABLE_BURN").0);
+        assert_eq!(p.pages[0].root.find(wid).unwrap().props.shader().values, default_params("TAPPABLE_BURN").0);
         set(&mut p, wid, json!({ "preset": "SMOKE" })).unwrap();
-        assert_eq!(p.pages[0].root.find(wid).unwrap().props.shader.colors, default_params("SMOKE").1);
+        assert_eq!(p.pages[0].root.find(wid).unwrap().props.shader().colors, default_params("SMOKE").1);
         let e = set(&mut p, wid, json!({ "preset": "Smoke" })).unwrap_err();
         assert!(e.contains("\"preset\": \"Smoke\" isn't a shader preset"), "{e}");
         let e = set(&mut p, wid, json!({ "curve": "fast" })).unwrap_err();
@@ -777,22 +777,22 @@ mod tests {
         let mut p = Project::blank("Shaders");
         p.app_state.push(crate::model::Variable::new("value", crate::model::VarType::Double, "4"));
         let mut other = Node::new(Kind::ShaderWrapper);
-        other.props.shader.preset = "GRITTY_GRADIENT".into();
+        other.props.shader_mut().preset = "GRITTY_GRADIENT".into();
         other.children.push(Node::new(Kind::Text));
         let mut no_file = Node::new(Kind::ShaderFill);
-        no_file.props.shader.custom = true;
-        no_file.props.shader.asset = String::new();
+        no_file.props.shader_mut().custom = true;
+        no_file.props.shader_mut().asset = String::new();
         let mut sized = Node::new(Kind::ShaderFill);
         sized.props.width = 50.0;
         sized.props.spec.insert("width_unit".into(), "%".into());
         sized.props.bindings.insert("height".into(), serde_json::from_value(json!({ "source": "AppState", "name": "value" })).unwrap());
-        sized.props.shader.animation_mode = AnimationMode::Implicit;
-        sized.props.shader.time = 7.125;
+        sized.props.shader_mut().animation_mode = AnimationMode::Implicit;
+        sized.props.shader_mut().time = 7.125;
         let mut tap = Node::new(Kind::ShaderWrapper);
-        crate::shaders::set_preset(&mut tap.props.shader, "TAPPABLE_BURN");
-        tap.props.shader.animation_mode = AnimationMode::Explicit;
-        tap.props.shader.range_end = Some(0.825);
-        tap.props.shader.tap.range_start = Some(0.2);
+        crate::shaders::set_preset(tap.props.shader_mut(), "TAPPABLE_BURN");
+        tap.props.shader_mut().animation_mode = AnimationMode::Explicit;
+        tap.props.shader_mut().range_end = Some(0.825);
+        tap.props.shader_mut().tap.range_start = Some(0.2);
         p.pages[0].root.children.extend([other, no_file, sized, tap]);
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(!code.contains("RippleShaderWrap(") && code.matches("GrittyGradientShaderFill(").count() == 1, "{code}");

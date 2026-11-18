@@ -35,13 +35,13 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 static PROPS: [PropSpec; 18] = [
     // The stored `value` is in seconds; the panel and Flutter count in ms.
     PropSpec { name: "initialTime", label: "Countdown Time (ms)", ty: PropType::Number, optional: false, help: "the time it starts from, in ms (Start Time while counting up)", binding: None, fields: &["value"],
-        get: |p| initial_time(p.value), set: |p, v| { p.value = seconds(from("initialTime", v)?); Ok(()) } },
+        get: |p| initial_time(p.value()), set: |p, v| { *p.value_mut() = seconds(from("initialTime", v)?); Ok(()) } },
     PropSpec { name: "countUp", label: "Type", ty: PropType::Bool, optional: false, help: "count up (Count Up) instead of down (Count Down)", binding: None, fields: &["form.count_up"],
-        get: |p| json!(p.form.count_up), set: |p, v| { p.form.count_up = from("countUp", v)?; Ok(()) } },
+        get: |p| json!(p.form().count_up), set: |p, v| { p.form_mut().count_up = from("countUp", v)?; Ok(()) } },
     PropSpec { name: "format", label: "Format", ty: PropType::Text, optional: false, help: "how the time is shown: mm:ss, HH:mm:ss or ss", binding: None, fields: &["form.timer_format"],
-        get: |p| json!(p.form.timer_format), set: |p, v| { p.form.timer_format = from("format", v)?; Ok(()) } },
+        get: |p| json!(p.form().timer_format), set: |p, v| { p.form_mut().timer_format = from("format", v)?; Ok(()) } },
     PropSpec { name: "updateInterval", label: "Update Page Interval (ms)", ty: PropType::Number, optional: false, help: "how often the text changes, in ms (16 at least)", binding: None, fields: &["form.update_interval_ms"],
-        get: |p| json!(p.form.update_interval_ms), set: |p, v| { p.form.update_interval_ms = from("updateInterval", v)?; Ok(()) } },
+        get: |p| json!(p.form().update_interval_ms), set: |p, v| { p.form_mut().update_interval_ms = from("updateInterval", v)?; Ok(()) } },
     PropSpec { help: "a theme text style; empty for Headline Small", ..THEME_STYLE },
     COLOR,
     FONT_SIZE,
@@ -77,7 +77,9 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (k, id, theme, choices) = (ctx.kind, ctx.id, ctx.theme, ctx.choices);
     let bindings = &mut *ctx.bindings;
     let p: &mut Props = &mut *ctx.props;
-    let f = &mut *p.form;
+    // The form group edited as a copy next to the value, written back when changed.
+    let mut form_v = p.form().clone();
+    let f = &mut form_v;
     ui.label(RichText::new("Type").color(MUTED).size(12.5));
     dropdown(ui, if f.count_up { "Count Up" } else { "Count Down" }, |ui| {
         if ui.selectable_label(!f.count_up, "Count Down").clicked() { f.count_up = false; ui.close(); }
@@ -88,12 +90,13 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     dropdown(ui, &format, |ui| {
         for fmt in ["mm:ss", "HH:mm:ss", "ss"] { if ui.selectable_label(format == fmt, fmt).clicked() { f.timer_format = fmt.into(); ui.close(); } }
     });
-    let mut ms = p.value * 1000.0;
+    let mut ms = p.value() * 1000.0;
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 52.0), |ui| {
-        crate::bindings::row(ui, if f.count_up { "Start Time (ms)" } else { "Countdown Time (ms)" }, k, id, bindings, choices, |ui| { if value_box(ui, ("timer-ms", id), &mut ms) { p.value = ms / 1000.0; } });
+        crate::bindings::row(ui, if f.count_up { "Start Time (ms)" } else { "Countdown Time (ms)" }, k, id, bindings, choices, |ui| { if value_box(ui, ("timer-ms", id), &mut ms) { *p.value_mut() = ms / 1000.0; } });
     });
     ui.label(RichText::new("Update Page Interval (ms)").color(MUTED).size(12.5));
     ui.allocate_ui(vec2(ui.available_width() / 2.0, 30.0), |ui| { value_box(ui, ("timer-interval", id), &mut f.update_interval_ms); });
+    if form_v != *p.form() { *p.form_mut() = form_v; }
     text_block(ui, k, id, p, theme, bindings, choices, Some("Timer Text Style"));
 }
 
@@ -101,10 +104,10 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// alignment and overflow when set, and the controller of the Timer actions.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    let f = &p.form;
+    let f = p.form();
     let mut c = Call::new("FlutterFlowTimer").one_line()
-        .arg("initialTime", ((p.value * 1000.0) as i64).to_string())
-        .arg("style", g.text_style_code(p, if p.style.is_empty() { "Headline Small" } else { &p.style }))
+        .arg("initialTime", ((p.value() * 1000.0) as i64).to_string())
+        .arg("style", g.text_style_code(p, if p.style().is_empty() { "Headline Small" } else { p.style() }))
         .arg("countUp", f.count_up.to_string())
         .arg("format", dart_str(&f.timer_format))
         .arg("updateInterval", (f.update_interval_ms.max(16.0) as i64).to_string())
@@ -130,11 +133,11 @@ pub fn timer_text(seconds: f64, format: &str) -> String {
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     use crate::layout::{compose, reserved, tree::Paint};
     let mut p = n.props.clone();
-    if p.style.is_empty() {
-        p.style = "Headline Small".into();
+    if p.style().is_empty() {
+        *p.style_mut() = "Headline Small".into();
     }
-    let seconds = cx.rt.vals.get(&n.id).and_then(|v| v.num).unwrap_or(p.value) as f64;
-    let text = reserved::text(cx, &p, timer_text(seconds, &p.form.timer_format));
+    let seconds = cx.rt.vals.get(&n.id).and_then(|v| v.num).unwrap_or(p.value()) as f64;
+    let text = reserved::text(cx, &p, timer_text(seconds, &p.form().timer_format));
     compose::proxy(&mut cx.tree, Paint::None, Some(text), "GestureDetector")
 }
 
@@ -173,7 +176,7 @@ mod tests {
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains(&format!("FlutterFlowTimer(initialTime: 90500, style: FlutterFlowTheme.of(context).headlineSmall.override(color: FlutterFlowTheme.of(context).primary, fontSize: 20.0), countUp: true, format: 'HH:mm:ss', updateInterval: 250, \
             controller: _ffTimerControllers['{id}'] ??= FlutterFlowTimerController()),\n")), "{code}");
-        assert_eq!(p.pages[0].root.find(id).unwrap().props.value, 90.5);
+        assert_eq!(p.pages[0].root.find(id).unwrap().props.value(), 90.5);
         let view = crate::ai_builder::compact_node(p.pages[0].root.find(id).unwrap());
         assert_eq!((&view["props"]["initialTime"], &view["props"]["countUp"], &view["props"]["format"]), (&json!(90500.0), &json!(true), &json!("HH:mm:ss")));
         assert!(!view["props"].as_object().unwrap().contains_key("form") && !view["props"].as_object().unwrap().contains_key("value"), "{view}");
@@ -188,8 +191,8 @@ mod tests {
         let mut p = Project::blank("Timer");
         let mut timer = Node::new(Kind::Timer);
         timer.id = 7721;
-        timer.props.text_align = crate::model::TextAlignment::End;
-        timer.props.text_overflow = Some(crate::model::TextOverflowMode::Fade);
+        *timer.props.text_align_mut() = crate::model::TextAlignment::End;
+        *timer.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Fade);
         let mut button = Node::new(Kind::Button);
         let action = |a: &str| { let mut c = crate::actions::new_call(crate::actions::def("timer").unwrap()); c.params.insert("widget".into(), "7721".into()); c.params.insert("action".into(), a.into()); Action::Do(c) };
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![action("Start"), action("Pause"), action("Reset"), action("Stop")] });
@@ -219,7 +222,7 @@ mod tests {
             n.props.bindings.insert(key.into(), serde_json::from_value(json!({ "source": "AppState", "name": name, "ty": ty })).unwrap());
         }
         fn spec(n: &mut Node, pairs: &[(&str, &str)]) { for (k, v) in pairs { n.props.spec.insert(k.to_string(), v.to_string()); } }
-        let text = |t: &str| { let mut n = Node::new(Kind::Text); n.props.text = t.into(); n };
+        let text = |t: &str| { let mut n = Node::new(Kind::Text); *n.props.text_mut() = t.into(); n };
         let with = |kind: Kind, id: u64, f: &dyn Fn(&mut Node)| { let mut n = Node::new(kind); n.id = id; f(&mut n); n };
         let action = |kind: &str, widget: u64, a: &str| {
             let mut c = crate::actions::new_call(crate::actions::def(kind).unwrap());
@@ -228,7 +231,7 @@ mod tests {
             Action::Do(c)
         };
         let mut kids = vec![
-            with(Kind::Tooltip, 8001, &|n| { bind(n, "wait", "value", "Double"); bind(n, "show", "count", "Integer"); n.props.text_align = crate::model::TextAlignment::Center; n.children.push(text("Hover")); }),
+            with(Kind::Tooltip, 8001, &|n| { bind(n, "wait", "value", "Double"); bind(n, "show", "count", "Integer"); *n.props.text_align_mut() = crate::model::TextAlignment::Center; n.children.push(text("Hover")); }),
             with(Kind::Transform, 8002, &|n| { bind(n, "rotate", "value", "Double"); n.children.push(text("Rotated")); }),
             with(Kind::Transform, 8003, &|n| { spec(n, &[("type", "Scale"), ("animate", "true")]); bind(n, "scale", "value", "Double"); n.children.push(text("Scaled")); }),
             with(Kind::MouseRegion, 8004, &|n| { bind(n, "opaque", "flag", "Boolean"); n.children.push(text("Mouse")); }),
@@ -244,19 +247,19 @@ mod tests {
             with(Kind::Barcode, 8010, &|n| { bind(n, "w", "value", "Double"); spec(n, &[("h", "")]); bind(n, "show_text", "flag", "Boolean"); }),
             with(Kind::LottieAnimation, 8011, &|n| { bind(n, "path", "name", "String"); bind(n, "h", "value", "Double"); spec(n, &[("type", "Once")]); }),
             with(Kind::RiveAnimation, 8012, &|n| { spec(n, &[("type", "Loop"), ("animations", "Idle, Run")]); bind(n, "auto", "flag", "Boolean"); bind(n, "path", "name", "String"); }),
-            with(Kind::ProgressBar, 8013, &|n| { spec(n, &[("text_color", "Tertiary")]); n.props.text_overflow = Some(crate::model::TextOverflowMode::Ellipsis); }),
-            with(Kind::ProgressBar, 8014, &|n| { n.props.circular = false; bind(n, "text_color", "tint", "Color"); bind(n, "height", "value", "Double"); }),
-            with(Kind::Timer, 8015, &|n| { n.props.text_align = crate::model::TextAlignment::End; n.props.text_overflow = Some(crate::model::TextOverflowMode::Fade); }),
+            with(Kind::ProgressBar, 8013, &|n| { spec(n, &[("text_color", "Tertiary")]); *n.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Ellipsis); }),
+            with(Kind::ProgressBar, 8014, &|n| { *n.props.circular_mut() = false; bind(n, "text_color", "tint", "Color"); bind(n, "height", "value", "Double"); }),
+            with(Kind::Timer, 8015, &|n| { *n.props.text_align_mut() = crate::model::TextAlignment::End; *n.props.text_overflow_mut() = Some(crate::model::TextOverflowMode::Fade); }),
             with(Kind::AspectRatio, 8016, &|n| { bind(n, "aspect", "value", "Double"); n.children.push(text("Ratio")); }),
             with(Kind::Blur, 8017, &|n| { bind(n, "value", "value", "Double"); bind(n, "apply_blur", "flag", "Boolean"); n.children.push(text("Blurred")); }),
-            with(Kind::Blur, 8018, &|n| { n.props.form.backdrop = true; bind(n, "sigma_y", "count", "Integer"); bind(n, "apply_blur", "flag", "Boolean"); n.children.push(text("Backdrop")); }),
+            with(Kind::Blur, 8018, &|n| { n.props.form_mut().backdrop = true; bind(n, "sigma_y", "count", "Integer"); bind(n, "apply_blur", "flag", "Boolean"); n.children.push(text("Backdrop")); }),
             with(Kind::SwipeableStack, 8019, &|n| { spec(n, &[("card_pad", "4,8,4,8")]); for k in ["count", "threshold", "max_angle", "offset_x"] { bind(n, k, "value", "Double"); } n.children = vec![text("One"), text("Two")]; }),
             with(Kind::FlippableCard, 8020, &|n| { n.props.width_mode = SizeMode::Fixed; n.props.width = 100.0; n.props.height_mode = SizeMode::Fixed; n.props.height = 100.0;
                 bind(n, "flip_tap", "flag", "Boolean"); bind(n, "duration", "count", "Integer"); n.children = vec![text("Front"), text("Back")]; }),
             with(Kind::Form, 8021, &|n| n.children.push(Node::new(Kind::TextField))),
             with(Kind::VideoPlayer, 8022, &|n| spec(n, &[("preload", "false"), ("pause_nav", "false")])),
             with(Kind::YoutubePlayer, 8023, &|n| bind(n, "pause_nav", "flag", "Boolean")),
-            with(Kind::AudioPlayer, 8024, &|n| { spec(n, &[("background", "Enabled"), ("pause_nav", "false")]); n.props.text_align = crate::model::TextAlignment::Center; }),
+            with(Kind::AudioPlayer, 8024, &|n| { spec(n, &[("background", "Enabled"), ("pause_nav", "false")]); *n.props.text_align_mut() = crate::model::TextAlignment::Center; }),
             with(Kind::MediaDisplay, 8025, &|n| { spec(n, &[("path", "https://example.com/a.jpg"), ("cached", "true")]); n.props.width_mode = SizeMode::Fill; }),
             with(Kind::MediaDisplay, 8026, &|n| spec(n, &[("path", "assets/images/photo.png")])),
             with(Kind::MediaDisplay, 8027, &|n| bind(n, "path", "photo", "ImagePath")),
@@ -266,7 +269,7 @@ mod tests {
             with(Kind::PdfViewer, 8031, &|n| { spec(n, &[("custom_proxy", "true")]); bind(n, "proxy_url", "name", "String"); }),
         ];
         let mut button = Node::new(Kind::Button);
-        button.props.text = "Act".into();
+        *button.props.text_mut() = "Act".into();
         let mut validate = crate::actions::new_call(crate::actions::def("validate_form").unwrap());
         validate.params.insert("widget".into(), "8021".into());
         button.flows.push(ActionFlow { trigger: Trigger::OnTap, actions: vec![

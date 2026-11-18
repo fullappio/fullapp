@@ -38,7 +38,7 @@ pub static SPEC: WidgetSpec = WidgetSpec {
 static PROPS: [PropSpec; 3] = [
     // Not `label`: the stored field holds the condition.
     PropSpec { name: "condition", label: "First Condition", ty: PropType::Text, optional: false, help: "the Boolean app state variable of the first branch (IF); \"\": always true",
-        binding: None, fields: &["label"], get: |p| json!(p.label), set: |p, v| { p.label = from("condition", v)?; Ok(()) } },
+        binding: None, fields: &["label"], get: |p| json!(p.label()), set: |p, v| { *p.label_mut() = from("condition", v)?; Ok(()) } },
     PropSpec { name: "elseIfConditions", label: "Else If", ty: PropType::Object, optional: true,
         help: "the Else If conditions in order, each a Boolean app state variable (\"\": always true); null: none", binding: None, fields: &["spec.else_if"],
         get: |p| spec_lines(p, "else_if"), set: |p, v| set_spec_lines(p, "else_if", "elseIfConditions", v) },
@@ -58,7 +58,7 @@ pub(crate) fn else_branch(conditions: usize, children: usize) -> usize {
 
 /// The conditions: the first (IF), then the Else If ones.
 fn conditions(p: &Props) -> Vec<String> {
-    std::iter::once(p.label.clone()).chain(p.spec.get("else_if").into_iter().flat_map(|s| s.split('\n').map(str::to_string))).collect()
+    std::iter::once(p.label().clone()).chain(p.spec.get("else_if").into_iter().flat_map(|s| s.split('\n').map(str::to_string))).collect()
 }
 
 /// "Conditional Builder Properties" (right/strips/conditionalbuilder): First Condition — IF [condition] ≡, THEN
@@ -118,7 +118,7 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     branch_row(ui, "ELSE", Color32::from_rgb(0x2B, 0x2E, 0x36), else_index, &mut show);
     if let Some(i) = remove { conditions.remove(i); p.spec.insert("cb_remove".into(), i.to_string()); if show >= i && show > 0 { show -= 1; } }
     if add { conditions.push(String::new()); p.spec.insert("cb_add".into(), "1".into()); }
-    p.label = conditions.first().cloned().unwrap_or_default();
+    *p.label_mut() = conditions.first().cloned().unwrap_or_default();
     let extra: Vec<String> = conditions.iter().skip(1).cloned().collect();
     if extra.is_empty() { p.spec.remove("else_if"); } else { p.spec.insert("else_if".into(), extra.join("\n")); }
     if show == 0 { p.spec.remove("cb_show"); } else { p.spec.insert("cb_show".into(), show.to_string()); }
@@ -227,14 +227,14 @@ mod tests {
         let mut p = Project::blank("Builder");
         let mut builder = Node::new(Kind::ConditionalBuilder);
         let id = builder.id;
-        builder.children = ["Yes", "Maybe", "No"].iter().map(|t| { let mut c = Node::new(Kind::Text); c.props.text = (*t).into(); c }).collect();
+        builder.children = ["Yes", "Maybe", "No"].iter().map(|t| { let mut c = Node::new(Kind::Text); *c.props.text_mut() = (*t).into(); c }).collect();
         p.pages[0].root.children.push(builder);
         let set = |p: &mut Project, props: Value| crate::commands::apply(p, crate::commands::Command::SetProps { page: "HomePage".into(), widget_id: id, props });
         set(&mut p, json!({ "condition": "flag", "elseIfConditions": ["ready"], "shownBranch": 2 })).unwrap();
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("][FFAppState().flag ? 0 : FFAppState().ready ? 1 : 2],\n") && code.contains("Text('Maybe',"), "{code}");
         let node = p.pages[0].root.find(id).unwrap();
-        assert_eq!((node.props.label.as_str(), node.props.spec.get("else_if").map(String::as_str), node.props.spec.get("cb_show").map(String::as_str)), ("flag", Some("ready"), Some("2")));
+        assert_eq!((node.props.label().as_str(), node.props.spec.get("else_if").map(String::as_str), node.props.spec.get("cb_show").map(String::as_str)), ("flag", Some("ready"), Some("2")));
         let view = crate::ai_builder::compact_node(node);
         assert_eq!((&view["props"]["condition"], &view["props"]["elseIfConditions"], &view["props"]["shownBranch"]), (&json!("flag"), &json!(["ready"]), &json!(2)));
         assert!(!view["props"].as_object().unwrap().contains_key("label"), "{view}");
@@ -254,8 +254,8 @@ mod tests {
         app.screenshot = None;
         let mut p = Project::blank("Builder");
         let mut builder = Node::new(Kind::ConditionalBuilder);
-        builder.props.label = "flag".into();
-        builder.children = ["Then", "Extra", "Else"].iter().map(|t| { let mut c = Node::new(Kind::Text); c.props.text = (*t).into(); c }).collect();
+        *builder.props.label_mut() = "flag".into();
+        builder.children = ["Then", "Extra", "Else"].iter().map(|t| { let mut c = Node::new(Kind::Text); *c.props.text_mut() = (*t).into(); c }).collect();
         let id = builder.id;
         p.pages[0].root.children.push(builder);
         app.open_project(p, None);
@@ -264,7 +264,7 @@ mod tests {
         app.right = RightTab::Properties;
         for _ in 0..3 { crate::audit::ui_test::frame(&ctx, &mut app, [1500.0, 2000.0], vec![]); }
         let node = app.project.pages[0].root.find(id).unwrap();
-        let texts: Vec<&str> = node.children.iter().map(|c| c.props.text.as_str()).collect();
+        let texts: Vec<&str> = node.children.iter().map(|c| c.props.text().as_str()).collect();
         assert_eq!(texts, ["Then", "Extra", "Else"]);
         // The export: the IF branch and ELSE, the last child.
         let code = crate::codegen::page_file(&app.project, &app.project.pages[0]).text;
@@ -276,10 +276,10 @@ mod tests {
     #[test]
     fn extra_children_stay_before_else() {
         let mut n = Node::new(Kind::ConditionalBuilder);
-        n.children = ["If", "Extra", "Else"].iter().map(|t| { let mut c = Node::new(Kind::Text); c.props.text = (*t).into(); c }).collect();
+        n.children = ["If", "Extra", "Else"].iter().map(|t| { let mut c = Node::new(Kind::Text); *c.props.text_mut() = (*t).into(); c }).collect();
         n.props.spec.insert("cb_branches".into(), "2".into());
         super::fit_branches(&mut n);
-        let texts = |n: &Node| n.children.iter().map(|c| if c.kind == Kind::PlaceholderWidget { "_".to_string() } else { c.props.text.clone() }).collect::<Vec<_>>();
+        let texts = |n: &Node| n.children.iter().map(|c| if c.kind == Kind::PlaceholderWidget { "_".to_string() } else { c.props.text().clone() }).collect::<Vec<_>>();
         assert_eq!(texts(&n), ["If", "Extra", "Else"]);
         n.props.spec.insert("cb_branches".into(), "3".into());
         n.props.spec.insert("cb_add".into(), "1".into());
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn the_branches_follow_the_conditions() {
         let mut n = Node::new(Kind::ConditionalBuilder);
-        n.children = ["If", "Else"].iter().map(|t| { let mut c = Node::new(Kind::Text); c.props.text = (*t).into(); c }).collect();
+        n.children = ["If", "Else"].iter().map(|t| { let mut c = Node::new(Kind::Text); *c.props.text_mut() = (*t).into(); c }).collect();
         n.props.spec.insert("cb_branches".into(), "3".into());
         super::fit_branches(&mut n);
         let kinds: Vec<Kind> = n.children.iter().map(|c| c.kind).collect();
@@ -305,7 +305,7 @@ mod tests {
         n.props.spec.insert("cb_branches".into(), "2".into());
         n.props.spec.insert("cb_remove".into(), "0".into());
         super::fit_branches(&mut n);
-        assert_eq!((n.children[0].kind, n.children[1].props.text.as_str()), (Kind::PlaceholderWidget, "Else"));
+        assert_eq!((n.children[0].kind, n.children[1].props.text().as_str()), (Kind::PlaceholderWidget, "Else"));
         assert!(!n.props.spec.contains_key("cb_remove"));
     }
 }

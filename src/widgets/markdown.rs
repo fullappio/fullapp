@@ -45,16 +45,16 @@ pub static HTML: WidgetSpec = WidgetSpec {
 
 static PROPS: [PropSpec; 2] = [
     PropSpec { name: "data", label: "Data", ty: PropType::Text, optional: false, help: "the Markdown text", binding: Some("text"), fields: &["text"],
-        get: |p| json!(p.text), set: |p, v| { p.text = from("data", v)?; Ok(()) } },
+        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("data", v)?; Ok(()) } },
     // Not `selectable`: the stored `selectable` is a Text's (SelectionArea).
     PropSpec { name: "selectableText", label: "Selectable", ty: PropType::Bool, optional: false, help: "MarkdownBody's selectable: the text can be selected",
-        binding: Some("selectable"), fields: &["form.selectable"], get: |p| json!(p.form.selectable), set: |p, v| { p.form.selectable = from("selectableText", v)?; Ok(()) } },
+        binding: Some("selectable"), fields: &["form.selectable"], get: |p| json!(p.form().selectable), set: |p, v| { p.form_mut().selectable = from("selectableText", v)?; Ok(()) } },
 ];
 
 static HTML_PROPS: [PropSpec; 1] = [
     // The panel has no ⚙ for it; the export reads the variable.
     PropSpec { name: "html", label: "HTML", ty: PropType::Text, optional: false, help: "the HTML shown (HtmlWidget's html)", binding: Some("text"), fields: &["text"],
-        get: |p| json!(p.text), set: |p, v| { p.text = from("html", v)?; Ok(()) } },
+        get: |p| json!(p.text()), set: |p, v| { *p.text_mut() = from("html", v)?; Ok(()) } },
 ];
 
 /// Its rows after Value Key, without a title (right/strips/markdown): Data ⚙ and Selectable ⚙.
@@ -67,17 +67,17 @@ fn panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, choices) = (ctx.id, ctx.choices);
     let p = &mut *ctx.props;
     crate::bindings::row_keyed(ui, "Data", id, "text", VarType::String, ctx.bindings, choices, |ui| {
-        ui.add(egui::TextEdit::multiline(&mut p.text).desired_rows(5).desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::multiline(p.text_mut()).desired_rows(5).desired_width(f32::INFINITY));
     });
     crate::bindings::row_inline(ui, "Selectable", id, "selectable", VarType::Boolean, ctx.bindings, choices, |ui| {
-        crate::right::toggle(ui, &mut p.form.selectable);
+        crate::right::toggle(ui, &mut p.form_mut().selectable);
     });
 }
 
 /// The HTML with its ⚙ (the variable on "text", which the export reads).
 fn html_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
     let (id, choices) = (ctx.id, ctx.choices);
-    let text = &mut ctx.props.text;
+    let text = ctx.props.text_mut();
     crate::bindings::row_keyed(ui, "HTML", id, "text", VarType::String, ctx.bindings, choices, |ui| {
         ui.add(egui::TextEdit::multiline(text).desired_rows(5).desired_width(f32::INFINITY).code_editor());
     });
@@ -86,13 +86,13 @@ fn html_panel(ui: &mut Ui, ctx: &mut PanelCtx) {
 /// `MarkdownBody(data: …, selectable: …)` on one line.
 pub fn code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    Call::new("MarkdownBody").one_line().arg("data", g.bound_text(p, "text", &p.text)).arg("selectable", crate::bindings::dart_value(g.project, p, "selectable").unwrap_or_else(|| p.form.selectable.to_string()))
+    Call::new("MarkdownBody").one_line().arg("data", g.bound_text(p, "text", p.text())).arg("selectable", crate::bindings::dart_value(g.project, p, "selectable").unwrap_or_else(|| p.form().selectable.to_string()))
 }
 
 /// `HtmlWidget(…)` on one line.
 pub fn html_code(g: &Gen, n: &Node) -> Call {
     let p = &n.props;
-    Call::new("HtmlWidget").one_line().inline(g.bound_text(p, "text", &p.text))
+    Call::new("HtmlWidget").one_line().inline(g.bound_text(p, "text", p.text()))
 }
 
 /// `code()` lowered (docs/phase5/conception_mise_en_page.md § 3.5, step 7; § 3.18, contenu réservé): the package's
@@ -101,10 +101,10 @@ pub fn html_code(g: &Gen, n: &Node) -> Call {
 /// flutter_widget_from_html_core 0.16 (`layout::html`).
 pub fn build(cx: &mut crate::layout::BuildCx, n: &Node) -> crate::layout::BoxId {
     let p = &n.props;
-    let text = crate::render::resolve_text(cx.project, cx.rt, &p.text);
+    let text = crate::render::resolve_text(cx.project, cx.rt, p.text());
     match n.kind {
         Kind::HtmlView => crate::layout::html::html_widget(cx, &text),
-        _ => crate::layout::markdown::markdown_body(cx, &text, p.form.selectable),
+        _ => crate::layout::markdown::markdown_body(cx, &text, p.form().selectable),
     }
 }
 

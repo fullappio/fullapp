@@ -170,7 +170,7 @@ fn set_animations(p: &mut Props, v: Value) -> Result<(), String> {
 
 /// The file's path: the Path row, or the stored label of an old project while no Path is typed.
 fn path(p: &Props, kind: Kind) -> String {
-    if !p.spec.contains_key("path") && !p.label.is_empty() { p.label.clone() } else { crate::widget_specs::text(p, kind, "path") }
+    if !p.spec.contains_key("path") && !p.label().is_empty() { p.label().clone() } else { crate::widget_specs::text(p, kind, "path") }
 }
 
 /// The path as Dart: the variable on the Path's ⚙, else the path written.

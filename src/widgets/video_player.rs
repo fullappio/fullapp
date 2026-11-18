@@ -221,7 +221,7 @@ fn media_asset(path: &str) -> bool {
 /// The photo a MediaDisplay shows without a Media Path: the stored `label` the canvas draws (a photo picked for each new
 /// one), else the photo of its stored image_seed (an old one).
 fn media_sample(p: &Props) -> String {
-    if p.label.trim().is_empty() { format!("https://picsum.photos/seed/{}/600", p.image_seed) } else { p.label.trim().to_string() }
+    if p.label().trim().is_empty() { format!("https://picsum.photos/seed/{}/600", p.image_seed()) } else { p.label().trim().to_string() }
 }
 
 /// A MediaDisplay (right/mediadisplay): FFVideoPlayer for a video path, else `ClipRRect(borderRadius: …, child:
@@ -391,7 +391,7 @@ mod tests {
         let mut bound = Node::new(Kind::MediaDisplay);
         bound.props.bindings.insert("path".into(), serde_json::from_value(json!({ "source": "AppState", "name": "photo", "ty": "ImagePath" })).unwrap());
         let mut sample = Node::new(Kind::MediaDisplay);
-        sample.props.label = "https://picsum.photos/seed/321/600".into();
+        *sample.props.label_mut() = "https://picsum.photos/seed/321/600".into();
         p.pages[0].root.children = vec![asset, video, bound, sample];
         let code = crate::codegen::page_file(&p, &p.pages[0]).text;
         assert!(code.contains("child: Image.asset('assets/images/photo.png', width: double.infinity, height: MediaQuery.sizeOf(context).height * 0.50, fit: BoxFit.cover)),"), "{code}");
