@@ -11,7 +11,7 @@
   "boxes": [
     {"id": 27, "kind": "Column", "rect": [0.0, 54.0, 402.0, 800.0]},
     {"id": 9401, "kind": "TextField", "rect": [0.0, 54.0, 402.0, 53.0]},
-    {"id": 9402, "kind": "CheckboxGroup", "rect": [0.0, 107.0, 76.33187866210938, 96.0]},
+    {"id": 9402, "kind": "CheckboxGroup", "rect": [0.0, 107.0, 76.33238220214844, 96.0]},
     {"id": 9403, "kind": "TabBar", "rect": [0.0, 203.0, 402.0, 175.5]},
     {"id": 17, "kind": "PlaceholderWidget", "rect": [0.0, 251.0, 402.0, 127.5]},
     {"id": 18, "kind": "Column", "rect": [0.0, 251.0, 402.0, 127.5]},
